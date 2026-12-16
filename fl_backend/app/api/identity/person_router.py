@@ -1,10 +1,10 @@
 from fastapi import APIRouter, status
 from pymongo.asynchronous.client_session import AsyncClientSession
 
-from app.api.account.services import tell_the_holders_of_the_withdrawal_in_session
+from app.api.account.services import club_named_with, tell_the_holders_of_the_withdrawal_in_session
 from app.api.address_change.crud import known_to_the_new_mailbox, others_naming
 from app.api.grants.crud import read_grants
-from app.api.identity.crud import ended_by_hand, erase_everything, resolve_subject
+from app.api.identity.crud import count_spiele_to_come, ended_by_hand, erase_everything, resolve_subject
 from app.api.identity.lookup import ErasureHandles, SubjectLookup
 from app.api.identity.schemas import FLAccountErasureViewResponse
 from app.api.identity.services import (
@@ -21,6 +21,7 @@ from app.core.dependencies import (
     GrantsReadCollection,
     SaisonSpielerReadCollection,
     SnapshotSession,
+    SpieleReadCollection,
 )
 from app.core.journal import Journal
 from app.core.recording import ACT_BY_PERSON, record_act
@@ -67,16 +68,24 @@ async def post_account_erasure(
             grants_collection=collections.grants_collection,
             session=session,
         )
+        # Before the erasure, which takes the squad rows naming a pupil's club.
+        ended = ended_by_hand(subject)
+        seat = (
+            None
+            if ended is None
+            else await club_named_with(ended.collection, ended.row, database=collections.outbox_collection.database, session=session)
+        )
         erasure = await erase_everything(subject, collections=collections, now=germany_now, session=session)
         await record_act(collection=collections.action_log_collection, action="erasure.own", by=ACT_BY_PERSON, session=session)
         journal.note("erasure", erasure.records, seats=erasure.seats, rows=erasure.rows)
         # An erasure on „Löschungen“ owes none: its administrator acts on it.
-        if (ended := ended_by_hand(subject)) is not None:
+        if ended is not None:
             await tell_the_holders_of_the_withdrawal_in_session(
                 collection=collections.outbox_collection,
-                about=ended.about,
+                about=f"{ended.collection}/{ended.row['_id']}",
                 name=ended.name,
-                seat=None,
+                seat=seat,
+                phone=ended.phone,
                 withdrawn=ended.withdrawn,
                 erased=True,
                 now=germany_now,
@@ -97,7 +106,9 @@ async def get_account_erasure_view(
     address_changes_collection: AddressChangeReadCollection,
     grants_collection: GrantsReadCollection,
     saison_spieler_collection: SaisonSpielerReadCollection,
+    spiele_collection: SpieleReadCollection,
     session: SnapshotSession,
+    germany_now: GermanyNow,
 ) -> FLAccountErasureViewResponse:
     """What `POST /identity/self/erasure` would remove or empty for the signed-in address, by kind and by name, and nothing else.
 
@@ -138,6 +149,7 @@ async def get_account_erasure_view(
         # The person's own preview counts only what reached their mailbox, which an administrator's request has not yet.
         address_change_rows=known_to_the_new_mailbox(others_naming(subject.address_change, identifier)),
         registrierung_junctions=registrierung_junctions,
+        spiele=await count_spiele_to_come(subject, spiele_collection=spiele_collection, now=germany_now, session=session),
     )
 
     # `uniq_grant_address` holds one grant per address, which the subject's selection matches by equality.

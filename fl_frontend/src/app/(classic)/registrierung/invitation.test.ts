@@ -19,6 +19,7 @@ const OPEN: FLInvitationViewResponse = {
   team_entered: true,
   kader_free: true,
   nachnominierung: false,
+  registrierung_ends_on: "2027-03-05",
 };
 
 // A pupil told the wrong end goes away for the wrong reason: told the squad is full when the window shut, they wait for a

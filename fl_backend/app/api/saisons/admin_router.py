@@ -24,11 +24,12 @@ from app.api.invitations.services import (
     build_live_team_filter,
     build_replaced_mailed_filter,
     compose_invitation,
-    compose_revocation_update,
+    compose_sent_update,
     owed_invitation_mails,
     plan_invitation_mail,
 )
 from app.api.outbox.services import enqueue_mails
+from app.api.registrierungen.services import saison_takes_registrierungen
 from app.api.saisons.crud import (
     count_spiele_by_saison,
     count_teams_by_saison,
@@ -62,6 +63,7 @@ from app.api.saisons.services import (
     find_activation_refusal,
     find_berichte_refusal,
     find_gruppe_swap_refusal,
+    find_invitation_send_refusal,
     find_registrierung_window_refusal,
     find_rules_freeze_refusal,
     find_rules_refusal,
@@ -75,13 +77,21 @@ from app.api.saisons.services import (
     find_undraw_refusal,
     has_started,
     holds_a_recorded_fact,
+    lacks_its_winner,
 )
 from app.api.saisons.spielplan import EnteredTeam, draw_spielplan
 from app.api.spielberichte.crud import count_submitted_berichte
 from app.api.spielbestaetigungen.crud import owe_the_told_notices_in_session, pull_told_spiele
 from app.api.spielbestaetigungen.services import changes_keyed_by_version
 from app.api.spiele.crud import bracket_faults_of
-from app.api.spiele.schemas import TAKEN_PLACE_FIELDS, FLSpielJoinedInternalListAdapter, has_taken_place, unplayed_filter
+from app.api.spiele.schemas import (
+    KNOCKOUT_PHASES,
+    TAKEN_PLACE_FIELDS,
+    FLSpielJoinedInternalListAdapter,
+    FLSpielListAdapter,
+    has_taken_place,
+    unplayed_filter,
+)
 from app.api.spieler.services import CAPPED_KADER_ROW
 from app.api.teams.crud import pull_held_clubs, pull_team_names_and_codes
 from app.core.codes import Code
@@ -624,10 +634,20 @@ async def _judge_the_activation(
     outgoing_ids = [row["_id"] for row in outgoing]
 
     # None where nothing but the target holds `active` -- a fresh league, or a re-activation. One match owing a result is
-    # the whole question, so the lookup stops at the first.
+    # the whole question, so the lookup stops at the first, and the knockout matches are read only where none does.
     outgoing_unplayed = bool(outgoing_ids) and (
         await spiele_collection.find_one({"saison_id": {"$in": outgoing_ids}, **unplayed_filter()}, projection={"_id": 1}, session=session)
         is not None
+        or any(
+            lacks_its_winner(spiel)
+            for spiel in FLSpielListAdapter.validate_python(
+                await pull_whole_from_db(
+                    collection=spiele_collection,
+                    db_filter={"saison_id": {"$in": outgoing_ids}, "saison_phase": {"$in": list(KNOCKOUT_PHASES)}},
+                    session=session,
+                )
+            )
+        )
     )
 
     # One call, so which of the two refusals an admin is shown stays the service's decision.
@@ -806,7 +826,7 @@ async def swap_gruppen(
             )
         )
 
-        # Named and with each version, as the notices to the parties a lift told read them.
+        # Named and with each version, as the notices to the parties told and not asked since read them.
         stored = await pull_told_spiele(
             spiele_collection=spiele_collection,
             db_filter={
@@ -1082,7 +1102,7 @@ async def _mail_one_team(
 ) -> _PressOutcome:
     """One team's share of the press in a transaction of its own, so a conflict takes back no other team and no row stands unmailed."""
 
-    async def mint_where_the_team_qualifies(session: AsyncClientSession) -> _PressOutcome:
+    async def mail_where_the_team_qualifies(session: AsyncClientSession) -> _PressOutcome:
         """The invite and its mails alone are read in-session; a retry re-decides on the withdrawal and the contacts the loop read."""
 
         live = await pull_many_from_db(
@@ -1111,26 +1131,30 @@ async def _mail_one_team(
             is not None
         )
 
-        # Only where the read above found one: a team holding no link is spared the command.
         if live:
-            await patch_many_in_db(
+            # Its own row and never a new one, so a link copied off it and passed on by hand keeps opening beside the mailed ones.
+            invitation_id = live[0]["_id"]
+            await patch_one_in_db(
                 collection=invitations_collection,
-                db_filter=build_live_team_filter(saison_id=saison_id, team_id=team["team_id"]),
-                update=compose_revocation_update(today=today),
+                db_filter={"_id": invitation_id},
+                update=compose_sent_update(today=today),
+                expected_version=None,
+                session=session,
+                return_document=ReturnDocument.BEFORE,
+            )
+        else:
+            post_operation = await post_one_to_db(
+                collection=invitations_collection,
+                # No link of its own: each mail below mints one at its hand-out.
+                document=compose_invitation(saison_id=saison_id, team_id=team["team_id"], token_hashes=[], sent_at=today),
                 session=session,
             )
-
-        post_operation = await post_one_to_db(
-            collection=invitations_collection,
-            # No link of its own: each mail below mints one at its hand-out.
-            document=compose_invitation(saison_id=saison_id, team_id=team["team_id"], token_hashes=[], sent_at=today),
-            session=session,
-        )
+            invitation_id = post_operation.inserted_id
         await enqueue_mails(
             outbox_collection=outbox_collection,
             session=session,
             mails=owed_invitation_mails(
-                invitation_id=post_operation.inserted_id,
+                invitation_id=invitation_id,
                 team_id=team["team_id"],
                 team_name=team["name"],
                 saison_id=saison_id,
@@ -1148,10 +1172,10 @@ async def _mail_one_team(
     # Caught outside the session: a failure the session never sees leaves the transaction open on the
     # server.
     try:
-        return await transact(db, mint_where_the_team_qualifies)
+        return await transact(db, mail_where_the_team_qualifies)
     except PyMongoError as failure:
-        # Per team: every team already done is committed with its mails. A commit sent and never answered may have revoked
-        # this team's link and owed its mails too, so its line says unknown rather than failed.
+        # Per team: every team already done is committed with its mails. A commit sent and never answered may have owed
+        # this team's mails too, so its line says unknown rather than failed.
         uncertain = failure.has_error_label("UnknownTransactionCommitResult")
         fl_logger.error(
             "saisons.invitation_unminted",
@@ -1168,7 +1192,7 @@ async def _mail_one_team(
 
 @router.post(
     "/{saison_id}/invitations/mail",
-    summary="Mint every admitted team a link",
+    summary="Mail every admitted team its link",
 )
 async def post_invitations_mail(
     saison_id: str,
@@ -1180,14 +1204,16 @@ async def post_invitations_mail(
     today: GermanDay,
     germany_now: GermanyNow,
 ) -> FLInvitationsMailResponse:
-    """Give every admitted team of this season a fresh registration link, revoking any it held, mailed to its confirmed seats.
+    """Mail every admitted team of this season its registration link, the live one it holds or a new one, to its confirmed seats.
 
     A team that has left the season, holds no confirmed seat or was already sent its live link is skipped and left as it
-    was, so pressing twice mails nobody twice.
+    was, so pressing twice mails nobody twice, and a season taking no registration now refuses the press.
     """
 
-    saison_raw = await pull_one_from_db(collection=saisons_collection, db_filter={"_id": saison_id}, projection=["status"])
+    saison_raw = await pull_one_from_db(collection=saisons_collection, db_filter={"_id": saison_id}, projection=["status", "registrierung"])
     refuse(find_saison_past_refusal(saison_status=str(saison_raw["status"])))
+    running = saison_takes_registrierungen(saison_status=saison_raw["status"], registrierung=saison_raw["registrierung"])
+    refuse(find_invitation_send_refusal(running=running))
 
     entered = await _entered_teams(saison_teams_collection=saison_teams_collection, saison_id=saison_id)
 

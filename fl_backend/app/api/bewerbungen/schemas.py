@@ -259,6 +259,8 @@ class FLBewerbungListRow(BaseReadModel):
     # Whether this open application holds a seat past its mailbox's bound, which the sweep erases with the application
     # unless an administrator sends its link.
     unmailed: bool
+    # Whether this open application waits on a seat whose last mail did not arrive, which is sent no reminder.
+    undeliverable: bool
     # Whether this open application holds a seat its person objected to (`Widerspruch`).
     objected: bool
 
@@ -484,7 +486,8 @@ class FLBewerbungEinwilligungViewValid(_FLBewerbungEinwilligungSeatView):
     # than from a constant of its own.
     minimum_age: int
     maximum_age: int
-    # The day this seat's link stops working, which the page's text names.
+    # The day the page's text names: a season row's seat by its own link's last day, an application's by the
+    # application's, which another seat's earlier deadline sets.
     deadline: CustomDateString
 
 

@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+
 import { AREA_COPY } from "@/core/copy/area";
 import { COPY } from "@/core/copy/shared";
 import { Dialog } from "@/kit/Dialog";
@@ -26,33 +28,38 @@ export type RegistrierungEntry = { decided: Decided; name: string; notes?: Copy;
 const SAME = "same";
 const OTHER = "other";
 
-async function admitted({ decided, admission }: RegistrierungEntry, formData: FormData): Promise<ActionAnswer> {
+async function admitted({ decided, admission }: RegistrierungEntry, declines: boolean): Promise<ActionAnswer> {
   // The locked act sends nothing; the reason answers all the same should a press reach here.
   if (admission.kind === "locked") return { ok: false, reason: admission.reason };
-  if (admission.kind === "asks" && formData.get("answer") === OTHER) {
-    const declined = await declineRegistrierung({ ...decided, reason: "other_person" });
-    // The dialog's act is „Aufnehmen“, whose done word would name the act this answer did not do, so the decline's
-    // own word stands in.
-    return declined.ok ? { ...declined, done: COPY.shared.toast.done.decline } : declined;
-  }
+  if (declines) return declineRegistrierung({ ...decided, reason: "other_person" });
   return admitRegistrierung({ ...decided, spieler_id: admission.spieler_id });
 }
 
 /**
- * „Ablehnen“ is asked first, since nothing on the page takes a decline back, and the known person stands chosen, which
- * keeps a returning pupil from entering the league twice.
+ * „Registrierung ablehnen“ is asked first, since nothing on the page takes a decline back, and no answer stands chosen, since
+ * admitting another person would write them over the stored one's record.
  */
 export function RegistrierungDialog({ entry, open }: { entry: RegistrierungEntry; open: HeldOpen }) {
   const { decided, name, notes, facts, admission } = entry;
-  const person = admission.kind === "asks" ? { record: admission.name } : null;
+  const [answer, setAnswer] = useState<string | null>(null);
+  // An answer holds for one opening on one pupil, dropped as the next opens, so the act keeps its word while it closes.
+  const asked = open.isOpen ? decided.registrierung_id : null;
+  const [lastAsked, setLastAsked] = useState(asked);
+  if (asked !== lastAsked) {
+    setLastAsked(asked);
+    if (asked !== null) setAnswer(null);
+  }
+  // One reading for the button's word, its look and its act: a page read again under the open dialog can take the question away.
+  const declines = admission.kind === "asks" && answer === OTHER;
   return (
     <Dialog
       title={{ record: name }}
       {...(notes === undefined ? {} : { lead: notes })}
-      act={{ verb: "admit" }}
-      run={(formData) => admitted(entry, formData)}
-      // Its one box, the same-person answer, is the dialog's own, which no lane reads: it always holds a choice.
-      rules={{}}
+      act={{ verb: declines ? "decline" : "admit" }}
+      tone={declines ? "danger" : "primary"}
+      run={() => admitted(entry, declines)}
+      // Its one box, the same-person answer, is the dialog's own, which no lane reads.
+      rules={{ answer: { required: true } }}
       {...(admission.kind === "locked" ? { locked: admission.reason } : {})}
       open={open}
       danger={{
@@ -69,14 +76,15 @@ export function RegistrierungDialog({ entry, open }: { entry: RegistrierungEntry
         },
       }}>
       <Facts facts={facts} />
-      {person !== null && (
+      {admission.kind === "asks" && (
         <RadioGroup
-          label={WORDS.earlierEntry(person)}
+          label={WORDS.earlierEntry({ record: admission.name })}
           name="answer"
           layout="cards"
-          defaultValue={SAME}
+          value={answer}
+          onChange={setAnswer}
           choices={[
-            { id: SAME, label: WORDS.admitAs(person) },
+            { id: SAME, label: WORDS.admitAs },
             { id: OTHER, label: WORDS.otherPerson },
           ]}
         />

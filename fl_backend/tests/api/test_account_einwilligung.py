@@ -657,7 +657,7 @@ async def _owed_notices(database: AsyncDatabase) -> list[tuple[str, Any]]:
 def _told_every_holder(data: Mapping[str, Any]) -> list[tuple[str, Any]]:
     """One notice of a press's `data` per holder the suite's grants hold, each in effect."""
 
-    notice = {"kind": "withdrawal_notice", **data, "erased": False, "withdrawn_on": "2026-10-03"}
+    notice = {"kind": "withdrawal_notice", "phone": None, **data, "erased": False, "withdrawn_on": "2026-10-03"}
 
     return sorted((grant["address"], notice) for grant in grants_for_the_suite())
 
@@ -676,14 +676,27 @@ class TestTheHoldersNotice:
 
         assert response.status_code == 204, response.text
         assert owed == _told_every_holder(
-            {"name": "Ortrud Ortrud-Mustermann", "seat": {"team": ROW_NAME_B, "saison_id": ACTIVE_SAISON}, "withdrawn": ["whatsapp"]}
+            {
+                "name": "Ortrud Ortrud-Mustermann",
+                "seat": {"team": ROW_NAME_B, "saison_id": ACTIVE_SAISON},
+                # What a WhatsApp group shows a member by.
+                "phone": "+49 69 90009101",
+                "withdrawn": ["whatsapp"],
+            }
         )
 
-    async def test_a_pending_bewerbungs_media_withdrawal_names_its_school(self, mongo_replica_set_url: str):
+    async def test_a_pending_bewerbungs_media_withdrawal_names_its_school_and_no_number(self, mongo_replica_set_url: str):
+        """WhatsApp stays granted, so the number would reach every holder with nothing for them to do by it."""
+
         async with served(mongo_replica_set_url) as (http, database):
             await database[Collection.GRANTS].insert_many(grants_for_the_suite())
             await _bewerbungen(database)
-            response = await http.patch(_bewerbung_path(PENDING_OID), json=_withdrawal(), headers=_person(IDENTIFIER))
+            await database[Collection.BEWERBUNGEN].update_one(
+                {"_id": PENDING_OID},
+                {"$set": {f"kontakte.{seat}.einwilligung.scope": "kontakt_data_whatsapp" for seat in ("trainer", "ansprechperson")}},
+            )
+            body = _seat_body(media=False, scope="kontakt_data_whatsapp", state=_seated_state(2, scope="kontakt_data_whatsapp"))
+            response = await http.patch(_bewerbung_path(PENDING_OID), json=body, headers=_person(IDENTIFIER))
             owed = await _owed_notices(database)
 
         assert response.status_code == 204, response.text
@@ -691,17 +704,22 @@ class TestTheHoldersNotice:
             {"name": "Ortrud Ortrud-Mustermann", "seat": {"team": PENDING_SCHULE, "saison_id": ACTIVE_SAISON}, "withdrawn": ["media"]}
         )
 
-    async def test_a_referees_withdrawal_of_both_choices_names_each(self, mongo_replica_set_url: str):
-        """The site withholds the name by itself, and nothing but a holder's hand takes it off Instagram."""
+    async def test_a_referees_withdrawal_of_both_choices_names_each_and_the_club(self, mongo_replica_set_url: str):
+        """Nothing but a holder's hand takes the name off Instagram, where the club's season says which posts to search."""
 
         async with served(mongo_replica_set_url) as (http, database):
             await database[Collection.GRANTS].insert_many(grants_for_the_suite())
+            await database[Collection.SCHIEDSRICHTER].update_one({"_id": RETIRED_OID}, {"$set": {"team_id": TEAM_A_OID}})
+            await database[Collection.SAISONS].insert_one(saison_document("2027", "future"))
+            await database[Collection.SAISON_TEAMS].insert_one(saison_team_document("2027", TEAM_A_OID, "Helmholtz-Schule", "HEX"))
             body = _payload(scope="internal", state=evidence_state_of(blocks=[_einwilligung(media=True)]))
             response = await http.patch(_schiedsrichter_path(RETIRED_OID), json=body, headers=_person(RETIRED))
             owed = await _owed_notices(database)
 
         assert response.status_code == 204, response.text
-        assert owed == _told_every_holder({"name": "Rudolf Ruhestand", "seat": None, "withdrawn": ["name", "media"]})
+        assert owed == _told_every_holder(
+            {"name": "Rudolf Ruhestand", "seat": {"team": ROW_NAME_A_ACTIVE, "saison_id": ACTIVE_SAISON}, "withdrawn": ["name", "media"]}
+        )
 
 
 # The unanswered application sorts first by its id, so a read stopping at an application holding none of the person's

@@ -79,7 +79,25 @@ VALID = spiel(8, "2026-05-13")  # Unanswered yet, holding a stored line-up, so i
 LEFT_HOME = spiel(9, "2026-05-20", home=LEFT_HOME_TEAM)  # The opponent's exit by its day ends the question and the line-up owed.
 LEFT_AWAY = spiel(10, "2026-05-24", away=LEFT_AWAY_TEAM)  # The same, the departed club fielded away.
 CALLED_OFF = spiel(11, "2026-05-27", sonderereignis="ausgefallen")  # Its row not yet closed by the hourly pass, asking nothing.
-SPIELE = [VORSCHLAG, DECLINED, AGREED, OVERDUE, EXPIRED, UNDATED, MOVED, VALID, LEFT_HOME, LEFT_AWAY, CALLED_OFF]
+NOT_ASKED = spiel(12, "2026-06-03")  # No club asked about its date yet, its line-up still in time.
+NOT_ASKED_OVERDUE = spiel(13, "2026-04-02", "11:00:00")  # The same, its line-up overdue.
+NOT_ASKED_REMINDED = spiel(14, "2026-04-03", "11:00:00")  # The same, its line-up inside the reminder's window.
+SPIELE = [
+    VORSCHLAG,
+    DECLINED,
+    AGREED,
+    OVERDUE,
+    EXPIRED,
+    UNDATED,
+    MOVED,
+    VALID,
+    LEFT_HOME,
+    LEFT_AWAY,
+    CALLED_OFF,
+    NOT_ASKED,
+    NOT_ASKED_OVERDUE,
+    NOT_ASKED_REMINDED,
+]
 AUSTRITT = {"type": "rueckzug", "reason": "Schule zieht zurück", "date": "2026-05-01"}
 
 
@@ -129,7 +147,14 @@ SCHIEDSRICHTER = [
     # Tied to the team by the league and confirmed: listed by name, with a licence seen through the season.
     schiedsrichter(RITA, "rita@example.com", "Rita Richter", team_id=TEAM, schein_expires_on="2026-06-30"),
     # Entered by the team's own seat, unanswered: listed by the address the team typed.
-    schiedsrichter(KAI, CLUB_ENTRY, None, team_id=TEAM, entered_by_team_id=TEAM),
+    schiedsrichter(
+        KAI,
+        CLUB_ENTRY,
+        None,
+        team_id=TEAM,
+        entered_by_team_id=TEAM,
+        confirmation={"token_hashes": [], "sent_at": "2026-03-25", "deadline": "2026-04-08"},
+    ),
     # Retired: off the card.
     schiedsrichter(ObjectId(), "ina@example.com", "Ina Ruhe", team_id=TEAM, inactive_since="2026-03-01"),
     # Tied to the team by the league before answering: an address the team was never given, so off the card.
@@ -300,10 +325,14 @@ class TestTheOverview:
             (str(DECLINED["_id"]), "declined", "team2", {"date": "2026-04-23", "time": "17:00:00"}),
             (str(VALID["_id"]), "valid", "team1", None),
         ]
-        # Stored, locked within the hour, undated, called off, or against a club gone by its day, a fixture asks for no
-        # line-up; the overdue one comes first.
+        # The matchday's span, which the decline's calendar offers its days from.
+        assert {(entry["spieltag_start"], entry["spieltag_end"]) for entry in served["spielbestaetigungen"]} == {("2026-03-01", "2026-06-30")}
+        # Stored, locked within the hour, undated, called off, against a club gone by its day, or in time with neither a club
+        # asked about its date nor a reminder due, a fixture asks for no line-up; the overdue ones come first.
         assert [(entry["spiel_id"], entry["marks"]["phase"]) for entry in served["aufstellungen"]] == [
+            (str(NOT_ASKED_OVERDUE["_id"]), "overdue"),
             (str(OVERDUE["_id"]), "overdue"),
+            (str(NOT_ASKED_REMINDED["_id"]), "open"),
             (str(VORSCHLAG["_id"]), "open"),
             (str(DECLINED["_id"]), "open"),
             (str(MOVED["_id"]), "open"),
@@ -320,14 +349,14 @@ class TestTheOverview:
         assert served["registrierung_ends_on"] == REGISTRIERUNG_END
 
     async def test_it_lists_the_teams_referees_by_what_the_team_may_see(self, mongo_replica_set_url: str):
-        """A confirmed referee by name and the team's own unanswered entry by its address, the rest off the card."""
+        """A confirmed referee by name and the team's own unanswered entry by its address and last day, the rest off the card."""
 
         status, served = await read(mongo_replica_set_url, "overview")
 
         assert status == 200
         assert served["schiedsrichter"] == [
-            {"schiedsrichter_id": str(KAI), "name": CLUB_ENTRY, "state": "valid", "schein_state": "missing"},
-            {"schiedsrichter_id": str(RITA), "name": "Rita Richter", "state": "confirmed", "schein_state": "valid"},
+            {"schiedsrichter_id": str(KAI), "name": CLUB_ENTRY, "state": "valid", "deadline": "2026-04-08", "schein_state": "missing"},
+            {"schiedsrichter_id": str(RITA), "name": "Rita Richter", "state": "confirmed", "deadline": None, "schein_state": "valid"},
         ]
 
 
@@ -351,6 +380,9 @@ class TestTheTeamsSpiele:
             9: None,
             10: None,
             11: None,
+            12: None,
+            13: None,
+            14: None,
         }
         marks = {spiel_raw["spiel_nr"]: by_spiel[str(spiel_raw["_id"])]["aufstellung"] for spiel_raw in SPIELE}
         # Undated, against a club gone by the day, or called off: no line-up owed, as the line-up's reminder judges it.

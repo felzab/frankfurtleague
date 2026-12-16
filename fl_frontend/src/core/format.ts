@@ -38,12 +38,14 @@ const DATE_WITH_WEEKDAY_AND_YEAR = new Intl.DateTimeFormat(SITE_LOCALE, {
 });
 const YEAR = new Intl.DateTimeFormat(SITE_LOCALE, { timeZone: TIME_ZONE, year: "numeric" });
 const DATE_LONG = new Intl.DateTimeFormat(SITE_LOCALE, { timeZone: TIME_ZONE, day: "numeric", month: "long", year: "numeric" });
+const DATE_LONG_WITH_WEEKDAY = new Intl.DateTimeFormat(SITE_LOCALE, { timeZone: TIME_ZONE, dateStyle: "full" });
 const INSTANT = new Intl.DateTimeFormat(SITE_LOCALE, { timeZone: TIME_ZONE, dateStyle: "long", timeStyle: "short" });
 const INSTANT_SHORT = new Intl.DateTimeFormat(SITE_LOCALE, { timeZone: TIME_ZONE, dateStyle: "medium", timeStyle: "short" });
 // A stored time of day names no instant, so it is read in UTC, where no clock change can move it.
 const TIME_SAVED = new Intl.DateTimeFormat(SITE_LOCALE, { timeZone: "UTC", hour: "2-digit", minute: "2-digit" });
 // A stored day and time together, read in UTC as the time alone is, in the instant's own form.
 const DAY_AND_TIME_SAVED = new Intl.DateTimeFormat(SITE_LOCALE, { timeZone: "UTC", dateStyle: "long", timeStyle: "short" });
+const DAY_AND_TIME_SAVED_WITH_WEEKDAY = new Intl.DateTimeFormat(SITE_LOCALE, { timeZone: "UTC", dateStyle: "full", timeStyle: "short" });
 const NUMBER = new Intl.NumberFormat(SITE_LOCALE);
 const SIGNED = new Intl.NumberFormat(SITE_LOCALE, { signDisplay: "exceptZero" });
 const EURO = new Intl.NumberFormat(SITE_LOCALE, { style: "currency", currency: "EUR" });
@@ -77,6 +79,9 @@ export const formatYear = (day: CalendarDay): string => YEAR.format(asInstant(da
 /** „24. Oktober 2026“: a date inside a sentence or a mail. */
 export const formatDateLong = (day: CalendarDay | Date): string => DATE_LONG.format(asInstant(day));
 
+/** „Dienstag, 20. Oktober 2026“: a match's day in a mail's facts, where the weekday says whether it is a school day. */
+export const formatDateLongWithWeekday = (day: CalendarDay): string => DATE_LONG_WITH_WEEKDAY.format(asInstant(day));
+
 /** „15:30“: a stored time of day. */
 export function formatTime(time: TimeOfDay): string {
   const [hour = 0, minute = 0] = time.split(":").map(Number);
@@ -100,15 +105,19 @@ export function formatInstantShort(instant: string | Date): string {
     .join("");
 }
 
-/**
- * „14. März 2027 um 15:30“: a fixture's stored day and time inside a sentence or a mail, worded as `formatInstant`
- * words an instant. The pair is the league's wall clock and names no instant, so no zone may move it.
- */
-export function formatDayAndTime(day: CalendarDay, time: TimeOfDay): string {
+/** The league's wall clock, which names no instant, so no zone may move it. */
+function savedMoment(day: CalendarDay, time: TimeOfDay): number {
   const [year = 0, month = 1, dayOfMonth = 1] = day.split("-").map(Number);
   const [hour = 0, minute = 0] = time.split(":").map(Number);
-  return DAY_AND_TIME_SAVED.format(Date.UTC(year, month - 1, dayOfMonth, hour, minute));
+  return Date.UTC(year, month - 1, dayOfMonth, hour, minute);
 }
+
+/** „14. März 2027 um 15:30“: a fixture's stored day and time inside a sentence or a mail, worded as `formatInstant` words an instant. */
+export const formatDayAndTime = (day: CalendarDay, time: TimeOfDay): string => DAY_AND_TIME_SAVED.format(savedMoment(day, time));
+
+/** „Sonntag, 14. März 2027 um 15:30“: the same in a row of a moved match's mail, the weekday as `formatDateLongWithWeekday` gives it. */
+export const formatDayAndTimeWithWeekday = (day: CalendarDay, time: TimeOfDay): string =>
+  DAY_AND_TIME_SAVED_WITH_WEEKDAY.format(savedMoment(day, time));
 
 /**
  * „01.09.2025 – 30.06.2026“, a range's dash; the locale drops what both ends share. The

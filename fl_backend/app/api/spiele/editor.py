@@ -9,7 +9,7 @@ from pydantic import Field
 from app.api.aufstellungen.schemas import FLAufstellungMarks, FLAufstellungSummary
 from app.api.aufstellungen.services import aufstellung_marks, aufstellung_stands
 from app.api.saisons.services import has_started
-from app.api.schiedsrichter.services import LISTED_NAME, LISTED_NAME_ORDER, LISTED_NAME_STAGE
+from app.api.schiedsrichter.services import ADDRESS_PATH, LISTED_NAME, LISTED_NAME_ORDER, LISTED_NAME_STAGE
 from app.api.spielberichte.schemas import (
     FLSpielberichtBericht,
     FLSpielberichtCard,
@@ -185,6 +185,16 @@ class FLSpielbestaetigungEditorRow(BaseReadModel):
     vorschlag_open: FLSpielbestaetigungAppointment | None
 
 
+class FLSpielEditorWithoutEinwilligung(BaseReadModel):
+    """One of the match's people without the media consent, whom no picture may show, a pupil by what a picture shows: club and shirt."""
+
+    name: str
+    # The side whose club's squad the pupil is in; null for a contact person and the referee.
+    side: FLSpielSide | None = None
+    # Null too where the pupil's squad row holds none.
+    nummer: str | None = None
+
+
 class FLSpieleAdminSingleResponse(BaseReadModel):
     """One fixture for the match editor, money and `version` included, and all its sections offer and show beside it."""
 
@@ -217,8 +227,8 @@ class FLSpieleAdminSingleResponse(BaseReadModel):
     aufstellung_marks: FLSpielEditorAufstellungMarks
     # In upload order.
     photo_ids: list[CustomObjectId]
-    # The names of the match's people without the media consent, whom no picture may show, each name once.
-    without_einwilligung: list[str]
+    # The match's people without the media consent, each person once: the pupils by name, then the contact people and the referee.
+    without_einwilligung: list[FLSpielEditorWithoutEinwilligung]
 
 
 async def _junctions_of(
@@ -390,39 +400,59 @@ async def _without_einwilligung(
     *,
     spiel: FLSpielJoinedAdmin,
     saison_spieler_collection: ReadCollection,
-    spieler_collection: ReadCollection,
     saison_teams_collection: ReadCollection,
     schiedsrichter_collection: ReadCollection,
-) -> list[str]:
-    """Both squads with the players taken out, both clubs' confirmed seats and the referee, each named where no media consent stands."""
+) -> list[FLSpielEditorWithoutEinwilligung]:
+    """Both squads with the players taken out, both clubs' confirmed seats and the referee, each listed where no media consent stands."""
 
-    of_the_teams = {
-        "saison_id": spiel.saison_id,
-        "team_id": {"$in": [field.team_id for side in SIDES if (field := getattr(spiel, side)) is not None]},
-    }
+    side_of: dict[Any, FLSpielSide] = {field.team_id: side for side in SIDES if (field := getattr(spiel, side)) is not None}
+    of_the_teams = {"saison_id": spiel.saison_id, "team_id": {"$in": list(side_of)}}
     # Anything but a stored yes withholds, a record its person never confirmed included.
     withheld = {"einwilligung.media": {"$ne": True}}
     kader, junctions, schiedsrichter = await concurrently(
-        pull_whole_from_db(collection=saison_spieler_collection, db_filter=of_the_teams, projection=["spieler_id"]),
+        aggregate_many_from_db(
+            collection=saison_spieler_collection,
+            pipeline=[
+                {"$match": of_the_teams},
+                {
+                    "$lookup": {
+                        "from": Collection.SPIELER,
+                        "localField": "spieler_id",
+                        "foreignField": "_id",
+                        "pipeline": [{"$match": withheld}, {"$project": {"_id": 0, "first_name": 1, "last_name": 1, "email": 1}}],
+                        "as": "person",
+                    }
+                },
+                # A pupil whose consent stands joined none, and goes here.
+                {"$unwind": "$person"},
+                {"$sort": {"person.last_name": 1, "person.first_name": 1, "spieler_id": 1}},
+                {"$project": {"_id": 0, "team_id": 1, "nummer": 1, "person": 1}},
+            ],
+            collation=GERMAN_COLLATION,
+        ),
         pull_whole_from_db(collection=saison_teams_collection, db_filter=of_the_teams, projection=["kontakte"]),
         pull_whole_from_db(
             collection=schiedsrichter_collection,
             db_filter={"_id": None if spiel.schiedsrichter is None else spiel.schiedsrichter.schiedsrichter_id, **withheld},
-            projection={"name": LISTED_NAME},
+            projection={"name": LISTED_NAME, ADDRESS_PATH: 1},
         ),
-    )
-    spieler = await pull_whole_from_db(
-        collection=spieler_collection,
-        db_filter={"_id": {"$in": [row["spieler_id"] for row in kader]}, **withheld},
-        sort_by=[("first_name", 1), ("last_name", 1)],
-        projection=["first_name", "last_name"],
-        collation=GERMAN_COLLATION,
     )
     seated = [(junction["kontakte"] or {}).get(seat) for junction in junctions for seat in KONTAKT_SEATS]
     kontakte = [person for person in seated if seat_is_confirmed(person) and not is_given("media", person["einwilligung"].get("media"))]
 
-    # Once each, since one person may hold two seats or play and hold one.
-    return list(dict.fromkeys([*map(name_of, [*spieler, *kontakte]), *(row["name"] for row in schiedsrichter)]))
+    # Once each by address, since one person may hold two seats or play and hold one, while two may share a name.
+    listed = {
+        row["person"]["email"]: FLSpielEditorWithoutEinwilligung(
+            name=name_of(row["person"]), side=side_of[row["team_id"]], nummer=row["nummer"]
+        )
+        for row in kader
+    }
+    for person in kontakte:
+        listed.setdefault(person["email"], FLSpielEditorWithoutEinwilligung(name=name_of(person)))
+    for person in schiedsrichter:
+        listed.setdefault(person["kontakt"]["email"], FLSpielEditorWithoutEinwilligung(name=person["name"]))
+
+    return list(listed.values())
 
 
 SPIELTAG_SPAN_AS: Final = "spieltag_span"
@@ -545,7 +575,6 @@ async def read_spiel_editor(
             _without_einwilligung(
                 spiel=spiel,
                 saison_spieler_collection=saison_spieler_collection,
-                spieler_collection=spieler_collection,
                 saison_teams_collection=saison_teams_collection,
                 schiedsrichter_collection=schiedsrichter_collection,
             ),

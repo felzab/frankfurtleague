@@ -84,7 +84,8 @@ however the fixture moves afterwards. The two reach each other three ways alone:
   nothing else of it;
 - no fixture write reaches a row but an undraw of the draw, which removes the season's rows with its
   fixtures;
-- the sweep closes a row a move overtook up to an hour later.
+- the sweep closes a row a move overtook up to an hour later, or at once behind the save where the
+  fixture's old or new day is today, and behind every Vorschlag the league adopts.
 
 The answer compares the row's stored `ansetzung` values against the fixture's at the press. The
 collection also holds one rule alone, one open row per party per Ansetzung.
@@ -112,7 +113,9 @@ removed outright, with no row here brought up to date.
   confirmed. While every group is full, a complete application enters only through a replacement,
   which accepts it into a departed club's place with its people and its „Zusage“, as an acceptance
   would. An acceptance enters its club only while the season is `future`, save through the
-  replacement, which also enters an `active` season until its start (`replace_saison_started`).
+  replacement, which also enters an `active` season until its start (`replace_saison_started`). From
+  that start an `active` season's undecided applications are deleted by the next hourly pass, since
+  none can enter any more.
 - **Registration** — the season records a second window of its own, `registrierung`, which holds an
   end alone. It opens when the season is activated and runs to that end, which falls before the
   season's start (`registrierung_window_reaches_saison_start`), and its `open` flag pauses the link
@@ -130,7 +133,8 @@ removed outright, with no row here brought up to date.
 - **Activation** — `POST /saisons/{saison_id}/activate` is the only path to `active`. It refuses a
   season holding no fixtures (`activate_target_undrawn`) and one whose matchdays are not all dated
   (`activate_spieltage_undated`). It demotes the incumbent to `past`, which is refused while that
-  incumbent still has fixtures neither played nor cancelled (`activate_saison_unfinished`).
+  incumbent still has fixtures neither played nor cancelled, or a knockout fixture stored level
+  without its shoot-out (`activate_saison_unfinished`).
 - **`past`** — the end, and there is no way out of it. A finished season's points, its groups and
   the table derived from them are the record of what happened, and activating it again would reopen
   all three (`saison_past`). A season closed by mistake is repaired at the database. Its clubs'
@@ -307,16 +311,12 @@ closed.
   fixture. For one set later it is due within two calendar days of the request and before kick-off,
   which the site reads as match day at the latest
   (`fl_backend/app/api/spielbestaetigungen/services.py :: kostenbeitrag_of`).
-- **A club is told its Kostenbeitrag once the fee is settled, and again when it moves.** The
-  league's contract has the amount told with the fixture, while the request often goes out before a
-  referee is booked and then reads the fee's half as open. So once a referee is booked and both
-  clubs agreed to the Ansetzung as it stands, both clubs' confirmed seats are mailed their share, by
-  whichever write makes that true: the save booking the referee, or the second club's agreement, its
-  own, entered by the league or a discarded proposal. While both agreements hold, a save that
-  changes the share mails it again, and one that keeps it mails nothing. The share mail goes again
-  after a move both clubs agree to anew, and after the second club's agreement where the request
-  already named the whole share
-  (`fl_backend/app/api/spiele/crud.py :: owe_the_kostenbeitrag_in_session`).
+- **A club is told its Kostenbeitrag with the request, and again when it changes.** The request
+  names the costs as they stand, the fee's half open while no referee is booked. A save that changes
+  the share, a referee's first booking included, mails it to each club asked about the fixture as it
+  stands, whatever it answered. A rent changed before a referee is booked is told with the booking.
+  A move is asked about afresh, and that request names the costs. From the kick-off on no share is
+  mailed (`fl_backend/app/api/spiele/crud.py :: owe_the_kostenbeitrag_in_session`).
 
 ---
 
@@ -426,8 +426,9 @@ and never stored, so no later feature can come to depend on a flag.
 - **A referee booked onto a match their club now plays, or past their licence's last day.** The
   bracket filling a knockout side inside a result's save, and a change on the referee's own record,
   their club set or their licence's day moved earlier, are judged by no save: the first would refuse
-  a result about another fixture, the second the referee editor's save over matches it does not
-  show. The match editor names the booked referee's reason beside them.
+  a result about another fixture, and the second concerns one referee of about a dozen, whose
+  matches to come are listed on the page the change is made on. The match editor names the booked
+  referee's reason beside them.
 - **One venue or referee claimed by two fixtures under four hours apart.** `spiel_double_booked`
   refuses only a claim a save newly makes. A lifted no-show reclaiming its slot is reported, because
   which fixture moves is a competition call.
@@ -488,7 +489,7 @@ side. Each agreement's new version is compared with it as
 | § 7(1)                                       | Who decides a fine                                              | `SERVER_COPY.landing.questions.noShow`                                                                                                            |
 | Anlage 3 A 1, § 5(1)                         | That a school pays no participation fee                         | `SERVER_COPY.landing.questions.costs`                                                                                                             |
 | Anlage 3 A 2: the Kostenbeitrag              | That both clubs share a fixture's costs                         | `fl_backend/app/api/spielbestaetigungen/services.py :: kostenbeitrag_of`; `SERVER_COPY.landing.questions.costs`                                   |
-| Anlage 3 A 2: telling the amount             | That a club is told its share with the fixture                  | The request mail, `fl_backend/app/api/outbox/schemas.py :: FLSpielRequestData`, and the share once settled, `:: FLSpielKostenbeitragData`         |
+| Anlage 3 A 2: telling the amount             | That a club is told its share with the fixture                  | The request mail, `fl_backend/app/api/outbox/schemas.py :: FLSpielRequestData`, and the share when it changes, `:: FLSpielKostenbeitragData`      |
 | Anlage 3 A 2: the cap                        | The share above which a school must agree in text form          | `fl_backend/app/shared/schemas/bounds.py :: KOSTENBEITRAG_CAP_EUROS`                                                                              |
 | Anlage 3 A 3                                 | When the Kostenbeitrag falls due                                | `fl_backend/app/api/spielbestaetigungen/services.py :: KOSTENBEITRAG_DUE_DAYS` and `:: KOSTENBEITRAG_SHORT_NOTICE_DAYS`                           |
 | Anlage 3 B 1                                 | The admission prices                                            | `SERVER_COPY.landing.about.admission`                                                                                                             |

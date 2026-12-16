@@ -6,14 +6,13 @@ import { COPY } from "@/core/copy/shared";
 import { IDEMPOTENCY_KEY_FIELD } from "@/core/idempotencyKey";
 import { TURNSTILE_FIELD } from "@/core/turnstileToken";
 
+import { ArrivedStatusPage } from "./ArrivedStatusPage";
 import { Button } from "./Button";
-import { ClassicPage, ClassicTitle, mailedCard } from "./ClassicPage";
+import { ClassicPage, mailedCard } from "./ClassicPage";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { FieldStack } from "./FieldStack";
-import { FocusOnArrival } from "./FocusOnArrival";
 import { FormFooter } from "./FormFooter";
 import { HeldForm } from "./HeldForm";
-import { StatusCardBody } from "./StatusCard";
 import { useBotCheck } from "./useBotCheck";
 import { statusOf, useFormAction } from "./useFormAction";
 import { usePasskeyTouch } from "./usePasskeyTouch";
@@ -62,21 +61,7 @@ export function OneShotEnd({ children }: { children: ReactNode }) {
   useLayoutEffect(() => {
     if (end !== null) window.scrollTo(0, 0);
   }, [end]);
-  if (end !== null) {
-    const { title, ...card } = end;
-    return (
-      // The status template's page, the card inside it taking the focus: an element around the page itself would
-      // stand above its fade, which React then never starts.
-      <ClassicPage width="card">
-        <FocusOnArrival>
-          <StatusCardBody
-            {...card}
-            title={<ClassicTitle text={title} />}
-          />
-        </FocusOnArrival>
-      </ClassicPage>
-    );
-  }
+  if (end !== null) return <ArrivedStatusPage {...end} />;
   return <AnsweredEnd value={setEnd}>{children}</AnsweredEnd>;
 }
 

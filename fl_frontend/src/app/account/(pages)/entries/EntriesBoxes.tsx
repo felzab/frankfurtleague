@@ -36,9 +36,13 @@ export type Entry = {
   readonly media: boolean;
   /** A grant may be given here; where not, the box takes withdrawals alone. */
   readonly givable: boolean;
+  /** When a grant opens, on an entry still waiting on a decision: the note under each choice closed until then. */
+  readonly opens?: Copy;
   /** The id of a pupil's own photo, boxed under their entry; every other kind of record holds none. */
   readonly photo?: string | null;
 };
+
+const closedIf = (isDisabled: boolean, { opens }: Entry) => ({ isDisabled, description: isDisabled ? opens : undefined });
 
 function ScopeChoice({ entry }: { entry: Entry }) {
   const lineId = useId();
@@ -52,7 +56,7 @@ function ScopeChoice({ entry }: { entry: Entry }) {
           aria-describedby={lineId}
           name="scope"
           defaultSelected={held}
-          isDisabled={!entry.givable && !held}
+          {...closedIf(!entry.givable && !held, entry)}
         />
         <EinwilligungLine
           id={lineId}
@@ -71,7 +75,7 @@ function ScopeChoice({ entry }: { entry: Entry }) {
         choices={(["kader_public", "internal"] as const).map((value) => ({
           id: value,
           label: { record: wording.options[value] },
-          isDisabled: !entry.givable && value === "kader_public" && entry.scope !== value,
+          ...closedIf(!entry.givable && value === "kader_public" && entry.scope !== value, entry),
         }))}
       />
       <EinwilligungLine
@@ -92,7 +96,7 @@ function MediaChoice({ entry }: { entry: Entry }) {
         aria-describedby={lineId}
         name="media"
         defaultSelected={entry.media}
-        isDisabled={!entry.givable && !entry.media}
+        {...closedIf(!entry.givable && !entry.media, entry)}
       />
       <EinwilligungLine
         id={lineId}

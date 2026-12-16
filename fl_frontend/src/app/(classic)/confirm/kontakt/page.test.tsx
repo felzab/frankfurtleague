@@ -1,8 +1,15 @@
+// @vitest-environment jsdom
+import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
 import { COPY } from "@/core/copy/shared";
-import { TO_ACCOUNT, TO_HOME } from "@/kit/StatusCard";
+import { SEAT_WORDINGS } from "@/core/einwilligungWordings";
+import { ROUTES } from "@/core/routes";
+import { HeldForm } from "@/kit/HeldForm";
+import { TO_HOME } from "@/kit/StatusCard";
 import { serveBackend } from "@/test-support/backend";
+import { renderUnderNext } from "@/test-support/nextContexts";
 import { arriveWith, doubleNextRequest } from "@/test-support/nextRequest";
 
 import type { FLBewerbungEinwilligungViewAnswered, FLBewerbungEinwilligungViewSaisonPast } from "@/core/generated/client/types";
@@ -22,8 +29,13 @@ serveBackend(({ method, path, body }) =>
 doubleNextRequest();
 
 const { objectKontakt } = await import("./answerKontakt");
+const { ConfirmationFields } = await import("../ConfirmationFields");
 const { END } = await import("../ends");
 const { default: KontaktConfirmationPage } = await import("./page");
+const { default: KontaktDonePage } = await import("./done/page");
+const { default: SchiedsrichterDonePage } = await import("../schiedsrichter/done/page");
+const { default: SpielerDonePage } = await import("../spieler/done/page");
+const { default: AddressDonePage } = await import("../address/done/page");
 
 const DAY = "2026-11-04";
 
@@ -38,12 +50,12 @@ async function stateFor(served: View): Promise<MailedState> {
 // The harm: a link opened again offers no press, so the end it shows is the only account of what the person did, and an
 // objection shown as a confirmation, or the reverse, misleads in silence.
 describe("a contact's link, opened again", () => {
-  it("says the seat was confirmed, and when, leading to the account", async () => {
+  it("says the seat was confirmed, and when, leading to the person's entries", async () => {
     expect(await stateFor({ state: "confirmed", answered_at: DAY })).toMatchObject({
       state: "end",
       tone: "info",
       title: COPY.shared.end.doneOn(END.confirmed.title, DAY),
-      next: TO_ACCOUNT,
+      next: { label: COPY.shared.end.toAccount, href: ROUTES.accountEntries.path() },
     });
   });
 
@@ -76,5 +88,48 @@ describe("a closed row's link", () => {
       run: objectKontakt,
       acts: { refusal: { verb: "oppose" } },
     });
+  });
+});
+
+// The harm: a person too young reads their own date as mistyped and types a false year that the form takes.
+describe("the birthdate box of a confirmation", () => {
+  it("says the age floor of a date under it, and draws no calendar beside the date", async () => {
+    const { container } = renderUnderNext(
+      <HeldForm
+        fieldErrors={undefined}
+        rules={{}}
+        isBusy={false}
+        onSend={() => undefined}>
+        <ConfirmationFields
+          einwilligung={{ name: "whatsapp", wording: SEAT_WORDINGS.scope }}
+          media={SEAT_WORDINGS.media}
+          minimumAge={16}
+          earliestBirth="1927-11-05"
+          latestBirth="2010-11-04"
+        />
+        <button type="submit">{COPY.shared.verb.save}</button>
+      </HeldForm>,
+    );
+
+    await userEvent.click(screen.getAllByRole("spinbutton")[0] as HTMLElement);
+    await userEvent.keyboard("01012025");
+    // The form's one button: a calendar would draw its own.
+    await userEvent.click(screen.getByRole("button"));
+    expect(container.querySelector("[data-invalid] [data-kit-message]")?.textContent).toBe(COPY.shared.ageFloor(16));
+  });
+});
+
+// The harm: the form that held the focus goes with the page its answer left, so a person on the keyboard alone runs past
+// the card's one button into the foot of the page. Each done page picks its frame itself.
+describe("the done page an answer leads to", () => {
+  it.each([
+    ["a contact's", KontaktDonePage, {}],
+    ["a referee's", SchiedsrichterDonePage, {}],
+    ["a pupil's", SpielerDonePage, {}],
+    ["an address change's", AddressDonePage, { end: "new" }],
+  ] as const)("takes the focus to its title, %s", async (_, DonePage, query) => {
+    renderUnderNext(await DonePage({ params: Promise.resolve({}), searchParams: Promise.resolve(query) }));
+
+    expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1 }));
   });
 });

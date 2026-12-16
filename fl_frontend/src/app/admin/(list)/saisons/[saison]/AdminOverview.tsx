@@ -1,8 +1,9 @@
 import { notFound, redirect } from "next/navigation";
 
 import { boxRulesOf } from "@/core/action";
+import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
-import { dayOf, timeOf } from "@/core/format";
+import { dayOf, formatDate, timeOf } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { getSaisonOverview } from "@/features/saisons/queries";
@@ -16,7 +17,7 @@ import { DECLINED_CHIP, EXPIRED_CHIP } from "@/kit/stateChips";
 import { AppointmentDialog } from "./AppointmentDialog";
 
 import type { Copy, Words } from "@/core/copy";
-import type { FLOverviewFault, FLOverviewParty, FLOverviewRow, FLSpielJoinedAdmin } from "@/core/generated/client/types";
+import type { FLOverviewCardName, FLOverviewFault, FLOverviewParty, FLOverviewRow, FLSpielJoinedAdmin } from "@/core/generated/client/types";
 import type { OpenParty } from "@/features/spielbestaetigungen/ZusageDialog";
 import type { CardActRowProps } from "@/kit/Card";
 import type { ChipProps } from "@/kit/Chip";
@@ -56,17 +57,18 @@ function faultLine(fault: FLOverviewFault): Copy {
   }
 }
 
-/** The party owing first, by name, worded as the match editor words its row, so that both pages say the same of one fixture. */
-function dueLine(parties: readonly FLOverviewParty[]): Copy {
+/** The party owing first, by name: a lapsed one wherever one has lapsed, since its day is past. */
+function owedOf(parties: readonly FLOverviewParty[]): { chip?: ChipProps; line: Copy } {
   const [owing] = parties.toSorted((one, other) => one.due_by.localeCompare(other.due_by));
-  if (owing === undefined) return WORDS.missing(COPY.spielplan.answer);
-  return SERVER_COPY.saison.labelled(
-    { record: owing.name },
-    owing.asked_at === null ? SERVER_COPY.overview.notAsked : COPY.shared.answerBy(dayOf(owing.due_by)),
-  );
+  if (owing === undefined) return { line: WORDS.missing(COPY.spielplan.answer) };
+  const asked = owing.asked_at !== null;
+  const line = SERVER_COPY.saison.labelled({ record: owing.name }, asked ? COPY.shared.answerBy(dayOf(owing.due_by)) : WORDS.notAsked);
+  if (owing.lapsed_on === null) return { line };
+  // The silence of a party the league never asked is no lapsed answer.
+  return { chip: asked ? EXPIRED_CHIP : { tone: "warn", label: COPY.template.open }, line };
 }
 
-type SpielRow = Exclude<FLOverviewRow, { kind: "bewerbung" | "spielplan_missing" | "gruppe_short" }>;
+type SpielRow = Exclude<FLOverviewRow, { kind: "bewerbung" | "spielplan_missing" | "gruppe_short" | "kontakt_missing" }>;
 
 function openOf(row: SpielRow): { chip?: ChipProps; line: Copy; acts?: ReactElement } {
   const { spiel } = row;
@@ -74,14 +76,9 @@ function openOf(row: SpielRow): { chip?: ChipProps; line: Copy; acts?: ReactElem
     case "spielbestaetigung_due":
     case "spielbestaetigung_overdue": {
       const parties = row.parties.map((party): OpenParty => ({ id: party.spielbestaetigung_id, name: { record: party.name } }));
-      // The earliest day a party's answer lapsed on.
-      const lapsed = row.parties.flatMap(({ lapsed_on }) => (lapsed_on === null ? [] : [lapsed_on])).toSorted()[0];
-      const shown =
-        row.kind === "spielbestaetigung_due" || lapsed === undefined
-          ? { line: dueLine(row.parties) }
-          : { chip: EXPIRED_CHIP, line: COPY.shared.onDay(dayOf(lapsed)) };
+      const shown = owedOf(row.parties);
       const [first, ...rest] = parties;
-      return first === undefined ? shown : { ...shown, acts: zusageAct([first, ...rest]) };
+      return first === undefined ? shown : { ...shown, acts: zusageAct([first, ...rest], spiel) };
     }
     case "vorschlag_open": {
       const team = teamOf(spiel, row.team_id);
@@ -122,7 +119,7 @@ function openOf(row: SpielRow): { chip?: ChipProps; line: Copy; acts?: ReactElem
   }
 }
 
-function rowOf(row: FLOverviewRow, saison: string, bewerbungenSaison: string): CardActRowProps & { id: string } {
+function rowOf(row: FLOverviewRow, card: FLOverviewCardName, saison: string, bewerbungenSaison: string): CardActRowProps & { id: string } {
   switch (row.kind) {
     case "bewerbung":
       return {
@@ -131,14 +128,15 @@ function rowOf(row: FLOverviewRow, saison: string, bewerbungenSaison: string): C
         name: { record: row.name },
         line: WORDS.seatsConfirmed(row.seats_confirmed, KONTAKT_SEATS.length),
       };
-    // Both repaired in the season's settings, where the groups are filled and the draw is made.
+    // Its clubs, among which „Team eintragen“ stands.
     case "gruppe_short":
       return {
         id: row.gruppe,
-        href: ROUTES.adminSaison.path(saison),
+        href: `${ROUTES.adminTeams.path(saison)}?gruppe=${row.gruppe}`,
         name: SERVER_COPY.saison.gruppe(row.gruppe),
         line: WORDS.missing(COPY.shared.facts.team),
       };
+    // The season's settings, where the draw is made.
     case "spielplan_missing":
       return {
         id: row.kind,
@@ -146,15 +144,25 @@ function rowOf(row: FLOverviewRow, saison: string, bewerbungenSaison: string): C
         name: COPY.shared.saisonName(saison),
         line: WORDS.missing(COPY.page.spielplan),
       };
+    case "kontakt_missing":
+      return {
+        id: row.team_id,
+        href: ROUTES.adminTeam.path(saison, row.team_id),
+        name: { record: row.name },
+        line: ADMIN_COPY.saison.noConfirmedAddress,
+      };
   }
   const { chip, line, acts } = openOf(row);
+  const { date } = row.spiel;
+  // The card `due` is about today, and a proposed date names a day of its own, beside which the match's would confuse.
+  const day = card === "due" || row.kind === "vorschlag_open" || date === null ? null : { record: formatDate(dayOf(date)) };
   return {
     // A fixture stands once on a card.
     id: row.spiel.id,
     href: ROUTES.adminSpiel.path(saison, row.spiel.id),
     name: adminSpielName(row.spiel),
     ...(chip === undefined ? {} : { chip }),
-    line,
+    line: COPY.shared.line([day, line]),
     ...(acts === undefined ? {} : { acts }),
   };
 }
@@ -172,7 +180,7 @@ async function readOverview(of: Promise<string | null>) {
       title: WORDS.card[card],
       // The applications' list, which the title leads to whichever season's they are.
       ...(card === "bewerbungen" ? { href: ROUTES.adminBewerbungen.path(bewerbungenSaison) } : {}),
-      rows: rows.map((row) => rowOf(row, saison, bewerbungenSaison)),
+      rows: rows.map((row) => rowOf(row, card, saison, bewerbungenSaison)),
     })),
   };
 }

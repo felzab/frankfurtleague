@@ -74,11 +74,12 @@ def build_aufstellung_reminder_filter(*, saison_id: str, today: str) -> dict[str
     }
 
 
-def aufstellung_reminder_key(*, spiel_id: Any, team_id: Any, seat: str) -> str:
-    """The key of a club's line-up reminder for a fixture to one seat's mailbox: any seat's stored is the club reminded."""
+def aufstellung_reminder_key(*, spiel_id: Any, date: str, team_id: Any, seat: str) -> str:
+    """The key of a club's line-up reminder for a fixture on its day to one seat's mailbox: any seat's stored is the club reminded."""
 
-    # No line-up document exists to stamp, so the outbox row, kept far past the window, holds the reminder to one.
-    return f"aufstellung/{spiel_id}/{team_id}/{seat}"
+    # No line-up document exists to stamp, so only the outbox row holds the reminder to one; the day in the key gives a
+    # moved fixture a reminder of its own.
+    return f"aufstellung/{spiel_id}/{date}/{team_id}/{seat}"
 
 
 def find_undated_refusal(marks: FLAufstellungMarks | None) -> APIError | None:
@@ -168,7 +169,6 @@ def judge_the_names(*, entries: Sequence[FLAufstellungEntry], new: set[ObjectId]
 
 
 _NUMMER_ORDER = "nummer_order"
-_UNNUMBERED = "unnumbered"
 
 
 def build_aufstellung_kader_pipeline(*, saison_id: str, team_id: ObjectId) -> list[Mapping[str, Any]]:
@@ -199,14 +199,12 @@ def build_aufstellung_kader_pipeline(*, saison_id: str, team_id: ObjectId) -> li
                 "rolle": 1,
                 "is_nachnominiert": 1,
                 "inactive_since": 1,
-                # The number as the shirt reads it, so `7` comes before `10`; null for a row holding none.
-                _NUMMER_ORDER: {"$convert": {"input": "$nummer", "to": "int", "onError": None, "onNull": None}},
+                # The number as the shirt reads it, so `7` comes before `10`; with four digits at most, a row holding none comes last.
+                _NUMMER_ORDER: {"$convert": {"input": "$nummer", "to": "int", "onError": 10000, "onNull": 10000}},
             }
         },
-        # A null sorts ahead of every number, so the rows holding none are put after the numbered ones.
-        {"$set": {_UNNUMBERED: {"$eq": [f"${_NUMMER_ORDER}", None]}}},
-        {"$sort": {_UNNUMBERED: 1, _NUMMER_ORDER: 1, "last_name": 1, "first_name": 1, "spieler_id": 1}},
-        {"$unset": [_NUMMER_ORDER, _UNNUMBERED]},
+        {"$sort": {_NUMMER_ORDER: 1, "last_name": 1, "first_name": 1, "spieler_id": 1}},
+        {"$unset": _NUMMER_ORDER},
     ]
 
 

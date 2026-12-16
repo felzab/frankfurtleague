@@ -152,6 +152,35 @@ describe("the match page's server render", () => {
     expect(groups.map(({ kind }) => kind)).toStrictEqual(["tiles", "folds"]);
   });
 
+  // The harm: „Noch keine“ under a result entered by hand, or left by a report set aside, promising goals that may never come.
+  it("says of a match without an adopted report that its goals are still to come before its result alone", async () => {
+    const kindOf = async (spiel: Partial<FLSpielPageResponse["spiel"]>) => {
+      const unadopted: FLSpielPageResponse = {
+        ...FORFEIT,
+        spiel: { ...FORFEIT.spiel, sonderereignis: null, ...spiel },
+        bericht: { scorers: null, cards: null },
+      };
+      backend.answerWith(({ method, path }) => {
+        if (method !== "GET") return undefined;
+        if (path === "/saisons/frame") return FRAME;
+        return path === `/saisons/2027/spiele/${SPIEL_ID}` ? unadopted : undefined;
+      });
+      const page = SpielPage({
+        params: Promise.resolve({ saison: "2027", spiel: SPIEL_ID }),
+        searchParams: Promise.resolve({}),
+      }) as ReactElement<{
+        record: Promise<ReadRecord>;
+      }>;
+      const events = (await page.props.record).groups.find((group) => group.kind === "events");
+      assert(events?.kind === "events");
+      return events.empty;
+    };
+    const plural = SERVER_COPY.saison.spiel.officialToreAndCards;
+
+    expect(await kindOf({ ergebnis: "0:0" })).toStrictEqual({ kind: "unrecorded", plural });
+    expect(await kindOf({ ergebnis: null })).toStrictEqual({ kind: "none", plural });
+  });
+
   // The harm: a photo on the line-up nobody can open or report, which looks the same as one that can.
   it("opens a line-up mark's photo in the viewer, and a mark without one takes no press", async () => {
     const played: FLSpielPageResponse = {

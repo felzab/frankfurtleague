@@ -30,19 +30,21 @@ export const AREA_COPY = catalogue({
     leagueDecides: LEAGUE_DECIDES,
     /** The squad's rows the cap counts, against the cap. */
     kaderCount: (size: number, cap: number) => `${COPY.shared.kader} ${COPY.shared.ofTotal(size, cap)}`,
+    /** A card's title, so without the full stop of `COPY.shared.empty.noneOne`. */
+    noKader: "Noch kein Kader",
 
     registrierung: {
       search: COPY.shared.search(COPY.page.registrierungen),
       /** Around the league's address, which the page sets as its link. */
       linkFromLeague: (league: TextLink<Words>) => ["Den Registrierungslink schickt die Liga, erreichbar unter ", league, "."] as const,
-      /** The registration's address is a stored person's. */
+      /** The registration's address is a stored person's, of the same name and birthdate. */
       returning: "War schon in der Liga",
-      /** A live row of the squad carries the registration's name or its person, which may be a namesake. */
+      /** A live row of the squad carries the registration's name, which may be a namesake's. */
       inKader: "Name steht schon im Kader",
       declineConsequence: "Die Person kommt nicht in den Kader.",
       /** A contact seat is served no address, so the line names the person alone. */
       earlierEntry: (name: Words) => `Ein früherer Eintrag nennt ${textOf(name)}.`,
-      admitAs: (name: Words) => `Als ${textOf(name)} aufnehmen`,
+      admitAs: "Dieselbe Person, aufnehmen",
       otherPerson: "Andere Person, ablehnen",
     },
   },

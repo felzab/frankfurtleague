@@ -36,7 +36,8 @@ function SpielortField({ onCreate, onChange }: { onCreate: (typed: string) => vo
 
 describe("a combo box's create entry", () => {
   // The harm: a create press changing the field's value, which the next save of any other field carries along unasked.
-  it("hands on the typed text and leaves the value as it was", async () => {
+  // A press into the box, or on the arrow after a choice, that left the old name standing would join it to the new one.
+  it("hands on the text typed after a choice and a press on the arrow, alone, and leaves the value as it was", async () => {
     const onCreate = vi.fn();
     const onChange = vi.fn();
     render(
@@ -45,12 +46,32 @@ describe("a combo box's create entry", () => {
         onChange={onChange}
       />,
     );
-    const input = screen.getByRole("combobox");
-    await userEvent.clear(input);
-    await userEvent.type(input, "Sportpark Süd");
+    await userEvent.click(screen.getByRole("combobox"));
+    await userEvent.keyboard("West");
+    await userEvent.click(screen.getByRole("option", { name: "Sportplatz West" }));
+    await userEvent.click(screen.getByRole("button"));
+    await userEvent.keyboard("Sportpark Süd");
     await userEvent.click(screen.getByRole("option", { name: CREATE }));
     expect(onCreate).toHaveBeenCalledWith("Sportpark Süd");
-    expect(onChange).not.toHaveBeenCalledWith(expect.anything());
+    expect(onChange).toHaveBeenCalledExactlyOnceWith("west");
+  });
+});
+
+describe("a combo box's search", () => {
+  // The harm: a pupil who leaves out a hyphen finds no school and enters a known one as new, which makes a second club.
+  it("finds a name with a hyphen by its words typed with a space", async () => {
+    render(
+      <ComboBox
+        label={SPIELORT}
+        options={[
+          { id: "goethe", label: { record: "Goethe-Brion Höchst-Unterliederbach" } },
+          { id: "ost", label: { record: "Sportplatz Ost" } },
+        ]}
+        plural={COPY.page.adminSpielorte}
+      />,
+    );
+    await userEvent.type(screen.getByRole("combobox"), "goethe brion");
+    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["Goethe-Brion Höchst-Unterliederbach"]);
   });
 });
 

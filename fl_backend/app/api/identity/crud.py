@@ -25,6 +25,7 @@ from app.api.identity.services import (
     EntryKind,
     awaits_confirmation,
     build_bewerbung_pipeline,
+    build_booked_spiele_pipeline,
     build_erasure_due_page_pipeline,
     build_erasure_grant_pipeline,
     build_erasure_pupil_pipeline,
@@ -61,7 +62,9 @@ from app.api.outbox.schemas import FLWithdrawalNoticeChoice
 from app.api.outbox.services import ERASURE_SPARED_KINDS
 from app.api.registrierungen.crud import erase_registrierungen_in_session
 from app.api.registrierungen.services import build_own_registrierung_filter
+from app.api.saisons.services import SAISON_AS
 from app.api.schiedsrichter.crud import erase_schiedsrichter_in_session
+from app.api.spiele.schemas import is_played
 from app.api.spieler.crud import erase_person_in_session
 from app.core.collections import Collection
 from app.core.concurrency import concurrently
@@ -294,12 +297,26 @@ async def resolve_subject(
     )
 
 
+async def count_spiele_to_come(subject: Subject, *, spiele_collection: ReadCollection, now: datetime, session: AsyncClientSession) -> int:
+    """How many fixtures lose their referee with the subject: the bookings the erasure takes off, a played one keeping its own."""
+
+    if not subject.schiedsrichter:
+        return 0
+    booked = await aggregate_many_from_db(
+        collection=spiele_collection, pipeline=build_booked_spiele_pipeline(row["_id"] for row in subject.schiedsrichter), session=session
+    )
+
+    return sum(not is_played(date=spiel.get("date"), time=spiel.get("time"), now=now) for spiel in booked)
+
+
 @dataclass(frozen=True, kw_only=True)
 class EndedByHand:
-    """What an erasure ends that a holder carries out by hand, and the first record granting it, which names the person."""
+    """What an erasure ends that a holder carries out by hand, and the record naming the person, the highest `ended_by_hand` ranks."""
 
-    about: str
+    collection: Collection
+    row: Mapping[str, Any]
     name: str
+    phone: str | None
     withdrawn: list[FLWithdrawalNoticeChoice]
 
 
@@ -310,29 +327,43 @@ def _granted(block: Mapping[str, Any] | None) -> list[FLEinwilligungChoice]:
 def ended_by_hand(subject: Subject) -> EndedByHand | None:
     """The consents a holder carries out by hand that any record the erasure takes grants; `None` where none does."""
 
-    granting: list[tuple[str, str, list[FLWithdrawalNoticeChoice]]] = []
+    granting: list[tuple[Collection, Mapping[str, Any], str, str | None, list[FLWithdrawalNoticeChoice]]] = []
     for collection, rows in ((Collection.SAISON_TEAMS, subject.saison_teams), (Collection.BEWERBUNGEN, subject.bewerbungen)):
         for row, seat in seats_naming(rows, subject.identifier):
             person = person_of(row.get("kontakte"), seat) or {}
             withdrawn = withdrawn_by_hand(_granted(person.get("einwilligung")), scope="whatsapp")
-            granting.append((f"{collection}/{row['_id']}", name_of(person), withdrawn))
+            granting.append((collection, row, name_of(person), person.get("phone"), withdrawn))
     pupil = [] if subject.spieler is None else [subject.spieler]
-    for collection, rows, fields in (
-        (Collection.SCHIEDSRICHTER, subject.schiedsrichter, ("first_name", "last_name")),
-        (Collection.SPIELER, pupil, ("first_name", "last_name")),
-        (Collection.REGISTRIERUNGEN, subject.registrierungen, ("first_name", "last_name")),
+    for collection, rows in (
+        (Collection.SCHIEDSRICHTER, subject.schiedsrichter),
+        (Collection.SPIELER, pupil),
+        (Collection.REGISTRIERUNGEN, subject.registrierungen),
     ):
         for row in rows:
             withdrawn = withdrawn_by_hand(_granted(row.get("einwilligung")), scope="name")
-            granting.append((f"{collection}/{row['_id']}", name_of(row, fields), withdrawn))
+            granting.append((collection, row, name_of(row), None, withdrawn))
 
-    held = [entry for entry in granting if entry[2]]
+    def shown(entry: tuple[Any, ...]) -> tuple[bool, bool, str]:
+        collection, row, *_ = entry
+        if collection == Collection.SAISON_TEAMS:
+            return True, row[SAISON_AS][0]["status"] != "future", row["saison_id"]
+        return False, collection != Collection.BEWERBUNGEN, ""
+
+    # A season begun ahead of a planned one, the newest first, and an application last, since nothing was shown of either yet.
+    held = sorted((entry for entry in granting if entry[4]), key=shown, reverse=True)
     if not held:
         return None
-    ended = {choice for _, _, withdrawn in held for choice in withdrawn}
-    about, name, _ = held[0]
+    ended = {choice for *_, withdrawn in held for choice in withdrawn}
+    collection, row, name, *_ = held[0]
+    phone = next((phone for *_, phone, withdrawn in held if "whatsapp" in withdrawn), None)
 
-    return EndedByHand(about=about, name=name, withdrawn=[choice for choice in get_args(FLWithdrawalNoticeChoice.__value__) if choice in ended])
+    return EndedByHand(
+        collection=collection,
+        row=row,
+        name=name,
+        phone=phone,
+        withdrawn=[choice for choice in get_args(FLWithdrawalNoticeChoice.__value__) if choice in ended],
+    )
 
 
 def _mail_sites_naming(row: Mapping[str, Any], identifier: str) -> list[str]:

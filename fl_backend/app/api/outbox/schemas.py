@@ -70,8 +70,7 @@ class FLGrantData(BaseReadModel):
     new_address: str | None
     # When what waits takes effect, on a start alone.
     effective_from: AwareDatetime | None
-    # Whom this copy reaches, as each recipient's copy is composed: the person the notice is about, and the owner, who has
-    # nobody above to report a wrong change to.
+    # Whom this copy reaches, as each recipient's copy is composed: the person the notice is about, and the owner.
     concerned: bool
     owner: bool
 
@@ -82,7 +81,7 @@ type FLWithdrawalNoticeChoice = Literal["name", "whatsapp", "media"]
 
 
 class FLWithdrawalNoticeSeat(BaseReadModel):
-    """The contact seat a withdrawal was pressed on: its club's name on that row or application, and the season."""
+    """The club a person is named with, by its name on that season's row or on the application, and the season."""
 
     team: str
     saison_id: str
@@ -94,8 +93,10 @@ class FLWithdrawalNoticeData(BaseReadModel):
     kind: Literal["withdrawal_notice"]
     # The person as their record names them, the name an administrator reads on its page.
     name: str
-    # Null on a pupil's, a referee's or a registration's record, and on an erasure.
+    # Null where the person's record leads to no club in any season, as a referee entered without one.
     seat: FLWithdrawalNoticeSeat | None
+    # The number a WhatsApp group shows a member by; null unless WhatsApp is among `withdrawn`.
+    phone: str | None
     withdrawn: list[FLWithdrawalNoticeChoice] = Field(min_length=1)
     # Set where the person erased their account, which ended every consent of `withdrawn` with its records.
     erased: bool
@@ -174,6 +175,7 @@ class FLSpielRequestData(BaseReadModel):
     # That club and the fixture's season, which name the team's own pages: the reader answers there, signed in.
     team_id: CustomObjectId
     saison_id: str
+    spiel_nr: int
     ansetzung: FLSpielMailAnsetzung
     # The row's stored deadline, which a reminder repeats.
     deadline: CustomDateString
@@ -189,11 +191,14 @@ class FLSpielRequestData(BaseReadModel):
 
 
 class FLSpielKostenbeitragData(BaseReadModel):
-    """A club's share of a fixture's costs once its referee is booked and both clubs agreed to the Ansetzung, or once a save moves it."""
+    """A club's share of a fixture's costs after a change, its half of the booked referee's fee included."""
 
     kind: Literal["spiel_kostenbeitrag"]
+    # The reader's own club, one of the two sides.
+    team: str
+    spiel_nr: int
     ansetzung: FLSpielMailAnsetzung
-    # The request's three facts, named as there, the fee's half settled here.
+    # The request's three facts, named as there, the fee's half never null here.
     kostenbeitrag_mietpreis: float
     kostenbeitrag_payment: float
     kostenbeitrag_due_on: CustomDateString
@@ -204,19 +209,21 @@ class FLSpielEinteilungData(BaseReadModel):
 
     kind: Literal["spiel_einteilung"]
     ansetzung: FLSpielMailAnsetzung
+    # The whole fee agreed for this fixture, in euros.
+    payment: int
     # The slot a move left, on the Einteilung for the slot it moved to, which is then the one mail telling the referee of
     # the move; null on every other Einteilung.
     moved_from: FLSpielMailAppointment | None
 
 
 class FLSpielMovedData(BaseReadModel):
-    """A party's word that a fixture it was asked about left that slot, owed where no request about its new slot goes now.
+    """A party's word that a fixture left the slot it was asked about or last told of, owed where no request about its new slot goes now.
 
     Where the new slot is asked at once, the request about it carries the move instead.
     """
 
     kind: Literal["spiel_moved"]
-    # The slot the party was asked about, which no longer stands.
+    # The slot the party was asked about or last told of, which no longer stands.
     appointment: FLSpielMailAppointment
     # The slot the fixture holds now, its ground among the rest, null where it holds no day, hour or second side yet, or
     # the party is no longer one of its parties.
@@ -232,7 +239,7 @@ type FLSpielNoticeEvent = Literal["ausgefallen", "annulliert", "nichtantreten_te
 
 
 class FLSpielNoticeData(BaseReadModel):
-    """A party's word that a fixture it was asked about will not be played: the slot it was asked about, and the event."""
+    """A party's word that a fixture it was asked about will not be played: the slot it was asked about or last told of, and the event."""
 
     kind: Literal["spiel_cancelled"]
     appointment: FLSpielMailAppointment
@@ -275,6 +282,16 @@ class FLAufstellungReminderData(BaseReadModel):
     ansetzung: FLSpielMailAnsetzung
     # Carried, so the mail states the moment and no builder counts the days a second time.
     due_at: AwareDatetime
+
+
+class FLBerichtReminderData(BaseReadModel):
+    """A referee's one reminder that a match they officiated has no report yet: the match, and where its report is written."""
+
+    kind: Literal["bericht_reminder"]
+    # The match and its season, which name the report's own page: the reader writes it there, signed in.
+    spiel_id: CustomObjectId
+    saison_id: str
+    ansetzung: FLSpielMailAnsetzung
 
 
 class FLSpielMailEntry(BaseReadModel):
@@ -502,6 +519,7 @@ FLOutboxData = Annotated[
     | FLSpielEinteilungLiftedData
     | FLSpielVorschlagDiscardedData
     | FLAufstellungReminderData
+    | FLBerichtReminderData
     | FLSpielAwardedData
     | FLSpielErgebnisVoidedData
     | FLAustrittNoticeData
@@ -546,6 +564,7 @@ type FLOutboxKind = Literal[
     "spiel_einteilung_lifted",
     "spiel_vorschlag_discarded",
     "aufstellung_reminder",
+    "bericht_reminder",
     "spiel_awarded",
     "spiel_ergebnis_voided",
     "austritt_notice",

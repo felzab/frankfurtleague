@@ -20,7 +20,7 @@ const CreateSpielortForm = z.object({
   default_mietpreis: numberBox(shape.default_mietpreis),
 });
 
-/** Creates a venue from the create dialog's boxes, a name another venue holds refused on the name's box. */
+/** Creates a venue from the create dialog's boxes, answering its id, a name another venue holds refused on the name's box. */
 export const createSpielort = action({
   lane: "admin",
   name: "createSpielort",
@@ -31,7 +31,7 @@ export const createSpielort = action({
     house_number: COPY.shared.address.houseNumberExample,
   },
   run: async ({ default_mietpreis, name, ...address }) => {
-    await spielortePostSpielort({ name, default_mietpreis, address });
-    return { ok: true, value: undefined };
+    const { id } = await spielortePostSpielort({ name, default_mietpreis, address });
+    return { ok: true, value: id };
   },
 });

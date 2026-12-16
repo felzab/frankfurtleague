@@ -42,6 +42,7 @@ WINDOWS: dict[str, Any] = {
     "bewerbung": {"open": True, "start": "2026-11-06", "end": "2027-01-05"},
     "registrierung": {"open": True, "end": "2027-03-01"},
 }
+NO_WINDOW = {"registrierung": None}
 PAUSED = {"bewerbung": {**WINDOWS["bewerbung"], "open": False}, "registrierung": {**WINDOWS["registrierung"], "open": False}}
 
 
@@ -107,6 +108,10 @@ def test_the_stage_a_planned_saison_stands_at(today: str, fields: dict[str, Any]
     [
         pytest.param("2027-03-01", (FIRST, SECOND, FINALE), {}, ("registrierung", True), ["coming"] * 3, id="registration"),
         pytest.param("2027-02-20", (FIRST, SECOND, FINALE), PAUSED, ("registrierung", False), ["coming"] * 3, id="registration-paused"),
+        pytest.param("2027-03-14", (FIRST, SECOND, FINALE), NO_WINDOW, ("registrierung", False), ["coming"] * 3, id="no-registration-window"),
+        pytest.param(
+            "2027-03-15", (FIRST, SECOND, FINALE), NO_WINDOW, ("spieltag", False), ["now", "coming", "coming"], id="no-window-from-the-start-on"
+        ),
         pytest.param("2027-03-02", (FIRST, SECOND, FINALE), {}, ("spieltag", False), ["now", "coming", "coming"], id="after-registration"),
         pytest.param("2027-03-20", (FIRST, SECOND, FINALE), {}, ("spieltag", True), ["now", "coming", "coming"], id="a-running-matchday"),
         pytest.param("2027-03-30", (SECOND, FINALE), {}, ("spieltag", False), ["done", "now", "coming"], id="between-matchdays"),

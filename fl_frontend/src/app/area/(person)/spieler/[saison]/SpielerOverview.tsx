@@ -31,7 +31,8 @@ export const saisonOf = cache(async (saison: string) => {
 const factOf = (value: string | null) => (value === null ? COPY.shared.noValue : { record: value });
 
 function tilesOf(saison: string, kader: FLSpielerSelfKaderRow, isPublic: boolean): readonly [StatTile, StatTile, StatTile, StatTile, StatTile] {
-  const chip = rowChip(kader);
+  // The pupil's own page shows no mark of a shared number.
+  const chip = rowChip({ ...kader, nummer_double: false });
   return [
     {
       label: COPY.shared.facts.team,
@@ -58,7 +59,6 @@ async function readSaison(of: Promise<string | null>): Promise<ReadRecord> {
   const read = await saisonOf(saison);
   if (read === null) notFound();
   const { kader, spiele } = read;
-  const deregistered = kader.inactive_since !== null;
   const isPublic = await isPublicSaison(saison);
   return {
     title: TITLE,
@@ -73,7 +73,7 @@ async function readSaison(of: Promise<string | null>): Promise<ReadRecord> {
             }
           : {}),
         spiele: spiele.map((spiel) => {
-          const chip = spielChipOf(spiel, deregistered);
+          const chip = spielChipOf(spiel);
           const { head, spiel: row } = headedSpielOf(spiel, isPublic);
           return { head, spiel: { ...row, ...(chip === undefined ? {} : { chip }) } };
         }),

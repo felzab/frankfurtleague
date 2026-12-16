@@ -261,7 +261,7 @@ describe("what the browser takes and the server refuses", () => {
 });
 
 describe("a digits field", () => {
-  it("takes digits alone, a letter reading „Format: 123“ at the send", async () => {
+  it("takes digits alone, a letter reading „Format: 12“ at the send", async () => {
     const sent = await pressing(
       <TextField
         label={COPY.shared.startelf}

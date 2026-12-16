@@ -400,8 +400,40 @@ async def call_own_view(database: AsyncDatabase, client: AsyncMongoClient, email
 
     async with client.start_session(snapshot=True) as session:
         return await get_account_erasure_view(
-            identifier=email, records=record_collections(database), **wired(get_account_erasure_view, database), session=session
+            identifier=email,
+            records=record_collections(database),
+            **wired(get_account_erasure_view, database),
+            session=session,
+            germany_now=NOW,
         )
+
+
+@pytest.mark.db
+async def test_the_own_preview_counts_the_booked_spiele_to_come_and_no_played_one(mongo_replica_set_url: str):
+    """Uncounted, a referee deletes the account without learning that matches lose their referee by it."""
+
+    schiedsrichter_id = ObjectId()
+    async with on_a_league(mongo_replica_set_url) as (database, client):
+        await database[Collection.SCHIEDSRICHTER].insert_one(
+            documents.schiedsrichter_document(schiedsrichter_id, email=UNKNOWN_EMAIL, name=None, default_payment=None, einwilligung=None)
+        )
+        await database[Collection.SPIELE].insert_many(
+            [
+                documents.spiel_document(
+                    spiel_id=ObjectId(),
+                    saison_id=LATER_SAISON,
+                    spiel_nr=spiel_nr,
+                    spieltag_id=ObjectId(),
+                    date=date,
+                    time="18:00:00",
+                    schiedsrichter={"schiedsrichter_id": schiedsrichter_id, "payment": 25},
+                )
+                for spiel_nr, date in enumerate(("2026-03-31", "2026-04-02", "2026-04-03"), start=1)
+            ]
+        )
+        view = await call_own_view(database, client, UNKNOWN_EMAIL)
+
+    assert view.spiele == 2
 
 
 @pytest.mark.db

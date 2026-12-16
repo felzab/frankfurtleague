@@ -11,7 +11,7 @@ from app.api.schiedsrichter.schemas import (
     FLSchiedsrichterSpiel,
     schein_state_of,
 )
-from app.api.spielberichte.services import takes_a_bericht
+from app.api.spielberichte.services import sides_changed, takes_a_bericht
 from app.api.spielbestaetigungen.crud import JUDGED_JUNCTION_FIELDS, OWN_ROW_FIELDS
 from app.api.spielbestaetigungen.services import AnsetzungState, austritt_ends_the_booking, schiedsrichter_state_of
 from app.api.spiele.schemas import SONDEREREIGNIS_KEEPING_ITS_SLOT, is_played, unplayed_filter
@@ -474,7 +474,7 @@ def build_self_spiele_pipeline(*, saison_id: str, schiedsrichter_ids: Sequence[A
                 "from": Collection.SPIELBERICHTE,
                 "localField": "_id",
                 "foreignField": "spiel_id",
-                "pipeline": [{"$project": {"_id": 0, "submitted_at": "$bericht.submitted_at"}}],
+                "pipeline": [{"$project": {"_id": 0, "submitted_at": "$bericht.submitted_at", "sides": "$bericht.sides"}}],
                 "as": BERICHT_AS,
             }
         },
@@ -493,7 +493,6 @@ def compose_self_spiel(spiel: Mapping[str, Any], *, now: datetime) -> FLSchiedsr
     officiates = not austritt_ends_the_booking(spiel)
     # As the report's own read judges its form open.
     reportable = officiates and takes_a_bericht(spiel, now=now) and saison["status"] != "past"
-    submitted_at = None if bericht is None else bericht.get("submitted_at")
 
     # The joined fixture whole, as the club's list validates it, the model serving what the public reads serve of it.
     return FLSchiedsrichterSpiel.model_validate(
@@ -508,16 +507,19 @@ def compose_self_spiel(spiel: Mapping[str, Any], *, now: datetime) -> FLSchiedsr
             ),
             "officiates": officiates,
             "past": is_played(date=spiel.get("date"), time=spiel.get("time"), now=now),
-            "submitted_at": submitted_at,
+            "submitted_at": None if bericht is None else bericht["submitted_at"],
             "reportable": reportable,
-            "bericht_owed": owes_a_bericht(reportable=reportable, submitted_at=submitted_at, sonderereignis=spiel.get("sonderereignis")),
+            "bericht_owed": owes_a_bericht(reportable=reportable, bericht=bericht, spiel_raw=spiel),
         }
     )
 
 
-def owes_a_bericht(*, reportable: bool, submitted_at: datetime | None, sonderereignis: str | None) -> bool:
-    """Whether the referee owes the fixture's report: one it takes now and none sent, on a fixture that kept its slot."""
+def owes_a_bericht(*, reportable: bool, bericht: Mapping[str, Any] | None, spiel_raw: Mapping[str, Any]) -> bool:
+    """Whether the referee owes the fixture's report: one it takes now and none sent on its clubs, on a fixture that kept its slot."""
+
+    # A report naming another club than the fixture now fields tells of the match before the replay.
+    sent = bericht is not None and not sides_changed(bericht["sides"], spiel_raw)
 
     # An abandoned one included, which used the ground and the referee: a no-show used neither, so its report stays open
     # to write and nobody owes it.
-    return reportable and submitted_at is None and sonderereignis in SONDEREREIGNIS_KEEPING_ITS_SLOT
+    return reportable and not sent and spiel_raw.get("sonderereignis") in SONDEREREIGNIS_KEEPING_ITS_SLOT

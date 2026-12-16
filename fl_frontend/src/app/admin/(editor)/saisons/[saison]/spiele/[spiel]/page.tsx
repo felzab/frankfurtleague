@@ -4,14 +4,13 @@ import { boxRulesOf } from "@/core/action";
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 import { dayOf, formatDate, timeOf } from "@/core/format";
-import { FLSonderereignis } from "@/core/generated/client/types";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { AUFSTELLUNG_CHIP, STARTERS_MAX } from "@/features/aufstellungen/constants";
 import { vorschlagActs, zusageAct } from "@/features/spielbestaetigungen/answerActs";
 import { ZusageDialog } from "@/features/spielbestaetigungen/ZusageDialog";
-import { adminSpielChipOf, adminSpielName, previewOf, quelleWords, sonderereignisCalloutOf } from "@/features/spiele/blocks";
-import { byMinute, creditedSide, isForfeit, isNoShow } from "@/features/spiele/ergebnis";
+import { adminSpielName, previewOf, quelleWords, sonderereignisCalloutOf, spielStateChipOf, whenOf } from "@/features/spiele/blocks";
+import { byMinute, creditedSide, isNoShow } from "@/features/spiele/ergebnis";
 import { getAdminSpiel } from "@/features/spiele/queries";
 import { saveSpiel } from "@/features/spiele/saveSpiel";
 import { NOBODY, requiredOf, takesNoErgebnis, valuesOf } from "@/features/spiele/spielValues";
@@ -49,16 +48,6 @@ import type { Adoption, Spielbericht, Team } from "./SpielEditor";
 type Props = PageProps<"/admin/saisons/[saison]/spiele/[spiel]">;
 
 const WORDS = ADMIN_COPY.spiel;
-
-const SONDEREREIGNISSE: Readonly<Record<FLSonderereignis, Copy>> = {
-  ausgefallen: COPY.spielplan.sonderereignis.ausgefallen,
-  nichtantreten_team1: WORDS.nichtantretenTeam1,
-  nichtantreten_team2: WORDS.nichtantretenTeam2,
-  abgebrochen: COPY.spielplan.sonderereignis.abgebrochen,
-  annulliert: COPY.spielplan.sonderereignis.annulliert,
-  spielverlust_team1: WORDS.spielverlustTeam1,
-  spielverlust_team2: WORDS.spielverlustTeam2,
-};
 
 const SPIELBERICHT_HEAD: TableHead = {
   nameLabel: COPY.shared.spieler,
@@ -170,41 +159,44 @@ function adoptionOf(view: FLSpieleAdminSingleResponse): Adoption | null {
   if (proposal === null) return null;
   const adopted = { ...valuesOf(spiel), ...proposal.values, sonderereignis: bericht.ergebnis_vorschlag.sonderereignis };
   const refused = requiredOf(adopted, spiel.saison_phase, view.elfmeterschiessen_in_gruppenphase).some((box) => box in proposal.values);
-  return { ...proposal, version: bericht.version, differing: bericht.state === "differing", adoptable: !refused };
+  // The remarks stand further down, so the line beside „Übernehmen“ says that there are some.
+  const text = COPY.shared.line([proposal.text, bericht.remarks === null ? null : COPY.spielplan.remarks]);
+  return { ...proposal, text, version: bericht.version, differing: bericht.state === "differing", adoptable: !refused };
 }
-
-type Slot = { date: string | null; time: string | null };
 
 const ANSWER_MISSING = SERVER_COPY.overview.missing(COPY.spielplan.answer);
 
 /**
- * Asked nothing about the match as it stands: no row, one about a left slot holding no answer, one about a call-off
- * since undone, or one in time that nobody could be mailed on.
+ * Asked nothing about the match as it stands: no row, one about a left slot holding no answer, one a call-off ended
+ * unanswered or since undone, or one nobody could be mailed on, in time or lapsed.
  */
-const notAsked = (row: FLSpielbestaetigungEditorRow | undefined): boolean =>
+const notAsked = (row: FLSpielbestaetigungEditorRow | undefined, spiel: FLSpielJoinedAdmin): boolean =>
   row === undefined ||
   (row.state === "invalid" && row.answer === null) ||
-  row.state === "cancelled" ||
-  (row.state === "valid" && row.asked_at === null);
+  (row.state === "cancelled" && (row.answer === null || spiel.sonderereignis === null)) ||
+  ((row.state === "valid" || row.state === "expired") && row.asked_at === null);
+
+const asksAbout = (row: FLSpielbestaetigungEditorRow, spiel: FLSpielJoinedAdmin): boolean =>
+  row.ansetzung.date === spiel.date && row.ansetzung.time === spiel.time;
 
 /**
  * `requestOn` is the day the hourly pass first asks a party it has not asked about the match as it stands; a row minted
- * while its club held no confirmed seat is asked once one confirms, on no day the read can name.
+ * while its club held no confirmed seat is asked once one confirms, on no day the read can name, or never once lapsed.
  */
 function answerRow(
   id: string,
   name: Words,
   plaque: string | null,
   row: FLSpielbestaetigungEditorRow | undefined,
-  slot: Slot,
+  spiel: FLSpielJoinedAdmin,
   requestOn: string | null,
 ): AnswerRow {
   const shown = { id, name, ...(plaque === null ? {} : { plaque: { record: plaque } }) };
   // Both wait in the warn hue, a party never asked on the league and one asked on its answer; `notAsked` holds the
   // missing row too, but only the test here narrows the type for the branches below.
-  if (row === undefined || notAsked(row)) {
-    const waitsOnASeat = row?.state === "valid" && row.asked_at === null;
-    const line = requestOn === null || waitsOnASeat ? SERVER_COPY.overview.notAsked : SERVER_COPY.overview.requestOn(dayOf(requestOn));
+  if (row === undefined || notAsked(row, spiel)) {
+    const unmailed = row?.state === "valid" || row?.state === "expired";
+    const line = requestOn === null || unmailed ? SERVER_COPY.overview.notAsked : SERVER_COPY.overview.requestOn(dayOf(requestOn));
     return { ...shown, chip: { tone: "warn", label: COPY.template.open }, line };
   }
   if (row.state === "expired") {
@@ -215,38 +207,36 @@ function answerRow(
   const { answer } = row;
   // Unanswered and in time: its party may still answer, a referee until the slot's day, which no deadline binds.
   if (answer === null) return { ...shown, chip: owedChip(ANSWER_MISSING), line: COPY.shared.answerBy(dayOf(row.due_by)) };
+  const chip = answer.kind === "agreed" ? AGREED_CHIP : DECLINED_CHIP;
+  // A party agreeing gives no reason, so an agreement's is the league's own: how the agreement it entered reached it.
   const reason = answer.reason === null ? {} : { reason: { record: answer.reason } };
-  const kept = row.ansetzung.date === slot.date && row.ansetzung.time === slot.time;
   // An answer about a slot the match has left stands beside that slot; one about the slot it still holds is drawn as
   // given, since „Bisher“ beside the match's own slot would name a move that never happened.
-  if (row.state === "invalid" && !kept) {
+  if ((row.state === "invalid" || row.state === "cancelled") && !asksAbout(row, spiel)) {
     const left = SERVER_COPY.saison.labelled(
       COPY.shared.facts.before,
       COPY.spielplan.when(dayOf(row.ansetzung.date), timeOf(row.ansetzung.time)),
     );
-    return answer.kind === "agreed" ? { ...shown, chip: AGREED_CHIP, line: left } : { ...shown, chip: DECLINED_CHIP, line: left, ...reason };
+    return { ...shown, chip, line: left, ...reason };
+  }
+  // A decline whose proposal the league discarded counts as agreed, but its club never agreed.
+  if (row.state === "agreed" && answer.kind === "declined") {
+    return { ...shown, chip: KEPT_CHIP, line: ADMIN_COPY.actionLog.action["spielbestaetigung.vorschlag_discarded"], ...reason };
   }
   const day: Words = answer.by.kind === "admin" ? WORDS.enteredByLeague : { record: formatDate(dayOf(answer.at)) };
-  if (row.state === "invalid" && answer.kind === "agreed") return { ...shown, chip: AGREED_CHIP, line: day };
-  if (row.state === "agreed") {
-    // A decline whose proposal the league discarded counts as agreed, but its club never agreed.
-    return answer.kind === "agreed"
-      ? { ...shown, chip: AGREED_CHIP, line: day }
-      : { ...shown, chip: KEPT_CHIP, line: ADMIN_COPY.actionLog.action["spielbestaetigung.vorschlag_discarded"], ...reason };
-  }
   const { vorschlag } = answer;
   const line =
     vorschlag === null
       ? day
       : SERVER_COPY.saison.labelled(day, COPY.spielplan.proposed(COPY.spielplan.when(dayOf(vorschlag.date), timeOf(vorschlag.time))));
-  return { ...shown, chip: DECLINED_CHIP, line, ...reason };
+  return { ...shown, chip, line, ...reason };
 }
 
 /** The Übersicht's acts, offered here wherever the write takes them, though the Übersicht lists an answer only once due. */
-function actsOf(row: FLSpielbestaetigungEditorRow | undefined, name: Words, slot: Slot): ReactElement | undefined {
+function actsOf(row: FLSpielbestaetigungEditorRow | undefined, name: Words, spiel: FLSpielJoinedAdmin): ReactElement | undefined {
   if (row === undefined) return undefined;
-  if (row.vorschlag_open !== null) return vorschlagActs(row.id, slot, { vorschlag: row.vorschlag_open, reason: row.answer?.reason ?? null });
-  return row.enterable ? zusageAct([{ id: row.id, name }]) : undefined;
+  if (row.vorschlag_open !== null) return vorschlagActs(row.id, spiel, { vorschlag: row.vorschlag_open, reason: row.answer?.reason ?? null });
+  return row.enterable ? zusageAct([{ id: row.id, name }], spiel) : undefined;
 }
 
 /** By each party's newest row, a closed one too, which still holds the answer or that it lapsed. */
@@ -255,15 +245,17 @@ function answerRows(view: FLSpieleAdminSingleResponse, closed: boolean): AnswerR
   const party = (id: string, name: Words, plaque: string | null, row: FLSpielbestaetigungEditorRow | undefined, standIn = false) => {
     // An event ends every question still owed, so only an answer given before it shows, and a stand-in's, whose Zusage
     // the read serves as enterable where the match was played all the same.
-    if (spiel.sonderereignis !== null && !standIn && row?.state !== "agreed" && row?.state !== "declined") return [];
-    // A finished season asks nobody any more, so a party it never asked shows no row, and one that answered stays.
-    if (closed && notAsked(row)) return [];
+    if (spiel.sonderereignis !== null && !standIn && (row === undefined || row.answer === null)) return [];
+    // Nobody is asked any more in a finished season or about a match holding its result, so a party never asked shows no
+    // row, save a stand-in, whose Zusage the league may still enter.
+    if ((closed || spiel.ergebnis !== null) && !standIn && notAsked(row, spiel)) return [];
     const shown = answerRow(id, name, plaque, row, spiel, view.request_on);
     // A booking no pass will ask, a match-day stand-in's, whose Zusage the league enters itself.
     if (standIn) {
       const acts = (
         <ZusageDialog
           parties={[{ id: spiel.id, name }]}
+          spiel={{ name: adminSpielName(spiel), when: whenOf(spiel) }}
           run={enterStandInZusage}
           rules={boxRulesOf(enterStandInZusage)}
         />
@@ -284,13 +276,24 @@ function answerRows(view: FLSpieleAdminSingleResponse, closed: boolean): AnswerR
           rows.find((row) => row.party.kind === "team" && row.party.team_id === team.team_id),
         );
   const booked = spiel.schiedsrichter;
+  // A referee's decline takes the booking off, so while nobody is booked the newest one of the match's slot stands there.
+  const schiedsrichterRow = rows.find(
+    (row) =>
+      row.party.kind === "schiedsrichter" &&
+      (booked === null ? row.answer?.kind === "declined" && asksAbout(row, spiel) : row.party.schiedsrichter_id === booked.schiedsrichter_id),
+  );
+  // The read names live and booked referees alone, so one retired since declining goes by the role.
+  const named =
+    booked ??
+    view.schiedsrichter.find(
+      ({ id }) => schiedsrichterRow?.party.kind === "schiedsrichter" && id === schiedsrichterRow.party.schiedsrichter_id,
+    );
+  const name = named === undefined ? COPY.shared.schiedsrichter : named.name === null ? null : { record: named.name };
   // A booking naming nobody, which an erasure leaves on a played match, has no party to ask or to answer.
-  const bookedRow =
-    booked === null
-      ? undefined
-      : rows.find((row) => row.party.kind === "schiedsrichter" && row.party.schiedsrichter_id === booked.schiedsrichter_id);
   const schiedsrichter =
-    booked === null || booked.name === null ? [] : party("schiedsrichter", { record: booked.name }, null, bookedRow, view.stand_in_enterable);
+    name === null || (booked === null && schiedsrichterRow === undefined)
+      ? []
+      : party("schiedsrichter", name, null, schiedsrichterRow, view.stand_in_enterable);
   return [...teamRows("team1", spiel.team1), ...teamRows("team2", spiel.team2), ...schiedsrichter];
 }
 
@@ -362,10 +365,6 @@ export default async function SpielEditorPage({ params }: Props) {
   // A finished season's matches take no write (`saison_past`), so the editor opens on one read-only.
   const closed = view.saison_status === "past";
 
-  // An event recording the match waits for the season's start, and a forfeit needs both sides: the write refuses
-  // either, so it is offered disabled. A call-off and a strike-out record nothing and stay open before the start.
-  const begun = view.saison_begun;
-  const bothSides = saved.team1 !== null && saved.team2 !== null;
   // The booked referee's note, on a match still to be played alone, as the save judges a kept booking: on one played, the
   // served reason can name a licence lapsed since, which no save judges any more.
   const booked = view.schiedsrichter.find((person) => person.id === saved.schiedsrichter?.schiedsrichter_id);
@@ -374,21 +373,12 @@ export default async function SpielEditorPage({ params }: Props) {
       ? refusalNote(booked.refusal)
       : undefined;
 
-  const sonderereignisse: Option[] = [
-    { id: "", label: COPY.spielplan.sonderereignis.none },
-    ...Object.values(FLSonderereignis).map((sonderereignis): Option => {
-      const label = SONDEREREIGNISSE[sonderereignis];
-      if (!begun && !takesNoErgebnis(sonderereignis)) return { id: sonderereignis, label, isDisabled: true, note: ADMIN_COPY.untilStart };
-      return !bothSides && isForfeit(sonderereignis)
-        ? { id: sonderereignis, label, isDisabled: true, note: ADMIN_COPY.bothTeamsLocked }
-        : { id: sonderereignis, label };
-    }),
-  ];
+  const adopted = view.spielbericht?.state === "adopted" ? proposalOf(saved, view.spielbericht) : null;
 
   return (
     <SpielEditor
       title={adminSpielName(saved)}
-      chip={adminSpielChipOf(saved)}
+      chip={spielStateChipOf(saved)}
       preview={previewOf(saved)}
       record={{ id: saved.id, version: saved.version, values: valuesOf(saved) }}
       spielNr={saved.spiel_nr}
@@ -397,7 +387,7 @@ export default async function SpielEditorPage({ params }: Props) {
         : { dateBound: WORDS.inSpieltag(dayOf(view.spieltag_start), dayOf(view.spieltag_end)) })}
       phase={saved.saison_phase}
       elfmeterschiessenInGruppenphase={view.elfmeterschiessen_in_gruppenphase}
-      begun={begun}
+      begun={view.saison_begun}
       sides={{
         team1: saved.team1 === null ? null : { name: { record: saved.team1.name }, plaque: { record: saved.team1.shorthand } },
         team2: saved.team2 === null ? null : { name: { record: saved.team2.name }, plaque: { record: saved.team2.shorthand } },
@@ -435,10 +425,10 @@ export default async function SpielEditorPage({ params }: Props) {
         })),
       ]}
       {...(bookedRefusal === undefined ? {} : { bookedRefusal })}
-      sonderereignisse={sonderereignisse}
       rules={boxRulesOf(saveSpiel)}
       spielbericht={spielberichtOf(saved, view.spielbericht)}
       adoption={adoptionOf(view)}
+      {...(adopted === null ? {} : { adoptedErgebnis: adopted.values })}
       showsBericht={view.spielbericht?.version ?? null}
       answers={answerRows(view, closed)}
       aufstellungen={aufstellungRows(view, closed)}

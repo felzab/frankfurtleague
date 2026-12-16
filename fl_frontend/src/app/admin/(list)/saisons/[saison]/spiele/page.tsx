@@ -4,7 +4,8 @@ import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 import { dayOf } from "@/core/format";
 import { ROUTES } from "@/core/routes";
-import { adminSpielChipOf, spielRowOf } from "@/features/spiele/blocks";
+import { SERVER_COPY } from "@/core/serverCopy";
+import { spielRowOf } from "@/features/spiele/blocks";
 import { getAdminSpielplan } from "@/features/spiele/queries";
 import { spieltagNamer, spieltagTab } from "@/features/spieltage/spieltagLabel";
 import { chosenTab } from "@/kit/filterValue";
@@ -30,11 +31,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 function cardOf(saison: string, spiel: FLSpielJoinedAdmin): SpielRowProps & { id: string } {
-  const chip = adminSpielChipOf(spiel);
+  const row = spielRowOf(spiel);
   return {
-    ...spielRowOf(spiel),
+    ...row,
+    when: SERVER_COPY.saison.labelled(COPY.spielplan.number(spiel.spiel_nr), row.when),
     href: ROUTES.adminSpiel.path(saison, spiel.id),
-    ...(chip === undefined ? {} : { chip }),
   };
 }
 

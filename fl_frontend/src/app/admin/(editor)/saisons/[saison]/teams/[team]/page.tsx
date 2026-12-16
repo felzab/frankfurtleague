@@ -17,7 +17,7 @@ import { adminIdParamOf } from "@/shared/utils/adminRead";
 import { pageMetadata } from "@/shared/utils/metadata";
 import { metadataFor } from "@/shared/utils/notFoundMetadata";
 
-import { linkFactsOf } from "./linkFacts";
+import { linkFactsOf, sendLockOf } from "./linkFacts";
 import { saveTeam } from "./saveTeam";
 import { seatsOf } from "./seats";
 import { recordAustritt, writeSeat } from "./teamActs";
@@ -41,7 +41,7 @@ async function find(params: Props["params"]) {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return metadataFor(find(params), ({ team, saison }) =>
-    pageMetadata(ROUTES.adminTeam, ROUTES.adminTeam.path(saison.id, team.id), { title: { record: team.full_name } }),
+    pageMetadata(ROUTES.adminTeam, ROUTES.adminTeam.path(saison.id, team.id), { title: { record: team.name } }),
   );
 }
 
@@ -67,7 +67,11 @@ function rowOf(read: FLTeamSaisonAdminResponse, membership: FLTeamMembership, li
           ],
     version: membership.version,
     seats: seatsOf(membership),
-    invitation: { facts: linkFactsOf(link, saison), live: link.invitation?.id ?? null },
+    invitation: {
+      facts: linkFactsOf(link, saison),
+      live: link.invitation?.id ?? null,
+      sendLocked: sendLockOf(link, saison),
+    },
     ...(austritt === null ? {} : { departed: true }),
     austrittSetup:
       austritt !== null
@@ -75,7 +79,7 @@ function rowOf(read: FLTeamSaisonAdminResponse, membership: FLTeamMembership, li
         : {
             earliest: dayOf(saison.start_date),
             today: dayIn(now()),
-            ...(saison.begun ? {} : { locked: ADMIN_COPY.untilStart }),
+            ...(saison.begun ? {} : { locked: WORDS.austrittUntilStart }),
           },
   };
 }
@@ -97,7 +101,7 @@ export default async function TeamEditorPage({ params }: Props) {
     <TeamEditor
       team={team.id}
       saison={saison.id}
-      title={{ record: team.full_name }}
+      title={{ record: team.name }}
       chip={chip}
       {...(closed === undefined ? {} : { closed })}
       record={{ id: team.id, version: read.version, values: valuesOf(team, membership) }}

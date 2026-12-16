@@ -40,21 +40,21 @@ const tree = tv({
     gap: "block h-(--bracket-gap)",
     feed: "relative h-(--bracket-gap)",
     // From each card of a pair down, across between them, and down to the match they feed.
-    feedJoin: "absolute inset-x-1/4 top-0 h-1/2 border-x border-b border-border",
-    feedStem: "absolute bottom-0 left-1/2 h-1/2 border-l border-border",
+    feedJoin: "absolute inset-x-1/4 top-0 h-1/2 border-x border-b border-border-control",
+    feedStem: "absolute bottom-0 left-1/2 h-1/2 border-l border-border-control",
     // The Finale's lines past the third place's row, from the semi-finals' centres.
-    finalLeft: "absolute top-0 bottom-[calc(var(--bracket-gap)/2)] left-1/4 border-l border-border",
-    finalRight: "absolute top-0 right-1/4 bottom-[calc(var(--bracket-gap)/2)] border-r border-border",
-    finalBus: "absolute inset-x-1/4 bottom-[calc(var(--bracket-gap)/2)] border-t border-border",
-    finalStem: "absolute bottom-0 left-1/2 h-[calc(var(--bracket-gap)/2)] border-l border-border",
+    finalLeft: "absolute top-0 bottom-[calc(var(--bracket-gap)/2)] left-1/4 border-l border-border-control",
+    finalRight: "absolute top-0 right-1/4 bottom-[calc(var(--bracket-gap)/2)] border-r border-border-control",
+    finalBus: "absolute inset-x-1/4 bottom-[calc(var(--bracket-gap)/2)] border-t border-border-control",
+    finalStem: "absolute bottom-0 left-1/2 h-[calc(var(--bracket-gap)/2)] border-l border-border-control",
     thirdLeft:
-      "absolute top-0 left-[calc(25%+var(--bracket-third-inset))] h-[calc(var(--bracket-gap)-var(--bracket-third-bus))] border-l border-dashed border-border",
+      "absolute top-0 left-[calc(25%+var(--bracket-third-inset))] h-[calc(var(--bracket-gap)-var(--bracket-third-bus))] border-l border-dashed border-border-control",
     thirdRight:
-      "absolute top-0 right-[calc(25%+var(--bracket-third-inset))] h-[calc(var(--bracket-gap)-var(--bracket-third-bus))] border-r border-dashed border-border",
+      "absolute top-0 right-[calc(25%+var(--bracket-third-inset))] h-[calc(var(--bracket-gap)-var(--bracket-third-bus))] border-r border-dashed border-border-control",
     thirdBus:
-      "absolute inset-x-[calc(25%+var(--bracket-third-inset))] top-[calc(var(--bracket-gap)-var(--bracket-third-bus))] border-t border-dashed border-border",
+      "absolute inset-x-[calc(25%+var(--bracket-third-inset))] top-[calc(var(--bracket-gap)-var(--bracket-third-bus))] border-t border-dashed border-border-control",
     thirdStem:
-      "absolute top-[calc(var(--bracket-gap)-var(--bracket-third-bus))] left-1/2 h-(--bracket-third-bus) border-l border-dashed border-border",
+      "absolute top-[calc(var(--bracket-gap)-var(--bracket-third-bus))] left-1/2 h-(--bracket-third-bus) border-l border-dashed border-border-control",
   },
   variants: {
     // Static class names, one per width, since Tailwind reads the source for whole names.
@@ -80,7 +80,7 @@ const tree = tv({
     // A card fed from the round above, off the row's centre: its feeding line runs on past the name's line to its top.
     fed: {
       true: {
-        cell: "relative before:absolute before:bottom-full before:left-1/2 before:h-(--bracket-head) before:border-l before:border-border",
+        cell: "relative before:absolute before:bottom-full before:left-1/2 before:h-(--bracket-head) before:border-l before:border-border-control",
       },
     },
   },

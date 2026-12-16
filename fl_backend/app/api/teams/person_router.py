@@ -15,30 +15,27 @@ from app.api.account.services import (
     withdrawn_by_hand,
 )
 from app.api.aufstellungen.schemas import FLAufstellungMarks
-from app.api.aufstellungen.services import aufstellung_marks, aufstellung_stands
+from app.api.aufstellungen.services import aufstellung_marks, aufstellung_reminder_owed, aufstellung_stands
 from app.api.identity.crud import roles_of
 from app.api.identity.lookup import SubjectLookup
 from app.api.identity.services import find_role_refusal, holds_a_seat, own_seats
 from app.api.outbox.schemas import FLWithdrawalNoticeSeat
 from app.api.registrierungen.crud import pull_open_registrierungen
 from app.api.registrierungen.services import saison_takes_registrierungen
-from app.api.saisons.services import SPIELTAG_POSITION_LOOKUP, spieltag_of
+from app.api.saisons.services import SPIELTAG_POSITION_LOOKUP, SPIELTAG_ROWS_AS, spieltag_of
 from app.api.schiedsrichter.services import build_club_schiedsrichter_pipeline, compose_listed
 from app.api.spielbestaetigungen.crud import JUDGED_JUNCTION_FIELDS
 from app.api.spielbestaetigungen.schemas import FLSpielbestaetigungAppointment, FLSpielbestaetigungTeamState
 from app.api.spielbestaetigungen.services import (
     AnsetzungState,
     ansetzung_values_of,
-    austritte_of,
     build_closable_filter,
     compose_ansetzung,
     joined_decision_of,
-    lapsed_on,
-    reason_of,
     team_state_of,
     view_ansetzung_of,
 )
-from app.api.spiele.services import build_spiele_pipeline
+from app.api.spiele.services import ANSETZUNG_CONFIRMED, build_spiele_pipeline
 from app.api.teams.crud import pull_the_logo_id
 from app.api.teams.panel import (
     FLTeamOverviewResponse,
@@ -80,7 +77,7 @@ from app.core.routing import by_id
 from app.core.security import PERSON_TIER, PersonIdentifier
 from app.core.transactions import transact
 from app.shared.einwilligung import is_confirmed, seat_is_confirmed
-from app.shared.einwilligung_evidence import FLEinwilligungChoice
+from app.shared.einwilligung_evidence import FLEinwilligungChoice, is_given
 from app.shared.folding import name_of
 from app.shared.schemas.custom import CustomObjectId
 from app.shared.schemas.einwilligung import FLSeatEinwilligungPayload, by_choice
@@ -145,7 +142,11 @@ async def patch_einwilligung(
             {"saison_id": saison_id, "team_id": team_id},
             {
                 "name": 1,
-                **{f"kontakte.{seat}.{field}": 1 for seat in KONTAKT_SEATS for field in ("email", "einwilligung", "first_name", "last_name")},
+                **{
+                    f"kontakte.{seat}.{field}": 1
+                    for seat in KONTAKT_SEATS
+                    for field in ("email", "einwilligung", "first_name", "last_name", "phone")
+                },
             },
             session=session,
         )
@@ -188,6 +189,8 @@ async def patch_einwilligung(
                 # The first seat's, as the team's overview names a person holding two.
                 name=name_of(held[seats[0]]),
                 seat=FLWithdrawalNoticeSeat(team=str(row["name"]), saison_id=saison_id),
+                # The number of the first seat granting WhatsApp, since a person's seats may store two.
+                phone=next((person["phone"] for person in held.values() if is_given("scope", person["einwilligung"]["scope"])), None),
                 withdrawn=withdrawn_by_hand(choices, scope="whatsapp"),
                 erased=False,
                 now=germany_now,
@@ -254,7 +257,6 @@ class _Spielbestaetigung(NamedTuple):
     state: FLSpielbestaetigungTeamState
     # The other club's proposed date and hour while its decline stands open beside this row.
     vorschlag_open: FLSpielbestaetigungAppointment | None
-    lapsed_on: str | None
 
 
 def _spielbestaetigung_of(
@@ -282,15 +284,7 @@ def _spielbestaetigung_of(
     if state is None:
         return None
 
-    reason = reason_of(spielbestaetigung_raw=own, ansetzung_state=ansetzung_state, now=now)
-    return _Spielbestaetigung(
-        row=own,
-        state=state,
-        vorschlag_open=vorschlag_open,
-        lapsed_on=lapsed_on(
-            spielbestaetigung_raw=own, reason=reason, spiel=spiel_raw, austritte=austritte_of(ansetzung_state.junctions), now=now
-        ),
-    )
+    return _Spielbestaetigung(row=own, state=state, vorschlag_open=vorschlag_open)
 
 
 def _side_of(spiel_raw: Mapping[str, Any], team_id: Any) -> FLSpielSide:
@@ -409,6 +403,7 @@ async def get_team_overview(
         if spielbestaetigung is not None and spielbestaetigung.state != "agreed":
             answer = spielbestaetigung.row.get("answer") or {}
             declined = spielbestaetigung.state == "declined"
+            [span] = spiel[SPIELTAG_ROWS_AS]
             spielbestaetigungen.append(
                 FLTeamPanelSpielbestaetigung.model_validate(
                     {
@@ -418,7 +413,8 @@ async def get_team_overview(
                         "side": _side_of(spiel, team_id),
                         "state": spielbestaetigung.state,
                         "deadline": spielbestaetigung.row["deadline"],
-                        "lapsed_on": spielbestaetigung.lapsed_on,
+                        "spieltag_start": span["start"],
+                        "spieltag_end": span["end"],
                         "vorschlag": answer.get("vorschlag")
                         if declined
                         else spielbestaetigung.vorschlag_open
@@ -429,8 +425,16 @@ async def get_team_overview(
             )
 
         marks = _marks_of(spiel, germany_now)
-        # Open work alone: one the team can still enter, on a fixture still to be played.
-        if marks is not None and not marks.stored and marks.phase != "locked":
+        # A line-up still in time shows once a club was asked about the date, or once its reminder, which links here, is due.
+        if (
+            marks is not None
+            and not marks.stored
+            and (
+                marks.phase == "overdue"
+                or aufstellung_reminder_owed(date=spiel.get("date"), time=spiel.get("time"), now=germany_now)
+                or (marks.phase == "open" and spiel[ANSETZUNG_CONFIRMED] is not None)
+            )
+        ):
             aufstellungen.append(FLTeamPanelAufstellung(spiel_id=spiel["_id"], ansetzung=view_ansetzung_of(spiel), marks=marks))
 
     kontakte = row.get("kontakte") or {}
@@ -457,7 +461,13 @@ async def get_team_overview(
         registrierung_ends_on=registrierung_ends_on,
         seats=_seats_of(kontakte),
         schiedsrichter=[
-            FLTeamPanelSchiedsrichter.model_validate({**compose_listed(referee, today=today), "schiedsrichter_id": referee["_id"]})
+            FLTeamPanelSchiedsrichter.model_validate(
+                {
+                    **compose_listed(referee, today=today),
+                    "schiedsrichter_id": referee["_id"],
+                    "deadline": None if is_confirmed(referee.get("einwilligung")) else referee["confirmation"]["deadline"],
+                }
+            )
             for referee in schiedsrichter
         ],
     )

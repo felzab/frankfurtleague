@@ -42,7 +42,7 @@ export type ActWords<V extends Verb> = { verb: V; object?: Copy };
  */
 type DialogRun =
   | {
-      run: (formData: FormData) => Promise<ActionAnswer>;
+      run: (formData: FormData) => Promise<ActionAnswer<unknown>>;
       touch?: never;
       /** Where the done act leads: the list as it shows a record just made that the list as it stands would hide. */
       leadsTo?: Route;

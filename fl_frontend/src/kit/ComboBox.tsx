@@ -1,6 +1,6 @@
 "use client";
 
-import { useContext, useEffect, useEffectEvent, useState } from "react";
+import { useContext, useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { ComboBox as AriaComboBox, Button, ComboBoxStateContext, Input } from "react-aria-components/ComboBox";
 import { Group } from "react-aria-components/Group";
@@ -13,6 +13,7 @@ import { fieldButton, fieldFrame, fieldRoot, groupInput } from "./fieldStyles";
 import { useBoxRule } from "./HeldForm";
 import { Icon } from "./Icon";
 import { OptionList } from "./OptionList";
+import { useWordsHold } from "./useWordsHold";
 
 import type { Copy, Words } from "@/core/copy";
 import type { Option } from "./OptionList";
@@ -86,6 +87,9 @@ export function ComboBox({
   const shown = chosenLabel === undefined ? "" : textOf(chosenLabel);
   const rule = useBoxRule(name);
   const lock = useFieldLock(isLocked, rule.required);
+  const input = useRef<HTMLInputElement>(null);
+  // Typing replaces the old name, as after Tab: once the press is done, since Safari places its cursor after the focus.
+  const selectText = () => setTimeout(() => input.current?.select());
   return (
     <AriaComboBox
       inert={useFieldWait()}
@@ -94,6 +98,7 @@ export function ComboBox({
       name={name}
       // The form receives the chosen record's id, not the text typed to find it, unless the text is the answer.
       formValue="key"
+      defaultFilter={useWordsHold()}
       allowsCustomValue={free !== undefined}
       // Open on a search that matched nothing, to say so; a list with no options at all opens on nothing to search.
       allowsEmptyCollection={plural !== undefined && options.length > 0}
@@ -104,6 +109,12 @@ export function ComboBox({
         onChange?.(id);
       }}
       onInputChange={setText}
+      // A press into the box: not on the input, which React Aria focuses again as a person types.
+      onFocus={selectText}
+      // A press on the arrow, which moves no focus where the box kept it after a choice.
+      onOpenChange={(_, trigger) => {
+        if (trigger === "manual") selectText();
+      }}
       isRequired={lock.isRequired}
       isDisabled={isDisabled}
       isReadOnly={lock.isReadOnly}>
@@ -118,6 +129,7 @@ export function ComboBox({
         data-kit-focus="field"
         className={fieldFrame({ width: "standard", inset: "start", layout: "group" })}>
         <Input
+          ref={input}
           data-kit-focus
           maxLength={free === true ? rule.maxLength : undefined}
           className={groupInput()}

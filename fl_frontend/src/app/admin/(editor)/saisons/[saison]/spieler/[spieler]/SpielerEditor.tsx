@@ -134,6 +134,7 @@ export function SpielerEditor({
                 name="birth_date"
                 value={draft.birth_date as CalendarDay | null}
                 onChange={(day) => set("birth_date", day)}
+                hasCalendar={false}
               />
               <Facts facts={person} />
             </>

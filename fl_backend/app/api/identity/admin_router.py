@@ -7,7 +7,7 @@ from app.api.account.services import AddressRecords, preview_withdrawal_at_addre
 from app.api.address_change.crud import others_naming
 from app.api.grants.crud import read_grants
 from app.api.grants.guard import ADMIN_TIER
-from app.api.identity.crud import erase_everything, resolve_subject
+from app.api.identity.crud import count_spiele_to_come, erase_everything, resolve_subject
 from app.api.identity.lookup import ErasureHandles, SubjectLookup
 from app.api.identity.schemas import (
     FLEinwilligungWithdrawalPayload,
@@ -18,13 +18,11 @@ from app.api.identity.schemas import (
 )
 from app.api.identity.services import (
     admin_address_denied,
-    build_booked_spiele_pipeline,
     compose_erasure_view,
     find_foreign_address_change_refusal,
     find_off_limits_refusal,
 )
-from app.api.spiele.schemas import is_played
-from app.core.crud import aggregate_many_from_db, refuse, refuse_faults
+from app.core.crud import refuse, refuse_faults
 from app.core.dependencies import (
     AddressChangeReadCollection,
     DBClient,
@@ -77,15 +75,6 @@ async def get_erasure_view(
         grants_collection=grants_collection,
         session=session,
     )
-    booked = (
-        await aggregate_many_from_db(
-            collection=spiele_collection,
-            pipeline=build_booked_spiele_pipeline(row["_id"] for row in subject.schiedsrichter),
-            session=session,
-        )
-        if subject.schiedsrichter
-        else []
-    )
     # A grant holder's change is left out wherever the erasure refuses it, the administrator's own included: counting it,
     # or refusing the question over it before the passkey touch, would answer whether a typed address is its new one.
     withheld = [
@@ -103,8 +92,7 @@ async def get_erasure_view(
         registrierung_rows=subject.registrierungen,
         address_change_rows=[row for row in subject.address_change if row not in withheld],
         grant_rows=subject.grants,
-        # Partitioned as the erasure partitions them, so the count is the bookings it takes off.
-        spiele=sum(not is_played(date=spiel.get("date"), time=spiel.get("time"), now=germany_now) for spiel in booked),
+        spiele=await count_spiele_to_come(subject, spiele_collection=spiele_collection, now=germany_now, session=session),
     )
 
 

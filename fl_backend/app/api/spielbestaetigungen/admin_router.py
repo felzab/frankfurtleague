@@ -36,7 +36,7 @@ from app.api.spielbestaetigungen.services import (
     team_mails,
     vorschlag_payload,
 )
-from app.api.spiele.crud import SpielSaveHandles, owe_the_kostenbeitrag_in_session, pull_settled_share, save_spiel_in_session
+from app.api.spiele.crud import SpielSaveHandles, save_spiel_in_session
 from app.api.spiele.editor import request_day_of
 from app.api.spiele.schemas import FLSpiel
 from app.core.crud import anchor_in_db, patch_one_in_db, post_one_to_db, pull_one_from_db, pull_whole_from_db, refuse
@@ -74,7 +74,6 @@ async def enter_spielbestaetigung(
     spielbestaetigungen_collection: SpielbestaetigungenCollection,
     spiele_collection: SpieleCollection,
     saison_teams_collection: SaisonTeamsReadCollection,
-    outbox_collection: OutboxCollection,
     db: DBClient,
     today: GermanDay,
     germany_now: GermanyNow,
@@ -98,7 +97,6 @@ async def enter_spielbestaetigung(
         if state is None:
             raise DocumentNotFoundError()
         refuse(find_enter_refusal(spielbestaetigung_raw=row, ansetzung_state=state, now=germany_now))
-        settled = await pull_settled_share(spiele_collection=spiele_collection, spiel_id=row["spiel_id"], session=session)
 
         # A seat's answer committing under this one conflicts with the write, and the retry's read above refuses.
         await patch_one_in_db(
@@ -115,23 +113,13 @@ async def enter_spielbestaetigung(
             action="spielbestaetigung.entered",
             record_id=spielbestaetigung_id,
             saison_id=str(row["saison_id"]),
+            spiel_nr=state.spiel["spiel_nr"],
             session=session,
         )
 
         # What the settle judged and does not write, so a save moving the fixture landing under it conflicts with it, and
         # the retry judges what that write left.
         await anchor_the_spiele_acted_on(spiele_collection=spiele_collection, spiel_ids=[row["spiel_id"]], session=session)
-
-        # A club's Zusage entered for it settles the share as its own press does.
-        await owe_the_kostenbeitrag_in_session(
-            spiel_id=row["spiel_id"],
-            before=settled,
-            spiele_collection=spiele_collection,
-            saison_teams_collection=saison_teams_collection,
-            outbox_collection=outbox_collection,
-            now=germany_now,
-            session=session,
-        )
 
     await transact(db, settle_for_the_party)
 
@@ -195,6 +183,7 @@ async def enter_stand_in_zusage(
             action="spielbestaetigung.entered",
             record_id=row["_id"],
             saison_id=saison_id,
+            spiel_nr=spiel["spiel_nr"],
             session=session,
         )
 
@@ -217,8 +206,7 @@ async def discard_spielbestaetigung(
 ) -> None:
     """Close a club's open decline proposing another date, which then stands as that club's one answer to this Ansetzung.
 
-    The public fixture counts it as the club's agreement, and the club is told that the date stands; both clubs are told
-    their share where that agreement settles it.
+    The public fixture counts it as the club's agreement, and the club is told that the date stands.
     """
 
     async def discard_the_vorschlag(session: AsyncClientSession) -> None:
@@ -238,7 +226,6 @@ async def discard_spielbestaetigung(
         )
         state = AnsetzungState(spiel=found[0], junctions=junctions)
         refuse(find_vorschlag_refusal(spielbestaetigung_raw=row, ansetzung_state=state, now=germany_now))
-        settled = await pull_settled_share(spiele_collection=spiele_collection, spiel_id=row["spiel_id"], session=session)
         # A save moving the match and a club's exit each write the fixture, so either landing beside this write conflicts
         # and the retry judges the fixture it left, rather than the club being told of a slot the match has left.
         await anchor_the_spiele_acted_on(spiele_collection=spiele_collection, spiel_ids=[row["spiel_id"]], session=session)
@@ -257,6 +244,7 @@ async def discard_spielbestaetigung(
             action="spielbestaetigung.vorschlag_discarded",
             record_id=spielbestaetigung_id,
             saison_id=str(row["saison_id"]),
+            spiel_nr=state.spiel["spiel_nr"],
             session=session,
         )
 
@@ -269,17 +257,6 @@ async def discard_spielbestaetigung(
         )
         mails = team_mails(spielbestaetigung_raw=row, kontakte=junction.get("kontakte"), data=data, occasion="discarded")
         await enqueue_mails(outbox_collection=outbox_collection, session=session, mails=mails, now=germany_now)
-
-        # The discard stands as the club's agreement, so it settles the share as an agreement does.
-        await owe_the_kostenbeitrag_in_session(
-            spiel_id=row["spiel_id"],
-            before=settled,
-            spiele_collection=spiele_collection,
-            saison_teams_collection=saison_teams_collection,
-            outbox_collection=outbox_collection,
-            now=germany_now,
-            session=session,
-        )
 
     await transact(db, discard_the_vorschlag)
 
@@ -300,8 +277,7 @@ async def adopt_spielbestaetigung(
     """Move a fixture to the date and hour a club's open decline proposes, through the fixture's own save and refused as it is.
 
     The next confirmation pass closes every party's row about the slot left, tells each of the move and asks about the
-    new slot. As every save does, it tells each party a lifted call-off told of a fixture its bracket resolution
-    re-fields what the pass would tell a party still asked.
+    new slot.
     """
 
     async def adopt_the_vorschlag(session: AsyncClientSession) -> None:

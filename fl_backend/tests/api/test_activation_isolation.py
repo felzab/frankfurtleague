@@ -11,7 +11,7 @@ from pymongo import AsyncMongoClient
 from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.api.spiele.schemas import FLPatchSpielDataPayload
+from app.api.spiele.schemas import KNOCKOUT_PHASES, FLPatchSpielDataPayload
 from app.api.spieler.admin_router import patch_spieler_saison
 from app.api.spieler.schemas import FLPatchSpielerSaisonPayload
 from app.api.teams.crud import write_the_team
@@ -132,6 +132,14 @@ async def on_a_league(
 
         for saison_id in finished:
             await database[Collection.SPIELE].update_many({"saison_id": saison_id}, {"$set": {"ergebnis": FINAL_SCORE}})
+            # A knockout match owes a winner too, so each fields two clubs with their goals.
+            sides = {
+                side: {"team_id": entry["team_id"], "tore": tore}
+                for side, entry, tore in zip(("team1", "team2"), entry_rows(saison_id), (3, 0), strict=False)
+            }
+            await database[Collection.SPIELE].update_many(
+                {"saison_id": saison_id, "saison_phase": {"$in": list(KNOCKOUT_PHASES)}}, {"$set": sides}
+            )
 
         yield database, client
 

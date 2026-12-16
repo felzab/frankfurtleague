@@ -93,6 +93,9 @@ export function SpielortEditor({
                 holds={5}
                 kind="digits"
                 unit={COPY.shared.unit.euro}
+                {...(spiele.length > 0 && draft.default_mietpreis !== record.values.default_mietpreis
+                  ? { consequence: WORDS.mietpreisReach }
+                  : {})}
                 value={draft.default_mietpreis}
                 onChange={(price) => set("default_mietpreis", price)}
               />

@@ -1,7 +1,7 @@
+import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 import { TextField } from "@/kit/TextField";
 
-/** The Grund is mailed to the address, so it holds no names. */
 export function BanFields({ address }: { address?: string }) {
   return (
     <>
@@ -15,7 +15,7 @@ export function BanFields({ address }: { address?: string }) {
         label={COPY.shared.reason}
         name="ban_reason"
         kind="text"
-        description={COPY.shared.noNames}
+        description={ADMIN_COPY.banList.reasonDescription}
       />
     </>
   );

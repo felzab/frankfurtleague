@@ -132,7 +132,7 @@ async def persons_at(
 async def live_kader_rows(
     *, saison_spieler_collection: ReadCollection, saison_id: str, team_id: Any, session: AsyncClientSession | None
 ) -> list[Mapping[str, Any]]:
-    """The live squad's persons, shirt numbers and names, a nominee's among them: the cap's filter leaves those out."""
+    """The live squad's shirt numbers and names, a nominee's among them: the cap's filter leaves those out."""
 
     return await aggregate_many_from_db(
         collection=saison_spieler_collection,
@@ -148,7 +148,7 @@ async def live_kader_rows(
                     "as": "person",
                 }
             },
-            {"$project": {"spieler_id": 1, "nummer": 1, "person": 1}},
+            {"$project": {"nummer": 1, "person": 1}},
         ],
         session=session,
         # The squad index's, without which the match walks every squad row of every kept season.

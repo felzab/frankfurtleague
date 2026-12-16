@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { startTransition, useState } from "react";
 
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
@@ -114,8 +114,19 @@ function Swap({ saison, teams, begun }: { saison: string; teams: readonly Saison
           // Locked from the start, which the editor's lock line says; until both clubs are chosen, with the reason.
           locked: begun || (first === null || second === null ? ADMIN_COPY.bothTeamsLocked : undefined),
           confirm: { verb: "swap", subject: WORDS.gruppen, facts: moves, tone: "primary" },
-          run: async () =>
-            first === null || second === null ? { ok: false } : swapGruppen({ saison_id: saison, team1_id: first, team2_id: second }),
+          run: async () => {
+            if (first === null || second === null) return { ok: false };
+            const answer = await swapGruppen({ saison_id: saison, team1_id: first, team2_id: second });
+            // Emptied, since a second press on the same two would swap them back.
+            if (answer.ok) {
+              // An update after the `await` commits outside the question's transition unless it opens one of its own.
+              startTransition(() => {
+                setFirst(null);
+                setSecond(null);
+              });
+            }
+            return answer;
+          },
         },
       ]}>
       <ComboBox
@@ -654,8 +665,18 @@ export function SaisonEditor({
               acts={[
                 {
                   act: { verb: "send", object: WORDS.invitations },
-                  // The press's own plan reaches nobody: every team is passed over or already mailed.
-                  locked: links.mailed === 0 ? WORDS.dispatchLocked : undefined,
+                  // By the stored season, in whose first three states every link opens closed; else the press's own plan may
+                  // reach nobody, every team passed over or already mailed.
+                  locked:
+                    registrierungEnd === null
+                      ? WORDS.noRegistrierungWindow
+                      : !facts.isCurrent
+                        ? WORDS.sendUntilActive
+                        : record.values.registrierungPaused
+                          ? WORDS.registrierungPaused
+                          : links.mailed === 0
+                            ? WORDS.dispatchLocked
+                            : undefined,
                   confirm: {
                     verb: "send",
                     subject: WORDS.invitations,

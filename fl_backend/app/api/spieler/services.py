@@ -1,7 +1,7 @@
 from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
 from http import HTTPStatus
-from typing import Any, Final
+from typing import Any, Final, get_args
 
 from app.api.photos.services import PHOTO_IS_PUBLIC
 from app.api.saisons.schemas import SAISON_FRAME_FIELDS, SAISON_FRAME_ORDER
@@ -15,6 +15,7 @@ from app.core.exceptions import APIError, FieldFault
 from app.shared.einwilligung import NAME_IS_PUBLIC
 from app.shared.schemas.bounds import LIST_LIMIT_DEFAULT
 from app.shared.schemas.custom import CustomObjectId
+from app.shared.schemas.literals import FLSpielerPosition
 
 AS_NAME = "person"
 
@@ -64,9 +65,13 @@ PUBLIC_PICTURED_PERSON: Final[Sequence[Mapping[str, Any]]] = (
 # The key a nameless row sorts by, true where the join withheld the name, so those rows come after the named ones.
 _NAMELESS = "nameless"
 
+# The other keys a served row sorts by: its position's place on the pitch, and its shirt number as a figure.
+_POSITION_ORDER = "position_order"
+_NUMMER_ORDER = "nummer_order"
+
 # Fixed rather than asked for, since ordering by a key reads it out whether or not the response carries it; it stops at
-# the forename, a withheld surname ordering nothing, and a nameless row's null position says nothing of it.
-KADER_ORDER: Mapping[str, int] = {_NAMELESS: 1, "position": 1, "first_name": 1}
+# the forename, a withheld surname ordering nothing, and a nameless row's null position and number say nothing of it.
+KADER_ORDER: Mapping[str, int] = {_NAMELESS: 1, _POSITION_ORDER: 1, _NUMMER_ORDER: 1, "first_name": 1}
 
 
 # Whether the join withheld the person's name, as the mask answers it.
@@ -121,9 +126,17 @@ def build_spieler_pipeline(*, team_id: CustomObjectId, saison_id: str) -> list[M
                 _NAMELESS: _NAME_WITHHELD,
             }
         },
-        # After the projection, so `first_name` orders by the name served, which the join masked.
+        # After the projection, so every key orders by what is served, which is null beside a withheld name.
+        {
+            "$set": {
+                # The null closes the list, so a row holding no position comes after the attack.
+                _POSITION_ORDER: {"$indexOfArray": [[*get_args(FLSpielerPosition.__value__), None], "$position"]},
+                # The number as the shirt reads it, so `7` comes before `10`; with four digits at most, a row holding none comes last.
+                _NUMMER_ORDER: {"$convert": {"input": "$nummer", "to": "int", "onError": 10000, "onNull": 10000}},
+            }
+        },
         {"$sort": dict(KADER_ORDER)},
-        {"$unset": _NAMELESS},
+        {"$unset": [_NAMELESS, _POSITION_ORDER, _NUMMER_ORDER]},
         # One page, as every season-scoped read takes.
         {"$limit": LIST_LIMIT_DEFAULT},
     ]
@@ -240,18 +253,6 @@ def mark_shared_nummern(rows: Sequence[Mapping[str, Any]]) -> list[dict[str, Any
 
     # `shared` holds no null, so a row without a number is never marked.
     return [{**row, "nummer_double": row.get("inactive_since") is None and row.get("nummer") in shared[row["team_id"]]} for row in rows]
-
-
-def build_held_rollen_filter(*, saison_id: str, team_id: CustomObjectId, excluding_spieler_id: CustomObjectId) -> Mapping[str, Any]:
-    """Every other live row of this squad holding a role, whichever."""
-
-    return {
-        "saison_id": saison_id,
-        "team_id": team_id,
-        "rolle": {"$ne": None},
-        "inactive_since": None,
-        "spieler_id": {"$ne": excluding_spieler_id},
-    }
 
 
 def find_kader_stufe_refusal(*, stufe: str | None, stored_stufe: str | None, allowed_stufen: Sequence[str]) -> APIError | None:
@@ -440,8 +441,14 @@ def build_self_saison_pipeline(*, identifier: str, saison_id: str) -> list[Mappi
                             "rolle": 1,
                             "is_nachnominiert": 1,
                             "inactive_since": 1,
-                            # One list in the draw's order: no fixture is both played and to come.
-                            "spiele": {"$sortArray": {"input": {"$concatArrays": ["$played", "$coming"]}, "sortBy": {"spiel_nr": 1}}},
+                            # One list in the draw's order: no fixture is both played and to come, and a pupil taken out
+                            # has no club whose next ones are theirs.
+                            "spiele": {
+                                "$sortArray": {
+                                    "input": {"$concatArrays": ["$played", {"$cond": [{"$eq": ["$inactive_since", None]}, "$coming", []]}]},
+                                    "sortBy": {"spiel_nr": 1},
+                                }
+                            },
                         }
                     },
                 ],

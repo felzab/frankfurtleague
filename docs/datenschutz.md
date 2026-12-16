@@ -208,8 +208,8 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
   - Recipients: Resend, Google, private mailboxes, WhatsApp, Meta and GitHub (section 7); the other
     members of each WhatsApp group a person is in; every holder in effect, by mail, of a person
     ending the WhatsApp, the media or the name consent, by their own withdrawal, own erasure or a
-    new registration's answer at its admission, naming the person and, for a seat's withdrawal, its
-    club and season.
+    new registration's answer at its admission, naming the person, their club and season and, where
+    WhatsApp is among what they ended, their telephone number.
 - **Delivering the website** (the server's journal, the browser).
   - Purpose and basis: serving and protecting the site; Art. 6(1)(f), and § 25(2) Nr. 2 TDDDG for
     what is stored in or read from the browser.
@@ -319,11 +319,11 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     - the database's snapshots, about 8 days, taken daily (section 7). A restore runs every erasure
       since its snapshot again, found by the ids its lines name
       ([`ops/runbooks.md`](ops/runbooks.md#13-after-a-restore-from-a-snapshot));
-    - the league's mails to the person: Resend's copies (section 7), and in the Postausgang the
-      deletion link's row, the deletion notice's, the row of the notice to an address a change
-      replaced, and a passkey mail still owed to such an address (section 6). After a deletion by a
-      period, every mail to the address, and the address on a report they sent, until its decision
-      (section 6);
+    - the league's mails to the person and the holders' notice of a consent they ended: Resend's
+      copies (section 7), and in the Postausgang that notice until it is sent, the deletion link's
+      row, the deletion notice's, the row of the notice to an address a change replaced, and a
+      passkey mail still owed to such an address (section 6). After a deletion by a period, every
+      mail to the address, and the address on a report they sent, until its decision (section 6);
     - what the person wrote to the league, by mail, on WhatsApp, Instagram or Threads. The league
       deletes its own copies on request, the one passed on to a member of the association's mailbox
       among them; what Google restores and what Meta and WhatsApp keep is section 7's;
@@ -368,7 +368,7 @@ bound's conditions follow the table.
 | Store                                                          | Bound                                                                                     | Enforced by                                                                                                                                                                              |
 | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | An application not every seat confirmed                        | An unconfirmed seat's 14 days                                                             | `fl_backend/app/shared/schemas/bounds.py :: CONFIRMATION_DEADLINE_DAYS`, `fl_backend/app/api/bewerbungen/services.py :: build_deletion_filter`                                           |
-| An application undecided at its season's end                   | Its season's end                                                                          | `fl_backend/app/api/bewerbungen/system_router.py :: sweep_saison`                                                                                                                        |
+| An application undecided at its season's start                 | Its season's start, once the season is active                                             | `fl_backend/app/api/bewerbungen/system_router.py :: sweep_saison`                                                                                                                        |
 | A declined application                                         | 14 days after the decision                                                                | `fl_backend/app/api/bewerbungen/system_router.py :: sweep_saison`                                                                                                                        |
 | An accepted application                                        | The end of a later season                                                                 | `fl_backend/app/api/bewerbungen/system_router.py :: sweep_saison`                                                                                                                        |
 | A season row's contact seats                                   | The end of the season after theirs                                                        | `fl_backend/app/api/saisons/system_router.py :: sweep_saison_retention`                                                                                                                  |
@@ -403,9 +403,11 @@ bound's conditions follow the table.
 | The server's journal                                           | The journal's own age limit                                                               | `docker-compose.yml :: x-logging`, `scripts/ops/deploy.sh :: JOURNAL_SETTINGS`, [`ops/runbooks.md`](ops/runbooks.md#7-the-journals-age-limit)                                            |
 
 - **An application not every seat confirmed** goes whether or not the Ansprechperson's mail arrived.
-  Each person who confirmed a seat is owed the deletion notice in that same write.
-- **An application undecided at its season's end** goes whatever was confirmed. Each person who
-  confirmed a seat is owed the notice in the same write.
+  Each person who confirmed a seat is owed the deletion notice in that same write, save one who
+  holds a confirmed seat in another open application of the season or a seat of a club in it.
+- **An application undecided at its season's start** goes whatever was confirmed, by the first
+  hourly pass that finds the season active on its start date or later. A planned season keeps its
+  applications past that date, since it still accepts them. The notice is owed as above.
 - **A season row's unconfirmed seat** is emptied by the first hourly pass past its bound, whatever
   the season's status, its link and any reason typed from it with it.
 - **Fixture answers and match reports** lose their reasons and remarks when the season row's contact

@@ -84,6 +84,13 @@ describe("the Protokoll's reads", () => {
     expect(more.query).toBe("Birke");
   });
 
+  /* A row words its fixture and its season, which the store does not hold, so the typed words sent whole find nothing. */
+  it("reads a fixture and a season searched as a row words them by their stored values", async () => {
+    state.answer = answer({});
+    await read({ q: "Saison 2028 · Spiel 3" });
+    expect(askedFor()).toMatchObject([{ q: null, saison_id: "2028", spiel_nr: 3 }]);
+  });
+
   /* A search past the read's bound, which only a hand-typed address holds, would fail the page rather than narrow it. */
   it("reads the whole log for a search past the read's bound", async () => {
     state.answer = answer({});

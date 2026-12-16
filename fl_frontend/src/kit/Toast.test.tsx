@@ -32,6 +32,19 @@ describe("the toast region", () => {
 
     expect(screen.getByText(TITLE)).toBeTruthy();
   });
+
+  // The harm: done words piled over a phone's first rows, or a refusal gone before its person read it.
+  it("holds one done act's word at a time, and a refusal until it is closed", () => {
+    render(<ToastRegion frame="rail" />);
+
+    act(() => appToast("danger", TITLE));
+    act(() => appToast("success", SET));
+    act(() => appToast("success", COPY.shared.toast.done.upload));
+
+    expect(screen.queryByText(SET)).toBeNull();
+    expect(screen.getByText(COPY.shared.toast.done.upload)).toBeTruthy();
+    expect(screen.getByText(TITLE)).toBeTruthy();
+  });
 });
 
 // The harm: an act that partly happened told as done or as refused, the person left to think it did all or nothing.
@@ -59,7 +72,6 @@ describe("an act's answer as its toast", () => {
   it.each([
     ["done", { ok: true, value: undefined }, COPY.shared.state.agreed, COPY.shared.state.agreed, false],
     ["done with a note", { ok: true, value: undefined, note: COPY.aufstellung.lockedLine }, SET, COPY.aufstellung.lockedLine, true],
-    ["done as another act", { ok: true, value: undefined, done: COPY.shared.toast.done.decline }, SET, COPY.shared.toast.done.decline, false],
     ["refused", { ok: false, reason: COPY.shared.failure.stale }, COPY.shared.state.agreed, COPY.shared.failure.stale, true],
     // Its own done word, which only the warn tone keeps standing.
     ["partly done", { ok: true, value: undefined, warn: true }, COPY.shared.state.agreed, COPY.shared.state.agreed, true],

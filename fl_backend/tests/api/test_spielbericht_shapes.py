@@ -8,6 +8,7 @@ from pydantic import ValidationError
 from app.api.spielberichte.schemas import FLSpielberichtBericht, FLSpielberichtBerichtPayload
 from app.api.spielberichte.services import (
     BerichtContext,
+    bericht_reminder_until,
     bericht_state_of,
     compose_bericht_update,
     compose_new_bericht,
@@ -183,6 +184,19 @@ class TestASpielberichtFollowsTheAnpfiff:
 
         assert refused.value.error_code == Code.BERICHT_NOT_PLAYED
         assert (takes_a_bericht(spiel(), now=early), takes_a_bericht(spiel(), now=ANPFIFF)) == (False, True)
+
+
+def test_a_missing_bericht_is_reminded_of_from_a_day_to_seven_days_after_the_anpfiff():
+    """Ahead of it the referee has had no day to write; without an end a report never written is asked for again every month."""
+
+    opens_at, ends_at, tick = ANPFIFF + timedelta(days=1), ANPFIFF + timedelta(days=7), timedelta(microseconds=1)
+
+    assert [bericht_reminder_until(date=TODAY, time="18:00:00", now=now) for now in (opens_at - tick, opens_at, ends_at - tick, ends_at)] == [
+        None,
+        ends_at,
+        ends_at,
+        None,
+    ]
 
 
 class TestACalledOffSpielTakesNoSpielbericht:

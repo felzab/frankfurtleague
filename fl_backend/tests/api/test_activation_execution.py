@@ -157,3 +157,23 @@ class TestTheRolloverRefusesAnUndatedSpieltag:
 
         assert code == Code.ACTIVATE_SPIELTAGE_UNDATED
         assert statuses == {INCUMBENT: "active", TARGET: "future"}, "the incumbent was demoted by a refused rollover"
+
+
+async def test_a_level_knockout_match_refuses_the_rollover(mongo_replica_set_url: str):
+    """A season closes for good, so one closed on a level match keeps no winner of it, and nothing fails."""
+
+    level = {
+        **spiel(INCUMBENT, ergebnis="1:1"),
+        "saison_phase": "halbfinale",
+        "team1": {"team_id": TEAM_ID, "tore": 1},
+        "team2": {"team_id": ObjectId("6890a1b2c3d4e5f607230002"), "tore": 1},
+    }
+    async with on_a_league(
+        mongo_replica_set_url,
+        saisons=[saison_document(INCUMBENT, "active"), saison_document(TARGET, "future")],
+        spiele=[spiel(TARGET, ergebnis=None), level],
+    ) as (database, client):
+        assert await refused_code(call_activate(database, client, TARGET)) == Code.ACTIVATE_SAISON_UNFINISHED
+        statuses = await statuses_now(database)
+
+    assert statuses[INCUMBENT] == "active"

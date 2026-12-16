@@ -49,6 +49,8 @@ SEEDED_INVITATION = ObjectId("6890a1b2c3d4e5f607260011")
 
 REGISTRIERUNG: Mapping[str, Any] = {"open": True, "end": "2026-04-30"}
 
+PAUSED: Mapping[str, Any] = {**REGISTRIERUNG, "open": False}
+
 TEAM_NAMES = {TWO_SEATS: "Adler", UNCONFIRMED: "Bieber", NO_BLOCK: "Cronberg", ALREADY_MAILED: "Dornbusch", WITHDRAWN: "Eschborn"}
 
 AUSTRITT: Mapping[str, Any] = {"type": "rueckzug", "reason": "Zu wenige Spieler", "date": "2026-03-25"}
@@ -102,7 +104,9 @@ def invitation_row(team_id: ObjectId, *, _id: ObjectId | None = None, sent_at: s
 
 
 @asynccontextmanager
-async def on_a_league(url: str, *, saison_status: str = "active") -> AsyncGenerator[AsyncDatabase]:
+async def on_a_league(
+    url: str, *, saison_status: str = "active", registrierung: Mapping[str, Any] | None = REGISTRIERUNG
+) -> AsyncGenerator[AsyncDatabase]:
     """The shipped indexes, one season, and the four teams in their four skip states."""
 
     async with a_clean_database(url, DATABASE_NAME, constraints=True) as (_, database):
@@ -111,7 +115,7 @@ async def on_a_league(url: str, *, saison_status: str = "active") -> AsyncGenera
                 SAISON_ID,
                 saison_status,
                 rules=rules_document(number_of_gruppen=2, max_kader_size=50),
-                registrierung=dict(REGISTRIERUNG),
+                registrierung=registrierung,
             )
         )
         await database[Collection.TEAMS].insert_many([team_document(team_id, name, name[:3].upper()) for team_id, name in TEAM_NAMES.items()])
@@ -393,6 +397,15 @@ class TestTheTeamsMailPress:
 
         assert (code, owed) == (Code.SAISON_PAST, [])
 
+    async def test_a_saison_taking_no_registration_is_refused_owing_nothing(self, mongo_replica_set_url: str):
+        """Mailed then, the link opens on a closed registration, and nothing tells the club."""
+
+        async with on_a_league(mongo_replica_set_url, registrierung=PAUSED) as database:
+            minted = await mint(database, TWO_SEATS)
+            code, owed = await refused_code(mail(database, TWO_SEATS, minted.invitation_id)), await owed_for(database, TWO_SEATS)
+
+        assert (code, owed) == (Code.VERSION_STALE, [])
+
     async def test_the_first_mail_of_a_link_replacing_a_mailed_one_says_the_earlier_one_died(self, mongo_replica_set_url: str):
         """Untold, a seat keeps passing on the link it was mailed first, which opens nothing, and nothing fails anywhere."""
 
@@ -487,6 +500,21 @@ class TestTheSaisonWidePress:
         assert owed[str(WITHDRAWN)] == []
         assert (done.mailed, done.failed) == (1, 0)
 
+    async def test_a_link_copied_and_never_mailed_is_mailed_on_its_own_row_and_still_opens(self, mongo_replica_set_url: str):
+        """An administrator passed it on by hand: replaced, it opens nothing for whoever holds it, and nobody is told."""
+
+        async with on_a_league(mongo_replica_set_url) as database:
+            minted = await mint(database, TWO_SEATS)
+            await press(database)
+            copied = await database[Collection.INVITATIONS].find_one(dict(find_live_invitation_filter(token_hash=hash_token(minted.token))))
+            owed, replaced = await owed_for(database, TWO_SEATS), await replacing(database, TWO_SEATS)
+
+            assert copied is not None, "the copied link opens nothing"
+            stamped = (copied["_id"], copied["sent_at"])
+
+        assert stamped == (minted.invitation_id, TODAY)
+        assert (owed, replaced) == (["bramblewick@example.com", "quillhilde@example.com"], [False, False])
+
     async def test_it_tells_a_team_whose_mailed_link_was_replaced_that_the_earlier_one_died(self, mongo_replica_set_url: str):
         """A replacement left unsent is mailed by this press, whose seats would otherwise keep passing on the dead link."""
 
@@ -529,22 +557,25 @@ class TestTheSaisonWidePress:
         # The seeded invitation is untouched, so the refusal stopped the whole press rather than part of it.
         assert live == 1
 
+    async def test_a_saison_taking_no_registration_refuses_the_press(self, mongo_replica_set_url: str):
+        """Mailed then, every link opens on a closed registration, and nothing here says so."""
+
+        async with on_a_league(mongo_replica_set_url, registrierung=PAUSED) as database:
+            code, owed = await refused_code(press(database)), await owed_for(database, TWO_SEATS)
+
+        assert (code, owed) == (Code.VERSION_STALE, [])
+
     async def test_one_team_s_transaction_failing_leaves_every_other_team_answered(self, mongo_replica_set_url: str):
         """The press answers for every team, or the teams already done hold mails nobody is told were owed."""
 
         async with on_a_league(mongo_replica_set_url) as database:
-            # The seeded link never mailed, so the press revokes it and reaches the insert that fails.
-            await database[Collection.INVITATIONS].update_one({"_id": SEEDED_INVITATION}, {"$set": {"sent_at": None}})
+            # The seeded link gone, so the press mints its team one and reaches the insert that fails.
+            await database[Collection.INVITATIONS].delete_one({"_id": SEEDED_INVITATION})
             done = await press(database, invitations_collection=_InsertFailsForOneTeam(database[Collection.INVITATIONS], ALREADY_MAILED))
-            seeded = await database[Collection.INVITATIONS].find_one({"_id": SEEDED_INVITATION})
-
-            assert seeded is not None
-            revoked_at, live, owed = seeded["revoked_at"], await live_count(database, TWO_SEATS), await owed_for(database, TWO_SEATS)
+            live, owed = await live_count(database, TWO_SEATS), await owed_for(database, TWO_SEATS)
 
         # The failed team, counted apart from the one mailed; the three the plan skips are counted in neither.
         assert (done.mailed, done.failed) == (1, 1)
-        # Its transaction aborted, so the link somebody already holds is untouched and still opens.
-        assert revoked_at is None
         # Every other team is served as though nothing had gone wrong, its seats owed.
         assert owed == ["bramblewick@example.com", "quillhilde@example.com"]
         assert live == 1

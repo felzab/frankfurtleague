@@ -15,11 +15,14 @@ from app.api.bewerbungen.services import (
     owed_deletion_notices,
     owed_link,
     people_with_address,
+    pull_people_still_in,
+    pull_schule_name,
     reminder_seats,
     unreachable_seats,
 )
 from app.api.outbox.crud import deliveries_of
 from app.api.outbox.services import OwedMail, enqueue_mails
+from app.api.saisons.services import has_started
 from app.core.clock import days_after
 from app.core.collections import Collection
 from app.core.crud import (
@@ -34,6 +37,8 @@ from app.core.dependencies import (
     GermanyNow,
     OutboxCollection,
     SaisonsCollection,
+    SaisonTeamsCollection,
+    TeamsCollection,
 )
 from app.core.middlewares import PASS
 from app.core.recording import ACT_BY_SYSTEM, record_act
@@ -54,6 +59,8 @@ router = APIRouter(prefix="/bewerbungen", dependencies=SYSTEM_TIER)
 async def sweep_saison(
     bewerbungen_collection: BewerbungenCollection,
     saisons_collection: SaisonsCollection,
+    saison_teams_collection: SaisonTeamsCollection,
+    teams_collection: TeamsCollection,
     outbox_collection: OutboxCollection,
     db: DBClient,
     today: GermanDay,
@@ -67,7 +74,7 @@ async def sweep_saison(
 
     async def sweep_one(saison_raw: Mapping[str, Any]) -> Saved[Any]:
         saison_id = str(saison_raw["_id"])
-        # The walk's own read carries the status: this season's own end is a clock too.
+        # The walk's own read carries the status and the start: this season's own start is a clock too.
         saison_status = saison_raw.get("status")
 
         # Read once, here: no planned season stands below one that has ended, as no season is made while a planned one
@@ -78,7 +85,7 @@ async def sweep_saison(
         # The one row of a step the season takes whole, which a failure's line names.
         the_saison = [{"_id": saison_id}]
 
-        async def erase(ids: list[Any], session: AsyncClientSession) -> int:
+        async def erase(ids: list[Any], session: AsyncClientSession, *, label: str | None = None) -> int:
             """Applications gone with their one row, in their own transaction, so no deletion stands without its row."""
 
             result = await delete_many_from_db(collection=bewerbungen_collection, db_filter={"_id": {"$in": ids}}, session=session)
@@ -88,6 +95,7 @@ async def sweep_saison(
                     action="retention.bewerbungen",
                     by=ACT_BY_SYSTEM,
                     saison_id=saison_id,
+                    label=label,
                     count=result.deleted_count,
                     session=session,
                 )
@@ -109,15 +117,27 @@ async def sweep_saison(
                 if stored is None:
                     return 0
 
+                notices = owed_deletion_notices(bewerbung_raw=stored, saison_id=saison_id)
+                # The notice names no school, so a person whose school is in by another way would read that it is out.
+                still_in = await pull_people_still_in(
+                    bewerbung_raw=stored,
+                    emails=[mail.to for mail in notices],
+                    bewerbungen_collection=bewerbungen_collection,
+                    saison_teams_collection=saison_teams_collection,
+                    session=session,
+                )
                 # In the erasure's own write: nothing of the application is left to read once this commits.
                 await enqueue_mails(
                     outbox_collection=outbox_collection,
                     session=session,
-                    mails=owed_deletion_notices(bewerbung_raw=stored, saison_id=saison_id),
+                    mails=[mail for mail in notices if mail.to not in still_in],
                     now=germany_now,
                 )
 
-                return await erase([stored["_id"]], session)
+                # Nobody decided this one, so its row is the office's one word of which school ended.
+                schule = await pull_schule_name(bewerbung_raw=stored, teams_collection=teams_collection, session=session)
+
+                return await erase([stored["_id"]], session, label=schule)
 
             return await save_each(db=db, rows=await due_rows(clock), save=erase_one, what="Application", clock=label)
 
@@ -148,10 +168,9 @@ async def sweep_saison(
                             kind="bewerbung_reminder",
                             bewerbung_id=stored["_id"],
                             kontakte=stored["kontakte"],
+                            confirmations=stored["confirmations"],
                             seats=held,
                             saison_id=saison_id,
-                            # The deadline the seat's last mail gave; a reminder does not move it.
-                            deadline=str(stored["confirmations"][held[0]]["deadline"]),
                             # The day too: a re-send clears the stamp, and the seat's next reminder is a mail of its own.
                             key=outbox_key(stored["_id"], "reminder", held[0], today),
                         )
@@ -192,10 +211,10 @@ async def sweep_saison(
             return await save_each(db=db, rows=the_saison, save=erase_them, what="Season", clock=label)
 
         steps: list[Callable[[], Awaitable[Saved[Any]]]] = []
-        # The season's own end, undecided having served nothing, ahead of the deadline's clock and the reminder, since an
-        # ended season leaves nobody to chase.
-        if saison_status == "past":
-            steps.append(partial(erase_due, {"saison_id": saison_id, "status": "submitted"}, "season's end"))
+        # An active season accepts no application from its start, where a planned one past that date still does; ahead of the
+        # deadline's clock and the reminder, since it leaves nobody to chase.
+        if saison_status == "past" or (saison_status == "active" and has_started(start_date=str(saison_raw["start_date"]), today=today)):
+            steps.append(partial(erase_due, {"saison_id": saison_id, "status": "submitted"}, "season's start"))
         # A declined application goes a confirmation deadline's days after the decision, that day included; the rule in the
         # query, as a read full of fresh decisions would hide a due one.
         declined = {
@@ -223,7 +242,7 @@ async def sweep_saison(
 
     # Every status: a `future` season holds every open application.
     saisons = await pull_many_from_db(
-        collection=saisons_collection, db_filter={}, projection=["status"], sort_by=[("_id", ASCENDING)], limit=LIST_LIMIT_DEFAULT
+        collection=saisons_collection, db_filter={}, projection=["status", "start_date"], sort_by=[("_id", ASCENDING)], limit=LIST_LIMIT_DEFAULT
     )
     walked = await pass_each(rows=saisons, run=sweep_one, what="Season", clock="application")
 

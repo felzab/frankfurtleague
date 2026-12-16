@@ -23,10 +23,12 @@ from app.api.spiele.schemas import (
     team_id_of,
 )
 from app.api.spieler.services import PUBLIC_PERSON
+from app.core import clock
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.crud import VERSION_FIELD, refuse, refuse_faults
 from app.core.exceptions import APIError, FieldFault
+from app.shared.schemas.bounds import BERICHT_REMINDER_DAYS, BERICHT_REMINDER_END_DAYS
 from app.shared.schemas.literals import SIDES, FLSpielSide
 
 # What the report's judges and its form read off the fixture, each side with its name joined; no money, no notice.
@@ -257,6 +259,32 @@ def takes_a_bericht(spiel_raw: Mapping[str, Any], *, now: datetime) -> bool:
     return is_played(date=spiel_raw.get("date"), time=spiel_raw.get("time"), now=now) and not is_cancelled(
         sonderereignis=spiel_raw.get("sonderereignis")
     )
+
+
+def bericht_reminder_until(*, date: str, time: str, now: datetime) -> datetime | None:
+    """The end of the window a missing report's one reminder is owed in, `None` while `now` lies outside it."""
+
+    opens_at, ends_at = (
+        clock.german_instant(clock.days_after(day=date, days=days), time) for days in (BERICHT_REMINDER_DAYS, BERICHT_REMINDER_END_DAYS)
+    )
+
+    return ends_at if opens_at <= now < ends_at else None
+
+
+def build_bericht_reminder_filter(*, saison_id: str, today: str) -> dict[str, Any]:
+    """The season's booked fixtures the report reminder's window can hold, a narrowing `bericht_reminder_until` decides within."""
+
+    return {
+        "saison_id": saison_id,
+        "date": {
+            "$gte": clock.days_after(day=today, days=-BERICHT_REMINDER_END_DAYS),
+            "$lte": clock.days_after(day=today, days=-BERICHT_REMINDER_DAYS),
+        },
+        "time": {"$ne": None},
+        "team1": {"$ne": None},
+        "team2": {"$ne": None},
+        "schiedsrichter.schiedsrichter_id": {"$ne": None},
+    }
 
 
 def kader_is_open(context: BerichtContext, *, now: datetime) -> bool:

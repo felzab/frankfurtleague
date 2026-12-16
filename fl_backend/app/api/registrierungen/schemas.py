@@ -95,6 +95,7 @@ class FLInvitationViewResponse(BaseReadModel):
     saison_id: str
     saison_status: FLSaisonStatus
     running: bool
+    registrierung_ends_on: CustomDateString | None
     allowed_stufen: list[FLSpielerStufe]
     # Whether the season holds the invite's team at all. False is a state the page words rather than
     # a form to fill in: every submission through it is refused as closed.
@@ -209,9 +210,10 @@ class FLOpenRegistrierung(BaseModel):
     # Whether admitting this row now meets `kader_full`, the squad at its cap and this entry no Nachnominierung, judged
     # apart from `admissible`, an unconfirmed row's window alone deciding whether it enters as one.
     kader_full: bool
+    is_nachnominiert: bool
     nummer_double: bool
-    # Whether the registration names a pupil this squad holds live: by the person its address resolves to, or by name
-    # alone, since a pupil registering under another address would be admitted as a second person.
+    # Whether a pupil this squad holds live carries the registration's name, whatever address it came from: one registering
+    # under another address would be admitted as a second person.
     in_kader: bool
     # Empty on an unconfirmed row: its address is unproven, and resolving it would show the team
     # whoever stands behind an address anybody typed into the form.
@@ -230,8 +232,7 @@ class FLOpenRegistrierungenResponse(BaseReadModel):
 class FLRegistrierungAdmitPayload(BasePayload):
     """The team's answer to the question the read asked: the person this registration is admitted into, or none."""
 
-    # Required with no default: a client that omitted it would be read as answering "a new person",
-    # which is the one answer that can put a returning pupil into the league twice.
+    # Required with no default, so an omission is never read as an answer.
     spieler_id: CustomObjectId | None
 
 

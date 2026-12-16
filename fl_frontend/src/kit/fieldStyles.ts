@@ -85,9 +85,11 @@ export const fieldFrame = tv({
       2: "w-[calc(3ch+1.625rem)]",
       // A shirt number, a minute, a price, a postcode, a house number, a time's „19:30“.
       5: "w-[calc(6ch+1.625rem)]",
+      // A birthdate, typed alone.
+      10: "w-[calc(11ch+1.625rem)]",
       // A date's „14.03.2027“ and its calendar button: the ten figures and one more inside the 12-px start inset, then
       // the button, as wide as the field is tall.
-      10: "w-[calc(11ch+2.75rem)] pointer-coarse:w-[calc(11ch+3.25rem)]",
+      calendar: "w-[calc(11ch+2.75rem)] pointer-coarse:w-[calc(11ch+3.25rem)]",
     },
     // A frame holding the value alone takes the padding; a frame grouping a value and a button keeps its start.
     inset: {
@@ -250,9 +252,7 @@ export const radioList = tv({ base: "flex flex-col gap-2" });
 export const choiceCard = tv({
   slots: {
     card: `grid cursor-pointer grid-cols-[auto_minmax(0,1fr)] gap-x-2.5 rounded-lg border border-border-control bg-transparent p-4 text-sm text-fg transition-colors duration-(--motion-state) data-disabled:cursor-default data-disabled:opacity-50 data-readonly:cursor-default data-selected:border-brand data-selected:inset-ring-1 data-selected:inset-ring-brand ${hoverLook({ host: "aria" })}`,
-    words: "grid gap-1",
     title: "font-semibold",
-    line: "text-xs text-fg-muted",
   },
 });
 
@@ -302,8 +302,11 @@ export const popoverSurface = tv({
 
 /** One entry of the menu a select or a combo box opens: a fill when the pointer or the arrow keys reach it. */
 export const menuItem = tv({
-  base: "flex min-h-8 cursor-pointer items-center justify-between gap-2 rounded-md px-3 text-sm text-fg data-disabled:cursor-default data-disabled:opacity-50 pointer-coarse:min-h-10 pointer-coarse:text-base",
+  base: "group/entry flex min-h-8 cursor-pointer items-center justify-between gap-2 rounded-md px-3 text-sm text-fg data-disabled:cursor-default pointer-coarse:min-h-10 pointer-coarse:text-base",
 });
+
+/** An option's label or swatch, at half where it cannot be chosen, the note beside it saying why at full strength. */
+export const optionFace = tv({ base: "group-data-disabled/entry:opacity-50" });
 
 /** A short choice drawn as buttons: a segmented control of a single choice, or the toggle boxes of a small multi-select. */
 export const choiceGroup = tv({

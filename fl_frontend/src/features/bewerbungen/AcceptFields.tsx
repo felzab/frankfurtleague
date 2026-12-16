@@ -19,13 +19,15 @@ function gruppeOptions(gruppen: readonly FLBewerbungGruppeOffer[]): readonly Opt
 
 export type AcceptSubject = {
   wish: FLTrikotFarbe;
-  /** The club's code, `null` for a new school, whose code this acceptance sets. */
+  /** Whether the application brings a school of its own, whose address the club takes, a club it revives included. */
+  newSchool: boolean;
+  /** The club's code, `null` for a new school no club bears the name of, whose code this acceptance sets. */
   shorthand: string | null;
 };
 
 /** Each box posts under the name `acceptBewerbung` reads. */
 export function AcceptFields({
-  subject: { wish, shorthand },
+  subject: { wish, newSchool, shorthand },
   gruppen,
   taken,
   picked,
@@ -37,17 +39,25 @@ export function AcceptFields({
   picked?: { gruppe: string; trikot_farbe: string; shorthand: string };
 }) {
   const fields = (
-    <TextField
-      label={COPY.team.shorthand}
-      // A listed club's code is its record's own, shown read-only and posted by no name: the acceptance takes none for a
-      // known club, which keeps the one it holds.
-      name={shorthand === null ? "shorthand" : undefined}
-      holds={5}
-      kind="text"
-      isLocked={shorthand !== null}
-      description={shorthand === null ? COPY.team.shorthandDescription(SHORTHAND_LENGTH) : COPY.team.shorthandFixed}
-      defaultValue={shorthand ?? picked?.shorthand ?? ""}
-    />
+    <>
+      <TextField
+        label={COPY.team.shorthand}
+        // A listed club's code is its record's own, shown read-only and posted by no name: the acceptance takes none for a
+        // known club, which keeps the one it holds.
+        name={shorthand === null ? "shorthand" : undefined}
+        holds={5}
+        kind="text"
+        isLocked={shorthand !== null}
+        description={shorthand === null ? COPY.team.shorthandDescription(SHORTHAND_LENGTH) : COPY.team.shorthandFixed}
+        defaultValue={shorthand ?? picked?.shorthand ?? ""}
+      />
+      {newSchool && (
+        <Callout
+          tone="info"
+          text={ADMIN_COPY.addressPublicOnZusage}
+        />
+      )}
+    </>
   );
   const colour = picked?.trikot_farbe ?? wish;
   return (
@@ -65,17 +75,7 @@ export function AcceptFields({
         defaultValue={taken.includes(colour) ? "" : colour}
         description={ADMIN_COPY.bewerbung.wish(trikotFarbeLabel(wish))}
       />
-      {shorthand === null ? (
-        <FieldGroup name={ADMIN_COPY.newSchool}>
-          {fields}
-          <Callout
-            tone="info"
-            text={ADMIN_COPY.addressPublicOnZusage}
-          />
-        </FieldGroup>
-      ) : (
-        fields
-      )}
+      {shorthand === null ? <FieldGroup name={ADMIN_COPY.newSchool}>{fields}</FieldGroup> : fields}
     </>
   );
 }

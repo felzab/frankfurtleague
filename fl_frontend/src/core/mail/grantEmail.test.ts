@@ -28,23 +28,23 @@ const built = (fields: Partial<FLGrantData>) => mailFor("grant", facts(fields), 
 const rendered = (fields: Partial<FLGrantData>) => renderMail(built(fields)).text;
 
 describe("a grant notice", () => {
-  /* A started change whose subject says it took effect, or a holder's copy without its warning, still reads plausibly,
+  /* A started change whose subject says it took effect, or a holder's copy without its security line, still reads plausibly,
      and the holders let pass a change they could stop during its wait. */
   it.each([
     { change: "handover", subject: SERVER_COPY.mail.grant.subject.handover },
     { change: "granted", subject: SERVER_COPY.mail.grant.subject.granted },
-  ] as const)("gives a holder's copy of a $change's start its subject and the warning", ({ change, subject }) => {
+  ] as const)("gives a holder's copy of a $change's start its subject and the security line", ({ change, subject }) => {
     const mail = built({ change, effective_from: FROM });
 
     expect(mail.subjectLine).toBe(subject);
-    expect(renderMail(mail).text).toContain(SERVER_COPY.mail.grant.warn);
+    expect(renderMail(mail).text).toContain(SERVER_COPY.mail.notYou.security);
   });
 
-  /* The warning sends its reader to the Leitung, which on the owner's own copy is the reader: a line asking the owner to
-     report to themselves reads plausibly enough to pass. */
-  it("leaves the warning off the owner's own copy, and on every other holder's", () => {
-    expect(rendered({ change: "handover", effective_from: FROM, owner: true })).not.toContain(SERVER_COPY.mail.grant.warn);
-    expect(rendered({ change: "handover", effective_from: FROM, concerned: true })).toContain(SERVER_COPY.mail.grant.warn);
+  /* A holder told of a change nobody meant has to learn whom to answer; on the owner's own copy the line doubts the
+     reader's act. */
+  it("leaves the security line off the owner's own copy, and on every other holder's", () => {
+    expect(rendered({ change: "handover", effective_from: FROM, owner: true })).not.toContain(SERVER_COPY.mail.notYou.security);
+    expect(rendered({ change: "handover", effective_from: FROM, concerned: true })).toContain(SERVER_COPY.mail.notYou.security);
   });
 
   /* The address came from the owner and may be mistyped, so this may be a stranger's first word from the league. A

@@ -12,6 +12,7 @@ from bson import ObjectId
 from pymongo import AsyncMongoClient
 from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
+from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.bewerbungen.services import build_own_bewerbung_filter, pull_schule_name, seats_confirmed_of
 from app.api.grants.crud import read_grants
@@ -23,7 +24,7 @@ from app.api.outbox.schemas import FLWithdrawalNoticeChoice, FLWithdrawalNoticeD
 from app.api.outbox.services import OwedMail, enqueue_mails
 from app.api.photos.crud import remove_picture_in_session
 from app.api.registrierungen.services import build_erasure_registrierung_filter, build_own_registrierung_filter
-from app.api.saisons.services import SAISON_LOOKUP
+from app.api.saisons.services import SAISON_AS, SAISON_LOOKUP
 from app.api.schiedsrichter.services import EINWILLIGUNG_FIELD, SELF_SCHIEDSRICHTER_ORDER, build_self_schiedsrichter_filter
 from app.api.spieler.services import SELF_PUPIL_ORDER, build_self_pupil_filter
 from app.core.clock import german_day, utc_stamp
@@ -138,6 +139,35 @@ def withdrawn_by_hand(moved: Sequence[FLEinwilligungChoice], *, scope: Literal["
     return [scope if choice == "scope" else choice for choice in moved]
 
 
+async def club_named_with(
+    kind: DbCollection, row: Mapping[str, Any], *, database: AsyncDatabase, session: AsyncClientSession
+) -> FLWithdrawalNoticeSeat | None:
+    """The club and the season a person's record leads to, the newest season begun ahead of a planned one; `None` where it leads to none."""
+
+    if kind == DbCollection.BEWERBUNGEN:
+        schule = await pull_schule_name(bewerbung_raw=row, teams_collection=database[DbCollection.TEAMS], session=session)
+        return FLWithdrawalNoticeSeat(team=schule, saison_id=row["saison_id"])
+
+    if kind == DbCollection.SPIELER:
+        # A row ausgetragen too: the squad was shown with the name on it.
+        pipeline = [{"$match": {"spieler_id": row["_id"]}}, {"$project": {"_id": 0, "saison_id": 1, "team_id": 1}}]
+        held = await aggregate_many_from_db(collection=database[DbCollection.SAISON_SPIELER], pipeline=pipeline, session=session)
+    else:
+        # A referee's row names a club and no season, so it leads to each season of the club.
+        held = [{field: row[field] for field in ("saison_id", "team_id") if field in row}]
+    # Never asked of no row: the server refuses an empty `$or`.
+    if not held:
+        return None
+    clubs = await aggregate_many_from_db(
+        collection=database[DbCollection.SAISON_TEAMS],
+        pipeline=[{"$match": {"$or": held}}, {"$project": {"saison_id": 1, "name": 1}}, SAISON_LOOKUP],
+        session=session,
+    )
+    newest = max(clubs, key=lambda club: (club[SAISON_AS][0]["status"] != "future", club["saison_id"]), default=None)
+
+    return None if newest is None else FLWithdrawalNoticeSeat(team=newest["name"], saison_id=newest["saison_id"])
+
+
 async def tell_the_holders_of_the_withdrawal_in_session(
     *,
     collection: AsyncCollection,
@@ -149,6 +179,8 @@ async def tell_the_holders_of_the_withdrawal_in_session(
     erased: bool,
     now: datetime,
     session: AsyncClientSession,
+    # A seat's alone, the one kind of record WhatsApp is granted on.
+    phone: str | None = None,
 ) -> None:
     """Owe every holder in effect, in the act's transaction, the word of what it ended that a holder carries out, if anything."""
 
@@ -158,7 +190,13 @@ async def tell_the_holders_of_the_withdrawal_in_session(
     grants = await read_grants(grants_collection=collection.database[DbCollection.GRANTS], session=session)
     holders = {str(row["address"]): str(row["_id"]) for row in grants if in_effect(row, now)}
     data = FLWithdrawalNoticeData(
-        kind="withdrawal_notice", name=name, seat=seat, withdrawn=list(withdrawn), erased=erased, withdrawn_on=german_day(now)
+        kind="withdrawal_notice",
+        name=name,
+        seat=seat,
+        phone=phone if "whatsapp" in withdrawn else None,
+        withdrawn=list(withdrawn),
+        erased=erased,
+        withdrawn_on=german_day(now),
     )
     await enqueue_mails(
         outbox_collection=collection.database[DbCollection.OUTBOX],
@@ -236,14 +274,6 @@ class OwnWrite(Protocol):
     ) -> Awaitable[object]: ...
 
 
-# The fields naming the person on each kind of record `press_own_einwilligung` serves, read beside the caller's projection.
-_NAMED_BY: Final[Mapping[DbCollection, tuple[str, ...]]] = {
-    DbCollection.SPIELER: ("first_name", "last_name"),
-    DbCollection.SCHIEDSRICHTER: ("first_name", "last_name"),
-    DbCollection.REGISTRIERUNGEN: ("first_name", "last_name"),
-}
-
-
 async def press_own_einwilligung(
     *,
     einwilligung_data: FLAccountEinwilligungPayload | FLSchiedsrichterAccountEinwilligungPayload,
@@ -265,11 +295,11 @@ async def press_own_einwilligung(
     at = utc_stamp(now)
     journal = Journal()
 
-    named_by = _NAMED_BY[kind]
-
     @journal.attempted
     async def write_the_press(session: AsyncClientSession) -> None:
-        row = await collection.find_one(own_entry, projection={**projection, **dict.fromkeys(named_by, 1)}, session=session)
+        # With the name, and the club and the season where the record holds them, for the holders' notice.
+        named = dict.fromkeys(("first_name", "last_name", "saison_id", "team_id"), 1)
+        row = await collection.find_one(own_entry, projection={**projection, **named}, session=session)
         refuse(find_own_entry_refusal(held=row is not None and owns(row)))
         assert row is not None
         saved = row["einwilligung"]
@@ -291,8 +321,8 @@ async def press_own_einwilligung(
             await tell_the_holders_of_the_withdrawal_in_session(
                 collection=collection,
                 about=f"{kind}/{row['_id']}",
-                name=name_of(row, named_by),
-                seat=None,
+                name=name_of(row),
+                seat=await club_named_with(kind, row, database=collection.database, session=session),
                 withdrawn=withdrawn_by_hand(moved, scope="name"),
                 erased=False,
                 now=now,

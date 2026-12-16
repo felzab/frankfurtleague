@@ -18,6 +18,7 @@ from app.api.aufstellungen.services import (
 from app.api.invitations.services import confirmed_recipients
 from app.api.outbox.schemas import (
     FLAufstellungReminderData,
+    FLBerichtReminderData,
     FLOutboxReference,
     FLOutboxTeam,
     FLSpielEinteilungData,
@@ -25,6 +26,8 @@ from app.api.outbox.schemas import (
     FLSpielRequestData,
 )
 from app.api.outbox.services import OwedMail, enqueue_mails
+from app.api.schiedsrichter.services import owes_a_bericht
+from app.api.spielberichte.services import bericht_reminder_until, build_bericht_reminder_filter
 from app.api.spielbestaetigungen.crud import (
     ASKED_SPIEL_FIELDS,
     JUDGED_SPIEL_FIELDS,
@@ -42,6 +45,7 @@ from app.api.spielbestaetigungen.services import (
     ansetzung_values_of,
     answers_at_its_end,
     asked_with_its_move,
+    austritt_ends_the_booking,
     austritte_of,
     build_held_filter,
     build_holding_filter,
@@ -82,6 +86,7 @@ from app.core.dependencies import (
     SaisonsCollection,
     SaisonTeamsReadCollection,
     SchiedsrichterCollection,
+    SpielberichteReadCollection,
     SpielbestaetigungenCollection,
     SpieleCollection,
 )
@@ -227,6 +232,7 @@ def _request(
         team=team,
         team_id=row["party"]["team_id"],
         saison_id=row["saison_id"],
+        spiel_nr=spiel["spiel_nr"],
         ansetzung=spiel_mail_ansetzung_of(view),
         deadline=row["deadline"],
         kostenbeitrag_mietpreis=kostenbeitrag.mietpreis,
@@ -287,6 +293,7 @@ async def sweep_spielbestaetigungen(
     schiedsrichter_collection: SchiedsrichterCollection,
     outbox_collection: OutboxCollection,
     aufstellungen_collection: AufstellungenReadCollection,
+    spielberichte_collection: SpielberichteReadCollection,
     db: DBClient,
     today: GermanDay,
     germany_now: GermanyNow,
@@ -530,6 +537,7 @@ async def sweep_spielbestaetigungen(
                                     data=FLSpielEinteilungData(
                                         kind="spiel_einteilung",
                                         ansetzung=spiel_mail_ansetzung_of(view_ansetzung_of(spiel)),
+                                        payment=spiel["schiedsrichter"]["payment"],
                                         moved_from=moved_from,
                                     ),
                                     reference=reference_of(spielbestaetigung_id=row["_id"], seat=None),
@@ -663,7 +671,7 @@ async def sweep_spielbestaetigungen(
             spiele = await _spiele(
                 spiele_collection=spiele_collection, saison_id=saison_id, ids=[row["spiel_id"] for row in rows], session=session
             )
-            # The rows' own clubs alone: a reminder asks `reason_to_close`, which judges no other.
+            # The rows' own clubs alone: a reminder asks `reason_to_close`, which reads the exit of no other.
             junctions = await _junctions(
                 saison_teams_collection=saison_teams_collection, saison_id=saison_id, spiele=[], rows=rows, session=session
             )
@@ -770,7 +778,7 @@ async def sweep_spielbestaetigungen(
                     db_filter={
                         "key": {
                             "$in": [
-                                aufstellung_reminder_key(spiel_id=spiel["_id"], team_id=team_id, seat=seat)
+                                aufstellung_reminder_key(spiel_id=spiel["_id"], date=spiel["date"], team_id=team_id, seat=seat)
                                 for team_id in owed
                                 for seat in KONTAKT_SEATS
                             ]
@@ -784,7 +792,10 @@ async def sweep_spielbestaetigungen(
             mails: list[OwedMail] = []
             for team_id in owed:
                 # Any seat's key stored is the club reminded, whoever holds its seats now.
-                if any(aufstellung_reminder_key(spiel_id=spiel["_id"], team_id=team_id, seat=seat) in reminded for seat in KONTAKT_SEATS):
+                if any(
+                    aufstellung_reminder_key(spiel_id=spiel["_id"], date=spiel["date"], team_id=team_id, seat=seat) in reminded
+                    for seat in KONTAKT_SEATS
+                ):
                     continue
                 marks = aufstellung_marks(date=spiel["date"], time=spiel["time"], stored=False, now=germany_now)
                 assert marks is not None
@@ -799,7 +810,7 @@ async def sweep_spielbestaetigungen(
                 )
                 mails += [
                     OwedMail(
-                        key=aufstellung_reminder_key(spiel_id=spiel["_id"], team_id=team_id, seat=recipient.seat),
+                        key=aufstellung_reminder_key(spiel_id=spiel["_id"], date=spiel["date"], team_id=team_id, seat=recipient.seat),
                         to=recipient.email,
                         data=data,
                         reference=FLOutboxReference(collection=Collection.SAISON_TEAMS, id=junction["_id"], seat=None),
@@ -831,10 +842,83 @@ async def sweep_spielbestaetigungen(
 
             return await save_each(db=db, rows=due, save=remind_one_spiel, what=WHAT, clock="aufstellung")
 
+        async def remind_one_schiedsrichter(session: AsyncClientSession, listed: Mapping[str, Any]) -> int:
+            """Owe the referee of one fixture its one report reminder, answering the mails owed."""
+
+            spiele = await pull_named_spiele(
+                spiele_collection=spiele_collection,
+                db_filter={"_id": listed["_id"], **build_bericht_reminder_filter(saison_id=saison_id, today=today)},
+                projection={**JUDGED_SPIEL_FIELDS, "team1.austritt.date": 1, "team2.austritt.date": 1},
+                session=session,
+            )
+            if not spiele:
+                return 0
+            spiel = spiele[0]
+
+            until = bericht_reminder_until(date=spiel["date"], time=spiel["time"], now=germany_now)
+            spielbericht = await spielberichte_collection.find_one({"spiel_id": spiel["_id"]}, {"bericht.sides": 1}, session=session)
+            # Played inside the window and its season running, the fixture takes a report from whoever still officiates it.
+            if until is None or not owes_a_bericht(
+                reportable=not austritt_ends_the_booking(spiel),
+                bericht=None if spielbericht is None else spielbericht["bericht"],
+                spiel_raw=spiel,
+            ):
+                return 0
+
+            schiedsrichter_id = spiel["schiedsrichter"]["schiedsrichter_id"]
+            # Only its outbox row holds that the reminder went, which an address change deletes once sent; the day in the key
+            # gives a replay a reminder of its own.
+            key = f"bericht/{spiel['_id']}/{schiedsrichter_id}/{spiel['date']}"
+            # A referee retired or never confirmed keeps the booking and cannot open the report.
+            schiedsrichter = await schiedsrichter_collection.find_one(
+                {"_id": schiedsrichter_id, "inactive_since": None, "einwilligung.confirmed_at": {"$ne": None}},
+                {"kontakt.email": 1},
+                session=session,
+            )
+            if schiedsrichter is None or await outbox_collection.find_one({"key": key}, {"_id": 1}, session=session) is not None:
+                return 0
+
+            # Ahead of the write: the fixture and the referee it was judged by, so a report sent, a save or an address moved
+            # beside this step conflicts with it.
+            await anchor_the_spiele_acted_on(spiele_collection=spiele_collection, spiel_ids=[spiel["_id"]], session=session)
+            await anchor_the_schiedsrichter_told(
+                schiedsrichter_collection=schiedsrichter_collection, schiedsrichter_ids=[schiedsrichter_id], session=session
+            )
+            mail = OwedMail(
+                key=key,
+                to=schiedsrichter["kontakt"]["email"],
+                data=FLBerichtReminderData(
+                    kind="bericht_reminder",
+                    spiel_id=spiel["_id"],
+                    saison_id=saison_id,
+                    ansetzung=spiel_mail_ansetzung_of(view_ansetzung_of(spiel)),
+                ),
+                reference=FLOutboxReference(collection=Collection.SPIELE, id=spiel["_id"], seat=None),
+                valid_until=until,
+            )
+            await enqueue_mails(outbox_collection=outbox_collection, session=session, mails=[mail], now=germany_now)
+
+            return 1
+
+        async def remind_schiedsrichter() -> Saved[int]:
+            """Every fixture inside the report reminder's window, one at a time."""
+
+            spiele = await pull_named_spiele(
+                spiele_collection=spiele_collection,
+                db_filter=build_bericht_reminder_filter(saison_id=saison_id, today=today),
+                projection=JUDGED_SPIEL_FIELDS,
+                sort_by=[("date", ASCENDING), ("time", ASCENDING), ("_id", ASCENDING)],
+                limit=LIST_LIMIT_DEFAULT,
+            )
+            due = [spiel for spiel in spiele if bericht_reminder_until(date=spiel["date"], time=spiel["time"], now=germany_now) is not None]
+
+            return await save_each(db=db, rows=due, save=remind_one_schiedsrichter, what=WHAT, clock="bericht")
+
         closes = await step(close)
         mints = await step(mint)
         reminders = await step(remind)
         aufstellungen = await step(remind_aufstellungen)
+        berichte = await step(remind_schiedsrichter)
 
         counted = FLSpielbestaetigungSweepResponse(
             closed=sum(answered.closed for answered in closes.answers) + sum(answered.closed for answered in mints.answers),
@@ -843,8 +927,9 @@ async def sweep_spielbestaetigungen(
             mails=sum(answered.mails for answered in closes.answers)
             + sum(answered.mails for answered in mints.answers)
             + sum(reminders.answers)
-            + sum(aufstellungen.answers),
-            failed=closes.failed + mints.failed + reminders.failed + aufstellungen.failed,
+            + sum(aufstellungen.answers)
+            + sum(berichte.answers),
+            failed=closes.failed + mints.failed + reminders.failed + aufstellungen.failed + berichte.failed,
         )
 
         return Saved(answers=[counted], cut=cut)

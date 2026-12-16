@@ -62,8 +62,10 @@ export const needsElfmeterschiessen = (saisonPhase: FLSaisonPhase): boolean => s
 
 export function scoreOutcome(tore: Pair, added: Pair | null, names: readonly [Words, Words]): ScoreOutcome {
   const words = COPY.spielplan;
-  const score = words.score(tore, added);
   const [one, other] = [tore.team1 + (added?.team1 ?? 0), tore.team2 + (added?.team2 ?? 0)];
-  if (one === other) return { text: words.drawn(score), tone: "unentschieden" };
-  return { text: words.wins(one > other ? names[0] : names[1], score), tone: "sieg" };
+  if (one === other) return { text: words.drawn(words.score(tore, added)), tone: "unentschieden" };
+  if (one > other) return { text: words.wins(names[0], words.score(tore, added)), tone: "sieg" };
+  // German reads the score after the winner's name from the winner's side.
+  const turned = ({ team1, team2 }: Pair): Pair => ({ team1: team2, team2: team1 });
+  return { text: words.wins(names[1], words.score(turned(tore), added === null ? null : turned(added))), tone: "sieg" };
 }

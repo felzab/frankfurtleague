@@ -27,6 +27,7 @@ const AUFSTELLUNG: FLAufstellungResponse = {
     saison_id: "2027",
     date: "2026-11-14",
     time: "16:00:00",
+    spielort: null,
     team1: { team_id: OTHER_TEAM, name: "Ahorn", shorthand: "AHO" },
     team2: { team_id: TEAM, name: "Eiche", shorthand: "EIC" },
     saison_phase: "gruppenphase",
@@ -126,6 +127,30 @@ describe("a club's line-up at the league's address", () => {
     await userEvent.click(screen.getByRole("option", { name: /Max Roth/ }));
     await userEvent.click(screen.getByRole("button", { name: /Max Roth/ }));
     expect(screen.getByRole("option", { name: /Lea Bauer/ })).toBeTruthy();
+  });
+
+  // The harm: a match owing no line-up, such as one against a club that has left, is served no marks before the lock, and
+  // read as one without an hour it would shut the league out of a line-up it may still correct.
+  it("shows the stored line-up of a match owing none", async () => {
+    answered = {
+      ...AUFSTELLUNG,
+      formation: "4-4-2",
+      spieler: [{ spieler_id: PUPIL, starts: true, slot: 0 }],
+      version: 3,
+      marks: null,
+    };
+    onTestFinished(() => {
+      answered = AUFSTELLUNG;
+    });
+    renderUnderNext(
+      await AdminAufstellungPage({
+        params: Promise.resolve({ saison: "2027", spiel: SPIEL, team: TEAM }),
+        searchParams: Promise.resolve({}),
+      }),
+      AT_ADDRESS,
+    );
+
+    expect(screen.getByRole("button", { name: /Lea Bauer/ })).toBeTruthy();
   });
 
   // The harm: „Noch kein Kader.“ on a finished season promises a squad that cannot come, and so rare a state never

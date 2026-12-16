@@ -101,6 +101,7 @@ import type {
   FLPostSchiedsrichterPayload,
   FLPostSchiedsrichterResponse,
   FLPostSpielortPayload,
+  FLPostSpielortResponse,
   FLPostTeamEntryPayload,
   FLPostTeamPayload,
   FLReferencesPayload,
@@ -1685,8 +1686,9 @@ export const getRegistrierungenGetOpenRegistrierungenUrl = (teamId: string, sais
  * Every pending registration of this team's season, newest first, each marked by whether its pupil confirmed it.
  *
  * A confirmed row names the stored person its address resolves to, flagged where their name or birthdate differs,
- * `kader_full` marks a row whose admission would meet the squad's cap, `in_kader` one naming a pupil the squad holds,
- * and no address, telephone number, birthdate or consent record is served for anybody.
+ * `kader_full` marks a row whose admission would meet the squad's cap, `is_nachnominiert` one it would enter as a
+ * Nachnominierung, `in_kader` one naming a pupil the squad holds, and no address, telephone number, birthdate or consent
+ * record is served for anybody.
  * @summary A team's pending registrations for one season
  */
 export const registrierungenGetOpenRegistrierungen = async (
@@ -1957,11 +1959,11 @@ export const getSaisonsPostInvitationsMailUrl = (saisonId: string) => {
 };
 
 /**
- * Give every admitted team of this season a fresh registration link, revoking any it held, mailed to its confirmed seats.
+ * Mail every admitted team of this season its registration link, the live one it holds or a new one, to its confirmed seats.
  *
  * A team that has left the season, holds no confirmed seat or was already sent its live link is skipped and left as it
- * was, so pressing twice mails nobody twice.
- * @summary Mint every admitted team a link
+ * was, so pressing twice mails nobody twice, and a season taking no registration now refuses the press.
+ * @summary Mail every admitted team its link
  */
 export const saisonsPostInvitationsMail = async (
   saisonId: string,
@@ -2605,8 +2607,7 @@ export const getSpielbestaetigungenAdoptSpielbestaetigungUrl = (spielbestaetigun
  * Move a fixture to the date and hour a club's open decline proposes, through the fixture's own save and refused as it is.
  *
  * The next confirmation pass closes every party's row about the slot left, tells each of the move and asks about the
- * new slot. As every save does, it tells each party a lifted call-off told of a fixture its bracket resolution
- * re-fields what the pass would tell a party still asked.
+ * new slot.
  * @summary Adopt a club's proposed date
  */
 export const spielbestaetigungenAdoptSpielbestaetigung = async (
@@ -2674,8 +2675,7 @@ export const getSpielbestaetigungenDiscardSpielbestaetigungUrl = (spielbestaetig
 /**
  * Close a club's open decline proposing another date, which then stands as that club's one answer to this Ansetzung.
  *
- * The public fixture counts it as the club's agreement, and the club is told that the date stands; both clubs are told
- * their share where that agreement settles it.
+ * The public fixture counts it as the club's agreement, and the club is told that the date stands.
  * @summary Discard a club's proposed date
  */
 export const spielbestaetigungenDiscardSpielbestaetigung = async (
@@ -2766,13 +2766,8 @@ export const getSpielePatchSpielUrl = (spielId: string, params?: SpielePatchSpie
 /**
  * Save one Spiel wholesale and resolve the season's bracket, answering every fixture the save moved beyond it.
  *
- * A save moving nothing writes no fixture and raises no `version`, with `adopts_bericht` stamping the Spielbericht alone
- * and refused where that stamp matches nothing. A save lifting a call-off tells each party the call-off told, still the
- * fixture's, at its address as it stands, that the match takes place after all. Until a pass asks those parties afresh,
- * each later change of the fixture, by this save or as another fixture's save rewrites it, tells each of them what the
- * pass would tell a party still asked about the slot the fixture stood at: that it moved, that it is off again, or, to
- * a referee taken off it, that the booking is lifted. A `dry_run` writes nothing and answers the same report, with the
- * later results it would delete, which the save's `voided_ergebnisse` must name back.
+ * A `dry_run` writes nothing and answers the same report, with the later results it would delete, which the save's
+ * `voided_ergebnisse` must name back.
  * @summary Update a Spiel
  */
 export const spielePatchSpiel = async (
@@ -2858,9 +2853,9 @@ export const getSpielerGetSelfSaisonUrl = (saisonId: string) => {
 /**
  * The signed-in pupil's squad row of one season with their goals, null where they hold none, and their matches in the draw's order.
  *
- * The matches are the played ones a stored line-up of any club names them in, and their club's still to come. Each
- * one's `starts` is true where that line-up starts them, false where it benches them, and null where it does not name
- * them or none is stored.
+ * The matches are the played ones a stored line-up of any club names them in, and their club's still to come, none of
+ * those for a deregistered row. Each one's `starts` is true where that line-up starts them, false where it benches
+ * them, and null where it does not name them or none is stored.
  * @summary A signed-in pupil's own season: their squad row, their goals and their matches
  */
 export const spielerGetSelfSaison = async (
@@ -3050,7 +3045,7 @@ export const getSpielortePostSpielortUrl = () => {
 };
 
 /**
- * Create a venue, its `maps_query` derived from the name and the address.
+ * Create a venue, its `maps_query` derived from the name and the address, answering its id.
  *
  * A name another venue holds, a retired one included, is refused.
  * @summary Create a Spielort
@@ -3058,8 +3053,8 @@ export const getSpielortePostSpielortUrl = () => {
 export const spielortePostSpielort = async (
   fLPostSpielortPayload: FLPostSpielortPayload,
   options?: Parameters<typeof adminKeyTransport>[1],
-): Promise<void> => {
-  return adminKeyTransport<void>(getSpielortePostSpielortUrl(), {
+): Promise<FLPostSpielortResponse> => {
+  return adminKeyTransport<FLPostSpielortResponse>(getSpielortePostSpielortUrl(), {
     ...options,
     method: "POST",
     headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
@@ -3339,7 +3334,7 @@ export const getTeamsPutAustrittUrl = (teamId: string, saisonId: string) => {
  *
  * An exit is taken from the season's start date on, before which the replacement takes a club out, and never on a
  * finished season. The club's confirmed seats and the pupils of its live squad are told, each opponent in a fixture it
- * reaches is told, and each referee a lifted call-off told the match is on is told the booking is lifted.
+ * reaches is told, and each referee told of a match and not asked since is told the booking is lifted.
  * @summary Record a team's exit from a season
  */
 export const teamsPutAustritt = async (

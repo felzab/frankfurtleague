@@ -9,6 +9,7 @@ from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
 
 from app.api.account.services import (
+    club_named_with,
     end_the_photo_in_session,
     press_own_einwilligung,
     tell_the_holders_of_the_withdrawal_in_session,
@@ -113,8 +114,9 @@ async def get_open_registrierungen(
     """Every pending registration of this team's season, newest first, each marked by whether its pupil confirmed it.
 
     A confirmed row names the stored person its address resolves to, flagged where their name or birthdate differs,
-    `kader_full` marks a row whose admission would meet the squad's cap, `in_kader` one naming a pupil the squad holds,
-    and no address, telephone number, birthdate or consent record is served for anybody.
+    `kader_full` marks a row whose admission would meet the squad's cap, `is_nachnominiert` one it would enter as a
+    Nachnominierung, `in_kader` one naming a pupil the squad holds, and no address, telephone number, birthdate or consent
+    record is served for anybody.
     """
 
     # A snapshot rather than a transaction: this writes nothing, and one point in time keeps the
@@ -135,7 +137,6 @@ async def get_open_registrierungen(
 
     live = await live_kader_rows(saison_spieler_collection=saison_spieler_collection, saison_id=saison_id, team_id=team_id, session=session)
     worn = nummern_in_kader(live)
-    members = {row["spieler_id"] for row in live}
     namesakes = names_in_kader(live)
 
     # What the admission judges the cap by, read as it reads them: the season's rules and window, the squad's count,
@@ -183,8 +184,10 @@ async def get_open_registrierungen(
                 "stufe": row.get("stufe"),
                 "admissible": admissible,
                 "kader_full": find_full_kader_refusal(room=room, nominee=nominee) is not None,
+                "is_nachnominiert": nominee,
                 "nummer_double": row.get("nummer") in worn,
-                "in_kader": (person is not None and person["_id"] in members) or person_name(row) in namesakes,
+                # By name alone: the person an address resolves to may be another, whom the page asks about.
+                "in_kader": person_name(row) in namesakes,
                 "person": None
                 if person is None
                 else {
@@ -330,16 +333,17 @@ async def admit(
             ended = withdrawal_line(blocks=[saved["einwilligung"]], chosen=renewed) or ()
             if ended:
                 await end_the_photo_in_session(collection=spieler_collection, spieler_id=spieler_id, session=session)
-            await tell_the_holders_of_the_withdrawal_in_session(
-                collection=spieler_collection,
-                about=f"{Collection.SPIELER}/{spieler_id}",
-                name=name_of(registrierung_raw),
-                seat=None,
-                withdrawn=withdrawn_by_hand(ended, scope="name"),
-                erased=False,
-                now=germany_now,
-                session=session,
-            )
+                await tell_the_holders_of_the_withdrawal_in_session(
+                    collection=spieler_collection,
+                    about=f"{Collection.SPIELER}/{spieler_id}",
+                    name=name_of(registrierung_raw),
+                    # Ahead of this season's squad row below: the name and the pictures stand with the squad they were shown in.
+                    seat=await club_named_with(Collection.SPIELER, {"_id": spieler_id}, database=spieler_collection.database, session=session),
+                    withdrawn=withdrawn_by_hand(ended, scope="name"),
+                    erased=False,
+                    now=germany_now,
+                    session=session,
+                )
 
         kader_fields = compose_kader_fields(
             registrierung_raw=registrierung_raw,

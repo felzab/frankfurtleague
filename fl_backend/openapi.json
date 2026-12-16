@@ -684,6 +684,11 @@
             "title": "Seats",
             "type": "array"
           },
+          "spiele": {
+            "minimum": 0.0,
+            "title": "Spiele",
+            "type": "integer"
+          },
           "spieler": {
             "anyOf": [
               {
@@ -702,6 +707,7 @@
           "seats",
           "bewerbungen",
           "registrierungen",
+          "spiele",
           "address_change",
           "admin_tier"
         ],
@@ -1098,6 +1104,7 @@
           "report.declined",
           "address_change.started",
           "address_change.discarded",
+          "address_change.stopped",
           "erasure.on_request",
           "erasure.own",
           "retention.bewerbungen",
@@ -2609,6 +2616,16 @@
             "title": "Spiel Id",
             "type": "string"
           },
+          "spielort": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FLSpielortFieldPublic"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "spieltag_position": {
             "minimum": 1.0,
             "title": "Spieltag Position",
@@ -2656,6 +2673,7 @@
           "for_third_place",
           "date",
           "time",
+          "spielort",
           "team1",
           "team2",
           "sonderereignis"
@@ -3037,6 +3055,36 @@
           "barred_until_saison_id"
         ],
         "title": "FLBanListRow",
+        "type": "object"
+      },
+      "FLBerichtReminderData": {
+        "description": "A referee's one reminder that a match they officiated has no report yet: the match, and where its report is written.",
+        "properties": {
+          "ansetzung": {
+            "$ref": "#/components/schemas/FLSpielMailAnsetzung"
+          },
+          "kind": {
+            "const": "bericht_reminder",
+            "title": "Kind",
+            "type": "string"
+          },
+          "saison_id": {
+            "title": "Saison Id",
+            "type": "string"
+          },
+          "spiel_id": {
+            "pattern": "^[0-9a-fA-F]{24}$",
+            "title": "Spiel Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "spiel_id",
+          "saison_id",
+          "ansetzung"
+        ],
+        "title": "FLBerichtReminderData",
         "type": "object"
       },
       "FLBewerbung": {
@@ -3965,6 +4013,10 @@
             "title": "Submitted At",
             "type": "string"
           },
+          "undeliverable": {
+            "title": "Undeliverable",
+            "type": "boolean"
+          },
           "unmailed": {
             "title": "Unmailed",
             "type": "boolean"
@@ -4003,6 +4055,7 @@
           "seats_confirmed",
           "duplicate",
           "unmailed",
+          "undeliverable",
           "objected"
         ],
         "title": "FLBewerbungListRow",
@@ -5313,6 +5366,18 @@
             "title": "Nachnominierung",
             "type": "boolean"
           },
+          "registrierung_ends_on": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Registrierung Ends On"
+          },
           "running": {
             "title": "Running",
             "type": "boolean"
@@ -5345,6 +5410,7 @@
           "saison_id",
           "saison_status",
           "running",
+          "registrierung_ends_on",
           "allowed_stufen",
           "team_entered",
           "kader_free",
@@ -6296,6 +6362,10 @@
             "title": "In Kader",
             "type": "boolean"
           },
+          "is_nachnominiert": {
+            "title": "Is Nachnominiert",
+            "type": "boolean"
+          },
           "kader_full": {
             "title": "Kader Full",
             "type": "boolean"
@@ -6371,6 +6441,7 @@
           "stufe",
           "admissible",
           "kader_full",
+          "is_nachnominiert",
           "nummer_double",
           "in_kader",
           "person"
@@ -6486,6 +6557,7 @@
                 "austritt_departed": "#/components/schemas/FLAustrittDepartedData",
                 "austritt_notice": "#/components/schemas/FLAustrittNoticeData",
                 "ban": "#/components/schemas/FLBanData",
+                "bericht_reminder": "#/components/schemas/FLBerichtReminderData",
                 "bewerbung_absage": "#/components/schemas/FLBewerbungAbsageData",
                 "bewerbung_confirmation": "#/components/schemas/FLBewerbungLinkData",
                 "bewerbung_objection": "#/components/schemas/FLBewerbungObjectionData",
@@ -6581,6 +6653,9 @@
               },
               {
                 "$ref": "#/components/schemas/FLAufstellungReminderData"
+              },
+              {
+                "$ref": "#/components/schemas/FLBerichtReminderData"
               },
               {
                 "$ref": "#/components/schemas/FLSpielAwardedData"
@@ -6966,7 +7041,7 @@
         "type": "object"
       },
       "FLOverviewCard": {
-        "description": "One card and its rows, a fixture once, ordered by kind, then each fixture's day, undated last, then its number.",
+        "description": "One card and its rows, a fixture once, ordered by kind, then each fixture's day, undated last, then its number.\n\nOn `dates` the fixtures follow every other row and stand by day before kind.",
         "properties": {
           "card": {
             "$ref": "#/components/schemas/FLOverviewCardName"
@@ -7173,6 +7248,33 @@
         "title": "FLOverviewGruppeRow",
         "type": "object"
       },
+      "FLOverviewKontaktRow": {
+        "description": "A club still in the season none of whose contact persons has confirmed, so that nobody there can be reached.",
+        "properties": {
+          "kind": {
+            "const": "kontakt_missing",
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "team_id": {
+            "pattern": "^[0-9a-fA-F]{24}$",
+            "title": "Team Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "team_id",
+          "name"
+        ],
+        "title": "FLOverviewKontaktRow",
+        "type": "object"
+      },
       "FLOverviewParty": {
         "description": "One party's open confirmation row, a club's or the booked referee's: the row „Zusage eintragen“ records its agreement on.\n\n`name` is the one its own record holds.",
         "properties": {
@@ -7254,6 +7356,7 @@
             "bracket_fault": "#/components/schemas/FLOverviewBracketFaultRow",
             "ergebnis_missing": "#/components/schemas/FLOverviewSpielRow",
             "gruppe_short": "#/components/schemas/FLOverviewGruppeRow",
+            "kontakt_missing": "#/components/schemas/FLOverviewKontaktRow",
             "schiedsrichter_missing": "#/components/schemas/FLOverviewSpielRow",
             "spielbericht_open": "#/components/schemas/FLOverviewSpielberichtRow",
             "spielbestaetigung_due": "#/components/schemas/FLOverviewSpielbestaetigungRow",
@@ -7286,6 +7389,9 @@
           },
           {
             "$ref": "#/components/schemas/FLOverviewGruppeRow"
+          },
+          {
+            "$ref": "#/components/schemas/FLOverviewKontaktRow"
           },
           {
             "$ref": "#/components/schemas/FLOverviewBewerbungRow"
@@ -8664,6 +8770,21 @@
           "default_mietpreis"
         ],
         "title": "FLPostSpielortPayload",
+        "type": "object"
+      },
+      "FLPostSpielortResponse": {
+        "description": "The venue a create stored, which its caller may book at once.",
+        "properties": {
+          "id": {
+            "pattern": "^[0-9a-fA-F]{24}$",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "FLPostSpielortResponse",
         "type": "object"
       },
       "FLPostTeamEntryPayload": {
@@ -11469,7 +11590,8 @@
           "gesamtschule",
           "privatschule_g8",
           "privatschule_g9",
-          "oberstufengymnasium"
+          "oberstufengymnasium",
+          "berufliches_gymnasium"
         ],
         "type": "string"
       },
@@ -11971,6 +12093,43 @@
         "title": "FLSpielEditorTeam",
         "type": "object"
       },
+      "FLSpielEditorWithoutEinwilligung": {
+        "description": "One of the match's people without the media consent, whom no picture may show, a pupil by what a picture shows: club and shirt.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "nummer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nummer"
+          },
+          "side": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FLSpielSide"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "side",
+          "nummer"
+        ],
+        "title": "FLSpielEditorWithoutEinwilligung",
+        "type": "object"
+      },
       "FLSpielEinteilungData": {
         "description": "A referee's word that they are booked onto a fixture, which they answer on their own panel.",
         "properties": {
@@ -11991,11 +12150,16 @@
                 "type": "null"
               }
             ]
+          },
+          "payment": {
+            "title": "Payment",
+            "type": "integer"
           }
         },
         "required": [
           "kind",
           "ansetzung",
+          "payment",
           "moved_from"
         ],
         "title": "FLSpielEinteilungData",
@@ -12473,7 +12637,7 @@
         "type": "object"
       },
       "FLSpielKostenbeitragData": {
-        "description": "A club's share of a fixture's costs once its referee is booked and both clubs agreed to the Ansetzung, or once a save moves it.",
+        "description": "A club's share of a fixture's costs after a change, its half of the booked referee's fee included.",
         "properties": {
           "ansetzung": {
             "$ref": "#/components/schemas/FLSpielMailAnsetzung"
@@ -12495,10 +12659,20 @@
           "kostenbeitrag_payment": {
             "title": "Kostenbeitrag Payment",
             "type": "number"
+          },
+          "spiel_nr": {
+            "title": "Spiel Nr",
+            "type": "integer"
+          },
+          "team": {
+            "title": "Team",
+            "type": "string"
           }
         },
         "required": [
           "kind",
+          "team",
+          "spiel_nr",
           "ansetzung",
           "kostenbeitrag_mietpreis",
           "kostenbeitrag_payment",
@@ -12670,7 +12844,7 @@
         "type": "object"
       },
       "FLSpielMovedData": {
-        "description": "A party's word that a fixture it was asked about left that slot, owed where no request about its new slot goes now.\n\nWhere the new slot is asked at once, the request about it carries the move instead.",
+        "description": "A party's word that a fixture left the slot it was asked about or last told of, owed where no request about its new slot goes now.\n\nWhere the new slot is asked at once, the request about it carries the move instead.",
         "properties": {
           "appointment": {
             "$ref": "#/components/schemas/FLSpielMailAppointment"
@@ -12705,7 +12879,7 @@
         "type": "object"
       },
       "FLSpielNoticeData": {
-        "description": "A party's word that a fixture it was asked about will not be played: the slot it was asked about, and the event.",
+        "description": "A party's word that a fixture it was asked about will not be played: the slot it was asked about or last told of, and the event.",
         "properties": {
           "appointment": {
             "$ref": "#/components/schemas/FLSpielMailAppointment"
@@ -12937,6 +13111,10 @@
             "title": "Saison Id",
             "type": "string"
           },
+          "spiel_nr": {
+            "title": "Spiel Nr",
+            "type": "integer"
+          },
           "team": {
             "title": "Team",
             "type": "string"
@@ -12952,6 +13130,7 @@
           "team",
           "team_id",
           "saison_id",
+          "spiel_nr",
           "ansetzung",
           "deadline",
           "kostenbeitrag_mietpreis",
@@ -14732,7 +14911,7 @@
           },
           "without_einwilligung": {
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/FLSpielEditorWithoutEinwilligung"
             },
             "title": "Without Einwilligung",
             "type": "array"
@@ -15111,6 +15290,10 @@
             ],
             "title": "Nummer"
           },
+          "nummer_double": {
+            "title": "Nummer Double",
+            "type": "boolean"
+          },
           "position": {
             "anyOf": [
               {
@@ -15166,7 +15349,8 @@
           "rolle",
           "team_name",
           "is_nachnominiert",
-          "inactive_since"
+          "inactive_since",
+          "nummer_double"
         ],
         "title": "FLSpielerSaisonKader",
         "type": "object"
@@ -17133,6 +17317,18 @@
       "FLTeamPanelSchiedsrichter": {
         "description": "One live referee tied to the team, as its card lists them.",
         "properties": {
+          "deadline": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deadline"
+          },
           "name": {
             "minLength": 1,
             "title": "Name",
@@ -17154,6 +17350,7 @@
           "schiedsrichter_id",
           "name",
           "state",
+          "deadline",
           "schein_state"
         ],
         "title": "FLTeamPanelSchiedsrichter",
@@ -17391,18 +17588,6 @@
             "title": "Deadline",
             "type": "string"
           },
-          "lapsed_on": {
-            "anyOf": [
-              {
-                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Lapsed On"
-          },
           "side": {
             "$ref": "#/components/schemas/FLSpielSide"
           },
@@ -17415,6 +17600,30 @@
             "pattern": "^[0-9a-fA-F]{24}$",
             "title": "Spielbestaetigung Id",
             "type": "string"
+          },
+          "spieltag_end": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spieltag End"
+          },
+          "spieltag_start": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spieltag Start"
           },
           "state": {
             "$ref": "#/components/schemas/FLTeamPanelSpielbestaetigungState"
@@ -17437,7 +17646,8 @@
           "side",
           "state",
           "deadline",
-          "lapsed_on",
+          "spieltag_start",
+          "spieltag_end",
           "vorschlag"
         ],
         "title": "FLTeamPanelSpielbestaetigung",
@@ -18131,6 +18341,17 @@
             "title": "Name",
             "type": "string"
           },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
           "seat": {
             "anyOf": [
               {
@@ -18159,6 +18380,7 @@
           "kind",
           "name",
           "seat",
+          "phone",
           "withdrawn",
           "erased",
           "withdrawn_on"
@@ -18167,7 +18389,7 @@
         "type": "object"
       },
       "FLWithdrawalNoticeSeat": {
-        "description": "The contact seat a withdrawal was pressed on: its club's name on that row or application, and the season.",
+        "description": "The club a person is named with, by its name on that season's row or on the application, and the season.",
         "properties": {
           "saison_id": {
             "title": "Saison Id",
@@ -21302,7 +21524,7 @@
     },
     "/api/registrierungen/teams/{team_id}/saisons/{saison_id}": {
       "get": {
-        "description": "Every pending registration of this team's season, newest first, each marked by whether its pupil confirmed it.\n\nA confirmed row names the stored person its address resolves to, flagged where their name or birthdate differs,\n`kader_full` marks a row whose admission would meet the squad's cap, `in_kader` one naming a pupil the squad holds,\nand no address, telephone number, birthdate or consent record is served for anybody.",
+        "description": "Every pending registration of this team's season, newest first, each marked by whether its pupil confirmed it.\n\nA confirmed row names the stored person its address resolves to, flagged where their name or birthdate differs,\n`kader_full` marks a row whose admission would meet the squad's cap, `is_nachnominiert` one it would enter as a\nNachnominierung, `in_kader` one naming a pupil the squad holds, and no address, telephone number, birthdate or consent\nrecord is served for anybody.",
         "operationId": "registrierungen_get_open_registrierungen",
         "parameters": [
           {
@@ -21821,7 +22043,7 @@
     },
     "/api/saisons/{saison_id}/invitations/mail": {
       "post": {
-        "description": "Give every admitted team of this season a fresh registration link, revoking any it held, mailed to its confirmed seats.\n\nA team that has left the season, holds no confirmed seat or was already sent its live link is skipped and left as it\nwas, so pressing twice mails nobody twice.",
+        "description": "Mail every admitted team of this season its registration link, the live one it holds or a new one, to its confirmed seats.\n\nA team that has left the season, holds no confirmed seat or was already sent its live link is skipped and left as it\nwas, so pressing twice mails nobody twice, and a season taking no registration now refuses the press.",
         "operationId": "saisons_post_invitations_mail",
         "parameters": [
           {
@@ -21855,7 +22077,7 @@
             "AdminKey": []
           }
         ],
-        "summary": "Mint every admitted team a link",
+        "summary": "Mail every admitted team its link",
         "tags": [
           "saisons"
         ]
@@ -23152,7 +23374,7 @@
     },
     "/api/spielbestaetigungen/{spielbestaetigung_id}/adopt": {
       "post": {
-        "description": "Move a fixture to the date and hour a club's open decline proposes, through the fixture's own save and refused as it is.\n\nThe next confirmation pass closes every party's row about the slot left, tells each of the move and asks about the\nnew slot. As every save does, it tells each party a lifted call-off told of a fixture its bracket resolution\nre-fields what the pass would tell a party still asked.",
+        "description": "Move a fixture to the date and hour a club's open decline proposes, through the fixture's own save and refused as it is.\n\nThe next confirmation pass closes every party's row about the slot left, tells each of the move and asks about the\nnew slot.",
         "operationId": "spielbestaetigungen_adopt_spielbestaetigung",
         "parameters": [
           {
@@ -23280,7 +23502,7 @@
     },
     "/api/spielbestaetigungen/{spielbestaetigung_id}/discard": {
       "post": {
-        "description": "Close a club's open decline proposing another date, which then stands as that club's one answer to this Ansetzung.\n\nThe public fixture counts it as the club's agreement, and the club is told that the date stands; both clubs are told\ntheir share where that agreement settles it.",
+        "description": "Close a club's open decline proposing another date, which then stands as that club's one answer to this Ansetzung.\n\nThe public fixture counts it as the club's agreement, and the club is told that the date stands.",
         "operationId": "spielbestaetigungen_discard_spielbestaetigung",
         "parameters": [
           {
@@ -23447,7 +23669,7 @@
         ]
       },
       "patch": {
-        "description": "Save one Spiel wholesale and resolve the season's bracket, answering every fixture the save moved beyond it.\n\nA save moving nothing writes no fixture and raises no `version`, with `adopts_bericht` stamping the Spielbericht alone\nand refused where that stamp matches nothing. A save lifting a call-off tells each party the call-off told, still the\nfixture's, at its address as it stands, that the match takes place after all. Until a pass asks those parties afresh,\neach later change of the fixture, by this save or as another fixture's save rewrites it, tells each of them what the\npass would tell a party still asked about the slot the fixture stood at: that it moved, that it is off again, or, to\na referee taken off it, that the booking is lifted. A `dry_run` writes nothing and answers the same report, with the\nlater results it would delete, which the save's `voided_ergebnisse` must name back.",
+        "description": "Save one Spiel wholesale and resolve the season's bracket, answering every fixture the save moved beyond it.\n\nA `dry_run` writes nothing and answers the same report, with the later results it would delete, which the save's\n`voided_ergebnisse` must name back.",
         "operationId": "spiele_patch_spiel",
         "parameters": [
           {
@@ -23658,7 +23880,7 @@
     },
     "/api/spieler/self/saisons/{saison_id}": {
       "get": {
-        "description": "The signed-in pupil's squad row of one season with their goals, null where they hold none, and their matches in the draw's order.\n\nThe matches are the played ones a stored line-up of any club names them in, and their club's still to come. Each\none's `starts` is true where that line-up starts them, false where it benches them, and null where it does not name\nthem or none is stored.",
+        "description": "The signed-in pupil's squad row of one season with their goals, null where they hold none, and their matches in the draw's order.\n\nThe matches are the played ones a stored line-up of any club names them in, and their club's still to come, none of\nthose for a deregistered row. Each one's `starts` is true where that line-up starts them, false where it benches\nthem, and null where it does not name them or none is stored.",
         "operationId": "spieler_get_self_saison",
         "parameters": [
           {
@@ -24099,7 +24321,7 @@
         ]
       },
       "post": {
-        "description": "Create a venue, its `maps_query` derived from the name and the address.\n\nA name another venue holds, a retired one included, is refused.",
+        "description": "Create a venue, its `maps_query` derived from the name and the address, answering its id.\n\nA name another venue holds, a retired one included, is refused.",
         "operationId": "spielorte_post_spielort",
         "requestBody": {
           "content": {
@@ -24112,7 +24334,14 @@
           "required": true
         },
         "responses": {
-          "204": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FLPostSpielortResponse"
+                }
+              }
+            },
             "description": "Successful Response"
           },
           "default": {
@@ -24778,7 +25007,7 @@
     },
     "/api/teams/{team_id}/saisons/{saison_id}/austritt": {
       "put": {
-        "description": "Record how a team left the season, once: an exit is never lifted and never replaced.\n\nAn exit is taken from the season's start date on, before which the replacement takes a club out, and never on a\nfinished season. The club's confirmed seats and the pupils of its live squad are told, each opponent in a fixture it\nreaches is told, and each referee a lifted call-off told the match is on is told the booking is lifted.",
+        "description": "Record how a team left the season, once: an exit is never lifted and never replaced.\n\nAn exit is taken from the season's start date on, before which the replacement takes a club out, and never on a\nfinished season. The club's confirmed seats and the pupils of its live squad are told, each opponent in a fixture it\nreaches is told, and each referee told of a match and not asked since is told the booking is lifted.",
         "operationId": "teams_put_austritt",
         "parameters": [
           {

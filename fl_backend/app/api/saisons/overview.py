@@ -11,6 +11,7 @@ from app.api.bewerbungen.services import (
     build_bewerbungen_sort,
     pending_seats,
 )
+from app.api.saisons.services import lacks_its_winner
 from app.api.schiedsrichter.services import LISTED_NAME
 from app.api.spielberichte.schemas import FLSpielberichtBericht
 from app.api.spielberichte.services import FLSpielberichtOpenState, bericht_state_of, build_state_pipeline, is_open
@@ -61,11 +62,11 @@ type FLOverviewAnswerKind = Literal["spielbestaetigung_overdue", "spielbestaetig
 type FLOverviewKind = (
     FLOverviewGapKind
     | FLOverviewAnswerKind
-    | Literal["spielbericht_open", "vorschlag_open", "bracket_fault", "gruppe_short", "spielplan_missing", "bewerbung"]
+    | Literal["spielbericht_open", "vorschlag_open", "bracket_fault", "gruppe_short", "spielplan_missing", "kontakt_missing", "bewerbung"]
 )
 
-# Which card each kind of open work stands on, in the order of the rows within a card; a fixture standing for several
-# kinds on one card stands once, for the first of them.
+# Which card each kind of open work stands on, in the order of the rows within a card, save that the fixtures of `dates`
+# stand by day first; a fixture standing for several kinds on one card stands once, for the first of them.
 CARD_OF: Final[Mapping[FLOverviewKind, FLOverviewCardName]] = {
     "spielbestaetigung_overdue": "due",
     "spielbestaetigung_due": "due",
@@ -77,6 +78,8 @@ CARD_OF: Final[Mapping[FLOverviewKind, FLOverviewCardName]] = {
     # A group short of clubs before the draw it holds up.
     "gruppe_short": "dates",
     "spielplan_missing": "dates",
+    # Before a fixture's gaps: its club gets no link, no question about a match and no squad.
+    "kontakt_missing": "dates",
     "vorschlag_open": "dates",
     "appointment_missing": "dates",
     "spielort_missing": "dates",
@@ -98,6 +101,7 @@ AUFSTELLUNGEN_AS: Final = "aufstellungen"
 BEWERBUNGEN_AS: Final = "bewerbungen"
 PICKED_TEAM_AS: Final = "picked_team"
 GRUPPEN_AS: Final = "gruppen"
+SAISON_TEAMS_AS: Final = "saison_teams"
 PLANNED_AS: Final = "planned"
 BEWERBUNGEN_SAISON_AS: Final = "bewerbungen_saison_id"
 
@@ -244,6 +248,14 @@ class FLOverviewGruppeRow(BaseModel):
     gruppe: FLGruppenNames
 
 
+class FLOverviewKontaktRow(BaseModel):
+    """A club still in the season none of whose contact persons has confirmed, so that nobody there can be reached."""
+
+    kind: Literal["kontakt_missing"]
+    team_id: CustomObjectId
+    name: CustomNonEmptyString
+
+
 class FLOverviewBewerbungRow(BaseModel):
     """One undecided application to play the season taking them, by its school's name and how many of its seats have confirmed."""
 
@@ -262,13 +274,17 @@ type FLOverviewRow = Annotated[
     | FLOverviewBracketFaultRow
     | FLOverviewSpielplanRow
     | FLOverviewGruppeRow
+    | FLOverviewKontaktRow
     | FLOverviewBewerbungRow,
     Field(discriminator="kind"),
 ]
 
 
 class FLOverviewCard(BaseModel):
-    """One card and its rows, a fixture once, ordered by kind, then each fixture's day, undated last, then its number."""
+    """One card and its rows, a fixture once, ordered by kind, then each fixture's day, undated last, then its number.
+
+    On `dates` the fixtures follow every other row and stand by day before kind.
+    """
 
     card: FLOverviewCardName
     rows: list[FLOverviewRow]
@@ -353,6 +369,24 @@ def build_overview_pipeline(*, saison_id: str, today: str) -> list[Mapping[str, 
                 "as": GRUPPEN_AS,
             }
         },
+        # Each club still in the season, its seats for their confirmation alone.
+        {
+            "$lookup": {
+                "from": Collection.SAISON_TEAMS,
+                "pipeline": [
+                    {"$match": {"saison_id": saison_id, "austritt": None}},
+                    {
+                        "$project": {
+                            "_id": 0,
+                            "team_id": 1,
+                            "name": 1,
+                            **{f"kontakte.{seat}.einwilligung.confirmed_at": 1 for seat in KONTAKT_SEATS},
+                        }
+                    },
+                ],
+                "as": SAISON_TEAMS_AS,
+            }
+        },
         # At most one season is planned, and the applications it takes are the open ones whichever season is read.
         {"$lookup": {"from": Collection.SAISONS, "pipeline": [{"$match": {"status": "future"}}, {"$project": {"_id": 1}}], "as": PLANNED_AS}},
         {"$set": {BEWERBUNGEN_SAISON_AS: {"$ifNull": [{"$first": f"${PLANNED_AS}._id"}, "$_id"]}}},
@@ -412,11 +446,15 @@ def _gaps(spiel: FLSpielJoinedInternal, *, today: str) -> list[FLOverviewGapKind
     checks: tuple[tuple[FLOverviewGapKind, bool], ...] = (
         # From the day after the match, not from its kick-off as the report counts it: no result can stand while the match
         # is being played, and its evening is the referee's to send the report the result comes from.
-        ("ergebnis_missing", spiel.date is not None and spiel.date < today and spiel.ergebnis is None),
+        ("ergebnis_missing", spiel.date is not None and spiel.date < today and (spiel.ergebnis is None or lacks_its_winner(spiel))),
         ("appointment_missing", spiel.date is None or spiel.time is None),
         ("spielort_missing", spiel.spielort is None),
-        # A result entered says the match was played, whoever refereed it, so no booking is owed for it any more.
-        ("schiedsrichter_missing", spiel.schiedsrichter is None and spiel.ergebnis is None),
+        # A result entered or a day gone by says the match was played, whoever refereed it, so no booking is owed for it
+        # any more.
+        (
+            "schiedsrichter_missing",
+            spiel.schiedsrichter is None and spiel.ergebnis is None and (spiel.date is None or spiel.date >= today),
+        ),
         # A knockout side with neither a club nor a source; the group phase carries no source.
         ("team_missing", open_side),
     )
@@ -448,15 +486,21 @@ def _undrawn(*, rules: Mapping[str, Any], gruppen: Iterable[Mapping[str, Any]]) 
     return [*rows, FLOverviewSpielplanRow(kind="spielplan_missing")]
 
 
-def _order(row: FLOverviewRow) -> tuple[int, bool, str, int]:
-    """`CARD_OF`'s order of kinds, then the fixture's day, undated last, then its number; groups by name, applications as read."""
+def _order(row: FLOverviewRow) -> tuple[int, bool, str, int, int]:
+    """By kind, then day, undated last, then number, a fixture of `dates` by day before kind; groups and clubs by name, applications as read."""
 
+    kind = KIND_ORDER[row.kind]
     if isinstance(row, FLOverviewGruppeRow):
-        return KIND_ORDER[row.kind], False, row.gruppe, 0
+        return kind, False, row.gruppe, kind, 0
+    if isinstance(row, FLOverviewKontaktRow):
+        return kind, False, row.name, kind, 0
     if isinstance(row, FLOverviewSpielplanRow | FLOverviewBewerbungRow):
-        return KIND_ORDER[row.kind], False, "", 0
+        return kind, False, "", kind, 0
 
-    return KIND_ORDER[row.kind], row.spiel.date is None, row.spiel.date or "", row.spiel.spiel_nr
+    # The page shows a card's first few rows, so a fixture of next week stands above a later one, whatever either lacks.
+    place = len(KIND_ORDER) if CARD_OF[row.kind] == "dates" else kind
+
+    return place, row.spiel.date is None, row.spiel.date or "", kind, row.spiel.spiel_nr
 
 
 def overview_of(
@@ -532,6 +576,13 @@ def overview_of(
     if not spiele:
         rows.extend(_undrawn(rules=read["rules"], gruppen=read[GRUPPEN_AS]))
 
+    # One confirmed person is enough for every mail a club is sent, so an empty seat beside one asks nothing.
+    rows.extend(
+        FLOverviewKontaktRow(kind="kontakt_missing", team_id=team["team_id"], name=team["name"])
+        for team in read[SAISON_TEAMS_AS]
+        if len(pending_seats(kontakte=team.get("kontakte"))) == len(KONTAKT_SEATS)
+    )
+
     for bewerbung in read[BEWERBUNGEN_AS]:
         picked = bewerbung[PICKED_TEAM_AS]
         rows.append(
@@ -560,7 +611,7 @@ def _once(rows: Iterable[FLOverviewRow]) -> list[FLOverviewRow]:
     kept: list[FLOverviewRow] = []
     for row in sorted(rows, key=_order):
         # A row standing for no fixture stands for itself.
-        if not isinstance(row, FLOverviewSpielplanRow | FLOverviewGruppeRow | FLOverviewBewerbungRow):
+        if not isinstance(row, FLOverviewSpielplanRow | FLOverviewGruppeRow | FLOverviewKontaktRow | FLOverviewBewerbungRow):
             if row.spiel.id in seen:
                 continue
             seen.add(row.spiel.id)

@@ -8,7 +8,7 @@ import { COPY } from "@/core/copy/shared";
 import { saisonChipOf } from "@/features/saisons/saisonChipOf";
 import { renderUnderNext } from "@/test-support/nextContexts";
 
-import { replaceTeam } from "./saisonActs";
+import { replaceTeam, swapGruppen } from "./saisonActs";
 import { SaisonEditor } from "./SaisonEditor";
 import { saveSaison } from "./saveSaison";
 
@@ -60,19 +60,19 @@ const VALUES: SaisonValues = {
 };
 
 /** A season not yet begun, two clubs in it and a known school's application wishing for green. */
-const editorOf = (values: SaisonValues, version = 1) => (
+const editorOf = (values: SaisonValues, version = 1, mailed = 0, isCurrent = true) => (
   <SaisonEditor
     saison={SAISON}
     title={COPY.shared.saisonName(SAISON)}
     chip={saisonChipOf({ begun: false, decided: false })}
     record={{ id: SAISON, version, values }}
     rules={{}}
-    facts={{ begun: false, takenPlace: false, isCurrent: true, today: "2027-08-01", siteShows: SAISON, spielplan: null, locked: {} }}
+    facts={{ begun: false, takenPlace: false, isCurrent, today: "2027-08-01", siteShows: SAISON, spielplan: null, locked: {} }}
     shapes={[]}
     teams={[AHORN, EICHE]}
     incoming={[{ id: BEWERBUNG, name: "Linde", bewerbung: { version: 2, newSchool: false, wish: "gruen" } }]}
     codeRule={{}}
-    links={{ head: { nameLabel: COPY.page.teams, columns: [] }, rows: [], mailed: 0 }}
+    links={{ head: { nameLabel: COPY.page.teams, columns: [] }, rows: [], mailed }}
     holder={`/admin/saisons/${SAISON}/settings`}
   />
 );
@@ -212,5 +212,46 @@ describe("the replacement's colour", () => {
         trikot_farbe: "gruen",
       }),
     );
+  });
+});
+
+// The harm: the two clubs still chosen after the swap, a second press swaps them back, and the toast says done both times.
+describe("the groups' swap", () => {
+  it("empties both clubs once it is done, its button locked again", async () => {
+    vi.mocked(swapGruppen).mockResolvedValue({ ok: true, value: undefined });
+    renderUnderNext(editor, AT_ADDRESS);
+    const swap = { name: COPY.shared.withObject(WORDS.gruppen, "swap") };
+
+    await choose(COPY.shared.teamPair.team1, AHORN.name);
+    await choose(COPY.shared.teamPair.team2, EICHE.name);
+    await userEvent.click(screen.getByRole("button", swap));
+    await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: COPY.shared.verb.swap }));
+
+    expect(await screen.findByRole("button", { ...swap, description: ADMIN_COPY.bothTeamsLocked })).toBeTruthy();
+    expect(swapGruppen).toHaveBeenCalledOnce();
+    for (const label of [COPY.shared.teamPair.team1, COPY.shared.teamPair.team2])
+      expect(screen.getByRole("combobox", { name: new RegExp(label) })).toHaveProperty("value", "");
+  });
+});
+
+// The harm: a press while the season takes no registration mails every club a link that opens on a closed page.
+describe("the registration links' send", () => {
+  const send = { name: COPY.shared.withObject(WORDS.invitations, "send") };
+  const END = "2027-08-15";
+
+  it.each([
+    { state: "no window", end: null, isCurrent: false, paused: false, reason: WORDS.noRegistrierungWindow },
+    { state: "planned", end: END, isCurrent: false, paused: true, reason: WORDS.sendUntilActive },
+    { state: "paused", end: END, isCurrent: true, paused: true, reason: WORDS.registrierungPaused },
+  ] as const)("is locked by the first reason that holds ($state)", ({ end, isCurrent, paused, reason }) => {
+    renderUnderNext(editorOf({ ...VALUES, "registrierung.end": end, registrierungPaused: paused }, 1, 1, isCurrent), AT_ADDRESS);
+
+    expect(screen.getByRole("button", { ...send, description: reason }).getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("is open in an active season whose registration runs", () => {
+    renderUnderNext(editorOf({ ...VALUES, "registrierung.end": END }, 1, 1), AT_ADDRESS);
+
+    expect(screen.getByRole("button", send).getAttribute("aria-disabled")).not.toBe("true");
   });
 });

@@ -30,7 +30,7 @@ const COUNTS = [
   [WORDS.count.teamSeats, "kontakt_seats"],
   [WORDS.count.bewerbungSeats, "bewerbung_seats"],
   [COPY.page.registrierungen, "registrierungen"],
-  [WORDS.count.spiele, "spiele"],
+  [COPY.shared.erasureCount.spiele, "spiele"],
   [COPY.shared.erasureCount.addressChanges, "address_change"],
   [COPY.shared.erasureCount.grant, "grants"],
 ] as const satisfies ReadonlyArray<readonly [Copy, keyof ErasureCounts]>;
@@ -54,8 +54,9 @@ export const readErasureCounts = action({
   run: async ({ email, reason }) => {
     const view = await identityGetErasureView({ email });
     // After the view, whose refusal leaves the sign-in store unread.
-    const facts = factsOf({ ...view, ...(await accountHoldingsAt(email)) });
-    const consequence = facts.length === 0 ? COPY.shared.nothingAtAddress : WORDS.consequence;
+    const counts = factsOf({ ...view, ...(await accountHoldingsAt(email)) });
+    const consequence = counts.length === 0 ? COPY.shared.nothingAtAddress : WORDS.consequence;
+    const facts: Fact[] = [{ label: COPY.shared.emailAddress, value: { record: email, address: true } }, ...counts];
     return { ok: true, value: { question: { subject: WORDS.object, consequence, facts }, input: { email, reason } } };
   },
 });

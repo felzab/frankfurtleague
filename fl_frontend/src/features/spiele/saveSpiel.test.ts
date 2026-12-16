@@ -1,16 +1,21 @@
 import { isDeepStrictEqual } from "node:util";
 
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 import { refusal, serveBackend } from "@/test-support/backend";
+import { afterTasks } from "@/test-support/nextRequest";
 import { signedInRequest } from "@/test-support/session";
 
 import type { FLPatchSpielDataPayload, FLPatchSpielDataResponse, FLSpielJoinedAdmin } from "@/core/generated/client/types";
 
 const SPIEL_ID = "64b000000000000000000001";
 const PICKED = "64b00000000000000000000a";
+
+/** The league's calendar day as every case runs, set before the session is made so its stamps share the clock. */
+const TODAY = "2027-03-10";
+vi.setSystemTime(new Date(`${TODAY}T12:00:00+01:00`));
 
 /** A knockout fixture with every field set, so a save dropping one it does not change is seen. */
 const STORED: FLSpielJoinedAdmin = {
@@ -90,6 +95,9 @@ const state = {
 /** Every request the save made of the write's endpoint, its dry run's among them, with its query. */
 const calls: { endpoint: string; method: string }[] = [];
 
+/** Every write sent to the Spielbestätigungen, the pass over them among them. */
+const confirmations: string[] = [];
+
 /** The dry run's report, or the write's answer: a refusal where it names other results to delete than the report. */
 function patched(dryRun: boolean, body: FLPatchSpielDataPayload) {
   const report = state.dryRun as FLPatchSpielDataResponse;
@@ -108,6 +116,11 @@ serveBackend(({ method, path, search, body }) => {
     const later = state.later[path.slice("/spiele/".length)];
     return later === undefined ? refusal("document_not_found") : { spiel: later };
   }
+  if (method === "POST" && path === "/outbox/handout") return { lease: null, mails: [], abandoned: 0 };
+  if (method === "POST" && path.startsWith("/spielbestaetigungen/")) {
+    confirmations.push(path);
+    return path.endsWith("/sweep") ? {} : new Response(null, { status: 204 });
+  }
   if (method !== "PATCH" || path !== `/spiele/${SPIEL_ID}`) return undefined;
 
   const endpoint = search.size > 0 ? `${path}?${search.toString()}` : path;
@@ -120,11 +133,15 @@ serveBackend(({ method, path, search, body }) => {
 signedInRequest();
 
 const { saveSpiel } = await import("./saveSpiel");
+const { adoptVorschlag } = await import("@/features/spielbestaetigungen/adoptVorschlag");
+const settings = (await import("@/core/config")).frontend_config as { RESTORE_HOLD?: string };
 
 const DRY_RUN = `/spiele/${SPIEL_ID}?dry_run=true`;
 
 beforeEach(() => {
   calls.length = 0;
+  confirmations.length = 0;
+  settings.RESTORE_HOLD = "off";
   state.read = STORED;
   state.elfmeterschiessenInGruppenphase = false;
   state.later = {};
@@ -293,7 +310,7 @@ describe("the match editor's save", () => {
     state.answer = refusal("spiel_double_booked", {
       status: 409,
       fields: [
-        { ...body, kind: "spiel_double_booked", path: ["spielort", "spielort_id"] },
+        { ...body, kind: "spiel_double_booked", ctx: { hours: 4, time: "14:00:00" }, path: ["spielort", "spielort_id"] },
         { ...body, kind: "eligibility_disqualified", path: ["team1", "team_id"] },
       ],
     });
@@ -303,7 +320,7 @@ describe("the match editor's save", () => {
     expect(answer).toStrictEqual({
       ok: false,
       errorCode: "spiel_double_booked",
-      fieldErrors: { "changes.spielort": COPY.shared.field.taken, "changes.team1": ADMIN_COPY.departed },
+      fieldErrors: { "changes.spielort": COPY.spielplan.tooCloseTo(4, "14:00:00"), "changes.team1": ADMIN_COPY.departed },
       kinds: { "changes.spielort": "spiel_double_booked", "changes.team1": "eligibility_disqualified" },
     });
   });
@@ -426,5 +443,46 @@ describe("the match editor's question before it deletes a later result", () => {
     expect(answer).toStrictEqual({ ok: false, reason: COPY.shared.failure.stale });
     expect(calls.map(({ endpoint }) => endpoint)).toStrictEqual([`/spiele/${SPIEL_ID}`, DRY_RUN]);
     expect(state.sent).toEqual([]);
+  });
+});
+
+/* The harm: a match moved or called off on its own day, whose kick-off comes before the hourly pass, so nobody asked about
+   it is told; or every other save mailing each typing slip at once. */
+describe("the pass over the Spielbestätigungen behind an act", () => {
+  const SWEEP = "/spielbestaetigungen/sweep";
+
+  /** What the Spielbestätigungen were sent once the work behind the response has run. */
+  const behindTheResponse = async () => {
+    for (const task of afterTasks.splice(0)) await task();
+    return confirmations;
+  };
+
+  it.each([
+    { on: "the day it is moved off", stored: TODAY, changes: { date: "2027-03-14" }, passes: [SWEEP] },
+    { on: "the day it is moved onto", stored: "2027-03-14", changes: { date: TODAY }, passes: [SWEEP] },
+    { on: "any other day", stored: "2027-03-14", changes: { date: "2027-03-11" }, passes: [] },
+  ])("runs once for a match saved on $on, or waits for the hour: $passes", async ({ stored, changes, passes }) => {
+    state.read = { ...STORED, date: stored };
+
+    expect(await saveSpiel(saving(changes))).toEqual({ ok: true, value: 4 });
+
+    expect(confirmations, "the pass ran before the answer").toStrictEqual([]);
+    expect(await behindTheResponse()).toStrictEqual(passes);
+  });
+
+  it("runs behind an adopted Vorschlag whatever the day", async () => {
+    await adoptVorschlag({ id: PICKED });
+
+    expect(await behindTheResponse()).toStrictEqual([`/spielbestaetigungen/${PICKED}/adopt`, SWEEP]);
+  });
+
+  // The harm: a fixture confirmed on restored data nobody has read back yet.
+  it("does not run while a restore holds the background jobs", async () => {
+    settings.RESTORE_HOLD = "on";
+    state.read = { ...STORED, date: TODAY };
+
+    await saveSpiel(saving({ time: "18:00:00" }));
+
+    expect(await behindTheResponse()).toStrictEqual([]);
   });
 });

@@ -84,7 +84,7 @@ export const nameWithChips = tv({
     // Grows from the name's least width, 5 rem, to its words and no further, the words standing in a track that may
     // shrink to nothing, so they count nothing towards the least width of what holds the line.
     head: "grid max-w-max min-w-0 grow basis-20 auto-cols-max grid-flow-col grid-cols-[minmax(0,max-content)] items-center gap-2",
-    name: "min-w-0 truncate",
+    name: "min-w-0",
     // Side by side, parting only on a line of their own too narrow for both.
     chips: "flex max-w-full flex-wrap items-center gap-x-2 gap-y-0.5",
   },
@@ -99,7 +99,7 @@ export const nameWithChips = tv({
       true: { line: "flex-1" },
     },
     card: {
-      true: { name: "font-medium" },
+      true: { name: "line-clamp-2 font-medium wrap-break-word" },
     },
   },
 });
