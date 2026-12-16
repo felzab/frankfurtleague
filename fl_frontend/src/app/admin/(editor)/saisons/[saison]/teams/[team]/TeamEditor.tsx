@@ -252,6 +252,7 @@ export function TeamEditor({
       ? null
       : {
           name: WORDS.austrittAct,
+          consequence: WORDS.austrittConsequence,
           ...(austrittSetup.locked === undefined ? {} : { locked: austrittSetup.locked }),
           dialog: {
             title: WORDS.austrittAct,
@@ -260,6 +261,7 @@ export function TeamEditor({
             run: recordAustritt,
             rules: austrittRules,
             carry: { team_id: team, saison_id: saison },
+            consequence: WORDS.austrittConsequence,
             children: (
               <>
                 <Segmented
