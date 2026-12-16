@@ -18,6 +18,7 @@ const STORED: FLAufstellungResponse = {
     saison_id: "2027",
     date: "2026-11-14",
     time: "16:00:00",
+    spielort: null,
     team1: null,
     team2: null,
     saison_phase: "gruppenphase",

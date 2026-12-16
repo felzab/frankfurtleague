@@ -46,6 +46,7 @@ SAISON_ID = "2026"
 HOME, AWAY = ObjectId("6890a1b2c3d4e5f607470001"), ObjectId("6890a1b2c3d4e5f607470002")
 SPIELTAG, FIRST_SPIELTAG = ObjectId("6890a1b2c3d4e5f607470031"), ObjectId("6890a1b2c3d4e5f607470032")
 SPIEL, UNDATED = ObjectId("6890a1b2c3d4e5f607470021"), ObjectId("6890a1b2c3d4e5f607470022")
+SPIELORT = ObjectId("6890a1b2c3d4e5f607470061")
 # The home squad: numbers stored as strings, so `7` must come before `10`, and the unnumbered pupil last.
 LINA, OLE, MIA, NEWCOMER, LEAVER = (ObjectId(f"6890a1b2c3d4e5f6074700{n}") for n in (41, 42, 43, 44, 45))
 # The away club's pupil, in no squad of the home club.
@@ -93,7 +94,13 @@ async def on_a_saison(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMong
             [documents.spieltag_document(spieltag_id, SAISON_ID, position) for spieltag_id, position in ((FIRST_SPIELTAG, 1), (SPIELTAG, 2))]
         )
         await database[Collection.SAISON_TEAMS].insert_many([_junction(HOME, "Alpha", HOME_SEAT), _junction(AWAY, "Beta", AWAY_SEAT)])
-        await database[Collection.SPIELE].insert_many([_spiel(SPIEL, 1, date="2026-11-14", time="16:00:00"), _spiel(UNDATED, 2)])
+        await database[Collection.SPIELORTE].insert_one(documents.spielort_document(SPIELORT, "Halle Ost"))
+        await database[Collection.SPIELE].insert_many(
+            [
+                _spiel(SPIEL, 1, date="2026-11-14", time="16:00:00", spielort={"spielort_id": SPIELORT, "mietpreis": 40}),
+                _spiel(UNDATED, 2),
+            ]
+        )
         await database[Collection.SPIELER].insert_many(
             [
                 documents.spieler_document(pupil, name, "Muster")
@@ -229,7 +236,7 @@ async def refusal_of(saving: Awaitable[Any]) -> tuple[Code, list[tuple[str | int
 
 
 async def test_a_seats_first_save_creates_the_aufstellung_the_screen_then_reads(mongo_replica_set_url: str):
-    """The squad, the matchday by its stored position, each side with its Kürzel, and the act recorded."""
+    """The squad, the matchday by its stored position, the ground by its name, each side with its Kürzel, and the act recorded."""
 
     async with on_a_saison(mongo_replica_set_url) as (database, client):
         written = await seat_saves(database, client, _payload(LINA, OLE, starters=1, formation="4-4-2"))
@@ -252,6 +259,7 @@ async def test_a_seats_first_save_creates_the_aufstellung_the_screen_then_reads(
         2,
         False,
     )
+    assert spiel.spielort is not None and spiel.spielort.name == "Halle Ost"
     assert spiel.team1 is not None and spiel.team2 is not None
     assert (spiel.team1.shorthand, spiel.team2.shorthand) == ("ALP", "BET")
     assert answer.marks is not None and (answer.marks.stored, answer.marks.phase) == (True, "open")

@@ -27,6 +27,7 @@ const AUFSTELLUNG: FLAufstellungResponse = {
     saison_id: "2027",
     date: "2026-11-14",
     time: "16:00:00",
+    spielort: null,
     team1: { team_id: OTHER_TEAM, name: "Ahorn", shorthand: "AHO" },
     team2: { team_id: TEAM, name: "Eiche", shorthand: "EIC" },
     saison_phase: "gruppenphase",

@@ -4,6 +4,7 @@ from typing import Annotated, Literal, Self
 from pydantic import BaseModel, Field, model_validator
 
 from app.api.spielberichte.schemas import FLSpielberichtTeam
+from app.api.spiele.schemas import FLSpielortFieldPublic
 from app.api.spieler.schemas import FLSpielerRolle
 from app.core.crud import Anchored
 from app.core.exceptions import rule_refusal
@@ -87,6 +88,7 @@ class FLAufstellungSpiel(BaseModel):
     for_third_place: bool
     date: CustomDateString | None
     time: CustomTimeString | None
+    spielort: FLSpielortFieldPublic | None
     team1: FLSpielberichtTeam | None
     team2: FLSpielberichtTeam | None
     # What befell the fixture, so the screen draws it as every match block does and asks for no line-up it needs no more.
