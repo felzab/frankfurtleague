@@ -50,6 +50,9 @@ OTHER_SAISON_ID = "2025"
 TODAY = "2026-04-01"
 YESTERDAY = "2026-03-31"
 MAILED_ON_THE_MARK = "2026-03-29"
+# After every day a case sweeps on but the start's own, since a started season leaves no undecided application.
+STARTS_ON = "2026-05-01"
+BEFORE_THE_START = "2026-04-30"
 
 REMIND_OID = ObjectId("6890a1b2c3d4e5f607960001")
 DELETE_OID = ObjectId("6890a1b2c3d4e5f607960002")
@@ -127,7 +130,9 @@ def the_corpus() -> list[dict[str, Any]]:
 
 
 def saison(saison_id: str, status: str) -> dict[str, Any]:
-    return saison_document(saison_id, status, rules=rules_document(number_of_gruppen=2, teams_per_gruppe=2))
+    start = {"start_date": STARTS_ON} if saison_id == SAISON_ID else {}
+
+    return saison_document(saison_id, status, rules=rules_document(number_of_gruppen=2, teams_per_gruppe=2), **start)
 
 
 def junction_row() -> dict[str, Any]:
@@ -709,7 +714,7 @@ class TestTheDeclineClock:
         assert gone is erased
 
 
-class TestTheSaisonsOwnEndClock:
+class TestTheSaisonsOwnStartClock:
     """The bound on an application nobody decided, which the fourteen-day clock drops as soon as every seat confirms."""
 
     async def test_a_bewerbung_every_seat_confirmed_and_nobody_decided_is_erased_and_its_people_told(self, mongo_replica_set_url: str):
@@ -728,18 +733,26 @@ class TestTheSaisonsOwnEndClock:
         assert (confirmed, past_its_deadline) == (None, None)
         # The accepted one is the successor season's business, and that season still runs.
         assert accepted is not None
-        # An application undecided at its season's end has not served: only the one confirmed row owes anybody the notice.
+        # An application nobody decided has not served: only the one confirmed row owes anybody the notice.
         assert [notice["to"] for notice in notices] == ["wraxlington@example.com", "bramblewick@example.com"]
 
-    async def test_nothing_goes_while_the_saison_still_runs(self, mongo_replica_set_url: str):
-        """The row every other clock leaves standing: confirmed by all three and decided by nobody."""
+    @pytest.mark.parametrize(
+        ("status", "today", "taken"),
+        [
+            pytest.param("active", BEFORE_THE_START, False, id="active, the day before its start"),
+            pytest.param("active", STARTS_ON, True, id="active, on its start"),
+            pytest.param("future", STARTS_ON, False, id="planned, on its start"),
+        ],
+    )
+    async def test_it_goes_once_an_active_saison_starts(self, mongo_replica_set_url: str, status: str, today: str, taken: bool):
+        """Confirmed by all three, so no other clock takes it: an active season accepts none from its start, a planned one each still."""
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url, status=status, next_status=None) as (database, client):
             await confirm_every_seat(database, REMIND_OID)
-            await sweep(database, client)
-            document = await stored(database, REMIND_OID)
+            await sweep(database, client, today=today)
+            gone = await stored(database, REMIND_OID) is None
 
-        assert document is not None
+        assert gone is taken
 
     async def test_the_pass_offers_neither_a_reminder_nor_a_notice_for_a_row_this_clock_takes_and_keeps_the_accepted_one(
         self, mongo_replica_set_url: str

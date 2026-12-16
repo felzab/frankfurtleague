@@ -1081,7 +1081,7 @@ class TestTheDayAFreshLinkNames:
 
 
 class TestAFinishedSaisonTakesNoFreshLink:
-    """Its undecided applications go at the season's end, so a link mailed then would ask a person to answer for nothing."""
+    """The next pass takes its undecided applications, so a link mailed then would ask a person to answer for nothing."""
 
     async def test_a_resend_on_a_finished_saison_writes_and_mails_nobody(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url, saison_status="past") as (database, client):

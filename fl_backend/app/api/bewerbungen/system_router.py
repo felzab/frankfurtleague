@@ -23,6 +23,7 @@ from app.api.bewerbungen.services import (
 )
 from app.api.outbox.crud import deliveries_of
 from app.api.outbox.services import OwedMail, enqueue_mails
+from app.api.saisons.services import has_started
 from app.core.clock import days_after
 from app.core.collections import Collection
 from app.core.crud import (
@@ -74,7 +75,7 @@ async def sweep_saison(
 
     async def sweep_one(saison_raw: Mapping[str, Any]) -> Saved[Any]:
         saison_id = str(saison_raw["_id"])
-        # The walk's own read carries the status: this season's own end is a clock too.
+        # The walk's own read carries the status and the start: this season's own start is a clock too.
         saison_status = saison_raw.get("status")
 
         # Read once, here: no planned season stands below one that has ended, as no season is made while a planned one
@@ -212,10 +213,10 @@ async def sweep_saison(
             return await save_each(db=db, rows=the_saison, save=erase_them, what="Season", clock=label)
 
         steps: list[Callable[[], Awaitable[Saved[Any]]]] = []
-        # The season's own end, undecided having served nothing, ahead of the deadline's clock and the reminder, since an
-        # ended season leaves nobody to chase.
-        if saison_status == "past":
-            steps.append(partial(erase_due, {"saison_id": saison_id, "status": "submitted"}, "season's end"))
+        # The season's own start, from which no application is accepted, ahead of the deadline's clock and the reminder, since
+        # it leaves nobody to chase. The status too: a planned season past its start date still accepts each one.
+        if saison_status == "past" or (saison_status == "active" and has_started(start_date=str(saison_raw["start_date"]), today=today)):
+            steps.append(partial(erase_due, {"saison_id": saison_id, "status": "submitted"}, "season's start"))
         # A declined application goes a confirmation deadline's days after the decision, that day included; the rule in the
         # query, as a read full of fresh decisions would hide a due one.
         declined = {
@@ -243,7 +244,7 @@ async def sweep_saison(
 
     # Every status: a `future` season holds every open application.
     saisons = await pull_many_from_db(
-        collection=saisons_collection, db_filter={}, projection=["status"], sort_by=[("_id", ASCENDING)], limit=LIST_LIMIT_DEFAULT
+        collection=saisons_collection, db_filter={}, projection=["status", "start_date"], sort_by=[("_id", ASCENDING)], limit=LIST_LIMIT_DEFAULT
     )
     walked = await pass_each(rows=saisons, run=sweep_one, what="Season", clock="application")
 
