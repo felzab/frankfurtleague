@@ -54,14 +54,6 @@ describe("the fixture request", () => {
     expect(mail.button?.href).toBe(`${ORIGIN}${ROUTES.teamOverview.path(data.team_id, data.saison_id)}`);
   });
 
-  /* Without its weekday, a contact person answers for a day they cannot see is a school day. */
-  it("names the weekday beside the match's day", () => {
-    const block = mailFor("spiel_request", { ...data, kind: "spiel_request" }, { token: null, secret: null, origin: ORIGIN }).block;
-    const facts = block !== undefined && "facts" in block ? block.facts : [];
-
-    expect(facts[0]).toStrictEqual({ label: COPY.spielplan.fact.date, value: "Freitag, 20. November 2026" });
-  });
-
   /* A half left out, rounded, or an unbooked referee's fee read as nothing owed, is noticed only by a team that asks. */
   it.each([
     { kind: "spiel_request" as const, of: "a booked referee's fee", payment: 10, reads: "10,00\u00A0€" },
@@ -104,22 +96,26 @@ describe("the fixture request", () => {
 });
 
 describe("the Einteilung", () => {
-  const ansetzung = { team1: "Ernst-Reuter-Schule", team2: "Goethe-Gymnasium", date: "2026-11-20", time: "14:30:00", spielort: null };
-  const data = { kind: "spiel_einteilung", ansetzung, payment: 50, moved_from: null } as const;
-
-  /* Told only that they referee the match, a referee takes it for settled and answers nothing. */
-  it("asks for the answer in its opening, beside the booking", () => {
-    const mail = mailFor("spiel_einteilung", data, { token: null, secret: null, origin: ORIGIN });
+  /* Told only that they referee the match, a referee takes it for settled; without the weekday or the match's own fee
+     they answer for a day and a sum the mail leaves out. */
+  it("asks for the answer in its opening, and names the weekday and this match's fee", () => {
+    const ansetzung = { team1: "Ernst-Reuter-Schule", team2: "Goethe-Gymnasium", date: "2026-11-20", time: "14:30:00", spielort: "Halle Nord" };
+    const mail = mailFor(
+      "spiel_einteilung",
+      { kind: "spiel_einteilung", ansetzung, payment: 50, moved_from: null },
+      { token: null, secret: null, origin: ORIGIN },
+    );
 
     expect(mail.paragraphs).toStrictEqual([[WORDS.booked(paarung(ansetzung)), WORDS.sayYesOrNo]]);
-  });
-
-  /* A fee set for this match alone stands nowhere else the referee reads before answering. */
-  it("states this match's fee", () => {
-    const block = mailFor("spiel_einteilung", data, { token: null, secret: null, origin: ORIGIN }).block;
-    const facts = block !== undefined && "facts" in block ? block.facts : [];
-
-    expect(facts.at(-1)).toStrictEqual({ label: COPY.shared.payment, value: "50,00\u00A0€" });
+    expect(mail.block).toStrictEqual({
+      title: paarung(ansetzung),
+      facts: [
+        { label: COPY.spielplan.fact.date, value: "Freitag, 20. November 2026" },
+        { label: COPY.spielplan.fact.time, value: "14:30" },
+        { label: COPY.spielplan.fact.spielort, value: "Halle Nord" },
+        { label: COPY.shared.payment, value: "50,00\u00A0€" },
+      ],
+    });
   });
 });
 
@@ -128,6 +124,19 @@ describe("the Einteilung", () => {
 describe("the notice of a move", () => {
   const left = { team1: "Ernst-Reuter-Schule", team2: "Goethe-Gymnasium", date: "2026-11-20", time: "14:30:00" };
   const next = { ...left, date: "2026-11-27", spielort: "Halle Nord" };
+  const request = {
+    kind: "spiel_request",
+    team: "Goethe-Gymnasium",
+    team_id: "6890a1b2c3d4e5f607000001",
+    saison_id: "2026",
+    spiel_nr: 35,
+    deadline: "2026-11-13",
+    kostenbeitrag_mietpreis: 40,
+    kostenbeitrag_payment: null,
+    kostenbeitrag_due_on: "2026-11-13",
+    moved_from: left,
+    asked_again: true,
+  } as const;
 
   it("tells a staying party of the move, promising nothing, where the fixture holds no new slot", () => {
     const mail = mailFor(
@@ -179,24 +188,7 @@ describe("the notice of a move", () => {
       {
         subject: WORDS.requestSubject(day),
         more: [WORDS.kostenbeitrag.mietpreis, WORDS.kostenbeitrag.payment, WORDS.kostenbeitrag.dueOn],
-        mail: mailFor(
-          "spiel_request",
-          {
-            kind: "spiel_request",
-            team: "Goethe-Gymnasium",
-            team_id: "6890a1b2c3d4e5f607000001",
-            saison_id: "2026",
-            spiel_nr: 35,
-            ansetzung: replaced,
-            deadline: "2026-11-13",
-            kostenbeitrag_mietpreis: 40,
-            kostenbeitrag_payment: null,
-            kostenbeitrag_due_on: "2026-11-13",
-            moved_from: left,
-            asked_again: true,
-          },
-          origin,
-        ),
+        mail: mailFor("spiel_request", { ...request, ansetzung: replaced }, origin),
       },
       {
         subject: WORDS.bookedSubject(day),
@@ -247,24 +239,7 @@ describe("the notice of a move", () => {
     const replaced = { ...left, team1: "Carl-Schurz-Schule", time: "16:00:00", spielort: "Halle Nord" };
     const origin = { token: null, secret: null, origin: ORIGIN };
     const mails = [
-      mailFor(
-        "spiel_request",
-        {
-          kind: "spiel_request",
-          team: "Goethe-Gymnasium",
-          team_id: "6890a1b2c3d4e5f607000001",
-          saison_id: "2026",
-          spiel_nr: 35,
-          ansetzung: replaced,
-          deadline: "2026-11-13",
-          kostenbeitrag_mietpreis: 40,
-          kostenbeitrag_payment: null,
-          kostenbeitrag_due_on: "2026-11-13",
-          moved_from: left,
-          asked_again: true,
-        },
-        origin,
-      ),
+      mailFor("spiel_request", { ...request, ansetzung: replaced }, origin),
       mailFor("spiel_einteilung", { kind: "spiel_einteilung", ansetzung: replaced, payment: 50, moved_from: left }, origin),
       mailFor("spiel_moved", { kind: "spiel_moved", appointment: left, moved_to: replaced, stays: true }, origin),
     ];
