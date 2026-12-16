@@ -63,8 +63,8 @@ SAISON_LOOKUP: Mapping[str, Any] = {
 
 SPIELTAG_ROWS_AS = "spieltag_rows"
 
-# The matchday's `position` beside the match and how many matchdays its phase holds, so a knockout round spread over
-# several matchdays tells each apart by its position.
+# The matchday's days and `position` beside the match and how many matchdays its phase holds, so a knockout round
+# spread over several matchdays tells each apart by its position.
 SPIELTAG_POSITION_LOOKUP: Mapping[str, Any] = {
     "$lookup": {
         "from": Collection.SPIELTAGE,
@@ -83,7 +83,7 @@ SPIELTAG_POSITION_LOOKUP: Mapping[str, Any] = {
                     "as": "in_phase",
                 }
             },
-            {"$project": {"_id": 0, "position": 1, "count_in_phase": {"$first": "$in_phase.spieltage"}}},
+            {"$project": {"_id": 0, "start": 1, "end": 1, "position": 1, "count_in_phase": {"$first": "$in_phase.spieltage"}}},
         ],
         "as": SPIELTAG_ROWS_AS,
     }

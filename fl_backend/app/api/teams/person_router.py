@@ -22,7 +22,7 @@ from app.api.identity.services import find_role_refusal, holds_a_seat, own_seats
 from app.api.outbox.schemas import FLWithdrawalNoticeSeat
 from app.api.registrierungen.crud import pull_open_registrierungen
 from app.api.registrierungen.services import saison_takes_registrierungen
-from app.api.saisons.services import SPIELTAG_POSITION_LOOKUP, spieltag_of
+from app.api.saisons.services import SPIELTAG_POSITION_LOOKUP, SPIELTAG_ROWS_AS, spieltag_of
 from app.api.schiedsrichter.services import build_club_schiedsrichter_pipeline, compose_listed
 from app.api.spielbestaetigungen.crud import JUDGED_JUNCTION_FIELDS
 from app.api.spielbestaetigungen.schemas import FLSpielbestaetigungAppointment, FLSpielbestaetigungTeamState
@@ -216,7 +216,6 @@ SPIELBESTAETIGUNG_ROW_FIELDS: Final[Mapping[str, int]] = {
 
 SPIELBESTAETIGUNG_ROWS_AS: Final = "spielbestaetigung_rows"
 OWN_AUFSTELLUNG_AS: Final = "own_aufstellung"
-SPIELTAG_SPAN_AS: Final = "spieltag_span"
 
 
 def _team_spiele_pipeline(*, saison_id: str, team_id: Any) -> list[Mapping[str, Any]]:
@@ -225,15 +224,6 @@ def _team_spiele_pipeline(*, saison_id: str, team_id: Any) -> list[Mapping[str, 
     return [
         *build_spiele_pipeline(db_filter=build_team_spiele_filter(saison_id=saison_id, team_id=team_id), sort_by=[("spiel_nr", 1)]),
         SPIELTAG_POSITION_LOOKUP,
-        {
-            "$lookup": {
-                "from": Collection.SPIELTAGE,
-                "localField": "spieltag_id",
-                "foreignField": "_id",
-                "pipeline": [{"$project": {"_id": 0, "start": 1, "end": 1}}],
-                "as": SPIELTAG_SPAN_AS,
-            }
-        },
         # Its entries alone, on the unique `(spiel_id, team_id)` key: whether one stands is all either page reads.
         {
             "$lookup": {
@@ -413,7 +403,7 @@ async def get_team_overview(
         if spielbestaetigung is not None and spielbestaetigung.state != "agreed":
             answer = spielbestaetigung.row.get("answer") or {}
             declined = spielbestaetigung.state == "declined"
-            [span] = spiel[SPIELTAG_SPAN_AS]
+            [span] = spiel[SPIELTAG_ROWS_AS]
             spielbestaetigungen.append(
                 FLTeamPanelSpielbestaetigung.model_validate(
                     {
@@ -435,8 +425,7 @@ async def get_team_overview(
             )
 
         marks = _marks_of(spiel, germany_now)
-        # Open work alone: until a club has been asked about the date, a line-up still in time waits for it, or for its
-        # reminder, whose button leads here.
+        # A line-up still in time shows once a club was asked about the date, or once its reminder, which links here, is due.
         if (
             marks is not None
             and not marks.stored
