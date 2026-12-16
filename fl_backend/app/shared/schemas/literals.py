@@ -87,8 +87,7 @@ type FLKontaktRow = Literal["open", "saison_past", "exited"]
 # offering it would transcribe.
 type FLKontaktKenntnisnahmeScope = Literal["kontakt_data", "kontakt_data_whatsapp"]
 
-# In the order a squad sheet lists them. `sort_by="position"` sorts the string, so a public squad list is
-# alphabetical instead.
+# In the order a squad sheet lists them, which a club's public squad is served in.
 type FLSpielerPosition = Literal["Tor", "Abwehr", "Mittelfeld", "Angriff"]
 
 # The outfield lines from the back, whose figures sum to ten; `ohne` is a line-up drawn without a formation, whose
