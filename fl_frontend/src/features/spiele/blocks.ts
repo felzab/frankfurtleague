@@ -33,7 +33,9 @@ type Sides = Pick<FLSpielJoined, "team1" | "team2" | "team1_quelle" | "team2_que
 type Played = Pick<FLSpielJoined, "ergebnis" | "elfmeterschiessen" | "team1" | "team2">;
 
 /** What a match's row is built from. */
-type Listed = Sides & Played & Pick<FLSpielJoined, "id" | "saison_id" | "for_third_place" | "date" | "time" | "sonderereignis">;
+type Listed = Sides &
+  Played &
+  Pick<FLSpielJoined, "id" | "saison_id" | "for_third_place" | "date" | "time" | "sonderereignis" | "ansetzung_confirmed">;
 
 /** A match's matchday as the page reads serve it beside the match: its `position`, and its phase's count of matchdays. */
 type Spieltag = Pick<FLSpielPageResponse, "spieltag_position" | "count_spieltage_in_phase">;
@@ -157,21 +159,18 @@ export const sonderereignisChipOf = (sonderereignis: FLSonderereignis, team1: st
   sonderereignisChip(sonderereignis, { team1: sideName(team1), team2: sideName(team2) });
 
 /**
- * What befell a match, as every list shows it: the event's chip over a muted row, the side that did not turn up struck; a
- * match the league declared lost was played, so its row stands unmuted with no side struck.
+ * How an event marks a match's row beside its chip: muted, the side that did not turn up struck; a match the league
+ * declared lost was played, so its row stands unmuted with no side struck.
  */
-function befellOf(spiel: Sides & Pick<FLSpielJoined, "sonderereignis">): Pick<SpielRowProps, "chip" | "muted" | "absent"> {
-  const { sonderereignis } = spiel;
+function befellOf({ sonderereignis }: Pick<FLSpielJoined, "sonderereignis">): Pick<SpielRowProps, "muted" | "absent"> {
   if (sonderereignis === null) return {};
-  const chip = sonderereignisChip(sonderereignis, namesOf(spiel));
-  if (isNoShow(sonderereignis)) return { chip, muted: true, absent: sonderereignis === "nichtantreten_team1" ? "team1" : "team2" };
-  if (isForfeit(sonderereignis)) return { chip };
-  return { chip, muted: true };
+  if (isNoShow(sonderereignis)) return { muted: true, absent: sonderereignis === "nichtantreten_team1" ? "team1" : "team2" };
+  return isForfeit(sonderereignis) ? {} : { muted: true };
 }
 
 /**
- * A match's state in the administration: what befell it, as every list shows it, else „Vorläufig“ while its clubs,
- * asked about its date, have not both confirmed it.
+ * A match's state as every list shows it, the administration's included: what befell it, else „Vorläufig“ while its
+ * clubs, asked about its date, have not both confirmed it.
  */
 export function adminSpielChipOf(spiel: Sides & Pick<FLSpielJoined, "sonderereignis" | "ansetzung_confirmed">): ChipProps | undefined {
   if (spiel.sonderereignis !== null) return sonderereignisChip(spiel.sonderereignis, namesOf(spiel));
@@ -179,6 +178,7 @@ export function adminSpielChipOf(spiel: Sides & Pick<FLSpielJoined, "sonderereig
 }
 
 function rowOf(spiel: Listed, when: Copy, linked = true): SpielRowProps & { id: string } {
+  const chip = adminSpielChipOf(spiel);
   return {
     id: spiel.id,
     ...(linked ? { href: ROUTES.spiel.path(spiel.saison_id, spiel.id) } : {}),
@@ -186,6 +186,7 @@ function rowOf(spiel: Listed, when: Copy, linked = true): SpielRowProps & { id: 
     ...sidesOf(spiel),
     ...ergebnisOf(spiel),
     ...befellOf(spiel),
+    ...(chip === undefined ? {} : { chip }),
   };
 }
 
