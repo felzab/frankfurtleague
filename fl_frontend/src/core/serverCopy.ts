@@ -136,8 +136,8 @@ const ADMINISTRATION_ACCESS = "Zugang zur Verwaltung";
 
 // An entry's deadline, around its day, which a mail sets semibold and a page writes in the sentence's weight (`runsText`).
 const entryDeadline = (day: string) => ["Bestätigst du nicht bis zum ", { strong: day }, ", löschen wir deinen Eintrag."] as const;
-// The same in an application, where any seat's lapse takes the whole application with it, so the deletion names no day:
-// another seat's earlier day can overtake the reader's own.
+// The same in an application, its day the one the application ends on as it stands: the earliest of the people still
+// silent, since any one's lapse takes the whole application.
 const bewerbungDeadline = (day: string) =>
   ["Bestätige bis zum ", { strong: day }, ". Bestätigt eine Kontaktperson nicht rechtzeitig, löschen wir die Bewerbung."] as const;
 // The same in a pupil's registration, which goes alone.
@@ -507,8 +507,8 @@ export const SERVER_COPY = catalogue({
       deadline: (day: string) => bewerbungDeadline(day),
       registeredAs: "Eingetragen als",
       /**
-       * A seat's link mail, and the fresh link „Sitz bearbeiten“ mails: each seat holds its own days, so it says one day
-       * alone. It opens on its page's opening, `kontaktConfirmation.opening.named`, as every confirmation mail does.
+       * A seat's link mail, and the fresh link „Sitz bearbeiten“ mails. It opens on its page's opening,
+       * `kontaktConfirmation.opening.named`, as every confirmation mail does.
        */
       link: {
         subject: (saison: string) => `${COPY.page.entryConfirmation}: ${COPY.shared.saisonName(saison)}`,
@@ -1519,7 +1519,7 @@ export const SERVER_COPY = catalogue({
       saisonRow: (team: Words, saison: string, seats: Words, holder: Words) =>
         `Die Liga hat dich, ${textOf(holder)}, für ${textOf(team)} in der ${COPY.shared.saisonNameBound(saison)} als ${textOf(seats)} eingetragen.`,
     },
-    /** The seat's own last day: an application goes whole when one of its seats lapses. */
+    /** The application's last day as it stands: it goes whole when one of its seats lapses. */
     bewerbungDeadline: (until: CalendarDay) => runsText(bewerbungDeadline(formatDateLong(until))),
     /** The objection's question's sentence, by the record the seat stands on. */
     objectionEffect: {

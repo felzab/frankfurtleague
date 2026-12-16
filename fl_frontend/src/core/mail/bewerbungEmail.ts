@@ -25,7 +25,7 @@ const toBewerbung = (origin: string) => ({
   href: `${origin}${ROUTES.bewerbungRoot.path()}`,
 });
 
-/** A seat's own last day set semibold: each seat holds its own day. */
+/** The application's last day as it stands, set semibold. */
 const deadlineSentence = (deadline: string): Sentence => WORDS.deadline(formatDateLong(dayOf(deadline)));
 
 /** What an accepted application is told, each person naming the seats they were entered for. */
