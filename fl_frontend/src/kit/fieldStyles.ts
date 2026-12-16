@@ -302,8 +302,11 @@ export const popoverSurface = tv({
 
 /** One entry of the menu a select or a combo box opens: a fill when the pointer or the arrow keys reach it. */
 export const menuItem = tv({
-  base: "flex min-h-8 cursor-pointer items-center justify-between gap-2 rounded-md px-3 text-sm text-fg data-disabled:cursor-default data-disabled:opacity-50 pointer-coarse:min-h-10 pointer-coarse:text-base",
+  base: "group/entry flex min-h-8 cursor-pointer items-center justify-between gap-2 rounded-md px-3 text-sm text-fg data-disabled:cursor-default pointer-coarse:min-h-10 pointer-coarse:text-base",
 });
+
+/** An option's label or swatch, at half where it cannot be chosen, the note beside it saying why at full strength. */
+export const optionFace = tv({ base: "group-data-disabled/entry:opacity-50" });
 
 /** A short choice drawn as buttons: a segmented control of a single choice, or the toggle boxes of a small multi-select. */
 export const choiceGroup = tv({

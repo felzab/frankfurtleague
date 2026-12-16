@@ -12,7 +12,7 @@ import { Separator } from "react-aria-components/Separator";
 import { textOf } from "@/core/copy";
 
 import { AddressWords, addressWords, isAddress } from "./AddressWords";
-import { menuItem, messageLine } from "./fieldStyles";
+import { menuItem, messageLine, optionFace } from "./fieldStyles";
 import { hoverLook } from "./hoverStyles";
 import { Icon } from "./Icon";
 import { entryMark, menuPopover } from "./menuStyles";
@@ -92,17 +92,17 @@ export function OptionList({ options, empty, act }: { options: readonly Option[]
                           aria-hidden
                           // The colour is the record's data, one of many, so it is painted inline rather than named as a
                           // class; the ring gives a white swatch its edge on the light ground and a black one on the dark.
-                          className="size-4 shrink-0 rounded-full inset-ring inset-ring-border-control"
+                          className={optionFace({ class: "size-4 shrink-0 rounded-full inset-ring inset-ring-border-control" })}
                           style={{ backgroundColor: option.swatch }}
                         />
                       )}
                       <span className="flex min-w-0 flex-col">
                         {address ? (
-                          <span className={addressWords()}>
+                          <span className={optionFace({ class: addressWords() })}>
                             <AddressWords address={textOf(option.label)} />
                           </span>
                         ) : (
-                          <span className="truncate">{textOf(option.label)}</span>
+                          <span className={optionFace({ class: "truncate" })}>{textOf(option.label)}</span>
                         )}
                         {option.note !== undefined && (
                           <span className={messageLine({ tone: "description", width: "words" })}>{option.note}</span>
