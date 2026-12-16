@@ -61,6 +61,7 @@ from tests.erasure_corpus import (
     OTHER_SCHIEDSRICHTER_OID,
     OTHER_SPIELBERICHT_OID,
     OTHER_SPIELBESTAETIGUNG_OID,
+    OTHER_TEAM_OID,
     PATH,
     PAYMENT,
     PENDING_OID,
@@ -409,6 +410,25 @@ class TestTheHoldersNotice:
             notice = await the_row(database, Collection.OUTBOX, {"kind": "withdrawal_notice"})
 
         assert (notice["data"]["withdrawn"], notice["data"]["seat"]) == (["name"], {"team": "Heim-Schule", "saison_id": SAISON_ID})
+
+    async def test_an_own_erasure_names_the_running_season_s_club_and_number(self, mongo_replica_set_url: str):
+        """The ended season's would leave the person in the running one's WhatsApp group, and nothing was shown of a planned one."""
+
+        async with on_a_league(mongo_replica_set_url) as (database, _):
+            for saison_id, status, phone in (("2025", "past", "+49 69 90009778"), ("2027", "future", "+49 69 90009779")):
+                kontakte = kontakte_document(ansprechperson={**their_seat(), "phone": phone})
+                await database[Collection.SAISONS].insert_one(saison_document(saison_id, status))
+                await database[Collection.SAISON_TEAMS].insert_one(
+                    saison_team_document(saison_id, OTHER_TEAM_OID, "Gast-Schule", "GSX", kontakte=kontakte)
+                )
+            await database[Collection.SAISON_TEAMS].update_many(
+                {"kontakte.ansprechperson.email": IDENTIFIER},
+                {"$set": {"kontakte.ansprechperson.einwilligung.scope": "kontakt_data_whatsapp"}},
+            )
+            await erased_over_http(mongo_replica_set_url)
+            notice = await the_row(database, Collection.OUTBOX, {"kind": "withdrawal_notice"})
+
+        assert (notice["data"]["seat"], notice["data"]["phone"]) == ({"team": "Heim-Schule", "saison_id": SAISON_ID}, PHONE)
 
 
 class TestTheJournal:

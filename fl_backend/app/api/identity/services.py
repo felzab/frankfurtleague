@@ -94,6 +94,7 @@ def build_erasure_seat_pipeline(identifier: str) -> list[Mapping[str, Any]]:
             }
         },
         {"$sort": {"saison_id": 1, "_id": 1}},
+        SAISON_LOOKUP,
     ]
 
 
