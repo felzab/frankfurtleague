@@ -14,6 +14,7 @@ from app.api.spielbestaetigungen.services import (
     reason_to_close,
     request_is_due,
     team_state_of,
+    teams_asked_as_it_stands,
 )
 from app.core import clock
 from app.core.clock import days_after
@@ -103,6 +104,25 @@ class TestATeamsKostenbeitrag:
         asked_about = spiel(date=days_after(day=TODAY, days=days_out), **overrides)
 
         assert kostenbeitrag_of(spiel=asked_about, asked_on=TODAY) == kostenbeitrag
+
+
+class TestAChangedShareReachesTheTeamsAskedAboutTheSpielAsItStands:
+    """Told besides, a club reads costs of a slot its match has left, or of a match that is off or played."""
+
+    @pytest.mark.parametrize(
+        ("overrides", "now", "told"),
+        [
+            pytest.param({}, NOW, {ALPHA, BETA}, id="as asked"),
+            pytest.param({"date": days_after(day=TODAY, days=8)}, NOW, set(), id="moved in the same save"),
+            pytest.param({"team2": {"team_id": GAMMA, "tore": None}}, NOW, set(), id="a club replaced"),
+            pytest.param({"sonderereignis": "ausgefallen"}, NOW, set(), id="called off"),
+            pytest.param({}, noon(days_after(day=TODAY, days=8)), set(), id="past the kick-off"),
+        ],
+    )
+    def test_whom_it_reaches(self, overrides: dict[str, Any], now: datetime, told: set[ObjectId]):
+        asked = [row(TEAM), row({"kind": "team", "team_id": BETA}), row(SCHIEDSRICHTER_PARTY)]
+
+        assert teams_asked_as_it_stands(rows=asked, spiel=spiel(**overrides), austritte={}, now=now) == told
 
 
 class TestTheMintFirstAsksInsideItsWindow:

@@ -307,16 +307,12 @@ closed.
   fixture. For one set later it is due within two calendar days of the request and before kick-off,
   which the site reads as match day at the latest
   (`fl_backend/app/api/spielbestaetigungen/services.py :: kostenbeitrag_of`).
-- **A club is told its Kostenbeitrag once the fee is settled, and again when it moves.** The
-  league's contract has the amount told with the fixture, while the request often goes out before a
-  referee is booked and then reads the fee's half as open. So once a referee is booked and both
-  clubs agreed to the Ansetzung as it stands, both clubs' confirmed seats are mailed their share, by
-  whichever write makes that true: the save booking the referee, or the second club's agreement, its
-  own, entered by the league or a discarded proposal. While both agreements hold, a save that
-  changes the share mails it again, and one that keeps it mails nothing. The share mail goes again
-  after a move both clubs agree to anew, and after the second club's agreement where the request
-  already named the whole share
-  (`fl_backend/app/api/spiele/crud.py :: owe_the_kostenbeitrag_in_session`).
+- **A club is told its Kostenbeitrag with the request, and again when it changes.** The request
+  names the costs as they stand, the fee's half open while no referee is booked. A save that changes
+  the share, a referee's first booking included, mails it to each club asked about the fixture as it
+  stands, whatever it answered. A rent changed before a referee is booked is told with the booking.
+  A move is asked about afresh, and that request names the costs. From the kick-off on no share is
+  mailed (`fl_backend/app/api/spiele/crud.py :: owe_the_kostenbeitrag_in_session`).
 
 ---
 
@@ -488,7 +484,7 @@ side. Each agreement's new version is compared with it as
 | § 7(1)                                       | Who decides a fine                                              | `SERVER_COPY.landing.questions.noShow`                                                                                                            |
 | Anlage 3 A 1, § 5(1)                         | That a school pays no participation fee                         | `SERVER_COPY.landing.questions.costs`                                                                                                             |
 | Anlage 3 A 2: the Kostenbeitrag              | That both clubs share a fixture's costs                         | `fl_backend/app/api/spielbestaetigungen/services.py :: kostenbeitrag_of`; `SERVER_COPY.landing.questions.costs`                                   |
-| Anlage 3 A 2: telling the amount             | That a club is told its share with the fixture                  | The request mail, `fl_backend/app/api/outbox/schemas.py :: FLSpielRequestData`, and the share once settled, `:: FLSpielKostenbeitragData`         |
+| Anlage 3 A 2: telling the amount             | That a club is told its share with the fixture                  | The request mail, `fl_backend/app/api/outbox/schemas.py :: FLSpielRequestData`, and the share when it changes, `:: FLSpielKostenbeitragData`      |
 | Anlage 3 A 2: the cap                        | The share above which a school must agree in text form          | `fl_backend/app/shared/schemas/bounds.py :: KOSTENBEITRAG_CAP_EUROS`                                                                              |
 | Anlage 3 A 3                                 | When the Kostenbeitrag falls due                                | `fl_backend/app/api/spielbestaetigungen/services.py :: KOSTENBEITRAG_DUE_DAYS` and `:: KOSTENBEITRAG_SHORT_NOTICE_DAYS`                           |
 | Anlage 3 B 1                                 | The admission prices                                            | `SERVER_COPY.landing.about.admission`                                                                                                             |

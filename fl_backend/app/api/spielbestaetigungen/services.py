@@ -704,10 +704,9 @@ def kostenbeitrag_of(*, spiel: Mapping[str, Any], asked_on: str) -> Kostenbeitra
 
 
 def settled_share_of(spiel: Mapping[str, Any]) -> float | None:
-    """A club's share, its half of the rent and of the fee, once a referee is booked and both clubs agreed to the Ansetzung as it stands."""
+    """A club's share, its half of the rent and of the fee, or `None` while the fixture lacks its ground or its referee."""
 
-    # The match read's own verdict on both clubs' agreement, never a second judgement of the rows.
-    if spiel.get("ansetzung_confirmed") is not True or spiel.get("spielort") is None:
+    if spiel.get("spielort") is None:
         return None
 
     mietpreis, payment = _halves_of(spiel)
@@ -715,12 +714,12 @@ def settled_share_of(spiel: Mapping[str, Any]) -> float | None:
 
 
 def kostenbeitrag_data_of(*, spiel: Mapping[str, Any], side: FLSpielSide, today: str) -> FLSpielKostenbeitragData:
-    """The settled share `side`'s club is told, of a fixture read through the name join, due as a request asked today would state it."""
+    """The changed share `side`'s club is told, of a fixture read through the name join, due as a request asked today would state it."""
 
     kostenbeitrag = kostenbeitrag_of(spiel=spiel, asked_on=today)
     ansetzung = spiel_mail_ansetzung_from_spiel(spiel)
     if ansetzung is None or kostenbeitrag.payment is None:
-        raise ValueError("a settled share is of a fixture both clubs agreed to, which holds its slot, and of a booked referee's fee")
+        raise ValueError("a share is told to a club asked about the fixture as it stands, which holds its slot, and of a booked referee's fee")
 
     return FLSpielKostenbeitragData(
         kind="spiel_kostenbeitrag",
@@ -816,6 +815,19 @@ def reason_to_close(
         return "spiel_past"
 
     return None
+
+
+def teams_asked_as_it_stands(
+    *, rows: Iterable[Mapping[str, Any]], spiel: Mapping[str, Any], austritte: Mapping[Any, str], now: datetime
+) -> set[Any]:
+    """The clubs among `rows`, each holding its party's question, that are asked about `spiel` as it stands, whatever each answered."""
+
+    # A row without `asked_at` counts: its club held no confirmed seat then, and this mail may be the first to name the costs.
+    return {
+        row["party"]["team_id"]
+        for row in rows
+        if row["party"]["kind"] == "team" and reason_to_close(row=row, spiel=spiel, austritte=austritte, now=now) is None
+    }
 
 
 def _kicked_off(ansetzung: Mapping[str, Any], *, now: datetime) -> bool:
