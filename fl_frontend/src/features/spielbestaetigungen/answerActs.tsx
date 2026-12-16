@@ -4,12 +4,13 @@ import { boxRulesOf } from "@/core/action";
 import { COPY } from "@/core/copy/shared";
 import { dayOf, timeOf } from "@/core/format";
 import { SERVER_COPY } from "@/core/serverCopy";
+import { adminSpielName, whenOf } from "@/features/spiele/blocks";
 
 import { enterZusage } from "./enterZusage";
 import { VorschlagActs } from "./VorschlagActs";
 import { ZusageDialog } from "./ZusageDialog";
 
-import type { FLSpielbestaetigungAppointment } from "@/core/generated/client/types";
+import type { FLSpielbestaetigungAppointment, FLSpielJoinedAdmin } from "@/core/generated/client/types";
 import type { OpenParty } from "./ZusageDialog";
 
 const WORDS = SERVER_COPY.overview;
@@ -17,10 +18,11 @@ const WORDS = SERVER_COPY.overview;
 type OpenVorschlag = { vorschlag: FLSpielbestaetigungAppointment; reason: string | null };
 
 /** „Zusage eintragen“ for the parties still to answer, built once so the Übersicht and the match editor ask the same. */
-export function zusageAct(parties: readonly [OpenParty, ...OpenParty[]]) {
+export function zusageAct(parties: readonly [OpenParty, ...OpenParty[]], spiel: FLSpielJoinedAdmin) {
   return (
     <ZusageDialog
       parties={parties}
+      spiel={{ name: adminSpielName(spiel), when: whenOf(spiel) }}
       run={enterZusage}
       rules={boxRulesOf(enterZusage)}
     />

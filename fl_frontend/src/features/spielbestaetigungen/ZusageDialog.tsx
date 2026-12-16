@@ -26,10 +26,13 @@ export type OpenParty = { id: string; name: Words };
  */
 export function ZusageDialog({
   parties,
+  spiel,
   run,
   rules,
 }: {
   parties: readonly [OpenParty, ...OpenParty[]];
+  /** The match agreed to, named since the dialog covers its row on a phone and a Zusage is not taken back. */
+  spiel: { name: Words; when: Words };
   /** The write entering the Zusage. */
   run: (formData: FormData) => Promise<ActionAnswer>;
   /** What the Zusage's lane asks of its boxes, read on the server. */
@@ -46,6 +49,10 @@ export function ZusageDialog({
     <Dialog
       title={TITLE}
       act={ACT}
+      facts={[
+        { label: ADMIN_COPY.spiel.begegnung, value: spiel.name },
+        { label: COPY.spielplan.appointment, value: spiel.when },
+      ]}
       run={run}
       rules={rules}
       trigger={{ label: TITLE, ...(locked === undefined ? {} : { locked }) }}>

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
 import { textOf } from "@/core/copy";
@@ -550,12 +551,17 @@ describe("the match editor's answers", () => {
   };
 
   // The harm: an act offered on the Übersicht and missing here leaves the league unable to answer from the match; a match
-  // is moved with the club's reason unread; or an act offered on a finished season is refused only once pressed.
+  // is moved with the club's reason unread; a Zusage, which nothing takes back, is entered at the wrong match; or an act
+  // offered on a finished season is refused only once pressed.
   it("offers a club's proposal „Übernehmen“ and „Verwerfen“ and a lapsed party „Zusage eintragen“, and a finished season's match neither", async () => {
     const { editor, buttons } = await drawnActs();
 
     const zusage = COPY.shared.withObject(ADMIN_COPY.overview.zusage, "enter");
     expect(buttons.map((button) => button.textContent)).toStrictEqual([COPY.shared.verb.adopt, COPY.shared.verb.discard, zusage]);
+    await userEvent.click(screen.getByRole("button", { name: zusage }));
+    const { textContent } = await screen.findByRole("dialog");
+    expect(textContent).toContain(COPY.page.spiel({ record: "Ahorn" }, { record: "Eiche" }));
+    expect(textContent).toContain(COPY.spielplan.when("2026-11-14", "16:00:00"));
     type Acts = { id: string; adopt: { facts: unknown[] }; parties: { id: string }[] };
     // Each act writes the row it stands on.
     const [proposed, lapsed] = editor.props.answers.map(({ acts }) => acts?.props as Partial<Acts>);

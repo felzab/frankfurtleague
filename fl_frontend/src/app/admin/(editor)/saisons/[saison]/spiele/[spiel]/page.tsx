@@ -10,7 +10,7 @@ import { SERVER_COPY } from "@/core/serverCopy";
 import { AUFSTELLUNG_CHIP, STARTERS_MAX } from "@/features/aufstellungen/constants";
 import { vorschlagActs, zusageAct } from "@/features/spielbestaetigungen/answerActs";
 import { ZusageDialog } from "@/features/spielbestaetigungen/ZusageDialog";
-import { adminSpielChipOf, adminSpielName, previewOf, quelleWords, sonderereignisCalloutOf } from "@/features/spiele/blocks";
+import { adminSpielChipOf, adminSpielName, previewOf, quelleWords, sonderereignisCalloutOf, whenOf } from "@/features/spiele/blocks";
 import { byMinute, creditedSide, isForfeit, isNoShow } from "@/features/spiele/ergebnis";
 import { getAdminSpiel } from "@/features/spiele/queries";
 import { saveSpiel } from "@/features/spiele/saveSpiel";
@@ -247,7 +247,7 @@ function answerRow(
 function actsOf(row: FLSpielbestaetigungEditorRow | undefined, name: Words, spiel: FLSpielJoinedAdmin): ReactElement | undefined {
   if (row === undefined) return undefined;
   if (row.vorschlag_open !== null) return vorschlagActs(row.id, spiel, { vorschlag: row.vorschlag_open, reason: row.answer?.reason ?? null });
-  return row.enterable ? zusageAct([{ id: row.id, name }]) : undefined;
+  return row.enterable ? zusageAct([{ id: row.id, name }], spiel) : undefined;
 }
 
 /** By each party's newest row, a closed one too, which still holds the answer or that it lapsed. */
@@ -266,6 +266,7 @@ function answerRows(view: FLSpieleAdminSingleResponse, closed: boolean): AnswerR
       const acts = (
         <ZusageDialog
           parties={[{ id: spiel.id, name }]}
+          spiel={{ name: adminSpielName(spiel), when: whenOf(spiel) }}
           run={enterStandInZusage}
           rules={boxRulesOf(enterStandInZusage)}
         />
