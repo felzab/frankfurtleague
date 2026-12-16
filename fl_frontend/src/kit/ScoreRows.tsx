@@ -94,10 +94,7 @@ const scoreRows = tv({
       },
       elfmeterschiessen: {
         head: "col-start-3 ps-3",
-        // The jump to an empty field keeps the column's head in sight, over which a margin of the head's row alone would
-        // scroll where only the second side's field is empty.
-        field:
-          "[&_[data-kit-message]]:col-span-2 [&_[data-kit-message]]:col-start-2 [&_input]:col-start-3 [&_input]:ms-3 [&_input]:scroll-mt-16",
+        field: "[&_[data-kit-message]]:col-span-2 [&_[data-kit-message]]:col-start-2 [&_input]:col-start-3 [&_input]:ms-3",
       },
     },
   },

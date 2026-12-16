@@ -68,6 +68,15 @@ const judgedFor = (faults: FieldFaults, control: Element): readonly Control[] =>
 };
 
 /**
+ * To the middle, where the label over the box is in sight too. Safari's own scroll to a box just focused ignores the root's
+ * scroll padding, so the frame's bar covers the box or its label. No bar covers a dialog, where this call would move the
+ * page behind as well.
+ */
+const scrollToFaultedBox = (form: HTMLFormElement): void => {
+  if (form.closest('[role="dialog"]') === null) form.querySelector(":focus")?.scrollIntoView({ block: "center" });
+};
+
+/**
  * The one judged form of the site, a dialog's included: the browser judges every box on the press, and each fault the
  * server answers stands on its box until that box changes or the next press.
  */
@@ -117,12 +126,15 @@ export function HeldForm({
     if (form === null || fieldErrors === undefined || fieldErrors === reported.current) return;
     reported.current = fieldErrors;
     isReporting.current = true;
+    const focused = document.activeElement;
     try {
       // The named boxes alone, since React Aria commits the fault of every box an `invalid` event reaches.
       for (const control of [...form.elements].flatMap((named) => judgedFor(fieldErrors, named))) control.checkValidity();
     } finally {
       isReporting.current = false;
     }
+    // Where the report left the focus alone, the person may be at another box, which the page stays with.
+    if (document.activeElement !== focused) scrollToFaultedBox(form);
   }, [fieldErrors, element]);
   return (
     <Form
@@ -155,9 +167,7 @@ export function HeldForm({
         if (standing !== undefined) flushSync(() => setEnded(standing));
         // One check for a held press and a live one, rather than React Aria's `aria` behaviour, which judges as one types.
         if (pressed.reportValidity()) onSend(new FormData(pressed));
-        // Safari's scroll to the box just focused ignores the root's scroll padding and the box's scroll margin, so the
-        // frame's bar covers it; no bar covers a dialog, where this call would move the page behind as well.
-        else if (pressed.closest('[role="dialog"]') === null) pressed.querySelector(":focus")?.scrollIntoView({ block: "nearest" });
+        else scrollToFaultedBox(pressed);
       }}>
       <Rules value={held}>
         <Faults value={standing}>{children}</Faults>
