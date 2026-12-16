@@ -211,17 +211,38 @@ describe("the notice of a move", () => {
     expect(renderMail(mail).text.split("\n")).toContain(WORDS.moved(paarung(next)));
   });
 
-  // An hour moved on the same day is a move, whatever the sides did.
-  it("words a new pairing at a new hour of the same day as a move", () => {
+  /* An hour moved on the same day is a move, whatever the sides did: its day alone names nothing new, and a reader of the
+     subject comes at the old hour. */
+  it("names the new hour in the subject of a move that keeps its day, in a request, an Einteilung and a notice", () => {
     const replaced = { ...left, team1: "Carl-Schurz-Schule", time: "16:00:00", spielort: "Halle Nord" };
-    const mail = mailFor(
-      "spiel_moved",
-      { kind: "spiel_moved", appointment: left, moved_to: replaced, stays: true },
-      { token: null, secret: null, origin: ORIGIN },
-    );
+    const origin = { token: null, secret: null, origin: ORIGIN };
+    const mails = [
+      mailFor(
+        "spiel_request",
+        {
+          kind: "spiel_request",
+          team: "Goethe-Gymnasium",
+          team_id: "6890a1b2c3d4e5f607000001",
+          saison_id: "2026",
+          spiel_nr: 35,
+          ansetzung: replaced,
+          deadline: "2026-11-13",
+          kostenbeitrag_mietpreis: 40,
+          kostenbeitrag_payment: null,
+          kostenbeitrag_due_on: "2026-11-13",
+          moved_from: left,
+          asked_again: true,
+        },
+        origin,
+      ),
+      mailFor("spiel_einteilung", { kind: "spiel_einteilung", ansetzung: replaced, payment: 50, moved_from: left }, origin),
+      mailFor("spiel_moved", { kind: "spiel_moved", appointment: left, moved_to: replaced, stays: true }, origin),
+    ];
 
-    expect(mail.subjectLine).toBe(WORDS.movedSubject(dayOf(replaced.date)));
-    expect(mail.paragraphs).toStrictEqual([[WORDS.moved(paarung(replaced))]]);
+    for (const mail of mails) {
+      expect(mail.subjectLine).toBe("Verlegt: Spiel am 20. November 2026 auf 16:00");
+      expect(mail.paragraphs[0][0]).toBe(WORDS.moved(paarung(replaced)));
+    }
   });
 });
 

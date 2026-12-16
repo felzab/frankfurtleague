@@ -67,6 +67,12 @@ function moveFacts(from: FLSpielMailAppointment, to: FLSpielMailAppointment | nu
 const paarungOnly = (from: FLSpielMailAppointment, to: FLSpielMailAppointment): boolean =>
   from.date === to.date && from.time === to.time && (from.team1 !== to.team1 || from.team2 !== to.team2);
 
+/** A move's subject: the day it went to, or its new hour where it kept the day, which alone would name nothing new. */
+const movedSubjectOf = (from: FLSpielMailAppointment, to: FLSpielMailAppointment): Copy =>
+  from.date === to.date && from.time !== to.time
+    ? WORDS.movedTimeSubject(dayOf(to.date), timeOf(to.time))
+    : WORDS.movedSubject(dayOf(to.date));
+
 function ansetzungBlock(
   ansetzung: FLSpielMailAnsetzung,
   movedFrom: FLSpielMailAppointment | null,
@@ -114,7 +120,7 @@ export function buildSpielRequestEmail(data: FLSpielRequestData, { origin }: Mai
   // as a request is, its lead naming the new pairing and its block the pairing left.
   const moved = movedFrom !== null && !paarungOnly(movedFrom, ansetzung);
   const [subjectLine, lead]: readonly [Copy, Paragraph] = moved
-    ? [WORDS.movedSubject(day), [WORDS.moved(paarung(ansetzung)), ask]]
+    ? [movedSubjectOf(movedFrom, ansetzung), [WORDS.moved(paarung(ansetzung)), ask]]
     : kind === "spiel_reminder"
       ? [WORDS.reminderSubject(day), [WORDS.noAnswerYet, ask]]
       : [WORDS.requestSubject(day), movedFrom === null ? [ask] : [WORDS.newPaarung(paarung(ansetzung)), ask]];
@@ -162,7 +168,7 @@ export function buildSpielEinteilungEmail({ ansetzung, moved_from: movedFrom }: 
 
   return {
     audience: "notice",
-    subjectLine: moved ? WORDS.movedSubject(dayOf(ansetzung.date)) : WORDS.bookedSubject(dayOf(ansetzung.date)),
+    subjectLine: moved ? movedSubjectOf(movedFrom, ansetzung) : WORDS.bookedSubject(dayOf(ansetzung.date)),
     origin,
     paragraphs: [[lead]],
     ...(moved ? { opensOnNoun: true } : {}),
@@ -261,7 +267,7 @@ export function buildSpielNoticeEmail(data: FLSpielMovedData | FLSpielNoticeData
     );
   }
 
-  return onNoun(noticeEmail(WORDS.movedSubject(dayOf(movedTo.date)), origin, lead, ansetzungBlock(movedTo, appointment)));
+  return onNoun(noticeEmail(movedSubjectOf(appointment, movedTo), origin, lead, ansetzungBlock(movedTo, appointment)));
 }
 
 /**
