@@ -27,7 +27,6 @@ from app.core.logging import fl_logger
 from app.core.middlewares import PASS, PASS_DEADLINE_S, REQUEST_DEADLINE_S, TraceContextMiddleware
 from app.core.transactions import ABORT_GRACE_S, transaction_session
 from app.main import FLFetchTimeoutMs, FLPassFetchTimeoutMs, create_app, create_shell
-from app.shared.tokens import hash_token
 from tests.app_client import app_under_test
 from tests.boot import image_command
 from tests.config import ADMIN_KEY, TEST_BASE_URL, build_test_config, grants_for_the_suite
@@ -322,19 +321,6 @@ TEAM_NAMES = {ObjectId("6890a1b2c3d4e5f607320001"): "Adler", UNKNOWN_OUTCOME_TEA
 SAISON_ID = "2026"
 
 
-def _seeded_link(team_id: ObjectId) -> dict[str, Any]:
-    """Live and never mailed, which the send replaces, revoking this one."""
-
-    return {
-        "_id": ObjectId(),
-        "saison_id": SAISON_ID,
-        "team_id": team_id,
-        "token_hashes": [hash_token(f"seeded-{team_id}")],
-        "revoked_at": None,
-        "sent_at": None,
-    }
-
-
 def _junction_row(team_id: ObjectId) -> dict[str, Any]:
     trainer = kontaktperson_document(TEAM_NAMES[team_id], confirmed_at="2026-03-20", last_name="Mustermann", phone="+49 69 90009123")
 
@@ -385,7 +371,6 @@ async def _pressed(url: str, stand_in: Callable[[AsyncCollection], Any]) -> tupl
         )
         await database[Collection.SAISON_TEAMS].insert_many([_junction_row(team_id) for team_id in TEAM_NAMES])
         await database[Collection.GRANTS].insert_many(grants_for_the_suite())
-        await database[Collection.INVITATIONS].insert_many([_seeded_link(team_id) for team_id in TEAM_NAMES])
 
         served = create_app(build_test_config().model_copy(update={"db_base_name": DATABASE_NAME}))
         # The tier's shared client, which the session closes at its end.
@@ -403,7 +388,7 @@ async def _pressed(url: str, stand_in: Callable[[AsyncCollection], Any]) -> tupl
 @pytest.mark.db
 class TestTheInvitationSend:
     async def test_a_commit_of_unknown_outcome_is_logged_as_unknown(self, mongo_replica_set_url: str, caplog: pytest.LogCaptureFixture):
-        """Never as failed: that line tells the operator the earlier link still opens, where the commit may have revoked it."""
+        """Never as failed: that line tells the operator the team is owed nothing, where the commit may have owed its mails."""
 
         with caplog.at_level(logging.ERROR, logger=fl_logger.name):
             status, counts = await _pressed(mongo_replica_set_url, _CommitOfUnknownOutcomeForOneTeam)

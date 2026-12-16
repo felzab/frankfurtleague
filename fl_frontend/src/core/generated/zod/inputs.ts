@@ -1637,11 +1637,11 @@ export const SaisonsSwapGruppenBody = zod
   );
 
 /**
- * Give every admitted team of this season a fresh registration link, revoking any it held, mailed to its confirmed seats.
+ * Mail every admitted team of this season its registration link, the live one it holds or a new one, to its confirmed seats.
  *
  * A team that has left the season, holds no confirmed seat or was already sent its live link is skipped and left as it
- * was, so pressing twice mails nobody twice.
- * @summary Mint every admitted team a link
+ * was, so pressing twice mails nobody twice. A season storing no registration window refuses the press.
+ * @summary Mail every admitted team its link
  */
 export const SaisonsPostInvitationsMailParams = zod.object({
   saison_id: zod.string(),
