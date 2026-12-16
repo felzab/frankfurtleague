@@ -282,8 +282,11 @@ describe("the match editor before its season's start", () => {
   it("closes the events that record the match and leaves a call-off and a strike-out open", async () => {
     const editor = await editorOver({ ...VIEW, saison_begun: false });
 
-    expect(editor.props.begun).toBe(false);
-    expect(editor.props.sonderereignisse.filter(({ locked }) => locked !== undefined).map(({ id }) => id)).toStrictEqual([
+    renderUnderNext(editor, { pathname: `/admin/saisons/2027/spiele/${SPIEL_ID}`, params: { saison: "2027", spiel: SPIEL_ID } });
+    await userEvent.click(screen.getByRole("button", { name: new RegExp(COPY.spielplan.sonderereignis.label) }));
+
+    const closed = screen.getAllByRole("option").filter((option) => option.getAttribute("aria-disabled") === "true");
+    expect(closed.map((option) => option.dataset.key)).toStrictEqual([
       "nichtantreten_team1",
       "nichtantreten_team2",
       "abgebrochen",

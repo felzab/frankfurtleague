@@ -25,7 +25,7 @@ ANNA_OID = ObjectId("6890a1b2c3d4e5f608410011")
 
 @asynccontextmanager
 async def on_a_league(url: str) -> AsyncGenerator[AsyncDatabase]:
-    """Anna in one club's squad of two seasons, each row its own number."""
+    """Anna in one club's squad of two seasons, each row its own number, the running season's its captain."""
 
     async with a_clean_database(url, DATABASE_NAME, constraints=True) as (_, database):
         await database[Collection.SAISONS].insert_one(saison_document(SAISON_ID, "active", rules=rules_document()))
@@ -33,7 +33,7 @@ async def on_a_league(url: str) -> AsyncGenerator[AsyncDatabase]:
         await database[Collection.SPIELER].insert_one(spieler_document(ANNA_OID, "Anna", "Arndt", email="anna@beispielschule.example.org"))
         await database[Collection.SAISON_SPIELER].insert_many(
             [
-                saison_spieler_document(ANNA_OID, SAISON_ID, TEAM_OID, nummer="7"),
+                saison_spieler_document(ANNA_OID, SAISON_ID, TEAM_OID, nummer="7", rolle="kapitaen"),
                 saison_spieler_document(ANNA_OID, OTHER_SAISON_ID, TEAM_OID, nummer="9"),
             ]
         )
@@ -56,17 +56,18 @@ class TestTheEditor:
 
         assert (current.kader.nummer, former.kader.nummer) == ("7", "9")
 
-    async def test_it_marks_a_nummer_another_live_row_of_the_squad_wears(self, mongo_replica_set_url: str):
-        """Where the number is typed: unmarked, the page calls a row regular that the season's list marks."""
+    async def test_it_marks_a_nummer_and_names_each_rolle_another_live_row_of_the_squad_holds(self, mongo_replica_set_url: str):
+        """Unmarked, the page calls a row regular that the season's list marks; her own role named, her box offers it as taken."""
 
         async with on_a_league(mongo_replica_set_url) as database:
             await database[Collection.SAISON_SPIELER].insert_many(
                 [
-                    saison_spieler_document(ObjectId(), SAISON_ID, TEAM_OID, nummer="7"),
-                    saison_spieler_document(ObjectId(), OTHER_SAISON_ID, TEAM_OID, nummer="9", inactive_since="2025-10-01"),
+                    saison_spieler_document(ObjectId(), SAISON_ID, TEAM_OID, nummer="7", rolle="co_kapitaen"),
+                    saison_spieler_document(ObjectId(), OTHER_SAISON_ID, TEAM_OID, nummer="9", rolle="kapitaen", inactive_since="2025-10-01"),
                 ]
             )
             shared = await the_editor(database, ANNA_OID)
             alone = await the_editor(database, ANNA_OID, OTHER_SAISON_ID)
 
         assert (shared.kader.nummer_double, alone.kader.nummer_double) == (True, False)
+        assert (shared.taken_rollen, alone.taken_rollen) == (["co_kapitaen"], [])

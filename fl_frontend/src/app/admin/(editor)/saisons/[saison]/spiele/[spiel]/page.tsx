@@ -4,14 +4,13 @@ import { boxRulesOf } from "@/core/action";
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 import { dayOf, formatDate, timeOf } from "@/core/format";
-import { FLSonderereignis } from "@/core/generated/client/types";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { AUFSTELLUNG_CHIP, STARTERS_MAX } from "@/features/aufstellungen/constants";
 import { vorschlagActs, zusageAct } from "@/features/spielbestaetigungen/answerActs";
 import { ZusageDialog } from "@/features/spielbestaetigungen/ZusageDialog";
 import { adminSpielName, previewOf, quelleWords, sonderereignisCalloutOf, spielStateChipOf, whenOf } from "@/features/spiele/blocks";
-import { byMinute, creditedSide, isForfeit, isNoShow } from "@/features/spiele/ergebnis";
+import { byMinute, creditedSide, isNoShow } from "@/features/spiele/ergebnis";
 import { getAdminSpiel } from "@/features/spiele/queries";
 import { saveSpiel } from "@/features/spiele/saveSpiel";
 import { NOBODY, requiredOf, takesNoErgebnis, valuesOf } from "@/features/spiele/spielValues";
@@ -44,7 +43,7 @@ import type { Option } from "@/kit/OptionList";
 import type { TableHead, TableRow } from "@/kit/Table";
 import type { Metadata } from "next";
 import type { ReactElement } from "react";
-import type { Adoption, SonderereignisChoice, Spielbericht, Team } from "./SpielEditor";
+import type { Adoption, Spielbericht, Team } from "./SpielEditor";
 
 type Props = PageProps<"/admin/saisons/[saison]/spiele/[spiel]">;
 
@@ -367,10 +366,6 @@ export default async function SpielEditorPage({ params }: Props) {
   // A finished season's matches take no write (`saison_past`), so the editor opens on one read-only.
   const closed = view.saison_status === "past";
 
-  // An event recording the match waits for the season's start, and a forfeit needs both sides: the write refuses
-  // either, so it is offered disabled. A call-off and a strike-out record nothing and stay open before the start.
-  const begun = view.saison_begun;
-  const bothSides = saved.team1 !== null && saved.team2 !== null;
   // The booked referee's note, on a match still to be played alone, as the save judges a kept booking: on one played, the
   // served reason can name a licence lapsed since, which no save judges any more.
   const booked = view.schiedsrichter.find((person) => person.id === saved.schiedsrichter?.schiedsrichter_id);
@@ -379,13 +374,6 @@ export default async function SpielEditorPage({ params }: Props) {
       ? refusalNote(booked.refusal)
       : undefined;
 
-  const sonderereignisse: SonderereignisChoice[] = [
-    { id: "" },
-    ...Object.values(FLSonderereignis).map((id): SonderereignisChoice => {
-      if (!begun && !takesNoErgebnis(id)) return { id, locked: ADMIN_COPY.untilStart };
-      return !bothSides && isForfeit(id) ? { id, locked: ADMIN_COPY.bothTeamsLocked } : { id };
-    }),
-  ];
   const adopted = view.spielbericht?.state === "adopted" ? proposalOf(saved, view.spielbericht) : null;
 
   return (
@@ -400,7 +388,7 @@ export default async function SpielEditorPage({ params }: Props) {
         : { dateBound: WORDS.inSpieltag(dayOf(view.spieltag_start), dayOf(view.spieltag_end)) })}
       phase={saved.saison_phase}
       elfmeterschiessenInGruppenphase={view.elfmeterschiessen_in_gruppenphase}
-      begun={begun}
+      begun={view.saison_begun}
       sides={{
         team1: saved.team1 === null ? null : { name: { record: saved.team1.name }, plaque: { record: saved.team1.shorthand } },
         team2: saved.team2 === null ? null : { name: { record: saved.team2.name }, plaque: { record: saved.team2.shorthand } },
@@ -438,7 +426,6 @@ export default async function SpielEditorPage({ params }: Props) {
         })),
       ]}
       {...(bookedRefusal === undefined ? {} : { bookedRefusal })}
-      sonderereignisse={sonderereignisse}
       rules={boxRulesOf(saveSpiel)}
       spielbericht={spielberichtOf(saved, view.spielbericht)}
       adoption={adoptionOf(view)}

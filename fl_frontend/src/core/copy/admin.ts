@@ -316,7 +316,7 @@ export const ADMIN_COPY = catalogue({
     inSaison: (saison: string) => `In der ${saisonNameBound(saison)}`,
     /** Under Name and Kürzel once changed: a finished season keeps the name it was played under. */
     renameReach: "Gilt für laufende und geplante Saisons",
-    /** Under a confirmed seat's name or address once changed: the person entered confirms anew. */
+    /** Under a confirmed seat's name or address once changed, on an application its number too: the person confirms anew. */
     seatUnconfirmed: "Der Sitz gilt dann wieder als unbestätigt",
     description: "Beschreibung",
     austrittFrom: "Wirksam ab",

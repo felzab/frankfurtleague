@@ -26,6 +26,7 @@ from app.api.address_change.crud import (
     Holdings,
     end_the_change_in_session,
     owe_the_notice_in_session,
+    owe_the_refusal_notice_in_session,
     read_the_holdings,
     start_the_change_in_session,
     tell_the_holders_of_the_end_in_session,
@@ -55,6 +56,7 @@ from app.core.dependencies import (
     OutboxCollection,
 )
 from app.core.exceptions import DocumentNotFoundError
+from app.core.recording import ACT_BY_PERSON, record_act
 from app.core.routing import SAFE_WHEN, DryRun
 from app.core.security import PERSON_TIER, PersonIdentifier
 from app.core.transactions import transact
@@ -236,11 +238,21 @@ async def delete_address_change(
             now=germany_now,
             session=session,
         )
+        # An address still unproven may be a stranger's, and waits for nothing.
+        if stopped.get("confirmed_at") is not None:
+            await owe_the_refusal_notice_in_session(stopped, outbox_collection=outbox_collection, now=germany_now, session=session)
         await tell_the_holders_of_the_end_in_session(
             stopped,
             grants_collection=grants_collection,
             outbox_collection=outbox_collection,
             now=germany_now,
+            session=session,
+        )
+        await record_act(
+            collection=address_changes_collection,
+            action="address_change.stopped",
+            by=ACT_BY_PERSON,
+            record_id=live["_id"],
             session=session,
         )
 

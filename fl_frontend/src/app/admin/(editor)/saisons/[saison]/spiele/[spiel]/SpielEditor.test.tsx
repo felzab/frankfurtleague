@@ -5,7 +5,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
-import { FLSonderereignis } from "@/core/generated/client/types";
 import { saveSpiel } from "@/features/spiele/saveSpiel";
 import { serveBackend } from "@/test-support/backend";
 import { renderUnderNext } from "@/test-support/nextContexts";
@@ -72,6 +71,7 @@ function Editor({
   values = STORED,
   adoption = ADOPTION,
   adoptedErgebnis,
+  teams = null,
   setAside = null,
   spielorte = [],
   schiedsrichter = [],
@@ -82,6 +82,7 @@ function Editor({
   values?: SpielValues;
   adoption?: Adoption | null;
   adoptedErgebnis?: Adoption["values"];
+  teams?: EditorProps["teams"];
   setAside?: Copy | null;
   spielorte?: EditorProps["spielorte"];
   schiedsrichter?: EditorProps["schiedsrichter"];
@@ -100,14 +101,13 @@ function Editor({
       begun
       sides={{
         team1: { name: { record: "Ahorn" }, plaque: { record: "AHO" } },
-        team2: { name: { record: "Eiche" }, plaque: { record: "EIC" } },
+        team2: values.team2 === null ? null : { name: { record: "Eiche" }, plaque: { record: "EIC" } },
       }}
       quellen={{ team1: null, team2: null }}
-      teams={null}
+      teams={teams}
       spielorte={spielorte}
       schiedsrichter={schiedsrichter}
       {...(bookedRefusal === undefined ? {} : { bookedRefusal })}
-      sonderereignisse={(["", ...Object.values(FLSonderereignis)] as const).map((id) => ({ id }))}
       rules={{}}
       spielbericht={{
         head: { nameLabel: COPY.shared.spieler, stack: true, columns: [] },
@@ -413,9 +413,31 @@ describe("the referee's fee box", () => {
 });
 
 describe("the Sonderereignis select", () => {
-  // The harm: a forfeit named for the other club gives the win to the one that stayed away, and mails both clubs so.
-  it("names each forfeit by the club it goes against", () => {
-    renderUnderNext(<Editor />, AT_ADDRESS);
+  // The harm: a forfeit named for the other club gives the win to the one that stayed away, and mails both clubs so; or
+  // one closed for want of a club standing in the form.
+  it("names each forfeit by the club it goes against, and opens it once the missing club is picked", async () => {
+    const teams = [
+      { id: "64b000000000000000000003", name: "Ahorn", shorthand: "AHO" },
+      { id: "64b000000000000000000004", name: "Eiche", shorthand: "EIC" },
+    ];
+    renderUnderNext(
+      <Editor
+        values={{ ...STORED, team2: null }}
+        teams={teams}
+      />,
+      AT_ADDRESS,
+    );
+    const closed = async () => {
+      await userEvent.click(screen.getByRole("button", { name: new RegExp(COPY.spielplan.sonderereignis.label) }));
+      const options = screen.getAllByRole("option").filter((option) => option.getAttribute("aria-disabled") === "true");
+      await userEvent.keyboard("{Escape}");
+      return options.map((option) => option.dataset.key);
+    };
+
+    expect(await closed()).toStrictEqual(["nichtantreten_team1", "nichtantreten_team2", "spielverlust_team1", "spielverlust_team2"]);
+    await userEvent.click(screen.getByRole("button", { name: new RegExp(COPY.shared.teamPair.team2) }));
+    await userEvent.click(screen.getByRole("option", { name: "Eiche" }));
+    expect(await closed()).toStrictEqual([]);
 
     const posted = [...document.querySelectorAll<HTMLOptionElement>('select[name="sonderereignis"] option')];
     const { nichtantreten } = COPY.spielplan.sonderereignis;

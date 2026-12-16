@@ -23,10 +23,10 @@ const SEND = COPY.shared.withObject(COPY.shared.link, "send");
 const ACT = { verb: "save" } as const;
 
 type IdentityBoxProps = { label: Copy; name: string; stored: string | undefined; isConfirmed: boolean } & (
-  { kind: "text" } | { kind: "email" }
+  { kind: "text" } | { kind: "email" } | { kind: "tel" }
 );
 
-/** A box saying who holds the seat, mounted with each opening, so a change dropped with the dialog leaves no line. */
+/** A box whose change unconfirms the seat, mounted with each opening, so one dropped with the dialog leaves no line. */
 function IdentityBox({ stored, isConfirmed, ...field }: IdentityBoxProps) {
   const [value, setValue] = useState(stored);
   return (
@@ -137,11 +137,13 @@ export function SeatActs<Key>({
           stored={person?.email}
           isConfirmed={isConfirmed}
         />
-        <TextField
+        <IdentityBox
           label={COPY.shared.facts.phone}
           name="phone"
           kind="tel"
-          defaultValue={person?.phone}
+          stored={person?.phone}
+          // An application's write seats the person afresh whatever changed; a club's keeps the seat of the same person.
+          isConfirmed={isConfirmed && mail === "bewerbung_confirmation"}
         />
         {children}
       </Dialog>

@@ -28,7 +28,6 @@ from app.api.spieler.schemas import (
     FLSpielerSaisonPerson,
 )
 from app.api.spieler.services import (
-    build_held_rollen_filter,
     build_kader_pipeline,
     find_kader_nummer_refusal,
     find_kader_stufe_refusal,
@@ -166,18 +165,12 @@ async def get_spieler_saison(
         pictures_collection.find_one({"owner_id": spieler_id}, ["_id"]),
     )
     team_id = row_raw["team_id"]
-    held, live, team = await concurrently(
-        pull_whole_from_db(
-            collection=saison_spieler_collection,
-            db_filter=build_held_rollen_filter(saison_id=saison_id, team_id=team_id, excluding_spieler_id=spieler_id),
-            projection=["rolle"],
-            # The squad index's, without which the read walks every squad row of every kept season.
-            collation=GERMAN_COLLATION,
-        ),
+    live, team = await concurrently(
         pull_whole_from_db(
             collection=saison_spieler_collection,
             db_filter={"saison_id": saison_id, "team_id": team_id, "inactive_since": None},
-            projection=["nummer"],
+            projection=["spieler_id", "nummer", "rolle"],
+            # The squad index's, without which the read walks every squad row of every kept season.
             collation=GERMAN_COLLATION,
         ),
         # `find_one`: a club a replacement took out of the season holds no row, and this page still opens.
@@ -196,7 +189,7 @@ async def get_spieler_saison(
             }
         ),
         allowed_stufen=FLSaisonRules.model_validate(saison_raw["rules"]).allowed_stufen,
-        taken_rollen=[row["rolle"] for row in held],
+        taken_rollen=[row["rolle"] for row in live if row["rolle"] is not None and row["spieler_id"] != spieler_id],
         saison_status=saison_raw["status"],
     )
 
