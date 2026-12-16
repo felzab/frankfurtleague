@@ -441,6 +441,38 @@ describe("the match editor's answers", () => {
     expect(editor.props.answers.find(({ id }) => id === "schiedsrichter")?.line).toStrictEqual(line);
   });
 
+  // The harm: a decline empties the booking, so the league neither learns who declined nor why and books the same referee
+  // again; or a decline of a day the match has left, or one standing beside the next booking, keeps a willing one away.
+  it("names the referee who declined the slot the match holds, and why, until another is booked", async () => {
+    const schiedsrichterId = "64b000000000000000000005";
+    const declined = (slot: typeof ansetzung) =>
+      row("declined", {
+        party: { kind: "schiedsrichter", schiedsrichter_id: schiedsrichterId },
+        ansetzung: slot,
+        answer: { ...agreement, by: { kind: "schiedsrichter" }, kind: "declined", reason: "Klausur am selben Tag" },
+      });
+    const schiedsrichterRowOver = async (spielbestaetigung: FLSpielbestaetigungEditorRow, booked: string | null) => {
+      const schiedsrichter = booked === null ? null : { schiedsrichter_id: "64b000000000000000000006", name: booked, payment: 25 };
+      const editor = await editorOver({
+        ...VIEW,
+        spiel: { ...VIEW.spiel, schiedsrichter },
+        schiedsrichter: [{ id: schiedsrichterId, name: "Kiefer", default_payment: 25, refusal: null }],
+        spielbestaetigungen: [spielbestaetigung],
+      });
+      return editor.props.answers.find(({ id }) => id === "schiedsrichter");
+    };
+
+    expect(await schiedsrichterRowOver(declined(ansetzung), null)).toStrictEqual({
+      id: "schiedsrichter",
+      name: { record: "Kiefer" },
+      chip: { tone: "danger", label: COPY.shared.state.declined },
+      line: { record: "05.11.2026" },
+      reason: { record: "Klausur am selben Tag" },
+    });
+    expect(await schiedsrichterRowOver(declined({ ...ansetzung, date: "2026-11-07" }), null)).toBeUndefined();
+    expect((await schiedsrichterRowOver(declined(ansetzung), "Linde"))?.name).toStrictEqual({ record: "Linde" });
+  });
+
   // The harm: a party drawn as owing an answer on a match an event ended, which takes none; or an answer a party gave
   // dropped with it, so the league loses what a club said of the match.
   it("keeps only the answers given on a match carrying any event", async () => {

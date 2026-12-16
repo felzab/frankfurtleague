@@ -187,6 +187,9 @@ const notAsked = (row: FLSpielbestaetigungEditorRow | undefined): boolean =>
   row.state === "cancelled" ||
   (row.state === "valid" && row.asked_at === null);
 
+const asksAbout = (row: FLSpielbestaetigungEditorRow, slot: Slot): boolean =>
+  row.ansetzung.date === slot.date && row.ansetzung.time === slot.time;
+
 /**
  * `requestOn` is the day the hourly pass first asks a party it has not asked about the match as it stands; a row minted
  * while its club held no confirmed seat is asked once one confirms, on no day the read can name.
@@ -216,10 +219,9 @@ function answerRow(
   // Unanswered and in time: its party may still answer, a referee until the slot's day, which no deadline binds.
   if (answer === null) return { ...shown, chip: owedChip(ANSWER_MISSING), line: COPY.shared.answerBy(dayOf(row.due_by)) };
   const reason = answer.reason === null ? {} : { reason: { record: answer.reason } };
-  const kept = row.ansetzung.date === slot.date && row.ansetzung.time === slot.time;
   // An answer about a slot the match has left stands beside that slot; one about the slot it still holds is drawn as
   // given, since „Bisher“ beside the match's own slot would name a move that never happened.
-  if (row.state === "invalid" && !kept) {
+  if (row.state === "invalid" && !asksAbout(row, slot)) {
     const left = SERVER_COPY.saison.labelled(
       COPY.shared.facts.before,
       COPY.spielplan.when(dayOf(row.ansetzung.date), timeOf(row.ansetzung.time)),
@@ -247,6 +249,20 @@ function actsOf(row: FLSpielbestaetigungEditorRow | undefined, name: Words, slot
   if (row === undefined) return undefined;
   if (row.vorschlag_open !== null) return vorschlagActs(row.id, slot, { vorschlag: row.vorschlag_open, reason: row.answer?.reason ?? null });
   return row.enterable ? zusageAct([{ id: row.id, name }]) : undefined;
+}
+
+/**
+ * The referee who last declined the slot the match holds, whose decline took the booking off: `null` too where the picker
+ * does not offer them, since nobody can book them again.
+ */
+function declinedSchiedsrichterOf(view: FLSpieleAdminSingleResponse): { name: Words; row: FLSpielbestaetigungEditorRow } | null {
+  const row = view.spielbestaetigungen.find(
+    (each) => each.party.kind === "schiedsrichter" && each.answer?.kind === "declined" && asksAbout(each, view.spiel),
+  );
+  if (row === undefined) return null;
+  const { party } = row;
+  const person = view.schiedsrichter.find(({ id }) => party.kind === "schiedsrichter" && id === party.schiedsrichter_id);
+  return person === undefined ? null : { name: { record: person.name }, row };
 }
 
 /** By each party's newest row, a closed one too, which still holds the answer or that it lapsed. */
@@ -283,15 +299,18 @@ function answerRows(view: FLSpieleAdminSingleResponse, closed: boolean): AnswerR
           team.shorthand,
           rows.find((row) => row.party.kind === "team" && row.party.team_id === team.team_id),
         );
-  const booked = spiel.schiedsrichter;
-  // A booking naming nobody, which an erasure leaves on a played match, has no party to ask or to answer.
-  const bookedRow =
-    booked === null
-      ? undefined
-      : rows.find((row) => row.party.kind === "schiedsrichter" && row.party.schiedsrichter_id === booked.schiedsrichter_id);
-  const schiedsrichter =
-    booked === null || booked.name === null ? [] : party("schiedsrichter", { record: booked.name }, null, bookedRow, view.stand_in_enterable);
-  return [...teamRows("team1", spiel.team1), ...teamRows("team2", spiel.team2), ...schiedsrichter];
+  const schiedsrichterRows = () => {
+    const booked = spiel.schiedsrichter;
+    if (booked === null) {
+      const declined = declinedSchiedsrichterOf(view);
+      return declined === null ? [] : party("schiedsrichter", declined.name, null, declined.row);
+    }
+    // A booking naming nobody, which an erasure leaves on a played match, has no party to ask or to answer.
+    if (booked.name === null) return [];
+    const row = rows.find((each) => each.party.kind === "schiedsrichter" && each.party.schiedsrichter_id === booked.schiedsrichter_id);
+    return party("schiedsrichter", { record: booked.name }, null, row, view.stand_in_enterable);
+  };
+  return [...teamRows("team1", spiel.team1), ...teamRows("team2", spiel.team2), ...schiedsrichterRows()];
 }
 
 /**
