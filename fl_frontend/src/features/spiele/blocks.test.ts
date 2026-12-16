@@ -79,6 +79,15 @@ describe("a match as a row", () => {
     ]);
   });
 
+  // The harm: a visitor plans for a day the clubs were asked about and have not both agreed to, which reads as firm.
+  it("marks a date the clubs have not both confirmed, and none they confirmed or were never asked about", () => {
+    const chipOf = (ansetzung_confirmed: boolean | null, sonderereignis: FLSonderereignis | null = null) =>
+      spielRowOf({ ...spiel(null, sonderereignis), ansetzung_confirmed }).chip?.label;
+    const { provisional, sonderereignis } = COPY.spielplan;
+    expect([chipOf(false), chipOf(true), chipOf(null)]).toStrictEqual([provisional, undefined, undefined]);
+    expect(chipOf(false, "ausgefallen")).toBe(sonderereignis.ausgefallen);
+  });
+
   // No head stands over a flat list's rows, so a semi-final whose round went unnamed reads as a group match, and the
   // third-place match named as the final misleads with nothing failing.
   it("names a knockout match's round before its date in a flat list, the third-place match by its own name", () => {
