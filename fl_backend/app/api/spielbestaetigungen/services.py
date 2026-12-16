@@ -714,8 +714,8 @@ def settled_share_of(spiel: Mapping[str, Any]) -> float | None:
     return None if payment is None else mietpreis + payment
 
 
-def kostenbeitrag_data_of(*, spiel: Mapping[str, Any], today: str) -> FLSpielKostenbeitragData:
-    """The settled share a club is told, of a fixture read through the name join, due as a request asked today would state it."""
+def kostenbeitrag_data_of(*, spiel: Mapping[str, Any], side: FLSpielSide, today: str) -> FLSpielKostenbeitragData:
+    """The settled share `side`'s club is told, of a fixture read through the name join, due as a request asked today would state it."""
 
     kostenbeitrag = kostenbeitrag_of(spiel=spiel, asked_on=today)
     ansetzung = spiel_mail_ansetzung_from_spiel(spiel)
@@ -724,6 +724,8 @@ def kostenbeitrag_data_of(*, spiel: Mapping[str, Any], today: str) -> FLSpielKos
 
     return FLSpielKostenbeitragData(
         kind="spiel_kostenbeitrag",
+        team=spiel[side]["name"],
+        spiel_nr=spiel["spiel_nr"],
         ansetzung=ansetzung,
         kostenbeitrag_mietpreis=kostenbeitrag.mietpreis,
         kostenbeitrag_payment=kostenbeitrag.payment,

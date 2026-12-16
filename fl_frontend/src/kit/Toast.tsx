@@ -39,6 +39,7 @@ const TIMEOUT_MS = 5000;
  * not critical or may be found elsewhere, and a refusal, a partial outcome or a note stands nowhere else on the page.
  */
 export function appToast(tone: AnswerTone, title: Copy, stands = tone !== "success") {
+  for (const { key, timeout } of queue.visibleToasts) if (timeout !== undefined) queue.close(key);
   queue.add({ tone, title }, stands ? undefined : { timeout: TIMEOUT_MS });
 }
 

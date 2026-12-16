@@ -37,6 +37,7 @@ from app.api.spiele.schemas import (
     FLSpielTeamField,
     FLSpielVoidedErgebnis,
     is_played,
+    team_id_of,
 )
 from app.api.spiele.services import (
     BookedSchiedsrichter,
@@ -53,7 +54,7 @@ from app.api.spiele.services import (
     brings_a_declared_loss,
     build_slot_holder_filter,
     build_spiele_pipeline,
-    clubs_mails,
+    club_mails,
     find_advancement_occupancy_refusal,
     find_booking_refusal,
     find_claims_made,
@@ -116,7 +117,7 @@ from app.core.readonly import ReadCollection
 from app.core.recording import FLAction, record_act
 from app.shared.einwilligung import is_confirmed
 from app.shared.schemas.custom import CustomObjectId
-from app.shared.schemas.literals import FLGruppenNames, FLSpielSide
+from app.shared.schemas.literals import SIDES, FLGruppenNames, FLSpielSide
 
 
 async def _resolve_one_saison(
@@ -881,19 +882,25 @@ async def owe_the_kostenbeitrag_in_session(
         return
     spiel = FLSpielJoinedAdmin.model_validate(raw)
 
+    sides: dict[Any, FLSpielSide] = {team_id: side for side in SIDES if (team_id := team_id_of(raw, side)) is not None}
     junctions = await pull_whole_from_db(
         collection=saison_teams_collection,
-        db_filter={"saison_id": spiel.saison_id, "team_id": {"$in": [side.team_id for side in (spiel.team1, spiel.team2) if side is not None]}},
+        db_filter={"saison_id": spiel.saison_id, "team_id": {"$in": list(sides)}},
         projection=["team_id", "kontakte"],
         session=session,
     )
-    mails = clubs_mails(
-        spiel=spiel,
-        junctions={row["team_id"]: row for row in junctions},
-        data=kostenbeitrag_data_of(spiel=raw, today=clock.german_day(now)),
-        # An answer raises no `version`: it keys by the one the last save left, the same on its retry, raised by the next save.
-        occasion=f"spiel/{spiel_id}/kostenbeitrag/{spiel.version}",
-    )
+    mails = [
+        mail
+        for junction in junctions
+        for mail in club_mails(
+            spiel=spiel,
+            junction=junction,
+            # Composed for each club, whose own name it states.
+            data=kostenbeitrag_data_of(spiel=raw, side=sides[junction["team_id"]], today=clock.german_day(now)),
+            # An answer raises no `version`: it keys by the one the last save left, the same on its retry, raised by the next save.
+            occasion=f"spiel/{spiel_id}/kostenbeitrag/{spiel.version}",
+        )
+    ]
     await enqueue_mails(outbox_collection=outbox_collection, session=session, mails=mails, now=now)
 
 

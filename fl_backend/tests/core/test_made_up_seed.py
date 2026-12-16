@@ -10,7 +10,7 @@ import pytest
 
 from app.api.aufstellungen.services import aufstellung_marks, find_undated_refusal
 from app.api.saisons.schemas import FLSaisonRules
-from app.api.saisons.services import find_activation_refusal, find_saison_span_refusal, has_started
+from app.api.saisons.services import find_activation_refusal, find_saison_span_refusal, has_started, lacks_its_winner
 from app.api.spielberichte.services import find_cancelled_refusal, find_not_played_refusal
 from app.api.spiele.schemas import FLSpiel, is_unplayed
 from app.api.spiele.services import find_ergebnis_before_start_refusal, find_missing_elfmeterschiessen_refusal, find_spiel_date_refusal
@@ -118,7 +118,11 @@ def refused_writes(league: MadeUpLeague) -> list[str]:
                     target_drawn=bool(seeded.spiele),
                     spieltage_undated=any(row["start"] is None for row in seeded.spieltage),
                     outgoing_unplayed=outgoing is not None
-                    and any(is_unplayed(ergebnis=row["ergebnis"], sonderereignis=row["sonderereignis"]) for row in outgoing.spiele),
+                    and any(
+                        is_unplayed(ergebnis=row["ergebnis"], sonderereignis=row["sonderereignis"])
+                        or lacks_its_winner(FLSpiel.model_validate(row))
+                        for row in outgoing.spiele
+                    ),
                 ),
                 label,
             )

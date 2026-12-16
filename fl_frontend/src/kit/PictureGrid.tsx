@@ -102,7 +102,11 @@ export function PictureEditor({
   const slots = tiles({ of: "editor" });
   const router = useRouter();
   const send = answering(
-    async (file: File) => upload(pictureForm(carry, (await shrinkPicture(file)).jpeg)),
+    async (file: File): Promise<ActionAnswer> => {
+      const shrunk = await shrinkPicture(file).catch(() => null);
+      if (shrunk === null) return { ok: false, reason: COPY.shared.unreadablePicture };
+      return upload(pictureForm(carry, shrunk.jpeg));
+    },
     () => router.refresh(),
   );
   const sendEach = async (files: readonly File[]) => {

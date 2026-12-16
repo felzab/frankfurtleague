@@ -75,13 +75,21 @@ from app.api.saisons.services import (
     find_undraw_refusal,
     has_started,
     holds_a_recorded_fact,
+    lacks_its_winner,
 )
 from app.api.saisons.spielplan import EnteredTeam, draw_spielplan
 from app.api.spielberichte.crud import count_submitted_berichte
 from app.api.spielbestaetigungen.crud import owe_the_told_notices_in_session, pull_told_spiele
 from app.api.spielbestaetigungen.services import changes_keyed_by_version
 from app.api.spiele.crud import bracket_faults_of
-from app.api.spiele.schemas import TAKEN_PLACE_FIELDS, FLSpielJoinedInternalListAdapter, has_taken_place, unplayed_filter
+from app.api.spiele.schemas import (
+    KNOCKOUT_PHASES,
+    TAKEN_PLACE_FIELDS,
+    FLSpielJoinedInternalListAdapter,
+    FLSpielListAdapter,
+    has_taken_place,
+    unplayed_filter,
+)
 from app.api.spieler.services import CAPPED_KADER_ROW
 from app.api.teams.crud import pull_held_clubs, pull_team_names_and_codes
 from app.core.codes import Code
@@ -624,10 +632,20 @@ async def _judge_the_activation(
     outgoing_ids = [row["_id"] for row in outgoing]
 
     # None where nothing but the target holds `active` -- a fresh league, or a re-activation. One match owing a result is
-    # the whole question, so the lookup stops at the first.
+    # the whole question, so the lookup stops at the first, and the knockout matches are read only where none does.
     outgoing_unplayed = bool(outgoing_ids) and (
         await spiele_collection.find_one({"saison_id": {"$in": outgoing_ids}, **unplayed_filter()}, projection={"_id": 1}, session=session)
         is not None
+        or any(
+            lacks_its_winner(spiel)
+            for spiel in FLSpielListAdapter.validate_python(
+                await pull_whole_from_db(
+                    collection=spiele_collection,
+                    db_filter={"saison_id": {"$in": outgoing_ids}, "saison_phase": {"$in": list(KNOCKOUT_PHASES)}},
+                    session=session,
+                )
+            )
+        )
     )
 
     # One call, so which of the two refusals an admin is shown stays the service's decision.

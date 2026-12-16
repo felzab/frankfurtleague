@@ -1228,7 +1228,8 @@ class TestTheClashComparesRealTime:
 
         refusal = find_clash_refusal(date="2026-03-08", time="00:30:00", booked=[self.slot("2026-03-07", "23:30:00")])
 
-        assert [fault.code for fault in refusal] == [Code.SPIEL_DOUBLE_BOOKED]
+        # With the bounds the box's phrase is worded from: the other match's hour, never the one refused.
+        assert [(fault.code, fault.bounds) for fault in refusal] == [(Code.SPIEL_DOUBLE_BOOKED, {"hours": 4, "time": "23:30:00"})]
 
     def test_the_read_fetches_every_day_the_buffer_reaches(self):
         """A day the rule compares and the read never fetches is a clash nothing sees, so one number has to bound both."""

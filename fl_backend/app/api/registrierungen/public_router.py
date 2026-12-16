@@ -141,8 +141,9 @@ async def post_invitation_view(
     # The club itself for `full_name`, which the consent copy renders and the junction does not hold.
     team_raw = await pull_one_from_db(collection=teams_collection, db_filter={"_id": team_id}, projection=["name", "full_name"])
 
+    registrierung = saison_raw.get("registrierung")
     # What an entry submitted today would store, the admission judging the submission's day.
-    nominee = entry_is_a_nominee(registrierung=saison_raw.get("registrierung"), day=today)
+    nominee = entry_is_a_nominee(registrierung=registrierung, day=today)
     room = await pull_kader_room(
         saison_spieler_collection=saison_spieler_collection,
         saison_id=saison_id,
@@ -157,7 +158,8 @@ async def post_invitation_view(
         schule=str(team_raw["full_name"]),
         saison_id=saison_id,
         saison_status=saison_raw["status"],
-        running=saison_takes_registrierungen(saison_status=saison_raw["status"], registrierung=saison_raw.get("registrierung")),
+        running=saison_takes_registrierungen(saison_status=saison_raw["status"], registrierung=registrierung),
+        registrierung_ends_on=None if registrierung is None else registrierung["end"],
         allowed_stufen=rules.allowed_stufen,
         # The same junction row the submission judges, so the page words the state before anything
         # is typed rather than after a whole form is filled in.
