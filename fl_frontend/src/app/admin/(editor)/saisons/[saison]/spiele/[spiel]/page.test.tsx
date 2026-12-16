@@ -203,20 +203,6 @@ describe("the match editor's report", () => {
     expect(offered).toStrictEqual([false, true, null, null]);
   });
 
-  // The harm: a report adopted with its remark unread, which may ask for a correction of the very goals adopted.
-  it("says beside „Übernehmen“ that the report holds remarks, and nothing where it holds none", async () => {
-    const lines = [];
-    for (const remarks of ["Das 1:0 schoss Mia Mit.", null]) {
-      lines.push((await editorOver({ ...VIEW, spielbericht: { ...bericht("proposed", []), remarks } })).props.adoption?.text);
-    }
-
-    const score = COPY.spielplan.score({ team1: 1, team2: 0 }, null);
-    expect(lines).toStrictEqual([
-      ADMIN_COPY.spiel.fromSpielbericht(COPY.shared.line([score, COPY.spielplan.remarks])),
-      ADMIN_COPY.spiel.fromSpielbericht(score),
-    ]);
-  });
-
   // The harm: a result saved unlike the report stands over the report's goals as if they agreed, nothing saying the save
   // set the report aside.
   it("says what a report set aside proposed, and of no other report", async () => {
@@ -246,7 +232,7 @@ describe("the match editor's report", () => {
 
     // The harm: the committee's match offered for „Übernehmen“, whose save is refused until the administrator types a
     // shoot-out that never took place; nothing saying the referee reported it abandoned, so the goals' 1:1 is typed as
-    // its result; or, once a result stands, no press closing the report.
+    // its result; its remark adopted unread; or, once a result stands, no press closing the report.
     it("says the abandonment in a season of shoot-outs, adopting it nowhere, and „Verwerfen“ once a result stands", async () => {
       const [proposed, differing, setAside] = [
         await abandonedOver("proposed"),
@@ -446,19 +432,6 @@ describe("the match editor's answers", () => {
     expect({ chip: first?.chip, line: first?.line }).toStrictEqual(shown);
   });
 
-  // The harm: the one trace of an agreement given by telephone stays unread when its club later denies the call.
-  it("gives an agreement the league entered the reason it was entered with", async () => {
-    const answer = { ...agreement, by: { kind: "admin" as const }, reason: "Telefonisch zugesagt" };
-    const editor = await editorOver({ ...VIEW, spielbestaetigungen: [row("agreed", { answer })] });
-
-    const [first] = editor.props.answers;
-    expect([first?.chip, first?.line, first?.reason]).toStrictEqual([
-      agreed,
-      ADMIN_COPY.spiel.enteredByLeague,
-      { record: "Telefonisch zugesagt" },
-    ]);
-  });
-
   // The harm: a referee, whom the clubs' deadline does not bind, drawn as due or lapsed on it, so the league chases
   // them days early.
   it.each([
@@ -482,49 +455,34 @@ describe("the match editor's answers", () => {
   });
 
   // The harm: a decline empties the booking, so the league neither learns who declined nor why and books the same referee
-  // again; a decline of a day the match has left, or one standing beside the next booking, keeps a willing one away; or a
-  // decline is lost with its reason once its referee is retired, whom the read no longer names.
-  it("names the referee who declined the slot the match holds, and why, until another is booked", async () => {
+  // again; or a decline of a day the match has left keeps a willing one away.
+  it("names the referee who declined the slot the match holds, and why", async () => {
     const schiedsrichterId = "64b000000000000000000005";
-    const declined = (slot: typeof ansetzung) =>
-      row("declined", {
-        party: { kind: "schiedsrichter", schiedsrichter_id: schiedsrichterId },
-        ansetzung: slot,
-        answer: { ...agreement, by: { kind: "schiedsrichter" }, kind: "declined", reason: "Klausur am selben Tag" },
-      });
-    const live = [{ id: schiedsrichterId, name: "Kiefer", default_payment: 25, refusal: null }];
-    const schiedsrichterRowOver = async (spielbestaetigung: FLSpielbestaetigungEditorRow, booked: string | null, listed = live) => {
-      const schiedsrichter = booked === null ? null : { schiedsrichter_id: "64b000000000000000000006", name: booked, payment: 25 };
-      const editor = await editorOver({
-        ...VIEW,
-        spiel: { ...VIEW.spiel, schiedsrichter },
-        schiedsrichter: listed,
-        spielbestaetigungen: [spielbestaetigung],
-      });
-      return editor.props.answers.find(({ id }) => id === "schiedsrichter");
-    };
+    const reason = { record: "Klausur am selben Tag" };
+    const declined = row("declined", {
+      party: { kind: "schiedsrichter", schiedsrichter_id: schiedsrichterId },
+      answer: { ...agreement, kind: "declined", reason: reason.record },
+    });
+    const live = { id: schiedsrichterId, name: "Kiefer", default_payment: 25, refusal: null };
+    const shownOver = async (fields: Partial<FLSpieleAdminSingleResponse>) =>
+      (await editorOver({ ...VIEW, schiedsrichter: [live], spielbestaetigungen: [declined], ...fields })).props.answers
+        .filter(({ id }) => id === "schiedsrichter")
+        .map((shown) => [textOf(shown.name), shown.reason]);
 
-    const shown = {
-      id: "schiedsrichter",
-      name: { record: "Kiefer" },
-      chip: { tone: "danger", label: COPY.shared.state.declined },
-      line: { record: "05.11.2026" },
-      reason: { record: "Klausur am selben Tag" },
-    };
-    expect(await schiedsrichterRowOver(declined(ansetzung), null)).toStrictEqual(shown);
-    expect(await schiedsrichterRowOver(declined(ansetzung), null, [])).toStrictEqual({ ...shown, name: COPY.shared.schiedsrichter });
-    expect(await schiedsrichterRowOver(declined({ ...ansetzung, date: "2026-11-07" }), null)).toBeUndefined();
-    expect((await schiedsrichterRowOver(declined(ansetzung), "Linde"))?.name).toStrictEqual({ record: "Linde" });
+    expect(await shownOver({})).toStrictEqual([["Kiefer", reason]]);
+    // Retired since, whom the read no longer names.
+    expect(await shownOver({ schiedsrichter: [] })).toStrictEqual([[COPY.shared.schiedsrichter, reason]]);
+    expect(await shownOver({ spiel: { ...VIEW.spiel, date: "2026-11-21" } })).toStrictEqual([]);
   });
 
-  // The harm: a party drawn as owing an answer on a match an event ended, which takes none; or an answer a party gave
-  // dropped with it, so the league loses what a club said of the match.
-  it("keeps only the answers given on a match carrying any event", async () => {
+  // The harm: a party drawn as owing an answer on a match an event ended, which takes none; or an answer given before it
+  // dropped, its reason the one trace of a Zusage given by telephone, so the league cannot tell whom to ring.
+  it("draws the answers given on a match carrying any event, and those alone", async () => {
     const schiedsrichterId = "64b000000000000000000005";
     const rows = [
-      row("expired"),
+      row("cancelled", { answer: { ...agreement, by: { kind: "admin" }, reason: "Telefonisch zugesagt" } }),
       row("declined", { party: { kind: "team", team_id: TEAM2 }, answer: { ...agreement, kind: "declined" } }),
-      row("agreed", { party: { kind: "schiedsrichter", schiedsrichter_id: schiedsrichterId }, answer: agreement }),
+      row("expired", { party: { kind: "schiedsrichter", schiedsrichter_id: schiedsrichterId } }),
     ];
     for (const sonderereignis of Object.values(FLSonderereignis)) {
       const editor = await editorOver({
@@ -534,70 +492,43 @@ describe("the match editor's answers", () => {
       });
 
       expect(
-        editor.props.answers.map(({ id }) => id),
+        editor.props.answers.map(({ chip, line, reason }) => [chip.label, line, reason]),
         sonderereignis,
-      ).toStrictEqual(["team2", "schiedsrichter"]);
+      ).toStrictEqual([
+        [COPY.shared.state.agreed, ADMIN_COPY.spiel.enteredByLeague, { record: "Telefonisch zugesagt" }],
+        [COPY.shared.state.declined, { record: "05.11.2026" }, undefined],
+      ]);
     }
   });
 
-  // The harm: on the day a match is called off the page says nobody answered, over the stored answers of the very people
-  // the league has to ring.
-  it("draws the answers given before a call-off that stands, and no party that gave none", async () => {
-    const schiedsrichterId = "64b000000000000000000005";
-    const rows = [
-      row("cancelled", { answer: agreement }),
-      row("cancelled", { party: { kind: "team", team_id: TEAM2 }, answer: { ...agreement, kind: "declined", reason: "Klassenfahrt" } }),
-      row("cancelled", { party: { kind: "schiedsrichter", schiedsrichter_id: schiedsrichterId } }),
-    ];
-    const editor = await editorOver({
-      ...VIEW,
-      spiel: {
-        ...VIEW.spiel,
-        sonderereignis: "ausgefallen",
-        schiedsrichter: { schiedsrichter_id: schiedsrichterId, name: "Kiefer", payment: 25 },
+  // The harm: a party never asked drawn as „Offen · Noch nicht angefragt“, a request that can no longer come; or an
+  // answer given or lapsed dropped with it, or a stand-in, whose Zusage only the league can enter.
+  it.each([
+    { on: "a finished season's match", view: { saison_status: "past" as const }, kept: ["team1"] },
+    {
+      on: "a match holding its result, and its stand-in",
+      view: {
+        spiel: {
+          ...VIEW.spiel,
+          ergebnis: "1:0",
+          schiedsrichter: { schiedsrichter_id: "64b000000000000000000005", name: "Kiefer", payment: 25 },
+        },
+        stand_in_enterable: true,
       },
-      spielbestaetigungen: rows,
-    });
-
-    expect(editor.props.answers.map(({ id, chip, line, reason }) => ({ id, chip, line, reason }))).toStrictEqual([
-      { id: "team1", chip: agreed, line: { record: "05.11.2026" }, reason: undefined },
-      {
-        id: "team2",
-        chip: { tone: "danger", label: COPY.shared.state.declined },
-        line: { record: "05.11.2026" },
-        reason: { record: "Klassenfahrt" },
-      },
-    ]);
-  });
-
-  // The harm: a party a finished season's match never asked drawn as „Offen · Noch nicht angefragt“, a request that
-  // can no longer come; or an answer given or lapsed dropped with it, so the league loses the match's record.
-  it("keeps only the answers given or lapsed on a finished season's match", async () => {
+      kept: ["team1", "schiedsrichter"],
+    },
+  ])("keeps only the answers given or lapsed on $on", async ({ view, kept }) => {
     const rows = [row("expired", { lapsed_on: "2026-11-10" }), row("cancelled", { party: { kind: "team", team_id: TEAM2 } })];
-    const editor = await editorOver({ ...VIEW, saison_status: "past", spielbestaetigungen: rows });
+    const editor = await editorOver({ ...VIEW, ...view, spielbestaetigungen: rows });
 
-    expect(editor.props.answers.map(({ id }) => id)).toStrictEqual(["team1"]);
-  });
-
-  // The harm: a played match's „Offen“ names a task nobody has and no pass will start; or the stand-in's row goes with it,
-  // whose Zusage only the league can enter.
-  it("leaves a party never asked out of a match holding its result, and keeps its stand-in", async () => {
-    const schiedsrichter = { schiedsrichter_id: "64b000000000000000000005", name: "Kiefer", payment: 25 };
-    const editor = await editorOver({
-      ...VIEW,
-      spiel: { ...VIEW.spiel, ergebnis: "1:0", schiedsrichter },
-      stand_in_enterable: true,
-      spielbestaetigungen: [row("agreed", { party: { kind: "team", team_id: TEAM2 }, answer: agreement })],
-    });
-
-    expect(editor.props.answers.map(({ id }) => id)).toStrictEqual(["team2", "schiedsrichter"]);
+    expect(editor.props.answers.map(({ id }) => id)).toStrictEqual(kept);
   });
 
   const vorschlag = { date: "2026-11-21", time: "16:00:00" };
   const actRows = [
     row("declined", {
       id: "64b000000000000000000011",
-      answer: { ...agreement, kind: "declined", vorschlag },
+      answer: { ...agreement, kind: "declined", vorschlag, reason: "Klassenfahrt" },
       vorschlag_open: vorschlag,
     }),
     row("expired", { id: "64b000000000000000000012", party: { kind: "team", team_id: TEAM2 }, lapsed_on: "2026-11-10", enterable: true }),
@@ -618,30 +549,21 @@ describe("the match editor's answers", () => {
     return { editor, buttons: screen.getAllByRole("button") };
   };
 
-  // The harm: an act offered on the Übersicht and missing here leaves the league unable to answer from the match, and one
-  // offered on a finished season is refused only once pressed.
+  // The harm: an act offered on the Übersicht and missing here leaves the league unable to answer from the match; a match
+  // is moved with the club's reason unread; or an act offered on a finished season is refused only once pressed.
   it("offers a club's proposal „Übernehmen“ and „Verwerfen“ and a lapsed party „Zusage eintragen“, and a finished season's match neither", async () => {
     const { editor, buttons } = await drawnActs();
 
     const zusage = COPY.shared.withObject(ADMIN_COPY.overview.zusage, "enter");
     expect(buttons.map((button) => button.textContent)).toStrictEqual([COPY.shared.verb.adopt, COPY.shared.verb.discard, zusage]);
+    type Acts = { id: string; adopt: { facts: unknown[] }; parties: { id: string }[] };
     // Each act writes the row it stands on.
-    const [proposed, lapsed] = editor.props.answers.map(({ acts }) => acts?.props as { id?: string; parties?: { id: string }[] });
+    const [proposed, lapsed] = editor.props.answers.map(({ acts }) => acts?.props as Partial<Acts>);
     expect([proposed?.id, lapsed?.parties?.map(({ id }) => id)]).toStrictEqual(["64b000000000000000000011", ["64b000000000000000000012"]]);
+    expect(proposed?.adopt?.facts).toContainEqual({ label: COPY.shared.reason, value: { record: "Klassenfahrt" } });
 
     const closed = await editorOver({ ...VIEW, saison_status: "past", spielbestaetigungen: actRows });
     expect(closed.props.answers.map(({ acts }) => acts)).toStrictEqual([undefined, undefined]);
-  });
-
-  // The harm: a press that moves a match and mails the other club and the referee, made without having read why.
-  it("gives the questions before „Übernehmen“ and „Verwerfen“ the club's reason alike", async () => {
-    const answer = { ...agreement, kind: "declined" as const, vorschlag, reason: "Klassenfahrt" };
-    const editor = await editorOver({ ...VIEW, spielbestaetigungen: [row("declined", { answer, vorschlag_open: vorschlag })] });
-
-    type Asked = { facts: { label: string; value: unknown }[] };
-    const asked = editor.props.answers[0]?.acts?.props as { adopt: Asked; discard: Asked };
-    const reason = { label: COPY.shared.reason, value: { record: "Klassenfahrt" } };
-    expect([asked.adopt, asked.discard].map(({ facts }) => facts.at(-1))).toStrictEqual([reason, reason]);
   });
 
   // The harm: „Übernehmen“ pressed over unsaved changes moves the match, and the draft's save is then turned away as

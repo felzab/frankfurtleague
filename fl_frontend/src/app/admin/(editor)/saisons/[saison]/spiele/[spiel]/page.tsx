@@ -175,23 +175,20 @@ function adoptionOf(view: FLSpieleAdminSingleResponse): Adoption | null {
   return { ...proposal, version: bericht.version, differing: bericht.state === "differing", adoptable: !refused };
 }
 
-type Slot = { date: string | null; time: string | null };
-type Standing = Pick<FLSpielJoinedAdmin, "sonderereignis">;
-
 const ANSWER_MISSING = SERVER_COPY.overview.missing(COPY.spielplan.answer);
 
 /**
  * Asked nothing about the match as it stands: no row, one about a left slot holding no answer, one a call-off ended
  * unanswered or since undone, or one nobody could be mailed on, in time or lapsed.
  */
-const notAsked = (row: FLSpielbestaetigungEditorRow | undefined, spiel: Standing): boolean =>
+const notAsked = (row: FLSpielbestaetigungEditorRow | undefined, spiel: FLSpielJoinedAdmin): boolean =>
   row === undefined ||
   (row.state === "invalid" && row.answer === null) ||
   (row.state === "cancelled" && (row.answer === null || spiel.sonderereignis === null)) ||
   ((row.state === "valid" || row.state === "expired") && row.asked_at === null);
 
-const asksAbout = (row: FLSpielbestaetigungEditorRow, slot: Slot): boolean =>
-  row.ansetzung.date === slot.date && row.ansetzung.time === slot.time;
+const asksAbout = (row: FLSpielbestaetigungEditorRow, spiel: FLSpielJoinedAdmin): boolean =>
+  row.ansetzung.date === spiel.date && row.ansetzung.time === spiel.time;
 
 /**
  * `requestOn` is the day the hourly pass first asks a party it has not asked about the match as it stands; a row minted
@@ -202,7 +199,7 @@ function answerRow(
   name: Words,
   plaque: string | null,
   row: FLSpielbestaetigungEditorRow | undefined,
-  spiel: Slot & Standing,
+  spiel: FLSpielJoinedAdmin,
   requestOn: string | null,
 ): AnswerRow {
   const shown = { id, name, ...(plaque === null ? {} : { plaque: { record: plaque } }) };
@@ -247,24 +244,10 @@ function answerRow(
 }
 
 /** The Übersicht's acts, offered here wherever the write takes them, though the Übersicht lists an answer only once due. */
-function actsOf(row: FLSpielbestaetigungEditorRow | undefined, name: Words, slot: Slot): ReactElement | undefined {
+function actsOf(row: FLSpielbestaetigungEditorRow | undefined, name: Words, spiel: FLSpielJoinedAdmin): ReactElement | undefined {
   if (row === undefined) return undefined;
-  if (row.vorschlag_open !== null) return vorschlagActs(row.id, slot, { vorschlag: row.vorschlag_open, reason: row.answer?.reason ?? null });
+  if (row.vorschlag_open !== null) return vorschlagActs(row.id, spiel, { vorschlag: row.vorschlag_open, reason: row.answer?.reason ?? null });
   return row.enterable ? zusageAct([{ id: row.id, name }]) : undefined;
-}
-
-/**
- * The referee who last declined the slot the match holds, whose decline took the booking off, by their role alone once
- * retired, since the read names live and booked referees only.
- */
-function declinedSchiedsrichterOf(view: FLSpieleAdminSingleResponse): { name: Words; row: FLSpielbestaetigungEditorRow } | null {
-  const row = view.spielbestaetigungen.find(
-    (each) => each.party.kind === "schiedsrichter" && each.answer?.kind === "declined" && asksAbout(each, view.spiel),
-  );
-  if (row === undefined) return null;
-  const { party } = row;
-  const person = view.schiedsrichter.find(({ id }) => party.kind === "schiedsrichter" && id === party.schiedsrichter_id);
-  return { name: person === undefined ? COPY.shared.schiedsrichter : { record: person.name }, row };
 }
 
 /** By each party's newest row, a closed one too, which still holds the answer or that it lapsed. */
@@ -302,18 +285,26 @@ function answerRows(view: FLSpieleAdminSingleResponse, closed: boolean): AnswerR
           team.shorthand,
           rows.find((row) => row.party.kind === "team" && row.party.team_id === team.team_id),
         );
-  const schiedsrichterRows = () => {
-    const booked = spiel.schiedsrichter;
-    if (booked === null) {
-      const declined = declinedSchiedsrichterOf(view);
-      return declined === null ? [] : party("schiedsrichter", declined.name, null, declined.row);
-    }
-    // A booking naming nobody, which an erasure leaves on a played match, has no party to ask or to answer.
-    if (booked.name === null) return [];
-    const row = rows.find((each) => each.party.kind === "schiedsrichter" && each.party.schiedsrichter_id === booked.schiedsrichter_id);
-    return party("schiedsrichter", { record: booked.name }, null, row, view.stand_in_enterable);
-  };
-  return [...teamRows("team1", spiel.team1), ...teamRows("team2", spiel.team2), ...schiedsrichterRows()];
+  const booked = spiel.schiedsrichter;
+  // A referee's decline takes the booking off, so while nobody is booked the newest one of the match's slot stands there.
+  const schiedsrichterRow = rows.find(
+    (row) =>
+      row.party.kind === "schiedsrichter" &&
+      (booked === null ? row.answer?.kind === "declined" && asksAbout(row, spiel) : row.party.schiedsrichter_id === booked.schiedsrichter_id),
+  );
+  // The read names live and booked referees alone, so one retired since declining goes by the role.
+  const named =
+    booked ??
+    view.schiedsrichter.find(
+      ({ id }) => schiedsrichterRow?.party.kind === "schiedsrichter" && id === schiedsrichterRow.party.schiedsrichter_id,
+    );
+  const name = named === undefined ? COPY.shared.schiedsrichter : named.name === null ? null : { record: named.name };
+  // A booking naming nobody, which an erasure leaves on a played match, has no party to ask or to answer.
+  const schiedsrichter =
+    name === null || (booked === null && schiedsrichterRow === undefined)
+      ? []
+      : party("schiedsrichter", name, null, schiedsrichterRow, view.stand_in_enterable);
+  return [...teamRows("team1", spiel.team1), ...teamRows("team2", spiel.team2), ...schiedsrichter];
 }
 
 /**
