@@ -132,14 +132,15 @@ function rowOf(row: FLOverviewRow, card: FLOverviewCardName, saison: string, bew
         name: { record: row.name },
         line: WORDS.seatsConfirmed(row.seats_confirmed, KONTAKT_SEATS.length),
       };
-    // Both repaired in the season's settings, where the groups are filled and the draw is made.
+    // Its clubs, among which „Team eintragen“ stands.
     case "gruppe_short":
       return {
         id: row.gruppe,
-        href: ROUTES.adminSaison.path(saison),
+        href: `${ROUTES.adminTeams.path(saison)}?gruppe=${row.gruppe}`,
         name: SERVER_COPY.saison.gruppe(row.gruppe),
         line: WORDS.missing(COPY.shared.facts.team),
       };
+    // The season's settings, where the draw is made.
     case "spielplan_missing":
       return {
         id: row.kind,
