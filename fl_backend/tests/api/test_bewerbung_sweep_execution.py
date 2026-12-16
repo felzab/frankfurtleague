@@ -52,7 +52,6 @@ YESTERDAY = "2026-03-31"
 MAILED_ON_THE_MARK = "2026-03-29"
 # After every day a case sweeps on but the start's own, since a started season leaves no undecided application.
 STARTS_ON = "2026-05-01"
-BEFORE_THE_START = "2026-04-30"
 
 REMIND_OID = ObjectId("6890a1b2c3d4e5f607960001")
 DELETE_OID = ObjectId("6890a1b2c3d4e5f607960002")
@@ -739,7 +738,7 @@ class TestTheSaisonsOwnStartClock:
     @pytest.mark.parametrize(
         ("status", "today", "taken"),
         [
-            pytest.param("active", BEFORE_THE_START, False, id="active, the day before its start"),
+            pytest.param("active", "2026-04-30", False, id="active, the day before its start"),
             pytest.param("active", STARTS_ON, True, id="active, on its start"),
             pytest.param("future", STARTS_ON, False, id="planned, on its start"),
         ],

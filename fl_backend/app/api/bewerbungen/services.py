@@ -14,7 +14,7 @@ from app.api.bewerbungen.schemas import (
     FLBewerbungWindowState,
     FLEinwilligungRecordKind,
 )
-from app.api.kontakte.services import find_matching_seats, rows_seating
+from app.api.kontakte.services import rows_seating
 from app.api.outbox.schemas import (
     FLBewerbungLinkData,
     FLDeletionNoticeData,
@@ -1057,7 +1057,7 @@ async def pull_people_still_in(
     saison_teams_collection: ReadCollection,
     session: AsyncClientSession,
 ) -> set[str]:
-    """Which of these people hold a confirmed seat in another open application of this one's season, or a seat of a club in it."""
+    """Who, among these people's rows, holds a confirmed seat in another open application of the season, or a seat of a club in it."""
 
     saison_id = bewerbung_raw["saison_id"]
     others = await pull_whole_from_db(
@@ -1073,16 +1073,13 @@ async def pull_people_still_in(
         session=session,
     )
 
+    # Confirmed alone in an application, where anybody may name a stranger's address.
     return {
-        email
-        for email in emails
-        if any(find_matching_seats(row, sign_in_identifier(email)) for row in clubs)
-        # Confirmed alone: anybody may name a stranger's address in an application.
-        or any(
-            seat_is_confirmed(person_of(row.get("kontakte"), seat))
-            for row in others
-            for seat in find_matching_seats(row, sign_in_identifier(email))
-        )
+        str(person["email"])
+        for rows, takes_all in ((clubs, True), (others, False))
+        for row in rows
+        for seat in KONTAKT_SEATS
+        if (person := person_of(row.get("kontakte"), seat)) is not None and (takes_all or seat_is_confirmed(person))
     }
 
 

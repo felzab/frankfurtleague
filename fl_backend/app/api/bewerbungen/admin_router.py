@@ -566,7 +566,6 @@ async def post_kontakt_seat(
                     kontakte=after["kontakte"],
                     seats=seats,
                     saison_id=str(bewerbung_raw["saison_id"]),
-                    # The seat just filled is outstanding now, so a day is there to name.
                     deadline=str(deletion_day(kontakte=after["kontakte"], confirmations=after["confirmations"])),
                     key=outbox_key(bewerbung_id, "seat", seats[0], nonce),
                 )
