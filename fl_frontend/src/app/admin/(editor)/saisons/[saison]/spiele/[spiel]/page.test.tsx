@@ -455,7 +455,8 @@ describe("the match editor's answers", () => {
   });
 
   // The harm: a decline empties the booking, so the league neither learns who declined nor why and books the same referee
-  // again; or a decline of a day the match has left, or one standing beside the next booking, keeps a willing one away.
+  // again; a decline of a day the match has left, or one standing beside the next booking, keeps a willing one away; or a
+  // decline is lost with its reason once its referee is retired, whom the read no longer names.
   it("names the referee who declined the slot the match holds, and why, until another is booked", async () => {
     const schiedsrichterId = "64b000000000000000000005";
     const declined = (slot: typeof ansetzung) =>
@@ -464,24 +465,27 @@ describe("the match editor's answers", () => {
         ansetzung: slot,
         answer: { ...agreement, by: { kind: "schiedsrichter" }, kind: "declined", reason: "Klausur am selben Tag" },
       });
-    const schiedsrichterRowOver = async (spielbestaetigung: FLSpielbestaetigungEditorRow, booked: string | null) => {
+    const live = [{ id: schiedsrichterId, name: "Kiefer", default_payment: 25, refusal: null }];
+    const schiedsrichterRowOver = async (spielbestaetigung: FLSpielbestaetigungEditorRow, booked: string | null, listed = live) => {
       const schiedsrichter = booked === null ? null : { schiedsrichter_id: "64b000000000000000000006", name: booked, payment: 25 };
       const editor = await editorOver({
         ...VIEW,
         spiel: { ...VIEW.spiel, schiedsrichter },
-        schiedsrichter: [{ id: schiedsrichterId, name: "Kiefer", default_payment: 25, refusal: null }],
+        schiedsrichter: listed,
         spielbestaetigungen: [spielbestaetigung],
       });
       return editor.props.answers.find(({ id }) => id === "schiedsrichter");
     };
 
-    expect(await schiedsrichterRowOver(declined(ansetzung), null)).toStrictEqual({
+    const shown = {
       id: "schiedsrichter",
       name: { record: "Kiefer" },
       chip: { tone: "danger", label: COPY.shared.state.declined },
       line: { record: "05.11.2026" },
       reason: { record: "Klausur am selben Tag" },
-    });
+    };
+    expect(await schiedsrichterRowOver(declined(ansetzung), null)).toStrictEqual(shown);
+    expect(await schiedsrichterRowOver(declined(ansetzung), null, [])).toStrictEqual({ ...shown, name: COPY.shared.schiedsrichter });
     expect(await schiedsrichterRowOver(declined({ ...ansetzung, date: "2026-11-07" }), null)).toBeUndefined();
     expect((await schiedsrichterRowOver(declined(ansetzung), "Linde"))?.name).toStrictEqual({ record: "Linde" });
   });

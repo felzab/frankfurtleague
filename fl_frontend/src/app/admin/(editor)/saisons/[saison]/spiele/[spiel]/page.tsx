@@ -251,8 +251,8 @@ function actsOf(row: FLSpielbestaetigungEditorRow | undefined, name: Words, slot
 }
 
 /**
- * The referee who last declined the slot the match holds, whose decline took the booking off: `null` too where the picker
- * does not offer them, since nobody can book them again.
+ * The referee who last declined the slot the match holds, whose decline took the booking off, by their role alone once
+ * retired, since the read names live and booked referees only.
  */
 function declinedSchiedsrichterOf(view: FLSpieleAdminSingleResponse): { name: Words; row: FLSpielbestaetigungEditorRow } | null {
   const row = view.spielbestaetigungen.find(
@@ -261,7 +261,7 @@ function declinedSchiedsrichterOf(view: FLSpieleAdminSingleResponse): { name: Wo
   if (row === undefined) return null;
   const { party } = row;
   const person = view.schiedsrichter.find(({ id }) => party.kind === "schiedsrichter" && id === party.schiedsrichter_id);
-  return person === undefined ? null : { name: { record: person.name }, row };
+  return { name: person === undefined ? COPY.shared.schiedsrichter : { record: person.name }, row };
 }
 
 /** By each party's newest row, a closed one too, which still holds the answer or that it lapsed. */
