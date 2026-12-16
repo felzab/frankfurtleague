@@ -95,7 +95,7 @@ describe("a closed row's link", () => {
 
 // The harm: a person too young reads their own date as mistyped and types a false year that the form takes.
 describe("the birthdate box of a confirmation", () => {
-  it("says the age floor of a date under it", async () => {
+  it("says the age floor of a date under it, and draws no calendar beside the date", async () => {
     const state = await stateFor({
       state: "valid",
       record: "bewerbung",
@@ -122,7 +122,8 @@ describe("the birthdate box of a confirmation", () => {
 
     await userEvent.click(screen.getAllByRole("spinbutton")[0] as HTMLElement);
     await userEvent.keyboard("01012025");
-    await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.save }));
+    // The form's one button: a calendar would draw its own.
+    await userEvent.click(screen.getByRole("button"));
     expect(container.querySelector("[data-invalid] [data-kit-message]")?.textContent).toBe(COPY.shared.ageFloor(16));
   });
 });
