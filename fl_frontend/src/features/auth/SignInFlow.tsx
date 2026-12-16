@@ -14,7 +14,7 @@ import { useFormAction } from "@/kit/useFormAction";
 import { leaveDocumentFor } from "@/shared/utils/documentNavigation";
 
 import { handleSignIn } from "./actions";
-import { clientRefusal, describeCeremonyRefusal } from "./passkeyAnswers";
+import { clientRefusal, describeCeremonyRefusal, refusalCode } from "./passkeyAnswers";
 import { codeRefusal } from "./signInAnswers";
 
 import type { ActionAnswer } from "@/core/action";
@@ -44,8 +44,8 @@ export function SignInFlow({ next, siteKey, rules }: { next: string; siteKey: st
     { resetOnLeave: false },
   );
 
-  // „Andere E-Mail-Adresse verwenden“ sets the answer it leaves aside: the address view returns with the
-  // address kept, and one press sends a new code.
+  // „Andere E-Mail-Adresse verwenden“, and a code whose tries are used up, set the answer they leave aside: the
+  // address view returns with the address kept, and one press sends a new code.
   const [left, setLeft] = useState<ActionAnswer<string> | null>(null);
 
   const [passkeyRunning, setPasskeyRunning] = useState(false);
@@ -75,6 +75,8 @@ export function SignInFlow({ next, siteKey, rules }: { next: string; siteKey: st
       setChecking(false);
       setAttempt((count) => count + 1);
       setCodeError(codeRefusal(refusal));
+      // The library deletes the code as it answers this, so none typed here would be accepted again.
+      if (refusalCode(refusal) === "TOO_MANY_ATTEMPTS") setLeft(answer);
     };
 
     // The typed code's own refusal is a phrase under its boxes; every other answer is a sentence on the status line.
@@ -113,6 +115,7 @@ export function SignInFlow({ next, siteKey, rules }: { next: string; siteKey: st
   const withPasskey = async () => {
     setPasskeyRunning(true);
     setPasskeyError(null);
+    setCodeError(null);
 
     const refusal = await clientRefusal((authClient) => authClient.signIn.passkey());
     if (refusal === null) return leaveDocumentFor(landing);
@@ -132,6 +135,7 @@ export function SignInFlow({ next, siteKey, rules }: { next: string; siteKey: st
         isBusy: send.isPending,
         onPress: (address) => {
           setPasskeyError(null);
+          setCodeError(null);
           send.submit(address);
         },
       }}
@@ -139,7 +143,7 @@ export function SignInFlow({ next, siteKey, rules }: { next: string; siteKey: st
       // `isBusy` is the whole of the double-press guard: a second prompt aborts the first, which would then read
       // as a refusal of a press made while it ran.
       passkey={{ label: PUBLIC_COPY.signIn.withPasskey, isBusy: passkeyRunning, onPress: () => void withPasskey() }}
-      row={passkeyError ?? sendError}
+      row={passkeyError ?? sendError ?? codeError}
     />
   );
 }
