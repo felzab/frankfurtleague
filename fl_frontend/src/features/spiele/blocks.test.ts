@@ -100,6 +100,7 @@ describe("a match as a row", () => {
     const { provisional, sonderereignis } = COPY.spielplan;
     expect([chipOf(false), chipOf(true), chipOf(null)]).toStrictEqual([provisional, undefined, undefined]);
     expect(chipOf(false, "ausgefallen")).toBe(sonderereignis.ausgefallen);
+    expect(spielRowOf({ ...spiel([2, 1]), ansetzung_confirmed: false }).chip).toBeUndefined();
   });
 
   // No head stands over a flat list's rows, so a semi-final whose round went unnamed reads as a group match, and the
