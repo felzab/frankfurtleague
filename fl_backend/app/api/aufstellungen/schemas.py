@@ -152,7 +152,8 @@ class FLAufstellungResponse(BaseReadModel):
     spieler: list[FLAufstellungEntry]
     # The document's count of writes, null where none is stored: a save sends it back.
     version: int | None
-    # Null for a fixture holding no day or no hour, which owes no line-up and takes none.
+    # Null for a fixture holding no day or no hour, which takes no line-up, and until the lock for one decided, called
+    # off or fielding a club out by its day, which owes none and still takes one.
     marks: FLAufstellungMarks | None
     # Null where the club holds no earlier line-up of the season naming a starter, so the editor offers nothing to copy.
     last: FLAufstellungLast | None

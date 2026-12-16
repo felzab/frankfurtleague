@@ -292,6 +292,18 @@ async def test_the_lock_refuses_the_seat_and_never_the_administrator(mongo_repli
     assert (refused, response.status_code, acts) == ((Code.AUFSTELLUNG_LOCKED, []), 200, [("aufstellung.saved", SERVED_ADMIN, None)])
 
 
+async def test_a_spiel_against_a_departed_team_owes_no_aufstellung_and_locks_all_the_same(mongo_replica_set_url: str):
+    """The marks ask for a line-up until the lock, and from it on close the club's page."""
+
+    async with on_a_saison(mongo_replica_set_url) as (database, client):
+        austritt = {"type": "rueckzug", "reason": "Schule zieht zurück", "date": "2026-11-12"}
+        await database[Collection.SAISON_TEAMS].update_one({"saison_id": SAISON_ID, "team_id": AWAY}, {"$set": {"austritt": austritt}})
+        ahead = (await seat_reads(database, client)).marks
+        locked = (await seat_reads(database, client, now=LOCKED)).marks
+
+    assert (ahead, locked is not None and locked.phase) == (None, "locked")
+
+
 async def test_an_undated_spiel_takes_no_aufstellung_from_anybody(mongo_replica_set_url: str):
     async with on_a_saison(mongo_replica_set_url) as (database, client):
         by_the_seat = await refusal_of(seat_saves(database, client, _payload(LINA), spiel_id=UNDATED))

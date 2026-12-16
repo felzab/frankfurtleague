@@ -60,12 +60,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   );
 }
 
-/** No due day or lock once something befell the match, which then needs no line-up; due and overdue refuse nothing. */
+/** No due day or lock for a match owing no line-up, which is served no marks until the lock; due and overdue refuse nothing. */
 function leadOf({ spiel, marks }: FLAufstellungResponse): Copy {
   const when = COPY.spielplan.when(dayOf(spiel.date), timeOf(spiel.time));
   const spielort = spiel.spielort === null ? null : { record: spiel.spielort.name };
   const words = COPY.aufstellung;
-  const open = marks !== null && marks.phase !== "locked" && spiel.sonderereignis === null ? marks : null;
+  const open = marks !== null && marks.phase !== "locked" ? marks : null;
   const due = open === null || open.stored ? null : dayIn(new Date(open.due_at));
   const owed = due === null ? null : open?.phase === "overdue" ? words.overdueSince(due) : words.dueBy(due);
   const until = open === null ? null : SERVER_COPY.aufstellung.changeableUntil(open.locks_at);
@@ -92,22 +92,21 @@ export default async function AufstellungPage({ params }: Props) {
   if (found === null) notFound();
 
   const title = titleOf(found);
-  if (found.marks === null) {
-    const day = dayOf(found.spiel.date);
+  const day = dayOf(found.spiel.date);
+  if (day === null || found.spiel.time === null) {
     return (
       <StatusPage
         scope="area"
         title={title}
         card={{
           tone: "info",
-          // A match without marks has no kick-off: undated, its date is open; dated, its hour is.
           title: day === null ? COPY.spielplan.when(null, null) : SERVER_COPY.saison.spiel.timeOpen(COPY.spielplan.when(day, null)),
           next: { label: COPY.shared.end.toOverview, href: ROUTES.teamOverview.path(seat.team_id, seat.saison_id) },
         }}
       />
     );
   }
-  const closed = found.marks.phase === "locked" ? COPY.aufstellung.lockedLine : undefined;
+  const closed = found.marks?.phase === "locked" ? COPY.aufstellung.lockedLine : undefined;
   const chip = chipOf(found);
   return (
     <TeamAufstellung
