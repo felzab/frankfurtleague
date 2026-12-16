@@ -446,7 +446,6 @@ def _gaps(spiel: FLSpielJoinedInternal, *, today: str) -> list[FLOverviewGapKind
     checks: tuple[tuple[FLOverviewGapKind, bool], ...] = (
         # From the day after the match, not from its kick-off as the report counts it: no result can stand while the match
         # is being played, and its evening is the referee's to send the report the result comes from.
-        # A knockout result naming no winner is owed as none is: the bracket and the season's end wait on it.
         ("ergebnis_missing", spiel.date is not None and spiel.date < today and (spiel.ergebnis is None or lacks_its_winner(spiel))),
         ("appointment_missing", spiel.date is None or spiel.time is None),
         ("spielort_missing", spiel.spielort is None),

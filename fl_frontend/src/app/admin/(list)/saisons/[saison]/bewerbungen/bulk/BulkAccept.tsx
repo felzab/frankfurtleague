@@ -181,7 +181,7 @@ export function BulkAccept({
           leave({ ...run, skipped, drafts: { ...run.drafts, [card.id]: draft }, outcomes });
         }}>
         <AcceptFields
-          subject={{ wish: card.wunschfarbe, shorthand: card.shorthand }}
+          subject={{ wish: card.wunschfarbe, newSchool: card.new_school, shorthand: card.shorthand }}
           gruppen={gruppenFor(gruppen, rows, run, card.id)}
           taken={takenFor(taken, rows, run, card.id)}
           picked={run.drafts[card.id]}

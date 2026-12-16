@@ -198,7 +198,6 @@ MASKED_KADER = {
 # Both hold a photo and the media consent, so the withheld name alone keeps the second photo's id back.
 MASK_PHOTOS = {"Offen": ObjectId("6890a1b2c3d4e5f607390033"), "Internal": ObjectId("6890a1b2c3d4e5f607390034")}
 
-# A shirt per row.
 MASK_NUMMERN = {case: str(place) for place, case in enumerate(MASKED_KADER, start=1)}
 
 # Both rows hold a captaincy, and the read serves the one beside a published name alone.

@@ -1,8 +1,10 @@
 import { cache } from "react";
 import { notFound } from "next/navigation";
 
+import { now } from "@/core/clock";
 import { AREA_COPY } from "@/core/copy/area";
 import { COPY } from "@/core/copy/shared";
+import { dayIn } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { getAccountEinwilligungen } from "@/features/account/queries";
@@ -132,16 +134,17 @@ async function readSpiele(of: Promise<string | null>) {
 }
 
 /**
- * The licence still to show while the league has seen none, since it books nobody before; else where to turn on a
- * match's day, for a season not yet finished, which alone has match days to come.
+ * The licence still to show while the league has seen none that runs today, since it books nobody before; else where
+ * to turn on a match's day, for a season not yet finished, which alone has match days to come.
  */
 async function calloutOf(of: Promise<string | null>): Promise<CalloutProps | null> {
   const saison = await of;
   // Judged first, since the account read asks for no Funktion and an ended sign-in would fail it rather than redirect.
   if (saison !== null && !(await isOwnSaison("schiedsrichter", saison))) return null;
   const { schiedsrichter } = await getAccountEinwilligungen();
+  const today = dayIn(now());
   // `givable` marks the live record: a retired one of the same address may keep its empty day for good.
-  if (schiedsrichter.some((entry) => entry.givable && entry.schein_expires_on === null))
+  if (schiedsrichter.some((entry) => entry.givable && (entry.schein_expires_on === null || entry.schein_expires_on < today)))
     return { tone: "info", title: SERVER_COPY.area.schiedsrichter.schein, text: SERVER_COPY.schiedsrichterConfirmation.scheinShow };
   return saison === null || (await isPastPublicSaison(saison)) ? null : spielTroubleOf();
 }

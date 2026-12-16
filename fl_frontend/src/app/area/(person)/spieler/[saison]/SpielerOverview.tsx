@@ -59,7 +59,6 @@ async function readSaison(of: Promise<string | null>): Promise<ReadRecord> {
   const read = await saisonOf(saison);
   if (read === null) notFound();
   const { kader, spiele } = read;
-  const deregistered = kader.inactive_since !== null;
   const isPublic = await isPublicSaison(saison);
   return {
     title: TITLE,
@@ -74,7 +73,7 @@ async function readSaison(of: Promise<string | null>): Promise<ReadRecord> {
             }
           : {}),
         spiele: spiele.map((spiel) => {
-          const chip = spielChipOf(spiel, deregistered);
+          const chip = spielChipOf(spiel);
           const { head, spiel: row } = headedSpielOf(spiel, isPublic);
           return { head, spiel: { ...row, ...(chip === undefined ? {} : { chip }) } };
         }),

@@ -172,7 +172,7 @@ function befellOf({ sonderereignis }: Pick<FLSpielJoined, "sonderereignis">): Pi
  * A match's state as every list shows it, the administration's included: what befell it, else „Vorläufig“ while its
  * clubs, asked about its date, have not both confirmed it and no result is entered.
  */
-export function adminSpielChipOf(
+export function spielStateChipOf(
   spiel: Sides & Pick<FLSpielJoined, "sonderereignis" | "ansetzung_confirmed" | "ergebnis">,
 ): ChipProps | undefined {
   if (spiel.sonderereignis !== null) return sonderereignisChip(spiel.sonderereignis, namesOf(spiel));
@@ -180,7 +180,7 @@ export function adminSpielChipOf(
 }
 
 function rowOf(spiel: Listed, when: Copy, linked = true): SpielRowProps & { id: string } {
-  const chip = adminSpielChipOf(spiel);
+  const chip = spielStateChipOf(spiel);
   return {
     id: spiel.id,
     ...(linked ? { href: ROUTES.spiel.path(spiel.saison_id, spiel.id) } : {}),

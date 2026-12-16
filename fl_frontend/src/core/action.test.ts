@@ -430,6 +430,10 @@ describe("a refusal naming several faults", () => {
   const Spiel = z.object({ spielort: z.string().optional(), date: z.string().optional() });
   const at = (kind: string, path: FLRefusedField["path"], ctx: FLRefusedField["ctx"] = {}): FLRefusedField => ({ in: "body", kind, ctx, path });
 
+  /** The bounds a double booking carries: the buffer, and the kick-off in the way. */
+  const CLASH = { hours: 4, time: "14:00:00" };
+  const tooClose = COPY.spielplan.tooCloseTo(4, "14:00:00");
+
   /** A save showing `boxes` that the backend refuses with `code`, naming `faults`. */
   const save = (boxes: readonly ("spielort" | "date")[], code: Code, faults: readonly FLRefusedField[]) =>
     action({
@@ -445,19 +449,19 @@ describe("a refusal naming several faults", () => {
   const SENT = {};
 
   it("words each fault by its own kind on its own box", async () => {
-    const faults = [at("spiel_double_booked", ["spielort"]), at("spiel_outside_spieltag", ["date"], { earliest: "2027-03-01" })];
+    const faults = [at("spiel_double_booked", ["spielort"], CLASH), at("spiel_outside_spieltag", ["date"], { earliest: "2027-03-01" })];
 
     expect(await save(["spielort", "date"], "spiel_double_booked", faults)(SENT)).toStrictEqual({
       ok: false,
       errorCode: "spiel_double_booked",
-      fieldErrors: { spielort: field.taken, date: field.earliest(dayOf("2027-03-01")) },
+      fieldErrors: { spielort: tooClose, date: field.earliest(dayOf("2027-03-01")) },
       kinds: { spielort: "spiel_double_booked", date: "spiel_outside_spieltag" },
     });
   });
 
   // The adoption of a proposed date answers the save's faults on a page holding none of the save's boxes.
   it("says a fault on a box the screen does not show in its sentence, the faults it shows staying on their boxes", async () => {
-    const faults = [at("spiel_double_booked", ["spielort"]), at("spiel_outside_spieltag", ["date"], { earliest: "2027-03-01" })];
+    const faults = [at("spiel_double_booked", ["spielort"], CLASH), at("spiel_outside_spieltag", ["date"], { earliest: "2027-03-01" })];
 
     expect(await save(["date"], "spiel_double_booked", faults)(SENT)).toStrictEqual({
       ok: false,
@@ -466,7 +470,7 @@ describe("a refusal naming several faults", () => {
       kinds: { date: "spiel_outside_spieltag" },
       reason: SERVER_COPY.refusalLine.spiel_double_booked.spielort,
     });
-    expect(await save([], "spiel_double_booked", [at("spiel_double_booked", ["schiedsrichter"])])(SENT)).toStrictEqual({
+    expect(await save([], "spiel_double_booked", [at("spiel_double_booked", ["schiedsrichter"], CLASH)])(SENT)).toStrictEqual({
       ok: false,
       errorCode: "spiel_double_booked",
       reason: SERVER_COPY.refusalLine.spiel_double_booked.schiedsrichter,
@@ -485,12 +489,12 @@ describe("a refusal naming several faults", () => {
   });
 
   it("answers the stale-page line beside the boxes it places, for a fault it can neither place nor say", async () => {
-    const faults = [at("duplicate_key", ["name"]), at("spiel_double_booked", ["spielort"])];
+    const faults = [at("duplicate_key", ["name"]), at("spiel_double_booked", ["spielort"], CLASH)];
 
     expect(await save(["spielort"], "duplicate_key", faults)(SENT)).toStrictEqual({
       ok: false,
       errorCode: "duplicate_key",
-      fieldErrors: { spielort: field.taken },
+      fieldErrors: { spielort: tooClose },
       kinds: { spielort: "spiel_double_booked" },
       reason: stale,
     });

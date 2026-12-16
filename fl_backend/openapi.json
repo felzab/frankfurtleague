@@ -3976,6 +3976,10 @@
             "title": "Submitted At",
             "type": "string"
           },
+          "undeliverable": {
+            "title": "Undeliverable",
+            "type": "boolean"
+          },
           "unmailed": {
             "title": "Unmailed",
             "type": "boolean"
@@ -4014,6 +4018,7 @@
           "seats_confirmed",
           "duplicate",
           "unmailed",
+          "undeliverable",
           "objected"
         ],
         "title": "FLBewerbungListRow",
@@ -6320,6 +6325,10 @@
             "title": "In Kader",
             "type": "boolean"
           },
+          "is_nachnominiert": {
+            "title": "Is Nachnominiert",
+            "type": "boolean"
+          },
           "kader_full": {
             "title": "Kader Full",
             "type": "boolean"
@@ -6395,6 +6404,7 @@
           "stufe",
           "admissible",
           "kader_full",
+          "is_nachnominiert",
           "nummer_double",
           "in_kader",
           "person"
@@ -11524,7 +11534,8 @@
           "gesamtschule",
           "privatschule_g8",
           "privatschule_g9",
-          "oberstufengymnasium"
+          "oberstufengymnasium",
+          "berufliches_gymnasium"
         ],
         "type": "string"
       },
@@ -21415,7 +21426,7 @@
     },
     "/api/registrierungen/teams/{team_id}/saisons/{saison_id}": {
       "get": {
-        "description": "Every pending registration of this team's season, newest first, each marked by whether its pupil confirmed it.\n\nA confirmed row names the stored person its address resolves to, flagged where their name or birthdate differs,\n`kader_full` marks a row whose admission would meet the squad's cap, `in_kader` one naming a pupil the squad holds,\nand no address, telephone number, birthdate or consent record is served for anybody.",
+        "description": "Every pending registration of this team's season, newest first, each marked by whether its pupil confirmed it.\n\nA confirmed row names the stored person its address resolves to, flagged where their name or birthdate differs,\n`kader_full` marks a row whose admission would meet the squad's cap, `is_nachnominiert` one it would enter as a\nNachnominierung, `in_kader` one naming a pupil the squad holds, and no address, telephone number, birthdate or consent\nrecord is served for anybody.",
         "operationId": "registrierungen_get_open_registrierungen",
         "parameters": [
           {
@@ -21934,7 +21945,7 @@
     },
     "/api/saisons/{saison_id}/invitations/mail": {
       "post": {
-        "description": "Mail every admitted team of this season its registration link, the live one it holds or a new one, to its confirmed seats.\n\nA team that has left the season, holds no confirmed seat or was already sent its live link is skipped and left as it\nwas, so pressing twice mails nobody twice. A season storing no registration window refuses the press.",
+        "description": "Mail every admitted team of this season its registration link, the live one it holds or a new one, to its confirmed seats.\n\nA team that has left the season, holds no confirmed seat or was already sent its live link is skipped and left as it\nwas, so pressing twice mails nobody twice, and a season storing no registration window refuses the press.",
         "operationId": "saisons_post_invitations_mail",
         "parameters": [
           {
@@ -23560,7 +23571,7 @@
         ]
       },
       "patch": {
-        "description": "Save one Spiel wholesale and resolve the season's bracket, answering every fixture the save moved beyond it.\n\nA save moving nothing writes no fixture and raises no `version`, with `adopts_bericht` stamping the Spielbericht alone\nand refused where that stamp matches nothing. A save lifting a call-off tells each party the call-off told, still the\nfixture's, at its address as it stands, that the match takes place after all. Until a pass asks those parties afresh,\neach later change of the fixture, by this save or as another fixture's save rewrites it, tells each of them what the\npass would tell a party still asked about the slot the fixture stood at: that it moved, that it is off again, or, to\na referee taken off it, that the booking is lifted. A `dry_run` writes nothing and answers the same report, with the\nlater results it would delete, which the save's `voided_ergebnisse` must name back.",
+        "description": "Save one Spiel wholesale and resolve the season's bracket, answering every fixture the save moved beyond it.\n\nA save moving nothing writes no fixture and raises no `version`, with `adopts_bericht` stamping the Spielbericht alone\nand refused where that stamp matches nothing. A save lifting a call-off tells each party the call-off told, still the\nfixture's, at its address as it stands, that the match takes place after all. Until a pass asks those parties afresh,\nor, from the fixture's day on, the parties a pass told of a move, each later change of the fixture, by this save or\nas another fixture's save rewrites it, tells each of them what the pass would tell a party still asked about the slot\nthe fixture stood at: that it moved, that it is off, or, to a referee taken off it, that the booking is lifted. A\n`dry_run` writes nothing and answers the same report, with the later results it would delete, which the save's\n`voided_ergebnisse` must name back.",
         "operationId": "spiele_patch_spiel",
         "parameters": [
           {
