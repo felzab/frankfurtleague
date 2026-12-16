@@ -17,6 +17,8 @@ if (typeof window !== "undefined") {
   (Element.prototype as Partial<Element>).getAnimations ??= () => [];
   // An opened list scrolls its option into view.
   (Element.prototype as Partial<Element>).scrollTo ??= () => undefined;
+  // A held form scrolls the box it faults into view.
+  (Element.prototype as Partial<Element>).scrollIntoView ??= () => undefined;
   // Nor does it hit-test a point: the sign-in code field asks what stands at its right edge, looking for a password
   // manager's badge to make room for, and here nothing ever does.
   (Document.prototype as Partial<Document>).elementFromPoint ??= () => null;

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { AREA_COPY } from "@/core/copy/area";
 import { COPY } from "@/core/copy/shared";
@@ -105,8 +105,8 @@ describe("a registration's dialog", () => {
   });
 
   // An admission may land though its answer failed: the list read again lacks the pupil, and the failure line invites a
-  // second press, which would admit the pupil now first in the list.
-  it("closes once its row has left the list", async () => {
+  // second press, which would act on a pupil nobody opened.
+  it("closes once its row has left the list, its own pupil standing in it until it is gone", async () => {
     vi.mocked(admitRegistrierung).mockResolvedValueOnce({ ok: false, reason: COPY.shared.failure.unexpected });
     const listed = (...names: string[]) => (
       <ListQueryScope>
@@ -127,7 +127,14 @@ describe("a registration's dialog", () => {
     await userEvent.click(actButton());
     await screen.findByText(COPY.shared.failure.unexpected);
 
+    // jsdom runs no transition, so the dialog's fade is one this case ends.
+    const faded = Promise.withResolvers<Animation>();
+    const fade: Partial<Animation> = { playState: "running", finished: faded.promise };
+    const fading = vi.spyOn(Element.prototype, "getAnimations").mockReturnValue([fade as Animation]);
+    onTestFinished(() => fading.mockRestore());
     rerender(listed("Ben Bauer"));
+    expect(screen.getByRole("dialog").textContent).toContain("Pia Sander");
+    await act(async () => faded.resolve(fade as Animation));
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
