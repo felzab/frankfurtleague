@@ -430,9 +430,8 @@ async def resend_kontakt_confirmation(
         )
         seats = seats_judged_on(bewerbung_raw)
 
-        # So a season closed before this press mails nobody a link the next pass deletes with the application.
-        # Unanchored, as the confirmation's read is: the rollover reads nothing this press writes, so one committing
-        # inside it orders as one committing just before.
+        # Else a finished season's person is mailed a link to an application the next pass deletes; unanchored, since the
+        # rollover reads nothing written here.
         saison_raw = await pull_one_from_db(
             collection=saisons_collection, db_filter={"_id": bewerbung_raw["saison_id"]}, projection=["status"], session=session
         )
