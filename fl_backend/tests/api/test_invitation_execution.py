@@ -393,6 +393,16 @@ class TestTheTeamsMailPress:
 
         assert (code, owed) == (Code.SAISON_PAST, [])
 
+    async def test_a_saison_storing_no_registration_window_is_refused_owing_nothing(self, mongo_replica_set_url: str):
+        """Mailed without one, the link opens on a closed registration, and nothing tells the club."""
+
+        async with on_a_league(mongo_replica_set_url) as database:
+            await database[Collection.SAISONS].update_one({"_id": SAISON_ID}, {"$set": {"registrierung": None}})
+            minted = await mint(database, TWO_SEATS)
+            code, owed = await refused_code(mail(database, TWO_SEATS, minted.invitation_id)), await owed_for(database, TWO_SEATS)
+
+        assert (code, owed) == (Code.VERSION_STALE, [])
+
     async def test_the_first_mail_of_a_link_replacing_a_mailed_one_says_the_earlier_one_died(self, mongo_replica_set_url: str):
         """Untold, a seat keeps passing on the link it was mailed first, which opens nothing, and nothing fails anywhere."""
 
