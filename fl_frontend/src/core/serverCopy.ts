@@ -740,7 +740,8 @@ export const SERVER_COPY = catalogue({
       subject: (team: string) => `${ADMIN_COPY.team.registrierungLink}: ${team}`,
       passOn: (saison: string, team: string) =>
         `Gib diesen Link an alle weiter, die in der ${COPY.shared.saisonNameBound(saison)} für ${team} spielen.`,
-      admission: "In den Kader kommt nur, wen dein Team aufnimmt.",
+      /** Its reader is a contact person, who admits: named as the team, they would wait for somebody else to. */
+      admission: "In den Kader kommt nur, wen du nach dem Anmelden aufnimmst.",
       /** A link replacing one the seat was mailed, which opens nothing since. */
       replaced: COPY.team.linkVoidConsequence,
     },
