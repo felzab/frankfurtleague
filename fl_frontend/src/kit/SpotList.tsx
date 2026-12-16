@@ -222,7 +222,11 @@ export function SpotList({ ground, children, ...asked }: SpotListProps) {
                   <span className={s.words()}>
                     <Text
                       slot="label"
-                      className={s.name()}>
+                      // Positioned, so the number scrolls with its row rather than overflow the pop-over or the sheet.
+                      className={s.name({ class: "relative" })}>
+                      {/* The shirt number, which the circle hides from a screen reader, then a word space. */}
+                      {row.nummer !== null && <span className="sr-only">{formatNumber(row.nummer)}</span>}
+                      {row.nummer !== null && " "}
                       <Name {...row} />
                     </Text>
                     {row.facts !== "" && (
