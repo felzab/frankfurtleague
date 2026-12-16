@@ -303,11 +303,7 @@ describe("a venue created from the match", () => {
   it("stands chosen with its rent once its dialog closes, and the save books the match there", async () => {
     const old = { option: { id: "64b000000000000000000005", label: { record: "Halle Ost" } }, price: 20 };
     const created = { option: { id: "64b000000000000000000008", label: { record: "Halle West" } }, price: 35 };
-    backend.answerWith(({ method, path }) => {
-      if (path !== "/spielorte") return undefined;
-      if (method === "POST") return new Response(null, { status: 204 });
-      return { spielorte: [old, created].map(({ option, price }) => ({ id: option.id, name: option.label.record, default_mietpreis: price })) };
-    });
+    backend.answerWith(({ method, path }) => (method === "POST" && path === "/spielorte" ? { id: created.option.id } : undefined));
     renderUnderNext(
       <Editor
         values={{ ...STORED, spielort: old.option.id, mietpreis: "20" }}

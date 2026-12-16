@@ -11,7 +11,7 @@ import { admitsElfmeterschiessen, isForfeit, scoreOutcome } from "@/features/spi
 import { saveSpiel } from "@/features/spiele/saveSpiel";
 import { adoptsBerichtOf, requiredOf, takesNoErgebnis } from "@/features/spiele/spielValues";
 import { byShirtNumber } from "@/features/spieler/spielerName";
-import { createSpielortForSpiel } from "@/features/spielorte/createSpielort";
+import { createSpielort } from "@/features/spielorte/createSpielort";
 import { SpielortFields } from "@/features/spielorte/SpielortFields";
 import { AdoptLine } from "@/kit/AdoptLine";
 import { AnswerRows } from "@/kit/AnswerRows";
@@ -37,7 +37,6 @@ import { useEditor } from "@/kit/useEditor";
 
 import { uploadPhoto } from "./photoActs";
 
-import type { ActionAnswer } from "@/core/action";
 import type { BoxRules } from "@/core/boxRules";
 import type { Copy, LockReason, Words } from "@/core/copy";
 import type { FLSaisonPhase, FLSonderereignis, FLSpielEditorWithoutEinwilligung } from "@/core/generated/client/types";
@@ -193,15 +192,17 @@ export function SpielEditor({
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState("");
   // The venue created is the one the match is moved to, so it stands in the box as one chosen from the list does.
-  const createAndChoose = async (formData: FormData): Promise<ActionAnswer> => {
-    const answer = await createSpielortForSpiel(formData);
-    if (!answer.ok) return answer;
-    // A form's action runs in a transition, and an update after its `await` commits outside it.
-    startTransition(() => {
-      set("spielort", answer.value.id);
-      set("mietpreis", String(answer.value.mietpreis));
-    });
-    return { ok: true, value: undefined };
+  const createAndChoose = async (formData: FormData) => {
+    const answer = await createSpielort(formData);
+    if (answer.ok) {
+      const mietpreis = formData.get("default_mietpreis");
+      // A form's action runs in a transition, and an update after its `await` commits outside it.
+      startTransition(() => {
+        set("spielort", answer.value);
+        if (typeof mietpreis === "string") set("mietpreis", mietpreis);
+      });
+    }
+    return answer;
   };
 
   const teamOf = (id: string | null) => (id === null ? undefined : teams?.find((each) => each.id === id));

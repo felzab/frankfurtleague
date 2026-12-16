@@ -137,9 +137,9 @@ describe("each form's posted names meet its lane's keys", () => {
       default_mietpreis: "40",
     };
     everyBoxTyped(names, typed);
-    takes(["POST", "/spielorte", new Response(null, { status: 204 })]);
+    takes(["POST", "/spielorte", { id: ID }]);
 
-    expect(await createSpielort(formOf(names, typed))).toStrictEqual({ ok: true, value: undefined });
+    expect(await createSpielort(formOf(names, typed))).toStrictEqual({ ok: true, value: ID });
     expect(requestsSent()).toStrictEqual([
       [
         "POST /spielorte",

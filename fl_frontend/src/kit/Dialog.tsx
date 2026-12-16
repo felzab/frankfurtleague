@@ -196,7 +196,7 @@ function ActDialog({
   done: Copy;
   opened: HeldOpen;
   /** The act's `run`, or for an act behind the passkey touch its dry run alone. */
-  run: (formData: FormData) => Promise<ActionAnswer>;
+  run: (formData: FormData) => Promise<ActionAnswer<unknown>>;
   /** Sends the inputs past this dialog once the dry run passed, closing it: an act behind the touch. */
   send: ((formData: FormData) => void) | null;
 }) {
