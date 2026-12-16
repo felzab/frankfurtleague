@@ -95,7 +95,6 @@ export function TeamEditor({
   const editor = useEditor(record, (change) => saveTeam({ ...change, saison_id: saison }));
   const { draft, set } = editor;
   const [route, setRoute] = useState<string>(FLAustrittType.rueckzug);
-  const renamed = draft.name !== record.values.name || draft.shorthand !== record.values.shorthand;
   const isClosed = closed !== undefined;
   const departed = row?.departed === true;
 
@@ -108,7 +107,7 @@ export function TeamEditor({
           label={COPY.shared.name}
           name="name"
           kind="text"
-          {...(renamed ? { consequence: WORDS.renameReach } : {})}
+          {...(draft.name === record.values.name ? {} : { consequence: WORDS.renameReach })}
           value={draft.name}
           onChange={(name) => set("name", name)}
         />
@@ -117,6 +116,7 @@ export function TeamEditor({
           name="shorthand"
           holds={5}
           kind="text"
+          {...(draft.shorthand === record.values.shorthand ? {} : { consequence: WORDS.renameReach })}
           value={draft.shorthand}
           onChange={(shorthand) => set("shorthand", shorthand)}
         />
