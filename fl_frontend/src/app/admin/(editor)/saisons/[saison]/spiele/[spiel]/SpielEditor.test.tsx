@@ -85,6 +85,7 @@ function Editor({
   spielorte = [],
   schiedsrichter = [],
   bookedRefusal,
+  withoutEinwilligung = [],
   closed,
 }: {
   values?: SpielValues;
@@ -94,6 +95,7 @@ function Editor({
   spielorte?: EditorProps["spielorte"];
   schiedsrichter?: EditorProps["schiedsrichter"];
   bookedRefusal?: Copy;
+  withoutEinwilligung?: EditorProps["withoutEinwilligung"];
   closed?: EditorProps["closed"];
 }) {
   return (
@@ -130,7 +132,7 @@ function Editor({
       answers={[]}
       aufstellungen={[]}
       photos={[]}
-      withoutEinwilligung={[]}
+      withoutEinwilligung={withoutEinwilligung}
       spielortRules={{}}
       {...(closed === undefined ? {} : { closed })}
     />
@@ -254,6 +256,31 @@ describe("a score typed unlike the report's", () => {
 
     await type("1");
     expect(dropped()).toBeNull();
+  });
+});
+
+// The harm: a name nobody can hold against a shirt, or held against the other club's, so a pupil without the consent
+// ends up on a public picture.
+describe("the people no photo may show", () => {
+  it("stand by club and shirt number, then the ones who wear none", async () => {
+    renderUnderNext(
+      <Editor
+        withoutEinwilligung={[
+          { side: "team2", nummer: "4", name: "Jonas Kuhn" },
+          { side: "team1", nummer: null, name: "Mia Adler" },
+          { side: "team1", nummer: "10", name: "Ben Busch" },
+          { side: "team1", nummer: "7", name: "Jonas Kuhn" },
+          { side: null, nummer: null, name: "Tarek Trainer" },
+        ]}
+      />,
+      AT_ADDRESS,
+    );
+
+    const fold = screen.getByRole("button", { name: new RegExp(WORDS.withoutEinwilligung) });
+    await userEvent.click(fold);
+    const panel = document.getElementById(fold.getAttribute("aria-controls") ?? "");
+    const names = ["AHO7 Jonas Kuhn", "AHO10 Ben Busch", "AHOMia Adler", "EIC4 Jonas Kuhn", "Tarek Trainer"];
+    expect([...(panel?.children ?? [])].map(({ textContent }) => textContent)).toStrictEqual(names);
   });
 });
 

@@ -10,6 +10,7 @@ import { removePicture } from "@/features/reports/removalActs";
 import { admitsElfmeterschiessen, isForfeit, scoreOutcome } from "@/features/spiele/ergebnis";
 import { saveSpiel } from "@/features/spiele/saveSpiel";
 import { adoptsBerichtOf, requiredOf, takesNoErgebnis } from "@/features/spiele/spielValues";
+import { byShirtNumber } from "@/features/spieler/spielerName";
 import { createSpielortForSpiel } from "@/features/spielorte/createSpielort";
 import { SpielortFields } from "@/features/spielorte/SpielortFields";
 import { AdoptLine } from "@/kit/AdoptLine";
@@ -39,7 +40,7 @@ import { uploadPhoto } from "./photoActs";
 import type { ActionAnswer } from "@/core/action";
 import type { BoxRules } from "@/core/boxRules";
 import type { Copy, LockReason, Words } from "@/core/copy";
-import type { FLSaisonPhase, FLSonderereignis } from "@/core/generated/client/types";
+import type { FLSaisonPhase, FLSonderereignis, FLSpielEditorWithoutEinwilligung } from "@/core/generated/client/types";
 import type { ErgebnisVorschlag, SpielValues } from "@/features/spiele/spielValues";
 import type { AdoptActs } from "@/kit/AdoptLine";
 import type { AnswerRow } from "@/kit/AnswerRows";
@@ -143,8 +144,8 @@ export function SpielEditor({
   aufstellungen: ReadonlyArray<CardActRowProps & { id: string }>;
   /** The ids of the match's photos. */
   photos: readonly string[];
-  /** The names of the match's people whom no photo may show, each once. */
-  withoutEinwilligung: readonly string[];
+  /** The match's people whom no photo may show, each once. */
+  withoutEinwilligung: readonly FLSpielEditorWithoutEinwilligung[];
   /** Read on the server, where the venue create's lane is. */
   spielortRules: BoxRules;
   closed?: Copy;
@@ -327,6 +328,11 @@ export function SpielEditor({
             ),
           },
         ];
+  // As a picture shows them: each club's pupils by shirt, then the contact people and the referee, who wear no number.
+  const notToShow = [
+    ...(["team1", "team2"] as const).flatMap((side) => withoutEinwilligung.filter((person) => person.side === side).toSorted(byShirtNumber)),
+    ...withoutEinwilligung.filter((person) => person.side === null),
+  ];
   // Open on a finished season's match too, since a final's photos may come after the season's end.
   const photoSection: EditorSection = {
     id: "photos",
@@ -339,18 +345,22 @@ export function SpielEditor({
         upload={uploadPhoto}
         carry={{ spiel_id: record.id }}>
         {/* Folded, since it can name both squads whole. */}
-        {withoutEinwilligung.length > 0 && (
+        {notToShow.length > 0 && (
           <BlockBox>
             <CardFold
               title={WORDS.withoutEinwilligung}
               level={3}
-              count={withoutEinwilligung.length}>
-              {withoutEinwilligung.map((name) => (
-                <CardActRow
-                  key={name}
-                  name={{ record: name }}
-                />
-              ))}
+              count={notToShow.length}>
+              {notToShow.map(({ side, nummer, name }, index) => {
+                const plaque = side === null ? null : (sides[side]?.plaque ?? null);
+                return (
+                  <CardActRow
+                    key={index}
+                    name={{ record: nummer === null ? name : `${nummer} ${name}` }}
+                    {...(plaque === null ? {} : { plaque })}
+                  />
+                );
+              })}
             </CardFold>
           </BlockBox>
         )}
