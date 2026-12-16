@@ -385,6 +385,7 @@ export default async function SpielEditorPage({ params }: Props) {
       return !bothSides && isForfeit(id) ? { id, locked: ADMIN_COPY.bothTeamsLocked } : { id };
     }),
   ];
+  const adopted = view.spielbericht?.state === "adopted" ? proposalOf(saved, view.spielbericht) : null;
 
   return (
     <SpielEditor
@@ -440,6 +441,7 @@ export default async function SpielEditorPage({ params }: Props) {
       rules={boxRulesOf(saveSpiel)}
       spielbericht={spielberichtOf(saved, view.spielbericht)}
       adoption={adoptionOf(view)}
+      {...(adopted === null ? {} : { adoptedErgebnis: adopted.values })}
       showsBericht={view.spielbericht?.version ?? null}
       answers={answerRows(view, closed)}
       aufstellungen={aufstellungRows(view, closed)}

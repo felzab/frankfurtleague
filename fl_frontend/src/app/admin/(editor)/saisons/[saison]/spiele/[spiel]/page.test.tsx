@@ -218,6 +218,18 @@ describe("the match editor's report", () => {
     expect(lines).toStrictEqual([null, null, COPY.shared.line([proposed, COPY.shared.toast.done.discard]), null]);
   });
 
+  // The harm: a goal corrected on a match whose report is public takes its goals and cards off the page unannounced; or a
+  // report set aside already is said to be dropped again.
+  it("hands the editor the result of an adopted report, and of no other", async () => {
+    const handed = [];
+    for (const state of ["proposed", "differing", "set_aside", "adopted"] as const) {
+      handed.push((await reportOver(state)).adoptedErgebnis);
+    }
+
+    const result = { sonderereignis: "", hasErgebnis: true, tore1: "1", tore2: "0", elfmeterschiessen1: "", elfmeterschiessen2: "" };
+    expect(handed).toStrictEqual([undefined, undefined, undefined, result]);
+  });
+
   describe("proposing a level abandoned group match", () => {
     const abandoned: FLSpielEditorBericht["ergebnis_vorschlag"] = {
       team1_tore: 1,
