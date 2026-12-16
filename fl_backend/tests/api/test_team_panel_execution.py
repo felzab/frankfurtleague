@@ -81,6 +81,7 @@ LEFT_AWAY = spiel(10, "2026-05-24", away=LEFT_AWAY_TEAM)  # The same, the depart
 CALLED_OFF = spiel(11, "2026-05-27", sonderereignis="ausgefallen")  # Its row not yet closed by the hourly pass, asking nothing.
 NOT_ASKED = spiel(12, "2026-06-03")  # No club asked about its date yet, its line-up still in time.
 NOT_ASKED_OVERDUE = spiel(13, "2026-04-02", "11:00:00")  # The same, its line-up overdue.
+NOT_ASKED_REMINDED = spiel(14, "2026-04-03", "11:00:00")  # The same, its line-up inside the reminder's window.
 SPIELE = [
     VORSCHLAG,
     DECLINED,
@@ -95,6 +96,7 @@ SPIELE = [
     CALLED_OFF,
     NOT_ASKED,
     NOT_ASKED_OVERDUE,
+    NOT_ASKED_REMINDED,
 ]
 AUSTRITT = {"type": "rueckzug", "reason": "Schule zieht zurück", "date": "2026-05-01"}
 
@@ -325,11 +327,12 @@ class TestTheOverview:
         ]
         # The matchday's span, which the decline's calendar offers its days from.
         assert {(entry["spieltag_start"], entry["spieltag_end"]) for entry in served["spielbestaetigungen"]} == {("2026-03-01", "2026-06-30")}
-        # Stored, locked within the hour, undated, called off, against a club gone by its day, or in time with no club asked
-        # about its date, a fixture asks for no line-up; the overdue ones come first.
+        # Stored, locked within the hour, undated, called off, against a club gone by its day, or in time with neither a club
+        # asked about its date nor a reminder due, a fixture asks for no line-up; the overdue ones come first.
         assert [(entry["spiel_id"], entry["marks"]["phase"]) for entry in served["aufstellungen"]] == [
             (str(NOT_ASKED_OVERDUE["_id"]), "overdue"),
             (str(OVERDUE["_id"]), "overdue"),
+            (str(NOT_ASKED_REMINDED["_id"]), "open"),
             (str(VORSCHLAG["_id"]), "open"),
             (str(DECLINED["_id"]), "open"),
             (str(MOVED["_id"]), "open"),
@@ -379,6 +382,7 @@ class TestTheTeamsSpiele:
             11: None,
             12: None,
             13: None,
+            14: None,
         }
         marks = {spiel_raw["spiel_nr"]: by_spiel[str(spiel_raw["_id"])]["aufstellung"] for spiel_raw in SPIELE}
         # Undated, against a club gone by the day, or called off: no line-up owed, as the line-up's reminder judges it.

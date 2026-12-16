@@ -15,7 +15,7 @@ from app.api.account.services import (
     withdrawn_by_hand,
 )
 from app.api.aufstellungen.schemas import FLAufstellungMarks
-from app.api.aufstellungen.services import aufstellung_marks, aufstellung_stands
+from app.api.aufstellungen.services import aufstellung_marks, aufstellung_reminder_owed, aufstellung_stands
 from app.api.identity.crud import roles_of
 from app.api.identity.lookup import SubjectLookup
 from app.api.identity.services import find_role_refusal, holds_a_seat, own_seats
@@ -435,11 +435,16 @@ async def get_team_overview(
             )
 
         marks = _marks_of(spiel, germany_now)
-        # Open work alone, and until a club has been asked about the date, a line-up still in time waits for it.
+        # Open work alone: until a club has been asked about the date, a line-up still in time waits for it, or for its
+        # reminder, whose button leads here.
         if (
             marks is not None
             and not marks.stored
-            and (marks.phase == "overdue" or (marks.phase == "open" and spiel[ANSETZUNG_CONFIRMED] is not None))
+            and (
+                marks.phase == "overdue"
+                or aufstellung_reminder_owed(date=spiel.get("date"), time=spiel.get("time"), now=germany_now)
+                or (marks.phase == "open" and spiel[ANSETZUNG_CONFIRMED] is not None)
+            )
         ):
             aufstellungen.append(FLTeamPanelAufstellung(spiel_id=spiel["_id"], ansetzung=view_ansetzung_of(spiel), marks=marks))
 
