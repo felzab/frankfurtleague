@@ -39,20 +39,19 @@ async function admitted({ decided, admission }: RegistrierungEntry, formData: Fo
 }
 
 /**
- * „Ablehnen“ is asked first, since nothing on the page takes a decline back, and the known person stands chosen, which
- * keeps a returning pupil from entering the league twice.
+ * „Ablehnen“ is asked first, since nothing on the page takes a decline back, and no answer stands chosen, since
+ * admitting another person would write them over the stored one's record.
  */
 export function RegistrierungDialog({ entry, open }: { entry: RegistrierungEntry; open: HeldOpen }) {
   const { decided, name, notes, facts, admission } = entry;
-  const person = admission.kind === "asks" ? { record: admission.name } : null;
   return (
     <Dialog
       title={{ record: name }}
       {...(notes === undefined ? {} : { lead: notes })}
       act={{ verb: "admit" }}
       run={(formData) => admitted(entry, formData)}
-      // Its one box, the same-person answer, is the dialog's own, which no lane reads: it always holds a choice.
-      rules={{}}
+      // Its one box, the same-person answer, is the dialog's own, which no lane reads.
+      rules={{ answer: { required: true } }}
       {...(admission.kind === "locked" ? { locked: admission.reason } : {})}
       open={open}
       danger={{
@@ -69,14 +68,13 @@ export function RegistrierungDialog({ entry, open }: { entry: RegistrierungEntry
         },
       }}>
       <Facts facts={facts} />
-      {person !== null && (
+      {admission.kind === "asks" && (
         <RadioGroup
-          label={WORDS.earlierEntry(person)}
+          label={WORDS.earlierEntry({ record: admission.name })}
           name="answer"
           layout="cards"
-          defaultValue={SAME}
           choices={[
-            { id: SAME, label: WORDS.admitAs(person) },
+            { id: SAME, label: WORDS.admitAs },
             { id: OTHER, label: WORDS.otherPerson },
           ]}
         />

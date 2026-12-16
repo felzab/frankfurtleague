@@ -42,7 +42,7 @@ export const AREA_COPY = catalogue({
       declineConsequence: "Die Person kommt nicht in den Kader.",
       /** A contact seat is served no address, so the line names the person alone. */
       earlierEntry: (name: Words) => `Ein früherer Eintrag nennt ${textOf(name)}.`,
-      admitAs: (name: Words) => `Als ${textOf(name)} aufnehmen`,
+      admitAs: "Dieselbe Person, aufnehmen",
       otherPerson: "Andere Person, ablehnen",
     },
   },
