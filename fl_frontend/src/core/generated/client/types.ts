@@ -1352,6 +1352,17 @@ export interface FLBanListResponse {
   ban_list: FLBanListRow[];
 }
 
+/**
+ * A referee's one reminder that a match they officiated has no report yet: the match, and where its report is written.
+ */
+export interface FLBerichtReminderData {
+  ansetzung: FLSpielMailAnsetzung;
+  kind: "bericht_reminder";
+  saison_id: string;
+  /** @pattern ^[0-9a-fA-F]{24}$ */
+  spiel_id: string;
+}
+
 export type FLBewerbungSeatState = (typeof FLBewerbungSeatState)[keyof typeof FLBewerbungSeatState];
 
 export const FLBewerbungSeatState = {
@@ -3148,6 +3159,7 @@ export interface FLOutboxHandout {
     | FLSpielEinteilungLiftedData
     | FLSpielVorschlagDiscardedData
     | FLAufstellungReminderData
+    | FLBerichtReminderData
     | FLSpielAwardedData
     | FLSpielErgebnisVoidedData
     | FLAustrittNoticeData

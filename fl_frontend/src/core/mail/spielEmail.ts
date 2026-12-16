@@ -2,7 +2,7 @@ import "server-only";
 
 import { frontend_config } from "../config";
 import { COPY } from "../copy/shared";
-import { dayOf, formatDateLong, formatDayAndTime, formatEuro, formatInstant, formatTime, timeOf } from "../format";
+import { dayOf, formatDateLong, formatDateLongWithWeekday, formatDayAndTime, formatEuro, formatInstant, formatTime, timeOf } from "../format";
 import { ROUTES } from "../routes";
 import { SERVER_COPY } from "../serverCopy";
 
@@ -11,6 +11,7 @@ import type {
   FLAufstellungReminderData,
   FLAustrittDepartedData,
   FLAustrittNoticeData,
+  FLBerichtReminderData,
   FLSpielAwardedData,
   FLSpielEinteilungData,
   FLSpielEinteilungLiftedData,
@@ -40,32 +41,43 @@ const paarung = ({ team1, team2 }: Pick<FLSpielMailAppointment, "team1" | "team2
 
 const moment = ({ date, time }: FLSpielMailAppointment): string => formatDayAndTime(dayOf(date), timeOf(time));
 
+/** A moment in a move's row, its weekday as the „Datum“ row gives it. */
+const momentWithWeekday = ({ date, time }: FLSpielMailAppointment): string =>
+  `${formatDateLongWithWeekday(dayOf(date))} um ${formatTime(timeOf(time))}`;
+
 /** The day and the hour, one fact to a row, so a reader scanning for the day finds it alone. */
 const whenFacts = ({ date, time }: FLSpielMailAppointment): Fact[] => [
-  { label: FACT.date, value: formatDateLong(dayOf(date)) },
+  { label: FACT.date, value: formatDateLongWithWeekday(dayOf(date)) },
   { label: FACT.time, value: formatTime(timeOf(time)) },
 ];
+
+const sameSlot = (from: FLSpielMailAppointment, to: FLSpielMailAppointment): boolean => from.date === to.date && from.time === to.time;
+
+const sameSides = (from: FLSpielMailAppointment, to: FLSpielMailAppointment): boolean => from.team1 === to.team1 && from.team2 === to.team2;
 
 /**
  * A move's rows, the slot left naming the pairing it held where the sides changed too, since the block stands under the
  * new pairing; a change keeping the day and the hour names them once, as a „Neu“ row repeating them reads as a move.
  */
 function moveFacts(from: FLSpielMailAppointment, to: FLSpielMailAppointment | null): Fact[] {
-  if (to === null) return [{ label: COPY.shared.facts.before, value: moment(from) }];
-  const sidesChanged = from.team1 !== to.team1 || from.team2 !== to.team2;
-  if (from.date === to.date && from.time === to.time) {
+  if (to === null) return [{ label: COPY.shared.facts.before, value: momentWithWeekday(from) }];
+  const sidesChanged = !sameSides(from, to);
+  if (sameSlot(from, to)) {
     return [...whenFacts(to), ...(sidesChanged ? [{ label: COPY.shared.facts.before, value: paarung(from) }] : [])];
   }
-  const previous = sidesChanged ? WORDS.previousPaarung(paarung(from), moment(from)) : moment(from);
+  const previous = sidesChanged ? WORDS.previousPaarung(paarung(from), momentWithWeekday(from)) : momentWithWeekday(from);
   return [
     { label: COPY.shared.facts.before, value: previous },
-    { label: COPY.shared.facts.after, value: moment(to) },
+    { label: COPY.shared.facts.after, value: momentWithWeekday(to) },
   ];
 }
 
 /** Whether a change kept the day and the hour and changed the sides: a new pairing at its slot, which nothing moved. */
-const paarungOnly = (from: FLSpielMailAppointment, to: FLSpielMailAppointment): boolean =>
-  from.date === to.date && from.time === to.time && (from.team1 !== to.team1 || from.team2 !== to.team2);
+const paarungOnly = (from: FLSpielMailAppointment, to: FLSpielMailAppointment): boolean => sameSlot(from, to) && !sameSides(from, to);
+
+/** A move's subject: the day it went to, or its new hour where it kept the day, which alone would name nothing new. */
+const movedSubjectOf = (from: FLSpielMailAppointment, to: FLSpielMailAppointment): Copy =>
+  from.date === to.date && from.time !== to.time ? WORDS.movedTimeSubject(dayOf(to.date), timeOf(to.time)) : WORDS.movedSubject(dayOf(to.date));
 
 function ansetzungBlock(
   ansetzung: FLSpielMailAnsetzung,
@@ -73,26 +85,39 @@ function ansetzungBlock(
   more: readonly Fact[] = [],
 ): NonNullable<Mail["block"]> {
   const when = movedFrom === null ? whenFacts(ansetzung) : moveFacts(movedFrom, ansetzung);
+  // A move that kept the day, the hour and both sides changed the ground, the one part of an Ansetzung left.
+  const spielortOnly = movedFrom !== null && sameSlot(movedFrom, ansetzung) && sameSides(movedFrom, ansetzung);
 
   // A ground nobody assigned, in words: a mail has no glyph for it.
   return {
     title: paarung(ansetzung),
-    facts: [...when, { label: FACT.spielort, value: ansetzung.spielort ?? COPY.shared.notProvided }, ...more],
+    facts: [
+      ...when,
+      { label: spielortOnly ? WORDS.newSpielort : FACT.spielort, value: ansetzung.spielort ?? COPY.shared.notProvided },
+      ...more,
+    ],
   };
 }
 
-/** One cost to a row, so a reader sees which is still open, then the account to pay both to where the host names one. */
+/** One cost to a row, so a reader sees which is still open, then the account and the transfer's reference where the host names one. */
 function kostenbeitragFacts({
+  team,
+  spiel_nr: spielNr,
   kostenbeitrag_mietpreis: mietpreis,
   kostenbeitrag_payment: payment,
   kostenbeitrag_due_on: dueOn,
-}: Pick<FLSpielRequestData, "kostenbeitrag_mietpreis" | "kostenbeitrag_payment" | "kostenbeitrag_due_on">): Fact[] {
+}: Pick<FLSpielRequestData, "team" | "spiel_nr" | "kostenbeitrag_mietpreis" | "kostenbeitrag_payment" | "kostenbeitrag_due_on">): Fact[] {
   const iban = frontend_config.KOSTENBEITRAG_IBAN;
   return [
     { label: WORDS.kostenbeitrag.mietpreis, value: formatEuro(mietpreis) },
     { label: WORDS.kostenbeitrag.payment, value: payment === null ? WORDS.kostenbeitrag.unsettled : formatEuro(payment) },
     { label: WORDS.kostenbeitrag.dueOn, value: formatDateLong(dayOf(dueOn)) },
-    ...(iban === undefined ? [] : [{ label: WORDS.kostenbeitrag.transferTo, value: WORDS.kostenbeitrag.account(iban) }]),
+    ...(iban === undefined
+      ? []
+      : [
+          { label: WORDS.kostenbeitrag.transferTo, value: WORDS.kostenbeitrag.account(iban) },
+          { label: WORDS.kostenbeitrag.reference, value: WORDS.kostenbeitrag.referenceOf({ record: team }, spielNr) },
+        ]),
   ];
 }
 
@@ -114,7 +139,7 @@ export function buildSpielRequestEmail(data: FLSpielRequestData, { origin }: Mai
   // as a request is, its lead naming the new pairing and its block the pairing left.
   const moved = movedFrom !== null && !paarungOnly(movedFrom, ansetzung);
   const [subjectLine, lead]: readonly [Copy, Paragraph] = moved
-    ? [WORDS.movedSubject(day), [WORDS.moved(paarung(ansetzung)), ask]]
+    ? [movedSubjectOf(movedFrom, ansetzung), [WORDS.moved(paarung(ansetzung)), ask]]
     : kind === "spiel_reminder"
       ? [WORDS.reminderSubject(day), [WORDS.noAnswerYet, ask]]
       : [WORDS.requestSubject(day), movedFrom === null ? [ask] : [WORDS.newPaarung(paarung(ansetzung)), ask]];
@@ -132,8 +157,8 @@ export function buildSpielRequestEmail(data: FLSpielRequestData, { origin }: Mai
 }
 
 /**
- * A club's share once it is settled or moved, in the request's own block with the fee's half filled; no button, nothing
- * being left to answer.
+ * A club's share after a save changed it, in the request's own block with the fee's half filled; no button, nothing being
+ * left to answer.
  */
 export function buildSpielKostenbeitragEmail(data: FLSpielKostenbeitragData, { origin }: MailOrigin): Mail {
   const { ansetzung } = data;
@@ -153,7 +178,7 @@ export function buildSpielKostenbeitragEmail(data: FLSpielKostenbeitragData, { o
  * The referee's word that they are booked, or of the slot a move went to while they stay booked, which is then the one
  * mail telling them of the move. No token: the referee answers on their own panel, signed in.
  */
-export function buildSpielEinteilungEmail({ ansetzung, moved_from: movedFrom }: FLSpielEinteilungData, { origin }: MailOrigin): Mail {
+export function buildSpielEinteilungEmail({ ansetzung, payment, moved_from: movedFrom }: FLSpielEinteilungData, { origin }: MailOrigin): Mail {
   const spiel = paarung(ansetzung);
   // A new pairing at its slot books the referee under a first Einteilung's subject, its lead naming the new pairing and
   // its block the pairing left.
@@ -162,12 +187,11 @@ export function buildSpielEinteilungEmail({ ansetzung, moved_from: movedFrom }: 
 
   return {
     audience: "notice",
-    subjectLine: moved ? WORDS.movedSubject(dayOf(ansetzung.date)) : WORDS.bookedSubject(dayOf(ansetzung.date)),
+    subjectLine: moved ? movedSubjectOf(movedFrom, ansetzung) : WORDS.bookedSubject(dayOf(ansetzung.date)),
     origin,
-    paragraphs: [[lead]],
+    paragraphs: [[lead, WORDS.sayYesOrNo]],
     ...(moved ? { opensOnNoun: true } : {}),
-    block: ansetzungBlock(ansetzung, movedFrom),
-    afterBlock: [[WORDS.sayYesOrNo]],
+    block: ansetzungBlock(ansetzung, movedFrom, [{ label: COPY.shared.payment, value: formatEuro(payment) }]),
     button: { label: COPY.shared.end.toOverview, href: `${origin}${SCHIEDSRICHTER_PANEL_PATH}` },
   };
 }
@@ -261,7 +285,7 @@ export function buildSpielNoticeEmail(data: FLSpielMovedData | FLSpielNoticeData
     );
   }
 
-  return onNoun(noticeEmail(WORDS.movedSubject(dayOf(movedTo.date)), origin, lead, ansetzungBlock(movedTo, appointment)));
+  return onNoun(noticeEmail(movedSubjectOf(appointment, movedTo), origin, lead, ansetzungBlock(movedTo, appointment)));
 }
 
 /**
@@ -305,6 +329,19 @@ export function buildAufstellungReminderEmail(
     block: ansetzungBlock(ansetzung, null),
     afterBlock: [[words.dueUntil(formatInstant(dueAt))]],
     button: { label: COPY.shared.end.toOverview, href: `${origin}${ROUTES.teamOverview.path(teamId, saison)}` },
+  };
+}
+
+/** The one reminder to a match's referee that its report is missing; no token, since they write it on its own page, signed in. */
+export function buildBerichtReminderEmail(
+  { spiel_id: spielId, saison_id: saison, ansetzung }: FLBerichtReminderData,
+  { origin }: MailOrigin,
+): Mail {
+  const words = SERVER_COPY.mail.bericht;
+
+  return {
+    ...noticeEmail(words.reminderSubject(dayOf(ansetzung.date)), origin, [words.missing], ansetzungBlock(ansetzung, null)),
+    button: { label: words.toSpielbericht, href: `${origin}${ROUTES.schiedsrichterSpielbericht.path(saison, spielId)}` },
   };
 }
 
@@ -363,7 +400,7 @@ export function buildAustrittNoticeEmail({ team, saison_id: saison, spiele }: FL
       })),
       labelsWrap: true,
     }),
-    afterBlock: [[words.probablyNotPlayed]],
+    afterBlock: [[words.probablyNotPlayed(spiele.length)]],
   };
 }
 

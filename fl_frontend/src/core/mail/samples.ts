@@ -196,6 +196,11 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
       },
     ],
   },
+  bericht_reminder: {
+    group: "saisonsAndSpiele",
+    roles: ["schiedsrichter"],
+    cases: [{ ...MAILED, key: "default", data: { kind: "bericht_reminder", ansetzung: ANSETZUNG, saison_id: SAISON, spiel_id: "[Id]" } }],
+  },
   spiel_awarded: {
     group: "saisonsAndSpiele",
     roles: ["kontakt"],

@@ -38,6 +38,7 @@ const DATE_WITH_WEEKDAY_AND_YEAR = new Intl.DateTimeFormat(SITE_LOCALE, {
 });
 const YEAR = new Intl.DateTimeFormat(SITE_LOCALE, { timeZone: TIME_ZONE, year: "numeric" });
 const DATE_LONG = new Intl.DateTimeFormat(SITE_LOCALE, { timeZone: TIME_ZONE, day: "numeric", month: "long", year: "numeric" });
+const DATE_LONG_WITH_WEEKDAY = new Intl.DateTimeFormat(SITE_LOCALE, { timeZone: TIME_ZONE, dateStyle: "full" });
 const INSTANT = new Intl.DateTimeFormat(SITE_LOCALE, { timeZone: TIME_ZONE, dateStyle: "long", timeStyle: "short" });
 const INSTANT_SHORT = new Intl.DateTimeFormat(SITE_LOCALE, { timeZone: TIME_ZONE, dateStyle: "medium", timeStyle: "short" });
 // A stored time of day names no instant, so it is read in UTC, where no clock change can move it.
@@ -76,6 +77,9 @@ export const formatYear = (day: CalendarDay): string => YEAR.format(asInstant(da
 
 /** „24. Oktober 2026“: a date inside a sentence or a mail. */
 export const formatDateLong = (day: CalendarDay | Date): string => DATE_LONG.format(asInstant(day));
+
+/** „Dienstag, 20. Oktober 2026“: a match's day in a mail's facts, where the weekday says whether it is a school day. */
+export const formatDateLongWithWeekday = (day: CalendarDay): string => DATE_LONG_WITH_WEEKDAY.format(asInstant(day));
 
 /** „15:30“: a stored time of day. */
 export function formatTime(time: TimeOfDay): string {

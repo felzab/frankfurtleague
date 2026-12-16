@@ -240,6 +240,8 @@ class Pass:
     spiel_reinstated: list[TeamNotice] = dataclasses.field(default_factory=list)
     schiedsrichter_spiel_reinstated: list[SchiedsrichterNotice] = dataclasses.field(default_factory=list)
     aufstellungen: list[AufstellungReminder] = dataclasses.field(default_factory=list)
+    # The mailbox of each report reminder, beside the fixture it names.
+    berichte: list[tuple[str, str]] = dataclasses.field(default_factory=list)
     # The mailbox of each exit notice an opponent's seat was sent, which names no row.
     austritt_notices: list[str] = dataclasses.field(default_factory=list)
 
@@ -298,6 +300,9 @@ async def handed_out(database: AsyncDatabase, client: AsyncMongoClient, answer: 
                 # The fixture off the row's key (`aufstellung_reminder_key`), the mail's data naming none.
                 AufstellungReminder(spiel_id=stored[mail.id]["key"].split("/")[1], team=data["team"], address=mail.to, due_at=data["due_at"])
             )
+            continue
+        if kind == "bericht_reminder":
+            pass_.berichte.append((data["spiel_id"], mail.to))
             continue
         if kind == "spiel_einteilung":
             pass_.einteilungen.append(Einteilung(address=mail.to, moved_from=data["moved_from"]))

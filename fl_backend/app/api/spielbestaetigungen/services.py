@@ -37,6 +37,7 @@ from app.api.spiele.schemas import (
     SONDEREREIGNIS_CALLING_OFF_BEFORE_ITS_DAY,
     SONDEREREIGNIS_KEEPING_ITS_SLOT,
     SONDEREREIGNIS_NO_SHOW,
+    SONDEREREIGNIS_WITHOUT_AN_ERGEBNIS,
     FLPatchSpielDataPayload,
     FLSpiel,
     FLSpielElfmeterschiessenPayload,
@@ -1080,7 +1081,7 @@ def rows_told_and_not_asked_since(
     told_by = {"cancelled"} if day is None or clock.german_day(now) < day else {"cancelled", "ansetzung_changed"}
     # Off the rows rather than the close's mails, which an address change deletes once sent, and by no kick-off, which
     # would find a replay's old slot past: such a close owes its notice unless the write followed the row's kick-off,
-    # where a party then hears a true mail alone. The latest alone, so a party asked afresh is the close's.
+    # where a party then hears a true mail alone.
     latest: dict[tuple[str, Any], Mapping[str, Any]] = {}
     for row in sorted(rows, key=lambda row: row["_id"]):
         latest[party_key(row["party"])] = row
@@ -1140,7 +1141,10 @@ def told_of_the_change(*, rows: Iterable[Mapping[str, Any]], change: SpielChange
 
     stored, changed, day = change.stored, change.changed, change.stored.get("date")
     if lifts_a_call_off(stored=stored, changed=changed, now=now):
-        return [Told(row=row, reason="reinstated") for row in rows_told_and_not_asked_since(rows, spiel=changed, day=day, now=now)]
+        # No mail goes for any other event from the fixture's day on, so a party a move alone told never heard it was off.
+        called_off_on = day if stored["sonderereignis"] in SONDEREREIGNIS_WITHOUT_AN_ERGEBNIS else None
+        told = rows_told_and_not_asked_since(rows, spiel=changed, day=called_off_on, now=now)
+        return [Told(row=row, reason="reinstated") for row in told]
     # No close tells a party holding no open row of a later change, so each is judged as a row asking about the slot the
     # fixture stood at, unless nobody was told that slot or the write leaving it decided, called off or a club out ended it.
     austritt_days = [change.stored_austritte[team_id] for side in SIDES if (team_id := team_id_of(stored, side)) in change.stored_austritte]

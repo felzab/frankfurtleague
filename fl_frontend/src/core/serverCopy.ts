@@ -399,7 +399,7 @@ export const SERVER_COPY = catalogue({
         payment: `Anteil am ${COPY.shared.payment}`,
         unsettled: "Steht noch nicht fest",
         dueOn: "Fällig am",
-        /** The site knows no payment, so a request asking again, and a share settled or moved, say that one made counts. */
+        /** The site knows no payment, so a request asking again, and a share a save changed, say that one made counts. */
         paidCounts: "Schon Gezahltes wird angerechnet.",
         /** The league's account, from the host's settings: the request and Kostenbeitrag mails name whom to pay. */
         transferTo: "Überweisung an",
@@ -489,13 +489,21 @@ export const SERVER_COPY = catalogue({
       dueUntil: (moment: string) => ["Trag sie bis zum ", { strong: moment }, " ein."] as const,
     },
 
+    /** The one reminder a match's referee gets while its report is missing, its block under the one sentence. */
+    bericht: {
+      reminderSubject: (day: CalendarDay) => `Erinnerung: Spielbericht vom ${formatDateLong(day)}`,
+      missing: "Der Spielbericht fehlt noch.",
+      toSpielbericht: "Zum Spielbericht",
+    },
+
     /** A club's leaving the season, as its opponents and its own seats and pupils are told it. */
     austrittNotice: {
       /** The team named last, as a name runs to 60 characters and a cut subject keeps what it is about. */
       subject: (team: string) => `Ausgeschieden: ${team}`,
       lead: (team: string, saison: string) => [{ strong: team }, ` ist aus der ${COPY.shared.saisonNameBound(saison)} ausgeschieden.`] as const,
       /** Under the opponents' list: the drawn matches stay, as the league may record a walkover by hand. */
-      probablyNotPlayed: "Diese Spiele finden voraussichtlich nicht statt.",
+      probablyNotPlayed: (count: number) =>
+        count === 1 ? "Dieses Spiel findet voraussichtlich nicht statt." : "Diese Spiele finden voraussichtlich nicht statt.",
     },
 
     /**
@@ -808,6 +816,7 @@ export const SERVER_COPY = catalogue({
       spiel_einteilung_lifted: { name: MAIL_NAME.unbooked },
       spiel_vorschlag_discarded: { name: COPY.shared.state.kept },
       aufstellung_reminder: { name: "Erinnerung an die Aufstellung" },
+      bericht_reminder: { name: "Erinnerung an den Spielbericht" },
       spiel_awarded: { name: COPY.spielplan.sonderereignis.spielverlust },
       spiel_ergebnis_voided: { name: MAIL_NAME.voided },
       schiedsrichter_confirmation: { name: "Eintrag als Schiedsrichter" },

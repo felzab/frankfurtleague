@@ -3050,6 +3050,36 @@
         "title": "FLBanListRow",
         "type": "object"
       },
+      "FLBerichtReminderData": {
+        "description": "A referee's one reminder that a match they officiated has no report yet: the match, and where its report is written.",
+        "properties": {
+          "ansetzung": {
+            "$ref": "#/components/schemas/FLSpielMailAnsetzung"
+          },
+          "kind": {
+            "const": "bericht_reminder",
+            "title": "Kind",
+            "type": "string"
+          },
+          "saison_id": {
+            "title": "Saison Id",
+            "type": "string"
+          },
+          "spiel_id": {
+            "pattern": "^[0-9a-fA-F]{24}$",
+            "title": "Spiel Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "spiel_id",
+          "saison_id",
+          "ansetzung"
+        ],
+        "title": "FLBerichtReminderData",
+        "type": "object"
+      },
       "FLBewerbung": {
         "description": "One school's application to play one season, as stored.",
         "properties": {
@@ -6520,6 +6550,7 @@
                 "austritt_departed": "#/components/schemas/FLAustrittDepartedData",
                 "austritt_notice": "#/components/schemas/FLAustrittNoticeData",
                 "ban": "#/components/schemas/FLBanData",
+                "bericht_reminder": "#/components/schemas/FLBerichtReminderData",
                 "bewerbung_absage": "#/components/schemas/FLBewerbungAbsageData",
                 "bewerbung_confirmation": "#/components/schemas/FLBewerbungLinkData",
                 "bewerbung_objection": "#/components/schemas/FLBewerbungObjectionData",
@@ -6615,6 +6646,9 @@
               },
               {
                 "$ref": "#/components/schemas/FLAufstellungReminderData"
+              },
+              {
+                "$ref": "#/components/schemas/FLBerichtReminderData"
               },
               {
                 "$ref": "#/components/schemas/FLSpielAwardedData"
