@@ -119,7 +119,8 @@ state `fl_backend/app/api/spielbestaetigungen/services.py :: state_of`.\
 
 ### `Spielbericht`
 
-**Is:** one played fixture's report in `spielberichte`, written by its booked referee. It proposes a
+**Is:** one played fixture's report in `spielberichte`, written by its booked referee. While it is
+missing, the site reminds the referee once, by mail, from a day after the kick-off. It proposes a
 result (`ergebnis_vorschlag`, never a club's `vorschlag` of a date): the fixture's result is never
 written from it, only by an administrator in the match editor. Its `bericht.adopted` flag holds that
 an administrator's save decided on what the referee last wrote, and the referee's next write lowers
