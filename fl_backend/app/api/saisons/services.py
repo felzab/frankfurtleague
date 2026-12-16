@@ -22,8 +22,8 @@ from app.api.saisons.schemas import (
     FLStagesSpieltag,
     saison_start,
 )
-from app.api.spiele.schemas import FLSpielJoinedInternal, FLSpielTeamFieldJoinedInternal
-from app.api.spiele.services import podium_of
+from app.api.spiele.schemas import KNOCKOUT_PHASES, FLSpielCommon, FLSpielJoinedInternal, FLSpielTeamFieldJoinedInternal
+from app.api.spiele.services import podium_of, winner_and_loser
 from app.api.spieltage.schemas import FLSpieltag
 from app.api.spieltage.services import find_next_spieltag, order_spieltage
 from app.api.teams.schemas import (
@@ -589,12 +589,21 @@ def holds_a_recorded_fact(spiel: Mapping[str, Any]) -> bool:
     return (spiel.get("spielort") or {}).get("spielort_id") is not None or spiel.get("schiedsrichter") is not None
 
 
+def lacks_its_winner(spiel: FLSpielCommon) -> bool:
+    """Whether a knockout match's result names no winner, level without a shoot-out, by the one rule `winner_and_loser` holds."""
+
+    if spiel.saison_phase not in KNOCKOUT_PHASES or spiel.ergebnis is None:
+        return False
+
+    return winner_and_loser(spiel.team1, spiel.team2, spiel.elfmeterschiessen) is None
+
+
 def find_activation_refusal(*, target_status: str, target_drawn: bool, spieltage_undated: bool, outgoing_unplayed: bool) -> APIError | None:
     """Why this rollover must be refused, or `None`.
 
     `spieltage_undated` is whether a matchday of the target season holds no `start`; `outgoing_unplayed` is whether the
-    incumbent still owes a match by `is_unplayed`, false where there is none, and never asks the target's own fixtures.
-    An open bracket slot owes one as an unscored match does, since neither holds a result.
+    incumbent still owes a match by `is_unplayed` or a winner by `lacks_its_winner`, false where there is none, and never
+    asks the target's own fixtures. An open bracket slot owes one as an unscored match does, since neither holds a result.
     """
 
     # The target first: an incumbent an admin can go and finish is beside the point where the season
