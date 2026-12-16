@@ -74,6 +74,7 @@ const WITHDRAWAL: FLWithdrawalNoticeData = {
   kind: "withdrawal_notice",
   name: NAME,
   seat: { team: TEAM, saison_id: SAISON },
+  phone: COPY.shared.field.examplePhone,
   withdrawn: ["whatsapp", "media"],
   erased: false,
   withdrawn_on: "2030-03-01",
@@ -453,7 +454,7 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
     roles: ["administration"],
     cases: [
       { ...MAILED, key: "withdrawn", data: WITHDRAWAL },
-      { ...MAILED, key: "withdrawn_pupil", data: { ...WITHDRAWAL, seat: null, withdrawn: ["name", "media"] } },
+      { ...MAILED, key: "withdrawn_pupil", data: { ...WITHDRAWAL, phone: null, withdrawn: ["name", "media"] } },
       { ...MAILED, key: "erased", data: { ...WITHDRAWAL, erased: true } },
     ],
   },
