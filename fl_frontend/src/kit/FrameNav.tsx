@@ -708,10 +708,12 @@ function AccountPlace({ account: read }: { account: AccountRead }) {
         <AriaButton
           data-kit-focus="inset"
           className={barPlace({ current: false, host: "aria" })}>
+          {/* The box of the other places' icons, which the larger circle stands out of evenly, so „Konto“ shares the line
+              of their labels. */}
           <span
             aria-hidden
-            className={avatar({ size: "bar" })}>
-            {initials((account.name ?? account.address).record)}
+            className="flex size-4.5 shrink-0 items-center justify-center">
+            <span className={avatar({ size: "bar" })}>{initials((account.name ?? account.address).record)}</span>
           </span>
           {COPY.template.account}
         </AriaButton>
