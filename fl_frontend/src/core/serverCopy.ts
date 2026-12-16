@@ -120,7 +120,6 @@ const MAIL_NAME = {
   objection: "Widerspruch zum Eintrag",
   zusage: "Zusage",
   absage: "Absage",
-  departed: "Ausgeschieden",
   voided: "Ergebnis gelöscht",
   passkeyAdded: "Passkey eingerichtet",
   passkeyErased: "Passkey gelöscht",
@@ -493,7 +492,7 @@ export const SERVER_COPY = catalogue({
     /** A club's leaving the season, as its opponents and its own seats and pupils are told it. */
     austrittNotice: {
       /** The team named last, as a name runs to 60 characters and a cut subject keeps what it is about. */
-      subject: (team: string) => `${MAIL_NAME.departed}: ${team}`,
+      subject: (team: string) => `Ausgeschieden: ${team}`,
       lead: (team: string, saison: string) => [{ strong: team }, ` ist aus der ${COPY.shared.saisonNameBound(saison)} ausgeschieden.`] as const,
       /** Under the opponents' list: the drawn matches stay, as the league may record a walkover by hand. */
       probablyNotPlayed: "Diese Spiele finden voraussichtlich nicht statt.",
@@ -798,7 +797,7 @@ export const SERVER_COPY = catalogue({
       spiel_reminder: { name: "Erinnerung an die Anfrage" },
       spiel_kostenbeitrag: {
         name: MAIL_NAME.kostenbeitrag,
-        occasion: "Sobald beide Teams zugesagt haben und das Honorar feststeht, nach einer Änderung erneut",
+        occasion: "Wenn sich der Anteil nach der Anfrage ändert",
       },
       spiel_einteilung: { name: MAIL_NAME.booked, occasion: BEFORE_SPIEL },
       spiel_moved: { name: MAIL_NAME.moved },
@@ -817,8 +816,8 @@ export const SERVER_COPY = catalogue({
       bewerbung_absage: { name: MAIL_NAME.absage },
       kontakt_confirmation: { name: "Eintrag im Team" },
       invitation: { name: ADMIN_COPY.team.registrierungLink, cases: { replaced: COPY.team.linkVoidConsequence } },
-      austritt_notice: { name: MAIL_NAME.departed },
-      austritt_departed: { name: "Eigenes Team ausgeschieden", cases: { replaced: "Vor Saisonbeginn ersetzt" } },
+      austritt_notice: { name: "Austritt eines Gegners" },
+      austritt_departed: { name: "Austritt des eigenen Teams", cases: { replaced: "Vor Saisonbeginn ersetzt" } },
       registrierung_confirmation: { name: COPY.page.registrierungConfirmation },
       registrierung_absage: { name: ADMIN_COPY.actionLog.action["registrierung.declined"] },
       kader_admitted: {
