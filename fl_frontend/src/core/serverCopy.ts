@@ -28,6 +28,7 @@ import {
   formatNumber,
   formatOrdinal,
   formatSigned,
+  formatTime,
 } from "./format";
 
 import type { Copy, TextLink, Wait, Words } from "./copy";
@@ -86,6 +87,7 @@ const punkteWith = (points: number) => (points === 0 ? "null Punkten" : boundBy(
 const BEWERBUNG_CLOSED = "Das Bewerbungsfenster ist geschlossen";
 const bewerbungOpensOn = (day: CalendarDay) => `Das Bewerbungsfenster öffnet am ${formatDateLong(day)}`;
 const REGISTRIERUNG_CLOSED = "Die Registrierung ist geschlossen";
+const REGISTRIERUNG_LINK_FROM_TEAM = "Den Registrierungslink bekommst du von deinem Team";
 // The landing band's two sentences while a window is open.
 const windowOpenUntil = (until: CalendarDay) => `Das Bewerbungsfenster ist bis ${formatDateLong(until)} offen.`;
 const startsOn = (start: Date) => `Die Saison beginnt am ${formatDateLong(start)}.`;
@@ -403,11 +405,18 @@ export const SERVER_COPY = catalogue({
         /** The league's account, from the host's settings: the request and Kostenbeitrag mails name whom to pay. */
         transferTo: "Überweisung an",
         account: (iban: string) => `${VEREIN_NAME}, IBAN ${iban}`,
+        /** What the transfer names, by the club paying and its match: pupils pay from accounts no club's name stands on. */
+        reference: "Verwendungszweck",
+        referenceOf: (team: Words, spielNr: number) => `${textOf(team)}, ${COPY.spielplan.number(spielNr)}`,
       },
 
       /** A move, by the day the fixture moved to, or by the day it left where it holds no new one yet. */
       movedSubject: (day: CalendarDay) => `${MAIL_NAME.moved}: Spiel auf den ${formatDateLong(day)}`,
       movedFromSubject: (day: CalendarDay) => `${MAIL_NAME.moved}: Spiel am ${formatDateLong(day)}`,
+      /** A move within its day, by the hour it moved to. */
+      movedTimeSubject: (day: CalendarDay, time: TimeOfDay) => `${MAIL_NAME.moved}: Spiel am ${formatDateLong(day)} auf ${formatTime(time)}`,
+      /** The ground's row where a move kept the day, the hour and both sides. */
+      newSpielort: "Neuer Spielort",
       moved: (spiel: Words) => `${textOf(spiel)} ist verlegt.`,
       /** A new pairing at the slot the fixture keeps, by the new pairing: the change a club or a referee is told of. */
       newPaarung: (spiel: Words) => `Am selben Termin spielt jetzt ${textOf(spiel)}.`,
@@ -1077,6 +1086,8 @@ export const SERVER_COPY = catalogue({
       notAdmitted: "Dein Team hat dich noch nicht aufgenommen.",
       /** A contact person whose confirmed seat waits on the league's decision on its application. */
       bewerbung: "Über die Bewerbung entscheidet die Liga.",
+      /** The same while another seat of that application is unconfirmed. */
+      seatsUnconfirmed: "Noch nicht alle Kontaktpersonen haben bestätigt.",
     },
     schiedsrichter: {
       /** Before the kick-off, named by its day and time as the match's row names them (`COPY.spielplan.when`). */
@@ -1476,12 +1487,14 @@ export const SERVER_COPY = catalogue({
     /** Shown to a nominee alone, whose squad entry stands outside the squad's cap. */
     nominee: "Du wirst nachnominiert und spielst nur, wenn deinem Team sonst jemand fehlt.",
     /** No public page leads to the form. */
-    linkFromTeam: "Den Registrierungslink bekommst du von deinem Team.",
+    linkFromTeam: `${REGISTRIERUNG_LINK_FROM_TEAM}.`,
     end: {
       /** The outcome replacing the form, a replayed press alike: the title is what the pupil does next, its word joiner keeping „E-Mail“ whole where Anton has no non-breaking hyphen. */
       submitted: "Bestätige deine Registrierung per E-\u2060Mail",
       /** A paused link; an ended season's reads `bewerbung.end.over`. */
       closed: REGISTRIERUNG_CLOSED,
+      /** The form's address opened without a link, where the team's own link still works. */
+      linkMissing: REGISTRIERUNG_LINK_FROM_TEAM,
       /** A team not in the season, or out of it. */
       teamNotEntered: "Das Team spielt nicht mit",
     },
