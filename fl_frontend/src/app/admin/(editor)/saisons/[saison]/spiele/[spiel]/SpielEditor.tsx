@@ -254,7 +254,8 @@ export function SpielEditor({
       sonderereignis,
     );
   const elfmeterschiessenTyped = draft.elfmeterschiessen1 !== "" || draft.elfmeterschiessen2 !== "";
-  // Whether the score, once typed whole, is not the standing report's, proposed or adopted, a shoot-out counted only while shown.
+  // Whether the score, its shoot-out typed whole or left empty, is not the standing report's, proposed or adopted, a shoot-out
+  // counted only while shown.
   const reported = adoption === null || adoption.differing ? adoptedErgebnis : adoption.values;
   const scoredValues: SpielValues = elfmeterschiessen ? draft : { ...draft, elfmeterschiessen1: "", elfmeterschiessen2: "" };
   const dropsBericht =
@@ -262,7 +263,7 @@ export function SpielEditor({
     scored &&
     draft.tore1 !== "" &&
     draft.tore2 !== "" &&
-    (!elfmeterschiessen || (draft.elfmeterschiessen1 !== "" && draft.elfmeterschiessen2 !== "")) &&
+    (!elfmeterschiessen || (draft.elfmeterschiessen1 === "") === (draft.elfmeterschiessen2 === "")) &&
     Object.entries(reported).some(([key, value]) => scoredValues[key as keyof SpielValues] !== value);
   const storedScore =
     record.values.hasErgebnis && record.values.tore1 !== "" && record.values.tore2 !== ""

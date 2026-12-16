@@ -71,6 +71,7 @@ function Editor({
   values = STORED,
   adoption = ADOPTION,
   adoptedErgebnis,
+  phase = "gruppenphase",
   teams = null,
   setAside = null,
   spielorte = [],
@@ -82,6 +83,7 @@ function Editor({
   values?: SpielValues;
   adoption?: Adoption | null;
   adoptedErgebnis?: Adoption["values"];
+  phase?: EditorProps["phase"];
   teams?: EditorProps["teams"];
   setAside?: Copy | null;
   spielorte?: EditorProps["spielorte"];
@@ -96,7 +98,7 @@ function Editor({
       preview={ADOPTION.text}
       record={{ id: SPIEL_ID, version: 3, values }}
       spielNr={7}
-      phase="gruppenphase"
+      phase={phase}
       elfmeterschiessenInGruppenphase={false}
       begun
       sides={{
@@ -248,6 +250,23 @@ describe("a score typed unlike the report's", () => {
 
     await type("1");
     expect(dropped()).toBeNull();
+  });
+
+  it("says so on a level knockout match too, whose shoot-out a save may leave empty", async () => {
+    renderUnderNext(
+      <Editor
+        phase="finale"
+        adoption={null}
+        adoptedErgebnis={ADOPTION.values}
+      />,
+      AT_ADDRESS,
+    );
+    const [, box] = screen.getAllByRole("textbox", { name: new RegExp(COPY.shared.tore) });
+    if (box === undefined) throw new Error("the score shows no box for the second club's goals");
+    await userEvent.clear(box);
+    await userEvent.type(box, "1");
+
+    expect(screen.queryByText(WORDS.spielberichtDropped)).not.toBeNull();
   });
 });
 

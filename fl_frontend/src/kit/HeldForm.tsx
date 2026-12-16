@@ -68,9 +68,8 @@ const judgedFor = (faults: FieldFaults, control: Element): readonly Control[] =>
 };
 
 /**
- * To the middle, where the label over the box is in sight too. Safari's own scroll to a box just focused ignores the root's
- * scroll padding, so the frame's bar covers the box or its label. No bar covers a dialog, where this call would move the
- * page behind as well.
+ * To the middle, since Safari's own scroll leaves the box or its label under the frame's bar; not in a dialog, where the
+ * call would move the page behind as well.
  */
 const scrollToFaultedBox = (form: HTMLFormElement): void => {
   if (form.closest('[role="dialog"]') === null) form.querySelector(":focus")?.scrollIntoView({ block: "center" });
