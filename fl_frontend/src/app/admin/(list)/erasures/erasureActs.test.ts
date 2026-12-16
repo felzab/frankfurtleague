@@ -11,6 +11,7 @@ import { captureLog } from "@/test-support/stdoutCapture";
 import type { FLErasureViewResponse } from "@/core/generated/client/types";
 
 const ERASED = "max@example.org";
+const TYPED = { label: COPY.shared.emailAddress, value: { record: ERASED } };
 
 const NO_RECORDS: FLErasureViewResponse = {
   spieler: 0,
@@ -100,7 +101,7 @@ describe("the erasure's question", () => {
 
     expect(await asked()).toMatchObject({
       consequence: ADMIN_COPY.erasure.consequence,
-      facts: [{ label: COPY.template.account, value: { record: "1" } }],
+      facts: [TYPED, { label: COPY.template.account, value: { record: "1" } }],
     });
   });
 
@@ -112,6 +113,7 @@ describe("the erasure's question", () => {
     expect(await asked()).toMatchObject({
       consequence: ADMIN_COPY.erasure.consequence,
       facts: [
+        TYPED,
         { label: COPY.template.account, value: { record: "1" } },
         { label: COPY.shared.passkeys, value: { record: "2" } },
         { label: COPY.shared.erasureCount.grant, value: { record: "1" } },
@@ -120,7 +122,7 @@ describe("the erasure's question", () => {
   });
 
   it("says an address holds nothing only where the league and the sign-in store both do", async () => {
-    expect(await asked()).toMatchObject({ consequence: COPY.shared.nothingAtAddress, facts: [] });
+    expect(await asked()).toMatchObject({ consequence: COPY.shared.nothingAtAddress, facts: [TYPED] });
   });
 });
 
