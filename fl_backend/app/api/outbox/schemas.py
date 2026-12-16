@@ -70,8 +70,7 @@ class FLGrantData(BaseReadModel):
     new_address: str | None
     # When what waits takes effect, on a start alone.
     effective_from: AwareDatetime | None
-    # Whom this copy reaches, as each recipient's copy is composed: the person the notice is about, and the owner, who has
-    # nobody above to report a wrong change to.
+    # Whom this copy reaches, as each recipient's copy is composed: the person the notice is about, and the owner.
     concerned: bool
     owner: bool
 
@@ -82,7 +81,7 @@ type FLWithdrawalNoticeChoice = Literal["name", "whatsapp", "media"]
 
 
 class FLWithdrawalNoticeSeat(BaseReadModel):
-    """The contact seat a withdrawal was pressed on: its club's name on that row or application, and the season."""
+    """The club a person is named with, by its name on that season's row or on the application, and the season."""
 
     team: str
     saison_id: str
@@ -94,8 +93,10 @@ class FLWithdrawalNoticeData(BaseReadModel):
     kind: Literal["withdrawal_notice"]
     # The person as their record names them, the name an administrator reads on its page.
     name: str
-    # Null on a pupil's, a referee's or a registration's record, and on an erasure.
+    # Null where the person's record leads to no club in any season, as a referee entered without one.
     seat: FLWithdrawalNoticeSeat | None
+    # The number a WhatsApp group shows a member by; null unless WhatsApp is among `withdrawn`.
+    phone: str | None
     withdrawn: list[FLWithdrawalNoticeChoice] = Field(min_length=1)
     # Set where the person erased their account, which ended every consent of `withdrawn` with its records.
     erased: bool
