@@ -54,6 +54,14 @@ describe("the fixture request", () => {
     expect(mail.button?.href).toBe(`${ORIGIN}${ROUTES.teamOverview.path(data.team_id, data.saison_id)}`);
   });
 
+  /* Without its weekday, a contact person answers for a day they cannot see is a school day. */
+  it("names the weekday beside the match's day", () => {
+    const block = mailFor("spiel_request", { ...data, kind: "spiel_request" }, { token: null, secret: null, origin: ORIGIN }).block;
+    const facts = block !== undefined && "facts" in block ? block.facts : [];
+
+    expect(facts[0]).toStrictEqual({ label: COPY.spielplan.fact.date, value: "Freitag, 20. November 2026" });
+  });
+
   /* A half left out, rounded, or an unbooked referee's fee read as nothing owed, is noticed only by a team that asks. */
   it.each([
     { kind: "spiel_request" as const, of: "a booked referee's fee", payment: 10, reads: "10,00\u00A0€" },

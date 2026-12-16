@@ -2,7 +2,7 @@ import "server-only";
 
 import { frontend_config } from "../config";
 import { COPY } from "../copy/shared";
-import { dayOf, formatDateLong, formatDayAndTime, formatEuro, formatInstant, formatTime, timeOf } from "../format";
+import { dayOf, formatDateLong, formatDateLongWithWeekday, formatDayAndTime, formatEuro, formatInstant, formatTime, timeOf } from "../format";
 import { ROUTES } from "../routes";
 import { SERVER_COPY } from "../serverCopy";
 
@@ -42,7 +42,7 @@ const moment = ({ date, time }: FLSpielMailAppointment): string => formatDayAndT
 
 /** The day and the hour, one fact to a row, so a reader scanning for the day finds it alone. */
 const whenFacts = ({ date, time }: FLSpielMailAppointment): Fact[] => [
-  { label: FACT.date, value: formatDateLong(dayOf(date)) },
+  { label: FACT.date, value: formatDateLongWithWeekday(dayOf(date)) },
   { label: FACT.time, value: formatTime(timeOf(time)) },
 ];
 
