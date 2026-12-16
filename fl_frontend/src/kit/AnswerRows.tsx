@@ -20,7 +20,7 @@ export type AnswerRow = {
   chip: ChipProps;
   /** The muted line under the name: the answer's date and what it proposes, or when an answer is due. */
   line: Words;
-  /** The party's reason in its own words, which keeps the line breaks it was written with. */
+  /** The party's reason in its own words, or the league's for a Zusage it entered, keeping the line breaks it was written with. */
   reason?: Words;
   /** The acts the league takes on the party's answer, the page's own, one or two kit buttons. */
   acts?: ReactElement;

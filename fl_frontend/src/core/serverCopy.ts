@@ -368,7 +368,7 @@ export const SERVER_COPY = catalogue({
     buttonLink: "Falls der Knopf nicht geht, öffne diesen Link:",
     /** The Art. 21 DSGVO objection, set apart from the rest as Art. 21 (4) asks, around the league's address. */
     objection: (address: string) => objectionRight({ address }),
-    /** The mail's last line, by its kind: what a reader the mail was not meant for does. */
+    /** What a reader the mail was not meant for does, by the mail's kind. */
     notYou: {
       signIn: "Du hast keinen Code angefordert? Dann ignoriere diese E-Mail.",
       security: "Stimmt das nicht? Dann antworte sofort auf diese E-Mail.",
@@ -675,6 +675,8 @@ export const SERVER_COPY = catalogue({
     withdrawalNotice: {
       subject: (name: string) => `${ADMIN_COPY.withdrawal.object}: ${name}`,
       erasedSubject: (name: string) => `Konto gelöscht: ${name}`,
+      /** Over the rows that find the person in a group or a squad. */
+      factsTitle: ADMIN_COPY.spieler.person,
       lead: (name: string, withdrawn: readonly FLWithdrawalNoticeChoice[], seat: FLWithdrawalNoticeSeat | null) => {
         // By commas alone, since „Fotos und Videos“ holds an „und“ of its own.
         const consents = withdrawn.map((choice) => ADMIN_COPY.withdrawal.choice[choice]).join(", ");
@@ -726,7 +728,7 @@ export const SERVER_COPY = catalogue({
      */
     deletion: {
       bewerbung: {
-        // True of a lapse and of an application undecided at its season's end alike.
+        // True of a lapse and of an application undecided at its season's start alike.
         lead: (saison: string) => `Die Bewerbung für die ${COPY.shared.saisonNameBound(saison)} kam nicht zustande.`,
       },
     },

@@ -102,7 +102,7 @@ export const COPY = catalogue({
       // A name's examples, by the box, each within the backend's name pattern: letters, hyphens, apostrophes and spaces.
       exampleFirstName: "Anna",
       exampleLastName: "Weber",
-      // Within a shirt number's 1 to 30 too, whose box would refuse a larger example.
+      // Within a shirt number's 1 to 30 too.
       exampleDigits: "12",
       // A reserved domain, as the address example's is.
       exampleUrl: "https://example.com",
@@ -172,7 +172,7 @@ export const COPY = catalogue({
     logo: "Logo",
     photoOf: (name: Words) => `${PHOTO} von ${textOf(name)}`,
     logoOf: (name: Words) => `Logo von ${textOf(name)}`,
-    /** A chosen file the browser cannot decode as a picture, on the picture box's status line. */
+    /** A chosen file the browser cannot decode as a picture. */
     unreadablePicture: "Diese Datei ist kein lesbares Bild.",
     viewer: {
       alt: (place: number, total: number) => `${PHOTO} ${ofTotal(place, total)}`,
@@ -272,7 +272,7 @@ export const COPY = catalogue({
       none: (plural: Copy) => `Noch keine ${plural}.`,
       /** For a masculine or neuter noun: „Noch kein Kader.“ */
       noneOne: (noun: Copy) => `Noch kein ${noun}.`,
-      /** An Übersicht card holding no open work: nothing is waiting, where `none` would say something is still to come. */
+      /** A list of open work holding none: nothing is waiting, where `none` would say something is still to come. */
       nothingOpen: "Nichts offen.",
       /** A run's list a person left every row out of: the records stand, where `none` would say there are none yet. */
       skipped: (plural: Copy) => `Alle ${plural} übersprungen.`,

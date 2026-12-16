@@ -153,10 +153,11 @@ async def patch_spiel(
     A save moving nothing writes no fixture and raises no `version`, with `adopts_bericht` stamping the Spielbericht alone
     and refused where that stamp matches nothing. A save lifting a call-off tells each party the call-off told, still the
     fixture's, at its address as it stands, that the match takes place after all. Until a pass asks those parties afresh,
-    each later change of the fixture, by this save or as another fixture's save rewrites it, tells each of them what the
-    pass would tell a party still asked about the slot the fixture stood at: that it moved, that it is off again, or, to
-    a referee taken off it, that the booking is lifted. A `dry_run` writes nothing and answers the same report, with the
-    later results it would delete, which the save's `voided_ergebnisse` must name back.
+    or, from the fixture's day on, the parties a pass told of a move, each later change of the fixture, by this save or
+    as another fixture's save rewrites it, tells each of them what the pass would tell a party still asked about the slot
+    the fixture stood at: that it moved, that it is off, or, to a referee taken off it, that the booking is lifted. A
+    `dry_run` writes nothing and answers the same report, with the later results it would delete, which the save's
+    `voided_ergebnisse` must name back.
     """
 
     if dry_run:

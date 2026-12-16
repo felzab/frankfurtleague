@@ -113,7 +113,9 @@ removed outright, with no row here brought up to date.
   confirmed. While every group is full, a complete application enters only through a replacement,
   which accepts it into a departed club's place with its people and its „Zusage“, as an acceptance
   would. An acceptance enters its club only while the season is `future`, save through the
-  replacement, which also enters an `active` season until its start (`replace_saison_started`).
+  replacement, which also enters an `active` season until its start (`replace_saison_started`). From
+  that start an `active` season's undecided applications are deleted by the next hourly pass, since
+  none can enter any more.
 - **Registration** — the season records a second window of its own, `registrierung`, which holds an
   end alone. It opens when the season is activated and runs to that end, which falls before the
   season's start (`registrierung_window_reaches_saison_start`), and its `open` flag pauses the link
@@ -131,7 +133,8 @@ removed outright, with no row here brought up to date.
 - **Activation** — `POST /saisons/{saison_id}/activate` is the only path to `active`. It refuses a
   season holding no fixtures (`activate_target_undrawn`) and one whose matchdays are not all dated
   (`activate_spieltage_undated`). It demotes the incumbent to `past`, which is refused while that
-  incumbent still has fixtures neither played nor cancelled (`activate_saison_unfinished`).
+  incumbent still has fixtures neither played nor cancelled, or a knockout fixture stored level
+  without its shoot-out (`activate_saison_unfinished`).
 - **`past`** — the end, and there is no way out of it. A finished season's points, its groups and
   the table derived from them are the record of what happened, and activating it again would reopen
   all three (`saison_past`). A season closed by mistake is repaired at the database. Its clubs'

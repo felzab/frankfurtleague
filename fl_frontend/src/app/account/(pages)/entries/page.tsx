@@ -98,7 +98,10 @@ function entriesOf({ spieler, schiedsrichter, registrierungen, seats, bewerbunge
         label: WORDS.schein,
         value: row.schein_expires_on === null ? COPY.shared.noValue : COPY.shared.validUntil(dayOf(row.schein_expires_on)),
       },
-      fact(COPY.shared.emailAddress, row.kontakt.email),
+      {
+        label: COPY.shared.emailAddress,
+        value: row.kontakt.email === null ? COPY.shared.noValue : { record: row.kontakt.email, address: true },
+      },
       fact(COPY.shared.facts.phone, row.kontakt.phone),
       fact(COPY.shared.payment, row.default_payment === null ? null : formatEuro(row.default_payment)),
     ],
@@ -127,6 +130,7 @@ function entriesOf({ spieler, schiedsrichter, registrierungen, seats, bewerbunge
     media: row.media,
     // Withdraw-only: a grant on a pending registration waits on its team's admission.
     givable: false,
+    opens: WORDS.afterAdmission,
   }));
   const seated = seats.map((seat): Entry => ({
     id: `seat-${seat.team_id}-${seat.saison_id}`,
@@ -154,6 +158,7 @@ function entriesOf({ spieler, schiedsrichter, registrierungen, seats, bewerbunge
     media: bewerbung.media,
     // Withdraw-only: a grant on a pending application is its confirmation page's alone.
     givable: false,
+    opens: WORDS.afterZusage,
   }));
   return [...pupil, ...registered, ...refereed, ...seated, ...applied];
 }

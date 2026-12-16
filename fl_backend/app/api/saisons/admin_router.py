@@ -1206,7 +1206,7 @@ async def post_invitations_mail(
     """Mail every admitted team of this season its registration link, the live one it holds or a new one, to its confirmed seats.
 
     A team that has left the season, holds no confirmed seat or was already sent its live link is skipped and left as it
-    was, so pressing twice mails nobody twice. A season storing no registration window refuses the press.
+    was, so pressing twice mails nobody twice, and a season storing no registration window refuses the press.
     """
 
     saison_raw = await pull_one_from_db(collection=saisons_collection, db_filter={"_id": saison_id}, projection=["status", "registrierung"])
