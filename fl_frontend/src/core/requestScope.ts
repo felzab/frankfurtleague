@@ -132,7 +132,7 @@ export function boundCall(ownBoundMs: number): AbortSignal {
 
   if (store !== undefined && left <= 0) return AbortSignal.abort(new DOMException("The request's deadline had passed.", "TimeoutError"));
 
-  return AbortSignal.timeout(store === undefined || ownBoundMs <= left ? ownBoundMs : left);
+  return AbortSignal.timeout(store === undefined || ownBoundMs <= left ? ownBoundMs : Math.floor(left));
 }
 
 /**

@@ -23265,7 +23265,7 @@
     },
     "/api/spielbestaetigungen/{spielbestaetigung_id}/adopt": {
       "post": {
-        "description": "Move a fixture to the date and hour a club's open decline proposes, through the fixture's own save and refused as it is.\n\nThe next confirmation pass closes every party's row about the slot left, tells each of the move and asks about the\nnew slot. As every save does, it tells each party a lifted call-off told of a fixture its bracket resolution\nre-fields what the pass would tell a party still asked.",
+        "description": "Move a fixture to the date and hour a club's open decline proposes, through the fixture's own save and refused as it is.\n\nThe next confirmation pass closes every party's row about the slot left, tells each of the move and asks about the\nnew slot. As every save does, it tells each party told of a fixture and not asked since what the pass would tell a\nparty still asked.",
         "operationId": "spielbestaetigungen_adopt_spielbestaetigung",
         "parameters": [
           {
@@ -23393,7 +23393,7 @@
     },
     "/api/spielbestaetigungen/{spielbestaetigung_id}/discard": {
       "post": {
-        "description": "Close a club's open decline proposing another date, which then stands as that club's one answer to this Ansetzung.\n\nThe public fixture counts it as the club's agreement, and the club is told that the date stands; both clubs are told\ntheir share where that agreement settles it.",
+        "description": "Close a club's open decline proposing another date, which then stands as that club's one answer to this Ansetzung.\n\nThe public fixture counts it as the club's agreement, and the club is told that the date stands.",
         "operationId": "spielbestaetigungen_discard_spielbestaetigung",
         "parameters": [
           {

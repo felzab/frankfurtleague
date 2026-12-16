@@ -33,13 +33,7 @@ from app.api.spielbestaetigungen.services import (
     foreign_row_refusal,
     vorschlag_payload,
 )
-from app.api.spiele.crud import (
-    owe_the_kostenbeitrag_in_session,
-    pull_booked_slots,
-    pull_saison_membership,
-    pull_settled_share,
-    pull_spieltag_span,
-)
+from app.api.spiele.crud import pull_booked_slots, pull_saison_membership, pull_spieltag_span
 from app.api.spiele.schemas import FLSpiel
 from app.api.spiele.services import find_claims_made, find_clash_refusal, find_eligibility_refusal, find_spiel_date_refusal
 from app.core.crud import anchor_in_db, patch_one_in_db, pull_many_from_db, refuse, refuse_faults
@@ -47,7 +41,6 @@ from app.core.dependencies import (
     DBClient,
     GermanDay,
     GermanyNow,
-    OutboxCollection,
     SaisonsCollection,
     SaisonTeamsCollection,
     SaisonTeamsReadCollection,
@@ -186,7 +179,6 @@ async def post_team_answer(
     spiele_collection: SpieleCollection,
     saison_teams_collection: SaisonTeamsCollection,
     spieltage_collection: SpieltageReadCollection,
-    outbox_collection: OutboxCollection,
     records: SubjectLookup,
     db: DBClient,
     germany_now: GermanyNow,
@@ -254,8 +246,6 @@ async def post_team_answer(
             )
             refuse(as_judged_on_the_stored_vorschlag(find_clash_refusal(date=proposed.date, time=proposed.time, booked=booked)))
 
-        settled = await pull_settled_share(spiele_collection=spiele_collection, spiel_id=row["spiel_id"], session=session)
-
         # A seat answering under this press conflicts with the write, and the retry's judgement above refuses it.
         await patch_one_in_db(
             collection=spielbestaetigungen_collection,
@@ -284,17 +274,6 @@ async def post_team_answer(
             ),
             record_id=spielbestaetigung_id,
             saison_id=str(row["saison_id"]),
-            session=session,
-        )
-
-        # The second club's agreement while a referee is booked settles both clubs' share.
-        await owe_the_kostenbeitrag_in_session(
-            spiel_id=row["spiel_id"],
-            before=settled,
-            spiele_collection=spiele_collection,
-            saison_teams_collection=saison_teams_collection,
-            outbox_collection=outbox_collection,
-            now=germany_now,
             session=session,
         )
 
