@@ -104,7 +104,7 @@ from app.core.routing import SAFE
 from app.core.security import BASE_TIER
 from app.core.transactions import transact
 from app.shared.folding import name_of
-from app.shared.links import confirmation_deadline_from, deadline_passed, find_age_refusal, find_expired_token_refusal
+from app.shared.links import deadline_passed, find_age_refusal, find_expired_token_refusal
 from app.shared.mailbox import OPEN_LINKS_PER_MAILBOX, mailbox_anchor_ids, mailbox_of
 from app.shared.schemas.bounds import BEWERBUNG_KONTAKT_MIN_AGE_YEARS
 from app.shared.schemas.confirmation import FLConfirmationViewExpired, FLTokenPayload
@@ -241,7 +241,6 @@ async def post_bewerbung(
             ),
         )
 
-        confirmation_deadline = confirmation_deadline_from(today=today)
         stored_kontakte = compose_kontakte(kontakte=bewerbung_data.kontakte.model_dump(mode="json"), today=today)
 
         open_links = await _open_links_by_mailbox(
@@ -250,6 +249,8 @@ async def post_bewerbung(
         # A mailbox past the bound is owed nothing and nothing refuses the press, its seat standing unmailed for an
         # administrator to send; the answer is the same either way, so it tells a stranger nothing about the address.
         unmailed = seats_past_the_bound(kontakte=stored_kontakte, open_links=open_links)
+        # Each seat's bookkeeping and its own deadline, so the sweep and the links have something to judge.
+        confirmations = compose_confirmations(today=today, unmailed=unmailed)
         # A mailbox this press may still mail: a rival's commit since this snapshot, the count's own, is then a write conflict and
         # the retry reads its row. One found full is mailed nothing and left alone, so a flood contends only until the bound.
         await anchor_mailboxes_in_db(
@@ -274,8 +275,7 @@ async def post_bewerbung(
             "wunschgegner": bewerbung_data.wunschgegner,
             # Null until the triage decides, which is what `status == "submitted"` claims.
             "decision": None,
-            # Each seat's bookkeeping and its own deadline, so the sweep and the links have something to judge.
-            "confirmations": compose_confirmations(today=today, unmailed=unmailed),
+            "confirmations": confirmations,
             "idempotency_key": key,
         }
         created = await post_one_to_db(collection=bewerbungen_collection, document=document, session=session)
@@ -286,8 +286,8 @@ async def post_bewerbung(
             mails=owed_at_submission(
                 bewerbung_id=created.inserted_id,
                 kontakte=stored_kontakte,
+                confirmations=confirmations,
                 saison_id=bewerbung_data.saison_id,
-                deadline=confirmation_deadline,
                 unmailed=unmailed,
             ),
             now=germany_now,

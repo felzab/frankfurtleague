@@ -33,7 +33,6 @@ from app.api.bewerbungen.services import (
     claimed_pair_seat,
     compose_kontakt_seat_update,
     compose_resend_update,
-    deletion_day,
     find_already_answered_refusal,
     find_seat_kontakt_refusal,
     find_seat_write_refusal,
@@ -454,10 +453,9 @@ async def resend_kontakt_confirmation(
                 owed_link(
                     bewerbung_id=bewerbung_id,
                     kontakte=after["kontakte"],
+                    confirmations=after["confirmations"],
                     seats=seats,
                     saison_id=str(bewerbung_raw["saison_id"]),
-                    # The pressed seat is outstanding now, so a day is there to name.
-                    deadline=str(deletion_day(kontakte=after["kontakte"], confirmations=after["confirmations"])),
                     key=outbox_key(bewerbung_id, "resend", seats[0], nonce),
                 )
             ],
@@ -564,9 +562,9 @@ async def post_kontakt_seat(
                 owed_link(
                     bewerbung_id=bewerbung_id,
                     kontakte=after["kontakte"],
+                    confirmations=after["confirmations"],
                     seats=seats,
                     saison_id=str(bewerbung_raw["saison_id"]),
-                    deadline=str(deletion_day(kontakte=after["kontakte"], confirmations=after["confirmations"])),
                     key=outbox_key(bewerbung_id, "seat", seats[0], nonce),
                 )
             ],

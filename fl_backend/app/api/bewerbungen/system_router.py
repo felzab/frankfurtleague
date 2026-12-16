@@ -11,7 +11,6 @@ from app.api.bewerbungen.services import (
     build_ended_after_filter,
     build_reminder_filter,
     compose_reminder_update,
-    deletion_day,
     outbox_key,
     owed_deletion_notices,
     owed_link,
@@ -169,10 +168,9 @@ async def sweep_saison(
                             kind="bewerbung_reminder",
                             bewerbung_id=stored["_id"],
                             kontakte=stored["kontakte"],
+                            confirmations=stored["confirmations"],
                             seats=held,
                             saison_id=saison_id,
-                            # The application's own last day, which another seat's earlier deadline sets; a reminder moves none.
-                            deadline=str(deletion_day(kontakte=stored["kontakte"], confirmations=stored["confirmations"])),
                             # The day too: a re-send clears the stamp, and the seat's next reminder is a mail of its own.
                             key=outbox_key(stored["_id"], "reminder", held[0], today),
                         )
