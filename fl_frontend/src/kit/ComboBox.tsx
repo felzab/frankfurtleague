@@ -13,6 +13,7 @@ import { fieldButton, fieldFrame, fieldRoot, groupInput } from "./fieldStyles";
 import { useBoxRule } from "./HeldForm";
 import { Icon } from "./Icon";
 import { OptionList } from "./OptionList";
+import { useWordsHold } from "./useWordsHold";
 
 import type { Copy, Words } from "@/core/copy";
 import type { Option } from "./OptionList";
@@ -94,6 +95,7 @@ export function ComboBox({
       name={name}
       // The form receives the chosen record's id, not the text typed to find it, unless the text is the answer.
       formValue="key"
+      defaultFilter={useWordsHold()}
       allowsCustomValue={free !== undefined}
       // Open on a search that matched nothing, to say so; a list with no options at all opens on nothing to search.
       allowsEmptyCollection={plural !== undefined && options.length > 0}

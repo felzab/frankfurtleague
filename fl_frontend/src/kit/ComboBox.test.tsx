@@ -54,6 +54,24 @@ describe("a combo box's create entry", () => {
   });
 });
 
+describe("a combo box's search", () => {
+  // The harm: a pupil who leaves out a hyphen finds no school and enters a known one as new, which makes a second club.
+  it("finds a name with a hyphen by its words typed with a space", async () => {
+    render(
+      <ComboBox
+        label={SPIELORT}
+        options={[
+          { id: "goethe", label: { record: "Goethe-Brion Höchst-Unterliederbach" } },
+          { id: "ost", label: { record: "Sportplatz Ost" } },
+        ]}
+        plural={COPY.page.adminSpielorte}
+      />,
+    );
+    await userEvent.type(screen.getByRole("combobox"), "goethe brion");
+    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["Goethe-Brion Höchst-Unterliederbach"]);
+  });
+});
+
 describe("a required combo box a press left marked", () => {
   // The harm: a referee correcting a goal sees the chosen player marked as missing, and the next press misses its button.
   it("keeps its mark while a name is typed, and loses it once a record is chosen, the box still focused", async () => {
