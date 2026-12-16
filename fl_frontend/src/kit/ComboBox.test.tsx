@@ -36,7 +36,8 @@ function SpielortField({ onCreate, onChange }: { onCreate: (typed: string) => vo
 
 describe("a combo box's create entry", () => {
   // The harm: a create press changing the field's value, which the next save of any other field carries along unasked.
-  it("hands on the typed text and leaves the value as it was", async () => {
+  // A press on the arrow that left the old name standing would join the two names in the create dialog.
+  it("hands on the text typed after a press on the arrow, alone, and leaves the value as it was", async () => {
     const onCreate = vi.fn();
     const onChange = vi.fn();
     render(
@@ -45,9 +46,8 @@ describe("a combo box's create entry", () => {
         onChange={onChange}
       />,
     );
-    const input = screen.getByRole("combobox");
-    await userEvent.clear(input);
-    await userEvent.type(input, "Sportpark Süd");
+    await userEvent.click(screen.getByRole("button"));
+    await userEvent.keyboard("Sportpark Süd");
     await userEvent.click(screen.getByRole("option", { name: CREATE }));
     expect(onCreate).toHaveBeenCalledWith("Sportpark Süd");
     expect(onChange).not.toHaveBeenCalledWith(expect.anything());
