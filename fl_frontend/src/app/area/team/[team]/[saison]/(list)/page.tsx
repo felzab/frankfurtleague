@@ -156,6 +156,7 @@ const schiedsrichterRow = (row: FLTeamPanelSchiedsrichter) => ({
   id: row.schiedsrichter_id,
   name: schiedsrichterName(row),
   chip: schiedsrichterChip({ ...row, inactive_since: null }),
+  ...(row.deadline === null ? {} : { line: COPY.shared.answerBy(dayOf(row.deadline)) }),
 });
 
 /**

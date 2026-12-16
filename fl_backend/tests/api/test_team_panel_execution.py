@@ -129,7 +129,14 @@ SCHIEDSRICHTER = [
     # Tied to the team by the league and confirmed: listed by name, with a licence seen through the season.
     schiedsrichter(RITA, "rita@example.com", "Rita Richter", team_id=TEAM, schein_expires_on="2026-06-30"),
     # Entered by the team's own seat, unanswered: listed by the address the team typed.
-    schiedsrichter(KAI, CLUB_ENTRY, None, team_id=TEAM, entered_by_team_id=TEAM),
+    schiedsrichter(
+        KAI,
+        CLUB_ENTRY,
+        None,
+        team_id=TEAM,
+        entered_by_team_id=TEAM,
+        confirmation={"token_hashes": [], "sent_at": "2026-03-25", "deadline": "2026-04-08"},
+    ),
     # Retired: off the card.
     schiedsrichter(ObjectId(), "ina@example.com", "Ina Ruhe", team_id=TEAM, inactive_since="2026-03-01"),
     # Tied to the team by the league before answering: an address the team was never given, so off the card.
@@ -320,14 +327,14 @@ class TestTheOverview:
         assert served["registrierung_ends_on"] == REGISTRIERUNG_END
 
     async def test_it_lists_the_teams_referees_by_what_the_team_may_see(self, mongo_replica_set_url: str):
-        """A confirmed referee by name and the team's own unanswered entry by its address, the rest off the card."""
+        """A confirmed referee by name and the team's own unanswered entry by its address and last day, the rest off the card."""
 
         status, served = await read(mongo_replica_set_url, "overview")
 
         assert status == 200
         assert served["schiedsrichter"] == [
-            {"schiedsrichter_id": str(KAI), "name": CLUB_ENTRY, "state": "valid", "schein_state": "missing"},
-            {"schiedsrichter_id": str(RITA), "name": "Rita Richter", "state": "confirmed", "schein_state": "valid"},
+            {"schiedsrichter_id": str(KAI), "name": CLUB_ENTRY, "state": "valid", "deadline": "2026-04-08", "schein_state": "missing"},
+            {"schiedsrichter_id": str(RITA), "name": "Rita Richter", "state": "confirmed", "deadline": None, "schein_state": "valid"},
         ]
 
 

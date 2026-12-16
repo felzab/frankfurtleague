@@ -65,6 +65,8 @@ class FLTeamPanelSchiedsrichter(BaseModel):
     # The two names joined once the referee has confirmed; before then the address of the team's own entry.
     name: CustomNonEmptyString
     state: FLConfirmationState
+    # The last day the referee can answer the team's own entry on; null once they have confirmed.
+    deadline: CustomDateString | None
     # Judged on the read at the server's Berlin date, so no page compares the licence's day to a clock of its own.
     schein_state: FLScheinState
 

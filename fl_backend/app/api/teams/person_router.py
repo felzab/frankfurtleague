@@ -444,7 +444,13 @@ async def get_team_overview(
         registrierung_ends_on=registrierung_ends_on,
         seats=_seats_of(kontakte),
         schiedsrichter=[
-            FLTeamPanelSchiedsrichter.model_validate({**compose_listed(referee, today=today), "schiedsrichter_id": referee["_id"]})
+            FLTeamPanelSchiedsrichter.model_validate(
+                {
+                    **compose_listed(referee, today=today),
+                    "schiedsrichter_id": referee["_id"],
+                    "deadline": None if is_confirmed(referee.get("einwilligung")) else referee["confirmation"]["deadline"],
+                }
+            )
             for referee in schiedsrichter
         ],
     )
