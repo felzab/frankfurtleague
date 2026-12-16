@@ -540,10 +540,10 @@ def find_registrierung_window_refusal(*, start_date: str, registrierung: FLSaiso
     )
 
 
-def find_registrierung_unset_refusal(*, registrierung: Mapping[str, Any] | None) -> APIError | None:
-    """`version_stale`: the season stores no registration window, so every link would open closed and the page offering the send is old."""
+def find_invitation_send_refusal(*, running: bool) -> APIError | None:
+    """`version_stale`: the season takes no registration now, so every link would open closed and the page offering the send is old."""
 
-    if registrierung is not None:
+    if running:
         return None
 
     return APIError(HTTPStatus.CONFLICT, Code.VERSION_STALE)

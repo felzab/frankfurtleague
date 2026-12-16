@@ -22,6 +22,16 @@ function linkStateOf({ skipped, invitation, paused, running }: FLTeamLinkState, 
   return invitation.sent_at === null ? COPY.shared.state.linkNotSent : LINK_WORDS.linkSentOn(dayOf(invitation.sent_at));
 }
 
+/** Why the link's mail cannot go: its season takes no registration, so the link would open closed. */
+export function sendLockOf(
+  { paused }: Pick<FLTeamLinkState, "paused">,
+  { registrierung_end: end, status }: Pick<FLTeamSaisonFacts, "registrierung_end" | "status">,
+): Copy | undefined {
+  if (end === null) return LINK_WORDS.noRegistrierungWindow;
+  if (status !== "active") return LINK_WORDS.sendUntilActive;
+  return paused ? LINK_WORDS.registrierungPaused : undefined;
+}
+
 /** An entry is a Nachnominierung from the day after the window's end, since the end itself still takes an ordinary one. */
 export function linkFactsOf(
   link: FLTeamLinkState,

@@ -49,6 +49,13 @@ SEEDED_INVITATION = ObjectId("6890a1b2c3d4e5f607260011")
 
 REGISTRIERUNG: Mapping[str, Any] = {"open": True, "end": "2026-04-30"}
 
+# A season's status and stored window in each state where a link opens on a closed registration.
+TAKES_NO_REGISTRIERUNG = pytest.mark.parametrize(
+    ("saison_status", "registrierung"),
+    [("future", REGISTRIERUNG), ("active", {**REGISTRIERUNG, "open": False}), ("active", None)],
+    ids=["planned", "paused", "no window"],
+)
+
 TEAM_NAMES = {TWO_SEATS: "Adler", UNCONFIRMED: "Bieber", NO_BLOCK: "Cronberg", ALREADY_MAILED: "Dornbusch", WITHDRAWN: "Eschborn"}
 
 AUSTRITT: Mapping[str, Any] = {"type": "rueckzug", "reason": "Zu wenige Spieler", "date": "2026-03-25"}
@@ -102,7 +109,9 @@ def invitation_row(team_id: ObjectId, *, _id: ObjectId | None = None, sent_at: s
 
 
 @asynccontextmanager
-async def on_a_league(url: str, *, saison_status: str = "active") -> AsyncGenerator[AsyncDatabase]:
+async def on_a_league(
+    url: str, *, saison_status: str = "active", registrierung: Mapping[str, Any] | None = REGISTRIERUNG
+) -> AsyncGenerator[AsyncDatabase]:
     """The shipped indexes, one season, and the four teams in their four skip states."""
 
     async with a_clean_database(url, DATABASE_NAME, constraints=True) as (_, database):
@@ -111,7 +120,7 @@ async def on_a_league(url: str, *, saison_status: str = "active") -> AsyncGenera
                 SAISON_ID,
                 saison_status,
                 rules=rules_document(number_of_gruppen=2, max_kader_size=50),
-                registrierung=dict(REGISTRIERUNG),
+                registrierung=registrierung,
             )
         )
         await database[Collection.TEAMS].insert_many([team_document(team_id, name, name[:3].upper()) for team_id, name in TEAM_NAMES.items()])
@@ -393,11 +402,13 @@ class TestTheTeamsMailPress:
 
         assert (code, owed) == (Code.SAISON_PAST, [])
 
-    async def test_a_saison_storing_no_registration_window_is_refused_owing_nothing(self, mongo_replica_set_url: str):
-        """Mailed without one, the link opens on a closed registration, and nothing tells the club."""
+    @TAKES_NO_REGISTRIERUNG
+    async def test_a_saison_taking_no_registration_is_refused_owing_nothing(
+        self, mongo_replica_set_url: str, saison_status: str, registrierung: Mapping[str, Any] | None
+    ):
+        """Mailed then, the link opens on a closed registration, and nothing tells the club."""
 
-        async with on_a_league(mongo_replica_set_url) as database:
-            await database[Collection.SAISONS].update_one({"_id": SAISON_ID}, {"$set": {"registrierung": None}})
+        async with on_a_league(mongo_replica_set_url, saison_status=saison_status, registrierung=registrierung) as database:
             minted = await mint(database, TWO_SEATS)
             code, owed = await refused_code(mail(database, TWO_SEATS, minted.invitation_id)), await owed_for(database, TWO_SEATS)
 
@@ -554,11 +565,13 @@ class TestTheSaisonWidePress:
         # The seeded invitation is untouched, so the refusal stopped the whole press rather than part of it.
         assert live == 1
 
-    async def test_a_saison_storing_no_registration_window_refuses_the_press(self, mongo_replica_set_url: str):
-        """Mailed without one, every link opens on a closed registration, and nothing here says so."""
+    @TAKES_NO_REGISTRIERUNG
+    async def test_a_saison_taking_no_registration_refuses_the_press(
+        self, mongo_replica_set_url: str, saison_status: str, registrierung: Mapping[str, Any] | None
+    ):
+        """Mailed then, every link opens on a closed registration, and nothing here says so."""
 
-        async with on_a_league(mongo_replica_set_url) as database:
-            await database[Collection.SAISONS].update_one({"_id": SAISON_ID}, {"$set": {"registrierung": None}})
+        async with on_a_league(mongo_replica_set_url, saison_status=saison_status, registrierung=registrierung) as database:
             code, owed = await refused_code(press(database)), await owed_for(database, TWO_SEATS)
 
         assert (code, owed) == (Code.VERSION_STALE, [])

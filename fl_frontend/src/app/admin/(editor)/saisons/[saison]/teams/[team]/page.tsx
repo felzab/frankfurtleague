@@ -17,7 +17,7 @@ import { adminIdParamOf } from "@/shared/utils/adminRead";
 import { pageMetadata } from "@/shared/utils/metadata";
 import { metadataFor } from "@/shared/utils/notFoundMetadata";
 
-import { linkFactsOf } from "./linkFacts";
+import { linkFactsOf, sendLockOf } from "./linkFacts";
 import { saveTeam } from "./saveTeam";
 import { seatsOf } from "./seats";
 import { recordAustritt, writeSeat } from "./teamActs";
@@ -70,7 +70,7 @@ function rowOf(read: FLTeamSaisonAdminResponse, membership: FLTeamMembership, li
     invitation: {
       facts: linkFactsOf(link, saison),
       live: link.invitation?.id ?? null,
-      ...(saison.registrierung_end === null ? { sendLocked: ADMIN_COPY.saison.noRegistrierungWindow } : {}),
+      sendLocked: sendLockOf(link, saison),
     },
     ...(austritt === null ? {} : { departed: true }),
     austrittSetup:

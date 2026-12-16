@@ -1962,7 +1962,7 @@ export const getSaisonsPostInvitationsMailUrl = (saisonId: string) => {
  * Mail every admitted team of this season its registration link, the live one it holds or a new one, to its confirmed seats.
  *
  * A team that has left the season, holds no confirmed seat or was already sent its live link is skipped and left as it
- * was, so pressing twice mails nobody twice, and a season storing no registration window refuses the press.
+ * was, so pressing twice mails nobody twice, and a season taking no registration now refuses the press.
  * @summary Mail every admitted team its link
  */
 export const saisonsPostInvitationsMail = async (
