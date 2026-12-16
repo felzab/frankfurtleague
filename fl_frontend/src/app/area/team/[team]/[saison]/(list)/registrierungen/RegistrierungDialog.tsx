@@ -49,13 +49,14 @@ export function RegistrierungDialog({ entry, open }: { entry: RegistrierungEntry
     setLastAsked(asked);
     if (asked !== null) setAnswer(null);
   }
-  // One reading for the button's word and its act: a page read again under the open dialog can take the question away.
+  // One reading for the button's word, its look and its act: a page read again under the open dialog can take the question away.
   const declines = admission.kind === "asks" && answer === OTHER;
   return (
     <Dialog
       title={{ record: name }}
       {...(notes === undefined ? {} : { lead: notes })}
       act={{ verb: declines ? "decline" : "admit" }}
+      tone={declines ? "danger" : "primary"}
       run={() => admitted(entry, declines)}
       // Its one box, the same-person answer, is the dialog's own, which no lane reads.
       rules={{ answer: { required: true } }}
