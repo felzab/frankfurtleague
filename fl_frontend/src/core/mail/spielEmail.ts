@@ -40,6 +40,10 @@ const paarung = ({ team1, team2 }: Pick<FLSpielMailAppointment, "team1" | "team2
 
 const moment = ({ date, time }: FLSpielMailAppointment): string => formatDayAndTime(dayOf(date), timeOf(time));
 
+/** A moment in a move's row, its weekday as the „Datum“ row gives it. */
+const momentWithWeekday = ({ date, time }: FLSpielMailAppointment): string =>
+  `${formatDateLongWithWeekday(dayOf(date))} um ${formatTime(timeOf(time))}`;
+
 /** The day and the hour, one fact to a row, so a reader scanning for the day finds it alone. */
 const whenFacts = ({ date, time }: FLSpielMailAppointment): Fact[] => [
   { label: FACT.date, value: formatDateLongWithWeekday(dayOf(date)) },
@@ -55,15 +59,15 @@ const sameSides = (from: FLSpielMailAppointment, to: FLSpielMailAppointment): bo
  * new pairing; a change keeping the day and the hour names them once, as a „Neu“ row repeating them reads as a move.
  */
 function moveFacts(from: FLSpielMailAppointment, to: FLSpielMailAppointment | null): Fact[] {
-  if (to === null) return [{ label: COPY.shared.facts.before, value: moment(from) }];
+  if (to === null) return [{ label: COPY.shared.facts.before, value: momentWithWeekday(from) }];
   const sidesChanged = !sameSides(from, to);
   if (sameSlot(from, to)) {
     return [...whenFacts(to), ...(sidesChanged ? [{ label: COPY.shared.facts.before, value: paarung(from) }] : [])];
   }
-  const previous = sidesChanged ? WORDS.previousPaarung(paarung(from), moment(from)) : moment(from);
+  const previous = sidesChanged ? WORDS.previousPaarung(paarung(from), momentWithWeekday(from)) : momentWithWeekday(from);
   return [
     { label: COPY.shared.facts.before, value: previous },
-    { label: COPY.shared.facts.after, value: moment(to) },
+    { label: COPY.shared.facts.after, value: momentWithWeekday(to) },
   ];
 }
 
@@ -152,8 +156,8 @@ export function buildSpielRequestEmail(data: FLSpielRequestData, { origin }: Mai
 }
 
 /**
- * A club's share once it is settled or moved, in the request's own block with the fee's half filled; no button, nothing
- * being left to answer.
+ * A club's share after a save changed it, in the request's own block with the fee's half filled; no button, nothing being
+ * left to answer.
  */
 export function buildSpielKostenbeitragEmail(data: FLSpielKostenbeitragData, { origin }: MailOrigin): Mail {
   const { ansetzung } = data;

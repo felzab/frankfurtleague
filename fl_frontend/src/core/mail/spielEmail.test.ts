@@ -223,7 +223,7 @@ describe("the notice of a move", () => {
 
   /* The shell lowers a mail's first letter after „Hallo,“ unless the mail opens on a noun: a lead opening on the pairing
      loses that mark, and the first club's name would reach the reader lower-cased. */
-  it("renders a moved fixture's lead with the pairing as the catalogue writes it, capital first", () => {
+  it("renders a moved fixture's lead with the pairing as the catalogue writes it, capital first, and both days with their weekday", () => {
     const mail = mailFor(
       "spiel_moved",
       { kind: "spiel_moved", appointment: left, moved_to: next, stays: true },
@@ -231,6 +231,9 @@ describe("the notice of a move", () => {
     );
 
     expect(renderMail(mail).text.split("\n")).toContain(WORDS.moved(paarung(next)));
+    expect(mail.block).toMatchObject({
+      facts: [{ value: "Freitag, 20. November 2026 um 14:30" }, { value: "Freitag, 27. November 2026 um 14:30" }, { value: next.spielort }],
+    });
   });
 
   /* An hour moved on the same day is a move, whatever the sides did: its day alone names nothing new, and a reader of the
