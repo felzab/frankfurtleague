@@ -13,6 +13,7 @@ import { orderStufen } from "@/features/spieler/spielerName";
 import { EinwilligungLine } from "@/kit/EinwilligungLine";
 import { mailedMetadata } from "@/kit/mailedMetadata";
 import { MailedPage } from "@/kit/MailedPage";
+import { TO_HOME } from "@/kit/StatusCard";
 
 import { LINK_INVALID_PAGE } from "../confirm/ends";
 import { endOf, readInvitation } from "./invitation";
@@ -42,7 +43,7 @@ export default function RegistrierungPage() {
 
 const readState = cache(async (): Promise<MailedState> => {
   const token = await mailedLinkToken();
-  if (token === null) return LINK_INVALID_PAGE;
+  if (token === null) return { state: "end", tone: "info", title: WORDS.end.linkMissing, next: TO_HOME };
 
   const view = await runWithIncomingTrace(() => readInvitation(token));
   if (view === null) return LINK_INVALID_PAGE;
