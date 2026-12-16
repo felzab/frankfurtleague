@@ -5,10 +5,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { AREA_COPY } from "@/core/copy/area";
 import { COPY } from "@/core/copy/shared";
+import { ListQueryScope } from "@/kit/ListTable";
 import { renderUnderNext } from "@/test-support/nextContexts";
 
 import { admitRegistrierung, declineRegistrierung } from "./decideRegistrierung";
 import { RegistrierungDialog } from "./RegistrierungDialog";
+import { RegistrierungTable } from "./RegistrierungTable";
 
 import type { Admission } from "./RegistrierungDialog";
 
@@ -100,5 +102,33 @@ describe("a registration's dialog", () => {
 
     expect(actButton().textContent).toBe(COPY.shared.verb.admit);
     expect((theOther() as HTMLInputElement).checked).toBe(false);
+  });
+
+  // An admission may land though its answer failed: the list read again lacks the pupil, and the failure line invites a
+  // second press, which would admit the pupil now first in the list.
+  it("closes once its row has left the list", async () => {
+    vi.mocked(admitRegistrierung).mockResolvedValueOnce({ ok: false, reason: COPY.shared.failure.unexpected });
+    const listed = (...names: string[]) => (
+      <ListQueryScope>
+        <RegistrierungTable
+          head={{ nameLabel: COPY.shared.name, columns: [] }}
+          rows={names.map((name) => ({
+            id: name,
+            name: { record: name },
+            cells: {},
+            entry: { decided: { registrierung_id: name }, name, facts: [], admission: { kind: "once", spieler_id: null } },
+          }))}
+          empty={{ kind: "clear" }}
+        />
+      </ListQueryScope>
+    );
+    const { rerender } = renderUnderNext(listed("Ben Bauer", "Pia Sander"));
+    await userEvent.click(screen.getByRole("button", { name: "Pia Sander" }));
+    await userEvent.click(actButton());
+    await screen.findByText(COPY.shared.failure.unexpected);
+
+    rerender(listed("Ben Bauer"));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 });

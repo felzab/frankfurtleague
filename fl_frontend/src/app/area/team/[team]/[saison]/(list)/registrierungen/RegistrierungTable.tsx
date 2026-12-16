@@ -43,7 +43,8 @@ export function RegistrierungTable({ head, rows, empty }: { head: TableHead; row
       {shown !== undefined && (
         <RegistrierungDialog
           entry={shown.entry}
-          open={{ isOpen, onOpenChange: setOpen }}
+          // Closed once its row has left the list, where the first row would stand under an open dialog.
+          open={{ isOpen: isOpen && shown.id === chosen, onOpenChange: setOpen }}
         />
       )}
     </>
