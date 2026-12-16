@@ -67,7 +67,6 @@ const spielbestaetigung = (overrides: Partial<FLTeamPanelSpielbestaetigung>): FL
   side: "team1",
   state: "valid",
   deadline: "2026-11-12",
-  lapsed_on: null,
   vorschlag: null,
   ...overrides,
 });
@@ -188,19 +187,13 @@ describe("a date the team cannot answer", () => {
   });
 });
 
-// The harm: a date an exit ended before its deadline read as lapsed on a day still to come, which the team cannot have
-// missed.
+// The harm: a second day beside the match's own, the one the answer was due by, is read as another day of the match.
 describe("a lapsed date", () => {
-  it("names the day it lapsed on, and none where it ended on no day", async () => {
-    const rows = await spielbestaetigungen(
-      spielbestaetigung({ state: "expired", deadline: "2026-11-08", lapsed_on: "2026-11-08" }),
-      spielbestaetigung({ state: "expired", spielbestaetigung_id: "000000000000000000000002" }),
-    );
+  it("names the match's day alone", async () => {
+    const rows = await spielbestaetigungen(spielbestaetigung({ state: "expired", deadline: "2026-11-08" }));
 
-    const when = COPY.spielplan.when("2026-11-14", "16:00:00");
     expect(rows.map(({ line }) => line)).toStrictEqual([
-      COPY.shared.line([when, COPY.shared.onDay("2026-11-08"), AREA_COPY.team.leagueDecides]),
-      COPY.shared.line([when, AREA_COPY.team.leagueDecides]),
+      COPY.shared.line([COPY.spielplan.when("2026-11-14", "16:00:00"), AREA_COPY.team.leagueDecides]),
     ]);
   });
 });

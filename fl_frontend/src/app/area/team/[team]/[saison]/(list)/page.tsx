@@ -114,8 +114,7 @@ function spielbestaetigungRow(row: FLTeamPanelSpielbestaetigung, team: string, s
       return {
         ...base,
         chip: EXPIRED_CHIP,
-        // A row an exit ended before its deadline lapsed on no day, its deadline never reached.
-        line: line([when, spielortOf(ansetzung), row.lapsed_on === null ? null : COPY.shared.onDay(dayOf(row.lapsed_on)), TEAM.leagueDecides]),
+        line: line([when, spielortOf(ansetzung), TEAM.leagueDecides]),
       };
     case "declined":
       return {
