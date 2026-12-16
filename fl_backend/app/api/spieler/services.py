@@ -68,11 +68,10 @@ _NAMELESS = "nameless"
 # The other keys a served row sorts by: its position's place on the pitch, and its shirt number as a figure.
 _POSITION_ORDER = "position_order"
 _NUMMER_ORDER = "nummer_order"
-_UNNUMBERED = "unnumbered"
 
 # Fixed rather than asked for, since ordering by a key reads it out whether or not the response carries it; it stops at
 # the forename, a withheld surname ordering nothing, and a nameless row's null position and number say nothing of it.
-KADER_ORDER: Mapping[str, int] = {_NAMELESS: 1, _POSITION_ORDER: 1, _UNNUMBERED: 1, _NUMMER_ORDER: 1, "first_name": 1}
+KADER_ORDER: Mapping[str, int] = {_NAMELESS: 1, _POSITION_ORDER: 1, _NUMMER_ORDER: 1, "first_name": 1}
 
 
 # Whether the join withheld the person's name, as the mask answers it.
@@ -132,14 +131,12 @@ def build_spieler_pipeline(*, team_id: CustomObjectId, saison_id: str) -> list[M
             "$set": {
                 # The null closes the list, so a row holding no position comes after the attack.
                 _POSITION_ORDER: {"$indexOfArray": [[*get_args(FLSpielerPosition.__value__), None], "$position"]},
-                # The number as the shirt reads it, so `7` comes before `10`.
-                _NUMMER_ORDER: {"$convert": {"input": "$nummer", "to": "int", "onError": None, "onNull": None}},
-                # A null sorts ahead of every number, so the rows holding none are put after the numbered ones.
-                _UNNUMBERED: {"$eq": ["$nummer", None]},
+                # The number as the shirt reads it, so `7` comes before `10`; with four digits at most, a row holding none comes last.
+                _NUMMER_ORDER: {"$convert": {"input": "$nummer", "to": "int", "onError": 10000, "onNull": 10000}},
             }
         },
         {"$sort": dict(KADER_ORDER)},
-        {"$unset": [_NAMELESS, _POSITION_ORDER, _NUMMER_ORDER, _UNNUMBERED]},
+        {"$unset": [_NAMELESS, _POSITION_ORDER, _NUMMER_ORDER]},
         # One page, as every season-scoped read takes.
         {"$limit": LIST_LIMIT_DEFAULT},
     ]
