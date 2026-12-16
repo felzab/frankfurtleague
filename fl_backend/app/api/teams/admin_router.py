@@ -701,7 +701,7 @@ async def put_austritt(
 
     An exit is taken from the season's start date on, before which the replacement takes a club out, and never on a
     finished season. The club's confirmed seats and the pupils of its live squad are told, each opponent in a fixture it
-    reaches is told, and each referee a lifted call-off told the match is on is told the booking is lifted.
+    reaches is told, and each referee told of a match and not asked since is told the booking is lifted.
     """
 
     row_filter = {"team_id": team_id, "saison_id": saison_id}
