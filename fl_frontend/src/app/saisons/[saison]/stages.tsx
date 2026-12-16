@@ -122,22 +122,20 @@ function spieleCard(spieltag: FLStagesSpieltag, saison: Saison): Card {
 
 function spieltagCard(spieltag: FLStagesSpieltag, saison: Saison): Card {
   const { id, stages } = saison;
+  const spielplan = { href: `${ROUTES.spielplan.path(id)}?${TAB_PARAM}=${spieltagTab(spieltag)}` as const, label: COPY.page.spielplan };
   const tabelle = { href: ROUTES.tabelle.path(id), label: ROUTES.tabelle.title };
   const kORunde = { href: ROUTES.kORunde.path(id), label: ROUTES.kORunde.title };
   if (stages.podium !== null && spieltag === stages.spieltage.at(-1)) {
     const [first, second, third, fourth] = stages.podium;
     return {
       body: <SaisonBody state={{ kind: "decided", plaetze: [platzOf(first), platzOf(second), platzOf(third), platzOf(fourth)] }} />,
-      links: [kORunde, tabelle],
+      links: [spielplan, kORunde, tabelle],
     };
   }
 
   return {
     ...spieleCard(spieltag, saison),
-    links: [
-      { href: `${ROUTES.spielplan.path(id)}?${TAB_PARAM}=${spieltagTab(spieltag)}`, label: COPY.page.spielplan },
-      spieltag.saison_phase === "gruppenphase" ? tabelle : kORunde,
-    ],
+    links: [spielplan, spieltag.saison_phase === "gruppenphase" ? tabelle : kORunde],
   };
 }
 
