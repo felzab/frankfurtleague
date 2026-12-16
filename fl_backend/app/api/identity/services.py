@@ -69,10 +69,6 @@ def build_schiedsrichter_pipeline(*identifiers: str) -> list[Mapping[str, Any]]:
     ]
 
 
-# What a seat is named by in the preview, beside the address the fold judges it on.
-ERASURE_SEAT_FIELDS: tuple[str, ...] = ("email", "first_name", "last_name")
-
-
 def build_erasure_seat_pipeline(identifier: str) -> list[Mapping[str, Any]]:
     """Every season row or application one of whose seats names the address, whatever its status."""
 
@@ -90,10 +86,11 @@ def build_erasure_seat_pipeline(identifier: str) -> list[Mapping[str, Any]]:
                 "confirmations": 1,
                 # With the number and the choices an own erasure tells the holders of where they grant.
                 **{f"kontakte.{seat}.einwilligung.{field}": 1 for seat in KONTAKT_SEATS for field in ("confirmed_at", "scope", "media")},
-                **{f"kontakte.{seat}.{field}": 1 for seat in KONTAKT_SEATS for field in (*ERASURE_SEAT_FIELDS, "phone")},
+                **{f"kontakte.{seat}.{field}": 1 for seat in KONTAKT_SEATS for field in ("email", "first_name", "last_name", "phone")},
             }
         },
         {"$sort": {"saison_id": 1, "_id": 1}},
+        SAISON_LOOKUP,
     ]
 
 

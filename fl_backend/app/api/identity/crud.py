@@ -62,6 +62,7 @@ from app.api.outbox.schemas import FLWithdrawalNoticeChoice
 from app.api.outbox.services import ERASURE_SPARED_KINDS
 from app.api.registrierungen.crud import erase_registrierungen_in_session
 from app.api.registrierungen.services import build_own_registrierung_filter
+from app.api.saisons.services import SAISON_AS
 from app.api.schiedsrichter.crud import erase_schiedsrichter_in_session
 from app.api.spiele.schemas import is_played
 from app.api.spieler.crud import erase_person_in_session
@@ -333,16 +334,23 @@ def ended_by_hand(subject: Subject) -> EndedByHand | None:
             withdrawn = withdrawn_by_hand(_granted(person.get("einwilligung")), scope="whatsapp")
             granting.append((collection, row, name_of(person), person.get("phone"), withdrawn))
     pupil = [] if subject.spieler is None else [subject.spieler]
-    for collection, rows, fields in (
-        (Collection.SCHIEDSRICHTER, subject.schiedsrichter, ("first_name", "last_name")),
-        (Collection.SPIELER, pupil, ("first_name", "last_name")),
-        (Collection.REGISTRIERUNGEN, subject.registrierungen, ("first_name", "last_name")),
+    for collection, rows in (
+        (Collection.SCHIEDSRICHTER, subject.schiedsrichter),
+        (Collection.SPIELER, pupil),
+        (Collection.REGISTRIERUNGEN, subject.registrierungen),
     ):
         for row in rows:
             withdrawn = withdrawn_by_hand(_granted(row.get("einwilligung")), scope="name")
-            granting.append((collection, row, name_of(row, fields), None, withdrawn))
+            granting.append((collection, row, name_of(row), None, withdrawn))
 
-    held = [entry for entry in granting if entry[4]]
+    def shown(entry: tuple[Any, ...]) -> tuple[bool, bool, str]:
+        collection, row, *_ = entry
+        if collection == Collection.SAISON_TEAMS:
+            return True, row[SAISON_AS][0]["status"] != "future", row["saison_id"]
+        return False, collection != Collection.BEWERBUNGEN, ""
+
+    # A season begun ahead of a planned one, the newest first, and an application last, since nothing was shown of either yet.
+    held = sorted((entry for entry in granting if entry[4]), key=shown, reverse=True)
     if not held:
         return None
     ended = {choice for *_, withdrawn in held for choice in withdrawn}

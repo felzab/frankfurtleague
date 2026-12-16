@@ -274,14 +274,6 @@ class OwnWrite(Protocol):
     ) -> Awaitable[object]: ...
 
 
-# The fields naming the person on each kind of record `press_own_einwilligung` serves, read beside the caller's projection.
-_NAMED_BY: Final[Mapping[DbCollection, tuple[str, ...]]] = {
-    DbCollection.SPIELER: ("first_name", "last_name"),
-    DbCollection.SCHIEDSRICHTER: ("first_name", "last_name"),
-    DbCollection.REGISTRIERUNGEN: ("first_name", "last_name"),
-}
-
-
 async def press_own_einwilligung(
     *,
     einwilligung_data: FLAccountEinwilligungPayload | FLSchiedsrichterAccountEinwilligungPayload,
@@ -303,12 +295,10 @@ async def press_own_einwilligung(
     at = utc_stamp(now)
     journal = Journal()
 
-    named_by = _NAMED_BY[kind]
-
     @journal.attempted
     async def write_the_press(session: AsyncClientSession) -> None:
-        # With the club and the season, where the record holds them, for the holders' notice.
-        named = dict.fromkeys((*named_by, "saison_id", "team_id"), 1)
+        # With the name, and the club and the season where the record holds them, for the holders' notice.
+        named = dict.fromkeys(("first_name", "last_name", "saison_id", "team_id"), 1)
         row = await collection.find_one(own_entry, projection={**projection, **named}, session=session)
         refuse(find_own_entry_refusal(held=row is not None and owns(row)))
         assert row is not None
@@ -331,7 +321,7 @@ async def press_own_einwilligung(
             await tell_the_holders_of_the_withdrawal_in_session(
                 collection=collection,
                 about=f"{kind}/{row['_id']}",
-                name=name_of(row, named_by),
+                name=name_of(row),
                 seat=await club_named_with(kind, row, database=collection.database, session=session),
                 withdrawn=withdrawn_by_hand(moved, scope="name"),
                 erased=False,

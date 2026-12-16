@@ -824,7 +824,7 @@ def compose_reminder_update(*, seats: Sequence[str], today: str) -> Mapping[str,
 
 
 def deletion_day(*, kontakte: Mapping[str, Any] | None, confirmations: Mapping[str, Any] | None) -> str | None:
-    """The last day this application stands on: the earliest deadline among its outstanding seats, which each mail and page names."""
+    """The last day this application's seats leave it standing, which each mail and page names; its season's start may end it sooner."""
 
     days = [seat_deadline_of(confirmations=confirmations, seat=seat) for seat in pending_seats(kontakte=kontakte)]
 
@@ -988,15 +988,18 @@ def people_with_address(
 def owed_link(
     *,
     bewerbung_id: Any,
-    # The block the write left, every seat this mail names standing in it.
+    # The two blocks the write left, every seat this mail names standing in them.
     kontakte: Mapping[str, Any],
+    confirmations: Mapping[str, Any],
     seats: Sequence[FLKontaktSeat],
     saison_id: str,
-    deadline: str,
     key: str,
     kind: Literal["bewerbung_confirmation", "bewerbung_reminder"] = "bewerbung_confirmation",
 ) -> OwedMail:
     """One person's confirmation link, or its one reminder, the address read off the seat the write left."""
+
+    # The application's own last day, which another seat's earlier deadline may set; a seat named here is outstanding, so there is one.
+    deadline = str(deletion_day(kontakte=kontakte, confirmations=confirmations))
 
     return OwedMail(
         key=key,
@@ -1008,7 +1011,7 @@ def owed_link(
 
 
 def owed_at_submission(
-    *, bewerbung_id: Any, kontakte: Mapping[str, Any], saison_id: str, deadline: str, unmailed: Container[str]
+    *, bewerbung_id: Any, kontakte: Mapping[str, Any], confirmations: Mapping[str, Any], saison_id: str, unmailed: Container[str]
 ) -> list[OwedMail]:
     """Every person's first mail but an `unmailed` seat's, keyed by the application and the first seat, so a retry owes nothing twice."""
 
@@ -1016,9 +1019,9 @@ def owed_at_submission(
         owed_link(
             bewerbung_id=bewerbung_id,
             kontakte=kontakte,
+            confirmations=confirmations,
             seats=seats,
             saison_id=saison_id,
-            deadline=deadline,
             key=outbox_key(bewerbung_id, "confirmation", seats[0]),
         )
         for _, seats in people_with_address(kontakte=kontakte, seats=[seat for seat in KONTAKT_SEATS if seat not in unmailed])

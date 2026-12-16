@@ -33,7 +33,6 @@ from app.api.bewerbungen.services import (
     claimed_pair_seat,
     compose_kontakt_seat_update,
     compose_resend_update,
-    deletion_day,
     find_already_answered_refusal,
     find_seat_kontakt_refusal,
     find_seat_write_refusal,
@@ -431,9 +430,8 @@ async def resend_kontakt_confirmation(
         )
         seats = seats_judged_on(bewerbung_raw)
 
-        # So a season closed before this press mails nobody a link the next pass deletes with the application.
-        # Unanchored, as the confirmation's read is: the rollover reads nothing this press writes, so one committing
-        # inside it orders as one committing just before.
+        # Else a finished season's person is mailed a link to an application the next pass deletes; unanchored, since the
+        # rollover reads nothing written here.
         saison_raw = await pull_one_from_db(
             collection=saisons_collection, db_filter={"_id": bewerbung_raw["saison_id"]}, projection=["status"], session=session
         )
@@ -454,10 +452,9 @@ async def resend_kontakt_confirmation(
                 owed_link(
                     bewerbung_id=bewerbung_id,
                     kontakte=after["kontakte"],
+                    confirmations=after["confirmations"],
                     seats=seats,
                     saison_id=str(bewerbung_raw["saison_id"]),
-                    # The pressed seat is outstanding now, so a day is there to name.
-                    deadline=str(deletion_day(kontakte=after["kontakte"], confirmations=after["confirmations"])),
                     key=outbox_key(bewerbung_id, "resend", seats[0], nonce),
                 )
             ],
@@ -564,9 +561,9 @@ async def post_kontakt_seat(
                 owed_link(
                     bewerbung_id=bewerbung_id,
                     kontakte=after["kontakte"],
+                    confirmations=after["confirmations"],
                     seats=seats,
                     saison_id=str(bewerbung_raw["saison_id"]),
-                    deadline=str(deletion_day(kontakte=after["kontakte"], confirmations=after["confirmations"])),
                     key=outbox_key(bewerbung_id, "seat", seats[0], nonce),
                 )
             ],

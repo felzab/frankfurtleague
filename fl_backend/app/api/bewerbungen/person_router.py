@@ -3,6 +3,7 @@ from pymongo.asynchronous.client_session import AsyncClientSession
 
 from app.api.account.services import (
     changed_seat_choices,
+    club_named_with,
     compose_seat_move,
     find_own_entry_refusal,
     judge_press,
@@ -10,13 +11,11 @@ from app.api.account.services import (
     withdrawal_line,
     withdrawn_by_hand,
 )
-from app.api.bewerbungen.services import pull_schule_name
 from app.api.identity.services import own_seats
-from app.api.outbox.schemas import FLWithdrawalNoticeSeat
 from app.core.clock import utc_stamp
 from app.core.collections import Collection
 from app.core.crud import patch_past_the_version_in_db, refuse
-from app.core.dependencies import BewerbungenCollection, DBClient, GermanyNow, TeamsReadCollection
+from app.core.dependencies import BewerbungenCollection, DBClient, GermanyNow
 from app.core.journal import Journal
 from app.core.routing import by_id
 from app.core.security import PERSON_TIER, PersonIdentifier
@@ -42,7 +41,6 @@ async def patch_einwilligung(
     einwilligung_data: FLSeatEinwilligungPayload,
     identifier: PersonIdentifier,
     bewerbungen_collection: BewerbungenCollection,
-    teams_collection: TeamsReadCollection,
     db: DBClient,
     germany_now: GermanyNow,
 ) -> None:
@@ -98,12 +96,11 @@ async def patch_einwilligung(
             )
         if moved := withdrawal_line(blocks=[person["einwilligung"] for person in held.values()], chosen=chosen):
             journal.note("withdrawal", [f"{Collection.BEWERBUNGEN}/{bewerbung['_id']}"], choices=list(moved), seats=seats)
-            schule = await pull_schule_name(bewerbung_raw=bewerbung, teams_collection=teams_collection, session=session)
             await tell_the_holders_of_the_withdrawal_in_session(
                 collection=bewerbungen_collection,
                 about=f"{Collection.BEWERBUNGEN}/{bewerbung['_id']}",
                 name=name_of(held[seats[0]]),
-                seat=FLWithdrawalNoticeSeat(team=schule, saison_id=str(bewerbung["saison_id"])),
+                seat=await club_named_with(Collection.BEWERBUNGEN, bewerbung, database=bewerbungen_collection.database, session=session),
                 # The number of the first seat granting WhatsApp, since a person's seats may store two.
                 phone=next((person["phone"] for person in held.values() if is_given("scope", person["einwilligung"]["scope"])), None),
                 withdrawn=withdrawn_by_hand(moved, scope="whatsapp"),
