@@ -422,8 +422,9 @@ and never stored, so no later feature can come to depend on a flag.
 - **A referee booked onto a match their club now plays, or past their licence's last day.** The
   bracket filling a knockout side inside a result's save, and a change on the referee's own record,
   their club set or their licence's day moved earlier, are judged by no save: the first would refuse
-  a result about another fixture, the second the referee editor's save over matches it does not
-  show. The match editor names the booked referee's reason beside them.
+  a result about another fixture, and the second concerns one referee of about a dozen, whose
+  matches to come are listed on the page the change is made on. The match editor names the booked
+  referee's reason beside them.
 - **One venue or referee claimed by two fixtures under four hours apart.** `spiel_double_booked`
   refuses only a claim a save newly makes. A lifted no-show reclaiming its slot is reported, because
   which fixture moves is a competition call.
