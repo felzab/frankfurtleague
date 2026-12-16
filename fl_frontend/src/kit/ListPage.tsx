@@ -362,7 +362,7 @@ export function ListPage({
   list,
 }: {
   head: RailPageHead;
-  /** A box under the title saying where to turn, the same on every page carrying it, stated or read with the list, a read `null` drawing none. */
+  /** A box under the title saying a state or where to turn, stated or read with the list, a read `null` drawing none. */
   callout?: CalloutProps | Promise<CalloutProps | null>;
   /** The filter block, its choices and their values read with the list, as Teams' groups are. */
   filters?: Promise<ReadonlyArray<Filter>>;

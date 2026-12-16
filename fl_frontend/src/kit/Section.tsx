@@ -1,3 +1,5 @@
+import { useId } from "react";
+
 import { textOf } from "@/core/copy";
 
 import { cardSurface, rowHeight, stacked } from "./cardStyles";
@@ -13,8 +15,14 @@ const sectionTitle = tv({
 });
 
 /** A section's title, one step under the page's; a danger box's title takes the danger hue its edge takes. */
-export function SectionTitle({ text, tone }: { text: Words; tone?: "danger" }) {
-  return <h2 className={sectionTitle({ tone })}>{textOf(text)}</h2>;
+export function SectionTitle({ id, text, tone }: { id?: string; text: Words; tone?: "danger" }) {
+  return (
+    <h2
+      id={id}
+      className={sectionTitle({ tone })}>
+      {textOf(text)}
+    </h2>
+  );
 }
 
 /** The edge of a box holding acts that destroy or retire: the danger hue in place of the hairline. */
@@ -60,11 +68,14 @@ export const dangerRow = tv({ base: `flex ${rowHeight()} items-center gap-3 px-4
  */
 export function Section({
   title,
+  isGroup = false,
   danger,
   list,
   children,
 }: {
   title: Copy;
+  /** Its fields carry another section's labels, so a screen reader says the title before each, as a `FieldGroup`'s name. */
+  isGroup?: boolean;
   /** An editor's irreversible and retiring acts, one row each, filling the box's width. */
   danger?: ReactNode;
   /**
@@ -74,11 +85,15 @@ export function Section({
   list?: ReactNode;
   children?: ReactNode;
 }) {
+  const titleId = useId();
   const slots = boxHead({ ruled: children !== undefined || danger !== undefined || list !== undefined });
   return (
-    <section className={cardSurface({ class: danger === undefined ? "grid" : `grid ${dangerEdge()}` })}>
+    <section
+      className={cardSurface({ class: danger === undefined ? "grid" : `grid ${dangerEdge()}` })}
+      {...(isGroup ? { role: "group", "aria-labelledby": titleId } : {})}>
       <div className={slots.head()}>
         <SectionTitle
+          id={isGroup ? titleId : undefined}
           text={title}
           {...(danger === undefined ? {} : { tone: "danger" })}
         />

@@ -78,7 +78,7 @@ function openOf(row: SpielRow): { chip?: ChipProps; line: Copy; acts?: ReactElem
       const parties = row.parties.map((party): OpenParty => ({ id: party.spielbestaetigung_id, name: { record: party.name } }));
       const shown = owedOf(row.parties);
       const [first, ...rest] = parties;
-      return first === undefined ? shown : { ...shown, acts: zusageAct([first, ...rest]) };
+      return first === undefined ? shown : { ...shown, acts: zusageAct([first, ...rest], spiel) };
     }
     case "vorschlag_open": {
       const team = teamOf(spiel, row.team_id);

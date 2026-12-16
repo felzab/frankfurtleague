@@ -308,7 +308,7 @@ describe("each form's posted names meet its lane's keys", () => {
           id={ID}
           version={3}>
           <AcceptFields
-            subject={{ wish: "blau", shorthand: "GOE" }}
+            subject={{ wish: "blau", newSchool: false, shorthand: "GOE" }}
             gruppen={[{ gruppe: "A", free: 1 }]}
             taken={[]}
             picked={{ gruppe: "A", trikot_farbe: "blau", shorthand: "" }}
@@ -335,6 +335,7 @@ describe("each form's posted names meet its lane's keys", () => {
       const dialog = await openedDialog(
         <ZusageDialog
           parties={[{ id: ID, name: { record: "Goethe" } }]}
+          spiel={{ name: { record: "Goethe vs. Lessing" }, when: { record: "Sa., 14.11. · 16:00" } }}
           run={enterZusage}
           rules={{}}
         />,

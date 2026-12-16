@@ -50,9 +50,15 @@ const ORIGIN_OPTIONS = [
   { id: "existing", label: WORDS.existingTeam },
 ] as const;
 
-/** A seat never mailed comes first, since the application goes on its day unless a link is sent. */
+const UNDELIVERABLE_CHIP: ChipProps = { tone: "danger", label: ADMIN_COPY.delivery.undeliverable };
+
+/**
+ * A seat never mailed, then one no mail reaches, come first, since the application goes on its day unless a link is sent
+ * or the address corrected.
+ */
 function chipOf(row: FLBewerbungListRow, past: boolean): ChipProps {
-  if (row.unmailed) return past ? outOfPlayChip(NOT_SENT_CHIP) : NOT_SENT_CHIP;
+  const unreached = row.unmailed ? NOT_SENT_CHIP : row.undeliverable ? UNDELIVERABLE_CHIP : null;
+  if (unreached !== null) return past ? outOfPlayChip(unreached) : unreached;
   return standingChipOf(row);
 }
 
