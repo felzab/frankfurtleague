@@ -1,25 +1,30 @@
 // @vitest-environment jsdom
-import { getDefaultNormalizer, screen, waitFor } from "@testing-library/react";
+import { getDefaultNormalizer, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 import { saveSpiel } from "@/features/spiele/saveSpiel";
+import { serveBackend } from "@/test-support/backend";
 import { renderUnderNext } from "@/test-support/nextContexts";
-
-import { SpielEditor } from "./SpielEditor";
+import { signedInRequest } from "@/test-support/session";
 
 import type { Copy } from "@/core/copy";
 import type { SpielValues } from "@/features/spiele/spielValues";
 import type { NextContexts } from "@/test-support/nextContexts";
 import type { Adoption } from "./SpielEditor";
 
+const backend = serveBackend();
+// An administrator's session, which the venue's create runs behind.
+signedInRequest();
+
 // The editor's server actions, as the client calls them.
 vi.mock("@/features/spiele/saveSpiel", () => ({ saveSpiel: vi.fn() }));
-vi.mock("@/features/spielorte/createSpielort", () => ({ createSpielort: vi.fn() }));
 vi.mock("@/features/reports/removalActs", () => ({ removePicture: vi.fn() }));
 vi.mock("./photoActs", () => ({ uploadPhoto: vi.fn() }));
+
+const { SpielEditor } = await import("./SpielEditor");
 
 const save = vi.mocked(saveSpiel);
 
@@ -77,6 +82,7 @@ function Editor({
   adoption = ADOPTION,
   adoptedErgebnis,
   setAside = null,
+  spielorte = [],
   schiedsrichter = [],
   bookedRefusal,
   closed,
@@ -85,6 +91,7 @@ function Editor({
   adoption?: Adoption | null;
   adoptedErgebnis?: Adoption["values"];
   setAside?: Copy | null;
+  spielorte?: EditorProps["spielorte"];
   schiedsrichter?: EditorProps["schiedsrichter"];
   bookedRefusal?: Copy;
   closed?: EditorProps["closed"];
@@ -104,7 +111,7 @@ function Editor({
       }}
       quellen={{ team1: null, team2: null }}
       teams={null}
-      spielorte={[]}
+      spielorte={spielorte}
       schiedsrichter={schiedsrichter}
       {...(bookedRefusal === undefined ? {} : { bookedRefusal })}
       sonderereignisse={SONDEREREIGNISSE}
@@ -261,6 +268,57 @@ describe("the editor's empty lists", () => {
     renderUnderNext(<Editor />, AT_ADDRESS);
     expect(screen.getByText(COPY.shared.empty.none(COPY.shared.tore))).toBeTruthy();
     expect(screen.getByText(COPY.shared.empty.none(ADMIN_COPY.confirmations))).toBeTruthy();
+  });
+});
+
+// The harm: „Angelegt“ said and the match saved at its old ground or at none, so both clubs go to the wrong place.
+describe("a venue created from the match", () => {
+  it("stands chosen with its rent once its dialog closes, and the save books the match there", async () => {
+    const old = { option: { id: "64b000000000000000000005", label: { record: "Halle Ost" } }, price: 20 };
+    const created = { option: { id: "64b000000000000000000008", label: { record: "Halle West" } }, price: 35 };
+    backend.answerWith(({ method, path }) => {
+      if (path !== "/spielorte") return undefined;
+      if (method === "POST") return new Response(null, { status: 204 });
+      return { spielorte: [old, created].map(({ option, price }) => ({ id: option.id, name: option.label.record, default_mietpreis: price })) };
+    });
+    renderUnderNext(
+      <Editor
+        values={{ ...STORED, spielort: old.option.id, mietpreis: "20" }}
+        // As the action's answer serves the page again, the new venue in its list.
+        spielorte={[old, created]}
+      />,
+      AT_ADDRESS,
+    );
+
+    const box = () => screen.getByRole("combobox", { name: new RegExp(COPY.spielplan.fact.spielort) });
+    await userEvent.clear(box());
+    await userEvent.type(box(), "Halle");
+    const create = COPY.shared.withObject(COPY.spielplan.fact.spielort, "create");
+    await userEvent.click(screen.getByRole("option", { name: create }));
+    const dialog = within(await screen.findByRole("dialog"));
+    for (const [label, typed] of [
+      [COPY.shared.name, " West"],
+      [COPY.shared.mietpreis, "35"],
+      [COPY.shared.address.street, "Ulmenring"],
+      [COPY.shared.address.houseNumber, "3"],
+      [COPY.shared.address.postcode, "60431"],
+    ] as const) {
+      await userEvent.type(dialog.getByRole("textbox", { name: new RegExp(`^${RegExp.escape(label)}`) }), typed);
+    }
+    await userEvent.click(dialog.getByRole("button", { name: create }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    expect(box()).toHaveProperty("value", "Halle West");
+    await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.save }));
+    await waitFor(() =>
+      expect(save).toHaveBeenCalledWith({
+        id: SPIEL_ID,
+        version: 3,
+        changes: { spielort: created.option.id, mietpreis: "35" },
+        adoptsBericht: null,
+        showsBericht: 2,
+      }),
+    );
   });
 });
 

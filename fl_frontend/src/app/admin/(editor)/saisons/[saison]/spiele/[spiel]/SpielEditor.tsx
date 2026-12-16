@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { startTransition, useState } from "react";
 
 import { KOSTENBEITRAG_CAP_EUROS } from "@/core/bounds";
 import { ADMIN_COPY } from "@/core/copy/admin";
@@ -10,7 +10,7 @@ import { removePicture } from "@/features/reports/removalActs";
 import { admitsElfmeterschiessen, isForfeit, scoreOutcome } from "@/features/spiele/ergebnis";
 import { saveSpiel } from "@/features/spiele/saveSpiel";
 import { adoptsBerichtOf, requiredOf, takesNoErgebnis } from "@/features/spiele/spielValues";
-import { createSpielort } from "@/features/spielorte/createSpielort";
+import { createSpielortForSpiel } from "@/features/spielorte/createSpielort";
 import { SpielortFields } from "@/features/spielorte/SpielortFields";
 import { AdoptLine } from "@/kit/AdoptLine";
 import { AnswerRows } from "@/kit/AnswerRows";
@@ -36,6 +36,7 @@ import { useEditor } from "@/kit/useEditor";
 
 import { uploadPhoto } from "./photoActs";
 
+import type { ActionAnswer } from "@/core/action";
 import type { BoxRules } from "@/core/boxRules";
 import type { Copy, LockReason, Words } from "@/core/copy";
 import type { FLSaisonPhase, FLSonderereignis } from "@/core/generated/client/types";
@@ -190,6 +191,17 @@ export function SpielEditor({
   // this state itself when Next hides the page.
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState("");
+  // The venue created is the one the match is moved to, so it stands in the box as one chosen from the list does.
+  const createAndChoose = async (formData: FormData): Promise<ActionAnswer> => {
+    const answer = await createSpielortForSpiel(formData);
+    if (!answer.ok) return answer;
+    // A form's action runs in a transition, and an update after its `await` commits outside it.
+    startTransition(() => {
+      set("spielort", answer.value.id);
+      set("mietpreis", String(answer.value.mietpreis));
+    });
+    return { ok: true, value: undefined };
+  };
 
   const teamOf = (id: string | null) => (id === null ? undefined : teams?.find((each) => each.id === id));
   // Each side's field named by its club, as it now stands in the draft, a club picked by hand with the plaque the
@@ -449,7 +461,7 @@ export function SpielEditor({
               <Dialog
                 title={COPY.shared.withObject(COPY.spielplan.fact.spielort, "create")}
                 act={{ verb: "create", object: COPY.spielplan.fact.spielort }}
-                run={createSpielort}
+                run={createAndChoose}
                 rules={spielortRules}
                 open={{ isOpen: creating, onOpenChange: setCreating }}>
                 <SpielortFields name={newName} />
