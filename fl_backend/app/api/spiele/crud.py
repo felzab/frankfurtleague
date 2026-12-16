@@ -606,7 +606,7 @@ class SpielSaveCollections:
     schiedsrichter_collection: SchiedsrichterCollection
     spielberichte_collection: SpielberichteCollection
     aufstellungen_collection: AufstellungenCollection
-    # Read for whom the save mails, and written with the notices the save owes the parties no close tells.
+    # Read for whom the save mails, and written with the notices the save owes the parties told and not asked since.
     spielbestaetigungen_collection: SpielbestaetigungenReadCollection
     outbox_collection: OutboxCollection
 
@@ -916,7 +916,7 @@ async def save_spiel_in_session(
     act: FLAction | None = None,
     session: AsyncClientSession,
 ) -> FLPatchSpielDataResponse:
-    """Save one fixture in the caller's transaction, resolve its season's bracket and tell whom no close tells, stamping `adopts_bericht`."""
+    """Save one fixture in the caller's transaction and resolve its season's bracket, stamping `adopts_bericht`."""
 
     judged = await _judge_spiel_save(spiel_id=spiel_id, payload=payload, collections=collections, now=now, session=session)
     stored = stored_in_slice(spiel_id, judged.saison)

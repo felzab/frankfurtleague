@@ -1079,9 +1079,8 @@ def rows_told_and_not_asked_since(
 
     # A move's alone once the fixture's `day` as stored has come, since no pass asks about a fixture from its day on.
     told_by = {"cancelled"} if day is None or clock.german_day(now) < day else {"cancelled", "ansetzung_changed"}
-    # Off the rows rather than the close's mails, which an address change deletes once sent, and by no kick-off, which
-    # would find a replay's old slot past: such a close owes its notice unless the write followed the row's kick-off,
-    # where a party then hears a true mail alone.
+    # Off the rows, since an address change deletes the close's sent mails, and by no kick-off, which would find a replay's
+    # old slot past.
     latest: dict[tuple[str, Any], Mapping[str, Any]] = {}
     for row in sorted(rows, key=lambda row: row["_id"]):
         latest[party_key(row["party"])] = row

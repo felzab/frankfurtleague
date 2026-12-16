@@ -177,7 +177,7 @@ async def anchor_the_spiele_acted_on(
     await anchor_in_db(collection=spiele_collection, db_filter={"_id": {"$in": sorted(set(spiel_ids), key=str)}}, session=session)
 
 
-# What a write telling the parties no close tells reads of a fixture it changes: what the told rule judges and a notice names,
+# What a write telling the parties told and not asked since reads of a fixture it changes: what the told rule judges and a notice names,
 # and the `version` a save keys its notices by.
 TOLD_SPIEL_FIELDS: Final[Mapping[str, int]] = {**JUDGED_SPIEL_FIELDS, "saison_id": 1, VERSION_FIELD: 1}
 
@@ -185,7 +185,7 @@ TOLD_SPIEL_FIELDS: Final[Mapping[str, int]] = {**JUDGED_SPIEL_FIELDS, "saison_id
 async def pull_told_spiele(
     *, spiele_collection: ReadCollection, db_filter: Mapping[str, Any], session: AsyncClientSession
 ) -> dict[Any, Mapping[str, Any]]:
-    """The fixtures `db_filter` selects as a write telling the parties no close tells reads them, named through the join, by id."""
+    """The fixtures `db_filter` selects as a write telling the parties told and not asked since reads them, named through the join, by id."""
 
     found = await pull_named_spiele(spiele_collection=spiele_collection, db_filter=db_filter, projection=TOLD_SPIEL_FIELDS, session=session)
 
@@ -203,7 +203,7 @@ async def pull_told_notices(
     now: datetime,
     session: AsyncClientSession,
 ) -> list[ToldNotice]:
-    """Every notice a write making `changes` owes the parties no close tells, the one read of each such write."""
+    """Every notice a write making `changes` owes the parties told and not asked since, the one read of each such write."""
 
     if not changes:
         return []
@@ -269,7 +269,7 @@ async def owe_the_told_notices_in_session(
     # The write's own, so its changes and their notices commit or fail together.
     session: AsyncClientSession,
 ) -> None:
-    """Owe each party no close tells what a write making `changes` tells it, each change's `changed` read through the name join."""
+    """Owe each party told and not asked since what a write making `changes` tells it, each change's `changed` read through the name join."""
 
     notices = await pull_told_notices(
         changes=changes,
@@ -328,9 +328,9 @@ async def owe_the_austritt_notices_in_session(
     # The exit and its notices commit or fail together.
     session: AsyncClientSession,
 ) -> None:
-    """Owe each opponent of a club leaving the season its notice, and each party no close tells what the close would, at the exit's write."""
+    """Owe each opponent of a club leaving the season its notice, and each party told and not asked since the close's, at the exit's write."""
 
-    # Through the join, which the notices to the parties no close tells name the fixture by; the opponents' come off the season rows.
+    # Through the join, which the notices to the parties told and not asked since name the fixture by; the opponents' come off the season rows.
     spiele = await pull_named_spiele(
         spiele_collection=spiele_collection,
         db_filter=build_austritt_spiele_filter(saison_id=saison_id, team_id=team_id, austritt_day=austritt_day),

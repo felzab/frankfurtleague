@@ -863,8 +863,9 @@ async def sweep_spielbestaetigungen(
                 return 0
 
             schiedsrichter_id = spiel["schiedsrichter"]["schiedsrichter_id"]
-            # No report exists to stamp, so the outbox row, kept far past the window, holds the reminder to one.
-            key = f"bericht/{spiel['_id']}/{schiedsrichter_id}"
+            # Only its outbox row holds that the reminder went, which an address change deletes once sent; the day in the key
+            # gives a replay a reminder of its own.
+            key = f"bericht/{spiel['_id']}/{schiedsrichter_id}/{spiel['date']}"
             # A referee retired or never confirmed keeps the booking and cannot open the report.
             schiedsrichter = await schiedsrichter_collection.find_one(
                 {"_id": schiedsrichter_id, "inactive_since": None, "einwilligung.confirmed_at": {"$ne": None}},

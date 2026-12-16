@@ -1605,7 +1605,7 @@ class TestASaveLandingInsideAStepLeavesNoMailAboutTheSlotTheSpielLeft:
             passed, reads = await sweep(database, client, spiele_collection=interleaved), interleaved.passes
 
         # The premise: the move landed in the row's transaction, whose read ran again after the conflict; landed outside
-        # it, the pass reads seven.
+        # it, the pass reads one fewer.
         assert reads == 8
         assert passed.new_ansetzungen == []
         assert sorted((request.ansetzung.date, (request.moved_from or {}).get("date")) for request in passed.requests) == [
@@ -1625,7 +1625,7 @@ class TestASaveLandingInsideAStepLeavesNoMailAboutTheSlotTheSpielLeft:
             passed, stored, reads = await sweep(database, client, spiele_collection=interleaved), await rows(database), interleaved.passes
 
         # The premise: the move landed in the fixture's transaction, whose read ran again after the conflict; landed
-        # outside it, the pass reads four.
+        # outside it, the pass reads one fewer.
         assert reads == 5
         assert [request.ansetzung.date for request in passed.requests] == [LATER, LATER]
         assert [row["ansetzung"]["date"] for row in stored] == [LATER, LATER]
@@ -1651,7 +1651,7 @@ class TestASaveLandingInsideAStepLeavesNoMailAboutTheSlotTheSpielLeft:
             )
 
         # The premise: the move landed in the first row's transaction, whose read ran again after the conflict, before the
-        # second row's and the two last steps'; landed outside it, nothing runs again and the pass reads seven.
+        # second row's and the two last steps'; landed outside it, nothing runs again and the pass reads one fewer.
         assert reads == 8
         assert passed.requests == []
         assert passed.reminders == []
