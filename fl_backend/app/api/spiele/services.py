@@ -1104,7 +1104,8 @@ def find_eligibility_refusal(
 
 # A match plus its overrun, the changeover and the travel: the league plays several matches at one
 # ground, so this spaces them rather than banning the pairing.
-CLASH_BUFFER_MINUTES = 4 * 60
+CLASH_BUFFER_HOURS = 4
+CLASH_BUFFER_MINUTES = CLASH_BUFFER_HOURS * 60
 
 MINUTES_PER_DAY = 24 * 60
 
@@ -1350,15 +1351,20 @@ def find_schiedsrichter_to_anchor(stored: FLSpiel, payload: FLPatchSpielDataPayl
 
 
 def find_clash_refusal(*, date: str | None, time: str | None, booked: Sequence[BookedSlot]) -> tuple[FieldFault, ...]:
-    """Why this fixture's venue and referee must be refused, each on its own box, against `booked`, every other fixture holding either."""
+    """Why this fixture's venue and referee must be refused, each on its own box naming the buffer and the hour in the way, against `booked`."""
 
     if date is None or time is None:
         return ()
 
     return tuple(
-        FieldFault(path=RESOURCE_PATHS[resource], code=Code.SPIEL_DOUBLE_BOOKED, status=HTTPStatus.CONFLICT)
+        FieldFault(
+            path=RESOURCE_PATHS[resource],
+            code=Code.SPIEL_DOUBLE_BOOKED,
+            status=HTTPStatus.CONFLICT,
+            bounds={"hours": CLASH_BUFFER_HOURS, "time": clash.time},
+        )
         for resource in RESOURCE_PATHS
-        if _first_clash(date=date, time=time, booked=[slot for slot in booked if slot.resource == resource]) is not None
+        if (clash := _first_clash(date=date, time=time, booked=[slot for slot in booked if slot.resource == resource])) is not None
     )
 
 
