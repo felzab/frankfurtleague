@@ -44,13 +44,13 @@ test("the first pass deletes what lapsed, tells whom it owes, and logs each dele
     expect(notice.join("\n"), "the fixture the referee no longer whistles").toContain(PEOPLE.firstPass.lifted);
   });
 
-  await test.step("each deletion the pass made stands in the Protokoll, counted and naming nobody", async () => {
+  await test.step("each deletion the pass made stands in the Protokoll, by its school or its count, and names nobody", async () => {
     await page.goto("/admin/log");
     const main = page.getByRole("main");
     await chooseWho(page, main, "Automatisch");
 
     const rows = main.getByRole("row");
-    await expect(rows.filter({ hasText: "Nach Frist gelöscht · Bewerbungen: 1" })).toBeVisible();
+    await expect(rows.filter({ hasText: `Nach Frist gelöscht · Bewerbungen: ${PEOPLE.firstPass.applications.lapsed}` })).toBeVisible();
     await expect(rows.filter({ hasText: "Nach Frist gelöscht · Spieler: 1" })).toBeVisible();
   });
 });
