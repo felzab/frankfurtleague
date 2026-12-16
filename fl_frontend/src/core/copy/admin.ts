@@ -270,7 +270,7 @@ export const ADMIN_COPY = catalogue({
     /** An answer's line in a day's place, where an administrator entered it for its party. */
     enteredByLeague: "Von der Verwaltung eingetragen",
     /** A save voiding later matches' results, which it asks before, its rows naming each match and the result it loses. */
-    voids: (count: number) => (count === 1 ? "Das Ergebnis dieses Spiels wird gelöscht." : "Die Ergebnisse dieser Spiele werden gelöscht."),
+    voids: (count: number) => (count === 1 ? "Ein späteres Ergebnis wird gelöscht." : "Spätere Ergebnisse werden gelöscht."),
     photosMax: (max: number) => `Ein Spiel hat höchstens ${boundBy(formatNumber(max), "Fotos")}.`,
     withoutEinwilligung: "Ohne Einwilligung",
     /** Why a referee is not choosable: their own club plays the match. */
