@@ -174,6 +174,10 @@ def find_stage_now(
     if registrierung is not None and today <= registrierung.end:
         return FLStageNow(stage="registrierung", running=registrierung.open)
 
+    # A registration never opened is still ahead until the start, where the first matchday would read as it being over.
+    if registrierung is None and not has_started(start_date=saison.start_date, today=today):
+        return FLStageNow(stage="registrierung", running=False)
+
     if next_spieltag is None:
         return None
 
