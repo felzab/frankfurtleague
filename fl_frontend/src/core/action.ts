@@ -41,8 +41,6 @@ type Done<Value> = {
   ok: true;
   value: Value;
   note?: Copy;
-  /** The done word of the act that ran where its press names another, such as a decline from an admission's dialog. */
-  done?: Copy;
   /** An act that partly happened, neither a clean save nor a refusal that left everything as it stood. */
   warn?: true;
 };

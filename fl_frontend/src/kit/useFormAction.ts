@@ -45,7 +45,7 @@ export type AnswerTone = "success" | "warn" | "danger";
  * question's line and a toast never word one answer two ways.
  */
 export function answerLine(answer: ActionAnswer<unknown>, done: Copy = COPY.shared.saved): { tone: AnswerTone; text: Copy } {
-  if (answer.ok) return { tone: answer.warn === true ? "warn" : "success", text: answer.note ?? answer.done ?? done };
+  if (answer.ok) return { tone: answer.warn === true ? "warn" : "success", text: answer.note ?? done };
   return { tone: answer.warn === true ? "warn" : "danger", text: answer.reason ?? COPY.shared.failure.unexpected };
 }
 
