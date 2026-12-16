@@ -474,6 +474,7 @@ export const COPY = catalogue({
       privatschule_g8: "Privatschule (G8)",
       privatschule_g9: "Privatschule (G9)",
       oberstufengymnasium: "Oberstufengymnasium",
+      berufliches_gymnasium: "Berufliches Gymnasium",
     } satisfies Record<FLSchulform, string>,
     website: "Website",
     gruppe: "Gruppe",

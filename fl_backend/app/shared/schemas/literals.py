@@ -41,7 +41,9 @@ type FLAustrittType = Literal["disqualifikation", "rueckzug"]
 
 # Slugs rather than the German the league's CI document spells: the value also has a label, and a stored German word
 # would be a second spelling for it to drift from.
-type FLSchulform = Literal["gymnasium_g8", "gymnasium_g9", "gesamtschule", "privatschule_g8", "privatschule_g9", "oberstufengymnasium"]
+type FLSchulform = Literal[
+    "gymnasium_g8", "gymnasium_g9", "gesamtschule", "privatschule_g8", "privatschule_g9", "oberstufengymnasium", "berufliches_gymnasium"
+]
 
 # The league's kit palette, slugged as the school forms are. A slug is never renamed or dropped: stored rows hold it.
 type FLTrikotFarbe = Literal[
