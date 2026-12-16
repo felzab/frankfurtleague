@@ -780,12 +780,13 @@ what surfaces is somebody recognising the person or the school saying so.
    the „Referenz der Anfrage“, and do by hand what every erasure asks (above).
 
 **Beyond the sign-in the ban stops the league's mail and nothing else**: a form still takes and
-stores a barred address, and a link already mailed still opens, so a person reading the queue is
-what keeps a barred address out. **A ban lapses five full seasons after the one it was entered
-under**, the season it was entered in not counting, and goes at the activation that runs past it.
-Lift one earlier from the page, once its reason is gone, as a person who lied about their age
-reaching the floor their seat asks for; a lift mails nobody, so a lift on a request is answered in
-that mail thread.
+stores a barred address, and a link already mailed still opens. An administrator reads the
+applications alone, so only there does a person keep a barred address out: a pupil's registration is
+admitted by the team's contact people, whom nothing tells of a ban. **A ban lapses five full seasons
+after the one it was entered under**, the season it was entered in not counting, and goes at the
+activation that runs past it. Lift one earlier from the page, once its reason is gone, as a person
+who lied about their age reaching the floor their seat asks for; a lift mails nobody, so a lift on a
+request is answered in that mail thread.
 
 ## 6. When personal data has been exposed
 
