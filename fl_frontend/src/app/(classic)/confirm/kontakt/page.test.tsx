@@ -1,9 +1,12 @@
+// @vitest-environment jsdom
+import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { COPY } from "@/core/copy/shared";
 import { ROUTES } from "@/core/routes";
 import { TO_HOME } from "@/kit/StatusCard";
 import { serveBackend } from "@/test-support/backend";
+import { renderUnderNext } from "@/test-support/nextContexts";
 import { arriveWith, doubleNextRequest } from "@/test-support/nextRequest";
 
 import type { FLBewerbungEinwilligungViewAnswered, FLBewerbungEinwilligungViewSaisonPast } from "@/core/generated/client/types";
@@ -25,6 +28,10 @@ doubleNextRequest();
 const { objectKontakt } = await import("./answerKontakt");
 const { END } = await import("../ends");
 const { default: KontaktConfirmationPage } = await import("./page");
+const { default: KontaktDonePage } = await import("./done/page");
+const { default: SchiedsrichterDonePage } = await import("../schiedsrichter/done/page");
+const { default: SpielerDonePage } = await import("../spieler/done/page");
+const { default: AddressDonePage } = await import("../address/done/page");
 
 const DAY = "2026-11-04";
 
@@ -77,5 +84,20 @@ describe("a closed row's link", () => {
       run: objectKontakt,
       acts: { refusal: { verb: "oppose" } },
     });
+  });
+});
+
+// The harm: the form that held the focus goes with the page its answer left, so a person on the keyboard alone runs past
+// the card's one button into the foot of the page. Each done page draws its card itself.
+describe("the done page an answer leads to", () => {
+  it.each([
+    ["a contact's", KontaktDonePage, {}],
+    ["a referee's", SchiedsrichterDonePage, {}],
+    ["a pupil's", SpielerDonePage, {}],
+    ["an address change's", AddressDonePage, { end: "new" }],
+  ] as const)("takes the focus to its title, %s", async (_, DonePage, query) => {
+    renderUnderNext(await DonePage({ params: Promise.resolve({}), searchParams: Promise.resolve(query) }));
+
+    expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1 }));
   });
 });

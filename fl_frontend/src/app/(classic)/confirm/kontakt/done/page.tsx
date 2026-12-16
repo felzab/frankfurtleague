@@ -1,5 +1,7 @@
 import { ROUTES } from "@/core/routes";
-import { ClassicStatusPage } from "@/kit/StatusCard";
+import { ClassicPage, ClassicTitle } from "@/kit/ClassicPage";
+import { FocusOnArrival } from "@/kit/FocusOnArrival";
+import { StatusCardBody } from "@/kit/StatusCard";
 import { pageMetadata } from "@/shared/utils/metadata";
 
 import { entryEndOf } from "../../ends";
@@ -13,5 +15,16 @@ export async function generateMetadata({ searchParams }: Pick<Props, "searchPara
 }
 
 export default async function KontaktConfirmedPage({ searchParams }: Props) {
-  return <ClassicStatusPage {...await entryEndOf(searchParams)} />;
+  const { title, ...card } = await entryEndOf(searchParams);
+  return (
+    // Inside the page: an element around it would stand above its fade, which React then never starts.
+    <ClassicPage width="card">
+      <FocusOnArrival>
+        <StatusCardBody
+          {...card}
+          title={<ClassicTitle text={title} />}
+        />
+      </FocusOnArrival>
+    </ClassicPage>
+  );
 }
