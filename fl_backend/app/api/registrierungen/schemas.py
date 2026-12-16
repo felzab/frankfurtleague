@@ -210,6 +210,8 @@ class FLOpenRegistrierung(BaseModel):
     # Whether admitting this row now meets `kader_full`, the squad at its cap and this entry no Nachnominierung, judged
     # apart from `admissible`, an unconfirmed row's window alone deciding whether it enters as one.
     kader_full: bool
+    # Whether admitting this row enters a Nachnominierung, which a full squad still takes.
+    is_nachnominiert: bool
     nummer_double: bool
     # Whether a pupil this squad holds live carries the registration's name, whatever address it came from: one registering
     # under another address would be admitted as a second person.

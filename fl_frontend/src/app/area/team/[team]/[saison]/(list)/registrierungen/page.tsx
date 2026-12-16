@@ -42,6 +42,7 @@ function admissionOf(row: FLOpenRegistrierung): Admission {
 function rowOf(row: FLOpenRegistrierung): RegistrierungRow {
   const name = personName(row);
   const notes = [
+    ...(row.is_nachnominiert ? [COPY.shared.state.nominee] : []),
     // A person who differs may be another, so the dialog asks rather than the row says.
     ...(row.person?.deviates_from === false ? [WORDS.returning] : []),
     ...(row.in_kader ? [WORDS.inKader] : []),

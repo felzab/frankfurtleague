@@ -447,19 +447,19 @@ class TestTheKaderCap:
         assert (live, still_pending) == (3, 1)
 
     @pytest.mark.parametrize(
-        ("kader_size", "window", "retired_nominee", "full"),
+        ("kader_size", "window", "retired_nominee", "full", "nominee"),
         [
-            (2, None, False, False),
-            (3, None, False, True),
-            (3, {"open": True, "end": "2026-03-29"}, False, False),
-            (3, {"open": True, "end": SUBMITTED_AT}, True, False),
+            (2, None, False, False, False),
+            (3, None, False, True, False),
+            (3, {"open": True, "end": "2026-03-29"}, False, False, True),
+            (3, {"open": True, "end": SUBMITTED_AT}, True, False, True),
         ],
         ids=("room left", "at the cap", "a nominee by the window", "a nominee by their stored mark"),
     )
-    async def test_the_read_marks_a_row_full_exactly_where_its_admission_meets_the_cap(
-        self, mongo_replica_set_url: str, kader_size: int, window: Any, retired_nominee: bool, full: bool
+    async def test_the_read_marks_a_full_kader_and_a_nominee_as_the_admission_judges_them(
+        self, mongo_replica_set_url: str, kader_size: int, window: Any, retired_nominee: bool, full: bool, nominee: bool
     ):
-        """The page locks „Aufnehmen“ on `kader_full`: a mark the admission's own verdict contradicts misleads the team."""
+        """The page locks „Aufnehmen“ on `kader_full` and says „Nachnominiert“: a mark the admission contradicts misleads the team."""
 
         stored_id = ObjectId()
 
@@ -473,10 +473,10 @@ class TestTheKaderCap:
             listed = await read(database, client)
             (row,) = listed.registrierungen
 
-            marked = row.kader_full
+            marked = (row.kader_full, row.is_nachnominiert)
             outcome = await outcome_of(admit(database, client, registrierung_id))
 
-        assert (marked, outcome) == (full, Code.KADER_FULL if full else COMMITTED)
+        assert (marked, outcome) == ((full, nominee), Code.KADER_FULL if full else COMMITTED)
         # The count the page shows beside the lock, the retired nominee of another club counted nowhere.
         assert (listed.kader_room.size, listed.kader_room.cap) == (kader_size, 3)
 

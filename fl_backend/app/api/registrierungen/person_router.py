@@ -113,8 +113,9 @@ async def get_open_registrierungen(
     """Every pending registration of this team's season, newest first, each marked by whether its pupil confirmed it.
 
     A confirmed row names the stored person its address resolves to, flagged where their name or birthdate differs,
-    `kader_full` marks a row whose admission would meet the squad's cap, `in_kader` one naming a pupil the squad holds,
-    and no address, telephone number, birthdate or consent record is served for anybody.
+    `kader_full` marks a row whose admission would meet the squad's cap, `is_nachnominiert` one it would enter as a
+    Nachnominierung, `in_kader` one naming a pupil the squad holds, and no address, telephone number, birthdate or consent
+    record is served for anybody.
     """
 
     # A snapshot rather than a transaction: this writes nothing, and one point in time keeps the
@@ -182,6 +183,7 @@ async def get_open_registrierungen(
                 "stufe": row.get("stufe"),
                 "admissible": admissible,
                 "kader_full": find_full_kader_refusal(room=room, nominee=nominee) is not None,
+                "is_nachnominiert": nominee,
                 "nummer_double": row.get("nummer") in worn,
                 # By name alone: the person an address resolves to may be another, whom the page asks about.
                 "in_kader": person_name(row) in namesakes,
