@@ -36,7 +36,7 @@ from app.api.outbox.schemas import FLAustrittDepartedWay
 from app.api.outbox.services import enqueue_mails
 from app.api.registrierungen.services import saison_takes_registrierungen
 from app.api.saisons.schemas import FLSaisonRules
-from app.api.saisons.services import find_registrierung_unset_refusal, find_saison_past_refusal, has_started
+from app.api.saisons.services import find_invitation_send_refusal, find_saison_past_refusal, has_started
 from app.api.spielbestaetigungen.crud import (
     owe_the_austritt_notices_in_session,
     owe_the_told_notices_in_session,
@@ -983,7 +983,7 @@ async def replace_saison_team(
         )
 
         # Every phase, because the incoming club inherits the whole schedule, a bracket slot included; named and with each
-        # version, as the notices to the parties a lift told read them.
+        # version, as the notices to the parties told and not asked since read them.
         stored = await pull_told_spiele(
             spiele_collection=spiele_collection,
             db_filter={"saison_id": saison_id, "$or": [{"team1.team_id": team_id}, {"team2.team_id": team_id}]},
@@ -1280,7 +1280,8 @@ async def post_invitation_mail(
         )
         # First: nothing done to the team's link or row repairs a season that has ended.
         refuse(find_saison_past_refusal(saison_status=str(saison_raw["status"])))
-        refuse(find_registrierung_unset_refusal(registrierung=saison_raw["registrierung"]))
+        running = saison_takes_registrierungen(saison_status=saison_raw["status"], registrierung=saison_raw["registrierung"])
+        refuse(find_invitation_send_refusal(running=running))
 
         # The live row the caller read, never another: the filter is the judgement, and a miss is the 404.
         live = await pull_one_from_db(

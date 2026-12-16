@@ -149,7 +149,7 @@ function rowOf(row: FLOverviewRow, card: FLOverviewCardName, saison: string, bew
         id: row.team_id,
         href: ROUTES.adminTeam.path(saison, row.team_id),
         name: { record: row.name },
-        line: WORDS.missing(ADMIN_COPY.actionLog.actor.kontaktpersonNoTeam),
+        line: ADMIN_COPY.saison.noConfirmedAddress,
       };
   }
   const { chip, line, acts } = openOf(row);

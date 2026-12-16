@@ -29,6 +29,7 @@ from app.api.invitations.services import (
     plan_invitation_mail,
 )
 from app.api.outbox.services import enqueue_mails
+from app.api.registrierungen.services import saison_takes_registrierungen
 from app.api.saisons.crud import (
     count_spiele_by_saison,
     count_teams_by_saison,
@@ -62,7 +63,7 @@ from app.api.saisons.services import (
     find_activation_refusal,
     find_berichte_refusal,
     find_gruppe_swap_refusal,
-    find_registrierung_unset_refusal,
+    find_invitation_send_refusal,
     find_registrierung_window_refusal,
     find_rules_freeze_refusal,
     find_rules_refusal,
@@ -825,7 +826,7 @@ async def swap_gruppen(
             )
         )
 
-        # Named and with each version, as the notices to the parties a lift told read them.
+        # Named and with each version, as the notices to the parties told and not asked since read them.
         stored = await pull_told_spiele(
             spiele_collection=spiele_collection,
             db_filter={
@@ -1206,12 +1207,13 @@ async def post_invitations_mail(
     """Mail every admitted team of this season its registration link, the live one it holds or a new one, to its confirmed seats.
 
     A team that has left the season, holds no confirmed seat or was already sent its live link is skipped and left as it
-    was, so pressing twice mails nobody twice, and a season storing no registration window refuses the press.
+    was, so pressing twice mails nobody twice, and a season taking no registration now refuses the press.
     """
 
     saison_raw = await pull_one_from_db(collection=saisons_collection, db_filter={"_id": saison_id}, projection=["status", "registrierung"])
     refuse(find_saison_past_refusal(saison_status=str(saison_raw["status"])))
-    refuse(find_registrierung_unset_refusal(registrierung=saison_raw["registrierung"]))
+    running = saison_takes_registrierungen(saison_status=saison_raw["status"], registrierung=saison_raw["registrierung"])
+    refuse(find_invitation_send_refusal(running=running))
 
     entered = await _entered_teams(saison_teams_collection=saison_teams_collection, saison_id=saison_id)
 

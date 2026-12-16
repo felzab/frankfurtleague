@@ -63,8 +63,8 @@ SAISON_LOOKUP: Mapping[str, Any] = {
 
 SPIELTAG_ROWS_AS = "spieltag_rows"
 
-# The matchday's `position` beside the match and how many matchdays its phase holds, so a knockout round spread over
-# several matchdays tells each apart by its position.
+# The matchday's days and `position` beside the match and how many matchdays its phase holds, so a knockout round
+# spread over several matchdays tells each apart by its position.
 SPIELTAG_POSITION_LOOKUP: Mapping[str, Any] = {
     "$lookup": {
         "from": Collection.SPIELTAGE,
@@ -83,7 +83,7 @@ SPIELTAG_POSITION_LOOKUP: Mapping[str, Any] = {
                     "as": "in_phase",
                 }
             },
-            {"$project": {"_id": 0, "position": 1, "count_in_phase": {"$first": "$in_phase.spieltage"}}},
+            {"$project": {"_id": 0, "start": 1, "end": 1, "position": 1, "count_in_phase": {"$first": "$in_phase.spieltage"}}},
         ],
         "as": SPIELTAG_ROWS_AS,
     }
@@ -540,10 +540,10 @@ def find_registrierung_window_refusal(*, start_date: str, registrierung: FLSaiso
     )
 
 
-def find_registrierung_unset_refusal(*, registrierung: Mapping[str, Any] | None) -> APIError | None:
-    """`version_stale`: the season stores no registration window, so every link would open closed and the page offering the send is old."""
+def find_invitation_send_refusal(*, running: bool) -> APIError | None:
+    """`version_stale`: the season takes no registration now, so every link would open closed and the page offering the send is old."""
 
-    if registrierung is not None:
+    if running:
         return None
 
     return APIError(HTTPStatus.CONFLICT, Code.VERSION_STALE)

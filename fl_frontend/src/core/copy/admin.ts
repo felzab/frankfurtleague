@@ -193,6 +193,8 @@ export const ADMIN_COPY = catalogue({
     registrierungPaused: "Registrierung pausiert",
     /** A season storing no registration window: a link opens nothing until the season's editor stores one. */
     noRegistrierungWindow: "Kein Registrierungsfenster",
+    /** Why a link's send is locked before the switch, until which every link opens on a closed registration. */
+    sendUntilActive: "Erst mit aktiver Saison",
     /** The application form paused: the window stands, and the form reads closed until the box is cleared. */
     bewerbungPaused: "Bewerbung pausiert",
 

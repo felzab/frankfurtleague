@@ -60,14 +60,14 @@ const VALUES: SaisonValues = {
 };
 
 /** A season not yet begun, two clubs in it and a known school's application wishing for green. */
-const editorOf = (values: SaisonValues, version = 1, mailed = 0) => (
+const editorOf = (values: SaisonValues, version = 1, mailed = 0, isCurrent = true) => (
   <SaisonEditor
     saison={SAISON}
     title={COPY.shared.saisonName(SAISON)}
     chip={saisonChipOf({ begun: false, decided: false })}
     record={{ id: SAISON, version, values }}
     rules={{}}
-    facts={{ begun: false, takenPlace: false, isCurrent: true, today: "2027-08-01", siteShows: SAISON, spielplan: null, locked: {} }}
+    facts={{ begun: false, takenPlace: false, isCurrent, today: "2027-08-01", siteShows: SAISON, spielplan: null, locked: {} }}
     shapes={[]}
     teams={[AHORN, EICHE]}
     incoming={[{ id: BEWERBUNG, name: "Linde", bewerbung: { version: 2, newSchool: false, wish: "gruen" } }]}
@@ -234,16 +234,24 @@ describe("the groups' swap", () => {
   });
 });
 
-// The harm: a press without a stored window mails every club a link that opens on a closed registration.
+// The harm: a press while the season takes no registration mails every club a link that opens on a closed page.
 describe("the registration links' send", () => {
-  it.each([
-    { end: null, locked: true },
-    { end: "2027-08-15" as const, locked: false },
-  ])("is locked with its reason while no window is stored (end: $end)", ({ end, locked }) => {
-    renderUnderNext(editorOf({ ...VALUES, "registrierung.end": end }, 1, 1), AT_ADDRESS);
-    const send = { name: COPY.shared.withObject(WORDS.invitations, "send") };
+  const send = { name: COPY.shared.withObject(WORDS.invitations, "send") };
+  const END = "2027-08-15";
 
-    expect(screen.getByRole("button", send).getAttribute("aria-disabled") === "true").toBe(locked);
-    expect(screen.queryByRole("button", { ...send, description: WORDS.noRegistrierungWindow }) !== null).toBe(locked);
+  it.each([
+    { state: "no window", end: null, isCurrent: false, paused: false, reason: WORDS.noRegistrierungWindow },
+    { state: "planned", end: END, isCurrent: false, paused: true, reason: WORDS.sendUntilActive },
+    { state: "paused", end: END, isCurrent: true, paused: true, reason: WORDS.registrierungPaused },
+  ] as const)("is locked by the first reason that holds ($state)", ({ end, isCurrent, paused, reason }) => {
+    renderUnderNext(editorOf({ ...VALUES, "registrierung.end": end, registrierungPaused: paused }, 1, 1, isCurrent), AT_ADDRESS);
+
+    expect(screen.getByRole("button", { ...send, description: reason }).getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("is open in an active season whose registration runs", () => {
+    renderUnderNext(editorOf({ ...VALUES, "registrierung.end": END }, 1, 1), AT_ADDRESS);
+
+    expect(screen.getByRole("button", send).getAttribute("aria-disabled")).not.toBe("true");
   });
 });

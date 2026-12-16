@@ -119,6 +119,6 @@ test("a club without a confirmed contact person leads to its own page", async ()
   expect(row).toMatchObject({
     href: ROUTES.adminTeam.path("2027", team_id),
     name: { record: "Ahorn" },
-    line: "Kontaktperson fehlt",
+    line: "Keine bestätigte Adresse",
   });
 });
