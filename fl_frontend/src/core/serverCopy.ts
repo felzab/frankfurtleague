@@ -530,7 +530,8 @@ export const SERVER_COPY = catalogue({
         subject: (saison: string) => `${MAIL_NAME.absage} für die ${COPY.shared.saisonName(saison)}`,
         lead: (team: string, saison: string) =>
           ["Danke für die Bewerbung von ", { strong: team }, ` für die ${COPY.shared.saisonNameBound(saison)}.`] as const,
-        decision: "In dieser Saison können wir das Team nicht aufnehmen.",
+        /** True of a `Dublette` too, whose club the season takes through its other application. */
+        decision: "Diese Bewerbung können wir nicht annehmen.",
       },
       erasure: {
         subject: (saison: string) => `Bewerbung für die ${COPY.shared.saisonName(saison)} gelöscht`,
