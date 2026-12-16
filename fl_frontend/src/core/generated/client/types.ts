@@ -2839,7 +2839,7 @@ export interface FLPasskeyData {
 }
 
 /**
- * The contact seat a withdrawal was pressed on: its club's name on that row or application, and the season.
+ * The club a person is named with, by its name on that season's row or on the application, and the season.
  */
 export interface FLWithdrawalNoticeSeat {
   saison_id: string;
@@ -2861,6 +2861,7 @@ export interface FLWithdrawalNoticeData {
   erased: boolean;
   kind: "withdrawal_notice";
   name: string;
+  phone: string | null;
   seat: FLWithdrawalNoticeSeat | null;
   /** @minItems 1 */
   withdrawn: FLWithdrawalNoticeChoice[];
