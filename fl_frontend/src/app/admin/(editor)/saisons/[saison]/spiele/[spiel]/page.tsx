@@ -44,21 +44,11 @@ import type { Option } from "@/kit/OptionList";
 import type { TableHead, TableRow } from "@/kit/Table";
 import type { Metadata } from "next";
 import type { ReactElement } from "react";
-import type { Adoption, Spielbericht, Team } from "./SpielEditor";
+import type { Adoption, SonderereignisChoice, Spielbericht, Team } from "./SpielEditor";
 
 type Props = PageProps<"/admin/saisons/[saison]/spiele/[spiel]">;
 
 const WORDS = ADMIN_COPY.spiel;
-
-const SONDEREREIGNISSE: Readonly<Record<FLSonderereignis, Copy>> = {
-  ausgefallen: COPY.spielplan.sonderereignis.ausgefallen,
-  nichtantreten_team1: WORDS.nichtantretenTeam1,
-  nichtantreten_team2: WORDS.nichtantretenTeam2,
-  abgebrochen: COPY.spielplan.sonderereignis.abgebrochen,
-  annulliert: COPY.spielplan.sonderereignis.annulliert,
-  spielverlust_team1: WORDS.spielverlustTeam1,
-  spielverlust_team2: WORDS.spielverlustTeam2,
-};
 
 const SPIELBERICHT_HEAD: TableHead = {
   nameLabel: COPY.shared.spieler,
@@ -388,14 +378,11 @@ export default async function SpielEditorPage({ params }: Props) {
       ? refusalNote(booked.refusal)
       : undefined;
 
-  const sonderereignisse: Option[] = [
-    { id: "", label: COPY.spielplan.sonderereignis.none },
-    ...Object.values(FLSonderereignis).map((sonderereignis): Option => {
-      const label = SONDEREREIGNISSE[sonderereignis];
-      if (!begun && !takesNoErgebnis(sonderereignis)) return { id: sonderereignis, label, isDisabled: true, note: ADMIN_COPY.untilStart };
-      return !bothSides && isForfeit(sonderereignis)
-        ? { id: sonderereignis, label, isDisabled: true, note: ADMIN_COPY.bothTeamsLocked }
-        : { id: sonderereignis, label };
+  const sonderereignisse: SonderereignisChoice[] = [
+    { id: "" },
+    ...Object.values(FLSonderereignis).map((id): SonderereignisChoice => {
+      if (!begun && !takesNoErgebnis(id)) return { id, locked: ADMIN_COPY.untilStart };
+      return !bothSides && isForfeit(id) ? { id, locked: ADMIN_COPY.bothTeamsLocked } : { id };
     }),
   ];
 

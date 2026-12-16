@@ -74,6 +74,9 @@ export type Spielbericht = {
   setAside: Copy | null;
 };
 
+/** An event the match may carry, `""` for none, and why it is not to be chosen; the editor words it by the clubs in its draft. */
+export type SonderereignisChoice = { id: "" | FLSonderereignis; locked?: Copy };
+
 /** A picker's entry and the price it brings into the box under it, `null` where it holds none to bring. */
 type Booking<Price extends number | null = number> = { option: Option; price: Price };
 
@@ -130,7 +133,7 @@ export function SpielEditor({
   schiedsrichter: ReadonlyArray<Booking<number | null>>;
   /** Why the save would refuse the stored booking on the next save moving the match's day or sides, the picker's note. */
   bookedRefusal?: Copy;
-  sonderereignisse: readonly Option[];
+  sonderereignisse: readonly SonderereignisChoice[];
   /** Read on the server, where the save's lane is. */
   rules: BoxRules;
   spielbericht: Spielbericht;
@@ -218,13 +221,17 @@ export function SpielEditor({
   const scoreSides: readonly [ScoreSide, ScoreSide] = [sideOf("team1"), sideOf("team2")];
   const sideNames: readonly [Words, Words] = [scoreSides[0].name, scoreSides[1].name];
   // Each forfeit by the club it goes against, as the side stands in the draft, since nothing on the page numbers the clubs.
-  const { nichtantreten } = COPY.spielplan.sonderereignis;
-  const forfeitLabels: Readonly<Partial<Record<string, Copy>>> = {
+  const { none, ausgefallen, nichtantreten, abgebrochen, annulliert } = COPY.spielplan.sonderereignis;
+  const sonderereignisLabels: Readonly<Record<SonderereignisChoice["id"], Copy>> = {
+    "": none,
+    ausgefallen,
     nichtantreten_team1: nichtantreten(sideNames[0]),
     nichtantreten_team2: nichtantreten(sideNames[1]),
+    abgebrochen,
+    annulliert,
     spielverlust_team1: WORDS.spielverlust(sideNames[0]),
     spielverlust_team2: WORDS.spielverlust(sideNames[1]),
-  } satisfies Partial<Record<FLSonderereignis, Copy>>;
+  };
   const bothSides = draft.team1 !== null && draft.team2 !== null;
   const sonderereignis = draft.sonderereignis === "" ? null : (draft.sonderereignis as FLSonderereignis);
   // A result is entered on a match that was played, an abandoned one included; a forfeit's is composed, and a match
@@ -561,7 +568,10 @@ export function SpielEditor({
               label={COPY.spielplan.sonderereignis.label}
               labelHidden
               name="sonderereignis"
-              options={sonderereignisse.map((choice) => ({ ...choice, label: forfeitLabels[choice.id] ?? choice.label }))}
+              options={sonderereignisse.map(({ id, locked }): Option => {
+                const label = sonderereignisLabels[id];
+                return locked === undefined ? { id, label } : { id, label, isDisabled: true, note: locked };
+              })}
               value={draft.sonderereignis}
               // „Keines“ is the entry `""`, a chosen key: only `null`, no entry at all, is dropped.
               onChange={(id) => {

@@ -278,7 +278,7 @@ describe("the match editor before its season's start", () => {
     const editor = await editorOver({ ...VIEW, saison_begun: false });
 
     expect(editor.props.begun).toBe(false);
-    expect(editor.props.sonderereignisse.filter(({ isDisabled }) => isDisabled === true).map(({ id }) => id)).toStrictEqual([
+    expect(editor.props.sonderereignisse.filter(({ locked }) => locked !== undefined).map(({ id }) => id)).toStrictEqual([
       "nichtantreten_team1",
       "nichtantreten_team2",
       "abgebrochen",

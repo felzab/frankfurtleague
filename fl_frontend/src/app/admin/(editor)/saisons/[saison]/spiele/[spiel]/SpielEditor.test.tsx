@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
+import { FLSonderereignis } from "@/core/generated/client/types";
 import { saveSpiel } from "@/features/spiele/saveSpiel";
 import { serveBackend } from "@/test-support/backend";
 import { renderUnderNext } from "@/test-support/nextContexts";
@@ -65,16 +66,6 @@ const ADOPTION: Adoption = {
   adoptable: true,
 };
 
-const SONDEREREIGNISSE = [
-  { id: "", label: COPY.spielplan.sonderereignis.none },
-  { id: "abgebrochen", label: COPY.spielplan.sonderereignis.abgebrochen },
-  { id: "ausgefallen", label: COPY.spielplan.sonderereignis.ausgefallen },
-  ...["nichtantreten_team1", "nichtantreten_team2", "spielverlust_team1", "spielverlust_team2"].map((id) => ({
-    id,
-    label: COPY.spielplan.sonderereignis.label,
-  })),
-];
-
 type EditorProps = Parameters<typeof SpielEditor>[0];
 
 function Editor({
@@ -116,7 +107,7 @@ function Editor({
       spielorte={spielorte}
       schiedsrichter={schiedsrichter}
       {...(bookedRefusal === undefined ? {} : { bookedRefusal })}
-      sonderereignisse={SONDEREREIGNISSE}
+      sonderereignisse={(["", ...Object.values(FLSonderereignis)] as const).map((id) => ({ id }))}
       rules={{}}
       spielbericht={{
         head: { nameLabel: COPY.shared.spieler, stack: true, columns: [] },
