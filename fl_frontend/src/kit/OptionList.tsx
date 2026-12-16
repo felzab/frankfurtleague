@@ -38,8 +38,8 @@ type ActEntry = { label: Copy; typed: string; onAction: () => void } | { label: 
 function SelectAct({ label, onAction }: { label: Copy; onAction: () => void }) {
   const state = useContext(SelectStateContext);
   return (
-    <>
-      <Separator className="my-1 border-t border-border" />
+    <div className="px-1 pb-1">
+      <Separator className="mb-1 border-t border-border" />
       <Button
         data-kit-focus="inset"
         onPress={() => {
@@ -49,7 +49,7 @@ function SelectAct({ label, onAction }: { label: Copy; onAction: () => void }) {
         className={`${menuItem({ class: "w-full" })} ${hoverLook({ host: "aria" })}`}>
         {label}
       </Button>
-    </>
+    </div>
   );
 }
 
@@ -59,9 +59,12 @@ export function OptionList({ options, empty, act }: { options: readonly Option[]
     <Popover
       data-kit-focus
       offset={4}
-      className={menuPopover({ fit: "content" })}>
+      className={menuPopover({ fit: "content", class: "flex flex-col overflow-hidden p-0" })}>
       <ListBox
         data-kit-focus
+        // The list scrolls, never its pop-up: React Aria scrolls an option into view in the list alone, and moves the page
+        // for one still cut off, which closes the list.
+        className="min-h-0 overflow-auto p-1"
         // React Aria's own empty row, outside the collection, so no press or key can choose it and it posts nothing.
         renderEmptyState={
           empty === undefined
