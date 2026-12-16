@@ -326,7 +326,14 @@ function Row({ record }: { record: AccountRow }) {
           </Dialog>
         )}
         <ConfirmDialog
-          question={{ verb: remove.verb, subject: remove.subject, consequence: remove.consequence, tone: "danger" }}
+          question={{
+            verb: remove.verb,
+            subject: remove.subject,
+            consequence: remove.consequence,
+            // The row itself, its name over its grey line, so that a press in the wrong row is seen before it deletes.
+            facts: [{ label: remove.subject, value: { record: `${record.name.record}\n${record.detail}` } }],
+            tone: "danger",
+          }}
           {...(remove.touch === undefined ? {} : { touch: true })}
           onConfirm={remove.run}
           open={{ isOpen: isAsking, onOpenChange: setAsking }}

@@ -104,6 +104,8 @@ export function DateField({
   onChange,
   minValue,
   maxValue,
+  tooLate,
+  hasCalendar = true,
 }: {
   label: Words;
   /** The line under the field when nothing is wrong: what to type, where the label alone does not say it. */
@@ -119,6 +121,10 @@ export function DateField({
   minValue?: CalendarDay;
   /** The latest day the field takes: the calendar offers none after it, and a later one reads „Spätestens …“. */
   maxValue?: CalendarDay;
+  /** What a day past `maxValue` reads in place of „Spätestens …“, where that bound stands for a state the catalogue words. */
+  tooLate?: Copy;
+  /** None for a birthdate, which lies years of the calendar's months away and is typed. */
+  hasCalendar?: boolean;
 }) {
   const lock = useFieldLock(isLocked, useBoxRule(name).required);
   return (
@@ -130,6 +136,7 @@ export function DateField({
       onChange={onChange && ((date) => onChange(toDay(date)))}
       minValue={fromDay(minValue)}
       maxValue={fromDay(maxValue)}
+      validate={(date) => (tooLate !== undefined && maxValue !== undefined && date.compare(parseDate(maxValue)) > 0 ? tooLate : null)}
       // The day and the month keep their leading zero, „03.04.2027“, as the site prints a date.
       shouldForceLeadingZeros
       isRequired={lock.isRequired}
@@ -139,20 +146,28 @@ export function DateField({
         isRequired={lock.isRequired}
         isLocked={lock.isMarked}
       />
-      {/* One field rings as a whole, its calendar button included. */}
+      {/* One field rings as a whole, its calendar button included; without one, as wide as its ten figures and one
+          more inside the frame's own insets. */}
       <Group
         data-kit-focus="field"
         data-kit-short
-        className={fieldFrame({ width: "short", holds: 10, inset: "start", layout: "group", figures: true })}>
+        className={fieldFrame({
+          width: "short",
+          layout: "group",
+          figures: true,
+          ...(hasCalendar ? { holds: 10, inset: "start" } : { inset: "full", class: "w-[calc(11ch+1.625rem)]" }),
+        })}>
         <Segments isField={false} />
-        <AriaButton
-          data-kit-focus
-          className={fieldButton()}>
-          <Icon
-            glyph="calendar"
-            size={16}
-          />
-        </AriaButton>
+        {hasCalendar && (
+          <AriaButton
+            data-kit-focus
+            className={fieldButton()}>
+            <Icon
+              glyph="calendar"
+              size={16}
+            />
+          </AriaButton>
+        )}
       </Group>
       <MessageLine
         description={description}
@@ -163,12 +178,14 @@ export function DateField({
         minValue={minValue}
         maxValue={maxValue}
       />
-      <Popover
-        data-kit-focus
-        offset={4}
-        className={menuPopover({ fit: "content" })}>
-        <MonthCalendar />
-      </Popover>
+      {hasCalendar && (
+        <Popover
+          data-kit-focus
+          offset={4}
+          className={menuPopover({ fit: "content" })}>
+          <MonthCalendar />
+        </Popover>
+      )}
     </DatePicker>
   );
 }

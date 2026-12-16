@@ -174,6 +174,21 @@ function PasskeyRows({ kept = ["Laptop", "Handy"], touch = false }: { kept?: str
   );
 }
 
+// The harm: a press in the wrong row goes unseen, and deleting the one passkey still at hand locks an administrator out.
+describe("the question before a Konto box's row act", () => {
+  it("names the row it was asked from", async () => {
+    renderUnderNext(<PasskeyRows />);
+    const [, second] = screen.getAllByRole("button", { name: COPY.shared.verb.delete });
+    if (second === undefined) throw new Error("no second row drawn");
+    await userEvent.click(second);
+
+    const value = within(screen.getByRole("alertdialog", { name: COPY.shared.question(COPY.shared.passkey, "delete") })).getByRole(
+      "definition",
+    );
+    expect(value.textContent).toBe(`Handy\n${COPY.shared.passkey}`);
+  });
+});
+
 // The harm: a keyboard or screen-reader user whose act removed the button they pressed starts again at the page's top.
 describe("the focus once a Konto box's row act takes its own row away", () => {
   it("lands on the box's first control", async () => {
