@@ -45,7 +45,6 @@ const SINCE = "Seit";
 const DELETED_BY_PASS = "Nach Frist gelöscht";
 const ENTRY_OBJECTED = "Eintrag widersprochen";
 const WITHDRAWAL_ENTERED = "Widerruf eingetragen";
-const ADDRESS_CHANGE_STARTED = "Adressänderung gestartet";
 const SEAT_CHANGED = "Sitz geändert";
 const PHOTO_REMOVED = "Foto entfernt";
 const LOGO_REMOVED = "Logo entfernt";
@@ -523,14 +522,15 @@ export const ADMIN_COPY = catalogue({
       "grant.handover_started": "Übergabe gestartet",
       "grant.handover_withdrawn": "Übergabe zurückgezogen",
       "grant.handover_completed": "Übergabe abgeschlossen",
-      "grant.address_change_started": ADDRESS_CHANGE_STARTED,
+      // A holder's change once confirmed, as its wait begins: an administrator's start of one is `address_change.started`.
+      "grant.address_change_started": "Adressänderung bestätigt",
       "grant.address_switched": "Adresse gewechselt",
       "ban.added": "Sperre eingetragen",
       "ban.removed": "Sperre entfernt",
       "report.photo_removed": PHOTO_REMOVED,
       "report.logo_removed": LOGO_REMOVED,
       "report.declined": "Meldung abgelehnt",
-      "address_change.started": ADDRESS_CHANGE_STARTED,
+      "address_change.started": "Adressänderung gestartet",
       "address_change.discarded": "Adressänderung verworfen",
       "erasure.on_request": "Löschung auf Anfrage",
       "erasure.own": ACCOUNT_ERASED,
