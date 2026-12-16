@@ -1,9 +1,9 @@
 import { expect } from "@playwright/test";
 
 import { chooseWho } from "../support/actionLog";
-import { chip, enteredDialog, scrollsSideways } from "../support/controls";
+import { chip, comboOptions, enteredDialog, scrollsSideways } from "../support/controls";
 import { ADMINISTRATOR_STATE, test } from "../support/journey";
-import { FINISHED, PEOPLE } from "../support/madeUpLeague";
+import { FINISHED, nameOf, PEOPLE, RUNNING } from "../support/madeUpLeague";
 
 test.use({ storageState: ADMINISTRATOR_STATE });
 
@@ -57,6 +57,26 @@ test("a list's row shows its whole address, and a long venue name pushes nothing
       expect(isWhole, `${address} is cut on ${list} at ${String(width)} px`).toBe(true);
     }
   }
+});
+
+// React Aria closes a combo box's list once the page scrolls, which a chosen name far down a list taller than its room
+// can make it do. Only a browser lays out the two.
+test("the arrow of a match's referee opens a list that stays open on its last name", async ({ page, booked: { coming } }) => {
+  await page.goto(`/admin/saisons/${RUNNING}/spiele?tab=gruppenphase-3`);
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: new RegExp(coming.replace(" vs. ", ".*")) })
+    .click();
+  const referee = page.getByRole("combobox", { name: /^Schiedsrichter/ });
+  await expect(referee).toHaveValue(nameOf(PEOPLE.projects.phone.booked.referee));
+
+  // In the window's middle, where the list has room for all its names neither above nor below.
+  const arrow = page.getByRole("button", { name: "Vorschläge anzeigen Schiedsrichter" });
+  await arrow.evaluate((button) => button.scrollIntoView({ block: "center" }));
+  await arrow.click();
+  const other = nameOf(PEOPLE.others.referee);
+  await (await comboOptions(page, other)).click();
+  await expect(referee).toHaveValue(other);
 });
 
 // One who is enough: „Wer“ offers every one the log holds and reads the chosen back to one value its read filters on,
