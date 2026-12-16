@@ -4,6 +4,7 @@ import { boxRulesOf } from "@/core/action";
 import { frontend_config } from "@/core/config";
 import { PUBLIC_COPY } from "@/core/copy/public";
 import { COPY } from "@/core/copy/shared";
+import { dayOf } from "@/core/format";
 import { mailedLinkToken } from "@/core/mailedLink";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
@@ -56,6 +57,9 @@ const readState = cache(async (): Promise<MailedState> => {
       { label: COPY.shared.facts.team, value: { record: view.team } },
       { label: COPY.shared.facts.school, value: { record: view.schule } },
       { label: COPY.shared.saison, value: { record: view.saison_id } },
+      ...(view.nachnominierung || view.registrierung_ends_on === null
+        ? []
+        : [{ label: COPY.page.registrierung, value: COPY.shared.until(dayOf(view.registrierung_ends_on)) }]),
     ],
     // Said before anything is typed: the season has begun, so the entry stands outside the squad's cap.
     ...(view.nachnominierung ? { sentence: WORDS.nominee } : {}),
