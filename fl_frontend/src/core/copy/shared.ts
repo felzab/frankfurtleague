@@ -553,7 +553,7 @@ export const COPY = catalogue({
       consequence: {
         notScored: "Das Spiel wird nicht gewertet.",
         nichtantreten: (opponent: Words) => `Das Spiel wird für ${textOf(opponent)} gewertet.`,
-        abgebrochenScored: "Das eingetragene Ergebnis wird gewertet.",
+        abgebrochenScored: "Das Ergebnis wird gewertet.",
         abgebrochenOpen: "Die Wertung steht noch nicht fest.",
       },
     },
