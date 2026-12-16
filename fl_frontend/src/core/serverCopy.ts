@@ -1090,6 +1090,7 @@ export const SERVER_COPY = catalogue({
       seatsUnconfirmed: "Noch nicht alle Kontaktpersonen haben bestätigt.",
     },
     schiedsrichter: {
+      schein: SCHIEDSRICHTERSCHEIN,
       /** Before the kick-off, named by its day and time as the match's row names them (`COPY.spielplan.when`). */
       spielberichtFrom: (when: Copy) => `Spielbericht ab ${when}`,
       /** A fixture another referee is booked onto, or one a club's exit took the booking off, on the list's chip too. */
