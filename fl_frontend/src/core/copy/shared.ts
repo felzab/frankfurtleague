@@ -102,7 +102,8 @@ export const COPY = catalogue({
       // A name's examples, by the box, each within the backend's name pattern: letters, hyphens, apostrophes and spaces.
       exampleFirstName: "Anna",
       exampleLastName: "Weber",
-      exampleDigits: "123",
+      // Within a shirt number's 1 to 30 too, whose box would refuse a larger example.
+      exampleDigits: "12",
       // A reserved domain, as the address example's is.
       exampleUrl: "https://example.com",
       /** The example a phone box's message names, from the Federal Network Agency's range for media use. */
