@@ -1,6 +1,6 @@
 import { ADMIN_COPY } from "./copy/admin";
 import { COPY } from "./copy/shared";
-import { dayOf } from "./format";
+import { dayOf, timeOf } from "./format";
 import { ownKeyOf } from "./ownKeyOf";
 import { SERVER_COPY } from "./serverCopy";
 
@@ -40,6 +40,10 @@ const notBefore = ({ earliest }: Context) => (typeof earliest === "string" ? fie
 /** A day held inside a span: its first day where the server names one, else its last. */
 const withinSpan = (context: Context) => notBefore(context) ?? notAfter(context);
 
+/** A venue or a referee booked too near another match: the buffer, and the kick-off in the way. */
+const tooClose = ({ hours, time }: Context) =>
+  typeof hours === "number" && typeof time === "string" ? COPY.spielplan.tooCloseTo(hours, timeOf(time)) : undefined;
+
 const taken = () => field.taken;
 const barred = () => field.barred;
 const ofAdministration = () => field.ofAdministration;
@@ -68,7 +72,7 @@ const PATTERNED = {
   kader_rolle_taken: taken,
   // The phrase leaves out the reserve keeper's 99, which the write accepts too.
   kader_nummer_outside_range: between,
-  spiel_double_booked: taken,
+  spiel_double_booked: tooClose,
   address_change_taken: taken,
   address_barred: barred,
   grant_barred: barred,
