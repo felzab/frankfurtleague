@@ -1641,7 +1641,7 @@ export const SaisonsSwapGruppenBody = zod
  * Mail every admitted team of this season its registration link, the live one it holds or a new one, to its confirmed seats.
  *
  * A team that has left the season, holds no confirmed seat or was already sent its live link is skipped and left as it
- * was, so pressing twice mails nobody twice. A season storing no registration window refuses the press.
+ * was, so pressing twice mails nobody twice, and a season storing no registration window refuses the press.
  * @summary Mail every admitted team its link
  */
 export const SaisonsPostInvitationsMailParams = zod.object({
@@ -2343,10 +2343,11 @@ export const SpieleGetSpielAdminParams = zod.object({
  * A save moving nothing writes no fixture and raises no `version`, with `adopts_bericht` stamping the Spielbericht alone
  * and refused where that stamp matches nothing. A save lifting a call-off tells each party the call-off told, still the
  * fixture's, at its address as it stands, that the match takes place after all. Until a pass asks those parties afresh,
- * each later change of the fixture, by this save or as another fixture's save rewrites it, tells each of them what the
- * pass would tell a party still asked about the slot the fixture stood at: that it moved, that it is off again, or, to
- * a referee taken off it, that the booking is lifted. A `dry_run` writes nothing and answers the same report, with the
- * later results it would delete, which the save's `voided_ergebnisse` must name back.
+ * or, from the fixture's day on, the parties a pass told of a move, each later change of the fixture, by this save or
+ * as another fixture's save rewrites it, tells each of them what the pass would tell a party still asked about the slot
+ * the fixture stood at: that it moved, that it is off, or, to a referee taken off it, that the booking is lifted. A
+ * `dry_run` writes nothing and answers the same report, with the later results it would delete, which the save's
+ * `voided_ergebnisse` must name back.
  * @summary Update a Spiel
  */
 export const spielePatchSpielPathSpielIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
