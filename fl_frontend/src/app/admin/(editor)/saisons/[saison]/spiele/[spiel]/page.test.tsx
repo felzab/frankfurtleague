@@ -203,6 +203,20 @@ describe("the match editor's report", () => {
     expect(offered).toStrictEqual([false, true, null, null]);
   });
 
+  // The harm: a report adopted with its remark unread, which may ask for a correction of the very goals adopted.
+  it("says beside „Übernehmen“ that the report holds remarks, and nothing where it holds none", async () => {
+    const lines = [];
+    for (const remarks of ["Das 1:0 schoss Mia Mit.", null]) {
+      lines.push((await editorOver({ ...VIEW, spielbericht: { ...bericht("proposed", []), remarks } })).props.adoption?.text);
+    }
+
+    const score = COPY.spielplan.score({ team1: 1, team2: 0 }, null);
+    expect(lines).toStrictEqual([
+      ADMIN_COPY.spiel.fromSpielbericht(COPY.shared.line([score, COPY.spielplan.remarks])),
+      ADMIN_COPY.spiel.fromSpielbericht(score),
+    ]);
+  });
+
   // The harm: a result saved unlike the report stands over the report's goals as if they agreed, nothing saying the save
   // set the report aside.
   it("says what a report set aside proposed, and of no other report", async () => {
@@ -211,7 +225,9 @@ describe("the match editor's report", () => {
       lines.push((await reportOver(state)).spielbericht.setAside);
     }
 
-    const proposed = ADMIN_COPY.spiel.fromSpielbericht(COPY.spielplan.score({ team1: 1, team2: 0 }, null));
+    const proposed = ADMIN_COPY.spiel.fromSpielbericht(
+      COPY.shared.line([COPY.spielplan.score({ team1: 1, team2: 0 }, null), COPY.spielplan.remarks]),
+    );
     expect(lines).toStrictEqual([null, null, COPY.shared.line([proposed, COPY.shared.toast.done.discard]), null]);
   });
 
@@ -239,7 +255,11 @@ describe("the match editor's report", () => {
       ];
 
       const line = ADMIN_COPY.spiel.fromSpielbericht(
-        COPY.shared.line([COPY.spielplan.score({ team1: 1, team2: 1 }, null), COPY.spielplan.sonderereignis.abgebrochen]),
+        COPY.shared.line([
+          COPY.spielplan.score({ team1: 1, team2: 1 }, null),
+          COPY.spielplan.sonderereignis.abgebrochen,
+          COPY.spielplan.remarks,
+        ]),
       );
       const offered = ({ adoption }: typeof proposed) => [adoption?.text, adoption?.differing, adoption?.adoptable];
       expect([offered(proposed), offered(differing), setAside.spielbericht.setAside]).toStrictEqual([

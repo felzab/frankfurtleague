@@ -137,12 +137,14 @@ function proposalOf(spiel: FLSpielJoinedAdmin, bericht: FLSpielEditorBericht): P
   const { team1_tore: tore1, team2_tore: tore2, elfmeterschiessen, sonderereignis } = bericht.ergebnis_vorschlag;
   const sonderereignisValue = sonderereignis ?? "";
   const event = sonderereignisCalloutOf({ ...spiel, sonderereignis, ergebnis: null })?.title ?? null;
+  // The remarks stand further down, so the line beside „Übernehmen“ says that there are some.
+  const remarks = bericht.remarks === null ? null : COPY.spielplan.remarks;
   // A no-show's goals are the award the write composes: the proposal names the side that stayed away alone.
   if (isNoShow(sonderereignis)) {
     return event === null
       ? null
       : {
-          text: WORDS.fromSpielbericht(event),
+          text: WORDS.fromSpielbericht(COPY.shared.line([event, remarks])),
           values: { sonderereignis: sonderereignisValue, hasErgebnis: false, tore1: "", tore2: "" },
         };
   }
@@ -156,7 +158,7 @@ function proposalOf(spiel: FLSpielJoinedAdmin, bericht: FLSpielEditorBericht): P
     elfmeterschiessen2: elfmeterschiessen === null ? "" : String(elfmeterschiessen.team2),
   };
   const score = COPY.spielplan.score({ team1: tore1, team2: tore2 }, elfmeterschiessen);
-  return { text: WORDS.fromSpielbericht(COPY.shared.line([score, event])), values };
+  return { text: WORDS.fromSpielbericht(COPY.shared.line([score, event, remarks])), values };
 }
 
 /**
