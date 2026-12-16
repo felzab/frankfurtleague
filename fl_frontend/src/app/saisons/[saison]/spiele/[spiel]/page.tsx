@@ -81,7 +81,7 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
   const { team1, team2 } = sidesOf(spiel);
   const words = SERVER_COPY.saison.spiel;
   // The goals and cards as official: null until the report is adopted and where none is stored, so a result
-  // awaiting its report never reads as nobody having scored, which an adopted report's empty lists say.
+  // without its report never reads as nobody having scored, which an adopted report's empty lists say.
   const official = bericht?.scorers == null || bericht.cards === null ? null : { tore: bericht.scorers, cards: bericht.cards };
   const teams = { team1: team1.name, team2: team2.name };
   const events = official === null ? [] : eventsOf(teams, official.tore, official.cards);
@@ -90,6 +90,8 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
   const empty: Empty = (await isPastPublicSaison(spiel.saison_id)) ? "unrecorded" : "none";
   // An adopted report is closed, so a list it leaves empty has nothing still to come.
   const adopted: Empty = "unrecorded";
+  // A result comes with its report, so one standing without it was entered by hand and no goals follow it.
+  const unadopted: Empty = spiel.ergebnis === null ? empty : "unrecorded";
   return {
     title: { route: "spiel", team1: team1.name, team2: team2.name },
     spiel: { head: headOf(spiel, page, standings), sonderereignis: sonderereignisCalloutOf(spiel) },
@@ -120,7 +122,8 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
               label: words.toreAndCards,
               teams,
               items: events,
-              empty: official === null ? { kind: empty, plural: words.officialToreAndCards } : { kind: adopted, plural: words.toreAndCards },
+              empty:
+                official === null ? { kind: unadopted, plural: words.officialToreAndCards } : { kind: adopted, plural: words.toreAndCards },
             },
           ]
         : []),
@@ -173,7 +176,7 @@ function dateTileOf(day: CalendarDay | null): StatTile {
     : { label: date, value: { record: formatDateWithWeekday(day) }, line: { record: formatYear(day) } };
 }
 
-/** How an empty list of the match reads: still to come, or never recorded once its season is over. */
+/** How an empty list of the match reads: still to come, or never recorded where nothing more can fill it. */
 type Empty = "none" | "unrecorded";
 
 /**
