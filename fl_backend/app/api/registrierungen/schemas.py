@@ -210,7 +210,6 @@ class FLOpenRegistrierung(BaseModel):
     # Whether admitting this row now meets `kader_full`, the squad at its cap and this entry no Nachnominierung, judged
     # apart from `admissible`, an unconfirmed row's window alone deciding whether it enters as one.
     kader_full: bool
-    # Whether admitting this row enters a Nachnominierung, which a full squad still takes.
     is_nachnominiert: bool
     nummer_double: bool
     # Whether a pupil this squad holds live carries the registration's name, whatever address it came from: one registering
@@ -233,8 +232,7 @@ class FLOpenRegistrierungenResponse(BaseReadModel):
 class FLRegistrierungAdmitPayload(BasePayload):
     """The team's answer to the question the read asked: the person this registration is admitted into, or none."""
 
-    # Required with no default: a client that omitted it would be read as answering "a new person",
-    # which is the one answer that can put a returning pupil into the league twice.
+    # Required with no default, so an omission is never read as an answer.
     spieler_id: CustomObjectId | None
 
 
