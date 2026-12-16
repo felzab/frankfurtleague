@@ -3,6 +3,7 @@ import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { requireAccountSession } from "@/features/account/account";
 import { getAccountEinwilligungen } from "@/features/account/queries";
+import { KONTAKT_SEATS } from "@/features/teams/team";
 import { AccountList, AccountPage } from "@/kit/AccountPage";
 import { Callout } from "@/kit/Callout";
 import { pageMetadata } from "@/shared/utils/metadata";
@@ -27,7 +28,9 @@ async function noRoleOf(subject: SubjectSession): Promise<Copy | null> {
   // Every registration and application it serves is pending and confirmed: a decision moves or deletes the row.
   const { registrierungen, bewerbungen } = await getAccountEinwilligungen();
   if (registrierungen.length > 0) return noRole.notAdmitted;
-  return bewerbungen.length > 0 ? noRole.bewerbung : noRole.none;
+  if (bewerbungen.length === 0) return noRole.none;
+  // The league decides once every seat has confirmed, and an application short of one lapses undecided.
+  return bewerbungen.some((row) => row.seats_confirmed < KONTAKT_SEATS.length) ? noRole.seatsUnconfirmed : noRole.bewerbung;
 }
 
 async function AccountListContent() {
