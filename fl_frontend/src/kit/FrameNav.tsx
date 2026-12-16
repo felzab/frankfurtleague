@@ -359,6 +359,18 @@ async function signOutAndLeave() {
   appToast("danger", COPY.shared.failure.unexpected);
 }
 
+/** The sign-out as a row of Konto's list, whose frame draws a phone no bar and so no account menu. */
+export function SignOutRow({ className, children }: { className: string; children: ReactNode }) {
+  return (
+    <AriaButton
+      data-kit-focus="inset"
+      className={className}
+      onPress={() => void signOutAndLeave()}>
+      {children}
+    </AriaButton>
+  );
+}
+
 /**
  * The account menu, the same in every area, headed by the Funktion the page is in, which the phone's bar names nowhere
  * else, and the whole address, since the row's one line cuts a long one.

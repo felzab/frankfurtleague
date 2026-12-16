@@ -1,6 +1,8 @@
 import { COPY } from "@/core/copy/shared";
 
 import { cardHover, cardSurface, rowHeight, stacked } from "./cardStyles";
+import { SignOutRow } from "./FrameNav";
+import { hoverLook } from "./hoverStyles";
 import { Icon } from "./Icon";
 import { formColumn, RailPage } from "./RailFrame";
 import { RowEnd } from "./RowEnd";
@@ -30,13 +32,21 @@ const list = tv({
   slots: {
     root: cardSurface({ class: "overflow-hidden" }),
     // One line, cut where it is long, so the row stands at the fixed height of a one-line row.
-    row: `flex ${rowHeight({ form: "fixed" })} items-center gap-3 ${stacked()} px-4 text-base font-medium text-fg lg:text-sm ${cardHover()}`,
-    glyph: "text-fg-muted",
+    row: `flex ${rowHeight({ form: "fixed" })} items-center gap-3 ${stacked()} px-4 text-base font-medium text-fg lg:text-sm`,
+    // As wide as the glyph it holds, so a row without one keeps its words in line with the others'.
+    glyph: "w-4.5 shrink-0 text-fg-muted",
     words: "min-w-0 flex-1 truncate",
+  },
+  variants: {
+    host: {
+      link: { row: cardHover() },
+      // A button is as wide as its words and centres them, where a link fills the card from its start.
+      button: { row: `w-full text-start ${hoverLook({ host: "aria" })}` },
+    },
   },
 });
 
-/** Konto's pages as the phone opens on them, each row the link to its page. */
+/** Konto's pages as the phone opens on them, each row the link to its page, and the sign-out as the last row. */
 export function AccountList({ entries }: { entries: ReadonlyArray<AccountEntry> }) {
   const slots = list();
   return (
@@ -48,7 +58,7 @@ export function AccountList({ entries }: { entries: ReadonlyArray<AccountEntry> 
           key={entry.id}
           href={entry.href}
           data-kit-focus="inset"
-          className={slots.row()}>
+          className={slots.row({ host: "link" })}>
           <span className={slots.glyph()}>
             <Icon
               glyph={entry.icon}
@@ -59,6 +69,10 @@ export function AccountList({ entries }: { entries: ReadonlyArray<AccountEntry> 
           <RowEnd />
         </NavigationLink>
       ))}
+      <SignOutRow className={slots.row({ host: "button" })}>
+        <span className={slots.glyph()} />
+        <span className={slots.words()}>{COPY.shared.verb.signOut}</span>
+      </SignOutRow>
     </nav>
   );
 }
