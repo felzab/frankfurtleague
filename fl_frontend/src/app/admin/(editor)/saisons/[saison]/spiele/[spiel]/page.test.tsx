@@ -558,9 +558,8 @@ describe("the match editor's answers", () => {
     return { editor, buttons: screen.getAllByRole("button") };
   };
 
-  // The harm: an act offered on the Übersicht and missing here leaves the league unable to answer from the match; a match
-  // is moved with the club's reason unread; a Zusage, which nothing takes back, is entered at the wrong match; or an act
-  // offered on a finished season is refused only once pressed.
+  // The harm: an act missing here, or one hiding its match or the club's reason, so the league cannot answer from here
+  // or answers wrongly for good; or one offered on a finished season, refused only once pressed.
   it("offers a club's proposal „Übernehmen“ and „Verwerfen“ and a lapsed party „Zusage eintragen“, and a finished season's match neither", async () => {
     const { editor, buttons } = await drawnActs();
 

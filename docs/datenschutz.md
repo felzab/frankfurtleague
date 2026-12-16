@@ -319,11 +319,11 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     - the database's snapshots, about 8 days, taken daily (section 7). A restore runs every erasure
       since its snapshot again, found by the ids its lines name
       ([`ops/runbooks.md`](ops/runbooks.md#13-after-a-restore-from-a-snapshot));
-    - the league's mails to the person: Resend's copies (section 7), and in the Postausgang the
-      deletion link's row, the deletion notice's, the row of the notice to an address a change
-      replaced, and a passkey mail still owed to such an address (section 6). After a deletion by a
-      period, every mail to the address, and the address on a report they sent, until its decision
-      (section 6);
+    - the league's mails to the person and the holders' notice of a consent they ended: Resend's
+      copies (section 7), and in the Postausgang that notice until it is sent, the deletion link's
+      row, the deletion notice's, the row of the notice to an address a change replaced, and a
+      passkey mail still owed to such an address (section 6). After a deletion by a period, every
+      mail to the address, and the address on a report they sent, until its decision (section 6);
     - what the person wrote to the league, by mail, on WhatsApp, Instagram or Threads. The league
       deletes its own copies on request, the one passed on to a member of the association's mailbox
       among them; what Google restores and what Meta and WhatsApp keep is section 7's;

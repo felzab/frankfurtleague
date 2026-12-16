@@ -111,8 +111,7 @@ function spielberichtOf(spiel: FLSpielJoinedAdmin, bericht: FLSpielEditorBericht
   if (bericht.sides_changed.length > 0) {
     return { ...shown, rows: [], remarks: null, sidesChanged: SERVER_COPY.overview.spielbericht.sides_changed, setAside: null };
   }
-  // Without the word on its remarks, which the „Verworfen“ after it would seem to be about.
-  const proposal = bericht.state === "set_aside" ? proposalOf(spiel, { ...bericht, remarks: null }) : null;
+  const proposal = bericht.state === "set_aside" ? proposalOf(spiel, bericht) : null;
   return {
     ...shown,
     rows: berichtRows(spiel, bericht),
@@ -127,14 +126,12 @@ function proposalOf(spiel: FLSpielJoinedAdmin, bericht: FLSpielEditorBericht): P
   const { team1_tore: tore1, team2_tore: tore2, elfmeterschiessen, sonderereignis } = bericht.ergebnis_vorschlag;
   const sonderereignisValue = sonderereignis ?? "";
   const event = sonderereignisCalloutOf({ ...spiel, sonderereignis, ergebnis: null })?.title ?? null;
-  // The remarks stand further down, so the line beside „Übernehmen“ says that there are some.
-  const remarks = bericht.remarks === null ? null : COPY.spielplan.remarks;
   // A no-show's goals are the award the write composes: the proposal names the side that stayed away alone.
   if (isNoShow(sonderereignis)) {
     return event === null
       ? null
       : {
-          text: WORDS.fromSpielbericht(COPY.shared.line([event, remarks])),
+          text: WORDS.fromSpielbericht(event),
           values: { sonderereignis: sonderereignisValue, hasErgebnis: false, tore1: "", tore2: "" },
         };
   }
@@ -148,7 +145,7 @@ function proposalOf(spiel: FLSpielJoinedAdmin, bericht: FLSpielEditorBericht): P
     elfmeterschiessen2: elfmeterschiessen === null ? "" : String(elfmeterschiessen.team2),
   };
   const score = COPY.spielplan.score({ team1: tore1, team2: tore2 }, elfmeterschiessen);
-  return { text: WORDS.fromSpielbericht(COPY.shared.line([score, event, remarks])), values };
+  return { text: WORDS.fromSpielbericht(COPY.shared.line([score, event])), values };
 }
 
 /**
@@ -162,7 +159,9 @@ function adoptionOf(view: FLSpieleAdminSingleResponse): Adoption | null {
   if (proposal === null) return null;
   const adopted = { ...valuesOf(spiel), ...proposal.values, sonderereignis: bericht.ergebnis_vorschlag.sonderereignis };
   const refused = requiredOf(adopted, spiel.saison_phase, view.elfmeterschiessen_in_gruppenphase).some((box) => box in proposal.values);
-  return { ...proposal, version: bericht.version, differing: bericht.state === "differing", adoptable: !refused };
+  // The remarks stand further down, so the line beside „Übernehmen“ says that there are some.
+  const text = COPY.shared.line([proposal.text, bericht.remarks === null ? null : COPY.spielplan.remarks]);
+  return { ...proposal, text, version: bericht.version, differing: bericht.state === "differing", adoptable: !refused };
 }
 
 const ANSWER_MISSING = SERVER_COPY.overview.missing(COPY.spielplan.answer);

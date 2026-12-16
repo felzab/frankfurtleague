@@ -152,7 +152,7 @@ describe("the match page's server render", () => {
     expect(groups.map(({ kind }) => kind)).toStrictEqual(["tiles", "folds"]);
   });
 
-  // The harm: „Noch keine“ under a result entered by hand, or left by a report set aside, promising goals that never come.
+  // The harm: „Noch keine“ under a result entered by hand, or left by a report set aside, promising goals that may never come.
   it("says of a match without an adopted report that its goals are still to come before its result alone", async () => {
     const kindOf = async (spiel: Partial<FLSpielPageResponse["spiel"]>) => {
       const unadopted: FLSpielPageResponse = {

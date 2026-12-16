@@ -12,9 +12,8 @@ import { mintTraceId } from "./trace";
 /**
  * Next's `after`, the one way a request's own work is scheduled behind its response: a stopping server waits on every
  * pending callback, so each runs under the one deadline the container's stop grace is measured against. A write the
- * work sends clears nothing, since the action has answered and settled the site's cache tag before the work runs. The
- * one league write here is the pass over the Spielbestätigungen, and what it changes on a cached page is the staleness
- * `docs/decisions.md`, „cache“, accepts for a background pass.
+ * work sends clears nothing, since the action has answered and settled the site's cache tag before the work runs, so a
+ * cached page shows the change once its `minutes` lifetime lapses.
  */
 export function afterTheResponse(work: () => Promise<void>): void {
   const traceId = getRequestTraceId() ?? mintTraceId();

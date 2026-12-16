@@ -90,7 +90,7 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
   const empty: Empty = (await isPastPublicSaison(spiel.saison_id)) ? "unrecorded" : "none";
   // An adopted report is closed, so a list it leaves empty has nothing still to come.
   const adopted: Empty = "unrecorded";
-  // A result comes with its report, so one standing without it was entered by hand and no goals follow it.
+  // A result entered by hand may never get its report, so the page promises no goals.
   const unadopted: Empty = spiel.ergebnis === null ? empty : "unrecorded";
   return {
     title: { route: "spiel", team1: team1.name, team2: team2.name },
@@ -176,7 +176,7 @@ function dateTileOf(day: CalendarDay | null): StatTile {
     : { label: date, value: { record: formatDateWithWeekday(day) }, line: { record: formatYear(day) } };
 }
 
-/** How an empty list of the match reads: still to come, or never recorded where nothing more can fill it. */
+/** How an empty list of the match reads: still to come, or not recorded. */
 type Empty = "none" | "unrecorded";
 
 /**

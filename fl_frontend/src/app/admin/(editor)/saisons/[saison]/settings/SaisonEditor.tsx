@@ -117,9 +117,9 @@ function Swap({ saison, teams, begun }: { saison: string; teams: readonly Saison
           run: async () => {
             if (first === null || second === null) return { ok: false };
             const answer = await swapGruppen({ saison_id: saison, team1_id: first, team2_id: second });
-            // Emptied, since a second press on the same two would swap them back. An update after the `await` commits
-            // outside the question's transition unless it opens one of its own.
+            // Emptied, since a second press on the same two would swap them back.
             if (answer.ok) {
+              // An update after the `await` commits outside the question's transition unless it opens one of its own.
               startTransition(() => {
                 setFirst(null);
                 setSecond(null);
