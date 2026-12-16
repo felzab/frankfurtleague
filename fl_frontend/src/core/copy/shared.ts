@@ -102,7 +102,8 @@ export const COPY = catalogue({
       // A name's examples, by the box, each within the backend's name pattern: letters, hyphens, apostrophes and spaces.
       exampleFirstName: "Anna",
       exampleLastName: "Weber",
-      exampleDigits: "123",
+      // Within a shirt number's 1 to 30 too, whose box would refuse a larger example.
+      exampleDigits: "12",
       // A reserved domain, as the address example's is.
       exampleUrl: "https://example.com",
       /** The example a phone box's message names, from the Federal Network Agency's range for media use. */
@@ -553,7 +554,7 @@ export const COPY = catalogue({
       consequence: {
         notScored: "Das Spiel wird nicht gewertet.",
         nichtantreten: (opponent: Words) => `Das Spiel wird für ${textOf(opponent)} gewertet.`,
-        abgebrochenScored: "Das eingetragene Ergebnis wird gewertet.",
+        abgebrochenScored: "Das Ergebnis wird gewertet.",
         abgebrochenOpen: "Die Wertung steht noch nicht fest.",
       },
     },
@@ -643,7 +644,7 @@ export const COPY = catalogue({
     /** The last circle of a row too narrow for everyone, standing for the rest. */
     more: (count: number) => `+${formatNumber(count)}`,
     /** By the bound the backend publishes, never a typed figure. */
-    nomineeLocked: (max: number) => `Nur bei weniger als ${formatNumber(max)}`,
+    nomineeLocked: (max: number) => `Nur bei weniger als ${formatNumber(max)} Aufgestellten`,
     dueBy: (day: CalendarDay) => `Aufstellung bis ${formatDate(day)}`,
     /** Beside the „Überfällig“ chip, a whole phrase still: „seit“ with the noun alone would say the line-up stands. */
     overdueSince: (day: CalendarDay) => `Aufstellung seit ${formatDate(day)} überfällig`,

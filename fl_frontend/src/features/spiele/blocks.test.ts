@@ -5,7 +5,9 @@ import { SERVER_COPY } from "@/core/serverCopy";
 import { austrittChip } from "@/features/teams/team";
 
 import { flatSpielRowOf, headOf, outcomeFor, schiedsrichterOf, sonderereignisCalloutOf, spielRowOf, whenOf } from "./blocks";
+import { scoreOutcome } from "./ergebnis";
 
+import type { Pair } from "@/core/format";
 import type { FLSonderereignis, FLSpielJoined } from "@/core/generated/client/types";
 
 const GOETHE = "0".repeat(24);
@@ -43,6 +45,18 @@ describe("how a match went for one of its clubs", () => {
   });
 });
 
+describe("the outcome under a typed score", () => {
+  // The harm: „Helmholtz gewinnt 0:1“, which makes the person entering the score doubt the boxes it confirms.
+  it("names the winner's goals first, whichever side won, a shoot-out's included", () => {
+    const names = [{ record: "Goethe" }, { record: "Helmholtz" }] as const;
+    const { wins, score } = COPY.spielplan;
+    const textOf = (...[tore, added]: [Pair, Pair | null]) => scoreOutcome(tore, added, names).text;
+    expect(textOf({ team1: 2, team2: 1 }, null)).toBe(wins(names[0], score({ team1: 2, team2: 1 }, null)));
+    expect(textOf({ team1: 0, team2: 1 }, null)).toBe(wins(names[1], score({ team1: 1, team2: 0 }, null)));
+    expect(textOf({ team1: 1, team2: 1 }, { team1: 3, team2: 4 })).toBe(wins(names[1], score({ team1: 1, team2: 1 }, { team1: 4, team2: 3 })));
+  });
+});
+
 describe("a match as a row", () => {
   // Each of the three sources: a winner's slot worded as a loser's names the other club of that match.
   it("names a side the draw has not settled by its source, short in the plaque", () => {
@@ -77,6 +91,16 @@ describe("a match as a row", () => {
       undefined,
       austrittChip("disqualifikation"),
     ]);
+  });
+
+  // The harm: a visitor plans for a day the clubs were asked about and have not both agreed to, which reads as firm.
+  it("marks a date the clubs have not both confirmed, and none they confirmed or were never asked about", () => {
+    const chipOf = (ansetzung_confirmed: boolean | null, sonderereignis: FLSonderereignis | null = null) =>
+      spielRowOf({ ...spiel(null, sonderereignis), ansetzung_confirmed }).chip?.label;
+    const { provisional, sonderereignis } = COPY.spielplan;
+    expect([chipOf(false), chipOf(true), chipOf(null)]).toStrictEqual([provisional, undefined, undefined]);
+    expect(chipOf(false, "ausgefallen")).toBe(sonderereignis.ausgefallen);
+    expect(spielRowOf({ ...spiel([2, 1]), ansetzung_confirmed: false }).chip).toBeUndefined();
   });
 
   // No head stands over a flat list's rows, so a semi-final whose round went unnamed reads as a group match, and the

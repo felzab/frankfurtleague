@@ -65,6 +65,7 @@ const REQUEST: Omit<FLSpielRequestData, "kind"> = {
   kostenbeitrag_payment: 25,
   moved_from: null,
   saison_id: SAISON,
+  spiel_nr: 35,
   team: TEAM,
   team_id: TEAM_ID,
 };
@@ -73,6 +74,7 @@ const WITHDRAWAL: FLWithdrawalNoticeData = {
   kind: "withdrawal_notice",
   name: NAME,
   seat: { team: TEAM, saison_id: SAISON },
+  phone: COPY.shared.field.examplePhone,
   withdrawn: ["whatsapp", "media"],
   erased: false,
   withdrawn_on: "2030-03-01",
@@ -124,6 +126,8 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
         data: {
           kind: "spiel_kostenbeitrag",
           ansetzung: ANSETZUNG,
+          spiel_nr: REQUEST.spiel_nr,
+          team: TEAM,
           kostenbeitrag_mietpreis: REQUEST.kostenbeitrag_mietpreis,
           kostenbeitrag_payment: 25,
           kostenbeitrag_due_on: REQUEST.kostenbeitrag_due_on,
@@ -135,9 +139,9 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
     group: "saisonsAndSpiele",
     roles: ["schiedsrichter"],
     cases: [
-      { ...MAILED, key: "first", data: { kind: "spiel_einteilung", ansetzung: ANSETZUNG, moved_from: null } },
-      { ...MAILED, key: "moved", data: { kind: "spiel_einteilung", ansetzung: ANSETZUNG, moved_from: EARLIER_APPOINTMENT } },
-      { ...MAILED, key: "new_paarung", data: { kind: "spiel_einteilung", ansetzung: ANSETZUNG, moved_from: EARLIER_PAARUNG } },
+      { ...MAILED, key: "first", data: { kind: "spiel_einteilung", ansetzung: ANSETZUNG, payment: 50, moved_from: null } },
+      { ...MAILED, key: "moved", data: { kind: "spiel_einteilung", ansetzung: ANSETZUNG, payment: 50, moved_from: EARLIER_APPOINTMENT } },
+      { ...MAILED, key: "new_paarung", data: { kind: "spiel_einteilung", ansetzung: ANSETZUNG, payment: 50, moved_from: EARLIER_PAARUNG } },
     ],
   },
   spiel_moved: {
@@ -450,7 +454,7 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
     roles: ["administration"],
     cases: [
       { ...MAILED, key: "withdrawn", data: WITHDRAWAL },
-      { ...MAILED, key: "withdrawn_pupil", data: { ...WITHDRAWAL, seat: null, withdrawn: ["name", "media"] } },
+      { ...MAILED, key: "withdrawn_pupil", data: { ...WITHDRAWAL, phone: null, withdrawn: ["name", "media"] } },
       { ...MAILED, key: "erased", data: { ...WITHDRAWAL, erased: true } },
     ],
   },

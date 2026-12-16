@@ -335,6 +335,7 @@ describe("each form's posted names meet its lane's keys", () => {
       const dialog = await openedDialog(
         <ZusageDialog
           parties={[{ id: ID, name: { record: "Goethe" } }]}
+          spiel={{ name: { record: "Goethe vs. Lessing" }, when: { record: "Sa., 14.11. · 16:00" } }}
           run={enterZusage}
           rules={{}}
         />,

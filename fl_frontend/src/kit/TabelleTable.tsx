@@ -148,7 +148,7 @@ function Cell({ cell, slot }: { cell: TabelleCell | undefined; slot: boolean }) 
         {cancelled > 0 && (
           <span
             aria-hidden
-            className="absolute end-0 top-0 translate-x-3/4 -translate-y-1/2 text-2xs leading-none font-semibold text-danger">
+            className="absolute end-0 top-0 translate-x-full -translate-y-1/2 text-2xs leading-none font-semibold text-danger">
             {COPY.shared.saisonPages.cancelledMark(cancelled)}
           </span>
         )}

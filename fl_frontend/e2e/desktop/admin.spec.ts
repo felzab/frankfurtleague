@@ -84,3 +84,27 @@ test("an administrator creates a venue over the Spielorte list, moves a match's 
   await expect(page.getByRole("main").getByRole("heading", { level: 1, name: "2. Spieltag" })).toBeVisible();
   await expect(page.getByRole("group", { name: /^Beginn/ })).toBeVisible();
 });
+
+test("a menu whose entry led to Konto is gone on the way back, and the rail's next press lands", async ({ page, context }) => {
+  await page.goto("/admin/spielorte");
+  await expect(page.getByRole("main").getByRole("heading", { level: 1, name: "Spielorte" })).toBeVisible();
+
+  await page.getByRole("button", { name: PEOPLE.administrators.setup }).click();
+  const menu = await enteredDialog(page);
+
+  // Held still, since a fade that ends before Konto replaces the page is never cut off, and the press would prove nothing.
+  const devtools = await context.newCDPSession(page);
+  await devtools.send("Animation.setPlaybackRate", { playbackRate: 0 });
+  await menu.getByText("Konto", { exact: true }).click();
+  await expect(page).toHaveURL((url) => url.pathname === "/account/signin");
+  await expect(page.getByRole("main").getByRole("heading", { level: 1, name: "Anmeldung" })).toBeVisible();
+  await devtools.send("Animation.setPlaybackRate", { playbackRate: 1 });
+
+  await page.goBack();
+  await expect(page.getByRole("main").getByRole("heading", { level: 1, name: "Spielorte" })).toBeVisible();
+  // Read before the press, since Playwright scrolls a covered entry clear of what covers it.
+  await expect(menu).toBeHidden();
+  await page.getByRole("navigation", { name: "Hauptmenü" }).getByRole("link", { name: "Administratoren", exact: true }).click();
+  await expect(page).toHaveURL((url) => url.pathname === "/admin/administrators");
+  await expect(page.getByRole("main").getByRole("heading", { level: 1, name: "Administratoren" })).toBeVisible();
+});

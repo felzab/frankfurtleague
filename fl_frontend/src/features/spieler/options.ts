@@ -10,24 +10,26 @@ import type { Option } from "@/kit/OptionList";
 const NONE: Option = { id: "", label: COPY.shared.notProvided };
 
 /**
- * The positions alone, for the pupil's own form, which opens empty as its other optional selects do: „Nicht hinterlegt“
- * words a record's missing fact for whoever keeps the record, not a choice a pupil makes.
+ * The same empty box on the pupil's own form, which takes a pick back: „Nicht hinterlegt“ words a record's missing fact
+ * for whoever keeps the record, not a choice a pupil makes.
  */
-export const positionChoices = (): readonly Option[] =>
-  Object.values(FLSpielerPosition).map((position) => ({ id: position, label: { record: position } }));
+const NO_PICK: Option = { id: "", label: COPY.shared.noValue };
 
-export const positionOptions = (): readonly Option[] => [NONE, ...positionChoices()];
+const positions = (): readonly Option[] => Object.values(FLSpielerPosition).map((position) => ({ id: position, label: { record: position } }));
 
-/**
- * A season's levels in the league's order, and `held`, a level the row holds that the season stopped offering, which
- * the write still takes for that row; alone, as `positionChoices` is, for the pupil's own form.
- */
-export const stufeChoices = (allowed: readonly FLSpielerStufe[], held: FLSpielerStufe | null = null): readonly Option[] =>
-  orderStufen([...allowed, ...(held === null ? [] : [held])]).map((stufe) => ({ id: stufe, label: { record: stufe } }));
+export const positionChoices = (): readonly Option[] => [NO_PICK, ...positions()];
 
+export const positionOptions = (): readonly Option[] => [NONE, ...positions()];
+
+const stufenOf = (stufen: readonly FLSpielerStufe[]): readonly Option[] =>
+  orderStufen(stufen).map((stufe) => ({ id: stufe, label: { record: stufe } }));
+
+export const stufeChoices = (allowed: readonly FLSpielerStufe[]): readonly Option[] => [NO_PICK, ...stufenOf(allowed)];
+
+/** `held` is a level the row holds that the season stopped offering, which the write still takes for that row. */
 export const stufeOptions = (allowed: readonly FLSpielerStufe[], held: FLSpielerStufe | null = null): readonly Option[] => [
   NONE,
-  ...stufeChoices(allowed, held),
+  ...stufenOf([...allowed, ...(held === null ? [] : [held])]),
 ];
 
 /** The two roles, each another live row of the squad holds closed with its note, as the write refuses a second holder. */

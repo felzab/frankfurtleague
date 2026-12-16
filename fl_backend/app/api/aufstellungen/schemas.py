@@ -4,6 +4,7 @@ from typing import Annotated, Literal, Self
 from pydantic import BaseModel, Field, model_validator
 
 from app.api.spielberichte.schemas import FLSpielberichtTeam
+from app.api.spiele.schemas import FLSpielortFieldPublic
 from app.api.spieler.schemas import FLSpielerRolle
 from app.core.crud import Anchored
 from app.core.exceptions import rule_refusal
@@ -87,6 +88,7 @@ class FLAufstellungSpiel(BaseModel):
     for_third_place: bool
     date: CustomDateString | None
     time: CustomTimeString | None
+    spielort: FLSpielortFieldPublic | None
     team1: FLSpielberichtTeam | None
     team2: FLSpielberichtTeam | None
     # What befell the fixture, so the screen draws it as every match block does and asks for no line-up it needs no more.
@@ -150,7 +152,8 @@ class FLAufstellungResponse(BaseReadModel):
     spieler: list[FLAufstellungEntry]
     # The document's count of writes, null where none is stored: a save sends it back.
     version: int | None
-    # Null for a fixture holding no day or no hour, which owes no line-up and takes none.
+    # Null for a fixture holding no day or no hour, which takes no line-up, and until the lock for one decided, called
+    # off or fielding a club out by its day, which owes none and still takes one.
     marks: FLAufstellungMarks | None
     # Null where the club holds no earlier line-up of the season naming a starter, so the editor offers nothing to copy.
     last: FLAufstellungLast | None

@@ -19,16 +19,13 @@ import type { MailLink, MailOrigin } from "./mailKinds";
 
 const WORDS = SERVER_COPY.mail.bewerbung;
 
-/**
- * Where a school starts again, the id percent-encoded since it lands in an href and `escapeHtml` guards an HTML context
- * rather than a URL's own syntax.
- */
-const toBewerbung = (origin: string, saisonId: string) => ({
+/** Where a school starts again: the address naming no season, since the deleted application's own may have ended. */
+const toBewerbung = (origin: string) => ({
   label: SERVER_COPY.landing.toBewerbung,
-  href: `${origin}${ROUTES.bewerbung.path(encodeURIComponent(saisonId))}`,
+  href: `${origin}${ROUTES.bewerbungRoot.path()}`,
 });
 
-/** A seat's own last day set semibold: each seat holds its own day. */
+/** The application's last day as it stands, set semibold. */
 const deadlineSentence = (deadline: string): Sentence => WORDS.deadline(formatDateLong(dayOf(deadline)));
 
 /** What an accepted application is told, each person naming the seats they were entered for. */
@@ -126,7 +123,7 @@ export function buildDeletionNoticeEmail({ saison_id }: FLDeletionNoticeData, { 
     subjectLine: WORDS.erasure.subject(saison_id),
     origin,
     paragraphs: [[SERVER_COPY.mail.deletion.bewerbung.lead(saison_id)]],
-    button: toBewerbung(origin, saison_id),
+    button: toBewerbung(origin),
   };
 }
 

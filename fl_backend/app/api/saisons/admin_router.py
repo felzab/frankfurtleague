@@ -24,7 +24,7 @@ from app.api.invitations.services import (
     build_live_team_filter,
     build_replaced_mailed_filter,
     compose_invitation,
-    compose_revocation_update,
+    compose_sent_update,
     owed_invitation_mails,
     plan_invitation_mail,
 )
@@ -62,6 +62,7 @@ from app.api.saisons.services import (
     find_activation_refusal,
     find_berichte_refusal,
     find_gruppe_swap_refusal,
+    find_registrierung_unset_refusal,
     find_registrierung_window_refusal,
     find_rules_freeze_refusal,
     find_rules_refusal,
@@ -1100,7 +1101,7 @@ async def _mail_one_team(
 ) -> _PressOutcome:
     """One team's share of the press in a transaction of its own, so a conflict takes back no other team and no row stands unmailed."""
 
-    async def mint_where_the_team_qualifies(session: AsyncClientSession) -> _PressOutcome:
+    async def mail_where_the_team_qualifies(session: AsyncClientSession) -> _PressOutcome:
         """The invite and its mails alone are read in-session; a retry re-decides on the withdrawal and the contacts the loop read."""
 
         live = await pull_many_from_db(
@@ -1129,26 +1130,30 @@ async def _mail_one_team(
             is not None
         )
 
-        # Only where the read above found one: a team holding no link is spared the command.
         if live:
-            await patch_many_in_db(
+            # Its own row and never a new one, so a link copied off it and passed on by hand keeps opening beside the mailed ones.
+            invitation_id = live[0]["_id"]
+            await patch_one_in_db(
                 collection=invitations_collection,
-                db_filter=build_live_team_filter(saison_id=saison_id, team_id=team["team_id"]),
-                update=compose_revocation_update(today=today),
+                db_filter={"_id": invitation_id},
+                update=compose_sent_update(today=today),
+                expected_version=None,
+                session=session,
+                return_document=ReturnDocument.BEFORE,
+            )
+        else:
+            post_operation = await post_one_to_db(
+                collection=invitations_collection,
+                # No link of its own: each mail below mints one at its hand-out.
+                document=compose_invitation(saison_id=saison_id, team_id=team["team_id"], token_hashes=[], sent_at=today),
                 session=session,
             )
-
-        post_operation = await post_one_to_db(
-            collection=invitations_collection,
-            # No link of its own: each mail below mints one at its hand-out.
-            document=compose_invitation(saison_id=saison_id, team_id=team["team_id"], token_hashes=[], sent_at=today),
-            session=session,
-        )
+            invitation_id = post_operation.inserted_id
         await enqueue_mails(
             outbox_collection=outbox_collection,
             session=session,
             mails=owed_invitation_mails(
-                invitation_id=post_operation.inserted_id,
+                invitation_id=invitation_id,
                 team_id=team["team_id"],
                 team_name=team["name"],
                 saison_id=saison_id,
@@ -1166,10 +1171,10 @@ async def _mail_one_team(
     # Caught outside the session: a failure the session never sees leaves the transaction open on the
     # server.
     try:
-        return await transact(db, mint_where_the_team_qualifies)
+        return await transact(db, mail_where_the_team_qualifies)
     except PyMongoError as failure:
-        # Per team: every team already done is committed with its mails. A commit sent and never answered may have revoked
-        # this team's link and owed its mails too, so its line says unknown rather than failed.
+        # Per team: every team already done is committed with its mails. A commit sent and never answered may have owed
+        # this team's mails too, so its line says unknown rather than failed.
         uncertain = failure.has_error_label("UnknownTransactionCommitResult")
         fl_logger.error(
             "saisons.invitation_unminted",
@@ -1186,7 +1191,7 @@ async def _mail_one_team(
 
 @router.post(
     "/{saison_id}/invitations/mail",
-    summary="Mint every admitted team a link",
+    summary="Mail every admitted team its link",
 )
 async def post_invitations_mail(
     saison_id: str,
@@ -1198,14 +1203,15 @@ async def post_invitations_mail(
     today: GermanDay,
     germany_now: GermanyNow,
 ) -> FLInvitationsMailResponse:
-    """Give every admitted team of this season a fresh registration link, revoking any it held, mailed to its confirmed seats.
+    """Mail every admitted team of this season its registration link, the live one it holds or a new one, to its confirmed seats.
 
     A team that has left the season, holds no confirmed seat or was already sent its live link is skipped and left as it
-    was, so pressing twice mails nobody twice.
+    was, so pressing twice mails nobody twice. A season storing no registration window refuses the press.
     """
 
-    saison_raw = await pull_one_from_db(collection=saisons_collection, db_filter={"_id": saison_id}, projection=["status"])
+    saison_raw = await pull_one_from_db(collection=saisons_collection, db_filter={"_id": saison_id}, projection=["status", "registrierung"])
     refuse(find_saison_past_refusal(saison_status=str(saison_raw["status"])))
+    refuse(find_registrierung_unset_refusal(registrierung=saison_raw["registrierung"]))
 
     entered = await _entered_teams(saison_teams_collection=saison_teams_collection, saison_id=saison_id)
 

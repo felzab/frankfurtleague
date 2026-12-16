@@ -258,7 +258,7 @@ class TestAVorschlagIsJudgedWhereTheAdminIsJudged:
                 ("2126-05-15", "18:00:00"),
                 None,
                 Code.SPIEL_DOUBLE_BOOKED,
-                Subject(path=("schiedsrichter", "schiedsrichter_id"), location="body"),
+                Subject(path=("schiedsrichter", "schiedsrichter_id"), location="body", bounds={"hours": 4, "time": "18:00:00"}),
                 id="beside-the-referees-other-fixture",
             ),
             pytest.param(
@@ -437,7 +437,7 @@ class TestTheStandInsZusage:
             await enter_for_the_stand_in(database, client, now=ON_THE_DAY)
             rows = await database[Collection.SPIELBESTAETIGUNGEN].find({"party.kind": "schiedsrichter"}).to_list()
             owed = await database[Collection.OUTBOX].count_documents({})
-            acts = await acts_of(database)
+            acts = await database[Collection.ACTION_LOG].find({}, {"action": 1, "record_id": 1, "spiel_nr": 1, "_id": 0}).to_list()
 
         (row,) = rows
         assert (row["party"], row["ansetzung"]["date"], row["ansetzung"]["time"], row["asked_at"], row["closed"]) == (
@@ -449,7 +449,8 @@ class TestTheStandInsZusage:
         )
         assert row["answer"] == {"kind": "agreed", "at": DATE, "by": {"kind": "admin"}, "vorschlag": None, "reason": SETTLE_REASON}
         assert owed == 0
-        assert [(action, record_id) for action, _, _, record_id in acts] == [("spielbestaetigung.entered", row["_id"])]
+        # With the match's number, without which the Protokoll's line names no match.
+        assert acts == [{"action": "spielbestaetigung.entered", "record_id": row["_id"], "spiel_nr": 1}]
 
     async def test_it_is_refused_where_the_pass_will_ask_them(self, mongo_replica_set_url: str):
         """Two weeks out the pass asks the referee itself, which the editor's `request_on` names, so no Zusage is entered for them."""

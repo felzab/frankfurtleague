@@ -9,6 +9,8 @@ import type { Mail, Paragraph } from "./emailShell";
 import type { MailOrigin } from "./mailKinds";
 
 const WORDS = SERVER_COPY.mail.grant;
+// A paragraph here rather than the audience `security`'s last line, since that audience sends from the sign-in's address.
+const NOT_YOU = SERVER_COPY.mail.notYou.security;
 
 function subjectOf({ change, stage }: FLGrantData): Copy {
   if (change === "revoked") return WORDS.subject.revoked;
@@ -62,13 +64,13 @@ function leadOf({ change, stage, address, new_address }: FLGrantData): Copy {
 
 /**
  * The named address's copy of an addition's start, perhaps mistyped, carries the Art. 21 line and the instruction in place
- * of the warning, and the owner's own copy no warning, since the „Leitung“ it points to is the owner.
+ * of the security line, and the owner's own copy carries neither.
  */
 export function buildGrantEmail(data: FLGrantData, { origin }: MailOrigin): Mail {
   const { effective_from: effectiveFrom, concerned, owner } = data;
   const takesEffect: Paragraph[] = effectiveFrom === null ? [] : [[WORDS.effectiveFrom(effectiveFrom)]];
   const firstContact = data.change === "granted" && data.stage === "started" && concerned;
-  const closing: Paragraph[] = firstContact ? [[WORDS.instruction]] : owner ? [] : [[WORDS.warn]];
+  const closing: Paragraph[] = firstContact ? [[WORDS.instruction]] : owner ? [] : [[NOT_YOU]];
 
   return {
     audience: firstContact ? "firstContact" : "notice",

@@ -41,7 +41,8 @@ export const ACCOUNT_COPY = catalogue({
     done: ACCOUNT_ERASED,
   },
   passkeys: {
-    description: "Ein Passkey meldet dich ohne Code an.",
+    /** Administrators alone see the box, and a passkey is their only way in, so the line asks for a second. */
+    description: "Ein zweiter ersetzt einen verlorenen.",
     dates: (created: Date) => `Eingerichtet am ${formatDate(created)}`,
     /** The deletion's consequence, which the question words before the passkey touch. */
     endsDevices: "Geräte, die damit angemeldet sind, werden abgemeldet.",
@@ -61,7 +62,7 @@ export const ACCOUNT_COPY = catalogue({
   },
   photo: {
     /** Read before a withdrawal too, which deletes the photo, whichever of the two consents it ends. */
-    description: "Öffentlich, nur mit beiden Einwilligungen",
+    description: "Mit beiden Einwilligungen, sonst gelöscht",
   },
   /** Each record an address holds, as Deine Einträge boxes it. */
   entries: {

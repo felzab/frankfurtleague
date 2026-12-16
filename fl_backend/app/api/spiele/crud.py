@@ -17,9 +17,13 @@ from app.api.spielberichte.crud import stamp_the_decision
 from app.api.spielberichte.services import sides_of
 from app.api.spielbestaetigungen.crud import owe_the_told_notices_in_session, pull_told_spiele
 from app.api.spielbestaetigungen.services import (
+    CLOSE_FIELDS,
+    austritte_of,
+    build_held_filter,
     changes_keyed_by_version,
     kostenbeitrag_data_of,
     settled_share_of,
+    teams_asked_as_it_stands,
 )
 from app.api.spiele.schemas import (
     SPIEL_PATCH_WRITTEN_FIELDS,
@@ -37,6 +41,7 @@ from app.api.spiele.schemas import (
     FLSpielTeamField,
     FLSpielVoidedErgebnis,
     is_played,
+    team_id_of,
 )
 from app.api.spiele.services import (
     BookedSchiedsrichter,
@@ -53,7 +58,7 @@ from app.api.spiele.services import (
     brings_a_declared_loss,
     build_slot_holder_filter,
     build_spiele_pipeline,
-    clubs_mails,
+    club_mails,
     find_advancement_occupancy_refusal,
     find_booking_refusal,
     find_claims_made,
@@ -116,7 +121,7 @@ from app.core.readonly import ReadCollection
 from app.core.recording import FLAction, record_act
 from app.shared.einwilligung import is_confirmed
 from app.shared.schemas.custom import CustomObjectId
-from app.shared.schemas.literals import FLGruppenNames, FLSpielSide
+from app.shared.schemas.literals import SIDES, FLGruppenNames, FLSpielSide
 
 
 async def _resolve_one_saison(
@@ -601,7 +606,7 @@ class SpielSaveCollections:
     schiedsrichter_collection: SchiedsrichterCollection
     spielberichte_collection: SpielberichteCollection
     aufstellungen_collection: AufstellungenCollection
-    # Read for whom the save mails, and written with the notices the save owes the parties a lift told.
+    # Read for whom the save mails, and written with the notices the save owes the parties no close tells.
     spielbestaetigungen_collection: SpielbestaetigungenReadCollection
     outbox_collection: OutboxCollection
 
@@ -847,7 +852,7 @@ async def _owe_the_result_notices(
 async def _pull_kostenbeitrag_spiel(
     *, spiele_collection: ReadCollection, spiel_id: CustomObjectId, session: AsyncClientSession
 ) -> Mapping[str, Any]:
-    """The fixture through the match read, whose verdict on both clubs' agreement the settled share reads."""
+    """The fixture through the match read, which joins the names the share's mail states."""
 
     found = await aggregate_many_from_db(
         collection=spiele_collection, pipeline=build_spiele_pipeline(db_filter={"_id": spiel_id}), session=session
@@ -856,44 +861,55 @@ async def _pull_kostenbeitrag_spiel(
     return found[0]
 
 
-async def pull_settled_share(*, spiele_collection: ReadCollection, spiel_id: CustomObjectId, session: AsyncClientSession) -> float | None:
-    """A club's settled share as a write about to change the fixture or its answers finds it, the figure a change is told against."""
-
-    return settled_share_of(await _pull_kostenbeitrag_spiel(spiele_collection=spiele_collection, spiel_id=spiel_id, session=session))
-
-
 async def owe_the_kostenbeitrag_in_session(
     *,
-    spiel_id: CustomObjectId,
-    # The settled share `pull_settled_share` read in this transaction ahead of the write.
-    before: float | None,
+    # The fixture as the save read it, and as it stores it: neither the release nor the bracket's resolution rewrites its
+    # ground or its referee.
+    stored: FLSpiel,
+    patched: FLSpiel,
     spiele_collection: ReadCollection,
+    spielbestaetigungen_collection: ReadCollection,
     saison_teams_collection: ReadCollection,
     outbox_collection: AsyncCollection,
     now: datetime,
     session: AsyncClientSession,
 ) -> None:
-    """Owe both clubs' confirmed seats their share where the write settled it or moved it, keyed by the fixture's `version` after it."""
+    """Owe each club asked about the fixture as the save leaves it its share where the save changed it, keyed by the `version` left."""
 
-    raw = await _pull_kostenbeitrag_spiel(spiele_collection=spiele_collection, spiel_id=spiel_id, session=session)
-    after = settled_share_of(raw)
-    if after is None or after == before:
+    share = settled_share_of(patched.model_dump())
+    if share is None or share == settled_share_of(stored.model_dump()):
         return
-    spiel = FLSpielJoinedAdmin.model_validate(raw)
 
-    junctions = await pull_whole_from_db(
-        collection=saison_teams_collection,
-        db_filter={"saison_id": spiel.saison_id, "team_id": {"$in": [side.team_id for side in (spiel.team1, spiel.team2) if side is not None]}},
-        projection=["team_id", "kontakte"],
+    # After the save's last write, as the resolution can re-field this fixture's own sides.
+    raw = await _pull_kostenbeitrag_spiel(spiele_collection=spiele_collection, spiel_id=stored.id, session=session)
+    spiel = FLSpielJoinedAdmin.model_validate(raw)
+    rows = await pull_whole_from_db(
+        collection=spielbestaetigungen_collection,
+        db_filter=build_held_filter(saison_id=spiel.saison_id, spiel_ids=[spiel.id]),
+        projection=CLOSE_FIELDS,
         session=session,
     )
-    mails = clubs_mails(
-        spiel=spiel,
-        junctions={row["team_id"]: row for row in junctions},
-        data=kostenbeitrag_data_of(spiel=raw, today=clock.german_day(now)),
-        # An answer raises no `version`: it keys by the one the last save left, the same on its retry, raised by the next save.
-        occasion=f"spiel/{spiel_id}/kostenbeitrag/{spiel.version}",
+    sides: dict[Any, FLSpielSide] = {team_id: side for side in SIDES if (team_id := team_id_of(raw, side)) is not None}
+    junctions = await pull_whole_from_db(
+        collection=saison_teams_collection,
+        db_filter={"saison_id": spiel.saison_id, "team_id": {"$in": list(sides)}},
+        projection=["team_id", "kontakte", "austritt"],
+        session=session,
     )
+    asked = teams_asked_as_it_stands(rows=rows, spiel=raw, austritte=austritte_of(junctions), now=now)
+    mails = [
+        mail
+        for junction in junctions
+        if junction["team_id"] in asked
+        for mail in club_mails(
+            spiel=spiel,
+            junction=junction,
+            # Composed for each club, whose own name it states.
+            data=kostenbeitrag_data_of(spiel=raw, side=sides[junction["team_id"]], today=clock.german_day(now)),
+            # The same on the save's retry, and raised by the next save.
+            occasion=f"spiel/{spiel.id}/kostenbeitrag/{spiel.version}",
+        )
+    ]
     await enqueue_mails(outbox_collection=outbox_collection, session=session, mails=mails, now=now)
 
 
@@ -909,7 +925,7 @@ async def save_spiel_in_session(
     act: FLAction | None = None,
     session: AsyncClientSession,
 ) -> FLPatchSpielDataResponse:
-    """Save one fixture in the caller's transaction, resolve its season's bracket and tell whom a lift told, stamping `adopts_bericht`."""
+    """Save one fixture in the caller's transaction, resolve its season's bracket and tell whom no close tells, stamping `adopts_bericht`."""
 
     judged = await _judge_spiel_save(spiel_id=spiel_id, payload=payload, collections=collections, now=now, session=session)
     stored = stored_in_slice(spiel_id, judged.saison)
@@ -935,8 +951,6 @@ async def save_spiel_in_session(
             adopts_bericht=adopts_bericht,
             session=session,
         )
-
-    settled = await pull_settled_share(spiele_collection=collections.spiele_collection, spiel_id=spiel_id, session=session)
 
     if unchanged:
         # On a stale bracket the save runs the release and the resolution alone: the fixture's own write and its Protokoll
@@ -999,7 +1013,7 @@ async def save_spiel_in_session(
             )
 
     # Each fixture the save wrote, its own, each side released and each the resolution re-fielded, as it leaves them: no
-    # close tells the parties a lift told of a change, so the save tells them what the close would.
+    # close tells a party told and not asked since of a change, so the save tells it what the close would.
     touched = {spiel_id, *(release.spiel_id for release in released_sides), *(advancement.spiel_id for advancement in advanced_to)}
     by_id = {spiel.id: spiel for spiel in judged.saison}
     changed = await pull_told_spiele(
@@ -1020,9 +1034,10 @@ async def save_spiel_in_session(
         session=session,
     )
     await owe_the_kostenbeitrag_in_session(
-        spiel_id=spiel_id,
-        before=settled,
+        stored=stored,
+        patched=judged.patched,
         spiele_collection=collections.spiele_collection,
+        spielbestaetigungen_collection=collections.spielbestaetigungen_collection,
         saison_teams_collection=collections.saison_teams_collection,
         outbox_collection=collections.outbox_collection,
         now=now,

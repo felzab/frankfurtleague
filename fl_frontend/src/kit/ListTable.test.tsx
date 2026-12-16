@@ -40,16 +40,16 @@ function Searched({ children }: { children: ReactNode }) {
 }
 
 describe("a list's search", () => {
-  // The harm: a name typed without its accent, „jose“ for „José“, finds nothing, and reads as if no such row stood,
-  // where the same text in a combo box finds it.
-  it("keeps the rows whose name holds what is typed, its accents aside", async () => {
+  // The harm: a name typed without its accent, „jose“ for „José“, or its words in another order, finds nothing, and
+  // reads as if no such row stood, where the same text in a combo box finds it.
+  it("keeps the rows whose name holds every word typed, their order and accents aside", async () => {
     const rows: TableProps["rows"] = [...TABLE.rows, { id: "3", name: { record: "Halle José Martí" }, cells: {} }];
     render(
       <Searched>
         <ListTable table={{ ...TABLE, rows }} />
       </Searched>,
     );
-    await userEvent.type(screen.getByRole("searchbox"), "jose");
+    await userEvent.type(screen.getByRole("searchbox"), "jose halle");
     expect(screen.getByText("Halle José Martí")).toBeTruthy();
     expect(screen.queryByText("Goethe-Halle")).toBe(null);
   });

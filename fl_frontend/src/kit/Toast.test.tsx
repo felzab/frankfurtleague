@@ -32,6 +32,19 @@ describe("the toast region", () => {
 
     expect(screen.getByText(TITLE)).toBeTruthy();
   });
+
+  // The harm: done words piled over a phone's first rows, or a refusal gone before its person read it.
+  it("holds one done act's word at a time, and a refusal until it is closed", () => {
+    render(<ToastRegion frame="rail" />);
+
+    act(() => appToast("danger", TITLE));
+    act(() => appToast("success", SET));
+    act(() => appToast("success", COPY.shared.toast.done.upload));
+
+    expect(screen.queryByText(SET)).toBeNull();
+    expect(screen.getByText(COPY.shared.toast.done.upload)).toBeTruthy();
+    expect(screen.getByText(TITLE)).toBeTruthy();
+  });
 });
 
 // The harm: an act that partly happened told as done or as refused, the person left to think it did all or nothing.

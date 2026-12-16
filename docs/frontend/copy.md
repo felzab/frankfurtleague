@@ -178,9 +178,9 @@ kit places an answer, its module's docstring says (`fl_frontend/src/kit/Toast.ts
   closed record's list holds none and none is to come, such as a finished season's. A list that is
   one record named by a masculine or neuter noun, a team's „Kader“, says `empty.noneOne` with that
   noun, or `empty.unrecordedOne` where its record is closed, and a list of open work with nothing
-  waiting, such as an Übersicht card, says `empty.nothingOpen`, naming no plural. A list a planned
-  season withholds until its activation says the sentence naming when it fills, as its Teams page
-  says `SERVER_COPY.saison.stage.teamsWithSpielplan` (`fl_frontend/src/kit/EmptyState.tsx`,
+  waiting, such as an Übersicht card, says `empty.nothingOpen`, naming no plural. The Teams page of
+  a planned season, whose clubs are withheld until its activation, says the sentence naming when it
+  fills, `SERVER_COPY.saison.stage.teamsWithSpielplan` (`fl_frontend/src/kit/EmptyState.tsx`,
   `sentence`).
 - **A confirmation** asks `question` with the verb, says one short sentence of consequence where the
   question does not already say it, carries that verb on its button and `back` as the way back;

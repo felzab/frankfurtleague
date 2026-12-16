@@ -63,15 +63,14 @@ export default async function AdminAufstellungPage({ params }: Props) {
   const { spiel } = found;
   const title = titleOf(found);
   const closed = found.saison_status === "past" ? SERVER_COPY.refusalLine.saison_past : undefined;
-  if (closed === undefined && found.marks === null) {
-    const day = dayOf(spiel.date);
+  const day = dayOf(spiel.date);
+  if (closed === undefined && (day === null || spiel.time === null)) {
     return (
       <StatusPage
         scope="area"
         title={title}
         card={{
           tone: "info",
-          // A match without marks has no kick-off: undated, its date is open; dated, its hour is, as the club's page says.
           title: day === null ? COPY.spielplan.when(null, null) : SERVER_COPY.saison.spiel.timeOpen(COPY.spielplan.when(day, null)),
           next: { label: COPY.shared.toSpiel, href: ROUTES.adminSpiel.path(spiel.saison_id, spiel.spiel_id) },
         }}

@@ -174,6 +174,10 @@ def find_stage_now(
     if registrierung is not None and today <= registrierung.end:
         return FLStageNow(stage="registrierung", running=registrierung.open)
 
+    # A registration never opened is still ahead until the start, where the first matchday would read as it being over.
+    if registrierung is None and not has_started(start_date=saison.start_date, today=today):
+        return FLStageNow(stage="registrierung", running=False)
+
     if next_spieltag is None:
         return None
 
@@ -534,6 +538,15 @@ def find_registrierung_window_refusal(*, start_date: str, registrierung: FLSaiso
         status=HTTPStatus.UNPROCESSABLE_CONTENT,
         bounds={"latest": days_after(day=start_date, days=-1)},
     )
+
+
+def find_registrierung_unset_refusal(*, registrierung: Mapping[str, Any] | None) -> APIError | None:
+    """`version_stale`: the season stores no registration window, so every link would open closed and the page offering the send is old."""
+
+    if registrierung is not None:
+        return None
+
+    return APIError(HTTPStatus.CONFLICT, Code.VERSION_STALE)
 
 
 # The projection `holds_a_recorded_fact` reads, since a field missing here reads a recorded fixture as untouched;

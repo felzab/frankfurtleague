@@ -44,9 +44,9 @@ const events = tv({
   },
   variants: {
     side: {
-      // Mirrored, so both halves' marks stand at the middle column.
-      team1: { club: "text-end", half: "col-start-1 row-start-1 flex-row-reverse text-end" },
-      team2: { club: "col-start-3", half: "col-start-3 row-start-1" },
+      // Mirrored, so both halves' marks stand at the middle column; a club is inset by a mark and its gap, as its names are.
+      team1: { club: "me-4 pe-2.5 text-end", half: "col-start-1 row-start-1 flex-row-reverse text-end" },
+      team2: { club: "col-start-3 ms-4 ps-2.5", half: "col-start-3 row-start-1" },
     },
   },
 });

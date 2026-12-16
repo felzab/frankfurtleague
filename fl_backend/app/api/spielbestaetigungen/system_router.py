@@ -227,6 +227,7 @@ def _request(
         team=team,
         team_id=row["party"]["team_id"],
         saison_id=row["saison_id"],
+        spiel_nr=spiel["spiel_nr"],
         ansetzung=spiel_mail_ansetzung_of(view),
         deadline=row["deadline"],
         kostenbeitrag_mietpreis=kostenbeitrag.mietpreis,
@@ -530,6 +531,7 @@ async def sweep_spielbestaetigungen(
                                     data=FLSpielEinteilungData(
                                         kind="spiel_einteilung",
                                         ansetzung=spiel_mail_ansetzung_of(view_ansetzung_of(spiel)),
+                                        payment=spiel["schiedsrichter"]["payment"],
                                         moved_from=moved_from,
                                     ),
                                     reference=reference_of(spielbestaetigung_id=row["_id"], seat=None),
@@ -663,7 +665,7 @@ async def sweep_spielbestaetigungen(
             spiele = await _spiele(
                 spiele_collection=spiele_collection, saison_id=saison_id, ids=[row["spiel_id"] for row in rows], session=session
             )
-            # The rows' own clubs alone: a reminder asks `reason_to_close`, which judges no other.
+            # The rows' own clubs alone: a reminder asks `reason_to_close`, which reads the exit of no other.
             junctions = await _junctions(
                 saison_teams_collection=saison_teams_collection, saison_id=saison_id, spiele=[], rows=rows, session=session
             )
