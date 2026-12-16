@@ -16,6 +16,7 @@ from app.api.bewerbungen.services import (
     owed_deletion_notices,
     owed_link,
     people_with_address,
+    pull_people_still_in,
     reminder_seats,
     unreachable_seats,
 )
@@ -35,6 +36,7 @@ from app.core.dependencies import (
     GermanyNow,
     OutboxCollection,
     SaisonsCollection,
+    SaisonTeamsCollection,
 )
 from app.core.middlewares import PASS
 from app.core.recording import ACT_BY_SYSTEM, record_act
@@ -55,6 +57,7 @@ router = APIRouter(prefix="/bewerbungen", dependencies=SYSTEM_TIER)
 async def sweep_saison(
     bewerbungen_collection: BewerbungenCollection,
     saisons_collection: SaisonsCollection,
+    saison_teams_collection: SaisonTeamsCollection,
     outbox_collection: OutboxCollection,
     db: DBClient,
     today: GermanDay,
@@ -110,11 +113,20 @@ async def sweep_saison(
                 if stored is None:
                     return 0
 
+                notices = owed_deletion_notices(bewerbung_raw=stored, saison_id=saison_id)
+                # The notice names no school, so a person whose school is in by another way would read that it is out.
+                still_in = await pull_people_still_in(
+                    bewerbung_raw=stored,
+                    emails=[mail.to for mail in notices],
+                    bewerbungen_collection=bewerbungen_collection,
+                    saison_teams_collection=saison_teams_collection,
+                    session=session,
+                )
                 # In the erasure's own write: nothing of the application is left to read once this commits.
                 await enqueue_mails(
                     outbox_collection=outbox_collection,
                     session=session,
-                    mails=owed_deletion_notices(bewerbung_raw=stored, saison_id=saison_id),
+                    mails=[mail for mail in notices if mail.to not in still_in],
                     now=germany_now,
                 )
 

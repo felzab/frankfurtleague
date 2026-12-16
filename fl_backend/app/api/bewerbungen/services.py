@@ -14,7 +14,7 @@ from app.api.bewerbungen.schemas import (
     FLBewerbungWindowState,
     FLEinwilligungRecordKind,
 )
-from app.api.kontakte.services import rows_seating
+from app.api.kontakte.services import find_matching_seats, rows_seating
 from app.api.outbox.schemas import (
     FLBewerbungLinkData,
     FLDeletionNoticeData,
@@ -27,6 +27,7 @@ from app.api.teams.schemas import FLPostTeamPayload
 from app.core.clock import days_after
 from app.core.codes import Code
 from app.core.collections import Collection
+from app.core.crud import pull_whole_from_db
 from app.core.exceptions import APIError, DocumentNotFoundError, FieldFault, FieldPath, link_invalid
 from app.core.readonly import ReadCollection
 from app.shared.einwilligung import seat_is_confirmed
@@ -1046,6 +1047,43 @@ def owed_deletion_notices(*, bewerbung_raw: Mapping[str, Any], saison_id: str) -
             kontakte=kontakte, seats=[seat for seat in KONTAKT_SEATS if seat_is_confirmed(person_of(kontakte, seat))]
         )
     ]
+
+
+async def pull_people_still_in(
+    *,
+    bewerbung_raw: Mapping[str, Any],
+    emails: Sequence[str],
+    bewerbungen_collection: ReadCollection,
+    saison_teams_collection: ReadCollection,
+    session: AsyncClientSession,
+) -> set[str]:
+    """Which of these people hold a confirmed seat in another open application of this one's season, or a seat of a club in it."""
+
+    saison_id = bewerbung_raw["saison_id"]
+    others = await pull_whole_from_db(
+        collection=bewerbungen_collection,
+        db_filter={"_id": {"$ne": bewerbung_raw["_id"]}, "saison_id": saison_id, **build_own_bewerbung_filter(*emails)},
+        projection=["kontakte"],
+        session=session,
+    )
+    clubs = await pull_whole_from_db(
+        collection=saison_teams_collection,
+        db_filter={"saison_id": saison_id, **rows_seating(*emails)},
+        projection=["kontakte"],
+        session=session,
+    )
+
+    return {
+        email
+        for email in emails
+        if any(find_matching_seats(row, sign_in_identifier(email)) for row in clubs)
+        # Confirmed alone: anybody may name a stranger's address in an application.
+        or any(
+            seat_is_confirmed(person_of(row.get("kontakte"), seat))
+            for row in others
+            for seat in find_matching_seats(row, sign_in_identifier(email))
+        )
+    }
 
 
 def assigned_trikot_farben(*, stored: Sequence[Any]) -> list[FLTrikotFarbe]:

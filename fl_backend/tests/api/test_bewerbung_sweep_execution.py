@@ -75,13 +75,13 @@ def person(first_name: str, **fields: Any) -> dict[str, Any]:
     return kontaktperson_document(first_name, last_name=f"{first_name}-{LAST_NAME}", **fields)
 
 
-def kontakte() -> dict[str, Any]:
+def kontakte(*, pair: str = "Wraxlington", other: str = "Bramblewick") -> dict[str, Any]:
     """One person holding two seats, so the reminder's one mail a person has something to fold."""
 
     return {
-        "trainer": person("Wraxlington"),
-        "ansprechperson": person("Wraxlington"),
-        "stellvertretung": person("Bramblewick"),
+        "trainer": person(pair),
+        "ansprechperson": person(pair),
+        "stellvertretung": person(other),
         "trainer_is_also": "ansprechperson",
     }
 
@@ -131,7 +131,10 @@ def saison(saison_id: str, status: str) -> dict[str, Any]:
 
 
 def junction_row() -> dict[str, Any]:
-    return saison_team_document(SAISON_ID, TEAM_OID, TEAM_NAME, "ADX", _id=JUNCTION_OID, gruppe="B", trikot_farbe="blau", kontakte=kontakte())
+    # People no application names, whose seat in a club of the season would spare them the deletion notice.
+    people = kontakte(pair="Thistledown", other="Marrowby")
+
+    return saison_team_document(SAISON_ID, TEAM_OID, TEAM_NAME, "ADX", _id=JUNCTION_OID, gruppe="B", trikot_farbe="blau", kontakte=people)
 
 
 # Why a case stores a row the read-back refuses: each the row a write of the pass is to fail on.
@@ -430,6 +433,33 @@ class TestTheFourteenDayClock:
 
         assert document is not None
         assert notices == []
+
+
+class TestAPersonWhoseSchoolIsStillIn:
+    """The notice names no school, so it would tell a person whose school is in by another way that it is out, and to apply again."""
+
+    async def test_a_person_confirmed_in_another_open_bewerbung_is_owed_none(self, mongo_replica_set_url: str):
+        async with on_a_league(mongo_replica_set_url) as (database, client):
+            await confirm_the_seats(database, DELETE_OID, "stellvertretung")
+            await confirm_the_seats(database, REMIND_OID, "stellvertretung")
+            await sweep(database, client)
+            document, notices = await stored(database, DELETE_OID), await owed(database, "deletion_notice")
+
+        assert (document, notices) == (None, [])
+
+    async def test_a_person_seated_by_a_club_of_the_saison_is_owed_none_and_the_others_are_told(self, mongo_replica_set_url: str):
+        """A school sent two applications and one was accepted: the other goes undecided, every seat of it confirmed."""
+
+        async with on_a_league(mongo_replica_set_url, status="past", next_status="active") as (database, client):
+            await confirm_every_seat(database, DELETE_OID)
+            await database[Collection.SAISON_TEAMS].update_one(
+                {"_id": JUNCTION_OID}, {"$set": {"kontakte.stellvertretung": person("Bramblewick")}}
+            )
+            await sweep(database, client)
+            document, notices = await stored(database, DELETE_OID), await owed(database, "deletion_notice")
+
+        assert document is None
+        assert [notice["to"] for notice in notices] == ["wraxlington@example.com"]
 
 
 class TestABewerbungWhoseNoticeCannotArrive:
