@@ -368,7 +368,7 @@ bound's conditions follow the table.
 | Store                                                          | Bound                                                                                     | Enforced by                                                                                                                                                                              |
 | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | An application not every seat confirmed                        | An unconfirmed seat's 14 days                                                             | `fl_backend/app/shared/schemas/bounds.py :: CONFIRMATION_DEADLINE_DAYS`, `fl_backend/app/api/bewerbungen/services.py :: build_deletion_filter`                                           |
-| An application undecided at its season's end                   | Its season's end                                                                          | `fl_backend/app/api/bewerbungen/system_router.py :: sweep_saison`                                                                                                                        |
+| An application undecided at its season's start                 | Its season's start, once the season is active                                             | `fl_backend/app/api/bewerbungen/system_router.py :: sweep_saison`                                                                                                                        |
 | A declined application                                         | 14 days after the decision                                                                | `fl_backend/app/api/bewerbungen/system_router.py :: sweep_saison`                                                                                                                        |
 | An accepted application                                        | The end of a later season                                                                 | `fl_backend/app/api/bewerbungen/system_router.py :: sweep_saison`                                                                                                                        |
 | A season row's contact seats                                   | The end of the season after theirs                                                        | `fl_backend/app/api/saisons/system_router.py :: sweep_saison_retention`                                                                                                                  |
@@ -403,9 +403,11 @@ bound's conditions follow the table.
 | The server's journal                                           | The journal's own age limit                                                               | `docker-compose.yml :: x-logging`, `scripts/ops/deploy.sh :: JOURNAL_SETTINGS`, [`ops/runbooks.md`](ops/runbooks.md#7-the-journals-age-limit)                                            |
 
 - **An application not every seat confirmed** goes whether or not the Ansprechperson's mail arrived.
-  Each person who confirmed a seat is owed the deletion notice in that same write.
-- **An application undecided at its season's end** goes whatever was confirmed. Each person who
-  confirmed a seat is owed the notice in the same write.
+  Each person who confirmed a seat is owed the deletion notice in that same write, save one who
+  holds a confirmed seat in another open application of the season or a seat of a club in it.
+- **An application undecided at its season's start** goes whatever was confirmed, by the first
+  hourly pass that finds the season active on its start date or later. A planned season keeps its
+  applications past that date, since it still accepts them. The notice is owed as above.
 - **A season row's unconfirmed seat** is emptied by the first hourly pass past its bound, whatever
   the season's status, its link and any reason typed from it with it.
 - **Fixture answers and match reports** lose their reasons and remarks when the season row's contact
