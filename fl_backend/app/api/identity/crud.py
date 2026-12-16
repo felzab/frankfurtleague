@@ -336,14 +336,14 @@ def ended_by_hand(subject: Subject) -> EndedByHand | None:
             withdrawn = withdrawn_by_hand(_granted(person.get("einwilligung")), scope="whatsapp")
             granting.append((collection, row, name_of(person), person.get("phone"), withdrawn))
     pupil = [] if subject.spieler is None else [subject.spieler]
-    for collection, rows, fields in (
-        (Collection.SCHIEDSRICHTER, subject.schiedsrichter, ("first_name", "last_name")),
-        (Collection.SPIELER, pupil, ("first_name", "last_name")),
-        (Collection.REGISTRIERUNGEN, subject.registrierungen, ("first_name", "last_name")),
+    for collection, rows in (
+        (Collection.SCHIEDSRICHTER, subject.schiedsrichter),
+        (Collection.SPIELER, pupil),
+        (Collection.REGISTRIERUNGEN, subject.registrierungen),
     ):
         for row in rows:
             withdrawn = withdrawn_by_hand(_granted(row.get("einwilligung")), scope="name")
-            granting.append((collection, row, name_of(row, fields), None, withdrawn))
+            granting.append((collection, row, name_of(row), None, withdrawn))
 
     # An application last, since nothing is shown of its school before it is accepted.
     held = sorted((entry for entry in granting if entry[4]), key=lambda entry: entry[0] == Collection.BEWERBUNGEN)
