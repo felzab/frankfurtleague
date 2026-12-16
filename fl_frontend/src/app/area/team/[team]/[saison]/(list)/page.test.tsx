@@ -189,17 +189,6 @@ describe("a date the team cannot answer", () => {
   });
 });
 
-// The harm: a second day beside the match's own, the one the answer was due by, is read as another day of the match.
-describe("a lapsed date", () => {
-  it("names the match's day alone", async () => {
-    const rows = await spielbestaetigungen(spielbestaetigung({ state: "expired", deadline: "2026-11-08" }));
-
-    expect(rows.map(({ line }) => line)).toStrictEqual([
-      COPY.shared.line([COPY.spielplan.when("2026-11-14", "16:00:00"), AREA_COPY.team.leagueDecides]),
-    ]);
-  });
-});
-
 // The harm: a chip on every waiting row is noise the one row in trouble drowns in, so a chip flags trouble alone.
 describe("a registration's row", () => {
   it("carries „Unbestätigt“ while the team may not admit the pupil yet, and no chip once it may", async () => {

@@ -13,7 +13,7 @@ import { declineSpielbestaetigung } from "./answerSpielbestaetigung";
 import type { Words } from "@/core/copy";
 import type { CalendarDay } from "@/core/format";
 
-/** The day's box takes only days the backend accepts, so one it would refuse is never offered; `latest` is null for an undated matchday. */
+/** The day's box offers only days the backend accepts, so any other is marked before anything is sent. */
 export function DeclineDialog({
   id,
   spiel,

@@ -39,10 +39,7 @@ const notAsked = ({ ansetzung_confirmed, aufstellung, date, time, ergebnis, sond
   ansetzung_confirmed === null &&
   (aufstellung === null ? (date === null || time === null) && ergebnis === null && sonderereignis === null : aufstellung.phase !== "locked");
 
-/**
- * An answer or an overdue line-up goes before the not-asked mark, and a line-up in time after it, since the date is
- * settled first; a lapsed answer comes last, as the club can do nothing about it.
- */
+/** The date is settled before a line-up still in time, and a lapsed answer, where the club can do nothing, comes last. */
 function openOn(spiel: FLTeamPanelSpiel): ChipProps | undefined {
   const { spielbestaetigung, aufstellung } = spiel;
   const { missing } = SERVER_COPY.overview;

@@ -429,10 +429,12 @@ async def get_team_overview(
             )
 
         marks = _marks_of(spiel, germany_now)
-        # Open work alone: one overdue, or one the team can still enter once a club has been asked about the date, since
-        # until then the date comes first.
-        asked = spiel[ANSETZUNG_CONFIRMED] is not None
-        if marks is not None and not marks.stored and (marks.phase == "overdue" or (marks.phase == "open" and asked)):
+        # Open work alone, and until a club has been asked about the date, a line-up still in time waits for it.
+        if (
+            marks is not None
+            and not marks.stored
+            and (marks.phase == "overdue" or (marks.phase == "open" and spiel[ANSETZUNG_CONFIRMED] is not None))
+        ):
             aufstellungen.append(FLTeamPanelAufstellung(spiel_id=spiel["_id"], ansetzung=view_ansetzung_of(spiel), marks=marks))
 
     kontakte = row.get("kontakte") or {}

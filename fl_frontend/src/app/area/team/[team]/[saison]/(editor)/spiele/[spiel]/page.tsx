@@ -86,29 +86,28 @@ function chipOf({ spiel, marks }: FLAufstellungResponse): ChipProps | undefined 
   return AUFSTELLUNG_CHIP[marks.phase];
 }
 
-/** What the editor still waits on: the match's day or hour, or a squad, without which a stored line-up stays readable. */
-function missingOf({ spiel, kader, spieler }: FLAufstellungResponse): Copy | null {
-  const day = dayOf(spiel.date);
-  if (day === null) return COPY.spielplan.when(null, null);
-  if (spiel.time === null) return SERVER_COPY.saison.spiel.timeOpen(COPY.spielplan.when(day, null));
-  return kader.length === 0 && spieler.length === 0 ? AREA_COPY.team.noKader : null;
-}
-
+/** A match with no day or hour takes no line-up and an empty squad gives none, so the page says what is still missing. */
 export default async function AufstellungPage({ params }: Props) {
   const [seat] = await requireTeamSeats(params, address);
   const [found, callout] = await Promise.all([aufstellungAt(params, seat.team_id, seat.saison_id), spielTroubleOf(seat)]);
   if (found === null) notFound();
 
   const title = titleOf(found);
-  const missing = missingOf(found);
-  if (missing !== null) {
+  const { spiel, kader, spieler } = found;
+  const day = dayOf(spiel.date);
+  if (day === null || spiel.time === null || (kader.length === 0 && spieler.length === 0)) {
     return (
       <StatusPage
         scope="area"
         title={title}
         card={{
           tone: "info",
-          title: missing,
+          title:
+            day === null
+              ? COPY.spielplan.when(null, null)
+              : spiel.time === null
+                ? SERVER_COPY.saison.spiel.timeOpen(COPY.spielplan.when(day, null))
+                : AREA_COPY.team.noKader,
           next: { label: COPY.shared.end.toOverview, href: ROUTES.teamOverview.path(seat.team_id, seat.saison_id) },
         }}
       />
