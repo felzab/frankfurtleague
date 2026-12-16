@@ -94,18 +94,25 @@ function ansetzungBlock(
   };
 }
 
-/** One cost to a row, so a reader sees which is still open, then the account to pay both to where the host names one. */
+/** One cost to a row, so a reader sees which is still open, then the account and the transfer's reference where the host names one. */
 function kostenbeitragFacts({
+  team,
+  spiel_nr: spielNr,
   kostenbeitrag_mietpreis: mietpreis,
   kostenbeitrag_payment: payment,
   kostenbeitrag_due_on: dueOn,
-}: Pick<FLSpielRequestData, "kostenbeitrag_mietpreis" | "kostenbeitrag_payment" | "kostenbeitrag_due_on">): Fact[] {
+}: Pick<FLSpielRequestData, "team" | "spiel_nr" | "kostenbeitrag_mietpreis" | "kostenbeitrag_payment" | "kostenbeitrag_due_on">): Fact[] {
   const iban = frontend_config.KOSTENBEITRAG_IBAN;
   return [
     { label: WORDS.kostenbeitrag.mietpreis, value: formatEuro(mietpreis) },
     { label: WORDS.kostenbeitrag.payment, value: payment === null ? WORDS.kostenbeitrag.unsettled : formatEuro(payment) },
     { label: WORDS.kostenbeitrag.dueOn, value: formatDateLong(dayOf(dueOn)) },
-    ...(iban === undefined ? [] : [{ label: WORDS.kostenbeitrag.transferTo, value: WORDS.kostenbeitrag.account(iban) }]),
+    ...(iban === undefined
+      ? []
+      : [
+          { label: WORDS.kostenbeitrag.transferTo, value: WORDS.kostenbeitrag.account(iban) },
+          { label: WORDS.kostenbeitrag.reference, value: WORDS.kostenbeitrag.referenceOf({ record: team }, spielNr) },
+        ]),
   ];
 }
 

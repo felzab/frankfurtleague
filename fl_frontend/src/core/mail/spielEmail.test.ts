@@ -78,19 +78,20 @@ describe("the fixture request", () => {
     ]);
   });
 
-  /* Left out, a team reads what it owes and not whom to pay; shown with no account set, it names none. */
-  it("names the league's account in a request exactly while the host sets one", () => {
+  /* Left out, a team reads what it owes and not whom to pay, or pays from a pupil's account the league cannot place;
+     shown with no account set, a request names none. */
+  it("names the league's account and the transfer's reference in a request exactly while the host sets one", () => {
     const facts = () => {
       const block = mailFor("spiel_request", { ...data, kind: "spiel_request" }, { token: null, secret: null, origin: ORIGIN }).block;
       return block !== undefined && "facts" in block ? block.facts : [];
     };
 
-    expect(facts().map(({ label }) => label)).not.toContain(WORDS.kostenbeitrag.transferTo);
+    expect(facts().at(-1)?.label).toBe(WORDS.kostenbeitrag.dueOn);
     settings.KOSTENBEITRAG_IBAN = "XX00 MADE UP FOR THIS TEST";
-    expect(facts().at(-1)).toStrictEqual({
-      label: WORDS.kostenbeitrag.transferTo,
-      value: WORDS.kostenbeitrag.account("XX00 MADE UP FOR THIS TEST"),
-    });
+    expect(facts().slice(-2)).toStrictEqual([
+      { label: WORDS.kostenbeitrag.transferTo, value: WORDS.kostenbeitrag.account("XX00 MADE UP FOR THIS TEST") },
+      { label: WORDS.kostenbeitrag.reference, value: "Goethe-Gymnasium, Spiel 35" },
+    ]);
   });
 
   /* Left out, a team that has paid reads the costs of a fixture called off and dated again as a second demand. */
