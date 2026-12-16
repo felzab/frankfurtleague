@@ -326,6 +326,10 @@ class TestAReplacementHandsTheWholePlaceOver:
             await call_replace(database)
 
             after = await league_now(database)
+            acts = [(act["saison_id"], act["label"]) async for act in database[Collection.ACTION_LOG].find({"action": "team.replaced"})]
+
+        # Both clubs, so the Protokoll's search finds the act by the school that left.
+        assert acts == [(SAISON_ID, "Withdrawn-Alt · Incoming")]
 
         # The seed read first: a cleared colour or block proves nothing about a row that went in holding none.
         outgoing = before.rows[WITHDRAWN]

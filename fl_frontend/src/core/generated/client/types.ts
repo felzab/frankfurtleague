@@ -5455,6 +5455,7 @@ export interface FLSpielerSaisonKader {
   inactive_since: string | null;
   is_nachnominiert: boolean;
   nummer: string | null;
+  nummer_double: boolean;
   position: FLSpielerPosition | null;
   rolle: FLSpielerRolle | null;
   stufe: FLSpielerStufe | null;

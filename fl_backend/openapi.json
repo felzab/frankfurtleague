@@ -15197,6 +15197,10 @@
             ],
             "title": "Nummer"
           },
+          "nummer_double": {
+            "title": "Nummer Double",
+            "type": "boolean"
+          },
           "position": {
             "anyOf": [
               {
@@ -15252,7 +15256,8 @@
           "rolle",
           "team_name",
           "is_nachnominiert",
-          "inactive_since"
+          "inactive_since",
+          "nummer_double"
         ],
         "title": "FLSpielerSaisonKader",
         "type": "object"
@@ -24902,7 +24907,7 @@
     },
     "/api/teams/{team_id}/saisons/{saison_id}/austritt": {
       "put": {
-        "description": "Record how a team left the season, once: an exit is never lifted and never replaced.\n\nAn exit is taken from the season's start date on, before which the replacement takes a club out, and never on a\nfinished season. The club's confirmed seats and the pupils of its live squad are told, each opponent in a fixture it\nreaches is told, and each referee a lifted call-off told the match is on is told the booking is lifted.",
+        "description": "Record how a team left the season, once: an exit is never lifted and never replaced.\n\nAn exit is taken from the season's start date on, before which the replacement takes a club out, and never on a\nfinished season. The club's confirmed seats and the pupils of its live squad are told, each opponent in a fixture it\nreaches is told, and each referee told of a match and not asked since is told the booking is lifted.",
         "operationId": "teams_put_austritt",
         "parameters": [
           {

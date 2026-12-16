@@ -55,3 +55,18 @@ class TestTheEditor:
             former = await the_editor(database, ANNA_OID, OTHER_SAISON_ID)
 
         assert (current.kader.nummer, former.kader.nummer) == ("7", "9")
+
+    async def test_it_marks_a_nummer_another_live_row_of_the_squad_wears(self, mongo_replica_set_url: str):
+        """Where the number is typed: unmarked, the page calls a row regular that the season's list marks."""
+
+        async with on_a_league(mongo_replica_set_url) as database:
+            await database[Collection.SAISON_SPIELER].insert_many(
+                [
+                    saison_spieler_document(ObjectId(), SAISON_ID, TEAM_OID, nummer="7"),
+                    saison_spieler_document(ObjectId(), OTHER_SAISON_ID, TEAM_OID, nummer="9", inactive_since="2025-10-01"),
+                ]
+            )
+            shared = await the_editor(database, ANNA_OID)
+            alone = await the_editor(database, ANNA_OID, OTHER_SAISON_ID)
+
+        assert (shared.kader.nummer_double, alone.kader.nummer_double) == (True, False)

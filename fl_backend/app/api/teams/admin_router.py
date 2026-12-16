@@ -36,7 +36,7 @@ from app.api.outbox.schemas import FLAustrittDepartedWay
 from app.api.outbox.services import enqueue_mails
 from app.api.registrierungen.services import saison_takes_registrierungen
 from app.api.saisons.schemas import FLSaisonRules
-from app.api.saisons.services import find_saison_past_refusal, has_started
+from app.api.saisons.services import find_registrierung_unset_refusal, find_saison_past_refusal, has_started
 from app.api.spielbestaetigungen.crud import (
     owe_the_austritt_notices_in_session,
     owe_the_told_notices_in_session,
@@ -701,7 +701,7 @@ async def put_austritt(
 
     An exit is taken from the season's start date on, before which the replacement takes a club out, and never on a
     finished season. The club's confirmed seats and the pupils of its live squad are told, each opponent in a fixture it
-    reaches is told, and each referee a lifted call-off told the match is on is told the booking is lifted.
+    reaches is told, and each referee told of a match and not asked since is told the booking is lifted.
     """
 
     row_filter = {"team_id": team_id, "saison_id": saison_id}
@@ -1037,7 +1037,12 @@ async def replace_saison_team(
             aufstellungen_collection=aufstellungen_collection, saison_id=saison_id, team_id=team_id, session=session
         )
         await record_act(
-            collection=saison_teams_collection, action="team.replaced", record_id=team_id, label=str(updated_raw["name"]), session=session
+            collection=saison_teams_collection,
+            action="team.replaced",
+            record_id=team_id,
+            saison_id=saison_id,
+            label=f"{outgoing_row['name']} · {updated_raw['name']}",
+            session=session,
         )
         if bewerbung is not None and bewerbung_raw is not None:
             await close_the_accepted_bewerbung(
@@ -1270,9 +1275,12 @@ async def post_invitation_mail(
     """
 
     async def owe_the_link(session: AsyncClientSession) -> FLInvitationMailResponse:
-        saison_raw = await pull_one_from_db(collection=saisons_collection, db_filter={"_id": saison_id}, projection=["status"], session=session)
+        saison_raw = await pull_one_from_db(
+            collection=saisons_collection, db_filter={"_id": saison_id}, projection=["status", "registrierung"], session=session
+        )
         # First: nothing done to the team's link or row repairs a season that has ended.
         refuse(find_saison_past_refusal(saison_status=str(saison_raw["status"])))
+        refuse(find_registrierung_unset_refusal(registrierung=saison_raw["registrierung"]))
 
         # The live row the caller read, never another: the filter is the judgement, and a miss is the 404.
         live = await pull_one_from_db(

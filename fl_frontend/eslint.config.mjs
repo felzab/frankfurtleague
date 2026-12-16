@@ -294,6 +294,7 @@ const IMPORT_BANS = [
       "src/features/spiele/saveSpiel.test.ts",
       "src/features/spiele/saveSpiel.ts",
       "src/features/spielbestaetigungen/ZusageDialog.tsx",
+      "src/features/teams/SeatActs.tsx",
       "src/features/teams/options.ts",
       "src/core/ruleMessage.ts",
       "src/core/serverCopy.ts",
