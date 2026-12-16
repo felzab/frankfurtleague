@@ -849,18 +849,6 @@ async def _owe_the_result_notices(
     await enqueue_mails(outbox_collection=collections.outbox_collection, session=session, mails=mails, now=now)
 
 
-async def _pull_kostenbeitrag_spiel(
-    *, spiele_collection: ReadCollection, spiel_id: CustomObjectId, session: AsyncClientSession
-) -> Mapping[str, Any]:
-    """The fixture through the match read, which joins the names the share's mail states."""
-
-    found = await aggregate_many_from_db(
-        collection=spiele_collection, pipeline=build_spiele_pipeline(db_filter={"_id": spiel_id}), session=session
-    )
-
-    return found[0]
-
-
 async def owe_the_kostenbeitrag_in_session(
     *,
     # The fixture as the save read it, and as it stores it: neither the release nor the bracket's resolution rewrites its
@@ -880,8 +868,11 @@ async def owe_the_kostenbeitrag_in_session(
     if share is None or share == settled_share_of(stored.model_dump()):
         return
 
-    # After the save's last write, as the resolution can re-field this fixture's own sides.
-    raw = await _pull_kostenbeitrag_spiel(spiele_collection=spiele_collection, spiel_id=stored.id, session=session)
+    # After the save's last write, as the resolution can re-field this fixture's own sides, and through the match read, which
+    # joins the names the share's mail states.
+    [raw] = await aggregate_many_from_db(
+        collection=spiele_collection, pipeline=build_spiele_pipeline(db_filter={"_id": stored.id}), session=session
+    )
     spiel = FLSpielJoinedAdmin.model_validate(raw)
     rows = await pull_whole_from_db(
         collection=spielbestaetigungen_collection,

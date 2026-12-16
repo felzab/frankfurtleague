@@ -2606,8 +2606,7 @@ export const getSpielbestaetigungenAdoptSpielbestaetigungUrl = (spielbestaetigun
  * Move a fixture to the date and hour a club's open decline proposes, through the fixture's own save and refused as it is.
  *
  * The next confirmation pass closes every party's row about the slot left, tells each of the move and asks about the
- * new slot. As every save does, it tells each party told of a fixture and not asked since what the pass would tell a
- * party still asked.
+ * new slot.
  * @summary Adopt a club's proposed date
  */
 export const spielbestaetigungenAdoptSpielbestaetigung = async (
