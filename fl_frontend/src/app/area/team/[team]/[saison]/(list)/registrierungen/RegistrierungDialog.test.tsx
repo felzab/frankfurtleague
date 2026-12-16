@@ -20,15 +20,24 @@ vi.mock("./decideRegistrierung", () => ({
 const PIA = "cccccccccccccccccccccccc";
 const KNOWN = "dddddddddddddddddddddddd";
 
+const ASKS: Admission = { kind: "asks", spieler_id: KNOWN, name: "Pia Sandner" };
+
+const drawn = (admission: Admission, isOpen = true) => (
+  <RegistrierungDialog
+    entry={{ decided: { registrierung_id: PIA }, name: "Pia Sander", facts: [], admission }}
+    open={{ isOpen, onOpenChange: () => undefined }}
+  />
+);
+
 function opened(admission: Admission) {
-  renderUnderNext(
-    <RegistrierungDialog
-      entry={{ decided: { registrierung_id: PIA }, name: "Pia Sander", facts: [], admission }}
-      open={{ isOpen: true, onOpenChange: () => undefined }}
-    />,
-  );
+  renderUnderNext(drawn(admission));
   return within(screen.getByRole("dialog"));
 }
+
+const theOther = () => screen.getByRole("radio", { name: AREA_COPY.team.registrierung.otherPerson });
+
+/** The dialog's own button, its last, after the part that declines the pupil. */
+const actButton = () => within(screen.getByRole("dialog")).getAllByRole("button").at(-1) as HTMLElement;
 
 afterEach(() => {
   vi.clearAllMocks();
@@ -56,7 +65,7 @@ describe("a registration's dialog", () => {
 
   // A person registering at another's address would be written over that one's record by an answer nobody gave.
   it("asks the same-person question with no answer chosen, and sends nothing until one is", async () => {
-    const dialog = opened({ kind: "asks", spieler_id: KNOWN, name: "Pia Sandner" });
+    const dialog = opened(ASKS);
     const admit = dialog.getByRole("button", { name: COPY.shared.verb.admit });
     await userEvent.click(admit);
     expect(dialog.getByText(COPY.shared.field.required)).toBeTruthy();
@@ -68,14 +77,28 @@ describe("a registration's dialog", () => {
     await waitFor(() => expect(vi.mocked(admitRegistrierung).mock.calls).toStrictEqual([[{ registrierung_id: PIA, spieler_id: KNOWN }]]));
   });
 
-  it("answers the same-person question: the other person's answer declines the registration as another person", async () => {
-    const dialog = opened({ kind: "asks", spieler_id: KNOWN, name: "Pia Sandner" });
-    await userEvent.click(dialog.getByRole("radio", { name: AREA_COPY.team.registrierung.otherPerson }));
-    await userEvent.click(dialog.getByRole("button", { name: COPY.shared.verb.admit }));
+  it("answers the same-person question: the other person's answer declines the registration as another person, its button saying so", async () => {
+    opened(ASKS);
+    await userEvent.click(theOther());
+    expect(actButton().textContent).toBe(COPY.shared.verb.decline);
+    await userEvent.click(actButton());
 
     await waitFor(() =>
       expect(vi.mocked(declineRegistrierung).mock.calls).toStrictEqual([[{ registrierung_id: PIA, reason: "other_person" }]]),
     );
     expect(admitRegistrierung).not.toHaveBeenCalled();
+  });
+
+  // One dialog serves every row, so an answer left behind by „Zurück“ would stand chosen for the next pupil.
+  it("asks again at each opening", async () => {
+    const { rerender } = renderUnderNext(drawn(ASKS));
+    await userEvent.click(theOther());
+
+    rerender(drawn(ASKS, false));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    rerender(drawn(ASKS));
+
+    expect(actButton().textContent).toBe(COPY.shared.verb.admit);
+    expect((theOther() as HTMLInputElement).checked).toBe(false);
   });
 });

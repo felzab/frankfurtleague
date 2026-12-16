@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+
 import { AREA_COPY } from "@/core/copy/area";
 import { COPY } from "@/core/copy/shared";
 import { Dialog } from "@/kit/Dialog";
@@ -29,12 +31,7 @@ const OTHER = "other";
 async function admitted({ decided, admission }: RegistrierungEntry, formData: FormData): Promise<ActionAnswer> {
   // The locked act sends nothing; the reason answers all the same should a press reach here.
   if (admission.kind === "locked") return { ok: false, reason: admission.reason };
-  if (admission.kind === "asks" && formData.get("answer") === OTHER) {
-    const declined = await declineRegistrierung({ ...decided, reason: "other_person" });
-    // The dialog's act is „Aufnehmen“, whose done word would name the act this answer did not do, so the decline's
-    // own word stands in.
-    return declined.ok ? { ...declined, done: COPY.shared.toast.done.decline } : declined;
-  }
+  if (admission.kind === "asks" && formData.get("answer") === OTHER) return declineRegistrierung({ ...decided, reason: "other_person" });
   return admitRegistrierung({ ...decided, spieler_id: admission.spieler_id });
 }
 
@@ -44,11 +41,19 @@ async function admitted({ decided, admission }: RegistrierungEntry, formData: Fo
  */
 export function RegistrierungDialog({ entry, open }: { entry: RegistrierungEntry; open: HeldOpen }) {
   const { decided, name, notes, facts, admission } = entry;
+  const [answer, setAnswer] = useState<string | null>(null);
+  // An answer holds for one opening on one pupil, dropped as the next opens, so the act keeps its word while it closes.
+  const asked = open.isOpen ? decided.registrierung_id : null;
+  const [lastAsked, setLastAsked] = useState(asked);
+  if (asked !== lastAsked) {
+    setLastAsked(asked);
+    if (asked !== null) setAnswer(null);
+  }
   return (
     <Dialog
       title={{ record: name }}
       {...(notes === undefined ? {} : { lead: notes })}
-      act={{ verb: "admit" }}
+      act={{ verb: answer === OTHER ? "decline" : "admit" }}
       run={(formData) => admitted(entry, formData)}
       // Its one box, the same-person answer, is the dialog's own, which no lane reads.
       rules={{ answer: { required: true } }}
@@ -73,6 +78,8 @@ export function RegistrierungDialog({ entry, open }: { entry: RegistrierungEntry
           label={WORDS.earlierEntry({ record: admission.name })}
           name="answer"
           layout="cards"
+          value={answer}
+          onChange={setAnswer}
           choices={[
             { id: SAME, label: WORDS.admitAs },
             { id: OTHER, label: WORDS.otherPerson },
