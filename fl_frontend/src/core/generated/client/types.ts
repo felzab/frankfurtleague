@@ -3563,6 +3563,23 @@ export interface FLOverviewGruppeRow {
   kind: FLOverviewGruppeRowKind;
 }
 
+export type FLOverviewKontaktRowKind = (typeof FLOverviewKontaktRowKind)[keyof typeof FLOverviewKontaktRowKind];
+
+export const FLOverviewKontaktRowKind = {
+  kontakt_missing: "kontakt_missing",
+} as const;
+
+/**
+ * A club still in the season none of whose contact persons has confirmed, so that nobody there can be reached.
+ */
+export interface FLOverviewKontaktRow {
+  kind: FLOverviewKontaktRowKind;
+  /** @minLength 1 */
+  name: string;
+  /** @pattern ^[0-9a-fA-F]{24}$ */
+  team_id: string;
+}
+
 export type FLOverviewRow =
   | FLOverviewSpielRow
   | FLOverviewSpielbestaetigungRow
@@ -3571,10 +3588,13 @@ export type FLOverviewRow =
   | FLOverviewBracketFaultRow
   | FLOverviewSpielplanRow
   | FLOverviewGruppeRow
+  | FLOverviewKontaktRow
   | FLOverviewBewerbungRow;
 
 /**
  * One card and its rows, a fixture once, ordered by kind, then each fixture's day, undated last, then its number.
+ *
+ * On `dates` the fixtures follow every other row and stand by day before kind.
  */
 export interface FLOverviewCard {
   card: FLOverviewCardName;
