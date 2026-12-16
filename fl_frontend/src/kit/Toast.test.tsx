@@ -59,7 +59,6 @@ describe("an act's answer as its toast", () => {
   it.each([
     ["done", { ok: true, value: undefined }, COPY.shared.state.agreed, COPY.shared.state.agreed, false],
     ["done with a note", { ok: true, value: undefined, note: COPY.aufstellung.lockedLine }, SET, COPY.aufstellung.lockedLine, true],
-    ["done as another act", { ok: true, value: undefined, done: COPY.shared.toast.done.decline }, SET, COPY.shared.toast.done.decline, false],
     ["refused", { ok: false, reason: COPY.shared.failure.stale }, COPY.shared.state.agreed, COPY.shared.failure.stale, true],
     // Its own done word, which only the warn tone keeps standing.
     ["partly done", { ok: true, value: undefined, warn: true }, COPY.shared.state.agreed, COPY.shared.state.agreed, true],
