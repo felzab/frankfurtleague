@@ -67,7 +67,11 @@ function rowOf(read: FLTeamSaisonAdminResponse, membership: FLTeamMembership, li
           ],
     version: membership.version,
     seats: seatsOf(membership),
-    invitation: { facts: linkFactsOf(link, saison), live: link.invitation?.id ?? null },
+    invitation: {
+      facts: linkFactsOf(link, saison),
+      live: link.invitation?.id ?? null,
+      ...(saison.registrierung_end === null ? { sendLocked: ADMIN_COPY.saison.noRegistrierungWindow } : {}),
+    },
     ...(austritt === null ? {} : { departed: true }),
     austrittSetup:
       austritt !== null
@@ -75,7 +79,7 @@ function rowOf(read: FLTeamSaisonAdminResponse, membership: FLTeamMembership, li
         : {
             earliest: dayOf(saison.start_date),
             today: dayIn(now()),
-            ...(saison.begun ? {} : { locked: ADMIN_COPY.untilStart }),
+            ...(saison.begun ? {} : { locked: WORDS.austrittUntilStart }),
           },
   };
 }

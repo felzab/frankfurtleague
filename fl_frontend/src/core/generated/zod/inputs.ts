@@ -2207,8 +2207,7 @@ export const SpielbestaetigungenEnterStandInZusageBody = zod
  * Move a fixture to the date and hour a club's open decline proposes, through the fixture's own save and refused as it is.
  *
  * The next confirmation pass closes every party's row about the slot left, tells each of the move and asks about the
- * new slot. As every save does, it tells each party told of a fixture and not asked since what the pass would tell a
- * party still asked.
+ * new slot.
  * @summary Adopt a club's proposed date
  */
 export const spielbestaetigungenAdoptSpielbestaetigungPathSpielbestaetigungIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
@@ -3163,7 +3162,7 @@ export const TeamsPatchTeamSaisonBody = zod
  *
  * An exit is taken from the season's start date on, before which the replacement takes a club out, and never on a
  * finished season. The club's confirmed seats and the pupils of its live squad are told, each opponent in a fixture it
- * reaches is told, and each referee a lifted call-off told the match is on is told the booking is lifted.
+ * reaches is told, and each referee told of a match and not asked since is told the booking is lifted.
  * @summary Record a team's exit from a season
  */
 export const teamsPutAustrittPathTeamIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");

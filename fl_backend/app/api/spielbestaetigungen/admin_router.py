@@ -124,15 +124,9 @@ async def enter_spielbestaetigung(
     await transact(db, settle_for_the_party)
 
 
-# What the stand-in's Zusage reads of its fixture through the name join: the judged fields, the number its act is logged
-# by, and the season and both sides' exits that the day of the first request is read from.
-STAND_IN_SPIEL_FIELDS: Final[Mapping[str, int]] = {
-    **JUDGED_SPIEL_FIELDS,
-    "spiel_nr": 1,
-    "saison_id": 1,
-    "team1.austritt": 1,
-    "team2.austritt": 1,
-}
+# What the stand-in's Zusage reads of its fixture through the name join: the judged fields, and the season and both sides'
+# exits that the day of the first request is read from.
+STAND_IN_SPIEL_FIELDS: Final[Mapping[str, int]] = {**JUDGED_SPIEL_FIELDS, "saison_id": 1, "team1.austritt": 1, "team2.austritt": 1}
 
 
 @router.post(
@@ -217,13 +211,9 @@ async def discard_spielbestaetigung(
 
     async def discard_the_vorschlag(session: AsyncClientSession) -> None:
         row = await pull_one_from_db(collection=spielbestaetigungen_collection, db_filter={"_id": spielbestaetigung_id}, session=session)
-        # The close's own read, through the name join, and the number the act is logged by: the notice names the clubs as the
-        # fixture fields them.
+        # The close's own read, through the name join: the notice names the clubs as the fixture fields them.
         found = await pull_named_spiele(
-            spiele_collection=spiele_collection,
-            db_filter={"_id": row["spiel_id"]},
-            projection={**JUDGED_SPIEL_FIELDS, "spiel_nr": 1},
-            session=session,
+            spiele_collection=spiele_collection, db_filter={"_id": row["spiel_id"]}, projection=JUDGED_SPIEL_FIELDS, session=session
         )
         if not found:
             raise DocumentNotFoundError()
@@ -287,8 +277,7 @@ async def adopt_spielbestaetigung(
     """Move a fixture to the date and hour a club's open decline proposes, through the fixture's own save and refused as it is.
 
     The next confirmation pass closes every party's row about the slot left, tells each of the move and asks about the
-    new slot. As every save does, it tells each party told of a fixture and not asked since what the pass would tell a
-    party still asked.
+    new slot.
     """
 
     async def adopt_the_vorschlag(session: AsyncClientSession) -> None:

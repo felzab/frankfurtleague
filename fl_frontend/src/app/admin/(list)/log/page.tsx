@@ -3,7 +3,7 @@ import { actionLogGetActionLogBodyQOneMax } from "@/core/generated/zod/inputs";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { loadActionLog } from "@/features/action-log/actions";
-import { byOf, byOptions, logParams, PERIOD_OPTIONS, TYPE_OPTIONS } from "@/features/action-log/filters";
+import { byOf, byOptions, logParams, PERIOD_OPTIONS, searchParams, TYPE_OPTIONS } from "@/features/action-log/filters";
 import { getActionLog, getActionLogByOptions } from "@/features/action-log/queries";
 import { rowOf } from "@/features/action-log/rows";
 import { filterValue } from "@/kit/filterValue";
@@ -34,7 +34,7 @@ async function readLog(named: Awaited<Props["searchParams"]>, q: string) {
   const type = filterValue(named.type, TYPE_OPTIONS);
   const time = filterValue(named.time, PERIOD_OPTIONS);
   // The read's own spelling: no search is `null`, never the empty text.
-  const searched = { q: q === "" ? null : q };
+  const searched = searchParams(q === "" ? null : q);
   // Beside the options where the address names no „Wer“: a chosen one waits on them, as the address holds only the
   // option's digest and the options alone turn it back into the `by` the log is read by.
   const [{ by_options: held }, unfiltered] = await Promise.all([
