@@ -8,7 +8,7 @@ import { COPY } from "@/core/copy/shared";
 import { saisonChipOf } from "@/features/saisons/saisonChipOf";
 import { renderUnderNext } from "@/test-support/nextContexts";
 
-import { replaceTeam } from "./saisonActs";
+import { replaceTeam, swapGruppen } from "./saisonActs";
 import { SaisonEditor } from "./SaisonEditor";
 import { saveSaison } from "./saveSaison";
 
@@ -212,6 +212,25 @@ describe("the replacement's colour", () => {
         trikot_farbe: "gruen",
       }),
     );
+  });
+});
+
+// The harm: the two clubs still chosen after the swap, a second press swaps them back, and the toast says done both times.
+describe("the groups' swap", () => {
+  it("empties both clubs once it is done, its button locked again", async () => {
+    vi.mocked(swapGruppen).mockResolvedValue({ ok: true, value: undefined });
+    renderUnderNext(editor, AT_ADDRESS);
+    const swap = { name: COPY.shared.withObject(WORDS.gruppen, "swap") };
+
+    await choose(COPY.shared.teamPair.team1, AHORN.name);
+    await choose(COPY.shared.teamPair.team2, EICHE.name);
+    await userEvent.click(screen.getByRole("button", swap));
+    await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: COPY.shared.verb.swap }));
+
+    expect(await screen.findByRole("button", { ...swap, description: ADMIN_COPY.bothTeamsLocked })).toBeTruthy();
+    expect(swapGruppen).toHaveBeenCalledOnce();
+    for (const label of [COPY.shared.teamPair.team1, COPY.shared.teamPair.team2])
+      expect(screen.getByRole("combobox", { name: new RegExp(label) })).toHaveProperty("value", "");
   });
 });
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { startTransition, useState } from "react";
 
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
@@ -114,8 +114,19 @@ function Swap({ saison, teams, begun }: { saison: string; teams: readonly Saison
           // Locked from the start, which the editor's lock line says; until both clubs are chosen, with the reason.
           locked: begun || (first === null || second === null ? ADMIN_COPY.bothTeamsLocked : undefined),
           confirm: { verb: "swap", subject: WORDS.gruppen, facts: moves, tone: "primary" },
-          run: async () =>
-            first === null || second === null ? { ok: false } : swapGruppen({ saison_id: saison, team1_id: first, team2_id: second }),
+          run: async () => {
+            if (first === null || second === null) return { ok: false };
+            const answer = await swapGruppen({ saison_id: saison, team1_id: first, team2_id: second });
+            // Emptied, since a second press on the same two would swap them back. An update after the `await` commits
+            // outside the question's transition unless it opens one of its own.
+            if (answer.ok) {
+              startTransition(() => {
+                setFirst(null);
+                setSecond(null);
+              });
+            }
+            return answer;
+          },
         },
       ]}>
       <ComboBox
