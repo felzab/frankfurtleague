@@ -407,7 +407,6 @@ export const ADMIN_COPY = catalogue({
     count: {
       teamSeats: "Sitze in Teams",
       bewerbungSeats: "Sitze in Bewerbungen",
-      spiele: COPY.shared.erasureCount.spiele,
     },
   },
 
@@ -533,6 +532,7 @@ export const ADMIN_COPY = catalogue({
       "report.declined": "Meldung abgelehnt",
       "address_change.started": "Adressänderung gestartet",
       "address_change.discarded": "Adressänderung verworfen",
+      "address_change.stopped": "Adressänderung gestoppt",
       "erasure.on_request": "Löschung auf Anfrage",
       "erasure.own": ACCOUNT_ERASED,
       "retention.bewerbungen": DELETED_BY_PASS,

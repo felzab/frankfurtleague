@@ -9,6 +9,7 @@ from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
 
 from app.api.account.services import (
+    club_named_with,
     end_the_photo_in_session,
     press_own_einwilligung,
     tell_the_holders_of_the_withdrawal_in_session,
@@ -336,7 +337,8 @@ async def admit(
                 collection=spieler_collection,
                 about=f"{Collection.SPIELER}/{spieler_id}",
                 name=name_of(registrierung_raw),
-                seat=None,
+                # Ahead of this season's squad row below: the name and the pictures stand with the squad they were shown in.
+                seat=await club_named_with(Collection.SPIELER, {"_id": spieler_id}, database=spieler_collection.database, session=session),
                 withdrawn=withdrawn_by_hand(ended, scope="name"),
                 erased=False,
                 now=germany_now,

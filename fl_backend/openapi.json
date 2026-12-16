@@ -684,6 +684,11 @@
             "title": "Seats",
             "type": "array"
           },
+          "spiele": {
+            "minimum": 0.0,
+            "title": "Spiele",
+            "type": "integer"
+          },
           "spieler": {
             "anyOf": [
               {
@@ -702,6 +707,7 @@
           "seats",
           "bewerbungen",
           "registrierungen",
+          "spiele",
           "address_change",
           "admin_tier"
         ],
@@ -1098,6 +1104,7 @@
           "report.declined",
           "address_change.started",
           "address_change.discarded",
+          "address_change.stopped",
           "erasure.on_request",
           "erasure.own",
           "retention.bewerbungen",

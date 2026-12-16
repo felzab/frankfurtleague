@@ -496,6 +496,8 @@ export interface FLAccountErasureViewResponse {
   registrierungen: FLAccountErasureRegistrierung[];
   schiedsrichter: FLAccountErasureSchiedsrichter[];
   seats: FLAccountErasureSeat[];
+  /** @minimum 0 */
+  spiele: number;
   spieler: FLAccountErasureSpieler | null;
 }
 
@@ -572,6 +574,7 @@ export const FLAction = {
   reportdeclined: "report.declined",
   address_changestarted: "address_change.started",
   address_changediscarded: "address_change.discarded",
+  address_changestopped: "address_change.stopped",
   erasureon_request: "erasure.on_request",
   erasureown: "erasure.own",
   retentionbewerbungen: "retention.bewerbungen",

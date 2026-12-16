@@ -84,7 +84,7 @@ const readState = cache(async (): Promise<MailedState> => {
 });
 
 function factsOf(email: string, passkeys: number, view: FLAccountErasureViewResponse): Fact[] {
-  const { spieler, schiedsrichter, seats, bewerbungen, registrierungen, address_change, admin_tier } = view;
+  const { spieler, schiedsrichter, seats, bewerbungen, registrierungen, spiele, address_change, admin_tier } = view;
   // One row per label, so the list reads each kind of record once: two seats held as one role name both under it.
   const records = new Map<Copy, Words[]>();
   const add = (label: Copy, record: Words) => records.set(label, [...(records.get(label) ?? []), record]);
@@ -110,6 +110,7 @@ function factsOf(email: string, passkeys: number, view: FLAccountErasureViewResp
       label,
       value: held.length === 1 && held[0] !== undefined ? held[0] : ENTRIES.several(held),
     })),
+    ...count(COPY.shared.erasureCount.spiele, spiele),
     ...count(COPY.shared.erasureCount.addressChanges, address_change),
     ...(admin_tier === null ? [] : [{ label: COPY.shared.erasureCount.grant, value: COPY.shared.administration }]),
   ];

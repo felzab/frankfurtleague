@@ -147,6 +147,8 @@ class FLAccountErasureView(BaseModel):
     seats: list[FLAccountErasureSeat]
     bewerbungen: list[FLAccountErasureBewerbung]
     registrierungen: list[FLAccountErasureRegistrierung]
+    # The fixtures not yet kicked off that book the person as their referee, each needing a new one afterwards.
+    spiele: int = Field(ge=0)
     # A count and no name: each is another address's pending change whose link reached this mailbox.
     address_change: int = Field(ge=0)
 

@@ -391,14 +391,24 @@ class TestTheHoldersNotice:
                 {
                     "kind": "withdrawal_notice",
                     "name": f"{FIRST_NAME} {LAST_NAME}",
-                    "seat": None,
-                    "phone": None,
+                    "seat": {"team": "Heim-Schule", "saison_id": SAISON_ID},
+                    "phone": PHONE,
                     "withdrawn": ["name", "whatsapp", "media"],
                     "erased": True,
                     "withdrawn_on": "2126-04-01",
                 },
             )
         ]
+
+    async def test_an_own_erasure_names_the_club_of_the_squad_it_takes(self, mongo_replica_set_url: str):
+        """Read once the squad rows are gone, the club is missing in silence, and no page can say it any more."""
+
+        async with on_a_league(mongo_replica_set_url) as (database, _):
+            await database[Collection.SCHIEDSRICHTER].update_one({"_id": SCHIEDSRICHTER_OID}, {"$set": {"einwilligung.scope": "none"}})
+            await erased_over_http(mongo_replica_set_url)
+            notice = await the_row(database, Collection.OUTBOX, {"kind": "withdrawal_notice"})
+
+        assert (notice["data"]["withdrawn"], notice["data"]["seat"]) == (["name"], {"team": "Heim-Schule", "saison_id": SAISON_ID})
 
 
 class TestTheJournal:

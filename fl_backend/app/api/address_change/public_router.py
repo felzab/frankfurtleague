@@ -14,6 +14,7 @@ from app.api.address_change.crud import (
     live_grant_of,
     move_the_address_in_session,
     owe_the_link_in_session,
+    owe_the_refusal_notice_in_session,
     read_the_holdings,
     refusal_of,
     tell_the_holders_in_session,
@@ -378,11 +379,22 @@ async def post_address_change_stop(
             now=germany_now,
             session=session,
         )
+        # An address still unproven may be a stranger's, and waits for nothing.
+        if record.get("confirmed_at") is not None:
+            await owe_the_refusal_notice_in_session(record, outbox_collection=outbox_collection, now=germany_now, session=session)
         await tell_the_holders_of_the_end_in_session(
             record,
             grants_collection=grants_collection,
             outbox_collection=outbox_collection,
             now=germany_now,
+            session=session,
+        )
+        await record_act(
+            collection=address_changes_collection,
+            action="address_change.stopped",
+            # The link alone stopped it, which says nothing of who opened it.
+            by=ACT_BY_SYSTEM,
+            record_id=record["_id"],
             session=session,
         )
         # Only the person's own change was started from a session at the address on file, which its holder may no longer hold.

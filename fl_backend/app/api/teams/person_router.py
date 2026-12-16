@@ -15,7 +15,7 @@ from app.api.account.services import (
     withdrawn_by_hand,
 )
 from app.api.aufstellungen.schemas import FLAufstellungMarks
-from app.api.aufstellungen.services import aufstellung_marks, aufstellung_stands
+from app.api.aufstellungen.services import aufstellung_marks, aufstellung_reminder_owed, aufstellung_stands
 from app.api.identity.crud import roles_of
 from app.api.identity.lookup import SubjectLookup
 from app.api.identity.services import find_role_refusal, holds_a_seat, own_seats
@@ -77,7 +77,7 @@ from app.core.routing import by_id
 from app.core.security import PERSON_TIER, PersonIdentifier
 from app.core.transactions import transact
 from app.shared.einwilligung import is_confirmed, seat_is_confirmed
-from app.shared.einwilligung_evidence import FLEinwilligungChoice
+from app.shared.einwilligung_evidence import FLEinwilligungChoice, is_given
 from app.shared.folding import name_of
 from app.shared.schemas.custom import CustomObjectId
 from app.shared.schemas.einwilligung import FLSeatEinwilligungPayload, by_choice
@@ -142,7 +142,11 @@ async def patch_einwilligung(
             {"saison_id": saison_id, "team_id": team_id},
             {
                 "name": 1,
-                **{f"kontakte.{seat}.{field}": 1 for seat in KONTAKT_SEATS for field in ("email", "einwilligung", "first_name", "last_name")},
+                **{
+                    f"kontakte.{seat}.{field}": 1
+                    for seat in KONTAKT_SEATS
+                    for field in ("email", "einwilligung", "first_name", "last_name", "phone")
+                },
             },
             session=session,
         )
@@ -185,6 +189,8 @@ async def patch_einwilligung(
                 # The first seat's, as the team's overview names a person holding two.
                 name=name_of(held[seats[0]]),
                 seat=FLWithdrawalNoticeSeat(team=str(row["name"]), saison_id=saison_id),
+                # The number of the first seat granting WhatsApp, since a person's seats may store two.
+                phone=next((person["phone"] for person in held.values() if is_given("scope", person["einwilligung"]["scope"])), None),
                 withdrawn=withdrawn_by_hand(choices, scope="whatsapp"),
                 erased=False,
                 now=germany_now,
@@ -429,11 +435,16 @@ async def get_team_overview(
             )
 
         marks = _marks_of(spiel, germany_now)
-        # Open work alone, and until a club has been asked about the date, a line-up still in time waits for it.
+        # Open work alone: until a club has been asked about the date, a line-up still in time waits for it, or for its
+        # reminder, whose button leads here.
         if (
             marks is not None
             and not marks.stored
-            and (marks.phase == "overdue" or (marks.phase == "open" and spiel[ANSETZUNG_CONFIRMED] is not None))
+            and (
+                marks.phase == "overdue"
+                or aufstellung_reminder_owed(date=spiel.get("date"), time=spiel.get("time"), now=germany_now)
+                or (marks.phase == "open" and spiel[ANSETZUNG_CONFIRMED] is not None)
+            )
         ):
             aufstellungen.append(FLTeamPanelAufstellung(spiel_id=spiel["_id"], ansetzung=view_ansetzung_of(spiel), marks=marks))
 

@@ -84,11 +84,13 @@ def build_erasure_seat_pipeline(identifier: str) -> list[Mapping[str, Any]]:
                 # A season row's team, which the administrator's reveal links each seat to.
                 "team_id": 1,
                 "name": 1,
+                # An application's school, which names its club.
+                "schule.team_name": 1,
                 # Whole: the clearing nulls a seat's bookkeeping only where the block exists.
                 "confirmations": 1,
-                # With the choices an own erasure tells the holders of where they grant.
+                # With the number and the choices an own erasure tells the holders of where they grant.
                 **{f"kontakte.{seat}.einwilligung.{field}": 1 for seat in KONTAKT_SEATS for field in ("confirmed_at", "scope", "media")},
-                **{f"kontakte.{seat}.{field}": 1 for seat in KONTAKT_SEATS for field in ERASURE_SEAT_FIELDS},
+                **{f"kontakte.{seat}.{field}": 1 for seat in KONTAKT_SEATS for field in (*ERASURE_SEAT_FIELDS, "phone")},
             }
         },
         {"$sort": {"saison_id": 1, "_id": 1}},
@@ -104,6 +106,7 @@ def build_erasure_schiedsrichter_pipeline(identifier: str) -> list[Mapping[str, 
                 "last_name": 1,
                 "kontakt.email": 1,
                 "inactive_since": 1,
+                "team_id": 1,
                 "einwilligung.scope": 1,
                 "einwilligung.media": 1,
             }
@@ -223,6 +226,7 @@ def compose_account_erasure_view(
     address_change_rows: Sequence[Mapping[str, Any]],
     # The season rows of the registrations' teams, which name each club that season; the seats are `saison_team_rows`.
     registrierung_junctions: Sequence[Mapping[str, Any]],
+    spiele: int,
 ) -> FLAccountErasureView:
     """The preview, from the rows the erasure's own subject read holds; no address and no birthdate reaches it."""
 
@@ -236,6 +240,7 @@ def compose_account_erasure_view(
             "seats": [{**_seat_entry(row, seat), "team_name": row.get("name")} for row, seat in seats_naming(saison_team_rows, identifier)],
             "bewerbungen": [_seat_entry(row, seat) for row, seat in seats_naming(bewerbung_rows, identifier)],
             "registrierungen": [_registrierung_entry(row, team_names) for row in registrierung_rows],
+            "spiele": spiele,
             "address_change": len(address_change_rows),
         }
     )
