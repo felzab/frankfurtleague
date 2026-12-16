@@ -5,6 +5,7 @@ import { AREA_COPY } from "@/core/copy/area";
 import { COPY } from "@/core/copy/shared";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
+import { getAccountEinwilligungen } from "@/features/account/queries";
 import { spielTroubleOf } from "@/features/account/spielTrouble";
 import { isPastPublicSaison, isPublicSaison } from "@/features/saisons/resolvers";
 import { getOwnSpiele } from "@/features/schiedsrichter/queries";
@@ -19,6 +20,7 @@ import { isOwnSaison } from "../../../ownSaison";
 import { EinsatzActs } from "./EinsatzActs";
 
 import type { FLSchiedsrichterSpiel } from "@/core/generated/client/types";
+import type { CalloutProps } from "@/kit/Callout";
 import type { CardActRowProps } from "@/kit/Card";
 import type { ChipProps } from "@/kit/Chip";
 import type { SpielRowProps } from "@/kit/SpielRow";
@@ -129,9 +131,18 @@ async function readSpiele(of: Promise<string | null>) {
   );
 }
 
-/** Where to turn on a match's day, shown only for a season not yet finished, which alone has match days to come. */
-async function troubleWhileOpen(of: Promise<string | null>) {
+/**
+ * The licence still to show while the league has seen none, since it books nobody before; else where to turn on a
+ * match's day, for a season not yet finished, which alone has match days to come.
+ */
+async function calloutOf(of: Promise<string | null>): Promise<CalloutProps | null> {
   const saison = await of;
+  // Judged first, since the account read asks for no Funktion and an ended sign-in would fail it rather than redirect.
+  if (saison !== null && !(await isOwnSaison("schiedsrichter", saison))) return null;
+  const { schiedsrichter } = await getAccountEinwilligungen();
+  // `givable` marks the live record: a retired one of the same address may keep its empty day for good.
+  if (schiedsrichter.some((entry) => entry.givable && entry.schein_expires_on === null))
+    return { tone: "info", title: SERVER_COPY.area.schiedsrichter.schein, text: SERVER_COPY.schiedsrichterConfirmation.scheinShow };
   return saison === null || (await isPastPublicSaison(saison)) ? null : spielTroubleOf();
 }
 
@@ -139,7 +150,7 @@ export function SchiedsrichterOverview({ saison }: { saison: Promise<string | nu
   return (
     <ListPage
       head={{ scope: "area", title: { route: "schiedsrichterOverview" } }}
-      callout={troubleWhileOpen(saison)}
+      callout={calloutOf(saison)}
       list={{ kind: "drawn", content: readSpiele(saison) }}
     />
   );

@@ -1,16 +1,20 @@
 import { describe, expect, it } from "vitest";
 
+import { AREA_COPY } from "@/core/copy/area";
 import { COPY } from "@/core/copy/shared";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { serveBackend } from "@/test-support/backend";
 import { signedInRequest } from "@/test-support/session";
 
-import type { FLSchiedsrichterSpiel } from "@/core/generated/client/types";
+import type { FLAccountSchiedsrichterEinwilligung, FLSchiedsrichterSpiel } from "@/core/generated/client/types";
+import type { CalloutProps } from "@/kit/Callout";
 import type { ChipProps } from "@/kit/Chip";
 import type { ReactElement } from "react";
 
-const held = { spiele: [] as FLSchiedsrichterSpiel[] };
+type Held = Pick<FLAccountSchiedsrichterEinwilligung, "givable" | "schein_expires_on">;
+const SEEN: Held = { givable: true, schein_expires_on: "2027-12-31" };
+const held = { spiele: [] as FLSchiedsrichterSpiel[], records: [SEEN] };
 
 const SAISON_2027 = { id: "2027", start_date: "2026-09-01", end_date: "2027-07-31" };
 
@@ -19,6 +23,7 @@ serveBackend(({ method, path }) => {
   if (path === "/schiedsrichter/self/saisons") return { saisons: [SAISON_2027] };
   if (path === "/saisons/frame") return { active_saison_id: "2027", saisons: [SAISON_2027] };
   if (path === "/schiedsrichter/self/saisons/2027/spiele") return { saison_id: "2027", spiele: held.spiele };
+  if (path === "/account/einwilligungen") return { schiedsrichter: held.records };
   return undefined;
 });
 // A referee, signed in by a typed code.
@@ -85,6 +90,26 @@ async function drawnOf(...spiele: readonly FLSchiedsrichterSpiel[]): Promise<{ o
   // The games' blocks, or the empty state where there are none, which holds no `groups`.
   return { open: card.props.rows, listed: (list.props.groups ?? []).map((group) => group.spiel) };
 }
+
+/* Without a licence seen the league books the referee nowhere, so no season stands and the cards say „Nichts offen.“ while
+   the referee alone could end the wait. */
+describe("the callout", () => {
+  it("asks for the licence while the live record's is unseen, else says where to turn on a match's day", async () => {
+    const unseen = { givable: true, schein_expires_on: null };
+    const titleOf = async (saison: string | null, ...records: Held[]) => {
+      held.records = records;
+      const page = SchiedsrichterOverview({ saison: Promise.resolve(saison) }) as { props: { callout: Promise<CalloutProps | null> } };
+      return (await page.props.callout)?.title;
+    };
+
+    const { schein } = SERVER_COPY.area.schiedsrichter;
+    expect([
+      await titleOf(null, unseen),
+      await titleOf("2027", unseen),
+      await titleOf("2027", { ...unseen, givable: false }, SEEN),
+    ]).toStrictEqual([schein, schein, AREA_COPY.spielTrouble.title]);
+  });
+});
 
 describe("a game's answers", () => {
   /* An answer posted for another row books or frees the referee on a game they never pressed, and only the
