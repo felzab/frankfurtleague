@@ -606,7 +606,7 @@ class SpielSaveCollections:
     schiedsrichter_collection: SchiedsrichterCollection
     spielberichte_collection: SpielberichteCollection
     aufstellungen_collection: AufstellungenCollection
-    # Read for whom the save mails, and written with the notices the save owes the parties a lift told.
+    # Read for whom the save mails, and written with the notices the save owes the parties no close tells.
     spielbestaetigungen_collection: SpielbestaetigungenReadCollection
     outbox_collection: OutboxCollection
 
@@ -925,7 +925,7 @@ async def save_spiel_in_session(
     act: FLAction | None = None,
     session: AsyncClientSession,
 ) -> FLPatchSpielDataResponse:
-    """Save one fixture in the caller's transaction, resolve its season's bracket and tell whom a lift told, stamping `adopts_bericht`."""
+    """Save one fixture in the caller's transaction, resolve its season's bracket and tell whom no close tells, stamping `adopts_bericht`."""
 
     judged = await _judge_spiel_save(spiel_id=spiel_id, payload=payload, collections=collections, now=now, session=session)
     stored = stored_in_slice(spiel_id, judged.saison)
@@ -1013,7 +1013,7 @@ async def save_spiel_in_session(
             )
 
     # Each fixture the save wrote, its own, each side released and each the resolution re-fielded, as it leaves them: no
-    # close tells the parties a lift told of a change, so the save tells them what the close would.
+    # close tells a party told and not asked since of a change, so the save tells it what the close would.
     touched = {spiel_id, *(release.spiel_id for release in released_sides), *(advancement.spiel_id for advancement in advanced_to)}
     by_id = {spiel.id: spiel for spiel in judged.saison}
     changed = await pull_told_spiele(

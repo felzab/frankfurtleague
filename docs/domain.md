@@ -84,7 +84,8 @@ however the fixture moves afterwards. The two reach each other three ways alone:
   nothing else of it;
 - no fixture write reaches a row but an undraw of the draw, which removes the season's rows with its
   fixtures;
-- the sweep closes a row a move overtook up to an hour later.
+- the sweep closes a row a move overtook up to an hour later, or at once behind the save where the
+  fixture's old or new day is today, and behind every Vorschlag the league adopts.
 
 The answer compares the row's stored `ansetzung` values against the fixture's at the press. The
 collection also holds one rule alone, one open row per party per Ansetzung.
