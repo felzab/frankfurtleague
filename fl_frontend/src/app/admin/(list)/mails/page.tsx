@@ -61,8 +61,8 @@ function cardOf(group: MailGroup, found: readonly MailKind[], isNarrowed: boolea
   if (kinds.length === 0) return [];
   return [
     <CardFold
-      // Keyed by the narrowing and its hits too, so a card opens with each search or filter, even one that keeps all its mails.
-      key={[group, isNarrowed, ...kinds].join(" ")}
+      // Keyed by its hits too, so a card folded by hand opens again with a search that finds others in it.
+      key={[group, ...kinds].join(" ")}
       title={GROUP_TITLE[group]}
       count={kinds.length}
       {...(isNarrowed ? { open: true } : {})}>
