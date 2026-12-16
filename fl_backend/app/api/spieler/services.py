@@ -258,18 +258,6 @@ def mark_shared_nummern(rows: Sequence[Mapping[str, Any]]) -> list[dict[str, Any
     return [{**row, "nummer_double": row.get("inactive_since") is None and row.get("nummer") in shared[row["team_id"]]} for row in rows]
 
 
-def build_held_rollen_filter(*, saison_id: str, team_id: CustomObjectId, excluding_spieler_id: CustomObjectId) -> Mapping[str, Any]:
-    """Every other live row of this squad holding a role, whichever."""
-
-    return {
-        "saison_id": saison_id,
-        "team_id": team_id,
-        "rolle": {"$ne": None},
-        "inactive_since": None,
-        "spieler_id": {"$ne": excluding_spieler_id},
-    }
-
-
 def find_kader_stufe_refusal(*, stufe: str | None, stored_stufe: str | None, allowed_stufen: Sequence[str]) -> APIError | None:
     """`kader_stufe_not_allowed`, a gate: the edit writes a Stufe the season's rules do not offer."""
 
