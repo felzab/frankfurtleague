@@ -98,7 +98,10 @@ function entriesOf({ spieler, schiedsrichter, registrierungen, seats, bewerbunge
         label: WORDS.schein,
         value: row.schein_expires_on === null ? COPY.shared.noValue : COPY.shared.validUntil(dayOf(row.schein_expires_on)),
       },
-      fact(COPY.shared.emailAddress, row.kontakt.email),
+      {
+        label: COPY.shared.emailAddress,
+        value: row.kontakt.email === null ? COPY.shared.noValue : { record: row.kontakt.email, address: true },
+      },
       fact(COPY.shared.facts.phone, row.kontakt.phone),
       fact(COPY.shared.payment, row.default_payment === null ? null : formatEuro(row.default_payment)),
     ],
