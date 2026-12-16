@@ -212,9 +212,7 @@ describe("the match editor's report", () => {
       lines.push((await reportOver(state)).spielbericht.setAside);
     }
 
-    const proposed = ADMIN_COPY.spiel.fromSpielbericht(
-      COPY.shared.line([COPY.spielplan.score({ team1: 1, team2: 0 }, null), COPY.spielplan.remarks]),
-    );
+    const proposed = ADMIN_COPY.spiel.fromSpielbericht(COPY.spielplan.score({ team1: 1, team2: 0 }, null));
     expect(lines).toStrictEqual([null, null, COPY.shared.line([proposed, COPY.shared.toast.done.discard]), null]);
   });
 
@@ -253,18 +251,13 @@ describe("the match editor's report", () => {
         await abandonedOver("set_aside"),
       ];
 
-      const line = ADMIN_COPY.spiel.fromSpielbericht(
-        COPY.shared.line([
-          COPY.spielplan.score({ team1: 1, team2: 1 }, null),
-          COPY.spielplan.sonderereignis.abgebrochen,
-          COPY.spielplan.remarks,
-        ]),
-      );
+      const abandonment = COPY.shared.line([COPY.spielplan.score({ team1: 1, team2: 1 }, null), COPY.spielplan.sonderereignis.abgebrochen]);
+      const line = ADMIN_COPY.spiel.fromSpielbericht(COPY.shared.line([abandonment, COPY.spielplan.remarks]));
       const offered = ({ adoption }: typeof proposed) => [adoption?.text, adoption?.differing, adoption?.adoptable];
       expect([offered(proposed), offered(differing), setAside.spielbericht.setAside]).toStrictEqual([
         [line, false, false],
         [line, true, false],
-        COPY.shared.line([line, COPY.shared.toast.done.discard]),
+        COPY.shared.line([ADMIN_COPY.spiel.fromSpielbericht(abandonment), COPY.shared.toast.done.discard]),
       ]);
     });
 

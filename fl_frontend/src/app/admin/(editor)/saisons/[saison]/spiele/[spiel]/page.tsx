@@ -112,7 +112,8 @@ function spielberichtOf(spiel: FLSpielJoinedAdmin, bericht: FLSpielEditorBericht
   if (bericht.sides_changed.length > 0) {
     return { ...shown, rows: [], remarks: null, sidesChanged: SERVER_COPY.overview.spielbericht.sides_changed, setAside: null };
   }
-  const proposal = bericht.state === "set_aside" ? proposalOf(spiel, bericht) : null;
+  // Without the word on its remarks, which the „Verworfen“ after it would seem to be about.
+  const proposal = bericht.state === "set_aside" ? proposalOf(spiel, { ...bericht, remarks: null }) : null;
   return {
     ...shown,
     rows: berichtRows(spiel, bericht),
