@@ -414,6 +414,13 @@ class TestWhatASpielStillLacks:
 
         assert _gaps(joined(schiedsrichter=None, **fields), today=TODAY) == lacks
 
+    def test_a_knockout_spiel_stored_level_lacks_its_ergebnis(self):
+        """It sends nobody on and closes no season, so taken for a finished result it holds both up unseen."""
+
+        level = joined(saison_phase="finale", date="2026-03-14", ergebnis="1:1", team1=_side(HOME, 1), team2=_side(AWAY, 1))
+
+        assert _gaps(level, today=TODAY) == ["ergebnis_missing"]
+
     def test_a_knockout_side_awaiting_its_quelle_is_no_missing_team(self):
         """Its club arrives with the bracket's resolution: listed, it asks the administrator to pick a club the draw will place."""
 

@@ -11,6 +11,7 @@ from app.api.bewerbungen.services import (
     build_bewerbungen_sort,
     pending_seats,
 )
+from app.api.saisons.services import lacks_its_winner
 from app.api.schiedsrichter.services import LISTED_NAME
 from app.api.spielberichte.schemas import FLSpielberichtBericht
 from app.api.spielberichte.services import FLSpielberichtOpenState, bericht_state_of, build_state_pipeline, is_open
@@ -445,7 +446,8 @@ def _gaps(spiel: FLSpielJoinedInternal, *, today: str) -> list[FLOverviewGapKind
     checks: tuple[tuple[FLOverviewGapKind, bool], ...] = (
         # From the day after the match, not from its kick-off as the report counts it: no result can stand while the match
         # is being played, and its evening is the referee's to send the report the result comes from.
-        ("ergebnis_missing", spiel.date is not None and spiel.date < today and spiel.ergebnis is None),
+        # A knockout result naming no winner is owed as none is: the bracket and the season's end wait on it.
+        ("ergebnis_missing", spiel.date is not None and spiel.date < today and (spiel.ergebnis is None or lacks_its_winner(spiel))),
         ("appointment_missing", spiel.date is None or spiel.time is None),
         ("spielort_missing", spiel.spielort is None),
         # A result entered or a day gone by says the match was played, whoever refereed it, so no booking is owed for it
