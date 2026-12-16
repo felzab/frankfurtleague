@@ -50,6 +50,19 @@ const unknownCarded = (): Option[] => [UNKNOWN];
 
 const COLOURS = Object.values(FLCardColour).map((colour) => ({ id: colour, label: WORDS.colour[colour], mark: <CardMark colour={colour} /> }));
 
+/** A list's rows compared by what they hold, so a row removed above another leaves the other unchanged. */
+const itemsOf = (value: BerichtValues[keyof BerichtValues]) => [value].flat().map((item) => JSON.stringify(item));
+
+/** How many goals and cards were entered, removed or corrected, and how many other fields differ. */
+function changesIn(stored: BerichtValues, draft: BerichtValues): number {
+  const changed = (Object.keys(stored) as (keyof BerichtValues)[]).map((field) => {
+    const was = itemsOf(stored[field]);
+    const is = itemsOf(draft[field]);
+    return Math.max(was.filter((item) => !is.includes(item)).length, is.filter((item) => !was.includes(item)).length);
+  });
+  return changed.reduce((sum, count) => sum + count, 0);
+}
+
 /**
  * The report is a proposal, the result staying the administrator's to save; a no-show takes neither score nor goal,
  * its result following from the Sonderereignis.
@@ -92,7 +105,7 @@ export function BerichtEditor({
   /** The match's public page, where the public may read its season: the strip's way there. */
   spielPage?: Route;
 }) {
-  const editor = useEditor(record, save);
+  const editor = useEditor(record, save, { countOf: changesIn });
   const { draft, set } = editor;
 
   const sonderereignis = draft.sonderereignis === "" ? null : (draft.sonderereignis as FLSonderereignis);
