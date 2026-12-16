@@ -690,6 +690,7 @@ class TestThePersonAnAdmissionNames:
             "kind": "withdrawal_notice",
             "name": "Thessaly Okonkwo-Brandt",
             "seat": None,
+            "phone": None,
             "withdrawn": ["name", "media"],
             "erased": False,
             "withdrawn_on": "2026-04-01",

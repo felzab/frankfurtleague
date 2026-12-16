@@ -7,6 +7,7 @@ import { byAnpfiff, spieltagNamer } from "@/features/spieltage/spieltagLabel";
 import { SAISON_CHIP } from "@/kit/saisonChip";
 
 import type { Words } from "@/core/copy";
+import type { CalendarDay } from "@/core/format";
 import type {
   FLLandingOpeningSpiel,
   FLLandingSide,
@@ -108,17 +109,19 @@ export function stagesOf({
 }
 
 /**
- * The running matchday's results, the latest first, and its matches still to come, the nearest first; one that gets no
- * result stands behind the results, since it may be called off ahead of its day.
+ * The running matchday's results, the latest first, and its matches still to come, the nearest first; one whose day has
+ * passed without a result, or that gets none, stands behind the results, since it may be called off ahead of its day.
  */
 export function splitByErgebnis<Spiel extends Pick<FLSpielJoined, "date" | "time" | "spiel_nr" | "ergebnis" | "sonderereignis">>(
   spiele: readonly Spiel[],
+  today: CalendarDay,
 ): { last: Spiel[]; next: Spiel[] } {
   const ordered = spiele.toSorted(byAnpfiff);
   const played = ordered.filter(({ ergebnis }) => ergebnis !== null);
   const open = ordered.filter(({ ergebnis }) => ergebnis === null);
+  const isOver = ({ date, sonderereignis }: Spiel) => takesNoErgebnis(sonderereignis) || (date !== null && date < today);
   return {
-    last: [...played.reverse(), ...open.filter(({ sonderereignis }) => takesNoErgebnis(sonderereignis)).reverse()],
-    next: open.filter(({ sonderereignis }) => !takesNoErgebnis(sonderereignis)),
+    last: [...played.reverse(), ...open.filter(isOver).reverse()],
+    next: open.filter((spiel) => !isOver(spiel)),
   };
 }

@@ -1637,11 +1637,11 @@ export const SaisonsSwapGruppenBody = zod
   );
 
 /**
- * Give every admitted team of this season a fresh registration link, revoking any it held, mailed to its confirmed seats.
+ * Mail every admitted team of this season its registration link, the live one it holds or a new one, to its confirmed seats.
  *
  * A team that has left the season, holds no confirmed seat or was already sent its live link is skipped and left as it
- * was, so pressing twice mails nobody twice.
- * @summary Mint every admitted team a link
+ * was, so pressing twice mails nobody twice. A season storing no registration window refuses the press.
+ * @summary Mail every admitted team its link
  */
 export const SaisonsPostInvitationsMailParams = zod.object({
   saison_id: zod.string(),
@@ -2198,8 +2198,8 @@ export const SpielbestaetigungenEnterStandInZusageBody = zod
  * Move a fixture to the date and hour a club's open decline proposes, through the fixture's own save and refused as it is.
  *
  * The next confirmation pass closes every party's row about the slot left, tells each of the move and asks about the
- * new slot. As every save does, it tells each party a lifted call-off told of a fixture its bracket resolution
- * re-fields what the pass would tell a party still asked.
+ * new slot. As every save does, it tells each party told of a fixture and not asked since what the pass would tell a
+ * party still asked.
  * @summary Adopt a club's proposed date
  */
 export const spielbestaetigungenAdoptSpielbestaetigungPathSpielbestaetigungIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
@@ -2284,8 +2284,7 @@ export const SpielbestaetigungenPostTeamAnswerBody = zod
 /**
  * Close a club's open decline proposing another date, which then stands as that club's one answer to this Ansetzung.
  *
- * The public fixture counts it as the club's agreement, and the club is told that the date stands; both clubs are told
- * their share where that agreement settles it.
+ * The public fixture counts it as the club's agreement, and the club is told that the date stands.
  * @summary Discard a club's proposed date
  */
 export const spielbestaetigungenDiscardSpielbestaetigungPathSpielbestaetigungIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
@@ -2560,9 +2559,9 @@ export const SpielerPatchEinwilligungBody = zod
 /**
  * The signed-in pupil's squad row of one season with their goals, null where they hold none, and their matches in the draw's order.
  *
- * The matches are the played ones a stored line-up of any club names them in, and their club's still to come. Each
- * one's `starts` is true where that line-up starts them, false where it benches them, and null where it does not name
- * them or none is stored.
+ * The matches are the played ones a stored line-up of any club names them in, and their club's still to come, none of
+ * those for a deregistered row. Each one's `starts` is true where that line-up starts them, false where it benches
+ * them, and null where it does not name them or none is stored.
  * @summary A signed-in pupil's own season: their squad row, their goals and their matches
  */
 export const SpielerGetSelfSaisonParams = zod.object({
