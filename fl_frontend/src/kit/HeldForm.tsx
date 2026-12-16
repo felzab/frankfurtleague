@@ -155,6 +155,9 @@ export function HeldForm({
         if (standing !== undefined) flushSync(() => setEnded(standing));
         // One check for a held press and a live one, rather than React Aria's `aria` behaviour, which judges as one types.
         if (pressed.reportValidity()) onSend(new FormData(pressed));
+        // Safari's scroll to the box just focused ignores the root's scroll padding and the box's scroll margin, so the
+        // frame's bar covers it; no bar covers a dialog, where this call would move the page behind as well.
+        else if (pressed.closest('[role="dialog"]') === null) pressed.querySelector(":focus")?.scrollIntoView({ block: "nearest" });
       }}>
       <Rules value={held}>
         <Faults value={standing}>{children}</Faults>
