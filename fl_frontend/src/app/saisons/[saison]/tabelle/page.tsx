@@ -116,8 +116,7 @@ async function readGruppen(params: Props["params"]) {
           key={gruppe}
           title={SERVER_COPY.saison.gruppe(gruppe)}
           // One ⓘ for each group's card, each explaining how its standing is scored and the marks it draws.
-          help={SERVER_COPY.saison.tabelle.help(tabelle)}
-          count={rows.length}>
+          help={SERVER_COPY.saison.tabelle.help(tabelle)}>
           <TabelleTable
             {...headOf(elfmeterschiessenInGruppenphase)}
             label={SERVER_COPY.saison.gruppe(gruppe)}
