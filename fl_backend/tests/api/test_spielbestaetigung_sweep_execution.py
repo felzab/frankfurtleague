@@ -1142,13 +1142,20 @@ def told_mailboxes(teams: list[TeamNotice], schiedsrichter: list[SchiedsrichterN
     return sorted([*team_addresses, *(notice.address for notice in schiedsrichter)])
 
 
-async def a_called_off_league(database: AsyncDatabase, client: AsyncMongoClient) -> Pass:
-    """Every party asked, then the fixture called off: the pass handing out the call-off's notices."""
+async def an_asked_league(database: AsyncDatabase, client: AsyncMongoClient) -> list[str]:
+    """Every party asked a week ahead, the referee confirmed, so a save books them again: each mailbox holding a request."""
 
-    # Confirmed, as the save lifting the call-off books the referee again.
     einwilligung = documents.own_einwilligung_document(text_versions=documents.SCHIEDSRICHTER_TEXT_VERSIONS, confirmed_at=YESTERDAY)
     await database[Collection.SCHIEDSRICHTER].update_one({"_id": SCHIEDSRICHTER}, {"$set": {"einwilligung": einwilligung}})
     await sweep(database, client)
+
+    return sorted([*(address(team_id, seat) for team_id in (ALPHA, BETA) for seat in KONTAKT_SEATS), SCHIEDSRICHTER_EMAIL])
+
+
+async def a_called_off_league(database: AsyncDatabase, client: AsyncMongoClient) -> Pass:
+    """Every party asked, then the fixture called off: the pass handing out the call-off's notices."""
+
+    await an_asked_league(database, client)
     await move(database, client, SPIEL, sonderereignis="ausgefallen")
 
     return await sweep(database, client)
@@ -1290,6 +1297,64 @@ class TestASaveAfterALiftTellsWhomTheLiftToldAsTheCloseWould:
             (SCHIEDSRICHTER_EMAIL, NEXT_WEEK, "18:00:00")
         ], "the referee switched off was not told once"
         assert (switched.new_ansetzungen, switched.schiedsrichter_new_ansetzungen, switched.spiel_cancelled) == ([], [], [])
+
+
+def moves_told(answer: Pass) -> set[tuple[Any, ...]]:
+    """The slot left and the slot taken of every move a pass's mails name."""
+
+    return {
+        (notice.old.date, notice.old.time, (notice.moved_to or {}).get("date"), (notice.moved_to or {}).get("time"))
+        for notice in [*answer.new_ansetzungen, *answer.schiedsrichter_new_ansetzungen]
+    }
+
+
+class TestASaveOnTheMatchDayTellsWhomTheMoveTold:
+    """The pass telling a move onto or within the day closes every row and asks nobody, so no close tells a later change."""
+
+    async def test_each_move_onto_within_and_away_from_the_day_is_told_once(self, mongo_replica_set_url: str):
+        """Told by nothing else, every party would come at the hour the first move named."""
+
+        async with on_a_league(mongo_replica_set_url, spiele=[a_spiel(SPIEL, 1, NEXT_WEEK)]) as (database, client):
+            everyone = await an_asked_league(database, client)
+            await move(database, client, SPIEL, date=TODAY, time="20:00:00")
+            onto, onto_again = await sweep(database, client), await sweep(database, client)
+            await move(database, client, SPIEL, time="20:30:00")
+            within, within_again = await sweep(database, client), await sweep(database, client)
+            await move(database, client, SPIEL, date=LATER)
+            away, away_again = await sweep(database, client), await sweep(database, client)
+
+        steps = (
+            (onto, (NEXT_WEEK, "18:00:00", TODAY, "20:00:00")),
+            (within, (TODAY, "20:00:00", TODAY, "20:30:00")),
+            (away, (TODAY, "20:30:00", LATER, "20:30:00")),
+        )
+        for answer, told in steps:
+            assert told_mailboxes(answer.new_ansetzungen, answer.schiedsrichter_new_ansetzungen) == everyone, "not each told once"
+            assert moves_told(answer) == {told}
+        for answer in (onto_again, within_again, away_again):
+            assert (answer.new_ansetzungen, answer.schiedsrichter_new_ansetzungen, answer.requests, answer.einteilungen) == ([], [], [], [])
+        # Asked about the new day alone, and once.
+        assert [(len(answer.requests), len(answer.einteilungen)) for answer in (onto, within, away)] == [(0, 0), (0, 0), (2, 1)]
+
+    async def test_a_call_off_after_a_move_within_the_day_and_its_lift_are_told_once_each(self, mongo_replica_set_url: str):
+        """Told by nothing else, every party would stand at the ground of a match called off after it moved."""
+
+        async with on_a_league(mongo_replica_set_url, spiele=[a_spiel(SPIEL, 1, NEXT_WEEK)]) as (database, client):
+            everyone = await an_asked_league(database, client)
+            now = clock_of(NEXT_WEEK)
+            await move(database, client, SPIEL, time="20:00:00", now=now)
+            moved = await sweep(database, client, today=NEXT_WEEK)
+            await move(database, client, SPIEL, sonderereignis="ausgefallen", now=now)
+            called_off, called_off_again = await sweep(database, client, today=NEXT_WEEK), await sweep(database, client, today=NEXT_WEEK)
+            await move(database, client, SPIEL, sonderereignis=None, now=now)
+            lifted_again = await sweep(database, client, today=NEXT_WEEK)
+
+        assert told_mailboxes(moved.new_ansetzungen, moved.schiedsrichter_new_ansetzungen) == everyone
+        assert told_mailboxes(called_off.spiel_cancelled, called_off.schiedsrichter_spiel_cancelled) == everyone, "not each told once"
+        cancelled = [*called_off.spiel_cancelled, *called_off.schiedsrichter_spiel_cancelled]
+        assert {(notice.old.date, notice.old.time) for notice in cancelled} == {(NEXT_WEEK, "20:00:00")}
+        assert (called_off_again.spiel_cancelled, called_off_again.schiedsrichter_spiel_cancelled) == ([], [])
+        assert told_mailboxes(lifted_again.spiel_reinstated, lifted_again.schiedsrichter_spiel_reinstated) == everyone, "not each told once"
 
 
 # Two days ahead of the fixture, so a pass asks its parties afresh only at its next run.

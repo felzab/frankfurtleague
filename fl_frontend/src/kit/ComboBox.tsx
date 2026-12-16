@@ -13,6 +13,7 @@ import { fieldButton, fieldFrame, fieldRoot, groupInput } from "./fieldStyles";
 import { useBoxRule } from "./HeldForm";
 import { Icon } from "./Icon";
 import { OptionList } from "./OptionList";
+import { useWordsHold } from "./useWordsHold";
 
 import type { Copy, Words } from "@/core/copy";
 import type { Option } from "./OptionList";
@@ -94,6 +95,7 @@ export function ComboBox({
       name={name}
       // The form receives the chosen record's id, not the text typed to find it, unless the text is the answer.
       formValue="key"
+      defaultFilter={useWordsHold()}
       allowsCustomValue={free !== undefined}
       // Open on a search that matched nothing, to say so; a list with no options at all opens on nothing to search.
       allowsEmptyCollection={plural !== undefined && options.length > 0}
@@ -104,6 +106,9 @@ export function ComboBox({
         onChange?.(id);
       }}
       onInputChange={setText}
+      // Typing replaces the old name, as after Tab: on the box, since React Aria focuses the input again as a person types,
+      // and once the press is done, since Safari places its cursor after the focus.
+      onFocus={({ currentTarget }) => setTimeout(() => currentTarget.select())}
       isRequired={lock.isRequired}
       isDisabled={isDisabled}
       isReadOnly={lock.isReadOnly}>

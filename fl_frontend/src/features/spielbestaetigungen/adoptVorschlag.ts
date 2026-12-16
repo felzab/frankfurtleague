@@ -9,6 +9,8 @@ import {
   SpielbestaetigungenDiscardSpielbestaetigungParams,
 } from "@/core/generated/zod/inputs";
 
+import { sweepBehindTheResponse } from "./sweep";
+
 /**
  * Moves the fixture to the slot a club's open decline proposes through the fixture's own save, whose refusals name paths
  * of a body the adoption does not post, so each reads the status line's sentence that path picks.
@@ -19,6 +21,8 @@ export const adoptVorschlag = action({
   input: z.object({ id: SpielbestaetigungenAdoptSpielbestaetigungParams.shape.spielbestaetigung_id }),
   run: async ({ id }) => {
     await spielbestaetigungenAdoptSpielbestaetigung(id);
+    // Whatever the day, since neither the row's id nor the answer names one, and a pass run twice mails nothing twice.
+    sweepBehindTheResponse();
     return { ok: true, value: undefined };
   },
 });

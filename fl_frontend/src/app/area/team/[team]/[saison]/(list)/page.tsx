@@ -81,6 +81,7 @@ function spielbestaetigungRow(row: FLTeamPanelSpielbestaetigung, team: string, s
   const { ansetzung } = row;
   const when = whenOf(ansetzung);
   const deadline = dayOf(row.deadline);
+  const first = dayOf(row.spieltag_start);
   const base = {
     id: row.spielbestaetigung_id,
     href: ROUTES.teamAufstellung.path(team, saison, row.spiel_id),
@@ -104,7 +105,8 @@ function spielbestaetigungRow(row: FLTeamPanelSpielbestaetigung, team: string, s
             <DeclineDialog
               id={row.spielbestaetigung_id}
               spiel={base.name}
-              today={today}
+              earliest={first !== null && first > today ? first : today}
+              latest={dayOf(row.spieltag_end)}
             />
           </>
         ),
@@ -114,8 +116,7 @@ function spielbestaetigungRow(row: FLTeamPanelSpielbestaetigung, team: string, s
       return {
         ...base,
         chip: EXPIRED_CHIP,
-        // A row an exit ended before its deadline lapsed on no day, its deadline never reached.
-        line: line([when, spielortOf(ansetzung), row.lapsed_on === null ? null : COPY.shared.onDay(dayOf(row.lapsed_on)), TEAM.leagueDecides]),
+        line: line([when, spielortOf(ansetzung), TEAM.leagueDecides]),
       };
     case "declined":
       return {
@@ -157,6 +158,7 @@ const schiedsrichterRow = (row: FLTeamPanelSchiedsrichter) => ({
   id: row.schiedsrichter_id,
   name: schiedsrichterName(row),
   chip: schiedsrichterChip({ ...row, inactive_since: null }),
+  ...(row.deadline === null ? {} : { line: COPY.shared.answerBy(dayOf(row.deadline)) }),
 });
 
 /**

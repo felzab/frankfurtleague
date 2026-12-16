@@ -8,7 +8,7 @@ import { COPY } from "@/core/copy/shared";
 import { saisonChipOf } from "@/features/saisons/saisonChipOf";
 import { renderUnderNext } from "@/test-support/nextContexts";
 
-import { replaceTeam } from "./saisonActs";
+import { replaceTeam, swapGruppen } from "./saisonActs";
 import { SaisonEditor } from "./SaisonEditor";
 import { saveSaison } from "./saveSaison";
 
@@ -60,7 +60,7 @@ const VALUES: SaisonValues = {
 };
 
 /** A season not yet begun, two clubs in it and a known school's application wishing for green. */
-const editorOf = (values: SaisonValues, version = 1) => (
+const editorOf = (values: SaisonValues, version = 1, mailed = 0) => (
   <SaisonEditor
     saison={SAISON}
     title={COPY.shared.saisonName(SAISON)}
@@ -72,7 +72,7 @@ const editorOf = (values: SaisonValues, version = 1) => (
     teams={[AHORN, EICHE]}
     incoming={[{ id: BEWERBUNG, name: "Linde", bewerbung: { version: 2, newSchool: false, wish: "gruen" } }]}
     codeRule={{}}
-    links={{ head: { nameLabel: COPY.page.teams, columns: [] }, rows: [], mailed: 0 }}
+    links={{ head: { nameLabel: COPY.page.teams, columns: [] }, rows: [], mailed }}
     holder={`/admin/saisons/${SAISON}/settings`}
   />
 );
@@ -212,5 +212,38 @@ describe("the replacement's colour", () => {
         trikot_farbe: "gruen",
       }),
     );
+  });
+});
+
+// The harm: the two clubs still chosen after the swap, a second press swaps them back, and the toast says done both times.
+describe("the groups' swap", () => {
+  it("empties both clubs once it is done, its button locked again", async () => {
+    vi.mocked(swapGruppen).mockResolvedValue({ ok: true, value: undefined });
+    renderUnderNext(editor, AT_ADDRESS);
+    const swap = { name: COPY.shared.withObject(WORDS.gruppen, "swap") };
+
+    await choose(COPY.shared.teamPair.team1, AHORN.name);
+    await choose(COPY.shared.teamPair.team2, EICHE.name);
+    await userEvent.click(screen.getByRole("button", swap));
+    await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: COPY.shared.verb.swap }));
+
+    expect(await screen.findByRole("button", { ...swap, description: ADMIN_COPY.bothTeamsLocked })).toBeTruthy();
+    expect(swapGruppen).toHaveBeenCalledOnce();
+    for (const label of [COPY.shared.teamPair.team1, COPY.shared.teamPair.team2])
+      expect(screen.getByRole("combobox", { name: new RegExp(label) })).toHaveProperty("value", "");
+  });
+});
+
+// The harm: a press without a stored window mails every club a link that opens on a closed registration.
+describe("the registration links' send", () => {
+  it.each([
+    { end: null, locked: true },
+    { end: "2027-08-15" as const, locked: false },
+  ])("is locked with its reason while no window is stored (end: $end)", ({ end, locked }) => {
+    renderUnderNext(editorOf({ ...VALUES, "registrierung.end": end }, 1, 1), AT_ADDRESS);
+    const send = { name: COPY.shared.withObject(WORDS.invitations, "send") };
+
+    expect(screen.getByRole("button", send).getAttribute("aria-disabled") === "true").toBe(locked);
+    expect(screen.queryByRole("button", { ...send, description: WORDS.noRegistrierungWindow }) !== null).toBe(locked);
   });
 });
