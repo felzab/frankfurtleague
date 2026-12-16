@@ -41,7 +41,7 @@ def utc(month: int, day: int, hour: int) -> datetime:
         pytest.param({"q": "   "}, {}, id="a blank search, which is none"),
         pytest.param(
             {"type": ["ban", "address_change"]},
-            {"action": {"$in": ["ban.added", "ban.removed", "address_change.started", "address_change.discarded"]}},
+            {"action": {"$in": ["ban.added", "ban.removed", "address_change.started", "address_change.discarded", "address_change.stopped"]}},
             id="the type's expansion",
         ),
         pytest.param({"by": "kontakt"}, {"by": "kontakt"}, id="who, an equality"),

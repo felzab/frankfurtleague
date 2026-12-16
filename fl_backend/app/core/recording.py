@@ -94,6 +94,7 @@ type FLAction = Literal[
     "report.declined",
     "address_change.started",
     "address_change.discarded",
+    "address_change.stopped",
     "erasure.on_request",
     "erasure.own",
     "retention.bewerbungen",
