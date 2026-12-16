@@ -233,6 +233,9 @@ export function SpielEditor({
   // save then sends no booking for it.
   const euros = (shown: boolean, typed: string) => (shown && typed !== "" ? Number(typed) : 0);
   const kostenbeitrag = (euros(draft.spielort !== null, draft.mietpreis) + euros(draft.schiedsrichter !== null, draft.payment)) / 2;
+  // A warning alone: the teams may agree to more in text form, so the save still takes it.
+  const overCap =
+    kostenbeitrag > KOSTENBEITRAG_CAP_EUROS ? { consequence: WORDS.kostenbeitragOverCap(kostenbeitrag, KOSTENBEITRAG_CAP_EUROS) } : {};
 
   const outcomeOf = (tore: readonly [string, string], elfmeterschiessenTore: readonly [string, string] | null): ScoreOutcome | null => {
     if (tore.includes("") || elfmeterschiessenTore?.includes("") === true) return null;
@@ -388,6 +391,8 @@ export function SpielEditor({
                   unit={COPY.shared.unit.euro}
                   value={draft.mietpreis}
                   onChange={(mietpreis) => set("mietpreis", mietpreis)}
+                  // Under the fee once a referee is booked, so the line stands once, under the last box it adds.
+                  {...(draft.schiedsrichter === null ? overCap : {})}
                 />
               )}
               {/* The booking is the Ansetzung's, the fee under the referee as the price under the venue. */}
@@ -418,10 +423,7 @@ export function SpielEditor({
                   unit={COPY.shared.unit.euro}
                   value={draft.payment}
                   onChange={(payment) => set("payment", payment)}
-                  // A warning alone: the teams may agree to more in text form, so the save still takes it.
-                  {...(kostenbeitrag > KOSTENBEITRAG_CAP_EUROS
-                    ? { consequence: WORDS.kostenbeitragOverCap(kostenbeitrag, KOSTENBEITRAG_CAP_EUROS) }
-                    : {})}
+                  {...overCap}
                 />
               )}
               <Dialog

@@ -238,8 +238,11 @@ describe("the Kostenbeitrag's cap", () => {
   it.each([
     { mietpreis: "120", payment: "120", share: 120, warned: false },
     { mietpreis: "121", payment: "120", share: 120.5, warned: true },
+    // No referee booked: the rent alone passes it.
+    { mietpreis: "260", payment: null, share: 130, warned: true },
   ])("warns once a team's share of $share € passes it: $warned", ({ mietpreis, payment, share, warned }) => {
-    const values = { ...STORED, spielort: "64b000000000000000000005", mietpreis, schiedsrichter: "64b000000000000000000006", payment };
+    const booking = payment === null ? {} : { schiedsrichter: "64b000000000000000000006", payment };
+    const values = { ...STORED, spielort: "64b000000000000000000005", mietpreis, ...booking };
     renderUnderNext(<Editor values={values} />, AT_ADDRESS);
 
     // The amounts keep their no-break spaces, which the default normaliser would collapse.
