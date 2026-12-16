@@ -1,5 +1,6 @@
+import { now } from "@/core/clock";
 import { COPY } from "@/core/copy/shared";
-import { dayOf } from "@/core/format";
+import { dayIn, dayOf } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { countdownOf, EARLY, splitByErgebnis, stagesOf } from "@/features/saisons/stages";
@@ -105,7 +106,7 @@ function spieleCard(spieltag: FLStagesSpieltag, saison: Saison): Card {
   if (spiele.length === 0) return sentence(COPY.shared.empty.none(COPY.page.spiele));
   if (!underway && spieltag.state !== "done" && spieltag === stages.spieltage[0]) return countdownCard(saison);
 
-  const { last, next } = splitByErgebnis(spiele);
+  const { last, next } = splitByErgebnis(spiele, dayIn(now()));
   return {
     body:
       spieltag.state === "now" ? (
