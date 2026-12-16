@@ -135,7 +135,6 @@ async def get_open_registrierungen(
 
     live = await live_kader_rows(saison_spieler_collection=saison_spieler_collection, saison_id=saison_id, team_id=team_id, session=session)
     worn = nummern_in_kader(live)
-    members = {row["spieler_id"] for row in live}
     namesakes = names_in_kader(live)
 
     # What the admission judges the cap by, read as it reads them: the season's rules and window, the squad's count,
@@ -184,7 +183,8 @@ async def get_open_registrierungen(
                 "admissible": admissible,
                 "kader_full": find_full_kader_refusal(room=room, nominee=nominee) is not None,
                 "nummer_double": row.get("nummer") in worn,
-                "in_kader": (person is not None and person["_id"] in members) or person_name(row) in namesakes,
+                # By name alone: the person an address resolves to may be another, whom the page asks about.
+                "in_kader": person_name(row) in namesakes,
                 "person": None
                 if person is None
                 else {

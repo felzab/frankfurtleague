@@ -42,7 +42,8 @@ function admissionOf(row: FLOpenRegistrierung): Admission {
 function rowOf(row: FLOpenRegistrierung): RegistrierungRow {
   const name = personName(row);
   const notes = [
-    ...(row.person === null ? [] : [WORDS.returning]),
+    // A person who differs may be another, so the dialog asks rather than the row says.
+    ...(row.person?.deviates_from === false ? [WORDS.returning] : []),
     ...(row.in_kader ? [WORDS.inKader] : []),
     ...(row.nummer_double ? [COPY.kader.nummerDouble] : []),
   ];
