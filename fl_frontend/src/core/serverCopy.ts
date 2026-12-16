@@ -339,10 +339,9 @@ export const SERVER_COPY = catalogue({
     } satisfies Record<FLSpielberichtOpenState, string>,
     /** A club's proposed date and hour, as a match row writes them; a club the fixture no longer fields is not named. */
     vorschlag: (when: Copy, team: Words | null) => (team === null ? `Schlägt ${when} vor` : `${textOf(team)} schlägt ${when} vor`),
+    /** A count short of all names no noun: it counts seats, and one person may hold two. */
     seatsConfirmed: (confirmed: number, seats: number) =>
-      confirmed === seats
-        ? "Alle Kontaktpersonen bestätigt"
-        : `${formatNumber(confirmed)} von ${boundBy(formatNumber(seats), "Kontaktpersonen")} bestätigt`,
+      confirmed === seats ? "Alle Kontaktpersonen bestätigt" : `${COPY.shared.ofTotal(confirmed, seats)} bestätigt`,
     /**
      * A fault of the bracket or of a fixture's bookings, by its reason: what the administrator can change says which,
      * while every fault in the bracket's wiring, which nobody repairs from a screen, says only that the bracket is faulty.
