@@ -91,7 +91,7 @@ class FLAufstellungSpiel(BaseModel):
     spielort: FLSpielortFieldPublic | None
     team1: FLSpielberichtTeam | None
     team2: FLSpielberichtTeam | None
-    # What befell the fixture, so the screen draws it as every match block does and asks for no line-up it needs no more.
+    # What befell the fixture, so the screen draws it as every match block does.
     sonderereignis: FLSonderereignis | None
 
 
