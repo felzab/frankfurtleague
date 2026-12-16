@@ -129,7 +129,7 @@ describe("the birthdate box of a confirmation", () => {
 });
 
 // The harm: the form that held the focus goes with the page its answer left, so a person on the keyboard alone runs past
-// the card's one button into the foot of the page. Each done page draws its card itself.
+// the card's one button into the foot of the page. Each done page picks its frame itself.
 describe("the done page an answer leads to", () => {
   it.each([
     ["a contact's", KontaktDonePage, {}],
