@@ -153,7 +153,7 @@ function actsOf(read: FLBewerbungSingleResponse, standing: Standing) {
         id={id}
         version={version}>
         <AcceptFields
-          subject={{ wish: bewerbung.trikot.wunschfarbe, shorthand }}
+          subject={{ wish: bewerbung.trikot.wunschfarbe, newSchool: bewerbung.schule !== null, shorthand }}
           gruppen={saison.gruppen}
           taken={saison.taken}
         />
