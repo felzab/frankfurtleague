@@ -369,6 +369,18 @@ class TestTheReminderClock:
                 "declined_at": None,
             }
 
+    async def test_every_reminder_names_the_day_the_bewerbung_ends(self, mongo_replica_set_url: str):
+        """A re-send moved one person's own deadline past another's, which still takes the whole application."""
+
+        async with on_a_league(mongo_replica_set_url) as (database, client):
+            await database[Collection.BEWERBUNGEN].update_one(
+                {"_id": REMIND_OID}, {"$set": {"confirmations.stellvertretung.deadline": "2026-04-06"}}
+            )
+            await sweep(database, client)
+            mails = await owed(database, "bewerbung_reminder")
+
+        assert [mail["data"]["deadline"] for mail in mails] == ["2026-04-06", "2026-04-06"]
+
 
 class TestTheFourteenDayClock:
     async def test_the_pass_erases_the_candidate_and_owes_the_seat_that_confirmed_the_notice(self, mongo_replica_set_url: str):

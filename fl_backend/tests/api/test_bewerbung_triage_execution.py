@@ -1060,6 +1060,26 @@ class TestAResend:
         assert after == before
 
 
+class TestTheDayAFreshLinkNames:
+    """A fresh link restarts its own seat's deadline alone, while another seat's earlier one still takes the whole application."""
+
+    @pytest.mark.parametrize("press", ["resend", "seat write"])
+    async def test_the_mail_names_the_day_the_bewerbung_ends(self, mongo_replica_set_url: str, press: str):
+        waiting = {"kontakte.stellvertretung.einwilligung.confirmed_at": None, "confirmations.stellvertretung.deadline": "2126-04-10"}
+
+        async with on_a_league(mongo_replica_set_url) as (database, client):
+            await seed_an_open_ansprechperson_seat(database)
+            await database[Collection.BEWERBUNGEN].update_one({"_id": RESEND_BEWERBUNG}, {"$set": waiting})
+            if press == "resend":
+                await resend(database, "ansprechperson")
+            else:
+                await write_seat(database, client, "ansprechperson", RESEAT_PERSON, bewerbung_id=RESEND_BEWERBUNG)
+            [mail] = await drained(database, client)
+
+        assert isinstance(mail.data, FLBewerbungLinkData)
+        assert mail.data.deadline == "2126-04-10"
+
+
 class TestAFinishedSaisonTakesNoFreshLink:
     """Its undecided applications go at the season's end, so a link mailed then would ask a person to answer for nothing."""
 

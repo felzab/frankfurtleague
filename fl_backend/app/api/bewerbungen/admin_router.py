@@ -33,6 +33,7 @@ from app.api.bewerbungen.services import (
     claimed_pair_seat,
     compose_kontakt_seat_update,
     compose_resend_update,
+    deletion_day,
     find_already_answered_refusal,
     find_seat_kontakt_refusal,
     find_seat_write_refusal,
@@ -96,7 +97,6 @@ from app.core.readonly import ReadCollection
 from app.core.recording import record_act
 from app.core.routing import DRY_RUN_PASSED, SAFE_WHEN, DryRun, by_id, dry_run_passed
 from app.core.transactions import transact
-from app.shared.links import confirmation_deadline_from
 from app.shared.schemas.bounds import LIST_LIMIT_DEFAULT
 from app.shared.schemas.custom import CustomObjectId
 from app.shared.schemas.literals import FLKontaktSeat
@@ -410,7 +410,6 @@ async def resend_kontakt_confirmation(
 
         return (seat, other)
 
-    confirmation_deadline = confirmation_deadline_from(today=today)
     # Outside the callback, so a retried transaction owes the press's one mail and a second press its own.
     nonce = secrets.token_hex(8)
 
@@ -434,7 +433,7 @@ async def resend_kontakt_confirmation(
         )
         refuse(find_saison_past_refusal(saison_status=str(saison_raw["status"])))
 
-        await patch_one_in_db(
+        after = await patch_one_in_db(
             collection=bewerbungen_collection,
             db_filter=db_filter,
             update=compose_resend_update(seats=seats, today=today),
@@ -448,10 +447,11 @@ async def resend_kontakt_confirmation(
             mails=[
                 owed_link(
                     bewerbung_id=bewerbung_id,
-                    kontakte=bewerbung_raw["kontakte"],
+                    kontakte=after["kontakte"],
                     seats=seats,
                     saison_id=str(bewerbung_raw["saison_id"]),
-                    deadline=confirmation_deadline,
+                    # The pressed seat is outstanding now, so a day is there to name.
+                    deadline=str(deletion_day(kontakte=after["kontakte"], confirmations=after["confirmations"])),
                     key=outbox_key(bewerbung_id, "resend", seats[0], nonce),
                 )
             ],
@@ -532,9 +532,6 @@ async def post_kontakt_seat(
     async def seat_and_mint(session: AsyncClientSession) -> FLBewerbungKontaktSeatResponse:
         bewerbung_raw, seats = await judge(session)
 
-        # Restarted even where it had passed: left where it was, the person would be handed a link that opens nothing.
-        confirmation_deadline = confirmation_deadline_from(today=today)
-
         after = await patch_one_in_db(
             collection=bewerbungen_collection,
             db_filter=db_filter,
@@ -542,6 +539,8 @@ async def post_kontakt_seat(
                 seats=seats,
                 # The person as the seat stores them, so a sixth field added here reaches storage.
                 person=seat_data.model_dump(mode="json", exclude={"version"}),
+                # Restarts the deadline even where it had passed: left where it was, the person would be handed a link that
+                # opens nothing.
                 today=today,
             ),
             session=session,
@@ -561,7 +560,8 @@ async def post_kontakt_seat(
                     kontakte=after["kontakte"],
                     seats=seats,
                     saison_id=str(bewerbung_raw["saison_id"]),
-                    deadline=confirmation_deadline,
+                    # The seat just filled is outstanding now, so a day is there to name.
+                    deadline=str(deletion_day(kontakte=after["kontakte"], confirmations=after["confirmations"])),
                     key=outbox_key(bewerbung_id, "seat", seats[0], nonce),
                 )
             ],

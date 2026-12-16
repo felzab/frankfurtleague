@@ -523,7 +523,10 @@ def seat_view(
             also_seat=also,
             minimum_age=BEWERBUNG_KONTAKT_MIN_AGE_YEARS,
             maximum_age=BIRTH_DATE_MAX_AGE_YEARS,
-            deadline=seat_deadline_of(confirmations=confirmations, seat=seat),
+            # An application goes whole on its earliest open seat's day, a season row's seat alone on its own.
+            deadline=str(deletion_day(kontakte=kontakte, confirmations=confirmations))
+            if record == "bewerbung"
+            else seat_deadline_of(confirmations=confirmations, seat=seat),
         )
 
     if state == "expired":
@@ -826,7 +829,7 @@ def _earliest_deadline(*, confirmations: Mapping[str, Any] | None, seats: Iterab
 
 
 def deletion_day(*, kontakte: Mapping[str, Any] | None, confirmations: Mapping[str, Any] | None) -> str | None:
-    """The last day this application stands on: the earliest deadline among its outstanding seats, what a Widerspruch's notice names."""
+    """The last day this application stands on: the earliest deadline among its outstanding seats, which each mail and page names."""
 
     return _earliest_deadline(confirmations=confirmations, seats=pending_seats(kontakte=kontakte))
 
