@@ -78,12 +78,11 @@ const HEAD: TableHead = {
   columns: [{ key: "received", label: COPY.shared.facts.received, hideOnPhone: true, width: "date" }],
 };
 
-/** The empty list's state: only the league mints and mails a team's registration link, so it names whom to ask. */
 const EMPTY = {
   kind: "none",
+  sentence: COPY.shared.empty.nothingOpen,
   plural: ROUTES.teamRegistrierungen.title,
   glyph: "registrierungen",
-  line: WORDS.linkFromLeague(KONTAKT_LINK),
 } as const;
 
 async function readRegistrierungen(params: Props["params"]) {
@@ -92,13 +91,14 @@ async function readRegistrierungen(params: Props["params"]) {
 }
 
 async function drawn(read: ReturnType<typeof readRegistrierungen>) {
-  const { registrierungen } = await read;
+  const { kader_room, registrierungen } = await read;
   return {
     drawn: (
       <RegistrierungTable
         head={HEAD}
         rows={registrierungen.map(rowOf)}
-        empty={EMPTY}
+        // Only the league mints and mails a team's registration link, which a squad that counts a pupil has had.
+        empty={kader_room.size === 0 ? { ...EMPTY, line: WORDS.linkFromLeague(KONTAKT_LINK) } : EMPTY}
       />
     ),
   };
