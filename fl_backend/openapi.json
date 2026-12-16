@@ -18164,6 +18164,17 @@
             "title": "Name",
             "type": "string"
           },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
           "seat": {
             "anyOf": [
               {
@@ -18192,6 +18203,7 @@
           "kind",
           "name",
           "seat",
+          "phone",
           "withdrawn",
           "erased",
           "withdrawn_on"
@@ -18200,7 +18212,7 @@
         "type": "object"
       },
       "FLWithdrawalNoticeSeat": {
-        "description": "The contact seat a withdrawal was pressed on: its club's name on that row or application, and the season.",
+        "description": "The club a person is named with, by its name on that season's row or on the application, and the season.",
         "properties": {
           "saison_id": {
             "title": "Saison Id",
