@@ -68,6 +68,7 @@ export function ConfirmationFields({
         name="birth_date"
         minValue={earliestBirth}
         maxValue={latestBirth}
+        tooLate={COPY.shared.ageFloor(minimumAge)}
       />
       {einwilligung.name === "scope" ? (
         <RadioGroup

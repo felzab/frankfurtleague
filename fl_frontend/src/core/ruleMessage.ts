@@ -1,8 +1,6 @@
-import { now } from "./clock";
 import { ADMIN_COPY } from "./copy/admin";
 import { COPY } from "./copy/shared";
-import { bornBy } from "./dayArithmetic";
-import { dayIn, dayOf } from "./format";
+import { dayOf } from "./format";
 import { ownKeyOf } from "./ownKeyOf";
 import { SERVER_COPY } from "./serverCopy";
 
@@ -17,10 +15,10 @@ type Path = FLRefusedField["path"];
 type Fault = Pick<FLRefusedField, "kind" | "ctx" | "path">;
 
 /**
- * The latest birthdate the age floor admits on Berlin's day, as the box's own latest day reads; a date past the ceiling
- * the box's earliest day catches before the send.
+ * The age floor, as the box words a day past its latest: that day itself would read as a typing mistake. A date past the
+ * ceiling the box's earliest day catches before the send.
  */
-const ageRange = ({ min }: Context) => (typeof min === "number" ? field.latest(bornBy(dayIn(now()), min)) : undefined);
+const ageRange = ({ min }: Context) => (typeof min === "number" ? COPY.shared.ageFloor(min) : undefined);
 
 /** A span's end: earliest its start, which the backend's rule names, as the end box's own earliest day reads. */
 const notBeforeStart = ({ start }: Context) => (typeof start === "string" ? field.earliest(dayOf(start)) : undefined);

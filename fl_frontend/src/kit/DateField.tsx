@@ -104,6 +104,7 @@ export function DateField({
   onChange,
   minValue,
   maxValue,
+  tooLate,
 }: {
   label: Words;
   /** The line under the field when nothing is wrong: what to type, where the label alone does not say it. */
@@ -119,6 +120,8 @@ export function DateField({
   minValue?: CalendarDay;
   /** The latest day the field takes: the calendar offers none after it, and a later one reads „Spätestens …“. */
   maxValue?: CalendarDay;
+  /** What a day past `maxValue` reads in place of „Spätestens …“, where that bound stands for a state the catalogue words. */
+  tooLate?: Copy;
 }) {
   const lock = useFieldLock(isLocked, useBoxRule(name).required);
   return (
@@ -130,6 +133,7 @@ export function DateField({
       onChange={onChange && ((date) => onChange(toDay(date)))}
       minValue={fromDay(minValue)}
       maxValue={fromDay(maxValue)}
+      validate={(date) => (tooLate !== undefined && maxValue !== undefined && date.compare(parseDate(maxValue)) > 0 ? tooLate : null)}
       // The day and the month keep their leading zero, „03.04.2027“, as the site prints a date.
       shouldForceLeadingZeros
       isRequired={lock.isRequired}

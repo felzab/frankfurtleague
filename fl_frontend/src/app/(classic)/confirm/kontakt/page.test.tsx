@@ -1,19 +1,25 @@
 // @vitest-environment jsdom
 import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
 import { COPY } from "@/core/copy/shared";
 import { ROUTES } from "@/core/routes";
+import { HeldForm } from "@/kit/HeldForm";
 import { TO_HOME } from "@/kit/StatusCard";
 import { serveBackend } from "@/test-support/backend";
 import { renderUnderNext } from "@/test-support/nextContexts";
 import { arriveWith, doubleNextRequest } from "@/test-support/nextRequest";
 
-import type { FLBewerbungEinwilligungViewAnswered, FLBewerbungEinwilligungViewSaisonPast } from "@/core/generated/client/types";
+import type {
+  FLBewerbungEinwilligungViewAnswered,
+  FLBewerbungEinwilligungViewSaisonPast,
+  FLBewerbungEinwilligungViewValid,
+} from "@/core/generated/client/types";
 import type { MailedState } from "@/kit/MailedPage";
 import type { ReactElement } from "react";
 
-type View = FLBewerbungEinwilligungViewAnswered | FLBewerbungEinwilligungViewSaisonPast;
+type View = FLBewerbungEinwilligungViewAnswered | FLBewerbungEinwilligungViewSaisonPast | FLBewerbungEinwilligungViewValid;
 
 let view: View | undefined;
 
@@ -84,6 +90,40 @@ describe("a closed row's link", () => {
       run: objectKontakt,
       acts: { refusal: { verb: "oppose" } },
     });
+  });
+});
+
+// The harm: a person too young reads their own date as mistyped and types a false year that the form takes.
+describe("the birthdate box of a confirmation", () => {
+  it("says the age floor of a date under it", async () => {
+    const state = await stateFor({
+      state: "valid",
+      record: "bewerbung",
+      saison_id: "2027",
+      schule: "Goethe-Gymnasium",
+      name: "Ada Ansprech",
+      seat: "ansprechperson",
+      also_seat: null,
+      deadline: DAY,
+      minimum_age: 16,
+      maximum_age: 99,
+    });
+    if (state.state !== "question") throw new Error("no question drawn");
+    const { container } = renderUnderNext(
+      <HeldForm
+        fieldErrors={undefined}
+        rules={{}}
+        isBusy={false}
+        onSend={() => undefined}>
+        {state.children}
+        <button type="submit">{COPY.shared.verb.save}</button>
+      </HeldForm>,
+    );
+
+    await userEvent.click(screen.getAllByRole("spinbutton")[0] as HTMLElement);
+    await userEvent.keyboard("01012025");
+    await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.save }));
+    expect(container.querySelector("[data-invalid] [data-kit-message]")?.textContent).toBe(COPY.shared.ageFloor(16));
   });
 });
 
