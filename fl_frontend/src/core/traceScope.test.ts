@@ -39,7 +39,8 @@ describe("the scope a page render's reads enter one after another", () => {
   it("is one scope for the whole render, the first read's deadline and trace among it", async () => {
     beginRenderPass();
     const firstTrace = await runWithIncomingTrace(() => Promise.resolve(getRequestTraceId()));
-    advance(REQUEST_DEADLINE_MS - 5000);
+    // A fraction, as the clock reads.
+    advance(REQUEST_DEADLINE_MS - 5000.5);
 
     const [signal, laterTrace] = await runWithIncomingTrace(() => Promise.resolve([boundCall(OWN_BOUND_MS), getRequestTraceId()] as const));
     advance(4999);

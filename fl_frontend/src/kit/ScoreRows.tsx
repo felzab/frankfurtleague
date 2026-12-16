@@ -3,6 +3,7 @@
 import { useContext, useId } from "react";
 
 import { textOf } from "@/core/copy";
+import { COPY } from "@/core/copy/shared";
 import { formatNumber } from "@/core/format";
 
 import { smallCaps } from "./cardStyles";
@@ -130,7 +131,8 @@ export function ScoreRows({
   const id = useId();
   // A closed form changes nothing, so nothing is set off there.
   const shown = useContext(FormClosed) ? undefined : consequence;
-  const said = shown ?? outcome?.text;
+  // The winner stays beside what the score sets off, since it is the one check against figures typed the wrong way round.
+  const said = outcome === null ? shown : COPY.shared.line([outcome.text, shown ?? null]);
   const tone = shown !== undefined ? "warn" : outcome === null ? "none" : HUE[outcome.tone];
   const slots = scoreRows({ tone, columns: elfmeterschiessen === null ? 1 : 2 });
   const lineId = `${id}-line`;

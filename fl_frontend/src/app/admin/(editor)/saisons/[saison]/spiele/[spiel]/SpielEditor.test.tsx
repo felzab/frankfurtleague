@@ -233,7 +233,7 @@ describe("a score typed unlike the report's", () => {
     { state: "adopted", report: { adoption: null, adoptedErgebnis: ADOPTION.values } },
   ])("says the save drops a report standing as $state, until the report's own score is back", async ({ report }) => {
     renderUnderNext(<Editor {...report} />, AT_ADDRESS);
-    const dropped = () => screen.queryByText(WORDS.spielberichtDropped);
+    const dropped = () => screen.queryByText(new RegExp(WORDS.spielberichtDropped));
     const type = async (tore: string) => {
       const [box] = screen.getAllByRole("textbox", { name: new RegExp(COPY.shared.tore) });
       if (box === undefined) throw new Error("the score shows no box for the goals");
@@ -244,6 +244,7 @@ describe("a score typed unlike the report's", () => {
 
     await type("2");
     expect(dropped()).not.toBeNull();
+    expect(dropped()?.textContent, "the winner, the one check against swapped figures, gave way to it").not.toBe(WORDS.spielberichtDropped);
 
     await type("1");
     expect(dropped()).toBeNull();
