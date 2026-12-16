@@ -487,6 +487,21 @@ class TestTheSaisonWidePress:
         assert owed[str(WITHDRAWN)] == []
         assert (done.mailed, done.failed) == (1, 0)
 
+    async def test_a_link_copied_and_never_mailed_is_mailed_on_its_own_row_and_still_opens(self, mongo_replica_set_url: str):
+        """An administrator passed it on by hand: replaced, it opens nothing for whoever holds it, and nobody is told."""
+
+        async with on_a_league(mongo_replica_set_url) as database:
+            minted = await mint(database, TWO_SEATS)
+            await press(database)
+            copied = await database[Collection.INVITATIONS].find_one(dict(find_live_invitation_filter(token_hash=hash_token(minted.token))))
+            owed, replaced = await owed_for(database, TWO_SEATS), await replacing(database, TWO_SEATS)
+
+            assert copied is not None, "the copied link opens nothing"
+            stamped = (copied["_id"], copied["sent_at"])
+
+        assert stamped == (minted.invitation_id, TODAY)
+        assert (owed, replaced) == (["bramblewick@example.com", "quillhilde@example.com"], [False, False])
+
     async def test_it_tells_a_team_whose_mailed_link_was_replaced_that_the_earlier_one_died(self, mongo_replica_set_url: str):
         """A replacement left unsent is mailed by this press, whose seats would otherwise keep passing on the dead link."""
 
@@ -542,18 +557,13 @@ class TestTheSaisonWidePress:
         """The press answers for every team, or the teams already done hold mails nobody is told were owed."""
 
         async with on_a_league(mongo_replica_set_url) as database:
-            # The seeded link never mailed, so the press revokes it and reaches the insert that fails.
-            await database[Collection.INVITATIONS].update_one({"_id": SEEDED_INVITATION}, {"$set": {"sent_at": None}})
+            # The seeded link gone, so the press mints its team one and reaches the insert that fails.
+            await database[Collection.INVITATIONS].delete_one({"_id": SEEDED_INVITATION})
             done = await press(database, invitations_collection=_InsertFailsForOneTeam(database[Collection.INVITATIONS], ALREADY_MAILED))
-            seeded = await database[Collection.INVITATIONS].find_one({"_id": SEEDED_INVITATION})
-
-            assert seeded is not None
-            revoked_at, live, owed = seeded["revoked_at"], await live_count(database, TWO_SEATS), await owed_for(database, TWO_SEATS)
+            live, owed = await live_count(database, TWO_SEATS), await owed_for(database, TWO_SEATS)
 
         # The failed team, counted apart from the one mailed; the three the plan skips are counted in neither.
         assert (done.mailed, done.failed) == (1, 1)
-        # Its transaction aborted, so the link somebody already holds is untouched and still opens.
-        assert revoked_at is None
         # Every other team is served as though nothing had gone wrong, its seats owed.
         assert owed == ["bramblewick@example.com", "quillhilde@example.com"]
         assert live == 1
