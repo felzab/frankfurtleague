@@ -24,7 +24,7 @@ export type InvitationView = {
   facts: readonly Fact[];
   /** The live link's id, `null` for a team holding none. */
   live: string | null;
-  /** Why the link's mail cannot go: the season stores no registration window, so every link would open closed. */
+  /** Why the link's mail cannot go: the season takes no registration now, so the link would open closed. */
   sendLocked?: Copy;
 };
 
