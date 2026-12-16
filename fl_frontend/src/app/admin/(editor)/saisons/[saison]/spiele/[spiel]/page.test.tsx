@@ -553,6 +553,20 @@ describe("the match editor's answers", () => {
     expect(editor.props.answers.map(({ id }) => id)).toStrictEqual(["team1"]);
   });
 
+  // The harm: a played match's „Offen“ names a task nobody has and no pass will start; or the stand-in's row goes with it,
+  // whose Zusage only the league can enter.
+  it("leaves a party never asked out of a match holding its result, and keeps its stand-in", async () => {
+    const schiedsrichter = { schiedsrichter_id: "64b000000000000000000005", name: "Kiefer", payment: 25 };
+    const editor = await editorOver({
+      ...VIEW,
+      spiel: { ...VIEW.spiel, ergebnis: "1:0", schiedsrichter },
+      stand_in_enterable: true,
+      spielbestaetigungen: [row("agreed", { party: { kind: "team", team_id: TEAM2 }, answer: agreement })],
+    });
+
+    expect(editor.props.answers.map(({ id }) => id)).toStrictEqual(["team2", "schiedsrichter"]);
+  });
+
   const vorschlag = { date: "2026-11-21", time: "16:00:00" };
   const actRows = [
     row("declined", {

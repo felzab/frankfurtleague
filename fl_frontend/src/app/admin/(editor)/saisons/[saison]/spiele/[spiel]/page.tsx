@@ -272,8 +272,9 @@ function answerRows(view: FLSpieleAdminSingleResponse, closed: boolean): AnswerR
     // An event ends every question still owed, so only an answer given before it shows, and a stand-in's, whose Zusage
     // the read serves as enterable where the match was played all the same.
     if (spiel.sonderereignis !== null && !standIn && (row === undefined || row.answer === null)) return [];
-    // A finished season asks nobody any more, so a party it never asked shows no row, and one that answered stays.
-    if (closed && notAsked(row, spiel)) return [];
+    // Nobody is asked any more in a finished season or about a match holding its result, so a party never asked shows no
+    // row, save a stand-in, whose Zusage the league may still enter.
+    if ((closed || spiel.ergebnis !== null) && !standIn && notAsked(row, spiel)) return [];
     const shown = answerRow(id, name, plaque, row, spiel, view.request_on);
     // A booking no pass will ask, a match-day stand-in's, whose Zusage the league enters itself.
     if (standIn) {
