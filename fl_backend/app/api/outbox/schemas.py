@@ -174,6 +174,7 @@ class FLSpielRequestData(BaseReadModel):
     # That club and the fixture's season, which name the team's own pages: the reader answers there, signed in.
     team_id: CustomObjectId
     saison_id: str
+    spiel_nr: int
     ansetzung: FLSpielMailAnsetzung
     # The row's stored deadline, which a reminder repeats.
     deadline: CustomDateString
@@ -189,11 +190,14 @@ class FLSpielRequestData(BaseReadModel):
 
 
 class FLSpielKostenbeitragData(BaseReadModel):
-    """A club's share of a fixture's costs once its referee is booked and both clubs agreed to the Ansetzung, or once a save moves it."""
+    """A club's share of a fixture's costs after a change, its half of the booked referee's fee included."""
 
     kind: Literal["spiel_kostenbeitrag"]
+    # The reader's own club, one of the two sides.
+    team: str
+    spiel_nr: int
     ansetzung: FLSpielMailAnsetzung
-    # The request's three facts, named as there, the fee's half settled here.
+    # The request's three facts, named as there, the fee's half never null here.
     kostenbeitrag_mietpreis: float
     kostenbeitrag_payment: float
     kostenbeitrag_due_on: CustomDateString
@@ -204,19 +208,21 @@ class FLSpielEinteilungData(BaseReadModel):
 
     kind: Literal["spiel_einteilung"]
     ansetzung: FLSpielMailAnsetzung
+    # The whole fee agreed for this fixture, in euros.
+    payment: int
     # The slot a move left, on the Einteilung for the slot it moved to, which is then the one mail telling the referee of
     # the move; null on every other Einteilung.
     moved_from: FLSpielMailAppointment | None
 
 
 class FLSpielMovedData(BaseReadModel):
-    """A party's word that a fixture it was asked about left that slot, owed where no request about its new slot goes now.
+    """A party's word that a fixture left the slot it was asked about or last told of, owed where no request about its new slot goes now.
 
     Where the new slot is asked at once, the request about it carries the move instead.
     """
 
     kind: Literal["spiel_moved"]
-    # The slot the party was asked about, which no longer stands.
+    # The slot the party was asked about or last told of, which no longer stands.
     appointment: FLSpielMailAppointment
     # The slot the fixture holds now, its ground among the rest, null where it holds no day, hour or second side yet, or
     # the party is no longer one of its parties.
@@ -232,7 +238,7 @@ type FLSpielNoticeEvent = Literal["ausgefallen", "annulliert", "nichtantreten_te
 
 
 class FLSpielNoticeData(BaseReadModel):
-    """A party's word that a fixture it was asked about will not be played: the slot it was asked about, and the event."""
+    """A party's word that a fixture it was asked about will not be played: the slot it was asked about or last told of, and the event."""
 
     kind: Literal["spiel_cancelled"]
     appointment: FLSpielMailAppointment
