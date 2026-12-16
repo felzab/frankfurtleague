@@ -445,6 +445,8 @@ export const ADMIN_COPY = catalogue({
     actor: { kontaktperson: (team: Words) => lineOf(["Kontaktperson", textOf(team)]), kontaktpersonNoTeam: "Kontaktperson" },
     /** A pass's label: one form, so a count of 1 needs no singular. */
     passCount: (noun: Copy, count: number) => `${noun}: ${formatNumber(count)}`,
+    /** The same for a pass that takes one record at a time, the record named in the count's place. */
+    passRecord: (noun: Copy, record: Words) => `${noun}: ${textOf(record)}`,
     /** An admission's label: the address's other pending registrations it deleted, in `passCount`'s one form. */
     admittedOthers: (count: number) => `Weitere Registrierungen gelöscht: ${formatNumber(count)}`,
     passNoun: {
