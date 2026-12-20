@@ -114,9 +114,10 @@ SPIEL_REQUEST_LEAD_TIME_DAYS: Final = 14
 # The one reminder falls this many days before a team row's deadline.
 SPIEL_REMINDER_DAYS: Final = 3
 
-# The most a club's share of one match's rent and fee may come to without its consent in text form, as the contract sets it.
-type FLKostenbeitragCapEuros = Literal[120]
-KOSTENBEITRAG_CAP_EUROS: Final[FLKostenbeitragCapEuros] = 120
+# The most a club's share of one match's rent and fee may come to without its consent in text form, as the contract sets
+# it; the Kostenbeitrag is no part of it.
+type FLKostenanteilCapEuros = Literal[100]
+KOSTENANTEIL_CAP_EUROS: Final[FLKostenanteilCapEuros] = 100
 
 # A line-up's three marks counted back from the kick-off, the reminder, the overdue mark and the lock: the first two in
 # days at the kick-off's Berlin clock time, so a team reads the same hour all year, and the lock in real hours.

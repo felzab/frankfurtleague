@@ -5993,8 +5993,8 @@
         "title": "FLKontaktpersonAdmin",
         "type": "object"
       },
-      "FLKostenbeitragCapEuros": {
-        "const": 120,
+      "FLKostenanteilCapEuros": {
+        "const": 100,
         "type": "integer"
       },
       "FLLandingBeforeStart": {
