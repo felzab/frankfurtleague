@@ -25,7 +25,7 @@ function optionsOf(project: typeof PEOPLE.projects.phone, accepted: string): Jou
     twoDevices: project.twoDevices.address,
     applicants: { accepted, declined: project.applicants.declined },
     contact: {
-      address: project.contact.trainer.address,
+      address: project.contact.ansprechperson.address,
       team: project.contact.team,
       spiel: project.contact.spiel,
       pupil: nameOf(project.contact.pupil),

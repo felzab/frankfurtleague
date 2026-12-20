@@ -764,8 +764,9 @@ class MadeUpLeague:
     def row_seats(self, owner: str, sent_on: int, states: Mapping[str, SeatState]) -> dict[str, Any]:
         return self.seats(Mail(owner, sent_on, False), states)
 
-    def journey_seat(self, team_name: str, trainer: Mapping[str, str], ansprechperson: SeatState | None = None) -> None:
-        """One Trainer seated a month ago on `team_name`'s running season, confirmed next day, never a departing club's."""
+    def journey_seat(self, team_name: str, ansprechperson: Mapping[str, str], stellvertretung: SeatState | None = None) -> None:
+        """One Ansprechperson, since a journey answers a date and admits a pupil as no Trainer may, seated a month ago on
+        `team_name`'s running season and confirmed next day, never on a departing club."""
 
         if team_name == DESKTOP["departing"]["team"]:
             raise ValueError(f"{team_name} holds a journey's seat and departs in another journey")
@@ -774,9 +775,9 @@ class MadeUpLeague:
                 f"{team_name.lower()}-{RUNNING}",
                 -30,
                 {
-                    "trainer": self.confirmed_seat(trainer["first_name"], trainer["last_name"], trainer["address"]),
-                    "ansprechperson": ansprechperson or self.vacant_seat(),
-                    "stellvertretung": self.vacant_seat(),
+                    "trainer": self.vacant_seat(),
+                    "ansprechperson": self.confirmed_seat(ansprechperson["first_name"], ansprechperson["last_name"], ansprechperson["address"]),
+                    "stellvertretung": stellvertretung or self.vacant_seat(),
                 },
             )
         )
@@ -808,15 +809,15 @@ class MadeUpLeague:
             "trainer_is_also": None,
         }
 
-        # The contact journeys' seats, then the registration journeys', and Kastanie's Ansprechperson, no journey's, whom a
+        # The contact journeys' seats, then the registration journeys', and Kastanie's Stellvertretung, no journey's, whom a
         # drive of the team's pages signs in as: a stored line-up, a locked one, an agreed date and several registrations.
         for project in PROJECTS:
-            self.journey_seat(project["contact"]["team"], project["contact"]["trainer"])
+            self.journey_seat(project["contact"]["team"], project["contact"]["ansprechperson"])
         kontakt = PEOPLE["others"]["contact"]
         desktop_registering, phone_registering = (project["registering"] for project in PROJECTS)
         if desktop_registering["team"] != "Kastanie":
             raise ValueError(
-                f"the desktop's registration journey names {desktop_registering['team']}, where the seed seats its Ansprechperson at Kastanie"
+                f"the desktop's registration journey names {desktop_registering['team']}, where the seed seats its Stellvertretung at Kastanie"
             )
         self.journey_seat(
             "Kastanie", desktop_registering["admitter"], self.confirmed_seat(kontakt["first_name"], kontakt["last_name"], kontakt["address"])
