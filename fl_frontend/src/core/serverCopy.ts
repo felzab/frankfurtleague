@@ -1586,6 +1586,8 @@ export const SERVER_COPY = catalogue({
     nominee: "Du wirst nachnominiert und spielst nur, wenn deinem Team sonst jemand fehlt.",
     /** No public page leads to the form. */
     linkFromTeam: `${REGISTRIERUNG_LINK_FROM_TEAM}.`,
+    /** Under the Spielordnung's box, around its page's link, which a box's own label cannot carry. */
+    more,
     end: {
       /** The outcome replacing the form, a replayed press alike: the title is what the pupil does next, its word joiner keeping „E-Mail“ whole where Anton has no non-breaking hyphen. */
       submitted: "Bestätige deine Registrierung per E-\u2060Mail",
