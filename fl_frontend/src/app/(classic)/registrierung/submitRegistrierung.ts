@@ -29,6 +29,8 @@ const Registrierung = z.object({
   nummer: blankIsNull(shape.nummer),
   position: blankIsNull(shape.position),
   stufe: blankIsNull(shape.stufe),
+  // Required as the box's own tick, „on“, so the press asks for it on its box rather than the write refusing it.
+  spielordnung_accepted: z.literal("on").transform(() => true as const),
   [IDEMPOTENCY_KEY_FIELD]: z.uuid(),
 });
 

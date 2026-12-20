@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { COPY } from "@/core/copy/shared";
 import { IDEMPOTENCY_KEY_FIELD, IDEMPOTENCY_KEY_HEADER } from "@/core/idempotencyKey";
 import { ROUTES } from "@/core/routes";
 import { TURNSTILE_FIELD } from "@/core/turnstileToken";
@@ -37,6 +38,7 @@ const BOXES: Readonly<Record<string, string>> = {
   nummer: "",
   position: "",
   stufe: "",
+  spielordnung_accepted: "on",
 };
 
 describe("the registration a press sends", () => {
@@ -56,9 +58,21 @@ describe("the registration a press sends", () => {
       nummer: null,
       position: null,
       stufe: null,
+      spielordnung_accepted: true,
     });
     // The next person at a shared browser opening the plain address meets no earlier pupil's link: its cookie is
     // deleted on the registration's own path, the path it was set on.
     expect(forgottenLinks()).toStrictEqual([{ value: undefined, path: ROUTES.registrierung.path() }]);
+  });
+
+  // The harm: a press without the Spielordnung's tick reaches the write, whose refusal no box words.
+  it("sends nothing for a registration whose Spielordnung box is left empty, marking the box", async () => {
+    const { spielordnung_accepted: _, ...unticked } = BOXES;
+
+    expect(await submitRegistrierung(posted(unticked))).toStrictEqual({
+      ok: false,
+      fieldErrors: { spielordnung_accepted: COPY.shared.field.required },
+    });
+    expect(backend.sent).toStrictEqual([]);
   });
 });

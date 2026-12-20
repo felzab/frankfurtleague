@@ -8752,6 +8752,11 @@
               }
             ]
           },
+          "spielordnung_accepted": {
+            "const": true,
+            "title": "Spielordnung Accepted",
+            "type": "boolean"
+          },
           "stufe": {
             "anyOf": [
               {
@@ -8777,7 +8782,8 @@
           "email",
           "position",
           "nummer",
-          "stufe"
+          "stufe",
+          "spielordnung_accepted"
         ],
         "title": "FLPostRegistrierungPayload",
         "type": "object"

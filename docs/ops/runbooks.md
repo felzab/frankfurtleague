@@ -112,10 +112,10 @@ line, and drops every other line. Compose reads `.env` for every command, so `do
 way back: the build it pins, or [Going back by hand](#going-back-by-hand).
 
 **The league's account is a line of that `.env`.** The match requests, their reminders and the
-Kostenbeitrag mail name the transfer for the Kostenbeitrag to `KOSTENBEITRAG_IBAN`, written as the
-mails should print it, such as `KOSTENBEITRAG_IBAN=DE00 0000 0000 0000 0000 00` with the real
-digits, and leave the transfer out where the line is missing. The value never enters the repository.
-A line added, changed or removed reaches the frontend at its next start, so after the edit run
+Kostenanteil's mail name the transfer to `KOSTENBEITRAG_IBAN`, written as the mails should print it,
+such as `KOSTENBEITRAG_IBAN=DE00 0000 0000 0000 0000 00` with the real digits, and leave the
+transfer out where the line is missing. The value never enters the repository. A line added, changed
+or removed reaches the frontend at its next start, so after the edit run
 `docker compose up -d --wait --force-recreate frontend` in the checkout. The administration's page
 of the match request mail then shows the account under „Überweisung an“, and no such row once the
 line is removed.
@@ -1876,21 +1876,22 @@ groups is [section 28](#28-ending-the-leagues-whatsapp-contact-with-a-person)'s.
 
 ## 31. When the contract changes
 
-**The agreement with the schools is the board's Google Doc, and the site follows it**, so every new
-version is compared with the site before the schools sign it. The comparison reads the map in
+**The participation agreement is the board's Google Doc, and the site follows it**, so every new
+version is compared with the site before the teams sign it. The comparison reads the map in
 [`../domain.md`](../domain.md#the-contracts-terms-on-the-site), which names each clause the site
 acts on and the one place on the site acting on it, and no figure.
 
 1. **Export the version to compare as a PDF from the Doc**, after raising the version in its header,
-   so the copy compared is the one the schools will sign.
+   so the copy compared is the one the teams will sign.
 2. **Compare it with the map, or have it compared, clause by clause.** For each row, read the clause
    in the agreement and the place the row names, and note every clause where the two say different
    things. Note too every clause the site acts on that the map lacks, and every row whose clause the
-   new version moved or dropped.
+   new version moved or dropped. Anlage 1 stands on the site word for word, so every change to its
+   text is a difference, and its page takes the new version's date.
 3. **The owner decides each difference on one side.** Where the site is to follow, the change is an
    edit merged into `main` through a pull request, then deployed as
    [section 1](#1-deploying-a-build-and-going-back-to-an-earlier-one) says. Where the agreement is
-   to follow, its new wording goes into the Doc before signing opens; once a school has signed, a
+   to follow, its new wording goes into the Doc before signing opens; once a team has signed, a
    change needs the agreement of both sides in text form (§ 9(1)). A difference kept on purpose goes
    below the map, as the costs answer's „Generalversammlung“ stands there.
 4. **Bring the map up to date in a pull request**, the site change's where there is one, a clause

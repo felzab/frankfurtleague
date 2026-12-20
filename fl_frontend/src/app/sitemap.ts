@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 
 import { SITE_URL } from "@/core/brand";
-import { DATENSCHUTZ_AS_OF, TERMS_AS_OF } from "@/core/league";
+import { DATENSCHUTZ_AS_OF, SPIELORDNUNG_AS_OF, TERMS_AS_OF } from "@/core/league";
 import { addressOf, ROUTES, segmentCount } from "@/core/routes";
 import { getSaisonFrame } from "@/features/saisons/queries";
 
@@ -34,5 +34,6 @@ function listed(saisons: readonly string[]): MetadataRoute.Sitemap {
       url: `${SITE_URL}${address}`,
       ...(address === ROUTES.privacyNotice.path() ? { lastModified: DATENSCHUTZ_AS_OF } : {}),
       ...(address === ROUTES.terms.path() ? { lastModified: TERMS_AS_OF } : {}),
+      ...(address === ROUTES.spielordnung.path() ? { lastModified: SPIELORDNUNG_AS_OF } : {}),
     }));
 }

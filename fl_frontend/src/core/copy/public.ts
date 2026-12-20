@@ -32,6 +32,8 @@ export const PUBLIC_COPY = catalogue({
     ownAddress: "Deine eigene, in jeder Saison dieselbe",
     /** The number box's label, the shirt's own word, which a pupil reads where the squad's lists say „Nummer“. */
     nummer: "Trikotnummer",
+    /** The box the form requires ticked, the agreement's acceptance of its Anlage 1 on registering. */
+    spielordnung: `Ich akzeptiere die ${COPY.page.spielordnung}.`,
     notice: (link: TextLink) => ["Du bestätigst deine Registrierung per E-Mail, mehr unter ", link, "."] as const,
   },
 

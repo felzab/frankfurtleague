@@ -549,10 +549,24 @@ association jointly; content in code, never stored.\
 
 ### `Disziplinarausschuss`
 
-**Is:** the league's disciplinary committee, which the agreement with the schools sets up and which
+**Is:** the league's disciplinary committee, which the participation agreement sets up and which
 decides the fines it lists, a no-show's among them, and an abandoned match's „Spielwertung“. The
 site names it where it says who decides a fine, and records nothing of it.\
 **In code:** `fl_frontend/src/core/serverCopy.ts :: SERVER_COPY.landing.questions.noShow`.
+
+### `Spielordnung`
+
+**Is:** the participation agreement's Anlage 1, headed „Wettbewerbs- und Fußballordnung“, and the
+public page stating it word for word, `/spielordnung`, which the footer names „Spielordnung“. The
+agreement names it three ways: „Spiel- und Verhaltensordnung“ (§ 1(2)), „Wettbewerbs- und
+Fußballordnung“ (its own heading and § 7(1)) and „Wettbewerbs- und Verhaltensregeln“ (§ 4(5)). A
+pupil accepts it with their `Registrierung`, which the write refuses without `spielordnung_accepted`
+and which stores none of it. It is neither the [`Nutzungsbedingungen`](#nutzungsbedingungen--terms)
+nor a consent.\
+**In code:** `fl_frontend/src/core/routes.ts :: ROUTES.spielordnung`; the text
+`fl_frontend/src/core/serverCopy.ts :: SERVER_COPY`'s `legal.spielordnung`, dated
+`fl_frontend/src/core/league.ts :: SPIELORDNUNG_AS_OF`; the acceptance
+`fl_backend/app/api/registrierungen/schemas.py :: FLPostRegistrierungPayload`.
 
 ### `K.-o.-Runde` · `K.-o.-Baum`
 

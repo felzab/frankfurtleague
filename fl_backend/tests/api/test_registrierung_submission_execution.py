@@ -104,6 +104,7 @@ def payload(**overrides: Any) -> dict[str, Any]:
         "position": "Mittelfeld",
         "nummer": "17",
         "stufe": "Q1",
+        "spielordnung_accepted": True,
         **overrides,
     }
 

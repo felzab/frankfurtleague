@@ -421,6 +421,8 @@ export const COPY = catalogue({
     legalNotice: "Impressum",
     privacyNotice: PRIVACY_NOTICE,
     terms: "Nutzungsbedingungen",
+    /** The rules page's footer entry and tab, its heading being the agreement's own, „Wettbewerbs- und Fußballordnung“. */
+    spielordnung: "Spielordnung",
     sitemap: "Sitemap",
     signIn: VERB.signIn,
     accountSignIn: SIGN_IN,
