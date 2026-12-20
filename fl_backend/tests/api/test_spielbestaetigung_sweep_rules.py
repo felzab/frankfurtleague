@@ -9,7 +9,7 @@ from app.api.spielbestaetigungen.services import (
     asked_with_its_move,
     compose_ansetzung,
     compose_spielbestaetigung,
-    kostenbeitrag_of,
+    kostenanteil_of,
     notice_owed,
     reason_to_close,
     request_is_due,
@@ -83,11 +83,11 @@ class TestTheDeadline:
         assert minted["deadline"] == days_after(day=TODAY, days=due_in)
 
 
-class TestATeamsKostenbeitrag:
+class TestATeamsKostenanteil:
     """A wrong, rounded or missing figure reaches every team asked, and nobody checks it."""
 
     @pytest.mark.parametrize(
-        ("days_out", "overrides", "kostenbeitrag"),
+        ("days_out", "overrides", "kostenanteil"),
         [
             pytest.param(7, {}, (40.0, 10.0, days_after(day=TODAY, days=2)), id="asked on it"),
             pytest.param(1, {}, (40.0, 10.0, days_after(day=TODAY, days=1)), id="asked the day before the match"),
@@ -100,10 +100,10 @@ class TestATeamsKostenbeitrag:
             ),
         ],
     )
-    def test_its_halves_and_its_due_day(self, days_out: int, overrides: dict[str, Any], kostenbeitrag: tuple[float, float | None, str]):
+    def test_its_halves_and_its_due_day(self, days_out: int, overrides: dict[str, Any], kostenanteil: tuple[float, float | None, str]):
         asked_about = spiel(date=days_after(day=TODAY, days=days_out), **overrides)
 
-        assert kostenbeitrag_of(spiel=asked_about, asked_on=TODAY) == kostenbeitrag
+        assert kostenanteil_of(spiel=asked_about, asked_on=TODAY) == kostenanteil
 
 
 class TestAChangedShareReachesTheTeamsAskedAboutTheSpielAsItStands:

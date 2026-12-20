@@ -54,19 +54,34 @@ describe("the fixture request", () => {
     expect(mail.button?.href).toBe(`${ORIGIN}${ROUTES.teamOverview.path(data.team_id, data.saison_id)}`);
   });
 
-  /* A half left out, rounded, or an unbooked referee's fee read as nothing owed, is noticed only by a team that asks. */
+  /* A cost left out, a half rounded, or an unbooked referee's fee read as nothing owed, is noticed only by a team that
+     asks; a sum stated while the fee is open is a sum the team underpays. */
   it.each([
-    { kind: "spiel_request" as const, of: "a booked referee's fee", payment: 10, reads: "10,00\u00A0€" },
-    { kind: "spiel_reminder" as const, of: "a fee still open", payment: null, reads: WORDS.kostenbeitrag.unsettled },
-  ])("states the team's half of an odd rent and of $of, and the day both are due, in a $kind", ({ kind, payment, reads }) => {
+    {
+      kind: "spiel_request" as const,
+      of: "a booked referee's fee, and their sum",
+      payment: 10,
+      fee: [
+        { label: WORDS.costs.payment, value: "10,00\u00A0€" },
+        { label: WORDS.costs.total, value: "77,50\u00A0€" },
+      ],
+    },
+    {
+      kind: "spiel_reminder" as const,
+      of: "a fee still open, and no sum",
+      payment: null,
+      fee: [{ label: WORDS.costs.payment, value: WORDS.costs.unsettled }],
+    },
+  ])("states the Kostenbeitrag, the team's half of an odd rent and of $of, due on one day, in a $kind", ({ kind, payment, fee }) => {
     const mail = mailFor(kind, { ...data, kind, kostenbeitrag_payment: payment }, { token: null, secret: null, origin: ORIGIN });
     const block = mail.block;
     const facts = block !== undefined && "facts" in block ? block.facts : [];
 
-    expect(facts.slice(-3)).toStrictEqual([
-      { label: WORDS.kostenbeitrag.mietpreis, value: "42,50\u00A0€" },
-      { label: WORDS.kostenbeitrag.payment, value: reads },
-      { label: WORDS.kostenbeitrag.dueOn, value: "13. November 2026" },
+    expect(facts.slice(-(fee.length + 3))).toStrictEqual([
+      { label: WORDS.costs.kostenbeitrag, value: "25,00\u00A0€" },
+      { label: WORDS.costs.mietpreis, value: "42,50\u00A0€" },
+      ...fee,
+      { label: WORDS.costs.dueOn, value: "13. November 2026" },
     ]);
   });
 
@@ -78,11 +93,11 @@ describe("the fixture request", () => {
       return block !== undefined && "facts" in block ? block.facts : [];
     };
 
-    expect(facts().at(-1)?.label).toBe(WORDS.kostenbeitrag.dueOn);
+    expect(facts().at(-1)?.label).toBe(WORDS.costs.dueOn);
     settings.KOSTENBEITRAG_IBAN = "XX00 MADE UP FOR THIS TEST";
     expect(facts().slice(-2)).toStrictEqual([
-      { label: WORDS.kostenbeitrag.transferTo, value: WORDS.kostenbeitrag.account("XX00 MADE UP FOR THIS TEST") },
-      { label: WORDS.kostenbeitrag.reference, value: "Goethe-Gymnasium, Spiel 35" },
+      { label: WORDS.costs.transferTo, value: WORDS.costs.account("XX00 MADE UP FOR THIS TEST") },
+      { label: WORDS.costs.reference, value: "Goethe-Gymnasium, Spiel 35" },
     ]);
   });
 
@@ -91,7 +106,7 @@ describe("the fixture request", () => {
     const request = { kind: "spiel_request", ...data, asked_again: true } as const;
     const mail = mailFor("spiel_request", request, { token: null, secret: null, origin: ORIGIN });
 
-    expect(mail.afterBlock?.flat()).toContain(WORDS.kostenbeitrag.paidCounts);
+    expect(mail.afterBlock?.flat()).toContain(WORDS.costs.paidCounts);
   });
 });
 
@@ -188,7 +203,7 @@ describe("the notice of a move", () => {
     const mails = [
       {
         subject: WORDS.requestSubject(day),
-        more: [WORDS.kostenbeitrag.mietpreis, WORDS.kostenbeitrag.payment, WORDS.kostenbeitrag.dueOn],
+        more: [WORDS.costs.kostenbeitrag, WORDS.costs.mietpreis, WORDS.costs.payment, WORDS.costs.dueOn],
         mail: mailFor("spiel_request", { ...request, ansetzung: replaced }, origin),
       },
       {

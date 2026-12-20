@@ -5993,8 +5993,12 @@
         "title": "FLKontaktpersonAdmin",
         "type": "object"
       },
-      "FLKostenbeitragCapEuros": {
-        "const": 120,
+      "FLKostenanteilCapEuros": {
+        "const": 100,
+        "type": "integer"
+      },
+      "FLKostenbeitragEuros": {
+        "const": 25,
         "type": "integer"
       },
       "FLLandingBeforeStart": {
@@ -7326,6 +7330,33 @@
         "title": "FLOverviewGruppeRow",
         "type": "object"
       },
+      "FLOverviewKaderRow": {
+        "description": "A club still in the season whose squad holds a live row the league has not released, whose pupil no line-up names.",
+        "properties": {
+          "kind": {
+            "const": "kader_waiting",
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "team_id": {
+            "pattern": "^[0-9a-fA-F]{24}$",
+            "title": "Team Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "team_id",
+          "name"
+        ],
+        "title": "FLOverviewKaderRow",
+        "type": "object"
+      },
       "FLOverviewKontaktRow": {
         "description": "A club still in the season none of whose contact persons has confirmed, so that nobody there can be reached.",
         "properties": {
@@ -7434,6 +7465,7 @@
             "bracket_fault": "#/components/schemas/FLOverviewBracketFaultRow",
             "ergebnis_missing": "#/components/schemas/FLOverviewSpielRow",
             "gruppe_short": "#/components/schemas/FLOverviewGruppeRow",
+            "kader_waiting": "#/components/schemas/FLOverviewKaderRow",
             "kontakt_missing": "#/components/schemas/FLOverviewKontaktRow",
             "schiedsrichter_missing": "#/components/schemas/FLOverviewSpielRow",
             "spielbericht_open": "#/components/schemas/FLOverviewSpielberichtRow",
@@ -7470,6 +7502,9 @@
           },
           {
             "$ref": "#/components/schemas/FLOverviewKontaktRow"
+          },
+          {
+            "$ref": "#/components/schemas/FLOverviewKaderRow"
           },
           {
             "$ref": "#/components/schemas/FLOverviewBewerbungRow"

@@ -490,17 +490,24 @@ one fixture paid its referee, and `default_payment` the referee's current fee.\
 `fl_backend/app/api/schiedsrichter/schemas.py :: FLSchiedsrichter`.\
 **See:** [`domain.md`](domain.md#what-is-stored-and-what-is-computed).
 
-### `Kostenbeitrag`
+### `Kostenbeitrag` · `Kostenanteil`
 
-**Is:** one team's share of what its fixture costs, half of the fixture's `mietpreis` and half of
-its `payment`, with the day both are due. The request mail and its reminder state it, and no fixture
-stores it. It is also the name of the mail telling an asked club its share after a change. All three
-name the league's account to pay it to where the host sets one, read from the frontend's environment
-and never stored.\
-**In code:** `fl_backend/app/api/spielbestaetigungen/services.py :: kostenbeitrag_of`, on
+**Is:** the two parts of what a team pays for each of its fixtures, both due on one day. The
+`Kostenbeitrag` is the fixed sum the league's contract sets for every match. The `Kostenanteil` is
+the team's half of the fixture's `mietpreis` and half of its `payment`, the costs the league passes
+on, and it alone is held to the cap above which the team must agree in text form. The request mail
+and its reminder state both and their sum, and no fixture stores either. The mail telling an asked
+club its Kostenanteil after a change is named after it. Each names the league's account to pay to
+where the host sets one, read from the frontend's environment and never stored. The stored names
+`kostenbeitrag_mietpreis`, `kostenbeitrag_payment`, `kostenbeitrag_due_on` and the mail kind
+`spiel_kostenbeitrag` hold the Kostenanteil under the word `kostenbeitrag`, since renaming a stored
+name is a migration.\
+**In code:** the two figures, `fl_backend/app/shared/schemas/bounds.py :: KOSTENBEITRAG_EUROS` and
+`:: KOSTENANTEIL_CAP_EUROS`; the Kostenanteil
+`fl_backend/app/api/spielbestaetigungen/services.py :: kostenanteil_of`, on
 `fl_backend/app/api/outbox/schemas.py :: FLSpielRequestData`; the mail
 `fl_backend/app/api/outbox/schemas.py :: FLSpielKostenbeitragData`, owed by
-`fl_backend/app/api/spiele/crud.py :: owe_the_kostenbeitrag_in_session` and built by
+`fl_backend/app/api/spiele/crud.py :: owe_the_kostenanteil_in_session` and built by
 `fl_frontend/src/core/mail/spielEmail.ts :: buildSpielKostenbeitragEmail`; the account is
 `fl_frontend/src/core/config.ts :: environment`'s `KOSTENBEITRAG_IBAN`.\
 **See:** [`domain.md`](domain.md#the-competitions-own-rules);

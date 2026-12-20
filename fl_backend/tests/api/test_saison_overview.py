@@ -15,6 +15,7 @@ from app.api.saisons.overview import (
     BEWERBUNGEN_AS,
     BEWERBUNGEN_SAISON_AS,
     GRUPPEN_AS,
+    KADER_WAITING_AS,
     PICKED_TEAM_AS,
     QUEUE_ROWS_AS,
     SAISON_TEAMS_AS,
@@ -177,6 +178,16 @@ SAISON_TEAMS = [
     ),
 ]
 
+# A live row the league has not released keeps its pupil out of every line-up; a released row, a retired one, one of
+# another season and one of a club out of the season ask nothing.
+KADER = [
+    documents.saison_spieler_document(ObjectId(OID.format(0x601)), SAISON, AWAY, freigegeben_at=None),
+    documents.saison_spieler_document(ObjectId(OID.format(0x602)), SAISON, HOME),
+    documents.saison_spieler_document(ObjectId(OID.format(0x603)), SAISON, PICKED, freigegeben_at=None, inactive_since="2026-03-01"),
+    documents.saison_spieler_document(ObjectId(OID.format(0x604)), OTHER_SAISON, HOME, freigegeben_at=None),
+    documents.saison_spieler_document(ObjectId(OID.format(0x605)), SAISON, EXITED, freigegeben_at=None),
+]
+
 
 @pytest.fixture(scope="module")
 async def seeded_url(mongo_replica_set_url: str) -> AsyncIterator[str]:
@@ -195,6 +206,7 @@ async def seeded_url(mongo_replica_set_url: str) -> AsyncIterator[str]:
             ]
         )
         await database[Collection.SAISON_TEAMS].insert_many(SAISON_TEAMS)
+        await database[Collection.SAISON_SPIELER].insert_many(KADER)
         await database[Collection.SPIELORTE].insert_one(documents.spielort_document(SPIELORT, "Halle Ost", default_mietpreis=40))
         await database[Collection.SCHIEDSRICHTER].insert_one(
             documents.schiedsrichter_document(
@@ -250,6 +262,7 @@ class TestEachKindLandsOnItsCard:
             "ergebnisse": [("spielbericht_open", REPORTED), ("ergebnis_missing", UNPLAYED)],
             "dates": [
                 ("kontakt_missing", "Schiller"),
+                ("kader_waiting", "Goethe"),
                 # The fixtures by day, whatever each lacks.
                 ("vorschlag_open", PROPOSED),
                 # The referee's own decline is a referee missing, one row.
@@ -367,6 +380,7 @@ def test_a_finished_saisons_uebersicht_keeps_its_applications_alone():
         "rules": {},
         GRUPPEN_AS: [],
         SAISON_TEAMS_AS: [],
+        KADER_WAITING_AS: [],
         BEWERBUNGEN_AS: [
             {**bewerbung(NEW_SCHOOL, "submitted", "2026-02-01", schule=documents.new_schule_document("Riedberg")), PICKED_TEAM_AS: []}
         ],

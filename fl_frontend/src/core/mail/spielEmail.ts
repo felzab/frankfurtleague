@@ -1,5 +1,6 @@
 import "server-only";
 
+import { KOSTENBEITRAG_EUROS } from "../bounds";
 import { frontend_config } from "../config";
 import { COPY } from "../copy/shared";
 import {
@@ -109,8 +110,11 @@ function ansetzungBlock(
   };
 }
 
-/** One cost to a row, so a reader sees which is still open, then the account and the transfer's reference where the host names one. */
-function kostenbeitragFacts({
+/**
+ * One cost to a row, so a reader sees which is still open, the sum once none is, then the account and the transfer's
+ * reference where the host names one.
+ */
+function costFacts({
   team,
   spiel_nr: spielNr,
   kostenbeitrag_mietpreis: mietpreis,
@@ -119,14 +123,16 @@ function kostenbeitragFacts({
 }: Pick<FLSpielRequestData, "team" | "spiel_nr" | "kostenbeitrag_mietpreis" | "kostenbeitrag_payment" | "kostenbeitrag_due_on">): Fact[] {
   const iban = frontend_config.KOSTENBEITRAG_IBAN;
   return [
-    { label: WORDS.kostenbeitrag.mietpreis, value: formatEuro(mietpreis) },
-    { label: WORDS.kostenbeitrag.payment, value: payment === null ? WORDS.kostenbeitrag.unsettled : formatEuro(payment) },
-    { label: WORDS.kostenbeitrag.dueOn, value: formatDateLong(dayOf(dueOn)) },
+    { label: WORDS.costs.kostenbeitrag, value: formatEuro(KOSTENBEITRAG_EUROS) },
+    { label: WORDS.costs.mietpreis, value: formatEuro(mietpreis) },
+    { label: WORDS.costs.payment, value: payment === null ? WORDS.costs.unsettled : formatEuro(payment) },
+    ...(payment === null ? [] : [{ label: WORDS.costs.total, value: formatEuro(KOSTENBEITRAG_EUROS + mietpreis + payment) }]),
+    { label: WORDS.costs.dueOn, value: formatDateLong(dayOf(dueOn)) },
     ...(iban === undefined
       ? []
       : [
-          { label: WORDS.kostenbeitrag.transferTo, value: WORDS.kostenbeitrag.account(iban) },
-          { label: WORDS.kostenbeitrag.reference, value: WORDS.kostenbeitrag.referenceOf({ record: team }, spielNr) },
+          { label: WORDS.costs.transferTo, value: WORDS.costs.account(iban) },
+          { label: WORDS.costs.reference, value: WORDS.costs.referenceOf({ record: team }, spielNr) },
         ]),
   ];
 }
@@ -160,8 +166,8 @@ export function buildSpielRequestEmail(data: FLSpielRequestData, { origin }: Mai
     origin,
     paragraphs: [lead],
     ...(moved ? { opensOnNoun: true } : {}),
-    block: ansetzungBlock(ansetzung, movedFrom, kostenbeitragFacts(data)),
-    afterBlock: askedAgain ? [[WORDS.kostenbeitrag.paidCounts], answerParagraph(deadline)] : [answerParagraph(deadline)],
+    block: ansetzungBlock(ansetzung, movedFrom, costFacts(data)),
+    afterBlock: askedAgain ? [[WORDS.costs.paidCounts], answerParagraph(deadline)] : [answerParagraph(deadline)],
     button: { label: COPY.shared.end.toOverview, href: `${origin}${ROUTES.teamOverview.path(teamId, saison)}` },
   };
 }
@@ -175,12 +181,12 @@ export function buildSpielKostenbeitragEmail(data: FLSpielKostenbeitragData, { o
 
   return {
     ...noticeEmail(
-      WORDS.kostenbeitragSubject(dayOf(ansetzung.date)),
+      WORDS.kostenanteilSubject(dayOf(ansetzung.date)),
       origin,
       [WORDS.shareSettled(paarung(ansetzung))],
-      ansetzungBlock(ansetzung, null, kostenbeitragFacts(data)),
+      ansetzungBlock(ansetzung, null, costFacts(data)),
     ),
-    afterBlock: [[WORDS.kostenbeitrag.paidCounts]],
+    afterBlock: [[WORDS.costs.paidCounts]],
   };
 }
 

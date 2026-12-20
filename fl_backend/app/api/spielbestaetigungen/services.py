@@ -672,13 +672,14 @@ def deadline_of(*, date: str, today: str) -> str:
     return max(tomorrow if tomorrow < date else today, days_after(day=date, days=-SPIELBESTAETIGUNG_DEADLINE_DAYS))
 
 
-# The league's contract sets both; `SPIELBESTAETIGUNG_DEADLINE_DAYS` is another clause's.
+# The league's contract sets both, one day for the Kostenbeitrag and the Kostenanteil; `SPIELBESTAETIGUNG_DEADLINE_DAYS`
+# is another clause's.
 KOSTENBEITRAG_DUE_DAYS: Final = 7
 KOSTENBEITRAG_SHORT_NOTICE_DAYS: Final = 2
 
 
-class Kostenbeitrag(NamedTuple):
-    """One team's half of what its fixture costs; `payment` is null while no referee is booked."""
+class Kostenanteil(NamedTuple):
+    """One team's half of what its fixture costs the league, and the day it falls due; `payment` is null while no referee is booked."""
 
     mietpreis: float
     payment: float | None
@@ -693,7 +694,7 @@ def _halves_of(spiel: Mapping[str, Any]) -> tuple[float, float | None]:
     return spiel["spielort"]["mietpreis"] / 2, None if schiedsrichter is None else schiedsrichter["payment"] / 2
 
 
-def kostenbeitrag_of(*, spiel: Mapping[str, Any], asked_on: str) -> Kostenbeitrag:
+def kostenanteil_of(*, spiel: Mapping[str, Any], asked_on: str) -> Kostenanteil:
     """Off a fixture holding its day and its ground, as every one a team is asked about does."""
 
     due_on = days_after(day=spiel["date"], days=-KOSTENBEITRAG_DUE_DAYS)
@@ -701,7 +702,7 @@ def kostenbeitrag_of(*, spiel: Mapping[str, Any], asked_on: str) -> Kostenbeitra
         due_on = min(days_after(day=asked_on, days=KOSTENBEITRAG_SHORT_NOTICE_DAYS), spiel["date"])
     mietpreis, payment = _halves_of(spiel)
 
-    return Kostenbeitrag(mietpreis=mietpreis, payment=payment, due_on=due_on)
+    return Kostenanteil(mietpreis=mietpreis, payment=payment, due_on=due_on)
 
 
 def settled_share_of(spiel: Mapping[str, Any]) -> float | None:
@@ -717,9 +718,9 @@ def settled_share_of(spiel: Mapping[str, Any]) -> float | None:
 def kostenbeitrag_data_of(*, spiel: Mapping[str, Any], side: FLSpielSide, today: str) -> FLSpielKostenbeitragData:
     """The changed share `side`'s club is told, of a fixture read through the name join, due as a request asked today would state it."""
 
-    kostenbeitrag = kostenbeitrag_of(spiel=spiel, asked_on=today)
+    kostenanteil = kostenanteil_of(spiel=spiel, asked_on=today)
     ansetzung = spiel_mail_ansetzung_from_spiel(spiel)
-    if ansetzung is None or kostenbeitrag.payment is None:
+    if ansetzung is None or kostenanteil.payment is None:
         raise ValueError("a share is told to a club asked about the fixture as it stands, which holds its slot, and of a booked referee's fee")
 
     return FLSpielKostenbeitragData(
@@ -727,9 +728,9 @@ def kostenbeitrag_data_of(*, spiel: Mapping[str, Any], side: FLSpielSide, today:
         team=spiel[side]["name"],
         spiel_nr=spiel["spiel_nr"],
         ansetzung=ansetzung,
-        kostenbeitrag_mietpreis=kostenbeitrag.mietpreis,
-        kostenbeitrag_payment=kostenbeitrag.payment,
-        kostenbeitrag_due_on=kostenbeitrag.due_on,
+        kostenbeitrag_mietpreis=kostenanteil.mietpreis,
+        kostenbeitrag_payment=kostenanteil.payment,
+        kostenbeitrag_due_on=kostenanteil.due_on,
     )
 
 

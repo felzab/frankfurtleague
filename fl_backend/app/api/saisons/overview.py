@@ -62,7 +62,16 @@ type FLOverviewAnswerKind = Literal["spielbestaetigung_overdue", "spielbestaetig
 type FLOverviewKind = (
     FLOverviewGapKind
     | FLOverviewAnswerKind
-    | Literal["spielbericht_open", "vorschlag_open", "bracket_fault", "gruppe_short", "spielplan_missing", "kontakt_missing", "bewerbung"]
+    | Literal[
+        "spielbericht_open",
+        "vorschlag_open",
+        "bracket_fault",
+        "gruppe_short",
+        "spielplan_missing",
+        "kontakt_missing",
+        "kader_waiting",
+        "bewerbung",
+    ]
 )
 
 # Which card each kind of open work stands on, in the order of the rows within a card, save that the fixtures of `dates`
@@ -80,6 +89,8 @@ CARD_OF: Final[Mapping[FLOverviewKind, FLOverviewCardName]] = {
     "spielplan_missing": "dates",
     # Before a fixture's gaps: its club gets no link, no question about a match and no squad.
     "kontakt_missing": "dates",
+    # Before a fixture too: no line-up may name a waiting pupil until the league releases them.
+    "kader_waiting": "dates",
     "vorschlag_open": "dates",
     "appointment_missing": "dates",
     "spielort_missing": "dates",
@@ -102,6 +113,7 @@ BEWERBUNGEN_AS: Final = "bewerbungen"
 PICKED_TEAM_AS: Final = "picked_team"
 GRUPPEN_AS: Final = "gruppen"
 SAISON_TEAMS_AS: Final = "saison_teams"
+KADER_WAITING_AS: Final = "kader_waiting"
 PLANNED_AS: Final = "planned"
 BEWERBUNGEN_SAISON_AS: Final = "bewerbungen_saison_id"
 
@@ -256,6 +268,14 @@ class FLOverviewKontaktRow(BaseModel):
     name: CustomNonEmptyString
 
 
+class FLOverviewKaderRow(BaseModel):
+    """A club still in the season whose squad holds a live row the league has not released, whose pupil no line-up names."""
+
+    kind: Literal["kader_waiting"]
+    team_id: CustomObjectId
+    name: CustomNonEmptyString
+
+
 class FLOverviewBewerbungRow(BaseModel):
     """One undecided application to play the season taking them, by its school's name and how many of its seats have confirmed."""
 
@@ -275,6 +295,7 @@ type FLOverviewRow = Annotated[
     | FLOverviewSpielplanRow
     | FLOverviewGruppeRow
     | FLOverviewKontaktRow
+    | FLOverviewKaderRow
     | FLOverviewBewerbungRow,
     Field(discriminator="kind"),
 ]
@@ -387,6 +408,18 @@ def build_overview_pipeline(*, saison_id: str, today: str) -> list[Mapping[str, 
                 "as": SAISON_TEAMS_AS,
             }
         },
+        # Each club whose squad holds a live row the league has not released: a retired one waits for nothing, since its
+        # re-admission writes it afresh.
+        {
+            "$lookup": {
+                "from": Collection.SAISON_SPIELER,
+                "pipeline": [
+                    {"$match": {"saison_id": saison_id, "inactive_since": None, "freigegeben_at": None}},
+                    {"$group": {"_id": "$team_id"}},
+                ],
+                "as": KADER_WAITING_AS,
+            }
+        },
         # At most one season is planned, and the applications it takes are the open ones whichever season is read.
         {"$lookup": {"from": Collection.SAISONS, "pipeline": [{"$match": {"status": "future"}}, {"$project": {"_id": 1}}], "as": PLANNED_AS}},
         {"$set": {BEWERBUNGEN_SAISON_AS: {"$ifNull": [{"$first": f"${PLANNED_AS}._id"}, "$_id"]}}},
@@ -492,7 +525,7 @@ def _order(row: FLOverviewRow) -> tuple[int, bool, str, int, int]:
     kind = KIND_ORDER[row.kind]
     if isinstance(row, FLOverviewGruppeRow):
         return kind, False, row.gruppe, kind, 0
-    if isinstance(row, FLOverviewKontaktRow):
+    if isinstance(row, FLOverviewKontaktRow | FLOverviewKaderRow):
         return kind, False, row.name, kind, 0
     if isinstance(row, FLOverviewSpielplanRow | FLOverviewBewerbungRow):
         return kind, False, "", kind, 0
@@ -583,6 +616,13 @@ def overview_of(
         if len(pending_seats(kontakte=team.get("kontakte"))) == len(KONTAKT_SEATS)
     )
 
+    waiting = {row["_id"] for row in read[KADER_WAITING_AS]}
+    rows.extend(
+        FLOverviewKaderRow(kind="kader_waiting", team_id=team["team_id"], name=team["name"])
+        for team in read[SAISON_TEAMS_AS]
+        if team["team_id"] in waiting
+    )
+
     for bewerbung in read[BEWERBUNGEN_AS]:
         picked = bewerbung[PICKED_TEAM_AS]
         rows.append(
@@ -611,7 +651,9 @@ def _once(rows: Iterable[FLOverviewRow]) -> list[FLOverviewRow]:
     kept: list[FLOverviewRow] = []
     for row in sorted(rows, key=_order):
         # A row standing for no fixture stands for itself.
-        if not isinstance(row, FLOverviewSpielplanRow | FLOverviewGruppeRow | FLOverviewKontaktRow | FLOverviewBewerbungRow):
+        if not isinstance(
+            row, FLOverviewSpielplanRow | FLOverviewGruppeRow | FLOverviewKontaktRow | FLOverviewKaderRow | FLOverviewBewerbungRow
+        ):
             if row.spiel.id in seen:
                 continue
             seen.add(row.spiel.id)

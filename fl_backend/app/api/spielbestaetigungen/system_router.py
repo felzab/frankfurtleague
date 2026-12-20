@@ -60,7 +60,7 @@ from app.api.spielbestaetigungen.services import (
     compose_spielbestaetigung,
     decision_of,
     junction_names_of,
-    kostenbeitrag_of,
+    kostenanteil_of,
     notice_owed,
     parties_of,
     party_key,
@@ -226,7 +226,7 @@ def _request(
 
     view = view_ansetzung_of(spiel)
     team = view.team1_name if side_of(row) == "team1" else view.team2_name
-    kostenbeitrag = kostenbeitrag_of(spiel=spiel, asked_on=today)
+    kostenanteil = kostenanteil_of(spiel=spiel, asked_on=today)
     data = FLSpielRequestData(
         kind=kind,
         team=team,
@@ -235,9 +235,9 @@ def _request(
         spiel_nr=spiel["spiel_nr"],
         ansetzung=spiel_mail_ansetzung_of(view),
         deadline=row["deadline"],
-        kostenbeitrag_mietpreis=kostenbeitrag.mietpreis,
-        kostenbeitrag_payment=kostenbeitrag.payment,
-        kostenbeitrag_due_on=kostenbeitrag.due_on,
+        kostenbeitrag_mietpreis=kostenanteil.mietpreis,
+        kostenbeitrag_payment=kostenanteil.payment,
+        kostenbeitrag_due_on=kostenanteil.due_on,
         moved_from=moved_from,
         asked_again=asked_again,
     )

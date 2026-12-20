@@ -2,7 +2,8 @@ import type {
   FLActionLogRetentionYears,
   FLBanDurationSaisons,
   FLConfirmationDeadlineDays,
-  FLKostenbeitragCapEuros,
+  FLKostenanteilCapEuros,
+  FLKostenbeitragEuros,
   FLMailboxAnchorRetentionHours,
   FLOutboxRetentionDays,
   FLSchiedsrichterMinAgeYears,
@@ -22,8 +23,11 @@ export const BAN_DURATION_SAISONS = 5 satisfies FLBanDurationSaisons;
 /** The age from which a person may referee for the league. */
 export const SCHIEDSRICHTER_MIN_AGE = 16 satisfies FLSchiedsrichterMinAgeYears;
 
-/** The most one team's Kostenbeitrag for a fixture may be without the team's consent in text form. */
-export const KOSTENBEITRAG_CAP_EUROS = 120 satisfies FLKostenbeitragCapEuros;
+/** The fixed sum a team pays for each of its fixtures, beside its Kostenanteil. */
+export const KOSTENBEITRAG_EUROS = 25 satisfies FLKostenbeitragEuros;
+
+/** The most one team's Kostenanteil for a fixture may be without the team's consent in text form. */
+export const KOSTENANTEIL_CAP_EUROS = 100 satisfies FLKostenanteilCapEuros;
 
 // The bounds below are the backend's alone, and the privacy notice states each.
 

@@ -2614,7 +2614,9 @@ export interface FLKontaktSeatResponse {
   email: string | null;
 }
 
-export type FLKostenbeitragCapEuros = 120;
+export type FLKostenanteilCapEuros = 100;
+
+export type FLKostenbeitragEuros = 25;
 
 /**
  * What a fixture is awarded when one side does not appear, as both sides' goals rather than a margin.
@@ -3623,6 +3625,23 @@ export interface FLOverviewKontaktRow {
   team_id: string;
 }
 
+export type FLOverviewKaderRowKind = (typeof FLOverviewKaderRowKind)[keyof typeof FLOverviewKaderRowKind];
+
+export const FLOverviewKaderRowKind = {
+  kader_waiting: "kader_waiting",
+} as const;
+
+/**
+ * A club still in the season whose squad holds a live row the league has not released, whose pupil no line-up names.
+ */
+export interface FLOverviewKaderRow {
+  kind: FLOverviewKaderRowKind;
+  /** @minLength 1 */
+  name: string;
+  /** @pattern ^[0-9a-fA-F]{24}$ */
+  team_id: string;
+}
+
 export type FLOverviewRow =
   | FLOverviewSpielRow
   | FLOverviewSpielbestaetigungRow
@@ -3632,6 +3651,7 @@ export type FLOverviewRow =
   | FLOverviewSpielplanRow
   | FLOverviewGruppeRow
   | FLOverviewKontaktRow
+  | FLOverviewKaderRow
   | FLOverviewBewerbungRow;
 
 /**

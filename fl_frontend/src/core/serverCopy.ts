@@ -22,6 +22,7 @@ import {
   formatDateLong,
   formatDayAndTime,
   formatErgebnis,
+  formatEuro,
   formatInstant,
   formatInstantShort,
   formatList,
@@ -112,7 +113,7 @@ type MailKind = FLOutboxHandout["data"]["kind"];
 // The words a mail's subject and its name in the administration share.
 const MAIL_NAME = {
   request: "Anfrage",
-  kostenbeitrag: "Kostenbeitrag",
+  kostenanteil: "Kostenanteil",
   booked: "Einteilung",
   moved: "Verlegt",
   reinstated: "Findet statt",
@@ -385,8 +386,8 @@ export const SERVER_COPY = catalogue({
       /** The mail by the name the notices give it, „Anfrage“: a subject naming one answer would pass over the other. */
       requestSubject: (day: CalendarDay) => `${MAIL_NAME.request}: Spiel am ${formatDateLong(day)}`,
       reminderSubject: (day: CalendarDay) => `Erinnerung: ${MAIL_NAME.request} für den ${formatDateLong(day)}`,
-      kostenbeitragSubject: (day: CalendarDay) => `${MAIL_NAME.kostenbeitrag}: Spiel am ${formatDateLong(day)}`,
-      shareSettled: (spiel: Words) => `Für ${textOf(spiel)} steht der ${MAIL_NAME.kostenbeitrag} deines Teams fest.`,
+      kostenanteilSubject: (day: CalendarDay) => `${MAIL_NAME.kostenanteil}: Spiel am ${formatDateLong(day)}`,
+      shareSettled: (spiel: Words) => `Für ${textOf(spiel)} steht der ${MAIL_NAME.kostenanteil} deines Teams fest.`,
       /** The reminder's opening, ahead of the request's ask, which it repeats. */
       noAnswerYet: "Aus deinem Team kam noch keine Antwort.",
       /**
@@ -398,14 +399,17 @@ export const SERVER_COPY = catalogue({
       answerUntil: (day: string) => ["Antworte bis zum ", { strong: day }, "."] as const,
       /** Either seat signing for the club answers, and the first answer binds the club. */
       firstAnswerCounts: "Es gilt die erste Antwort aus deinem Team.",
-      kostenbeitrag: {
+      /** What a club pays for the fixture: the fixed Kostenbeitrag, its Kostenanteil of rent and fee, and their sum. */
+      costs: {
+        kostenbeitrag: "Kostenbeitrag",
         mietpreis: `Anteil am ${COPY.shared.mietpreis}`,
         payment: `Anteil am ${COPY.shared.payment}`,
         unsettled: "Steht noch nicht fest",
+        total: "Gesamtbetrag",
         dueOn: "Fällig am",
         /** The site knows no payment, so a request asking again, and a share a save changed, say that one made counts. */
         paidCounts: "Schon Gezahltes wird angerechnet.",
-        /** The league's account, from the host's settings: the request and Kostenbeitrag mails name whom to pay. */
+        /** The league's account, from the host's settings: the request and the changed share's mail name whom to pay. */
         transferTo: "Überweisung an",
         account: (iban: string) => `${VEREIN_NAME}, IBAN ${iban}`,
         /** What the transfer names, by the club paying and its match: pupils pay from accounts no club's name stands on. */
@@ -821,8 +825,8 @@ export const SERVER_COPY = catalogue({
       spiel_request: { name: MAIL_NAME.request, occasion: BEFORE_SPIEL },
       spiel_reminder: { name: "Erinnerung an die Anfrage" },
       spiel_kostenbeitrag: {
-        name: MAIL_NAME.kostenbeitrag,
-        occasion: "Wenn sich der Anteil nach der Anfrage ändert",
+        name: MAIL_NAME.kostenanteil,
+        occasion: `Wenn sich der ${MAIL_NAME.kostenanteil} nach der Anfrage ändert`,
       },
       spiel_einteilung: { name: MAIL_NAME.booked, occasion: BEFORE_SPIEL },
       spiel_moved: { name: MAIL_NAME.moved },
@@ -1043,9 +1047,9 @@ export const SERVER_COPY = catalogue({
         answer: (contact: TextLink) => ["Schreib uns über ", contact, ". Wir tragen deine neue Adresse für dich ein."] as const,
       },
       costs: {
-        question: "Was kostet die Teilnahme für eine Schule?",
-        answer:
-          "Nimmt dein Team teil, erfährst du bei der Generalversammlung alles im Detail. Eine Teilnahmegebühr gibt es nicht. Grundsätzlich zahlt jedes Team die Hälfte der Kosten eines Spiels, also Platz und Schiedsrichter.",
+        question: "Was kostet die Teilnahme für ein Team?",
+        answer: (kostenbeitrag: number) =>
+          `Nimmt dein Team teil, erfährst du bei der Generalversammlung alles im Detail. Eine Teilnahmegebühr gibt es nicht. Für jedes Spiel zahlt dein Team einen Kostenbeitrag von ${formatEuro(kostenbeitrag)} und die Hälfte der Kosten für Platz und Schiedsrichter, die wir weitergeben.`,
       },
       tickets: {
         question: "Wo gibt es Tickets im Vorverkauf?",
