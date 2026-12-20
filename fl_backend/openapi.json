@@ -5997,6 +5997,10 @@
         "const": 100,
         "type": "integer"
       },
+      "FLKostenbeitragEuros": {
+        "const": 25,
+        "type": "integer"
+      },
       "FLLandingBeforeStart": {
         "description": "Until the countdown's instant: its opening match, the earliest dated group match, null while none is.\n\nThat instant is the opening match's `anpfiff_at`, and `starts_at` where none stands.",
         "properties": {

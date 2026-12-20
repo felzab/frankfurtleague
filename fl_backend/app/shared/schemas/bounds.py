@@ -114,6 +114,11 @@ SPIEL_REQUEST_LEAD_TIME_DAYS: Final = 14
 # The one reminder falls this many days before a team row's deadline.
 SPIEL_REMINDER_DAYS: Final = 3
 
+# The fixed sum a club pays for each of its matches, as the contract sets it: the mails and the about page state it, and
+# no write reads it.
+type FLKostenbeitragEuros = Literal[25]
+KOSTENBEITRAG_EUROS: Final[FLKostenbeitragEuros] = 25
+
 # The most a club's share of one match's rent and fee may come to without its consent in text form, as the contract sets
 # it; the Kostenbeitrag is no part of it.
 type FLKostenanteilCapEuros = Literal[100]

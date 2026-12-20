@@ -2616,6 +2616,8 @@ export interface FLKontaktSeatResponse {
 
 export type FLKostenanteilCapEuros = 100;
 
+export type FLKostenbeitragEuros = 25;
+
 /**
  * What a fixture is awarded when one side does not appear, as both sides' goals rather than a margin.
  *

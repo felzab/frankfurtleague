@@ -398,14 +398,17 @@ export const SERVER_COPY = catalogue({
       answerUntil: (day: string) => ["Antworte bis zum ", { strong: day }, "."] as const,
       /** Either seat signing for the club answers, and the first answer binds the club. */
       firstAnswerCounts: "Es gilt die erste Antwort aus deinem Team.",
-      kostenbeitrag: {
+      /** What a club pays for the fixture: the fixed Kostenbeitrag, its Kostenanteil of rent and fee, and their sum. */
+      costs: {
+        kostenbeitrag: "Kostenbeitrag",
         mietpreis: `Anteil am ${COPY.shared.mietpreis}`,
         payment: `Anteil am ${COPY.shared.payment}`,
         unsettled: "Steht noch nicht fest",
+        total: "Gesamtbetrag",
         dueOn: "Fällig am",
         /** The site knows no payment, so a request asking again, and a share a save changed, say that one made counts. */
         paidCounts: "Schon Gezahltes wird angerechnet.",
-        /** The league's account, from the host's settings: the request and Kostenbeitrag mails name whom to pay. */
+        /** The league's account, from the host's settings: the request and the changed share's mail name whom to pay. */
         transferTo: "Überweisung an",
         account: (iban: string) => `${VEREIN_NAME}, IBAN ${iban}`,
         /** What the transfer names, by the club paying and its match: pupils pay from accounts no club's name stands on. */
