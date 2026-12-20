@@ -70,9 +70,9 @@ test("a contact answers the date, admits the pupil and enters the line-up", asyn
   await expect(toast(page, "Aufgenommen")).toBeVisible();
   await expect(registrierung).toHaveCount(0);
 
-  // The pupil stands in the Kader, a nominee, since the registration window had closed.
+  // The pupil stands in the Kader, waiting on the league's release as every admission does.
   await openPage(page, "Kader");
-  await expect(page.getByRole("main").getByRole("row").filter({ hasText: pupil })).toContainText("Nachnominiert");
+  await expect(page.getByRole("main").getByRole("row").filter({ hasText: pupil })).toContainText("Nicht freigegeben");
 
   // The answered date leaves the line-up as the one thing the match still needs from the club. A match row's link is
   // named by everything it shows, its two clubs among it.

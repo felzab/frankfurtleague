@@ -30,6 +30,7 @@ const row = (spieler_id: string, first_name: string, nummer: string | null, roll
   stufe: "Q2",
   rolle,
   is_nachnominiert: false,
+  freigegeben_at: "2026-08-01",
   inactive_since: null,
   version,
 });

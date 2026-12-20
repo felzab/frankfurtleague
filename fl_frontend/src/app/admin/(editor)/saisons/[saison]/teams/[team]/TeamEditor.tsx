@@ -14,11 +14,13 @@ import { EditorPage } from "@/kit/EditorPage";
 import { Facts } from "@/kit/Facts";
 import { MailRow } from "@/kit/MailRow";
 import { SeatRows } from "@/kit/SeatRows";
+import { SectionAct } from "@/kit/SectionAct";
 import { Select } from "@/kit/Select";
 import { TextField } from "@/kit/TextField";
 import { useEditor } from "@/kit/useEditor";
 
 import { FormInvitationSection } from "./FormInvitationSection";
+import { releaseKader } from "./kaderActs";
 import { saveTeam } from "./saveTeam";
 import { reactivateTeam, recordAustritt, retireTeam, sendSeatLink, writeSeat } from "./teamActs";
 
@@ -52,6 +54,8 @@ export type TeamRow = {
   version: number;
   seats: ReadonlyArray<Omit<SeatRow, "acts"> & { target: SeatTarget }>;
   invitation: InvitationView;
+  /** How many of the squad's live rows wait on the league's release, and why the release is locked where none does. */
+  kader: { facts: readonly Fact[]; releaseLocked?: Copy };
   /** The club left the season, which no write undoes. */
   departed?: true;
   /** The exit's act, which a club already out of the season no longer offers. */
@@ -243,6 +247,27 @@ export function TeamEditor({
                   view={row.invitation}
                 />
               ),
+          },
+          {
+            id: "kader",
+            title: COPY.shared.kader,
+            fields: (
+              <>
+                <Facts facts={row.kader.facts} />
+                {/* A finished season's squad is its record, and a club that left takes no release. */}
+                {!isClosed && !departed && (
+                  <SectionAct
+                    acts={[
+                      {
+                        act: { verb: "release", object: COPY.shared.kader },
+                        locked: row.kader.releaseLocked,
+                        run: () => releaseKader({ team_id: team, saison_id: saison }),
+                      },
+                    ]}
+                  />
+                )}
+              </>
+            ),
           },
         ];
 

@@ -5,7 +5,7 @@ import { dayOf, formatDateLong } from "../format";
 import { mailedLinkTo, ROUTES } from "../routes";
 import { SERVER_COPY } from "../serverCopy";
 
-import type { FLKaderNoticeData, FLRegistrierungAbsageData, FLRegistrierungLinkData } from "../generated/client/types";
+import type { FLKaderNoticeData, FLKaderReleaseData, FLRegistrierungAbsageData, FLRegistrierungLinkData } from "../generated/client/types";
 import type { Mail, Paragraph } from "./emailShell";
 import type { MailLink, MailOrigin } from "./mailKinds";
 
@@ -64,5 +64,17 @@ export function buildKaderNoticeEmail({ kind, team, saison_id: saisonId }: FLKad
     subjectLine: words.subject[kind](team),
     origin,
     paragraphs: [[words.lead[kind](team, saisonId)]],
+  };
+}
+
+/** To each confirmed seat of the team, with no button, as the pupil's own squad notice has none: the release is the news. */
+export function buildKaderReleaseEmail({ team, saison_id: saisonId, count }: FLKaderReleaseData, { origin }: MailOrigin): Mail {
+  const words = SERVER_COPY.mail.kaderRelease;
+
+  return {
+    audience: "notice",
+    subjectLine: words.subject(team),
+    origin,
+    paragraphs: [[words.lead(count, team, saisonId)]],
   };
 }

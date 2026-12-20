@@ -72,6 +72,8 @@ export type AufstellungSpieler = {
    * `startersMax` are, and no more of them than that gap leaves.
    */
   nominee?: boolean;
+  /** Why no list may name the pupil while the line-up does not, shown in his facts' place; the last line-up leaves him out. */
+  locked?: Copy;
   /**
    * What a pupil the squad no longer holds is: before the lock the reason his mark warns with, and once taken out then, no
    * list offers him again.
@@ -301,12 +303,19 @@ export function Aufstellung({
     return pupil === null ? row.length : row.indexOf(pupil);
   };
 
-  /** A pupil's row in a list choosing for `to`, which `holder` holds; a nominee coming in past the gap is locked. */
+  /**
+   * A pupil's row in a list choosing for `to`, which `holder` holds: one coming in is locked where his own reason
+   * says so, or as a nominee past the gap.
+   */
   const rowOf = (pupil: AufstellungSpieler, to: Place, holder: string | null): SpotRow => {
     const next = moved(value, pupil.id, to, holder);
-    const locked = pupil.nominee === true && placeOf(value, pupil.id) === null && !fits(next);
+    const comesIn = placeOf(value, pupil.id) === null;
+    const reason = !comesIn
+      ? null
+      : (pupil.locked ?? (pupil.nominee === true && !fits(next) ? COPY.aufstellung.nomineeLocked(startersMax) : null));
+    const locked = reason !== null;
     return {
-      ...listed(pupil, locked ? COPY.aufstellung.nomineeLocked(startersMax) : pastLock ? null : (pupil.gone ?? null)),
+      ...listed(pupil, reason ?? (pastLock ? null : (pupil.gone ?? null))),
       locked,
       onChoose: () => {
         // The focus goes to the „+“ where an add leaves one standing, else to the pupil chosen.
@@ -406,12 +415,14 @@ export function Aufstellung({
   /** What stands on a spot: its pupil, an entry naming nobody, or nobody. */
   const spotOf = (slot: number) => (namelessAt.has(slot) ? namelessMark(slot) : controlOf(slot, byId.get(value.spots[slot] ?? FREE)));
 
-  // The last line-up in place of the draft, leaving out a nominee the gap has no room for.
+  // The last line-up in place of the draft, leaving out a locked pupil and a nominee the gap has no room for.
   const adopt = (taken: AufstellungValue) => {
     const spots = taken.spots.map((one, slot) => (namelessAt.has(slot) ? FREE : one));
     // A starter whose spot a nameless one holds takes a free spot.
     for (const one of taken.spots) if (one !== FREE && !spots.includes(one)) seat(spots, one);
     let next: AufstellungValue = { ...taken, spots };
+    for (const pupil of [...pupilsOf(taken.spots), ...pupilsOf(taken.bench)])
+      if (pupil.locked !== undefined) next = moved(next, pupil.id, null, null);
     for (const pupil of [...pupilsOf(taken.spots), ...pupilsOf(taken.bench)].reverse())
       if (pupil.nominee === true && !fits(next)) next = moved(next, pupil.id, null, null);
     setKept(null);

@@ -428,6 +428,7 @@ describe("each form's posted names meet its lane's keys", () => {
               },
             ],
             invitation: { facts: [], live: null },
+            kader: { facts: [] },
             austrittSetup: null,
           }}
         />,
