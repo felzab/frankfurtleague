@@ -765,8 +765,10 @@ class MadeUpLeague:
         return self.seats(Mail(owner, sent_on, False), states)
 
     def journey_seat(self, team_name: str, ansprechperson: Mapping[str, str], stellvertretung: SeatState | None = None) -> None:
-        """One Ansprechperson, since a journey answers a date and admits a pupil as no Trainer may, seated a month ago on
-        `team_name`'s running season and confirmed next day, never on a departing club."""
+        """One Ansprechperson, seated a month ago on `team_name`'s running season and confirmed next day, never on a departing club.
+
+        An Ansprechperson, since a journey answers a date and admits a pupil as no Trainer may.
+        """
 
         if team_name == DESKTOP["departing"]["team"]:
             raise ValueError(f"{team_name} holds a journey's seat and departs in another journey")
@@ -913,6 +915,9 @@ class MadeUpLeague:
         retired_on: int | None = None,
         rolle: str | None = None,
     ) -> dict[str, Any]:
+        # Every seeded row released on its season's first day, so the journeys' line-ups name whom they pick; a pupil a
+        # journey admits waits on the league as every admission does.
+        starts = {FINISHED: self.finished, RUNNING: self.running}[saison].saison["start_date"]
         return saison_spieler_document(
             person["_id"],
             saison,
@@ -923,6 +928,7 @@ class MadeUpLeague:
             position=position,
             nummer=nummer,
             inactive_since=None if retired_on is None else self.day(retired_on),
+            freigegeben_at=starts,
         )
 
     def _kader_rows(self) -> None:

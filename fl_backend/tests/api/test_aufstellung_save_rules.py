@@ -16,8 +16,8 @@ from app.shared.schemas.bounds import AUFSTELLUNG_STARTERS_MAX
 REGULAR = [ObjectId() for _ in range(12)]
 NOMINEES = [ObjectId() for _ in range(2)]
 KADER = [
-    *({"spieler_id": pupil, "is_nachnominiert": False} for pupil in REGULAR),
-    *({"spieler_id": pupil, "is_nachnominiert": True} for pupil in NOMINEES),
+    *({"spieler_id": pupil, "is_nachnominiert": False, "freigegeben_at": "2026-08-01"} for pupil in REGULAR),
+    *({"spieler_id": pupil, "is_nachnominiert": True, "freigegeben_at": "2026-08-01"} for pupil in NOMINEES),
 ]
 LIVE_KADER = [{**row, "inactive_since": None} for row in KADER]
 

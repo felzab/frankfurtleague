@@ -327,6 +327,17 @@ registration window ended, which stands the row outside `max_kader_size`.\
 **In code:** `fl_backend/app/api/spieler/schemas.py :: FLSaisonSpielerRow`; the verdict
 `fl_backend/app/api/saisons/services.py :: entry_is_a_nominee`.
 
+### `Freigabe` · `freigegeben_at`
+
+**Is:** the league's release of one squad row for play, which the participation contract requires
+before a registered pupil plays, a late entry included: the day it was given, on the
+`saison_spieler` row, null while the row waits. Every admission writes it null, a retired row's
+re-admission included. An administrator releases every waiting live row of one club's squad in one
+press, „Kader freigeben“, `release` in code, and a line-up names no pupil whose row waits.\
+**In code:** `fl_backend/app/api/spieler/schemas.py :: FLSaisonSpielerRow`; the press
+`fl_backend/app/api/teams/admin_router.py :: post_kader_release`; the line-up's refusal
+`fl_backend/app/api/aufstellungen/services.py :: find_unreleased_refusal`.
+
 ### `rolle`
 
 **Is:** which of a squad's leading roles a player holds, the Kapitän or the Co-Kapitän of one team
@@ -581,7 +592,8 @@ of a season, is `mail` in code and „senden“ on screen.\
 
 **Is:** a team taking one registered pupil into its squad: the Ansprechperson's or the
 Stellvertretung's decision on one confirmed `Registrierung` of their team, pressed as „Aufnehmen“.
-It is not `annehmen`, the administrator's acceptance of a school's `Bewerbung`.\
+The pupil plays once the league's [`Freigabe`](#freigabe--freigegeben_at) follows. It is not
+`annehmen`, the administrator's acceptance of a school's `Bewerbung`.\
 **In code:** `fl_backend/app/api/registrierungen/person_router.py :: admit`.
 
 ### `Berechtigung` · `grant`

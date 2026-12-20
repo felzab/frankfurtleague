@@ -69,6 +69,7 @@ import type {
   FLInvitationMintResponse,
   FLInvitationsMailResponse,
   FLInvitationViewResponse,
+  FLKaderReleaseResponse,
   FLKaderResponse,
   FLKontaktSeatPayload,
   FLKontaktSeatResponse,
@@ -3441,6 +3442,27 @@ export const teamsPostInvitationMail = async (
     method: "POST",
     headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
     body: JSON.stringify(fLInvitationMailPayload),
+  });
+};
+
+export const getTeamsPostKaderReleaseUrl = (teamId: string, saisonId: string) => {
+  return `/api/teams/${encodeURIComponent(String(teamId))}/saisons/${encodeURIComponent(String(saisonId))}/kader/release`;
+};
+
+/**
+ * Release, as of today, every live squad row of this team's season the league has not released, `released` counting them.
+ *
+ * Pressed again it takes the rows admitted since; each confirmed seat is mailed the count where the press released any.
+ * @summary Release every waiting row of this team's squad for play
+ */
+export const teamsPostKaderRelease = async (
+  teamId: string,
+  saisonId: string,
+  options?: Parameters<typeof adminKeyTransport>[1],
+): Promise<FLKaderReleaseResponse> => {
+  return adminKeyTransport<FLKaderReleaseResponse>(getTeamsPostKaderReleaseUrl(teamId, saisonId), {
+    ...options,
+    method: "POST",
   });
 };
 

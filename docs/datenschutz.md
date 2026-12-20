@@ -114,6 +114,7 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
   - People and data:
     - pupils from 16, with name, address, birthdate, shirt number, position and Stufe;
     - the role of Kapitän or Co-Kapitän, where a team's contact seat sets one;
+    - the day the league released the pupil for play, which an administrator sets for each squad;
     - the publication scope and the media answer, with their evidence;
     - the registration link's entry, naming its team and season.
   - Recipients: administrators; the team's seats, of whom the Ansprechperson and the Stellvertretung

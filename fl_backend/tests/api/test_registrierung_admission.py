@@ -398,6 +398,24 @@ class TestTheLateEntry:
         assert marked is True
 
 
+class TestTheFreigabe:
+    async def test_an_admission_waits_on_the_league_a_released_retired_row_re_admitted_included(self, mongo_replica_set_url: str):
+        """Kept from the retired row, the league's earlier release would field a pupil it never released for this admission."""
+
+        stored_id = ObjectId()
+
+        async with on_a_league(mongo_replica_set_url) as (database, client):
+            await database[Collection.SPIELER].insert_one(a_stored_person(stored_id))
+            await database[Collection.SAISON_SPIELER].insert_one(
+                documents.saison_spieler_document(stored_id, SAISON_ID, TEAM_OID, freigegeben_at="2026-03-01", inactive_since="2026-03-10")
+            )
+            await admit(database, client, await seed(database, registrierung_document()))
+
+            row = await admitted_row(database)
+
+        assert (row["spieler_id"], row["inactive_since"], row["freigegeben_at"]) == (stored_id, None, None)
+
+
 class TestTheStufe:
     async def test_a_stufe_the_saison_no_longer_offers_is_refused_and_writes_nothing(self, mongo_replica_set_url: str):
         """Seeded past the submission's own refusal, which is how a season narrowed after the pupil registered reaches the admission."""

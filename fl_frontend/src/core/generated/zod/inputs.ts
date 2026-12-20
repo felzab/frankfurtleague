@@ -3263,6 +3263,19 @@ export const TeamsPostInvitationMailBody = zod
   .describe("The team's live link, to be mailed to its confirmed seats.");
 
 /**
+ * Release, as of today, every live squad row of this team's season the league has not released, `released` counting them.
+ *
+ * Pressed again it takes the rows admitted since; each confirmed seat is mailed the count where the press released any.
+ * @summary Release every waiting row of this team's squad for play
+ */
+export const teamsPostKaderReleasePathTeamIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
+
+export const TeamsPostKaderReleaseParams = zod.object({
+  team_id: zod.string().regex(teamsPostKaderReleasePathTeamIdRegExp),
+  saison_id: zod.string(),
+});
+
+/**
  * Write the person one seat holds on the row's `version`, a newly seated person owed a fresh link whose address `email` names.
  *
  * The same person, address and name folded, keeps the seat's record and link, and where the Trainer holds a second seat

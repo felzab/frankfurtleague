@@ -125,6 +125,8 @@ class FLSaisonSpielerRow(Anchored):
     nummer: str | None
     # The day this squad row was retired, which is not the day the person left the league.
     inactive_since: CustomOptionalDateString
+    # The day the league released this row for play, its Freigabe; null while it waits, and again on each admission.
+    freigegeben_at: CustomOptionalDateString
     version: int
 
 
@@ -142,6 +144,7 @@ class FLSpielerAdminRow(BaseReadModel):
     stufe: FLSpielerStufe | None
     is_nachnominiert: bool
     inactive_since: CustomOptionalDateString
+    freigegeben_at: CustomOptionalDateString
     # Judged within the row's own squad: two clubs' number 7 are two shirts.
     nummer_double: bool
 
@@ -175,6 +178,7 @@ class FLSpielerSaisonKader(_SaisonSpielerWritable, BaseReadModel):
     team_name: str | None
     is_nachnominiert: bool
     inactive_since: CustomOptionalDateString
+    freigegeben_at: CustomOptionalDateString
     nummer_double: bool
 
 
@@ -211,6 +215,8 @@ class FLKaderRow(BaseReadModel):
     is_nachnominiert: bool
     # Set, the row is ausgetragen and read-only to a representative: only the administrator brings it back.
     inactive_since: CustomOptionalDateString
+    # Null while the league has not released the row, which keeps its pupil out of every line-up.
+    freigegeben_at: CustomOptionalDateString
     # Composed on read and stored nowhere, so it cannot go stale beside the rows it compares.
     nummer_double: bool
     # The writes counted so far, which the editor's save sends back.
@@ -232,6 +238,12 @@ class FLKaderResponse(BaseReadModel):
     allowed_stufen: list[FLSpielerStufe] = Field(min_length=1)
     kader_room: FLKaderRoom
     kader: list[FLKaderRow]
+
+
+class FLKaderReleaseResponse(BaseReadModel):
+    """What a squad's release took: every live row of it the league had not released, 0 where none was waiting."""
+
+    released: int = Field(ge=0)
 
 
 class _KaderRowFields(BasePayload):
@@ -283,6 +295,7 @@ class FLSpielerSelfKaderRow(BaseModel):
     rolle: FLSpielerRolle | None
     is_nachnominiert: bool
     inactive_since: CustomOptionalDateString
+    freigegeben_at: CustomOptionalDateString
     # Their goals of the season as the Torschützen count them, for every club they played it for: their own figure,
     # whatever their consent withholds from the public list.
     tore: int = Field(ge=0)
