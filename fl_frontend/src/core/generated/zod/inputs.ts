@@ -2249,11 +2249,11 @@ export const SpielbestaetigungenPostSchiedsrichterAnswerBody = zod
   .describe("A referee's answer about one row naming them: a decline gives a reason, which the administrator reads.");
 
 /**
- * Record one club's answer about one Ansetzung, from whichever of its confirmed seats presses first, and the seat it came from.
+ * Record one club's answer about one Ansetzung, from whichever of its two confirmed signatory seats presses first, and that seat.
  *
  * It writes no fixture, and refuses a decline's proposal on the save's judgements of its day, its sides and its clashes,
  * never on the booked referee, whom the administrator's save of that date judges.
- * @summary Confirm a fixture's Ansetzung as the team's seat holder, or decline it proposing another date
+ * @summary Confirm a fixture's Ansetzung as the team's Ansprechperson or Stellvertretung, or decline it proposing another date
  */
 export const spielbestaetigungenPostTeamAnswerPathSpielbestaetigungIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
 

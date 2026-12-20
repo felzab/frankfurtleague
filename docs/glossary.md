@@ -101,18 +101,19 @@ by an administrator. It is not a `Registrierung`, a pupil's entry into a team al
 ### `Registrierung`
 
 **Is:** one pupil's registration to play one season for one team, submitted through that team's
-`Einladung` and decided by its contact seats; `status` is `submitted` or `declined`, because an
-admission deletes the row. It is not a `Bewerbung`, a school applying to play, and it puts the pupil
-on no squad until a seat admits them.\
+`Einladung` and decided by its Ansprechperson or Stellvertretung; `status` is `submitted` or
+`declined`, because an admission deletes the row. It is not a `Bewerbung`, a school applying to
+play, and it puts the pupil on no squad until one of those two admits them.\
 **In code:** `fl_backend/app/api/registrierungen/schemas.py :: FLRegistrierungRecord`.\
 **See:** [`domain.md`](domain.md#what-is-held-true-together).
 
 ### `Spielbestätigung` · `Spielbestaetigung`
 
 **Is:** one party's answer about one `Ansetzung` of one fixture, stored as a row of
-`spielbestaetigungen`: a club's, given by whichever of its confirmed contact seats answers first, a
-booked referee's, or one an administrator records for either. It is not a
-[`Bestätigung`](#bestätigung--confirmation), and it confirms nothing about the person answering.\
+`spielbestaetigungen`: a club's, given by whichever of its confirmed Ansprechperson and
+Stellvertretung answers first, a booked referee's, or one an administrator records for either. It is
+not a [`Bestätigung`](#bestätigung--confirmation), and it confirms nothing about the person
+answering.\
 **In code:** `fl_backend/app/api/spielbestaetigungen/schemas.py :: FLSpielbestaetigungRecord`, its
 state `fl_backend/app/api/spielbestaetigungen/services.py :: state_of`.\
 **See:** [`domain.md`](domain.md#what-is-held-true-together).
@@ -395,7 +396,11 @@ school of no kind.\
 
 **Is:** the three people the league reaches a team through, in three seats: an Ansprechperson, a
 Stellvertretung and a Trainer. They stand on a `saison_teams` row and on an application, and they
-are one season's people: a new season collects them again.\
+are one season's people: a new season collects them again. The Ansprechperson and the
+Stellvertretung are the participation contract's „Mannschaftsverantwortliche“, who sign it for the
+team, so only they confirm a fixture and admit a pupil. The Trainer is its „dritter
+Ansprechpartner“, who may be a minor and binds the team to nothing: the seat reads every team page
+and mail, enters line-ups and edits the squad.\
 **In code:** `fl_backend/app/api/teams/schemas.py :: FLSaisonTeamKontakte` over `:: FLKontaktperson`
 and `:: FLKontaktKenntnisnahme`.\
 **See:** [`domain.md`](domain.md#the-entities-and-what-holds-them-together).
@@ -404,10 +409,12 @@ and `:: FLKontaktKenntnisnahme`.\
 
 **Is:** one place in `kontakte`, „Sitz“ on screen: the Ansprechperson, the Stellvertretung or the
 Trainer, on a `saison_teams` row and on an application. Each seat holds one person, and one person
-holds two where `trainer_is_also` names the Trainer's second. It is never `rolle`, the captaincy.\
+holds two where `trainer_is_also` names the Trainer's second, acting from the second where it binds
+the team. It is never `rolle`, the captaincy.\
 **In code:** `fl_backend/app/shared/schemas/literals.py :: FLKontaktSeat`, every module iterating
 `:: KONTAKT_SEATS`; a signed-in person's seats
-`fl_backend/app/api/identity/schemas.py :: FLSubjectSeat`.
+`fl_backend/app/api/identity/schemas.py :: FLSubjectSeat`; the two binding the team
+`fl_backend/app/api/identity/services.py :: SIGNATORY_SEATS`.
 
 ### `Einwilligung` · `Kenntnisnahme`
 
@@ -563,18 +570,18 @@ person's name and no address but an administrator's and a grant act's grantee's.
 
 **Is:** the link one team registers its players through: one minted registration link for one team's
 season, a row of `invitations` that names nobody. It is not a `Bestätigung`: it authorises
-submitting one `Registrierung`, which the team's seats then decide. On screen it is the
-„Registrierungslink“. Sending it to the confirmed seats, one team's or every team's of a season, is
-`mail` in code and „senden“ on screen.\
+submitting one `Registrierung`, which the team's Ansprechperson or Stellvertretung then decides. On
+screen it is the „Registrierungslink“. Sending it to the confirmed seats, one team's or every team's
+of a season, is `mail` in code and „senden“ on screen.\
 **In code:** `fl_backend/app/api/invitations/schemas.py :: FLInvitationRecord`, minted by
 `fl_backend/app/api/teams/admin_router.py :: post_invitation` and mailed by its
 `post_invitation_mail` and `fl_backend/app/api/saisons/admin_router.py :: post_invitations_mail`.
 
 ### `aufnehmen` · `admit`
 
-**Is:** a team taking one registered pupil into its squad: a contact seat's decision on one
-confirmed `Registrierung` of their team, pressed as „Aufnehmen“. It is not `annehmen`, the
-administrator's acceptance of a school's `Bewerbung`.\
+**Is:** a team taking one registered pupil into its squad: the Ansprechperson's or the
+Stellvertretung's decision on one confirmed `Registrierung` of their team, pressed as „Aufnehmen“.
+It is not `annehmen`, the administrator's acceptance of a school's `Bewerbung`.\
 **In code:** `fl_backend/app/api/registrierungen/person_router.py :: admit`.
 
 ### `Berechtigung` · `grant`

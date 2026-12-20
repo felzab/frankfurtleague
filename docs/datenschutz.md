@@ -116,9 +116,10 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     - the role of Kapitän or Co-Kapitän, where a team's contact seat sets one;
     - the publication scope and the media answer, with their evidence;
     - the registration link's entry, naming its team and season.
-  - Recipients: administrators; the team's seats, who decide an admission; the booked referee, who
-    reads both squads for their fixture's report while the fixture takes one and its season runs;
-    the public, as section 4 says; Meta, of the name and the media on Instagram (section 7).
+  - Recipients: administrators; the team's seats, of whom the Ansprechperson and the Stellvertretung
+    decide an admission; the booked referee, who reads both squads for their fixture's report while
+    the fixture takes one and its season runs; the public, as section 4 says; Meta, of the name and
+    the media on Instagram (section 7).
 - **Referees** (`schiedsrichter`).
   - Purpose and basis: booking and paying who officiates; Art. 6(1)(f), the name's publication and
     media on consent.
