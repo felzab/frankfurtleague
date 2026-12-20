@@ -23,7 +23,12 @@ import { buildGrantEmail } from "./grantEmail";
 import { buildInvitationEmail } from "./invitationEmail";
 import { buildKontaktConfirmationEmail } from "./kontaktEmail";
 import { buildPasskeyEmail } from "./passkeyEmail";
-import { buildKaderNoticeEmail, buildRegistrierungAbsageEmail, buildRegistrierungConfirmationEmail } from "./registrierungEmail";
+import {
+  buildKaderNoticeEmail,
+  buildKaderReleaseEmail,
+  buildRegistrierungAbsageEmail,
+  buildRegistrierungConfirmationEmail,
+} from "./registrierungEmail";
 import { buildPictureRemovedEmail, buildReportEmail, buildReportNoticeEmail } from "./reportEmail";
 import { buildSchiedsrichterConfirmationEmail } from "./schiedsrichterEmail";
 import {
@@ -120,6 +125,7 @@ const MAIL_KINDS: { [A in OutboxKind]: MailBuilder<A> } = {
   registrierung_absage: buildRegistrierungAbsageEmail,
   kader_admitted: buildKaderNoticeEmail,
   kader_retired: buildKaderNoticeEmail,
+  kader_released: buildKaderReleaseEmail,
   invitation: (data, handout) => buildInvitationEmail(data, minted(handout)),
   kontakt_confirmation: (data, handout) => buildKontaktConfirmationEmail(data, minted(handout)),
   ban: buildBanEmail,

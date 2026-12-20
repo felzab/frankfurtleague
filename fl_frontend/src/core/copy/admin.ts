@@ -326,6 +326,8 @@ export const ADMIN_COPY = catalogue({
     /** The link box's day from which an entry through the link is a Nachnominierung, the link opening on until the season ends. */
     nomineeFrom: NOMINEE_FROM,
     linkOnce: "Der Link ist nur jetzt zu sehen.",
+    /** Why the squad's release is locked: every live row of it stands released already. */
+    nobodyWaits: "Niemand wartet auf Freigabe",
     linkVoidConsequence: COPY.team.linkVoidConsequence,
     dangerBox: (austritt: boolean, retirement: boolean) =>
       austritt && retirement ? `Austritt und ${RETIREMENT}` : austritt ? "Austritt" : RETIREMENT,
@@ -491,6 +493,7 @@ export const ADMIN_COPY = catalogue({
       "team.replaced": "Team ersetzt",
       "team.invitation_created": "Registrierungslink angelegt",
       "team.invitation_withdrawn": "Registrierungslink zurückgezogen",
+      "team.kader_released": "Kader freigegeben",
       "bewerbung.accepted": "Bewerbung angenommen",
       "bewerbung.declined": "Bewerbung abgelehnt",
       "bewerbung.seat_changed": SEAT_CHANGED,

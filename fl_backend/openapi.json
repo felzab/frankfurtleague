@@ -172,6 +172,7 @@
           "kader_nummer_outside_range",
           "kader_stufe_not_allowed",
           "spieler_not_in_kader",
+          "spieler_not_freigegeben",
           "state_ergebnis_on_a_non_event",
           "state_forfeit_without_two_sides",
           "swap_not_a_swap",
@@ -1066,6 +1067,7 @@
           "team.replaced",
           "team.invitation_created",
           "team.invitation_withdrawn",
+          "team.kader_released",
           "bewerbung.accepted",
           "bewerbung.declined",
           "bewerbung.seat_changed",
@@ -2695,6 +2697,18 @@
             ],
             "title": "First Name"
           },
+          "freigegeben_at": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Freigegeben At"
+          },
           "is_nachnominiert": {
             "title": "Is Nachnominiert",
             "type": "boolean"
@@ -2754,7 +2768,8 @@
           "nummer",
           "position",
           "rolle",
-          "is_nachnominiert"
+          "is_nachnominiert",
+          "freigegeben_at"
         ],
         "title": "FLAufstellungSpieler",
         "type": "object"
@@ -5468,6 +5483,52 @@
         "title": "FLKaderNoticeData",
         "type": "object"
       },
+      "FLKaderReleaseData": {
+        "description": "A team's word that the league released pupils of its squad, to one confirmed contact seat, owed at the release.",
+        "properties": {
+          "count": {
+            "minimum": 1.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "kader_released",
+            "title": "Kind",
+            "type": "string"
+          },
+          "saison_id": {
+            "title": "Saison Id",
+            "type": "string"
+          },
+          "team": {
+            "title": "Team",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "team",
+          "saison_id",
+          "count"
+        ],
+        "title": "FLKaderReleaseData",
+        "type": "object"
+      },
+      "FLKaderReleaseResponse": {
+        "description": "What a squad's release took: every live row of it the league had not released, 0 where none was waiting.",
+        "properties": {
+          "released": {
+            "minimum": 0.0,
+            "title": "Released",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "released"
+        ],
+        "title": "FLKaderReleaseResponse",
+        "type": "object"
+      },
       "FLKaderResponse": {
         "description": "A team's squad for one season, live and ausgetragen rows alike, with the Stufen the season's rules offer.",
         "properties": {
@@ -5524,6 +5585,18 @@
             "minLength": 1,
             "title": "First Name",
             "type": "string"
+          },
+          "freigegeben_at": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Freigegeben At"
           },
           "inactive_since": {
             "anyOf": [
@@ -5617,6 +5690,7 @@
           "rolle",
           "is_nachnominiert",
           "inactive_since",
+          "freigegeben_at",
           "nummer_double",
           "version"
         ],
@@ -6567,6 +6641,7 @@
                 "grant": "#/components/schemas/FLGrantData",
                 "invitation": "#/components/schemas/FLInvitationData",
                 "kader_admitted": "#/components/schemas/FLKaderNoticeData",
+                "kader_released": "#/components/schemas/FLKaderReleaseData",
                 "kader_retired": "#/components/schemas/FLKaderNoticeData",
                 "kontakt_confirmation": "#/components/schemas/FLKontaktLinkData",
                 "passkey_added": "#/components/schemas/FLPasskeyData",
@@ -6677,6 +6752,9 @@
               },
               {
                 "$ref": "#/components/schemas/FLKaderNoticeData"
+              },
+              {
+                "$ref": "#/components/schemas/FLKaderReleaseData"
               },
               {
                 "$ref": "#/components/schemas/FLInvitationData"
@@ -14994,6 +15072,18 @@
             "title": "First Name",
             "type": "string"
           },
+          "freigegeben_at": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Freigegeben At"
+          },
           "inactive_since": {
             "anyOf": [
               {
@@ -15078,6 +15168,7 @@
           "stufe",
           "is_nachnominiert",
           "inactive_since",
+          "freigegeben_at",
           "nummer_double"
         ],
         "title": "FLSpielerAdminRow",
@@ -15263,6 +15354,18 @@
       "FLSpielerSaisonKader": {
         "description": "The squad row the editor stands on, with the name its club plays the season under.",
         "properties": {
+          "freigegeben_at": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Freigegeben At"
+          },
           "inactive_since": {
             "anyOf": [
               {
@@ -15350,6 +15453,7 @@
           "team_name",
           "is_nachnominiert",
           "inactive_since",
+          "freigegeben_at",
           "nummer_double"
         ],
         "title": "FLSpielerSaisonKader",
@@ -15644,6 +15748,18 @@
       "FLSpielerSelfKaderRow": {
         "description": "One squad row as its own pupil reads it, with the name the club played that season under.",
         "properties": {
+          "freigegeben_at": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Freigegeben At"
+          },
           "inactive_since": {
             "anyOf": [
               {
@@ -15730,6 +15846,7 @@
           "rolle",
           "is_nachnominiert",
           "inactive_since",
+          "freigegeben_at",
           "tore"
         ],
         "title": "FLSpielerSelfKaderRow",
@@ -17760,6 +17877,11 @@
             "title": "Gruppen",
             "type": "array"
           },
+          "kader_waiting": {
+            "minimum": 0.0,
+            "title": "Kader Waiting",
+            "type": "integer"
+          },
           "link": {
             "anyOf": [
               {
@@ -17832,7 +17954,8 @@
           "gruppe_locked",
           "taken_trikot_farben",
           "retire_blocked_by",
-          "link"
+          "link",
+          "kader_waiting"
         ],
         "title": "FLTeamSaisonAdminResponse",
         "type": "object"
@@ -18436,6 +18559,7 @@
           "payload_refused",
           "bewerbung_submission_subject_unresolved",
           "spieler_not_in_kader",
+          "spieler_not_freigegeben",
           "eligibility_disqualified",
           "state_forfeit_without_two_sides",
           "state_ergebnis_on_a_non_event",
@@ -25267,6 +25391,58 @@
           }
         ],
         "summary": "Mail this team's live registration link to its confirmed contact seats",
+        "tags": [
+          "teams"
+        ]
+      }
+    },
+    "/api/teams/{team_id}/saisons/{saison_id}/kader/release": {
+      "post": {
+        "description": "Release, as of today, every live squad row of this team's season the league has not released, `released` counting them.\n\nPressed again it takes the rows admitted since; each confirmed seat is mailed the count where the press released any.",
+        "operationId": "teams_post_kader_release",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-fA-F]{24}$",
+              "title": "Team Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "saison_id",
+            "required": true,
+            "schema": {
+              "title": "Saison Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FLKaderReleaseResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure",
+            "description": "A refusal or a fault, its status naming which"
+          }
+        },
+        "security": [
+          {
+            "AdminKey": []
+          }
+        ],
+        "summary": "Release every waiting row of this team's squad for play",
         "tags": [
           "teams"
         ]

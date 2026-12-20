@@ -5,7 +5,7 @@ import { getAdminHolder } from "@/core/auth/guards";
 import { now } from "@/core/clock";
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
-import { dayIn, dayOf, formatDate } from "@/core/format";
+import { dayIn, dayOf, formatDate, formatNumber } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { removePicture } from "@/features/reports/removalActs";
@@ -71,6 +71,10 @@ function rowOf(read: FLTeamSaisonAdminResponse, membership: FLTeamMembership, li
       facts: linkFactsOf(link, saison),
       live: link.invitation?.id ?? null,
       sendLocked: sendLockOf(link, saison),
+    },
+    kader: {
+      facts: [{ label: COPY.shared.state.notReleased, value: { record: formatNumber(read.kader_waiting) }, figures: true }],
+      ...(read.kader_waiting === 0 ? { releaseLocked: WORDS.nobodyWaits } : {}),
     },
     ...(austritt === null ? {} : { departed: true }),
     austrittSetup:

@@ -138,6 +138,7 @@ export const Code = {
   kader_nummer_outside_range: "kader_nummer_outside_range",
   kader_stufe_not_allowed: "kader_stufe_not_allowed",
   spieler_not_in_kader: "spieler_not_in_kader",
+  spieler_not_freigegeben: "spieler_not_freigegeben",
   state_ergebnis_on_a_non_event: "state_ergebnis_on_a_non_event",
   state_forfeit_without_two_sides: "state_forfeit_without_two_sides",
   swap_not_a_swap: "swap_not_a_swap",
@@ -536,6 +537,7 @@ export const FLAction = {
   teamreplaced: "team.replaced",
   teaminvitation_created: "team.invitation_created",
   teaminvitation_withdrawn: "team.invitation_withdrawn",
+  teamkader_released: "team.kader_released",
   bewerbungaccepted: "bewerbung.accepted",
   bewerbungdeclined: "bewerbung.declined",
   bewerbungseat_changed: "bewerbung.seat_changed",
@@ -1115,6 +1117,7 @@ export const FLSpielerPosition = {
  */
 export interface FLAufstellungSpieler {
   first_name: string | null;
+  freigegeben_at: string | null;
   is_nachnominiert: boolean;
   last_name: string | null;
   nummer: string | null;
@@ -2356,11 +2359,31 @@ export interface FLKaderNoticeData {
 }
 
 /**
+ * A team's word that the league released pupils of its squad, to one confirmed contact seat, owed at the release.
+ */
+export interface FLKaderReleaseData {
+  /** @minimum 1 */
+  count: number;
+  kind: "kader_released";
+  saison_id: string;
+  team: string;
+}
+
+/**
+ * What a squad's release took: every live row of it the league had not released, 0 where none was waiting.
+ */
+export interface FLKaderReleaseResponse {
+  /** @minimum 0 */
+  released: number;
+}
+
+/**
  * One squad row as its team's seat holder reads it, the surname whole and no address or telephone number.
  */
 export interface FLKaderRow {
   /** @minLength 1 */
   first_name: string;
+  freigegeben_at: string | null;
   inactive_since: string | null;
   is_nachnominiert: boolean;
   last_name: string | null;
@@ -3170,6 +3193,7 @@ export interface FLOutboxHandout {
     | FLRegistrierungLinkData
     | FLRegistrierungAbsageData
     | FLKaderNoticeData
+    | FLKaderReleaseData
     | FLInvitationData
     | FLBewerbungLinkData
     | FLBewerbungZusageData
@@ -5438,6 +5462,7 @@ export interface FLSpieleSpielplanAdminResponse {
 export interface FLSpielerAdminRow {
   /** @minLength 1 */
   first_name: string;
+  freigegeben_at: string | null;
   inactive_since: string | null;
   is_nachnominiert: boolean;
   last_name: string | null;
@@ -5484,6 +5509,7 @@ export interface FLSpielerPublic {
  * The squad row the editor stands on, with the name its club plays the season under.
  */
 export interface FLSpielerSaisonKader {
+  freigegeben_at: string | null;
   inactive_since: string | null;
   is_nachnominiert: boolean;
   nummer: string | null;
@@ -5528,6 +5554,7 @@ export interface FLSpielerSaisonAdminResponse {
  * One squad row as its own pupil reads it, with the name the club played that season under.
  */
 export interface FLSpielerSelfKaderRow {
+  freigegeben_at: string | null;
   inactive_since: string | null;
   is_nachnominiert: boolean;
   nummer: string | null;
@@ -6062,6 +6089,8 @@ export interface FLTeamSaisonFacts {
 export interface FLTeamSaisonAdminResponse {
   gruppe_locked: boolean;
   gruppen: FLTeamGruppeOffer[];
+  /** @minimum 0 */
+  kader_waiting: number;
   link: FLTeamLinkState | null;
   logo_id: string | null;
   membership: FLTeamMembership | null;
@@ -6187,6 +6216,7 @@ export const FieldCode = {
   payload_refused: "payload_refused",
   bewerbung_submission_subject_unresolved: "bewerbung_submission_subject_unresolved",
   spieler_not_in_kader: "spieler_not_in_kader",
+  spieler_not_freigegeben: "spieler_not_freigegeben",
   eligibility_disqualified: "eligibility_disqualified",
   state_forfeit_without_two_sides: "state_forfeit_without_two_sides",
   state_ergebnis_on_a_non_event: "state_ergebnis_on_a_non_event",

@@ -149,6 +149,8 @@ export const COPY = catalogue({
       /** A club's decline and a referee's alike; a match called off reads as its event, „Ausgefallen“. */
       declined: DECLINED,
       nominee: "Nachnominiert",
+      /** A squad row the league has not released, whose pupil no line-up may name. */
+      notReleased: "Nicht freigegeben",
       /** A turned-down date proposal: the fixture keeps its date. */
       kept: "Termin bleibt",
       linkSent: SENT,
@@ -254,6 +256,7 @@ export const COPY = catalogue({
         save: SAVED,
         retire: RETIRED,
         admit: "Aufgenommen",
+        release: "Freigegeben",
         send: SENT,
         decline: DECLINED,
         accept: "Angenommen",

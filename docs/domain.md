@@ -159,9 +159,10 @@ league already. A retired row holds no place, and its person returns by its reac
 were entered again since. An application whose new school bears a retired club's name revives that
 club instead, with its history, its name and its code, and the club takes the application's full
 name, `schulform` and address, and its website where it gives one. A registration's admission
-rewrites its person's retired squad row of that season. What a retired row loses is new work. A
-retired club is entered into no season (`team_retired`). A retired venue or referee is assigned to
-no fixture that does not already hold it, nor kept on one a save makes unplayed again
+rewrites its person's retired squad row of that season, which then waits on the league's
+[`Freigabe`](glossary.md#freigabe--freigegeben_at) as a new row does. What a retired row loses is
+new work. A retired club is entered into no season (`team_retired`). A retired venue or referee is
+assigned to no fixture that does not already hold it, nor kept on one a save makes unplayed again
 (`booking_unknown_resource`). A retired referee is also kept on no match to be played whose day or
 side a save moves. Both judge the reference being made rather than one merely stored, and reopening
 a fixture makes its references again. That is what lets a venue retire while played or called-off
@@ -296,6 +297,11 @@ closed.
 - **Every goal a referee reports names a pupil of that side's live squad**, in the line-up or not,
   an own goal too. A report keeps the nameless goals an erasure left and takes no further one
   (`spieler_not_in_kader`). A card may name nobody.
+- **A club's line-up names only pupils the league has released.** Every admission waits on an
+  administrator's [`Freigabe`](glossary.md#freigabe--freigegeben_at), one press per club taking each
+  waiting live row of its squad and mailing its confirmed seats how many it took. A save newly
+  naming a pupil whose row waits is refused (`spieler_not_freigegeben`), from a seat and an
+  administrator alike, and a pupil a stored line-up already names stays.
 - **A club's line-up closes to its seats before kick-off.** The contact seats enter it until
   `fl_backend/app/shared/schemas/bounds.py :: AUFSTELLUNG_LOCK_HOURS` before kick-off, counted in
   real hours, and from then on only the administration changes it (`aufstellung_locked`). A missing
@@ -476,7 +482,7 @@ side. Each agreement's new version is compared with it as
 | § 2(7)                                       | That a further contact who is a minor binds the team to nothing | The Trainer seat, which confirms no fixture and admits no pupil                                                                                         |
 | § 4(3), Anlage 1 D and E: „Turnierleitung“   | Who decides a lasting tie and a no-show                         | The league's administration, which places a lasting tie by hand and records a no-show in the match editor                                               |
 | Anlage 1 A 1, Anlage 3 C 3                   | The knockout rounds, and places 3 and 4                         | `fl_backend/app/api/saisons/spielplan.py :: draw_spielplan`, which draws the match for third place; `SERVER_COPY.landing.saisonCourse.platz3`           |
-| Anlage 1 B 1: late entries                   | Who admits a pupil registering late                             | `fl_backend/app/api/registrierungen/services.py :: admits_a_nominee`                                                                                    |
+| Anlage 1 B 1: late entries                   | That a late entry plays only with the league's prior consent    | `fl_backend/app/api/teams/admin_router.py :: post_kader_release`                                                                                        |
 | Anlage 1 B 1: who may play                   | The age a pupil must have reached                               | `fl_backend/app/shared/schemas/bounds.py :: REGISTRIERUNG_MIN_AGE_YEARS`                                                                                |
 | Anlage 1 B 2                                 | Which school year a pupil plays for                             | The season's `rules.allowed_stufen`; `SERVER_COPY.landing.about.who` and `:: questions.playerAge`                                                       |
 | Anlage 1 C 1                                 | A match's length                                                | `SERVER_COPY.landing.about.rules`                                                                                                                       |
@@ -489,6 +495,7 @@ side. Each agreement's new version is compared with it as
 | § 3(2)                                       | When a club confirms a fixture                                  | `fl_backend/app/shared/schemas/bounds.py :: SPIELBESTAETIGUNG_DEADLINE_DAYS`; `fl_backend/app/api/spielbestaetigungen/services.py :: deadline_of`       |
 | § 3(2): who confirms                         | That a club's signatories confirm a fixture in text form        | `fl_backend/app/api/spielbestaetigungen/person_router.py :: _answering_seat`                                                                            |
 | § 4(5): the team's release                   | That a club's signatories admit a pupil to its squad            | `fl_backend/app/api/identity/crud.py :: refuse_without_a_signatory_seat`, through `fl_backend/app/api/registrierungen/person_router.py :: admit`        |
+| § 4(5): the league's release                 | That a pupil plays only once the league has released them too   | `fl_backend/app/api/teams/admin_router.py :: post_kader_release`; `fl_backend/app/api/aufstellungen/services.py :: find_unreleased_refusal`             |
 | § 7(1)                                       | Who decides a fine                                              | `SERVER_COPY.landing.questions.noShow`                                                                                                                  |
 | Anlage 3 A 1, § 5(1)                         | That a school pays no participation fee                         | `SERVER_COPY.landing.questions.costs`                                                                                                                   |
 | Anlage 3 A 2: the Kostenbeitrag              | That both clubs share a fixture's costs                         | `fl_backend/app/api/spielbestaetigungen/services.py :: kostenbeitrag_of`; `SERVER_COPY.landing.questions.costs`                                         |

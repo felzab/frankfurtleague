@@ -171,6 +171,31 @@ describe("a line-up's spots", () => {
     expect(seen).toHaveBeenLastCalledWith(lineUp({ ...tenStart, 10: 20 }));
   });
 
+  // The harm: a pupil the league has not released named, by a list or by the last line-up taken over, which the save
+  // refuses with nothing on the spot saying why.
+  it("lock a pupil his own reason locks, and leave him out of the last line-up taken over", async () => {
+    const seen = vi.fn();
+    const waiting: AufstellungSpieler = { ...pupil(9), locked: COPY.shared.state.notReleased };
+    renderUnderNext(
+      <Held
+        spieler={[pupil(1, TOR), waiting]}
+        start={lineUp({})}
+        seen={seen}
+        last={lineUp({ 0: 1, 1: 9 })}
+      />,
+      AT_ADDRESS,
+    );
+
+    const list = await open(line(ABWEHR), LINE_UP);
+    await userEvent.click(list.getByRole("option", { name: markOf(9), description: new RegExp(COPY.shared.state.notReleased) }));
+    expect(seen).not.toHaveBeenCalled();
+    await userEvent.keyboard("{Escape}");
+
+    await userEvent.click(screen.getByRole("button", { name: new RegExp(COPY.aufstellung.formation) }));
+    await userEvent.click(screen.getByRole("button", { name: LAST }));
+    expect(seen).toHaveBeenLastCalledWith(lineUp({ 0: 1 }));
+  });
+
   // The harm: a played match's erased starter moved or overwritten, which the write refuses as a spot held twice, or
   // which records another pupil where he played.
   it("keep a nameless starter on his spot, read-only, which no choice takes", async () => {

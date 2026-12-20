@@ -55,6 +55,7 @@ async function landed(inactive_since: string | null, spiel: FLSpielerSaisonSelfS
     kader: {
       inactive_since,
       is_nachnominiert: false,
+      freigegeben_at: "2026-08-01",
       nummer: "9",
       position: "Angriff",
       rolle: null,

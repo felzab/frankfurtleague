@@ -27,6 +27,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 const STATES = {
   active: { label: COPY.shared.state.active, holds: (row: FLSpielerAdminRow) => row.inactive_since === null },
   nominee: { label: COPY.shared.state.nominee, holds: (row: FLSpielerAdminRow) => row.inactive_since === null && row.is_nachnominiert },
+  unreleased: {
+    label: COPY.shared.state.notReleased,
+    holds: (row: FLSpielerAdminRow) => row.inactive_since === null && row.freigegeben_at === null,
+  },
   deregistered: { label: COPY.kader.deregistered, holds: (row: FLSpielerAdminRow) => row.inactive_since !== null },
 };
 

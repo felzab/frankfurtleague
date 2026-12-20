@@ -797,6 +797,17 @@ export const SERVER_COPY = catalogue({
           ["Du stehst nicht mehr im Kader von ", { strong: team }, ` in der ${COPY.shared.saisonNameBound(saison)}.`] as const,
       },
     },
+
+    /** The league's release of a squad's waiting pupils, to each confirmed seat of the team, by how many it took. */
+    kaderRelease: {
+      subject: (team: string) => `${ADMIN_COPY.actionLog.action["team.kader_released"]}: ${team}`,
+      lead: (count: number, team: string, saison: string) =>
+        [
+          `Wir haben ${formatNumber(count)} Spieler im Kader von `,
+          { strong: team },
+          ` in der ${COPY.shared.saisonNameBound(saison)} freigegeben.`,
+        ] as const,
+    },
   },
 
   adminMails: {
@@ -841,6 +852,7 @@ export const SERVER_COPY = catalogue({
         occasion: `${ADMIN_COPY.actionLog.action["registrierung.admitted"]} oder ${ADMIN_COPY.actionLog.action["spieler.reactivated"]}`,
       },
       kader_retired: { name: ADMIN_COPY.actionLog.action["spieler.deregistered"] },
+      kader_released: { name: ADMIN_COPY.actionLog.action["team.kader_released"] },
       sign_in_code: { name: "Anmeldecode" },
       passkey_added: { name: MAIL_NAME.passkeyAdded, recipients: PERSON_ONLY },
       passkey_erased: { name: MAIL_NAME.passkeyErased, recipients: PERSON_ONLY },

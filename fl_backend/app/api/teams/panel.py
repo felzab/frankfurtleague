@@ -133,3 +133,5 @@ class FLTeamSaisonAdminResponse(BaseReadModel):
     retire_blocked_by: str | None
     # Null with `membership`.
     link: FLTeamLinkState | None
+    # The club's live squad rows of the season the league has not released, which the release takes.
+    kader_waiting: int = Field(ge=0)

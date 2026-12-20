@@ -56,6 +56,7 @@ type FLAction = Literal[
     "team.replaced",
     "team.invitation_created",
     "team.invitation_withdrawn",
+    "team.kader_released",
     "bewerbung.accepted",
     "bewerbung.declined",
     "bewerbung.seat_changed",
