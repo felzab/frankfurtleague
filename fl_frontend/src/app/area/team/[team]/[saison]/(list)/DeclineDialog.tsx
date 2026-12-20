@@ -10,20 +10,25 @@ import { TimeField } from "@/kit/TimeField";
 
 import { declineSpielbestaetigung } from "./answerSpielbestaetigung";
 
-import type { Words } from "@/core/copy";
+import type { Copy, Words } from "@/core/copy";
 import type { CalendarDay } from "@/core/format";
 
-/** The day's box offers only days the backend accepts, so any other is marked before anything is sent. */
+/**
+ * The day's box offers only days the backend accepts, so any other is marked before anything is sent; `locked` names
+ * why the person's seat may not answer, its press then opening nothing.
+ */
 export function DeclineDialog({
   id,
   spiel,
   earliest,
   latest,
+  locked,
 }: {
   id: string;
   spiel: Words;
   earliest: CalendarDay;
   latest: CalendarDay | null;
+  locked: Copy | undefined;
 }) {
   return (
     <Dialog
@@ -36,7 +41,7 @@ export function DeclineDialog({
       rules={boxRulesOf(declineSpielbestaetigung)}
       carry={{ id }}
       consequence={AREA_COPY.team.declineConsequence}
-      trigger={{ label: COPY.shared.verb.decline }}>
+      trigger={{ label: COPY.shared.verb.decline, ...(locked === undefined ? {} : { locked }) }}>
       <FieldGroup name={COPY.spielplan.vorschlag}>
         <FieldPair>
           <DateField

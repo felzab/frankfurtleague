@@ -28,6 +28,8 @@ export const AREA_COPY = catalogue({
     declineConsequence: `${LEAGUE_DECIDES}.`,
     /** A lapsed answer's and a waiting proposal's line: the date and its line-up deadline hold until the league moves it. */
     leagueDecides: LEAGUE_DECIDES,
+    /** Why a match answer and an admission stay locked to the Trainer's seat alone: the two seats signing for the team act. */
+    signatoriesOnly: `Nur für ${seatsText(["ansprechperson", "stellvertretung"])}`,
     /** The squad's rows the cap counts, against the cap. */
     kaderCount: (size: number, cap: number) => `${COPY.shared.kader} ${COPY.shared.ofTotal(size, cap)}`,
     /** A card's title, so without the full stop of `COPY.shared.empty.noneOne`. */

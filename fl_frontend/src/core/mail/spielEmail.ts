@@ -134,7 +134,7 @@ function kostenbeitragFacts({
 /** A notice whose lead opens on a pairing or a club's name, which the shell keeps capitalised under the greeting. */
 const onNoun = (mail: Mail): Mail => ({ ...mail, opensOnNoun: true });
 
-/** The deadline and the first-answer rule: any seat of the club answers, so a reader told nothing takes a date already answered for one lost. */
+/** The deadline and the first-answer rule: either signatory answers, so a reader told nothing takes a date already answered for one lost. */
 const answerParagraph = (deadline: string): Paragraph => [WORDS.answerUntil(formatDateLong(dayOf(deadline))), WORDS.firstAnswerCounts];
 
 /**

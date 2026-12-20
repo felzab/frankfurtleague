@@ -389,10 +389,14 @@ export const SERVER_COPY = catalogue({
       shareSettled: (spiel: Words) => `Für ${textOf(spiel)} steht der ${MAIL_NAME.kostenbeitrag} deines Teams fest.`,
       /** The reminder's opening, ahead of the request's ask, which it repeats. */
       noAnswerYet: "Aus deinem Team kam noch keine Antwort.",
-      /** Both answers named before the press, as the page offers both. */
-      confirmAsk: (team: Words) => `Sag den Termin für ${textOf(team)} zu oder schlag einen anderen vor.`,
+      /**
+       * Both answers named before the press, as the page offers both, and the two seats giving them, since the Trainer
+       * reads the mail too and answers nothing.
+       */
+      confirmAsk: (team: Words) =>
+        `Für ${textOf(team)} sagt die Ansprechperson oder die Stellvertretung den Termin zu oder schlägt einen anderen vor.`,
       answerUntil: (day: string) => ["Antworte bis zum ", { strong: day }, "."] as const,
-      /** Any seat of the club answers, and the first answer binds the club. */
+      /** Either seat signing for the club answers, and the first answer binds the club. */
       firstAnswerCounts: "Es gilt die erste Antwort aus deinem Team.",
       kostenbeitrag: {
         mietpreis: `Anteil am ${COPY.shared.mietpreis}`,
@@ -749,8 +753,8 @@ export const SERVER_COPY = catalogue({
       subject: (team: string) => `${ADMIN_COPY.team.registrierungLink}: ${team}`,
       passOn: (saison: string, team: string) =>
         `Gib diesen Link an alle weiter, die in der ${COPY.shared.saisonNameBound(saison)} für ${team} spielen.`,
-      /** Its reader is a contact person, who admits: named as the team, they would wait for somebody else to. */
-      admission: "In den Kader kommt nur, wen du nach dem Anmelden aufnimmst.",
+      /** The two seats that admit, by name, since every seat reads it: named as the team, each would wait for another. */
+      admission: "In den Kader kommt nur, wen die Ansprechperson oder die Stellvertretung nach dem Anmelden aufnimmt.",
       /** A link replacing one the seat was mailed, which opens nothing since. */
       replaced: COPY.team.linkVoidConsequence,
     },

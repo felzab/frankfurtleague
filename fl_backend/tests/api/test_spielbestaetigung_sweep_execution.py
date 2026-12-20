@@ -119,12 +119,12 @@ async def move(
 
 
 async def press_answer(database: AsyncDatabase, client: AsyncMongoClient, row_id: Any, team_id: ObjectId) -> Any:
-    """A club's Zusage to one of its rows, its Trainer signed in."""
+    """A club's Zusage to one of its rows, its Ansprechperson signed in."""
 
     return await post_team_answer(
         spielbestaetigung_id=row_id,
         answer_data=FLSpielbestaetigungTeamAnswerPayload(answer="agreed", vorschlag=None, reason=None),
-        identifier=address(team_id, "trainer"),
+        identifier=address(team_id, "ansprechperson"),
         **wired(post_team_answer, database),
         records=record_collections(database),
         db=client,
@@ -225,7 +225,7 @@ def answered(answer: Literal["agreed", "declined"]) -> dict[str, Any]:
 
     return compose_answer_update(
         answer=answer,
-        seat="trainer",
+        seat="ansprechperson",
         vorschlag=FLSpielbestaetigungAppointment(date=days_after(day=NEXT_WEEK, days=1), time="18:00:00") if answer == "declined" else None,
         reason="Klassenfahrt" if answer == "declined" else None,
         today=TODAY,
@@ -533,7 +533,7 @@ class TestAMovedSpielAsksAgain:
         standing = [row for row in stored if row["closed"] is None]
         assert answered_id in {row["_id"] for row in closed}
         assert [row["closed"]["reason"] for row in closed] == ["ansetzung_changed"] * 3
-        assert (answered["answer"]["kind"], answered["answer"]["by"]["seat"]) == ("agreed", "trainer")
+        assert (answered["answer"]["kind"], answered["answer"]["by"]["seat"]) == ("agreed", "ansprechperson")
         assert next(row for row in closed if row["_id"] == answered_id)["answer"] == answered["answer"]
         assert [row["answer"] for row in closed if row["_id"] != answered_id] == [None, None]
         assert refusals == [Code.ANSETZUNG_UNANSWERABLE, Code.ANSETZUNG_UNANSWERABLE]

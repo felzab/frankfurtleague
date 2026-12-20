@@ -66,9 +66,10 @@ WITHDRAWN_AT = datetime(2026, 4, 1, 9, 0, tzinfo=ZoneInfo("Europe/Berlin"))
 TEAM_OID = ObjectId("6890a1b2c3d4e5f607970001")
 OTHER_TEAM_OID = ObjectId("6890a1b2c3d4e5f607970002")
 
-# Seat holders, as `kontaktperson_document` folds them. This team and season: Anna, Theo
-# (Trainer alone). Otto: another team. Nora: this team in the next season only.
+# Seat holders, as `kontaktperson_document` folds them. This team and season: Anna (Ansprechperson), Stella
+# (Stellvertretung), Theo (Trainer alone). Otto: another team. Nora: this team in the next season only.
 ANNA = "anna@example.com"
+STELLA = "stella@example.com"
 THEO = "theo@example.com"
 OTTO = "otto@example.com"
 NORA = "nora@example.com"
@@ -83,7 +84,7 @@ TOKEN = "hwGqQ4kP6yJr3VnZbT8sXeM2dLuF9aCwR1oY5iN7pKg"
 RULES: Mapping[str, Any] = documents.rules_document(max_kader_size=3, allowed_stufen=["Q1", "Q2"])
 
 
-def kontakte(*, ansprechperson: str, trainer: str | None = None) -> dict[str, Any]:
+def kontakte(*, ansprechperson: str, stellvertretung: str | None = None, trainer: str | None = None) -> dict[str, Any]:
     """Every seat confirmed by its own person, so each grants its panel."""
 
     stamp = "2026-03-21"
@@ -91,7 +92,7 @@ def kontakte(*, ansprechperson: str, trainer: str | None = None) -> dict[str, An
     return {
         "trainer": None if trainer is None else documents.kontaktperson_document(trainer, confirmed_at=stamp),
         "ansprechperson": documents.kontaktperson_document(ansprechperson, confirmed_at=stamp),
-        "stellvertretung": None,
+        "stellvertretung": None if stellvertretung is None else documents.kontaktperson_document(stellvertretung, confirmed_at=stamp),
         "trainer_is_also": None,
     }
 
@@ -114,7 +115,7 @@ async def on_a_league(url: str, *, kader_size: int = 0, registrierung: Any = Non
                     TEAM_OID,
                     "Zorbanax",
                     "ZOX",
-                    kontakte=kontakte(ansprechperson="Anna", trainer="Theo"),
+                    kontakte=kontakte(ansprechperson="Anna", stellvertretung="Stella", trainer="Theo"),
                 ),
                 documents.saison_team_document(SAISON_ID, OTHER_TEAM_OID, "Quillhilde", "QUX", kontakte=kontakte(ansprechperson="Otto")),
             ]
@@ -907,6 +908,33 @@ class TestASeatGrantingNothingHereIsRefused:
         assert after == before
 
 
+class TestTheTrainerDecidesNoRegistrierung:
+    """An admission is the release the participation contract gives the Ansprechperson and the Stellvertretung alone."""
+
+    @pytest.mark.parametrize("operation", ["admit", "decline"])
+    async def test_the_trainers_decision_is_refused_and_writes_nothing(self, mongo_replica_set_url: str, operation: str):
+        async with on_a_league(mongo_replica_set_url) as (database, client):
+            registrierung_id = await seed(database, registrierung_document())
+            before = await everything_in(database)
+            call = {
+                "admit": lambda: admit(database, client, registrierung_id, identifier=THEO),
+                "decline": lambda: decline(database, client, registrierung_id, identifier=THEO),
+            }[operation]
+            code = await refused_code(call())
+
+            after = await everything_in(database)
+
+        assert code == Code.ROLE_NOT_HELD
+        assert after == before
+
+    async def test_the_trainer_reads_the_open_registrierungen(self, mongo_replica_set_url: str):
+        async with on_a_league(mongo_replica_set_url) as (database, client):
+            registrierung_id = await seed(database, registrierung_document())
+            listed = [row.registrierung_id for row in (await read(database, client, identifier=THEO)).registrierungen]
+
+        assert listed == [registrierung_id]
+
+
 class TestTheDecline:
     async def test_a_rival_decision_landing_after_its_read_makes_it_retry_and_miss(self, mongo_replica_set_url: str):
         """The rival's decision stands: the decline's write conflicts with it, and the retry's read finds nothing pending."""
@@ -915,7 +943,7 @@ class TestTheDecline:
             registrierung_id = await seed(database, registrierung_document())
 
             async def the_rival_declines() -> None:
-                await decline(database, client, registrierung_id, reason="other_person", identifier=THEO)
+                await decline(database, client, registrierung_id, reason="other_person", identifier=STELLA)
 
             # After the decline read the pending registration, before it writes.
             registrierungen = InterleavedCollection(database[Collection.REGISTRIERUNGEN], the_rival_declines, after="find_one")
@@ -932,7 +960,7 @@ class TestTheDecline:
         async with on_a_league(mongo_replica_set_url) as (database, client):
             registrierung_id = await seed(database, registrierung_document())
             before = await the_row(database, Collection.REGISTRIERUNGEN, registrierung_id)
-            await decline(database, client, registrierung_id, reason=reason, identifier=THEO)
+            await decline(database, client, registrierung_id, reason=reason, identifier=STELLA)
 
             after = await the_row(database, Collection.REGISTRIERUNGEN, registrierung_id)
             owed = await notes_owed(database)

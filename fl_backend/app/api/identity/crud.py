@@ -40,6 +40,7 @@ from app.api.identity.services import (
     erasure_due,
     find_no_owner_refusal,
     find_role_refusal,
+    find_signatory_refusal,
     folds_to,
     grants_a_panel,
     is_live,
@@ -218,6 +219,16 @@ async def refuse_without_a_seat(
     subject = await roles_of(identifier, records, session=session)
 
     refuse(find_role_refusal(seats=subject.seats, team_id=team_id, saison_id=saison_id))
+
+
+async def refuse_without_a_signatory_seat(
+    identifier: str, records: RecordCollections, *, team_id: ObjectId, saison_id: str, session: AsyncClientSession
+) -> None:
+    """`role_not_held` unless the person holds a seat binding this team in this season, judged in the caller's session."""
+
+    subject = await roles_of(identifier, records, session=session)
+
+    refuse(find_signatory_refusal(seats=subject.seats, team_id=team_id, saison_id=saison_id))
 
 
 def _seat_entry(collection: Collection, row: Mapping[str, Any], seat: str) -> str:
