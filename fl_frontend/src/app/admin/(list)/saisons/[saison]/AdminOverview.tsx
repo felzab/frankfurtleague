@@ -68,7 +68,7 @@ function owedOf(parties: readonly FLOverviewParty[]): { chip?: ChipProps; line: 
   return { chip: asked ? EXPIRED_CHIP : { tone: "warn", label: COPY.template.open }, line };
 }
 
-type SpielRow = Exclude<FLOverviewRow, { kind: "bewerbung" | "spielplan_missing" | "gruppe_short" | "kontakt_missing" }>;
+type SpielRow = Exclude<FLOverviewRow, { kind: "bewerbung" | "spielplan_missing" | "gruppe_short" | "kontakt_missing" | "kader_waiting" }>;
 
 function openOf(row: SpielRow): { chip?: ChipProps; line: Copy; acts?: ReactElement } {
   const { spiel } = row;
@@ -150,6 +150,14 @@ function rowOf(row: FLOverviewRow, card: FLOverviewCardName, saison: string, bew
         href: ROUTES.adminTeam.path(saison, row.team_id),
         name: { record: row.name },
         line: ADMIN_COPY.saison.noConfirmedAddress,
+      };
+    // The club's editor, where its squad is released; keyed apart from the club's own contact row on the same card.
+    case "kader_waiting":
+      return {
+        id: `${row.kind}/${row.team_id}`,
+        href: ROUTES.adminTeam.path(saison, row.team_id),
+        name: { record: row.name },
+        line: COPY.shared.state.notReleased,
       };
   }
   const { chip, line, acts } = openOf(row);

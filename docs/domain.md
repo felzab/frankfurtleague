@@ -301,7 +301,8 @@ closed.
   administrator's [`Freigabe`](glossary.md#freigabe--freigegeben_at), one press per club taking each
   waiting live row of its squad and mailing its confirmed seats how many it took. A save newly
   naming a pupil whose row waits is refused (`spieler_not_freigegeben`), from a seat and an
-  administrator alike, and a pupil a stored line-up already names stays.
+  administrator alike, and a pupil a stored line-up already names stays. A club still in the season
+  whose squad holds a waiting live row stands on the administrators' Übersicht until its release.
 - **A club's line-up closes to its seats before kick-off.** The contact seats enter it until
   `fl_backend/app/shared/schemas/bounds.py :: AUFSTELLUNG_LOCK_HOURS` before kick-off, counted in
   real hours, and from then on only the administration changes it (`aufstellung_locked`). A missing

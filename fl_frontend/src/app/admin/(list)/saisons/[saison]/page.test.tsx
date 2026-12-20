@@ -122,3 +122,14 @@ test("a club without a confirmed contact person leads to its own page", async ()
     line: "Keine bestätigte Adresse",
   });
 });
+
+// The harm: a squad nobody releases keeps its pupils out of every line-up, and a row leading elsewhere leaves it so.
+test("a club whose squad waits for its release leads to its own page", async () => {
+  const team_id = "64b000000000000000000003";
+  const row = await firstRowOf({ card: "dates", rows: [{ kind: "kader_waiting", team_id, name: "Ahorn" }] });
+  expect(row).toMatchObject({
+    href: ROUTES.adminTeam.path("2027", team_id),
+    name: { record: "Ahorn" },
+    line: COPY.shared.state.notReleased,
+  });
+});

@@ -3625,6 +3625,23 @@ export interface FLOverviewKontaktRow {
   team_id: string;
 }
 
+export type FLOverviewKaderRowKind = (typeof FLOverviewKaderRowKind)[keyof typeof FLOverviewKaderRowKind];
+
+export const FLOverviewKaderRowKind = {
+  kader_waiting: "kader_waiting",
+} as const;
+
+/**
+ * A club still in the season whose squad holds a live row the league has not released, whose pupil no line-up names.
+ */
+export interface FLOverviewKaderRow {
+  kind: FLOverviewKaderRowKind;
+  /** @minLength 1 */
+  name: string;
+  /** @pattern ^[0-9a-fA-F]{24}$ */
+  team_id: string;
+}
+
 export type FLOverviewRow =
   | FLOverviewSpielRow
   | FLOverviewSpielbestaetigungRow
@@ -3634,6 +3651,7 @@ export type FLOverviewRow =
   | FLOverviewSpielplanRow
   | FLOverviewGruppeRow
   | FLOverviewKontaktRow
+  | FLOverviewKaderRow
   | FLOverviewBewerbungRow;
 
 /**
