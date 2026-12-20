@@ -19,9 +19,15 @@ const WORDS = AREA_COPY.team.registrierung;
 
 type Decided = { registrierung_id: string };
 
-/** `asks` where the stored person's details differ, so that the team answers whether the registration is that person. */
+/**
+ * `asks` where the stored person's details differ, so that the team answers whether the registration is that person;
+ * `locked` stops the admission alone, `barred` the decline too, for a person whose seats bind the team to nothing.
+ */
 export type Admission =
-  { kind: "locked"; reason: Copy } | { kind: "once"; spieler_id: string | null } | { kind: "asks"; spieler_id: string; name: string };
+  | { kind: "locked"; reason: Copy }
+  | { kind: "barred"; reason: Copy }
+  | { kind: "once"; spieler_id: string | null }
+  | { kind: "asks"; spieler_id: string; name: string };
 
 export type RegistrierungEntry = { decided: Decided; name: string; notes?: Copy; facts: readonly Fact[]; admission: Admission };
 
@@ -30,7 +36,7 @@ const OTHER = "other";
 
 async function admitted({ decided, admission }: RegistrierungEntry, declines: boolean): Promise<ActionAnswer> {
   // The locked act sends nothing; the reason answers all the same should a press reach here.
-  if (admission.kind === "locked") return { ok: false, reason: admission.reason };
+  if (admission.kind === "locked" || admission.kind === "barred") return { ok: false, reason: admission.reason };
   if (declines) return declineRegistrierung({ ...decided, reason: "other_person" });
   return admitRegistrierung({ ...decided, spieler_id: admission.spieler_id });
 }
@@ -60,21 +66,25 @@ export function RegistrierungDialog({ entry, open }: { entry: RegistrierungEntry
       run={() => admitted(entry, declines)}
       // Its one box, the same-person answer, is the dialog's own, which no lane reads.
       rules={{ answer: { required: true } }}
-      {...(admission.kind === "locked" ? { locked: admission.reason } : {})}
+      {...(admission.kind === "locked" || admission.kind === "barred" ? { locked: admission.reason } : {})}
       open={open}
-      danger={{
-        name: COPY.shared.withObject(COPY.page.registrierung, "decline"),
-        confirm: {
-          verb: "decline",
-          subject: COPY.page.registrierung,
-          consequence: WORDS.declineConsequence,
-          // Whose registration it is, mailed or not: a decline names its pupil, which the dialog's title does no longer.
-          facts: [{ label: COPY.shared.name, value: { record: name } }],
-          // A refusal destroys what was sent: the one outlined danger look, its question's press the red fill.
-          tone: "danger",
-          onConfirm: () => declineRegistrierung({ ...decided, reason: null }),
-        },
-      }}>
+      {...(admission.kind === "barred"
+        ? {}
+        : {
+            danger: {
+              name: COPY.shared.withObject(COPY.page.registrierung, "decline"),
+              confirm: {
+                verb: "decline",
+                subject: COPY.page.registrierung,
+                consequence: WORDS.declineConsequence,
+                // Whose registration it is, mailed or not: a decline names its pupil, which the dialog's title does no longer.
+                facts: [{ label: COPY.shared.name, value: { record: name } }],
+                // A refusal destroys what was sent: the one outlined danger look, its question's press the red fill.
+                tone: "danger",
+                onConfirm: () => declineRegistrierung({ ...decided, reason: null }),
+              },
+            },
+          })}>
       <Facts facts={facts} />
       {admission.kind === "asks" && (
         <RadioGroup
