@@ -181,7 +181,7 @@ export function buildSpielKostenbeitragEmail(data: FLSpielKostenbeitragData, { o
 
   return {
     ...noticeEmail(
-      WORDS.kostenbeitragSubject(dayOf(ansetzung.date)),
+      WORDS.kostenanteilSubject(dayOf(ansetzung.date)),
       origin,
       [WORDS.shareSettled(paarung(ansetzung))],
       ansetzungBlock(ansetzung, null, costFacts(data)),

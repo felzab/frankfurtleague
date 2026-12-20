@@ -112,7 +112,7 @@ type MailKind = FLOutboxHandout["data"]["kind"];
 // The words a mail's subject and its name in the administration share.
 const MAIL_NAME = {
   request: "Anfrage",
-  kostenbeitrag: "Kostenbeitrag",
+  kostenanteil: "Kostenanteil",
   booked: "Einteilung",
   moved: "Verlegt",
   reinstated: "Findet statt",
@@ -385,8 +385,8 @@ export const SERVER_COPY = catalogue({
       /** The mail by the name the notices give it, „Anfrage“: a subject naming one answer would pass over the other. */
       requestSubject: (day: CalendarDay) => `${MAIL_NAME.request}: Spiel am ${formatDateLong(day)}`,
       reminderSubject: (day: CalendarDay) => `Erinnerung: ${MAIL_NAME.request} für den ${formatDateLong(day)}`,
-      kostenbeitragSubject: (day: CalendarDay) => `${MAIL_NAME.kostenbeitrag}: Spiel am ${formatDateLong(day)}`,
-      shareSettled: (spiel: Words) => `Für ${textOf(spiel)} steht der ${MAIL_NAME.kostenbeitrag} deines Teams fest.`,
+      kostenanteilSubject: (day: CalendarDay) => `${MAIL_NAME.kostenanteil}: Spiel am ${formatDateLong(day)}`,
+      shareSettled: (spiel: Words) => `Für ${textOf(spiel)} steht der ${MAIL_NAME.kostenanteil} deines Teams fest.`,
       /** The reminder's opening, ahead of the request's ask, which it repeats. */
       noAnswerYet: "Aus deinem Team kam noch keine Antwort.",
       /**
@@ -824,8 +824,8 @@ export const SERVER_COPY = catalogue({
       spiel_request: { name: MAIL_NAME.request, occasion: BEFORE_SPIEL },
       spiel_reminder: { name: "Erinnerung an die Anfrage" },
       spiel_kostenbeitrag: {
-        name: MAIL_NAME.kostenbeitrag,
-        occasion: "Wenn sich der Anteil nach der Anfrage ändert",
+        name: MAIL_NAME.kostenanteil,
+        occasion: `Wenn sich der ${MAIL_NAME.kostenanteil} nach der Anfrage ändert`,
       },
       spiel_einteilung: { name: MAIL_NAME.booked, occasion: BEFORE_SPIEL },
       spiel_moved: { name: MAIL_NAME.moved },
