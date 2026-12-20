@@ -104,9 +104,16 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     holder of a season row, who sees on the team's overview each other seat's holder by name, the
     seats they hold and whether they confirmed, never their address, telephone number or birthdate.
 - **The signed contract** (on paper only, kept by the league's management).
-  - People and data: the names and signatures of a team's Ansprechperson and Stellvertretung, who
-    sign the league's contract, and for a signer under 18 those of the parents or the guardian, who
-    consent. How long it may be kept is put to a Datenschutzexperte
+  - People and data:
+    - a team's Ansprechperson and Stellvertretung, who sign the league's contract (p. 1): name,
+      address, telephone number, birthdate, whether the league may reach them over WhatsApp, and the
+      place, day and signature of the signing;
+    - for a signer under 18, the parents or the guardian, whose consent is shown to the league (§
+      2(4));
+    - an optional third contact, such as the Trainer, who signs nothing (p. 7): name, birthdate,
+      address, telephone number and whether the league may reach them over WhatsApp;
+    - the two board members signing for the league, by name, office and signature.
+  - How long it may be kept is put to a Datenschutzexperte
     ([issue 240](https://github.com/felzab/frankfurtleague/issues/240)).
 - **Squads** (`registrierungen`, `spieler`, `saison_spieler`, `invitations`).
   - Purpose and basis: entering a pupil in a team's squad and fielding them; Art. 6(1)(f), the

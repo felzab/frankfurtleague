@@ -549,7 +549,7 @@ association jointly; content in code, never stored.\
 
 ### `Disziplinarausschuss`
 
-**Is:** the league's disciplinary committee, which the agreement with the schools sets up and which
+**Is:** the league's disciplinary committee, which the participation agreement sets up and which
 decides the fines it lists, a no-show's among them, and an abandoned match's „Spielwertung“. The
 site names it where it says who decides a fine, and records nothing of it.\
 **In code:** `fl_frontend/src/core/serverCopy.ts :: SERVER_COPY.landing.questions.noShow`.
