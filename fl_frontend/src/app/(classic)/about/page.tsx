@@ -1,4 +1,4 @@
-import { SCHIEDSRICHTER_MIN_AGE } from "@/core/bounds";
+import { KOSTENBEITRAG_EUROS, SCHIEDSRICHTER_MIN_AGE } from "@/core/bounds";
 import { COPY } from "@/core/copy/shared";
 import { QUESTIONS_SECTION, ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
@@ -38,7 +38,7 @@ async function QuestionsSection() {
           { question: asked.media.question, answer: [asked.media.answer] },
           { question: asked.retention.question, answer: asked.retention.answer(PRIVACY_NOTICE) },
           { question: asked.lostAddress.question, answer: asked.lostAddress.answer(CONTACT) },
-          { question: asked.costs.question, answer: [asked.costs.answer] },
+          { question: asked.costs.question, answer: [asked.costs.answer(KOSTENBEITRAG_EUROS)] },
           { question: asked.tickets.question, answer: [asked.tickets.answer] },
           { question: asked.months.question, answer: [asked.months.answer] },
           { question: asked.kaderSize.question, answer: [asked.kaderSize.answer] },

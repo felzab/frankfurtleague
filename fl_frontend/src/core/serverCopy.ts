@@ -22,6 +22,7 @@ import {
   formatDateLong,
   formatDayAndTime,
   formatErgebnis,
+  formatEuro,
   formatInstant,
   formatInstantShort,
   formatList,
@@ -1046,9 +1047,9 @@ export const SERVER_COPY = catalogue({
         answer: (contact: TextLink) => ["Schreib uns über ", contact, ". Wir tragen deine neue Adresse für dich ein."] as const,
       },
       costs: {
-        question: "Was kostet die Teilnahme für eine Schule?",
-        answer:
-          "Nimmt dein Team teil, erfährst du bei der Generalversammlung alles im Detail. Eine Teilnahmegebühr gibt es nicht. Grundsätzlich zahlt jedes Team die Hälfte der Kosten eines Spiels, also Platz und Schiedsrichter.",
+        question: "Was kostet die Teilnahme für ein Team?",
+        answer: (kostenbeitrag: number) =>
+          `Nimmt dein Team teil, erfährst du bei der Generalversammlung alles im Detail. Eine Teilnahmegebühr gibt es nicht. Für jedes Spiel zahlt dein Team einen Kostenbeitrag von ${formatEuro(kostenbeitrag)} und die Hälfte der Kosten für Platz und Schiedsrichter, die wir weitergeben.`,
       },
       tickets: {
         question: "Wo gibt es Tickets im Vorverkauf?",
