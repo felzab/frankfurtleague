@@ -937,7 +937,7 @@ export const SERVER_COPY = catalogue({
       },
       purpose: {
         title: "Wofür",
-        text: "Jedes Team behält seinen Vorverkauf und bekommt 40\u00A0% vom Verkauf vor Ort. Der Rest geht an Preisgeld und Liga.",
+        text: "Jedes Team behält seinen Vorverkauf. Den Verkauf vor Ort teilen sich die beiden Teams je zur Hälfte, die Liga behält nichts davon.",
       },
       spielorte: { title: COPY.page.adminSpielorte, text: "Kein zentraler Platz. Wo und wann ein Spiel stattfindet, steht im Spielplan." },
       admission: { title: "Eintritt", text: `5\u00A0€, im Vorverkauf 3 bis 5\u00A0€. Für Mitglieder des ${VEREIN_NAME} frei.` },
@@ -960,11 +960,11 @@ export const SERVER_COPY = catalogue({
       },
       decision: {
         title: "Zusage der Liga",
-        text: "Wir prüfen die Bewerbung und sagen zu oder ab. Mit der Zusage ist deine Schule Teil der Saison.",
+        text: "Wir prüfen die Bewerbung und sagen zu oder ab. Mit der Zusage ist dein Team Teil der Saison.",
       },
       register: {
         title: "Spieler registrieren",
-        text: "Dein Team bekommt einen Link, über den sich die ausgewählten Spieler registrieren. Die Kontaktpersonen nehmen sie in den Kader auf.",
+        text: "Dein Team bekommt einen Link, über den sich die ausgewählten Spieler registrieren. Die Ansprechperson oder die Stellvertretung nimmt sie in den Kader auf, und die Liga gibt sie frei.",
       },
       /** The school's door while a window is open, where the band and the season card carry its date. */
       opened: "Das Bewerbungsfenster ist offen.",
@@ -1001,12 +1001,12 @@ export const SERVER_COPY = catalogue({
       joinKader: {
         question: "Wie komme ich in den Kader meines Teams?",
         answer:
-          "Den Kader legen die drei Kontaktpersonen des Teams fest: Ansprechperson, Stellvertretung und Trainerin oder Trainer. Ein paar Monate vor der Saison bekommen sie einen Registrierungslink und leiten ihn an die ausgewählten Spielerinnen und Spieler weiter. Wer sich darüber registriert und die Registrierung bestätigt, kann in den Kader aufgenommen werden.",
+          "Ein paar Monate vor der Saison bekommen die Kontaktpersonen deines Teams einen Registrierungslink und leiten ihn an die ausgewählten Spielerinnen und Spieler weiter. Registrierst du dich darüber und bestätigst die Registrierung, kann dich die Ansprechperson oder die Stellvertretung in den Kader aufnehmen. Spielen darfst du, sobald die Liga dich freigibt.",
       },
       kontaktpersonen: {
         question: "Wer kann Kontaktperson sein?",
         answer: (minAge: number) =>
-          `Jedes Team hat drei Kontaktpersonen ab ${boundBy(formatNumber(minAge), "Jahren")}, und je älter sie sind, desto besser. Ansprechperson und Stellvertretung sind zwei verschiedene Personen und unterschreiben den Vertrag mit der Liga, unter 18 mit der Zustimmung der Eltern. Wer das Team trainiert, kann zusätzlich Ansprechperson oder Stellvertretung sein.`,
+          `Jedes Team hat zwei Kontaktpersonen ab ${boundBy(formatNumber(minAge), "Jahren")}, auf Wunsch eine dritte, und je älter sie sind, desto besser. Ansprechperson und Stellvertretung sind zwei verschiedene Personen und unterschreiben den Vertrag mit der Liga, unter 18 mit der Zustimmung der Eltern. Wer das Team trainiert, kann die dritte sein oder zugleich Ansprechperson oder Stellvertretung.`,
       },
       noShow: {
         question: "Was passiert, wenn ein Team nicht antritt?",
@@ -1057,8 +1057,7 @@ export const SERVER_COPY = catalogue({
       },
       tickets: {
         question: "Wo gibt es Tickets im Vorverkauf?",
-        answer:
-          "Den Vorverkauf übernehmen die Schulen selbst, meist in der Pause auf dem Schulhof. Danach gibt es Tickets nur noch am Spieltag.",
+        answer: "Den Vorverkauf übernehmen die Teams selbst, meist in der Pause auf dem Schulhof. Danach gibt es Tickets nur noch am Spieltag.",
       },
       months: { question: "In welchen Monaten spielt die Liga?", answer: "Ungefähr von März bis September." },
       // The 30 is the league's usual limit, typed, since each season's own setting may differ.
@@ -1083,7 +1082,7 @@ export const SERVER_COPY = catalogue({
     doors: {
       eyebrow: "Bei Anliegen",
       title: (withSchool: boolean) => (withSchool ? "Zwei Wege zu uns" : "Wege zu uns"),
-      school: { title: "Deine Schule will antreten" },
+      school: { title: "Dein Team will antreten" },
       question: { title: "Du hast eine Frage" },
       support: "Du willst die Liga unterstützen",
     },
