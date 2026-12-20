@@ -849,7 +849,7 @@ async def _owe_the_result_notices(
     await enqueue_mails(outbox_collection=collections.outbox_collection, session=session, mails=mails, now=now)
 
 
-async def owe_the_kostenbeitrag_in_session(
+async def owe_the_kostenanteil_in_session(
     *,
     # The fixture as the save read it, and as it stores it: neither the release nor the bracket's resolution rewrites its
     # ground or its referee.
@@ -1024,7 +1024,7 @@ async def save_spiel_in_session(
         now=now,
         session=session,
     )
-    await owe_the_kostenbeitrag_in_session(
+    await owe_the_kostenanteil_in_session(
         stored=stored,
         patched=judged.patched,
         spiele_collection=collections.spiele_collection,
