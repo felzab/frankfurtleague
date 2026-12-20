@@ -12,7 +12,8 @@ import type { ProseText } from "./Link";
 
 export type ProseBlock =
   | { kind: "paragraph"; text: ProseText }
-  | { kind: "list"; items: ReadonlyArray<ProseText> }
+  /** `ordered` where the text cites its points by number, as an agreement's clauses are. */
+  | { kind: "list"; items: ReadonlyArray<ProseText>; ordered?: true }
   | { kind: "links"; links: ReadonlyArray<{ href: Route; label: Copy }> }
   /** The kit's `Table` with `prose`, placed by the page, so a text holding no table ships none of the table's client code. */
   | { kind: "table"; table: ReactElement }
@@ -26,8 +27,14 @@ const prose = tv({
     section: "grid gap-4 pt-6 first:pt-0",
     heading: "max-w-measure text-xl font-semibold",
     paragraph: "max-w-measure",
-    list: "grid max-w-measure list-disc gap-2 ps-6 marker:text-fg-muted",
+    list: "grid max-w-measure gap-2 ps-6 marker:text-fg-muted",
     links: "grid max-w-measure gap-1",
+  },
+  variants: {
+    ordered: {
+      true: { list: "list-decimal" },
+      false: { list: "list-disc" },
+    },
   },
 });
 
@@ -40,16 +47,19 @@ function Block({ block }: { block: ProseBlock }) {
           <Run text={block.text} />
         </p>
       );
-    case "list":
+    case "list": {
+      const ordered = block.ordered === true;
+      const List = ordered ? "ol" : "ul";
       return (
-        <ul className={slots.list()}>
+        <List className={slots.list({ ordered })}>
           {block.items.map((item, index) => (
             <li key={index}>
               <Run text={item} />
             </li>
           ))}
-        </ul>
+        </List>
       );
+    }
     case "links":
       return (
         <ul className={slots.links()}>

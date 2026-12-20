@@ -154,6 +154,10 @@ const objectionRight = <Contact>(contact: Contact) =>
 const more = (link: TextLink) => ["Mehr unter ", link, "."] as const;
 // What an objection does to a contact's seat on a season row and to a referee's entry, each erased in its own write.
 const OBJECTION_DELETES_ENTRY = "Widersprichst du, löschen wir deinen Eintrag.";
+// The agreement's own heading of its Anlage 1, the rules page's title and its description's subject.
+const SPIELORDNUNG_TITLE = "Wettbewerbs- und Fußballordnung";
+// The day a legal page's words took effect, under its title.
+const legalAsOf = (day: CalendarDay) => `Stand: ${formatDateLong(day)}`;
 
 /**
  * The bounds the code holds that the privacy notice's retention table states, the frontend's and the ones the backend
@@ -1462,7 +1466,7 @@ export const SERVER_COPY = catalogue({
       },
     },
 
-    asOf: (day: CalendarDay) => `Stand: ${formatDateLong(day)}`,
+    asOf: legalAsOf,
 
     terms: {
       scope: { heading: "Geltung", text: "Diese Bedingungen gelten, wenn du ein Foto von dir oder das Logo deines Teams hochlädst." },
@@ -1477,6 +1481,67 @@ export const SERVER_COPY = catalogue({
       consequences: {
         heading: "Folgen",
         text: "Wird das Bild gemeldet, prüft es ein Mensch. Verstößt es gegen diese Bedingungen, löschen wir es. Bei einem schweren oder wiederholten Verstoß können wir deine E-Mail-Adresse sperren.",
+      },
+    },
+
+    /**
+     * The participation agreement's Anlage 1 word for word, legal text that copy's rules never reword: its own heading
+     * is the page's title, which the footer names by `COPY.page.spielordnung`, and each part keeps its letter and its
+     * points their numbers, by which the agreement cites them. A new version of the agreement replaces it whole.
+     */
+    spielordnung: {
+      title: SPIELORDNUNG_TITLE,
+      /** Where the text stands in the agreement, on the line of the day its words took effect. */
+      dated: (day: CalendarDay) => lineOf(["Anlage 1 der Teilnahme- und Durchführungsvereinbarung", legalAsOf(day)]),
+      preamble:
+        "Diese kurze Ordnung gilt für alle Spiele der Frankfurt League 2027. Sie soll faire und einfache Abläufe ermöglichen. Für nicht ausdrücklich geregelte Fragen gelten die Fußballregeln des DFB für die Saison 2026/27, soweit nachfolgend keine abweichende Sonderregel festgelegt ist.",
+      turnierformat: {
+        heading: "A Turnierformat",
+        points: [
+          "Im regulären Format treten 24 Mannschaften in acht Dreiergruppen an. Jede Mannschaft spielt in der Gruppenphase zwei Spiele. Die acht Gruppensieger qualifizieren sich für das Viertelfinale. Danach folgen Halbfinale und Endspiel. Je nach Verlauf bestreitet eine Mannschaft mindestens zwei und höchstens fünf Spiele.",
+          "Bei abweichender Teilnehmerzahl oder zwingenden organisatorischen Gründen darf der Verein den Modus angemessen anpassen und informiert die betroffenen Mannschaftsverantwortliche rechtzeitig.",
+        ],
+      },
+      spielberechtigung: {
+        heading: "B Spielberechtigung",
+        points: [
+          "Spielberechtigt sind grundsätzlich Schülerinnen und Schüler des bezeichneten Abiturjahrgangs. Der vollständige Kader ist bis zum bekannt gegebenen Meldeschluss in Textform einzureichen. Nachmeldungen bedürfen der vorherigen Zustimmung des Vereins.",
+          "Bei akutem Spielermangel können Personen aus dem unmittelbar darunterliegenden Jahrgang nach vorheriger Genehmigung für das jeweilige Spiel eingesetzt werden. Mannschaften aus Jahrgängen an Schulen mit achtjährigem gymnasialem Bildungsgang dürfen aus Gründen der Fairness pro Spiel bis zu drei Personen aus dem unmittelbar darüberliegenden Jahrgang einsetzen; diese sind vor dem Spiel zu melden.",
+          "Der Verein darf geeignete Nachweise der Jahrgangszugehörigkeit verlangen. Angaben sind wahrheitsgemäß zu machen.",
+        ],
+      },
+      spielregeln: {
+        heading: "C Spieldauer und Spielregeln",
+        points: [
+          "Ein Spiel dauert regulär 90 Minuten mit zwei Halbzeiten von je 45 Minuten und einer Halbzeitpause von 15 Minuten.",
+          "Endet ein Spiel nach 90 Minuten unentschieden, folgt ein Elfmeterschießen. In der Gruppenphase erhält der Sieger des Elfmeterschießens zwei Punkte und die unterlegene Mannschaft einen Punkt.",
+          "Spielerwechsel und Rückwechsel sind unbegrenzt möglich. Je Mannschaft dürfen während der regulären Spielzeit höchstens fünf Wechselgelegenheiten genutzt werden; Wechsel zur Halbzeit zählen nicht mit. In der Nachspielzeit sind keine Wechsel zugelassen. Die Wechsel sind mit dem Schiedsrichter abzustimmen.",
+          "Gelbe Karten sind Verwarnungen. Bei Gelb-Rot oder Rot darf die betroffene Person am laufenden Spiel nicht weiter teilnehmen; die Mannschaft spielt in Unterzahl. Eine automatische Sperre für das nächste Spiel besteht nicht; bei schweren Fällen kann der Disziplinarausschuss nach §\u00A07 des Hauptvertrags eine Sperre aussprechen.",
+          "Entscheidungen des Schiedsrichters im laufenden Spiel sind zu beachten. Fragen zu späteren Sanktionen werden nicht auf dem Spielfeld ausgetragen, sondern nach §\u00A07 des Hauptvertrags behandelt.",
+        ],
+      },
+      punkte: {
+        heading: "D Punkte und Tabellen",
+        /** The table's two heads, the agreement's own words. */
+        ergebnis: "Ergebnis",
+        punkte: "Punkte",
+        rows: [
+          { ergebnis: "Sieg in der regulären Spielzeit", punkte: 3 },
+          { ergebnis: "Sieg im Elfmeterschießen", punkte: 2 },
+          { ergebnis: "Niederlage im Elfmeterschießen", punkte: 1 },
+          { ergebnis: "Niederlage in der regulären Spielzeit", punkte: 0 },
+        ],
+        tiebreak:
+          "Bei Punktgleichheit entscheidet in dieser Reihenfolge: (1) direkter Vergleich, sofern nur zwei Mannschaften punktgleich sind; (2) Tordifferenz; (3) Anzahl erzielter Tore; (4) Entscheidungsspiel, falls organisatorisch möglich, andernfalls Losentscheid. Die Turnierleitung stellt die offiziellen Ergebnisse und Tabellenstände fest.",
+      },
+      verhalten: {
+        heading: "E Termine, Absagen und Verhalten",
+        points: [
+          "Mannschaften finden sich rechtzeitig vor dem angesetzten Spiel ein. Verspätungen sind der Turnierleitung unverzüglich mitzuteilen.",
+          "Eine absehbare Absage soll spätestens sieben Kalendertage vor dem Spiel in Textform mitgeteilt werden. Tritt eine Mannschaft ohne anerkannten Grund nicht an, kann das Spiel mit 0:3 Toren und null Punkten gegen ihn gewertet werden. Finanzielle Folgen richten sich nach Anlage 3.",
+          "Beleidigungen, Bedrohungen, körperliche Übergriffe, diskriminierende Äußerungen und das Werfen von Gegenständen sind untersagt. Flucht- und Rettungswege sowie Spielflächen sind freizuhalten. Vorfälle, Verletzungen und Sicherheitsrisiken sind der Turnierleitung möglichst unverzüglich zu melden.",
+          "Sportliche und disziplinarische Sanktionen richten sich nach §\u00A07 des Hauptvertrags. Die Korrektur einer Wertung oder ein Ausschluss erfolgt nicht automatisch, sondern nach Prüfung des Sachverhalts, soweit keine unmittelbare Sicherheitsmaßnahme erforderlich ist.",
+        ],
       },
     },
 
@@ -1637,6 +1702,7 @@ export const SERVER_COPY = catalogue({
     legalNotice: `Anbieterkennzeichnung der ${COPY.brand.name}.`,
     privacyNotice: `Welche Daten die ${COPY.brand.name} verarbeitet, auf welcher Grundlage und wie lange.`,
     terms: `Die ${COPY.page.terms} der ${COPY.brand.name}.`,
+    spielordnung: `Die ${SPIELORDNUNG_TITLE} der ${COPY.brand.name}.`,
     sitemap: `Alle Seiten der ${COPY.brand.name} auf einen Blick.`,
   } satisfies Record<ListedRoute, string | ((...names: never) => string)>,
 });
