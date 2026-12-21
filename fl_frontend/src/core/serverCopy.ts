@@ -1491,24 +1491,24 @@ export const SERVER_COPY = catalogue({
       dated: (day: CalendarDay) => lineOf(["Anlage 1 der Teilnahme- und Durchführungsvereinbarung", legalAsOf(day)]),
       preamble:
         "Diese kurze Ordnung gilt für alle Spiele der Frankfurt League 2027. Sie soll faire und einfache Abläufe ermöglichen. Für nicht ausdrücklich geregelte Fragen gelten die Fußballregeln des DFB für die Saison 2026/27, soweit nachfolgend keine abweichende Sonderregel festgelegt ist.",
-      turnierformat: {
+      format: {
         heading: "A Turnierformat",
-        points: [
+        items: [
           "Im regulären Format treten 24 Mannschaften in acht Dreiergruppen an. Jede Mannschaft spielt in der Gruppenphase zwei Spiele. Die acht Gruppensieger qualifizieren sich für das Viertelfinale. Danach folgen Halbfinale und Endspiel. Je nach Verlauf bestreitet eine Mannschaft mindestens zwei und höchstens fünf Spiele.",
           "Bei abweichender Teilnehmerzahl oder zwingenden organisatorischen Gründen darf der Verein den Modus angemessen anpassen und informiert die betroffenen Mannschaftsverantwortliche rechtzeitig.",
         ],
       },
-      spielberechtigung: {
+      eligibility: {
         heading: "B Spielberechtigung",
-        points: [
+        items: [
           "Spielberechtigt sind grundsätzlich Schülerinnen und Schüler des bezeichneten Abiturjahrgangs. Der vollständige Kader ist bis zum bekannt gegebenen Meldeschluss in Textform einzureichen. Nachmeldungen bedürfen der vorherigen Zustimmung des Vereins.",
           "Bei akutem Spielermangel können Personen aus dem unmittelbar darunterliegenden Jahrgang nach vorheriger Genehmigung für das jeweilige Spiel eingesetzt werden. Mannschaften aus Jahrgängen an Schulen mit achtjährigem gymnasialem Bildungsgang dürfen aus Gründen der Fairness pro Spiel bis zu drei Personen aus dem unmittelbar darüberliegenden Jahrgang einsetzen; diese sind vor dem Spiel zu melden.",
           "Der Verein darf geeignete Nachweise der Jahrgangszugehörigkeit verlangen. Angaben sind wahrheitsgemäß zu machen.",
         ],
       },
-      spielregeln: {
+      play: {
         heading: "C Spieldauer und Spielregeln",
-        points: [
+        items: [
           "Ein Spiel dauert regulär 90 Minuten mit zwei Halbzeiten von je 45 Minuten und einer Halbzeitpause von 15 Minuten.",
           "Endet ein Spiel nach 90 Minuten unentschieden, folgt ein Elfmeterschießen. In der Gruppenphase erhält der Sieger des Elfmeterschießens zwei Punkte und die unterlegene Mannschaft einen Punkt.",
           "Spielerwechsel und Rückwechsel sind unbegrenzt möglich. Je Mannschaft dürfen während der regulären Spielzeit höchstens fünf Wechselgelegenheiten genutzt werden; Wechsel zur Halbzeit zählen nicht mit. In der Nachspielzeit sind keine Wechsel zugelassen. Die Wechsel sind mit dem Schiedsrichter abzustimmen.",
@@ -1516,23 +1516,23 @@ export const SERVER_COPY = catalogue({
           "Entscheidungen des Schiedsrichters im laufenden Spiel sind zu beachten. Fragen zu späteren Sanktionen werden nicht auf dem Spielfeld ausgetragen, sondern nach §\u00A07 des Hauptvertrags behandelt.",
         ],
       },
-      punkte: {
+      scoring: {
         heading: "D Punkte und Tabellen",
         /** The table's two heads, the agreement's own words. */
         ergebnis: "Ergebnis",
         punkte: "Punkte",
         rows: [
-          { ergebnis: "Sieg in der regulären Spielzeit", punkte: 3 },
-          { ergebnis: "Sieg im Elfmeterschießen", punkte: 2 },
-          { ergebnis: "Niederlage im Elfmeterschießen", punkte: 1 },
-          { ergebnis: "Niederlage in der regulären Spielzeit", punkte: 0 },
+          { ergebnis: "Sieg in der regulären Spielzeit", points: 3 },
+          { ergebnis: "Sieg im Elfmeterschießen", points: 2 },
+          { ergebnis: "Niederlage im Elfmeterschießen", points: 1 },
+          { ergebnis: "Niederlage in der regulären Spielzeit", points: 0 },
         ],
         tiebreak:
           "Bei Punktgleichheit entscheidet in dieser Reihenfolge: (1) direkter Vergleich, sofern nur zwei Mannschaften punktgleich sind; (2) Tordifferenz; (3) Anzahl erzielter Tore; (4) Entscheidungsspiel, falls organisatorisch möglich, andernfalls Losentscheid. Die Turnierleitung stellt die offiziellen Ergebnisse und Tabellenstände fest.",
       },
-      verhalten: {
+      conduct: {
         heading: "E Termine, Absagen und Verhalten",
-        points: [
+        items: [
           "Mannschaften finden sich rechtzeitig vor dem angesetzten Spiel ein. Verspätungen sind der Turnierleitung unverzüglich mitzuteilen.",
           "Eine absehbare Absage soll spätestens sieben Kalendertage vor dem Spiel in Textform mitgeteilt werden. Tritt eine Mannschaft ohne anerkannten Grund nicht an, kann das Spiel mit 0:3 Toren und null Punkten gegen ihn gewertet werden. Finanzielle Folgen richten sich nach Anlage 3.",
           "Beleidigungen, Bedrohungen, körperliche Übergriffe, diskriminierende Äußerungen und das Werfen von Gegenständen sind untersagt. Flucht- und Rettungswege sowie Spielflächen sind freizuhalten. Vorfälle, Verletzungen und Sicherheitsrisiken sind der Turnierleitung möglichst unverzüglich zu melden.",
