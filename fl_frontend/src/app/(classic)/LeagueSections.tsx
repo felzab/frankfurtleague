@@ -2,6 +2,7 @@ import { connection } from "next/server";
 
 import { COPY } from "@/core/copy/shared";
 import { ORGANISERS } from "@/core/league";
+import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { InfoCards } from "@/kit/InfoCards";
 import { LandingSection } from "@/kit/LandingSection";
@@ -15,6 +16,8 @@ import type { ComponentProps } from "react";
 import type { LandingSaison } from "./landing";
 
 const words = SERVER_COPY.landing;
+
+const SPIELORDNUNG = { href: ROUTES.spielordnung.path(), label: COPY.page.spielordnung };
 
 /**
  * The season the site is on, whose rules the league's sentences follow, `null` before the league's first: read on a
@@ -33,9 +36,9 @@ export async function PillarsSection() {
       title={words.pillars.title}>
       <Pillars
         items={[
-          { glyph: "pupils", ...words.about.who },
-          { glyph: "play", title: words.about.rules.title, text: words.about.rules.text(saison?.points.kind ?? null) },
-          { glyph: "proceeds", ...words.about.purpose },
+          { glyph: "pupils", title: words.about.who.title, text: [words.about.who.text] },
+          { glyph: "play", title: words.about.rules.title, text: words.about.rules.text(saison?.points.kind ?? null, SPIELORDNUNG) },
+          { glyph: "proceeds", title: words.about.purpose.title, text: [words.about.purpose.text] },
         ]}
       />
     </LandingSection>

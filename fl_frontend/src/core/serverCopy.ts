@@ -797,7 +797,12 @@ export const SERVER_COPY = catalogue({
       },
       lead: {
         kader_admitted: (team: string, saison: string) =>
-          ["Du stehst jetzt im Kader von ", { strong: team }, ` in der ${COPY.shared.saisonNameBound(saison)}.`] as const,
+          [
+            "Du stehst jetzt im Kader von ",
+            { strong: team },
+            // True of a pupil brought back too, whom the league may have released before.
+            ` in der ${COPY.shared.saisonNameBound(saison)}. Spielen darfst du erst mit der Freigabe der Liga.`,
+          ] as const,
         kader_retired: (team: string, saison: string) =>
           ["Du stehst nicht mehr im Kader von ", { strong: team }, ` in der ${COPY.shared.saisonNameBound(saison)}.`] as const,
       },
@@ -928,10 +933,13 @@ export const SERVER_COPY = catalogue({
         title: "Die Regeln",
         /**
          * The match's length, and the shoot-out after a level group match where the season the site is on plays one; with
-         * no season, the length alone, as a season with draws reads.
+         * no season, the length alone, as a season with draws reads. Then the way to the whole of them.
          */
-        text: (kind: FLSaisonPoints["kind"] | null) =>
-          `11 gegen 11 über 90\u00A0Minuten${kind === "elfmeterschiessen" ? ", bei Unentschieden mit Elfmeterschießen" : ""}.`,
+        text: (kind: FLSaisonPoints["kind"] | null, spielordnung: TextLink) =>
+          [
+            `11 gegen 11 über 90\u00A0Minuten${kind === "elfmeterschiessen" ? ", bei Unentschieden mit Elfmeterschießen" : ""}. `,
+            ...more(spielordnung),
+          ] as const,
       },
       purpose: {
         title: "Wofür",
