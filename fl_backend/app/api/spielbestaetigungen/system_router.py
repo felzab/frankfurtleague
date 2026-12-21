@@ -227,8 +227,8 @@ def _request(
 ) -> list[OwedMail]:
     """A team row's request or reminder, a mail per confirmed seat, keyed by row and seat: the row's stamp keeps it from being owed twice."""
 
-    # A request read by the Trainer alone would still stamp the row, and a signatory confirming later would never be asked.
-    # Judged on the seats rather than the mailboxes, which name a person holding two seats by the first.
+    # On the seats, since a mailbox names a person holding two by the first: a request the Trainer alone may read would
+    # stamp the row, and a signatory confirming later would never be asked.
     if kind == "spiel_request" and not any(seat_is_confirmed(person_of(kontakte, seat)) for seat in SIGNATORY_SEATS):
         return []
 
@@ -517,15 +517,13 @@ async def sweep_spielbestaetigungen(
                     # The slot the move left, the newest asked about, where the party was asked about it and either day is
                     # still to come.
                     told = left[-1] if left and notice_owed(row=left[-1], reason="ansetzung_changed", spiel=spiel, now=germany_now) else None
-                    moved_from = (
+                    told_names = (
                         None
                         if told is None
-                        else spiel_mail_appointment_of(
-                            spielbestaetigung_raw=told,
-                            names=junction_names_of(
-                                spielbestaetigung_raw=told, ansetzung_state=AnsetzungState(spiel=spiel, junctions=junction_rows)
-                            ),
-                        )
+                        else junction_names_of(spielbestaetigung_raw=told, ansetzung_state=AnsetzungState(spiel=spiel, junctions=junction_rows))
+                    )
+                    moved_from = (
+                        None if told is None or told_names is None else spiel_mail_appointment_of(spielbestaetigung_raw=told, names=told_names)
                     )
 
                     # The request or Einteilung is the one mail telling of a move: a row about the slot the fixture holds
@@ -600,6 +598,14 @@ async def sweep_spielbestaetigungen(
                     if requests:
                         plan.asked += 1
                         plan.mails += requests
+                    elif told is not None and told_names is not None:
+                        # Asked about the slot left and holding no confirmed signatory since: no request tells its Trainer of the move.
+                        plan.mails += team_mails(
+                            spielbestaetigung_raw=told,
+                            kontakte=kontakte,
+                            data=closing_notice_of(row=told, reason="ansetzung_changed", spiel=spiel, names=told_names),
+                            occasion="ansetzung_changed",
+                        )
 
                 return plan
 

@@ -867,6 +867,23 @@ class TestATeamIsMailedAtItsConfirmedSeats:
         ]
         assert (third.requests, asked["asked_at"]) == ([], TODAY)
 
+    async def test_a_team_asked_that_lost_its_signatories_is_told_of_a_move_by_a_notice(self, mongo_replica_set_url: str):
+        """No request names the new slot to a Trainer alone, who would stand at the ground at the old one."""
+
+        async with on_a_league(mongo_replica_set_url, spiele=[a_spiel(SPIEL, 1, NEXT_WEEK)]) as (database, client):
+            await sweep(database, client)
+            await database[Collection.SAISON_TEAMS].update_one(
+                {"team_id": ALPHA, "saison_id": SAISON_ID}, {"$set": {"kontakte.ansprechperson": None, "kontakte.stellvertretung": None}}
+            )
+            await move(database, client, SPIEL, time="19:00:00")
+            moved = await sweep(database, client)
+
+        assert [request.side for request in moved.requests] == ["team2"]
+        assert [
+            (notice.old.time, notice.moved_to and notice.moved_to["time"], [recipient.address for recipient in notice.recipients])
+            for notice in moved.new_ansetzungen
+        ] == [("18:00:00", "19:00:00", [address(ALPHA, "trainer")])]
+
 
 class TestOneRowHoldsBackNoOther:
     """A fixture the pass cannot answer is passed over alone, every pass, and its neighbour is asked."""
