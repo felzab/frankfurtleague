@@ -62,8 +62,6 @@ const readState = cache(async (): Promise<MailedState> => {
         ? []
         : [{ label: COPY.page.registrierung, value: COPY.shared.until(dayOf(view.registrierung_ends_on)) }]),
     ],
-    // Said before anything is typed: the season has begun, so the entry stands outside the squad's cap.
-    ...(view.nachnominierung ? { sentence: WORDS.nominee } : {}),
     run: submitRegistrierung,
     rules: boxRulesOf(submitRegistrierung),
     acts: { primary: SUBMIT },

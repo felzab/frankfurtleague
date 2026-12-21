@@ -1575,11 +1575,9 @@ export const SERVER_COPY = catalogue({
 
   /**
    * The registration form's page, `ROUTES.registrierung`, beside the form's own words (`PUBLIC_COPY.registrierung`):
-   * what a pupil reads before typing, and a status card's title for each state where no form stands.
+   * the line under a box, and a status card's words for each state where no form stands.
    */
   registrierung: {
-    /** Shown to a nominee alone, whose squad entry stands outside the squad's cap. */
-    nominee: "Du wirst nachnominiert und spielst nur, wenn deinem Team sonst jemand fehlt.",
     /** No public page leads to the form. */
     linkFromTeam: `${REGISTRIERUNG_LINK_FROM_TEAM}.`,
     /** Under the Spielordnung's box, around its page's link, which a box's own label cannot carry. */
