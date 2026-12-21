@@ -1,6 +1,7 @@
 import { COPY } from "@/core/copy/shared";
 import { ACTIVE_CHIP, NOMINEE_CHIP } from "@/kit/stateChips";
 
+import type { Words } from "@/core/copy";
 import type { ChipProps } from "@/kit/Chip";
 
 const WORDS = COPY.kader;
@@ -20,6 +21,11 @@ export function rowChip(row: Row): ChipProps | undefined {
   if (row.nummer_double) return { tone: "warn", label: WORDS.nummerDouble };
   if (row.released_on === null) return NOT_RELEASED_CHIP;
   return row.is_nachnominiert ? NOMINEE_CHIP : undefined;
+}
+
+/** „Nachnominiert“ as a live late entry's muted line where its chip says something else: he stands outside the squad's cap. */
+export function nomineeNote(row: Row): Words | undefined {
+  return row.is_nachnominiert && row.inactive_since === null && rowChip(row) !== NOMINEE_CHIP ? COPY.shared.state.nominee : undefined;
 }
 
 /** The row's state: its one chip, „Aktiv“ for a regular row. */
