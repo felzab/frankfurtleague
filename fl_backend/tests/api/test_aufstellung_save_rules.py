@@ -9,6 +9,7 @@ from pydantic import ValidationError
 from app.api.aufstellungen.schemas import FLAufstellungEntry, FLAufstellungPayload
 from app.api.aufstellungen.services import count_nameless, find_not_in_kader_refusal, judge_the_names, newly_named
 from app.core.codes import Code
+from app.core.exceptions import APIError
 from app.shared.schemas.bounds import AUFSTELLUNG_STARTERS_MAX
 
 # One past a side, so a line-up can name more pupils than start.
@@ -47,6 +48,21 @@ def test_a_pupil_newly_named_outside_the_live_kader_is_refused_on_each_entry_nam
         (Code.SPIELER_NOT_IN_KADER, ("spieler", 1, "spieler_id")),
         (Code.SPIELER_NOT_IN_KADER, ("spieler", 3, "spieler_id")),
     ]
+
+
+def test_a_pupil_newly_named_while_unreleased_is_refused_and_one_named_before_stays():
+    """Named, the pupil would play without the release the participation agreement requires; the administration releases first."""
+
+    waiting, named_before = ObjectId(), ObjectId()
+    unreleased = {"is_nachnominiert": False, "inactive_since": None, "released_on": None}
+    kader = [*LIVE_KADER, {"spieler_id": waiting, **unreleased}, {"spieler_id": named_before, **unreleased}]
+    entries = [FLAufstellungEntry(spieler_id=pupil, starts=False, slot=None) for pupil in (REGULAR[0], waiting, named_before)]
+    saved = {"spieler": [{"spieler_id": named_before, "starts": False}]}
+
+    with pytest.raises(APIError) as refused:
+        judge_the_names(entries=entries, new=newly_named(entries, saved), nameless=0, kader=kader)
+
+    assert [(fault.code, fault.path) for fault in refused.value.faults] == [(Code.SPIELER_NOT_RELEASED, ("spieler", 1, "spieler_id"))]
 
 
 def test_a_first_save_judges_everyone_it_names_against_the_kader():
