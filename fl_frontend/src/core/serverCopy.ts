@@ -397,7 +397,7 @@ export const SERVER_COPY = catalogue({
        */
       confirmAsk: (team: Words) =>
         `Für ${textOf(team)} sagt die Ansprechperson oder die Stellvertretung den Termin zu oder schlägt einen anderen vor.`,
-      answerUntil: (day: string) => ["Antworte bis zum ", { strong: day }, "."] as const,
+      answerUntil: (day: string) => ["Die Antwort muss bis zum ", { strong: day }, " da sein."] as const,
       /** Either seat signing for the club answers, and the first answer binds the club. */
       firstAnswerCounts: "Es gilt die erste Antwort aus deinem Team.",
       /** What a club pays for the fixture: the fixed Kostenbeitrag, its Kostenanteil of rent and fee, and their sum. */
@@ -808,7 +808,7 @@ export const SERVER_COPY = catalogue({
       subject: (team: string) => `${ADMIN_COPY.actionLog.action["team.kader_released"]}: ${team}`,
       lead: (count: number, team: string, saison: string) =>
         [
-          `Wir haben ${formatNumber(count)} Spieler im Kader von `,
+          `Wir haben ${count === 1 ? "1\u00A0Person" : boundBy(formatNumber(count), "Personen")} im Kader von `,
           { strong: team },
           ` in der ${COPY.shared.saisonNameBound(saison)} freigegeben.`,
         ] as const,
@@ -934,7 +934,7 @@ export const SERVER_COPY = catalogue({
       },
       purpose: {
         title: "Wofür",
-        text: "Jedes Team behält seinen Vorverkauf. Den Verkauf vor Ort teilen sich die beiden Teams je zur Hälfte, die Liga behält nichts davon.",
+        text: "Jedes Team behält seinen Vorverkauf. Die Einnahmen vor Ort teilen sich die beiden Teams je zur Hälfte.",
       },
       spielorte: { title: COPY.page.adminSpielorte, text: "Kein zentraler Platz. Wo und wann ein Spiel stattfindet, steht im Spielplan." },
       admission: { title: "Eintritt", text: `5\u00A0€, im Vorverkauf 3 bis 5\u00A0€. Für Mitglieder des ${VEREIN_NAME} frei.` },
@@ -1050,7 +1050,7 @@ export const SERVER_COPY = catalogue({
       costs: {
         question: "Was kostet die Teilnahme für ein Team?",
         answer: (kostenbeitrag: number) =>
-          `Nimmt dein Team teil, erfährst du bei der Generalversammlung alles im Detail. Eine Teilnahmegebühr gibt es nicht. Für jedes Spiel zahlt dein Team einen Kostenbeitrag von ${formatEuro(kostenbeitrag)} und die Hälfte der Kosten für Platz und Schiedsrichter, die wir weitergeben.`,
+          `Nimmt dein Team teil, erfährst du bei der Generalversammlung alles im Detail. Eine Teilnahmegebühr gibt es nicht. Für jedes Spiel zahlt dein Team einen Kostenbeitrag von ${formatEuro(kostenbeitrag)} und die Hälfte der Kosten für Platz und Schiedsrichter.`,
       },
       tickets: {
         question: "Wo gibt es Tickets im Vorverkauf?",
