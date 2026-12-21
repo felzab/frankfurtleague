@@ -2,14 +2,20 @@ import type {
   FLActionLogRetentionYears,
   FLBanDurationSaisons,
   FLConfirmationDeadlineDays,
-  FLKostenanteilCapEuros,
-  FLKostenbeitragEuros,
   FLMailboxAnchorRetentionHours,
   FLOutboxRetentionDays,
   FLSchiedsrichterMinAgeYears,
 } from "./generated/client/types";
 
-// Each bound is held by `satisfies` to the backend's published one, so the backend moving one fails the type check.
+// The participation agreement's two sums stand here alone, since the backend judges nothing by them.
+
+/** The fixed sum a team pays for each of its fixtures, beside its Kostenanteil. */
+export const KOSTENBEITRAG_EUROS = 25;
+
+/** The most one team's Kostenanteil for a fixture may be without the team's consent in text form. */
+export const KOSTENANTEIL_CAP_EUROS = 100;
+
+// Each bound below is held by `satisfies` to the backend's published one, so the backend moving one fails the type check.
 
 /**
  * The days every confirmation link answers, an application's seat, a registration and a referee's entry alike, and the
@@ -22,12 +28,6 @@ export const BAN_DURATION_SAISONS = 5 satisfies FLBanDurationSaisons;
 
 /** The age from which a person may referee for the league. */
 export const SCHIEDSRICHTER_MIN_AGE = 16 satisfies FLSchiedsrichterMinAgeYears;
-
-/** The fixed sum a team pays for each of its fixtures, beside its Kostenanteil. */
-export const KOSTENBEITRAG_EUROS = 25 satisfies FLKostenbeitragEuros;
-
-/** The most one team's Kostenanteil for a fixture may be without the team's consent in text form. */
-export const KOSTENANTEIL_CAP_EUROS = 100 satisfies FLKostenanteilCapEuros;
 
 // The bounds below are the backend's alone, and the privacy notice states each.
 
