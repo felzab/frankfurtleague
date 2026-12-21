@@ -526,9 +526,8 @@ async def sweep_spielbestaetigungen(
                         None if told is None or told_names is None else spiel_mail_appointment_of(spielbestaetigung_raw=told, names=told_names)
                     )
 
-                    # One mail tells each party of a move, its request, its Einteilung or the notice below: a row about the slot
-                    # the fixture holds never stands beside one about a slot it left, the plan inserting it closing every row
-                    # it supersedes.
+                    # One mail tells each party of a move, its request, its Einteilung or the notice below: the plan inserting
+                    # the new slot's row closes every row about a slot the fixture left.
                     if party["kind"] == "schiedsrichter":
                         if existing is None:
                             row = compose_spielbestaetigung(

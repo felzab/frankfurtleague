@@ -800,7 +800,7 @@ export const SERVER_COPY = catalogue({
           [
             "Du stehst jetzt im Kader von ",
             { strong: team },
-            // True of a pupil brought back too, whom the league may have released before.
+            // Said of a pupil brought back too, though one released before may play at once.
             ` in der ${COPY.shared.saisonNameBound(saison)}. Spielen darfst du erst mit der Freigabe der Liga.`,
           ] as const,
         kader_retired: (team: string, saison: string) =>
@@ -933,7 +933,7 @@ export const SERVER_COPY = catalogue({
         title: "Die Regeln",
         /**
          * The match's length, and the shoot-out after a level group match where the season the site is on plays one; with
-         * no season, the length alone, as a season with draws reads. Then the way to the whole of them.
+         * no season, the length alone, as a season with draws reads.
          */
         text: (kind: FLSaisonPoints["kind"] | null, spielordnung: TextLink) =>
           [

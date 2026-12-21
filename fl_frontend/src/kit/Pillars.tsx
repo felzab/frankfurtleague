@@ -1,13 +1,14 @@
 import { BlockBox } from "./BlockBox";
 import { cardSurface } from "./cardStyles";
 import { Icon } from "./Icon";
-import { Link } from "./Link";
+import { Run } from "./Link";
 import { tv } from "./tv";
 
-import type { Copy, TextLink } from "@/core/copy";
+import type { Copy } from "@/core/copy";
 import type { IconName } from "./Icon";
+import type { ProseText } from "./Link";
 
-type Pillar = { glyph: IconName; title: Copy; text: ReadonlyArray<Copy | TextLink> };
+type Pillar = { glyph: IconName; title: Copy; text: ProseText };
 
 const pillars = tv({
   slots: {
@@ -37,18 +38,7 @@ export function Pillars({ items }: { items: readonly [Pillar, Pillar, Pillar] })
             </span>
             <h3 className={slots.title()}>{item.title}</h3>
             <p className={slots.text()}>
-              {item.text.map((part) =>
-                typeof part === "string" ? (
-                  part
-                ) : (
-                  <Link
-                    key={part.href}
-                    href={part.href}
-                    placement="text"
-                    label={part.label}
-                  />
-                ),
-              )}
+              <Run text={item.text} />
             </p>
           </div>
         ))}

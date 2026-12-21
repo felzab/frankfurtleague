@@ -73,7 +73,7 @@ export function RailFrame({
 } & BarOrBack<Back>) {
   const account = foot.kind === "account" ? foot.account : undefined;
   // Signed out, the phone reaches „Konto“, the way to the sign-in, and the legal pages through „Mehr“ (the strip carries
-  // most of them on desktop).
+  // them on desktop, the fourth from `xl`).
   const extra =
     foot.kind === "signIn"
       ? [
