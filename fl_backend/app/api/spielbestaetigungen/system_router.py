@@ -15,6 +15,8 @@ from app.api.aufstellungen.services import (
     aufstellung_stands,
     build_aufstellung_reminder_filter,
 )
+from app.api.bewerbungen.services import person_of
+from app.api.identity.services import SIGNATORY_SEATS
 from app.api.invitations.services import confirmed_recipients
 from app.api.outbox.schemas import (
     FLAufstellungReminderData,
@@ -94,6 +96,7 @@ from app.core.middlewares import PASS
 from app.core.readonly import ReadCollection
 from app.core.security import SYSTEM_TIER
 from app.core.transactions import Saved, pass_each, save_each
+from app.shared.einwilligung import seat_is_confirmed
 from app.shared.schemas.bounds import LIST_LIMIT_DEFAULT
 from app.shared.schemas.literals import KONTAKT_SEATS, SIDES
 
@@ -197,7 +200,7 @@ async def _schiedsrichter_addresses(
 async def _asked_teams(
     *, spielbestaetigungen_collection: AsyncCollection, saison_id: str, spiel_ids: list[Any], session: AsyncClientSession | None
 ) -> set[tuple[Any, Any]]:
-    """Each fixture with each club asked about it, a closed row's included: a club that held no confirmed seat was asked nothing."""
+    """Each fixture with each club asked about it, a closed row's included: a club that held no confirmed signatory seat was asked nothing."""
 
     if not spiel_ids:
         return set()
@@ -223,6 +226,11 @@ def _request(
     asked_again: bool = False,
 ) -> list[OwedMail]:
     """A team row's request or reminder, a mail per confirmed seat, keyed by row and seat: the row's stamp keeps it from being owed twice."""
+
+    # A request read by the Trainer alone would still stamp the row, and a signatory confirming later would never be asked.
+    # Judged on the seats rather than the mailboxes, which name a person holding two seats by the first.
+    if kind == "spiel_request" and not any(seat_is_confirmed(person_of(kontakte, seat)) for seat in SIGNATORY_SEATS):
+        return []
 
     view = view_ansetzung_of(spiel)
     team = view.team1_name if side_of(row) == "team1" else view.team2_name
@@ -563,14 +571,14 @@ async def sweep_spielbestaetigungen(
                             moved_from=moved_from,
                             asked_again=asked_again,
                         )
-                        # Stamped where a mail is owed now; a club holding no confirmed seat is asked once it holds one.
+                        # Stamped where a mail is owed now; a club holding no confirmed signatory seat is asked once it holds one.
                         if requests:
                             own_row["asked_at"] = today
                         plan.inserts.append(own_row)
                     else:
                         own_row = dict(existing)
-                        # Open, in time and never asked: minted while the club held no confirmed seat. An answered or closed
-                        # row, or one past its deadline, takes no press, so no request.
+                        # Open, in time and never asked: minted while the club held no confirmed signatory seat. An answered or
+                        # closed row, or one past its deadline, takes no press, so no request.
                         if (
                             own_row.get("answer") is None
                             and own_row.get("closed") is None

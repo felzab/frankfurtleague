@@ -824,7 +824,7 @@ def teams_asked_as_it_stands(
 ) -> set[Any]:
     """The clubs among `rows`, each holding its party's question, that are asked about `spiel` as it stands, whatever each answered."""
 
-    # A row without `asked_at` counts: its club held no confirmed seat then, and this mail may be the first to name the costs.
+    # A row without `asked_at` counts: its club held no confirmed signatory seat then, and this mail may be the first to name the costs.
     return {
         row["party"]["team_id"]
         for row in rows
@@ -919,7 +919,7 @@ def compose_reminder_update(*, today: str) -> dict[str, Any]:
 
 
 def build_unasked_filter() -> dict[str, Any]:
-    """An open row whose request was never owed: minted while its club held no confirmed seat, asked once it does."""
+    """An open row whose request was never owed: minted while its club held no confirmed signatory seat, asked once it does."""
 
     return {**build_answerable_filter(), "asked_at": None}
 

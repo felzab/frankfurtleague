@@ -842,13 +842,13 @@ class TestATeamIsMailedAtItsConfirmedSeats:
         recipients = next(request.recipients for request in answer.requests if request.side == "team1")
         assert [(recipient.address, recipient.seats) for recipient in recipients] == [(address(ALPHA, "trainer"), ["trainer"])]
 
-    async def test_a_team_holding_no_confirmed_seat_is_asked_once_it_holds_one(self, mongo_replica_set_url: str):
-        """Minted unasked, the row reads as never asked; stamped then, the club would never hear of the fixture."""
+    async def test_a_team_whose_trainer_alone_confirmed_is_asked_once_a_signatory_has(self, mongo_replica_set_url: str):
+        """The Trainer may not answer: stamped on a request to them alone, the row would never ask anybody who may."""
 
-        unconfirmed = {**{seat: kontaktperson_document(first_name) for seat, first_name in SEATS[ALPHA].items()}, "trainer_is_also": None}
+        trainer_alone = kontakte(ALPHA, ansprechperson=kontaktperson_document("Anwen"), stellvertretung=kontaktperson_document("Stellan"))
 
         async with on_a_league(
-            mongo_replica_set_url, spiele=[a_spiel(SPIEL, 1, NEXT_WEEK)], junctions=[junction(ALPHA, kontakte=unconfirmed), junction(BETA)]
+            mongo_replica_set_url, spiele=[a_spiel(SPIEL, 1, NEXT_WEEK)], junctions=[junction(ALPHA, kontakte=trainer_alone), junction(BETA)]
         ) as (database, client):
             first = await sweep(database, client)
             unasked = row_of(await rows(database), team_id=ALPHA)
@@ -863,7 +863,7 @@ class TestATeamIsMailedAtItsConfirmedSeats:
         assert [request.side for request in first.requests] == ["team2"]
         assert unasked["asked_at"] is None
         assert [(request.spielbestaetigung_id, [recipient.address for recipient in request.recipients]) for request in second.requests] == [
-            (unasked["_id"], [address(ALPHA, "ansprechperson")])
+            (unasked["_id"], [address(ALPHA, "trainer"), address(ALPHA, "ansprechperson")])
         ]
         assert (third.requests, asked["asked_at"]) == ([], TODAY)
 
