@@ -266,9 +266,6 @@ export const SERVER_COPY = catalogue({
     ansetzung_vorschlag_past: "Der vorgeschlagene Tag ist vorbei.",
     /** A club's decline proposing the day and hour the fixture holds. */
     ansetzung_vorschlag_unchanged: "Das ist der angesetzte Termin.",
-    /** A line-up's save naming more nominees than the eleven lack. */
-    aufstellung_nominee_without_shortage: ({ max }: FLRefusedField["ctx"]) =>
-      typeof max === "number" ? `Nachnominierte füllen nur die Lücke bis ${formatNumber(max)}.` : undefined,
     // A season's rules, a fact the person reads off the season editor itself. An act the read locks says its lock as its
     // tooltip instead, so a press on a page read before the lock reads the stale-page line.
     rules_bracket_impossible: ADMIN_COPY.saison.bracketImpossible,

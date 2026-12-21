@@ -163,19 +163,4 @@ describe("the league's save of a line-up", () => {
       kinds: { [`changes.spieler.${THREE}`]: "spieler_not_in_kader" },
     });
   });
-
-  // The harm: a bound the backend moves, said on the screen as the figure it was when the catalogue was typed.
-  it("says the nominees' gap by the bound the refusal carries", async () => {
-    refusing.write = () =>
-      refusal("aufstellung_nominee_without_shortage", {
-        fields: [{ kind: "aufstellung_nominee_without_shortage", path: ["spieler"], ctx: { max: 9 }, in: "body" }],
-      });
-    const answer = await saveAufstellung({ team_id: TEAM, id: SPIEL, version: 3, changes: { bench: [ONE, THREE].sort() } });
-
-    expect(answer).toStrictEqual({
-      ok: false,
-      errorCode: "aufstellung_nominee_without_shortage",
-      reason: "Nachnominierte füllen nur die Lücke bis 9.",
-    });
-  });
 });
