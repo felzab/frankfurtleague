@@ -582,7 +582,7 @@ const barPlace = tv({
 type FrameMenu = {
   groups: ReadonlyArray<RailGroup>;
   bar: ReadonlyArray<string>;
-  /** Links the rail keeps in its foot or the strip, which the phone reaches through „Mehr“. */
+  /** Links outside the rail's groups, which the phone reaches through „Mehr“. */
   extra: ReadonlyArray<{ label: Copy; href: Route }>;
   account?: AccountRead;
 };

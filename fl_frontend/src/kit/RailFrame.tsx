@@ -72,7 +72,8 @@ export function RailFrame({
   children: ReactNode;
 } & BarOrBack<Back>) {
   const account = foot.kind === "account" ? foot.account : undefined;
-  // Signed out, the phone reaches „Konto“, the way to the sign-in, and the legal pages through „Mehr“ (the strip carries them on desktop).
+  // Signed out, the phone reaches „Konto“, the way to the sign-in, and the legal pages through „Mehr“ (the strip carries
+  // them on desktop, the fourth from `xl`).
   const extra =
     foot.kind === "signIn"
       ? [
@@ -314,13 +315,14 @@ export function RailPage({
           <nav
             aria-label={COPY.template.legal}
             className="ms-auto hidden gap-1 lg:flex">
+            {/* The fourth link waits for the width at which a match's title keeps its room beside it. */}
             {LEGAL_PAGES.map((page) => (
               <NavigationLink
                 key={page}
                 href={ROUTES[page].path()}
                 prefetch={false}
                 data-kit-focus="ring"
-                className={frameLink({ tone: "strip" })}>
+                className={frameLink({ tone: "strip", class: page === "spielordnung" ? "max-xl:hidden" : undefined })}>
                 {ROUTES[page].title}
               </NavigationLink>
             ))}

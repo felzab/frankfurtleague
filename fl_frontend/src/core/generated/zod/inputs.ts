@@ -2249,11 +2249,11 @@ export const SpielbestaetigungenPostSchiedsrichterAnswerBody = zod
   .describe("A referee's answer about one row naming them: a decline gives a reason, which the administrator reads.");
 
 /**
- * Record one club's answer about one Ansetzung, from whichever of its confirmed seats presses first, and the seat it came from.
+ * Record one club's answer about one Ansetzung, from whichever of its two confirmed signatory seats presses first, and that seat.
  *
  * It writes no fixture, and refuses a decline's proposal on the save's judgements of its day, its sides and its clashes,
  * never on the booked referee, whom the administrator's save of that date judges.
- * @summary Confirm a fixture's Ansetzung as the team's seat holder, or decline it proposing another date
+ * @summary Confirm a fixture's Ansetzung as the team's Ansprechperson or Stellvertretung, or decline it proposing another date
  */
 export const spielbestaetigungenPostTeamAnswerPathSpielbestaetigungIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
 
@@ -2287,7 +2287,7 @@ export const SpielbestaetigungenPostTeamAnswerBody = zod
       zod.null(),
     ]),
   })
-  .describe("One club's answer about one Ansetzung, from whichever of its seats presses first.");
+  .describe("One club's answer about one Ansetzung, from whichever of its two signatory seats presses first.");
 
 /**
  * Close a club's open decline proposing another date, which then stands as that club's one answer to this Ansetzung.
@@ -2678,6 +2678,19 @@ export const spielerReactivateSaisonSpielerPathSpielerIdRegExp = new RegExp("^[0
 
 export const SpielerReactivateSaisonSpielerParams = zod.object({
   spieler_id: zod.string().regex(spielerReactivateSaisonSpielerPathSpielerIdRegExp),
+  saison_id: zod.string(),
+});
+
+/**
+ * Release this pupil's squad row of the season as of today, and mail each confirmed seat of the team.
+ *
+ * A row released already or ausgetragen stays as it stands with nobody mailed, and a finished season's squad is refused.
+ * @summary Release one waiting Spieler of a squad for play
+ */
+export const spielerPostSpielerReleasePathSpielerIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
+
+export const SpielerPostSpielerReleaseParams = zod.object({
+  spieler_id: zod.string().regex(spielerPostSpielerReleasePathSpielerIdRegExp),
   saison_id: zod.string(),
 });
 
@@ -3261,6 +3274,19 @@ export const TeamsPostInvitationMailBody = zod
     invitation_id: zod.string().regex(teamsPostInvitationMailBodyInvitationIdRegExp),
   })
   .describe("The team's live link, to be mailed to its confirmed seats.");
+
+/**
+ * Release, as of today, every live squad row of this team's season the league has not released.
+ *
+ * Pressed again it takes the rows admitted since; each confirmed seat is mailed the count where the press released any.
+ * @summary Release every waiting row of this team's squad for play
+ */
+export const teamsPostKaderReleasePathTeamIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
+
+export const TeamsPostKaderReleaseParams = zod.object({
+  team_id: zod.string().regex(teamsPostKaderReleasePathTeamIdRegExp),
+  saison_id: zod.string(),
+});
 
 /**
  * Write the person one seat holds on the row's `version`, a newly seated person owed a fresh link whose address `email` names.

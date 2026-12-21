@@ -357,19 +357,19 @@ describe("a venue created from the match", () => {
 });
 
 // The harm: the line firing at the wrong figure, so a club is charged past the contract's cap unseen.
-describe("the Kostenbeitrag's cap", () => {
+describe("the Kostenanteil's cap", () => {
   it.each([
-    { mietpreis: "120", payment: "120", share: 120, warned: false },
-    { mietpreis: "121", payment: "120", share: 120.5, warned: true },
+    { mietpreis: "100", payment: "100", share: 100, warned: false },
+    { mietpreis: "101", payment: "100", share: 100.5, warned: true },
     // No referee booked: the rent alone passes it.
-    { mietpreis: "260", payment: null, share: 130, warned: true },
+    { mietpreis: "210", payment: null, share: 105, warned: true },
   ])("warns once a team's share of $share € passes it: $warned", ({ mietpreis, payment, share, warned }) => {
     const booking = payment === null ? {} : { schiedsrichter: "64b000000000000000000006", payment };
     const values = { ...STORED, spielort: "64b000000000000000000005", mietpreis, ...booking };
     renderUnderNext(<Editor values={values} />, AT_ADDRESS);
 
     // The amounts keep their no-break spaces, which the default normaliser would collapse.
-    const line = screen.queryByText(WORDS.kostenbeitragOverCap(share, 120), {
+    const line = screen.queryByText(WORDS.kostenanteilOverCap(share, 100), {
       normalizer: getDefaultNormalizer({ collapseWhitespace: false }),
     });
     expect(line !== null).toBe(warned);

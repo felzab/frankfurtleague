@@ -43,6 +43,9 @@ from app.api.spielbestaetigungen.crud import (
     pull_told_spiele,
 )
 from app.api.spielbestaetigungen.services import changes_keyed_by_version, departed_notices_of
+from app.api.spieler.crud import release_the_kader
+from app.api.spieler.schemas import FLKaderWaitingRow
+from app.api.spieler.services import build_waiting_kader_pipeline
 from app.api.teams.crud import (
     close_the_accepted_bewerbung,
     enter_a_team,
@@ -319,6 +322,7 @@ async def get_team_saison_admin(
     invitations_collection: InvitationsReadCollection,
     outbox_collection: OutboxReadCollection,
     pictures_collection: PicturesReadCollection,
+    saison_spieler_collection: SaisonSpielerReadCollection,
     today: GermanDay,
 ) -> FLTeamSaisonAdminResponse:
     """What the team editor shows in one read: the club, its row of the season, and what each act of the page would meet.
@@ -340,7 +344,7 @@ async def get_team_saison_admin(
     )
     row_raw = rows_raw[0] if rows_raw else None
 
-    membership, junctions, held_saisons, drawn_spiel, live = await concurrently(
+    membership, junctions, held_saisons, drawn_spiel, live, waiting = await concurrently(
         _membership_of(row_raw, outbox_collection=outbox_collection, today=today),
         pull_whole_from_db(
             collection=saison_teams_collection,
@@ -351,6 +355,12 @@ async def get_team_saison_admin(
         spiele_collection.find_one(build_team_spiele_filter(saison_id=saison_id, team_id=team_id), {"_id": 1}),
         # `find_one` rather than `pull_one_from_db`: a team legitimately holds no live invitation, which is no 404.
         invitations_collection.find_one(build_live_team_filter(saison_id=saison_id, team_id=team_id), WITHOUT_TOKEN_HASH),
+        # The squad index's collation, without which the read walks every squad row of every kept season.
+        aggregate_many_from_db(
+            collection=saison_spieler_collection,
+            pipeline=build_waiting_kader_pipeline(saison_id=saison_id, team_id=team_id),
+            collation=GERMAN_COLLATION,
+        ),
     )
 
     link = None
@@ -384,6 +394,7 @@ async def get_team_saison_admin(
         taken_trikot_farben=assigned_trikot_farben(stored=[row.get("trikot_farbe") for row in junctions if row["team_id"] != team_id]),
         retire_blocked_by=saison_blocking_retirement(held_saisons),
         link=link,
+        kader_waiting=[FLKaderWaitingRow.model_validate(kader) for kader in waiting],
     )
 
 
@@ -1333,3 +1344,54 @@ async def post_invitation_mail(
         return FLInvitationMailResponse(mailed=len(recipients))
 
     return await transact(db, owe_the_link)
+
+
+@router.post(
+    f"{by_id('team_id')}/saisons/{{saison_id}}/kader/release",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Release every waiting row of this team's squad for play",
+)
+async def post_kader_release(
+    team_id: CustomObjectId,
+    saison_id: str,
+    saison_spieler_collection: SaisonSpielerCollection,
+    saison_teams_collection: SaisonTeamsCollection,
+    saisons_collection: SaisonsCollection,
+    outbox_collection: OutboxCollection,
+    db: DBClient,
+    today: GermanDay,
+    germany_now: GermanyNow,
+) -> None:
+    """Release, as of today, every live squad row of this team's season the league has not released.
+
+    Pressed again it takes the rows admitted since; each confirmed seat is mailed the count where the press released any.
+    """
+
+    nonce = secrets.token_hex(8)
+
+    async def release_every_waiting_row(session: AsyncClientSession) -> None:
+        released = await release_the_kader(
+            saison_spieler_collection=saison_spieler_collection,
+            saison_teams_collection=saison_teams_collection,
+            saisons_collection=saisons_collection,
+            outbox_collection=outbox_collection,
+            saison_id=saison_id,
+            team_id=team_id,
+            spieler_id=None,
+            today=today,
+            nonce=nonce,
+            now=germany_now,
+            session=session,
+        )
+        if released.rows > 0:
+            await record_act(
+                collection=saison_spieler_collection,
+                action="team.kader_released",
+                record_id=team_id,
+                saison_id=saison_id,
+                label=released.team,
+                count=released.rows,
+                session=session,
+            )
+
+    await transact(db, release_every_waiting_row)

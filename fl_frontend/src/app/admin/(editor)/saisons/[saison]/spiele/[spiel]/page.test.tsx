@@ -426,11 +426,11 @@ describe("the match editor's answers", () => {
       rows: [row("cancelled", { answer: agreement })],
       shown: notAsked,
     },
-    // Minted while the club held no confirmed seat, so no mail asked it: chased for an answer, it has no link to give one.
-    { reads: "in time that nobody could be mailed on", rows: [row("valid", { asked_at: null })], shown: notAsked },
-    // Lapsed the same way: read as silence, the league would enter a Zusage for people who do not exist.
+    // Minted while the club held no confirmed signatory, so no mail asked it: chased for an answer, it owes none.
+    { reads: "in time that nobody could be asked on", rows: [row("valid", { asked_at: null })], shown: notAsked },
+    // Lapsed the same way: read as silence, the league would enter a Zusage for a club it never asked.
     {
-      reads: "lapsed that nobody could be mailed on",
+      reads: "lapsed that nobody could be asked on",
       rows: [row("expired", { asked_at: null, lapsed_on: "2026-11-10" })],
       shown: notAsked,
     },

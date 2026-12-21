@@ -112,10 +112,10 @@ line, and drops every other line. Compose reads `.env` for every command, so `do
 way back: the build it pins, or [Going back by hand](#going-back-by-hand).
 
 **The league's account is a line of that `.env`.** The match requests, their reminders and the
-Kostenbeitrag mail name the transfer for the Kostenbeitrag to `KOSTENBEITRAG_IBAN`, written as the
-mails should print it, such as `KOSTENBEITRAG_IBAN=DE00 0000 0000 0000 0000 00` with the real
-digits, and leave the transfer out where the line is missing. The value never enters the repository.
-A line added, changed or removed reaches the frontend at its next start, so after the edit run
+Kostenanteil's mail name the transfer to `KOSTENBEITRAG_IBAN`, written as the mails should print it,
+such as `KOSTENBEITRAG_IBAN=DE00 0000 0000 0000 0000 00` with the real digits, and leave the
+transfer out where the line is missing. The value never enters the repository. A line added, changed
+or removed reaches the frontend at its next start, so after the edit run
 `docker compose up -d --wait --force-recreate frontend` in the checkout. The administration's page
 of the match request mail then shows the account under „Überweisung an“, and no such row once the
 line is removed.
@@ -439,7 +439,10 @@ Where each role's data is read:
 - **Pupil.**
   - `/admin/saisons/{saison}/spieler/{spieler}`, in each season the person holds a squad row. Its
     section „Foto“ shows their own photo, or the default picture where they have none. The answer
-    includes their own photo, which opens large from the pupil's row on the team's public page.
+    includes their own photo, which opens large from the pupil's row on the team's public page. The
+    day the league released them (`saison_spieler.released_on`) stands on no page: a read-only query
+    on their row finds it, run with `mongosh --file`
+    ([section 23](#23-a-sitting-against-the-cluster)).
   - A registration still awaiting its team, which no page of the administration lists: a read-only
     query on `registrierungen.email` finds it, run with `mongosh --file`
     ([section 23](#23-a-sitting-against-the-cluster)).
@@ -464,6 +467,7 @@ Where each role's data is read:
   - `/admin/saisons/{saison}/teams/{team_id}` for the season's seats, and
     `/admin/saisons/{saison}/bewerbungen/{bewerbung_id}` for the application it was collected on.
   - The fixture confirmations their seats were asked, which no page renders either (below).
+  - The signed contract, on paper, which the league's management keeps.
 - **Administrator.**
   - The sign-in store: the `auth` database, holding the address, the sessions, the sign-in codes and
     the passkey.
@@ -744,7 +748,10 @@ row on `/admin/log`, which outlives the person and is matched to the request by 
 stop writing to the person on WhatsApp, delete the league's chats with them, take them out of the
 WhatsApp groups** ([section 28](#28-ending-the-leagues-whatsapp-contact-with-a-person)) **and take
 down their name on the league's Instagram, any photo, video or interview of them there and every
-match picture of them on the website.** The erasure itself deletes a pupil's own photo.
+match picture of them on the website.** The erasure itself deletes a pupil's own photo. **Where the
+person signed a team's contract or stands in it as the third contact, ask the owner about the paper
+copy**, which no erasure on the website reaches: how long the league may keep it is put to a
+Datenschutzexperte ([issue 240](https://github.com/felzab/frankfurtleague/issues/240)).
 
 **The page refuses two kinds of address, and says so before anyone confirms**: the administrator's
 own, which goes through their account page or the owner; and any holding a grant, to anyone but the
@@ -1876,21 +1883,22 @@ groups is [section 28](#28-ending-the-leagues-whatsapp-contact-with-a-person)'s.
 
 ## 31. When the contract changes
 
-**The agreement with the schools is the board's Google Doc, and the site follows it**, so every new
-version is compared with the site before the schools sign it. The comparison reads the map in
+**The participation agreement is the board's Google Doc, and the site follows it**, so every new
+version is compared with the site before the teams sign it. The comparison reads the map in
 [`../domain.md`](../domain.md#the-contracts-terms-on-the-site), which names each clause the site
 acts on and the one place on the site acting on it, and no figure.
 
-1. **Export the version to compare as a PDF from the Doc**, after raising the version in its header,
-   so the copy compared is the one the schools will sign.
+1. **Export the version to compare as a PDF from the Doc**, after setting the new version's date in
+   its header, so the copy compared is the one the teams will sign.
 2. **Compare it with the map, or have it compared, clause by clause.** For each row, read the clause
    in the agreement and the place the row names, and note every clause where the two say different
    things. Note too every clause the site acts on that the map lacks, and every row whose clause the
-   new version moved or dropped.
+   new version moved or dropped. Anlage 1 stands on the site word for word, so every change to its
+   text is a difference, and its page takes the new version's date.
 3. **The owner decides each difference on one side.** Where the site is to follow, the change is an
    edit merged into `main` through a pull request, then deployed as
    [section 1](#1-deploying-a-build-and-going-back-to-an-earlier-one) says. Where the agreement is
-   to follow, its new wording goes into the Doc before signing opens; once a school has signed, a
+   to follow, its new wording goes into the Doc before signing opens; once a team has signed, a
    change needs the agreement of both sides in text form (§ 9(1)). A difference kept on purpose goes
    below the map, as the costs answer's „Generalversammlung“ stands there.
 4. **Bring the map up to date in a pull request**, the site change's where there is one, a clause

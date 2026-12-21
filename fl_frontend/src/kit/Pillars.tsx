@@ -1,12 +1,14 @@
 import { BlockBox } from "./BlockBox";
 import { cardSurface } from "./cardStyles";
 import { Icon } from "./Icon";
+import { Run } from "./Link";
 import { tv } from "./tv";
 
 import type { Copy } from "@/core/copy";
 import type { IconName } from "./Icon";
+import type { ProseText } from "./Link";
 
-type Pillar = { glyph: IconName; title: Copy; text: Copy };
+type Pillar = { glyph: IconName; title: Copy; text: ProseText };
 
 const pillars = tv({
   slots: {
@@ -35,7 +37,9 @@ export function Pillars({ items }: { items: readonly [Pillar, Pillar, Pillar] })
               />
             </span>
             <h3 className={slots.title()}>{item.title}</h3>
-            <p className={slots.text()}>{item.text}</p>
+            <p className={slots.text()}>
+              <Run text={item.text} />
+            </p>
           </div>
         ))}
       </div>

@@ -93,26 +93,27 @@ and whole postal address in one string, searched on Google Maps.\
 ### `Bewerbung`
 
 **Is:** one school's application to play one season, naming either a club already in the league
-(`team_id`) or a new school (`schule`), its three contact persons and its wishes, and decided once
-by an administrator. It is not a `Registrierung`, a pupil's entry into a team already playing.\
+(`team_id`) or a new school (`schule`), its contact persons and its wishes, and decided once by an
+administrator. It is not a `Registrierung`, a pupil's entry into a team already playing.\
 **In code:** `fl_backend/app/api/bewerbungen/schemas.py :: FLBewerbung`.\
 **See:** [`domain.md`](domain.md#what-is-held-true-together).
 
 ### `Registrierung`
 
 **Is:** one pupil's registration to play one season for one team, submitted through that team's
-`Einladung` and decided by its contact seats; `status` is `submitted` or `declined`, because an
-admission deletes the row. It is not a `Bewerbung`, a school applying to play, and it puts the pupil
-on no squad until a seat admits them.\
+`Einladung` and decided by its Ansprechperson or Stellvertretung; `status` is `submitted` or
+`declined`, because an admission deletes the row. It is not a `Bewerbung`, a school applying to
+play, and it puts the pupil on no squad until one of those two admits them.\
 **In code:** `fl_backend/app/api/registrierungen/schemas.py :: FLRegistrierungRecord`.\
 **See:** [`domain.md`](domain.md#what-is-held-true-together).
 
 ### `Spielbestätigung` · `Spielbestaetigung`
 
 **Is:** one party's answer about one `Ansetzung` of one fixture, stored as a row of
-`spielbestaetigungen`: a club's, given by whichever of its confirmed contact seats answers first, a
-booked referee's, or one an administrator records for either. It is not a
-[`Bestätigung`](#bestätigung--confirmation), and it confirms nothing about the person answering.\
+`spielbestaetigungen`: a club's, given by whichever of its confirmed Ansprechperson and
+Stellvertretung answers first, a booked referee's, or one an administrator records for either. It is
+not a [`Bestätigung`](#bestätigung--confirmation), and it confirms nothing about the person
+answering.\
 **In code:** `fl_backend/app/api/spielbestaetigungen/schemas.py :: FLSpielbestaetigungRecord`, its
 state `fl_backend/app/api/spielbestaetigungen/services.py :: state_of`.\
 **See:** [`domain.md`](domain.md#what-is-held-true-together).
@@ -326,6 +327,18 @@ registration window ended, which stands the row outside `max_kader_size`.\
 **In code:** `fl_backend/app/api/spieler/schemas.py :: FLSaisonSpielerRow`; the verdict
 `fl_backend/app/api/saisons/services.py :: entry_is_a_nominee`.
 
+### `Freigabe` · `released_on`
+
+**Is:** the league's release of one squad row for play, which the participation agreement requires
+before a registered pupil plays, a late entry included: the day it was given, on the
+`saison_spieler` row, null while the row waits. Every admission writes it null, a retired row's
+re-admission included. An administrator releases every waiting live row of one club's squad in one
+press, or one pupil's alone, „Freigeben“ on screen and `release` in code.\
+**In code:** `fl_backend/app/api/spieler/schemas.py :: FLSaisonSpielerRow`; the squad's press
+`fl_backend/app/api/teams/admin_router.py :: post_kader_release`, one pupil's
+`POST /spieler/{spieler_id}/saisons/{saison_id}/release`; the line-up's refusal
+`fl_backend/app/api/aufstellungen/services.py :: find_unreleased_refusal`.
+
 ### `rolle`
 
 **Is:** which of a squad's leading roles a player holds, the Kapitän or the Co-Kapitän of one team
@@ -393,9 +406,13 @@ school of no kind.\
 
 ### `kontakte`
 
-**Is:** the three people the league reaches a team through, in three seats: an Ansprechperson, a
+**Is:** the people the league reaches a team through, in three seats: an Ansprechperson, a
 Stellvertretung and a Trainer. They stand on a `saison_teams` row and on an application, and they
-are one season's people: a new season collects them again.\
+are one season's people: a new season collects them again. The Ansprechperson and the
+Stellvertretung are the participation agreement's „Mannschaftsverantwortliche“, who sign it for the
+team, so only they confirm a fixture and admit a pupil. The Trainer is its „dritter
+Ansprechpartner“, who may be a minor and binds the team to nothing: the seat reads every team page
+and mail, enters line-ups and edits the squad.\
 **In code:** `fl_backend/app/api/teams/schemas.py :: FLSaisonTeamKontakte` over `:: FLKontaktperson`
 and `:: FLKontaktKenntnisnahme`.\
 **See:** [`domain.md`](domain.md#the-entities-and-what-holds-them-together).
@@ -404,10 +421,12 @@ and `:: FLKontaktKenntnisnahme`.\
 
 **Is:** one place in `kontakte`, „Sitz“ on screen: the Ansprechperson, the Stellvertretung or the
 Trainer, on a `saison_teams` row and on an application. Each seat holds one person, and one person
-holds two where `trainer_is_also` names the Trainer's second. It is never `rolle`, the captaincy.\
+holds two where `trainer_is_also` names the Trainer's second, acting from the second where it binds
+the team. It is never `rolle`, the captaincy.\
 **In code:** `fl_backend/app/shared/schemas/literals.py :: FLKontaktSeat`, every module iterating
 `:: KONTAKT_SEATS`; a signed-in person's seats
-`fl_backend/app/api/identity/schemas.py :: FLSubjectSeat`.
+`fl_backend/app/api/identity/schemas.py :: FLSubjectSeat`; the two binding the team
+`fl_backend/app/api/identity/services.py :: SIGNATORY_SEATS`.
 
 ### `Einwilligung` · `Kenntnisnahme`
 
@@ -472,17 +491,24 @@ one fixture paid its referee, and `default_payment` the referee's current fee.\
 `fl_backend/app/api/schiedsrichter/schemas.py :: FLSchiedsrichter`.\
 **See:** [`domain.md`](domain.md#what-is-stored-and-what-is-computed).
 
-### `Kostenbeitrag`
+### `Kostenbeitrag` · `Kostenanteil`
 
-**Is:** one team's share of what its fixture costs, half of the fixture's `mietpreis` and half of
-its `payment`, with the day both are due. The request mail and its reminder state it, and no fixture
-stores it. It is also the name of the mail telling an asked club its share after a change. All three
-name the league's account to pay it to where the host sets one, read from the frontend's environment
-and never stored.\
-**In code:** `fl_backend/app/api/spielbestaetigungen/services.py :: kostenbeitrag_of`, on
+**Is:** the two parts of what a team pays for each of its fixtures, both due on one day. The
+`Kostenbeitrag` is the fixed sum the league's contract sets for every match. The `Kostenanteil` is
+the team's half of the fixture's `mietpreis` and half of its `payment`, the costs the league passes
+on, and it alone is held to the cap above which the team must agree in text form. The request mail
+and its reminder state both, and no fixture stores either. The mail telling an asked club its
+Kostenanteil after a change is named after it. Each names the league's account to pay to where the
+host sets one, read from the frontend's environment and never stored. The stored names
+`kostenbeitrag_mietpreis`, `kostenbeitrag_payment`, `kostenbeitrag_due_on` and the mail kind
+`spiel_kostenbeitrag` hold the Kostenanteil under the word `kostenbeitrag`, since renaming a stored
+name is a migration.\
+**In code:** the two figures, `fl_frontend/src/core/bounds.ts :: KOSTENBEITRAG_EUROS` and
+`:: KOSTENANTEIL_CAP_EUROS`; the Kostenanteil
+`fl_backend/app/api/spielbestaetigungen/services.py :: kostenanteil_of`, on
 `fl_backend/app/api/outbox/schemas.py :: FLSpielRequestData`; the mail
 `fl_backend/app/api/outbox/schemas.py :: FLSpielKostenbeitragData`, owed by
-`fl_backend/app/api/spiele/crud.py :: owe_the_kostenbeitrag_in_session` and built by
+`fl_backend/app/api/spiele/crud.py :: owe_the_kostenanteil_in_session` and built by
 `fl_frontend/src/core/mail/spielEmail.ts :: buildSpielKostenbeitragEmail`; the account is
 `fl_frontend/src/core/config.ts :: environment`'s `KOSTENBEITRAG_IBAN`.\
 **See:** [`domain.md`](domain.md#the-competitions-own-rules);
@@ -524,10 +550,24 @@ association jointly; content in code, never stored.\
 
 ### `Disziplinarausschuss`
 
-**Is:** the league's disciplinary committee, which the agreement with the schools sets up and which
+**Is:** the league's disciplinary committee, which the participation agreement sets up and which
 decides the fines it lists, a no-show's among them, and an abandoned match's „Spielwertung“. The
 site names it where it says who decides a fine, and records nothing of it.\
 **In code:** `fl_frontend/src/core/serverCopy.ts :: SERVER_COPY.landing.questions.noShow`.
+
+### `Spielordnung`
+
+**Is:** the participation agreement's Anlage 1, headed „Wettbewerbs- und Fußballordnung“, and the
+public page stating it word for word, `/spielordnung`, which the footer names „Spielordnung“. The
+agreement names it three ways: „Spiel- und Verhaltensordnung“ (§ 1(2)), „Wettbewerbs- und
+Fußballordnung“ (its own heading and § 7(1)) and „Wettbewerbs- und Verhaltensregeln“ (§ 4(5)). A
+pupil accepts it with their `Registrierung`, whose server action refuses an unticked box and which
+stores none of it. It is neither the [`Nutzungsbedingungen`](#nutzungsbedingungen--terms) nor a
+consent.\
+**In code:** `fl_frontend/src/core/routes.ts :: ROUTES.spielordnung`; the text
+`fl_frontend/src/core/serverCopy.ts :: SERVER_COPY`'s `legal.spielordnung`, dated
+`fl_frontend/src/core/league.ts :: SPIELORDNUNG_AS_OF`; the acceptance
+`fl_frontend/src/app/(classic)/registrierung/submitRegistrierung.ts :: submitRegistrierung`.
 
 ### `K.-o.-Runde` · `K.-o.-Baum`
 
@@ -563,18 +603,19 @@ person's name and no address but an administrator's and a grant act's grantee's.
 
 **Is:** the link one team registers its players through: one minted registration link for one team's
 season, a row of `invitations` that names nobody. It is not a `Bestätigung`: it authorises
-submitting one `Registrierung`, which the team's seats then decide. On screen it is the
-„Registrierungslink“. Sending it to the confirmed seats, one team's or every team's of a season, is
-`mail` in code and „senden“ on screen.\
+submitting one `Registrierung`, which the team's Ansprechperson or Stellvertretung then decides. On
+screen it is the „Registrierungslink“. Sending it to the confirmed seats, one team's or every team's
+of a season, is `mail` in code and „senden“ on screen.\
 **In code:** `fl_backend/app/api/invitations/schemas.py :: FLInvitationRecord`, minted by
 `fl_backend/app/api/teams/admin_router.py :: post_invitation` and mailed by its
 `post_invitation_mail` and `fl_backend/app/api/saisons/admin_router.py :: post_invitations_mail`.
 
 ### `aufnehmen` · `admit`
 
-**Is:** a team taking one registered pupil into its squad: a contact seat's decision on one
-confirmed `Registrierung` of their team, pressed as „Aufnehmen“. It is not `annehmen`, the
-administrator's acceptance of a school's `Bewerbung`.\
+**Is:** a team taking one registered pupil into its squad: the Ansprechperson's or the
+Stellvertretung's decision on one confirmed `Registrierung` of their team, pressed as „Aufnehmen“.
+The pupil plays once the league's [`Freigabe`](#freigabe--released_on) follows. It is not
+`annehmen`, the administrator's acceptance of a school's `Bewerbung`.\
 **In code:** `fl_backend/app/api/registrierungen/person_router.py :: admit`.
 
 ### `Berechtigung` · `grant`

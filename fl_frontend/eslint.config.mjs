@@ -998,8 +998,14 @@ const DESIGN_BANS = [
         // A dash inside text, which the standard allows in a date range alone, the locale's to write; an en dash alone
         // is a glyph standing for a value, as the empty value's mark.
         ":matches(Literal[value=/[–—]/]:not([value=/^–$/]), TemplateElement[value.raw=/[–—]/], JSXText[value=/[–—]/])",
-      ].join(", "),
-      "The catalogue writes none of these: three periods, „!“, a dash inside text, „Bitte“, „erfolgreich“, „leider“, „wirklich“, „und mehr“, „z. B.“, „Mannschaft“, „ungültig“, „noch einmal“, „Sie“ or a capitalised „Du“ inside a sentence.",
+      ]
+        // Anlage 1 of the participation agreement, quoted word for word, keeps the contract's own words.
+        .map(
+          (selector) =>
+            `:matches(${selector}):not(VariableDeclarator[id.name="SERVER_COPY"] > CallExpression > ObjectExpression > Property[key.name="legal"] > ObjectExpression > Property[key.name="spielordnung"] *)`,
+        )
+        .join(", "),
+      "The catalogue writes none of these, save in the agreement's text quoted in `SERVER_COPY.legal.spielordnung`: three periods, „!“, a dash inside text, „Bitte“, „erfolgreich“, „leider“, „wirklich“, „und mehr“, „z. B.“, „Mannschaft“, „ungültig“, „noch einmal“, „Sie“ or a capitalised „Du“ inside a sentence.",
     ),
     EVERY,
     { only: CATALOGUE_FILES },

@@ -17,11 +17,11 @@ export type JourneyOptions = {
   /** The schools the applicant's journeys apply as, one per way an application ends. `declined` is a club the form lists. */
   applicants: { accepted: string; declined: string };
   /**
-   * A confirmed contact seat's address on a club of the running season, and what waits on it: the coming fixture whose
-   * date it answers and whose line-up it owes, and the pupil whose confirmed registration it decides.
+   * A confirmed Ansprechperson's address on a club of the running season, and what waits on it: the coming fixture whose
+   * date they answer and whose line-up they owe, and the pupil whose confirmed registration they decide.
    */
   contact: { address: string; team: string; spiel: string; pupil: string };
-  /** A club of the running season whose live registration link (`?token=…`) a pupil registers through, and the address of its confirmed contact seat, which admits them. */
+  /** A club of the running season whose live registration link (`?token=…`) a pupil registers through, and the address of its confirmed Ansprechperson, who admits them. */
   registering: { team: string; token: string; admitter: string };
   /** A confirmed referee's address, the played fixture whose report they owe, and the coming one whose booking they answer. */
   booked: { address: string; played: string; coming: string };

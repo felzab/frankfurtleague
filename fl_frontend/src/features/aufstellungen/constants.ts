@@ -3,7 +3,7 @@ import { COPY } from "@/core/copy/shared";
 import type { FLAufstellungPhase, FLAufstellungStartersMax } from "@/core/generated/client/types";
 import type { ChipProps } from "@/kit/Chip";
 
-/** How many of a line-up start at the most, which is also how many regular players leave no place for a nominee. */
+/** How many pupils start at the most, which is how many spots a line-up holds. */
 export const STARTERS_MAX = 11 satisfies FLAufstellungStartersMax;
 
 export const AUFSTELLUNG_CHIP = {

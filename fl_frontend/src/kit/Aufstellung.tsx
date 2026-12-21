@@ -68,10 +68,10 @@ export type AufstellungSpieler = {
   /** The role the pupil holds in the squad: the armband on the circle and the boxed letter after the name. */
   mark?: RolleMarkProps;
   /**
-   * Registered after the season began, which a spot's list says under the name: named only while fewer regular pupils than
-   * `startersMax` are, and no more of them than that gap leaves.
+   * Why no list may name the pupil, shown in his facts' place, the last line-up leaving him out; before the lock the reason
+   * his mark warns with where the line-up names him already.
    */
-  nominee?: boolean;
+  locked?: Copy;
   /**
    * What a pupil the squad no longer holds is: before the lock the reason his mark warns with, and once taken out then, no
    * list offers him again.
@@ -192,8 +192,6 @@ type AufstellungProps = {
   onChange: (value: AufstellungValue) => void;
   /** The club's last line-up, which the select's act takes over; `null` where the club has none. */
   last: AufstellungValue | null;
-  /** How many start at the most, which is also how many regular pupils leave no place for a nominee. */
-  startersMax: number;
   words: AufstellungWords;
   /** The line-up as it stands, the editor's lock line saying why once: the marks stand and no press opens a list. */
   readOnly?: boolean;
@@ -203,22 +201,8 @@ type AufstellungProps = {
   boxOf: (id: string) => string;
 };
 
-/**
- * A match's line-up as the pitch a formation draws, the bench and the squad's other pupils: a spot's list names a pupil
- * there, a nominee only while the regular pupils leave a gap.
- */
-export function Aufstellung({
-  spieler,
-  value,
-  nameless,
-  onChange,
-  last,
-  startersMax,
-  words,
-  readOnly = false,
-  pastLock = false,
-  boxOf,
-}: AufstellungProps) {
+/** A match's line-up as the pitch a formation draws, the bench and the squad's other pupils: a spot's list names a pupil there. */
+export function Aufstellung({ spieler, value, nameless, onChange, last, words, readOnly = false, pastLock = false, boxOf }: AufstellungProps) {
   const faults = useFieldFaults();
   // The draft as the last formation drawing lines was left, whose spots a step back to it seats again.
   const [kept, setKept] = useState<AufstellungValue | null>(null);
@@ -244,13 +228,6 @@ export function Aufstellung({
   const seat = (spots: string[], pupil: string, takes?: (slot: number) => boolean) => {
     const slot = firstFreeIn(spots, takes);
     if (slot >= 0) spots[slot] = pupil;
-  };
-
-  // Nominees fill the gap the regular pupils leave below `startersMax`, so a line-up naming one holds no more than that,
-  // an entry naming nobody counted as the write counts it.
-  const fits = (next: AufstellungValue) => {
-    const ids = named(next);
-    return ids.length + nameless.length <= startersMax || !ids.some((one) => byId.get(one)?.nominee);
   };
 
   /** The name of the line `drawn` puts the spot on, `undefined` where it draws none. */
@@ -288,11 +265,7 @@ export function Aufstellung({
   /** A pupil as a list shows him, his facts the squad position, or in its place a `reason`: he cannot be chosen, or has left. */
   const listed = (pupil: AufstellungSpieler, reason: Copy | null = null) => ({
     ...pupil,
-    facts: COPY.shared.line([
-      reason === null ? (pupil.position ?? null) : null,
-      pupil.nominee === true ? COPY.shared.state.nominee : null,
-      reason,
-    ]),
+    facts: COPY.shared.line([reason ?? pupil.position ?? null]),
   });
 
   /** The place of `pupil` among the controls of the row holding `to`, or of the „+“ after them where it is `null`. */
@@ -301,13 +274,13 @@ export function Aufstellung({
     return pupil === null ? row.length : row.indexOf(pupil);
   };
 
-  /** A pupil's row in a list choosing for `to`, which `holder` holds; a nominee coming in past the gap is locked. */
+  /** A pupil's row in a list choosing for `to`, which `holder` holds: one coming in is locked where his own reason says so. */
   const rowOf = (pupil: AufstellungSpieler, to: Place, holder: string | null): SpotRow => {
     const next = moved(value, pupil.id, to, holder);
-    const locked = pupil.nominee === true && placeOf(value, pupil.id) === null && !fits(next);
+    const reason = placeOf(value, pupil.id) === null ? (pupil.locked ?? null) : null;
     return {
-      ...listed(pupil, locked ? COPY.aufstellung.nomineeLocked(startersMax) : pastLock ? null : (pupil.gone ?? null)),
-      locked,
+      ...listed(pupil, reason ?? (pastLock ? null : (pupil.gone ?? null))),
+      locked: reason !== null,
       onChoose: () => {
         // The focus goes to the „+“ where an add leaves one standing, else to the pupil chosen.
         const plusStands = holder === null && (to === "bench" || firstFreeIn(next.spots) >= 0);
@@ -343,8 +316,7 @@ export function Aufstellung({
     if (readOnly) return undefined;
     const refusal = faults?.[boxOf(pupil.id)];
     if (refusal !== undefined) return refusal;
-    if (pupil.nominee === true && !fits(value)) return COPY.aufstellung.nomineeLocked(startersMax);
-    return pastLock ? undefined : pupil.gone;
+    return pastLock ? undefined : (pupil.gone ?? pupil.locked);
   };
 
   const groundOf = (to: Place) => (to === "bench" || lines === null ? "card" : "pitch");
@@ -406,14 +378,14 @@ export function Aufstellung({
   /** What stands on a spot: its pupil, an entry naming nobody, or nobody. */
   const spotOf = (slot: number) => (namelessAt.has(slot) ? namelessMark(slot) : controlOf(slot, byId.get(value.spots[slot] ?? FREE)));
 
-  // The last line-up in place of the draft, leaving out a nominee the gap has no room for.
+  // The last line-up in place of the draft, leaving out a locked pupil.
   const adopt = (taken: AufstellungValue) => {
     const spots = taken.spots.map((one, slot) => (namelessAt.has(slot) ? FREE : one));
     // A starter whose spot a nameless one holds takes a free spot.
     for (const one of taken.spots) if (one !== FREE && !spots.includes(one)) seat(spots, one);
     let next: AufstellungValue = { ...taken, spots };
-    for (const pupil of [...pupilsOf(taken.spots), ...pupilsOf(taken.bench)].reverse())
-      if (pupil.nominee === true && !fits(next)) next = moved(next, pupil.id, null, null);
+    for (const pupil of [...pupilsOf(taken.spots), ...pupilsOf(taken.bench)])
+      if (pupil.locked !== undefined) next = moved(next, pupil.id, null, null);
     setKept(null);
     onChange(next);
   };

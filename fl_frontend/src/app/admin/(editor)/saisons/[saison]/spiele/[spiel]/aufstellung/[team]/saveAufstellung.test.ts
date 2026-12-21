@@ -17,7 +17,7 @@ const spieler = (spieler_id: string, nummer: string): FLAufstellungSpieler => ({
   nummer,
   position: null,
   rolle: null,
-  is_nachnominiert: false,
+  released_on: "2026-08-01",
 });
 
 const STORED: FLAufstellungResponse = {
@@ -147,34 +147,19 @@ describe("the league's save of a line-up", () => {
 
   // The harm: the write names a refused pupil by the entry's index in the order it was sent, which the editor never
   // showed, so read by the editor's own order the mark lands on another pupil's mark.
-  it("marks a pupil the write refuses on that pupil's own mark", async () => {
+  it.each([
+    ["spieler_not_in_kader", COPY.kader.deregistered],
+    ["spieler_not_released", COPY.shared.state.notReleased],
+  ] as const)("marks a pupil the write refuses by %s on that pupil's own mark", async (code, reason) => {
     // Sent in shirt-number order as THREE, ONE, TWO: the write refuses the first entry, THREE, newly named.
-    refusing.write = () =>
-      refusal("spieler_not_in_kader", {
-        fields: [{ kind: "spieler_not_in_kader", path: ["spieler", 0, "spieler_id"], ctx: {}, in: "body" }],
-      });
+    refusing.write = () => refusal(code, { fields: [{ kind: code, path: ["spieler", 0, "spieler_id"], ctx: {}, in: "body" }] });
     const answer = await saveAufstellung({ team_id: TEAM, id: SPIEL, version: 3, changes: { bench: [ONE, THREE].sort() } });
 
     expect(answer).toStrictEqual({
       ok: false,
-      errorCode: "spieler_not_in_kader",
-      fieldErrors: { [`changes.spieler.${THREE}`]: COPY.kader.deregistered },
-      kinds: { [`changes.spieler.${THREE}`]: "spieler_not_in_kader" },
-    });
-  });
-
-  // The harm: a bound the backend moves, said on the screen as the figure it was when the catalogue was typed.
-  it("says the nominees' gap by the bound the refusal carries", async () => {
-    refusing.write = () =>
-      refusal("aufstellung_nominee_without_shortage", {
-        fields: [{ kind: "aufstellung_nominee_without_shortage", path: ["spieler"], ctx: { max: 9 }, in: "body" }],
-      });
-    const answer = await saveAufstellung({ team_id: TEAM, id: SPIEL, version: 3, changes: { bench: [ONE, THREE].sort() } });
-
-    expect(answer).toStrictEqual({
-      ok: false,
-      errorCode: "aufstellung_nominee_without_shortage",
-      reason: "Nachnominierte füllen nur die Lücke bis 9.",
+      errorCode: code,
+      fieldErrors: { [`changes.spieler.${THREE}`]: reason },
+      kinds: { [`changes.spieler.${THREE}`]: code },
     });
   });
 });

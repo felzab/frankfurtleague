@@ -15,12 +15,14 @@ from app.api.saisons.overview import (
     BEWERBUNGEN_AS,
     BEWERBUNGEN_SAISON_AS,
     GRUPPEN_AS,
+    KADER_WAITING_AS,
     PICKED_TEAM_AS,
     QUEUE_ROWS_AS,
     SAISON_TEAMS_AS,
     SPIELBERICHTE_AS,
     SPIELE_AS,
     FLOverviewBewerbungRow,
+    FLOverviewKaderRow,
     _gaps,
     _lacks_aufstellung,
     _undrawn,
@@ -165,16 +167,30 @@ def bewerbung(bewerbung_id: ObjectId, status: str, submitted_at: str, **fields: 
 
 ONE_CONFIRMED = documents.kontakte_document(stellvertretung=documents.kontaktperson_document("Dana", confirmed_at="2026-03-01"))
 
-# One confirmed person reaches a club, a seat nobody confirmed does not, and a club out of the season needs nobody.
+# One confirmed signatory acts for a club, a confirmed Trainer alone does not, and a club out of the season needs nobody.
 SAISON_TEAMS = [
     documents.saison_team_document(SAISON, HOME, "Lessing", "LES", kontakte=ONE_CONFIRMED),
     documents.saison_team_document(SAISON, AWAY, "Goethe", "GOE", kontakte=ONE_CONFIRMED),
     documents.saison_team_document(
-        SAISON, PICKED, "Schiller", "SCH", kontakte=documents.kontakte_document(trainer=documents.kontaktperson_document("Emil"))
+        SAISON,
+        PICKED,
+        "Schiller",
+        "SCH",
+        kontakte=documents.kontakte_document(trainer=documents.kontaktperson_document("Emil", confirmed_at="2026-03-01")),
     ),
     documents.saison_team_document(
         SAISON, EXITED, "Herder", "HER", austritt={"type": "rueckzug", "reason": "Schulwechsel", "date": "2026-03-01"}
     ),
+]
+
+# A live row the league has not released keeps its pupil out of every line-up; a released row, a retired one, one of
+# another season and one of a club out of the season ask nothing.
+KADER = [
+    documents.saison_spieler_document(ObjectId(OID.format(0x601)), SAISON, AWAY, released_on=None),
+    documents.saison_spieler_document(ObjectId(OID.format(0x602)), SAISON, HOME),
+    documents.saison_spieler_document(ObjectId(OID.format(0x603)), SAISON, PICKED, released_on=None, inactive_since="2026-03-01"),
+    documents.saison_spieler_document(ObjectId(OID.format(0x604)), OTHER_SAISON, HOME, released_on=None),
+    documents.saison_spieler_document(ObjectId(OID.format(0x605)), SAISON, EXITED, released_on=None),
 ]
 
 
@@ -195,6 +211,7 @@ async def seeded_url(mongo_replica_set_url: str) -> AsyncIterator[str]:
             ]
         )
         await database[Collection.SAISON_TEAMS].insert_many(SAISON_TEAMS)
+        await database[Collection.SAISON_SPIELER].insert_many(KADER)
         await database[Collection.SPIELORTE].insert_one(documents.spielort_document(SPIELORT, "Halle Ost", default_mietpreis=40))
         await database[Collection.SCHIEDSRICHTER].insert_one(
             documents.schiedsrichter_document(
@@ -250,6 +267,7 @@ class TestEachKindLandsOnItsCard:
             "ergebnisse": [("spielbericht_open", REPORTED), ("ergebnis_missing", UNPLAYED)],
             "dates": [
                 ("kontakt_missing", "Schiller"),
+                ("kader_waiting", "Goethe"),
                 # The fixtures by day, whatever each lacks.
                 ("vorschlag_open", PROPOSED),
                 # The referee's own decline is a referee missing, one row.
@@ -356,6 +374,26 @@ async def test_the_bewerbungen_card_counts_the_planned_saisons_open_applications
     )
 
 
+@pytest.mark.db
+@pytest.mark.parametrize(
+    ("end", "waits"), [pytest.param(TODAY, [], id="on its last day"), pytest.param("2026-03-14", ["Goethe"], id="the day after")]
+)
+async def test_a_waiting_kader_shows_once_the_registrierung_has_ended(mongo_replica_set_url: str, end: str, waits: list[str]):
+    """Shown before, every club with one admission would ask for a release while its squad still fills."""
+
+    async with a_clean_database(mongo_replica_set_url, worker_database("fl_saison_overview_test")) as (_, database):
+        await database[Collection.SAISONS].insert_one(documents.saison_document(SAISON, "active", registrierung={"end": end, "open": True}))
+        await database[Collection.SAISON_TEAMS].insert_many(SAISON_TEAMS)
+        await database[Collection.SAISON_SPIELER].insert_many(KADER)
+        (read,) = await aggregate_many_from_db(
+            collection=database[Collection.SAISONS], pipeline=build_overview_pipeline(saison_id=SAISON, today=TODAY)
+        )
+
+    overview = overview_of(read=read, spiele=[], faults=[], now=NOW)
+
+    assert [row.name for card in overview.cards for row in card.rows if isinstance(row, FLOverviewKaderRow)] == waits
+
+
 def test_a_finished_saisons_uebersicht_keeps_its_applications_alone():
     # A finished season's fixtures take no act any more, so a gap left on one would stand on its Übersicht for good.
 
@@ -367,6 +405,7 @@ def test_a_finished_saisons_uebersicht_keeps_its_applications_alone():
         "rules": {},
         GRUPPEN_AS: [],
         SAISON_TEAMS_AS: [],
+        KADER_WAITING_AS: [],
         BEWERBUNGEN_AS: [
             {**bewerbung(NEW_SCHOOL, "submitted", "2026-02-01", schule=documents.new_schule_document("Riedberg")), PICKED_TEAM_AS: []}
         ],

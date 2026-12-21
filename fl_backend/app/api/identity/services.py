@@ -414,6 +414,26 @@ def holds_a_seat(seats: Iterable[FLSubjectSeat], *, team_id: ObjectId, saison_id
     return bool(seats_on(seats, team_id=team_id, saison_id=saison_id))
 
 
+# The two seats whose people sign the participation agreement for the team: only they confirm a fixture, which binds the
+# team to its costs, and admit a pupil, while the Trainer, who may be a minor and signed nothing, binds the team to nothing.
+SIGNATORY_SEATS: Final[frozenset[FLKontaktSeat]] = frozenset({"ansprechperson", "stellvertretung"})
+
+
+def signatory_seat(held: Iterable[FLKontaktSeat]) -> FLKontaktSeat | None:
+    """The first of these held seats that binds the team, so a Trainer who is also a signatory acts as the signatory."""
+
+    return next((seat for seat in held if seat in SIGNATORY_SEATS), None)
+
+
+def find_signatory_refusal(*, seats: Iterable[FLSubjectSeat], team_id: ObjectId, saison_id: str) -> APIError | None:
+    """`role_not_held`: the signed-in person holds no seat binding this team in this season, the Trainer's alone binding nothing."""
+
+    if signatory_seat(seats_on(seats, team_id=team_id, saison_id=saison_id)) is not None:
+        return None
+
+    return APIError(HTTPStatus.FORBIDDEN, Code.ROLE_NOT_HELD)
+
+
 # Only a live record grants: a retired referee's takes withdrawals alone.
 def may_grant_on_schiedsrichter(subject: FLSubject, schiedsrichter_id: ObjectId) -> bool:
     return any(entry.schiedsrichter_id == schiedsrichter_id for entry in subject.schiedsrichter)

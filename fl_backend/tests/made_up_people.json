@@ -25,7 +25,7 @@
       "contact": {
         "team": "Ahorn",
         "spiel": "Ahorn vs. Eiche",
-        "trainer": { "first_name": "Achim", "last_name": "Aust", "address": "achim.aust@example.com" },
+        "ansprechperson": { "first_name": "Achim", "last_name": "Aust", "address": "achim.aust@example.com" },
         "pupil": { "first_name": "Hedda", "last_name": "Holm" }
       },
       "registering": {
@@ -45,7 +45,7 @@
       "contact": {
         "team": "Ulme",
         "spiel": "Ulme vs. Kastanie",
-        "trainer": { "first_name": "Uta", "last_name": "Uhlig", "address": "uta.uhlig@example.com" },
+        "ansprechperson": { "first_name": "Uta", "last_name": "Uhlig", "address": "uta.uhlig@example.com" },
         "pupil": { "first_name": "Juna", "last_name": "Jost" }
       },
       "registering": {

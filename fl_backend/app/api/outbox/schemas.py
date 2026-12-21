@@ -400,6 +400,17 @@ class FLKaderNoticeData(BaseReadModel):
     saison_id: str
 
 
+class FLKaderReleaseData(BaseReadModel):
+    """A team's word that the league released pupils of its squad, to one confirmed contact seat, owed at the release."""
+
+    kind: Literal["kader_released"]
+    # The club's name in that season.
+    team: str
+    saison_id: str
+    # How many squad rows this release took.
+    count: int = Field(ge=1)
+
+
 class FLInvitationData(BaseReadModel):
     """A team's registration link, to one confirmed contact seat, for the pupils to register through."""
 
@@ -527,6 +538,7 @@ FLOutboxData = Annotated[
     | FLRegistrierungLinkData
     | FLRegistrierungAbsageData
     | FLKaderNoticeData
+    | FLKaderReleaseData
     | FLInvitationData
     | FLBewerbungLinkData
     | FLBewerbungZusageData
@@ -573,6 +585,7 @@ type FLOutboxKind = Literal[
     "registrierung_absage",
     "kader_admitted",
     "kader_retired",
+    "kader_released",
     "invitation",
     "bewerbung_confirmation",
     "bewerbung_reminder",

@@ -66,7 +66,7 @@ class FLSpielbestaetigungAppointment(BaseModel):
 
 
 class FLSpielbestaetigungByKontakt(BaseModel):
-    """The seat its holder answered from, never the person: of two seats one person holds, the first in order is recorded."""
+    """The seat its holder answered from, never the person: of two seats one person holds, the first that signs for the team is recorded."""
 
     kind: Literal["kontakt"]
     seat: FLKontaktSeat
@@ -170,7 +170,7 @@ type FLSpielbestaetigungTeamState = Literal["valid", "vorschlag", "expired", "ag
 
 
 class FLSpielbestaetigungTeamAnswerPayload(BasePayload):
-    """One club's answer about one Ansetzung, from whichever of its seats presses first."""
+    """One club's answer about one Ansetzung, from whichever of its two signatory seats presses first."""
 
     answer: FLSpielbestaetigungAnswerKind
     # Both required as keys and null where unused: an omitted key would read as a client that forgot it.

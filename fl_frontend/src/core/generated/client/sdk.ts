@@ -2649,11 +2649,11 @@ export const getSpielbestaetigungenPostTeamAnswerUrl = (spielbestaetigungId: str
 };
 
 /**
- * Record one club's answer about one Ansetzung, from whichever of its confirmed seats presses first, and the seat it came from.
+ * Record one club's answer about one Ansetzung, from whichever of its two confirmed signatory seats presses first, and that seat.
  *
  * It writes no fixture, and refuses a decline's proposal on the save's judgements of its day, its sides and its clashes,
  * never on the booked referee, whom the administrator's save of that date judges.
- * @summary Confirm a fixture's Ansetzung as the team's seat holder, or decline it proposing another date
+ * @summary Confirm a fixture's Ansetzung as the team's Ansprechperson or Stellvertretung, or decline it proposing another date
  */
 export const spielbestaetigungenPostTeamAnswer = async (
   spielbestaetigungId: string,
@@ -2973,6 +2973,27 @@ export const spielerReactivateSaisonSpieler = async (
   options?: Parameters<typeof adminKeyTransport>[1],
 ): Promise<void> => {
   return adminKeyTransport<void>(getSpielerReactivateSaisonSpielerUrl(spielerId, saisonId), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getSpielerPostSpielerReleaseUrl = (spielerId: string, saisonId: string) => {
+  return `/api/spieler/${encodeURIComponent(String(spielerId))}/saisons/${encodeURIComponent(String(saisonId))}/release`;
+};
+
+/**
+ * Release this pupil's squad row of the season as of today, and mail each confirmed seat of the team.
+ *
+ * A row released already or ausgetragen stays as it stands with nobody mailed, and a finished season's squad is refused.
+ * @summary Release one waiting Spieler of a squad for play
+ */
+export const spielerPostSpielerRelease = async (
+  spielerId: string,
+  saisonId: string,
+  options?: Parameters<typeof adminKeyTransport>[1],
+): Promise<void> => {
+  return adminKeyTransport<void>(getSpielerPostSpielerReleaseUrl(spielerId, saisonId), {
     ...options,
     method: "POST",
   });
@@ -3441,6 +3462,27 @@ export const teamsPostInvitationMail = async (
     method: "POST",
     headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
     body: JSON.stringify(fLInvitationMailPayload),
+  });
+};
+
+export const getTeamsPostKaderReleaseUrl = (teamId: string, saisonId: string) => {
+  return `/api/teams/${encodeURIComponent(String(teamId))}/saisons/${encodeURIComponent(String(saisonId))}/kader/release`;
+};
+
+/**
+ * Release, as of today, every live squad row of this team's season the league has not released.
+ *
+ * Pressed again it takes the rows admitted since; each confirmed seat is mailed the count where the press released any.
+ * @summary Release every waiting row of this team's squad for play
+ */
+export const teamsPostKaderRelease = async (
+  teamId: string,
+  saisonId: string,
+  options?: Parameters<typeof adminKeyTransport>[1],
+): Promise<void> => {
+  return adminKeyTransport<void>(getTeamsPostKaderReleaseUrl(teamId, saisonId), {
+    ...options,
+    method: "POST",
   });
 };
 

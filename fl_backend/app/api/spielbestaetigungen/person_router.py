@@ -1,4 +1,5 @@
 from collections.abc import Iterable, Mapping
+from http import HTTPStatus
 from typing import Any
 
 from fastapi import APIRouter, status
@@ -9,7 +10,7 @@ from app.api.account.services import find_own_entry_refusal
 from app.api.identity.crud import roles_of
 from app.api.identity.lookup import SubjectLookup
 from app.api.identity.schemas import FLSubjectSeat
-from app.api.identity.services import seats_on
+from app.api.identity.services import seats_on, signatory_seat
 from app.api.spielbestaetigungen.crud import (
     JUDGED_JUNCTION_FIELDS,
     JUNCTION_FIELDS,
@@ -36,6 +37,7 @@ from app.api.spielbestaetigungen.services import (
 from app.api.spiele.crud import pull_booked_slots, pull_saison_membership, pull_spieltag_span
 from app.api.spiele.schemas import FLSpiel
 from app.api.spiele.services import find_claims_made, find_clash_refusal, find_eligibility_refusal, find_spiel_date_refusal
+from app.core.codes import Code
 from app.core.crud import anchor_in_db, patch_one_in_db, pull_many_from_db, refuse, refuse_faults
 from app.core.dependencies import (
     DBClient,
@@ -48,6 +50,7 @@ from app.core.dependencies import (
     SpieleCollection,
     SpieltageReadCollection,
 )
+from app.core.exceptions import APIError
 from app.core.recording import ACT_BY_KONTAKT, ACT_BY_SCHIEDSRICHTER, record_act
 from app.core.routing import by_id
 from app.core.security import PERSON_TIER, PersonIdentifier
@@ -62,15 +65,21 @@ router = APIRouter(
 )
 
 
-def _answering_seat(*, spielbestaetigung_raw: Mapping[str, Any] | None, seats: Iterable[FLSubjectSeat]) -> FLKontaktSeat | None:
-    """The seat a signed-in person answers a team row from, their first in `KONTAKT_SEATS` order; `None` where they hold none on it."""
+def _answering_seat(*, spielbestaetigung_raw: Mapping[str, Any] | None, seats: Iterable[FLSubjectSeat]) -> FLKontaktSeat:
+    """The signatory seat a signed-in person answers a team row from, refusing whoever holds none on it."""
 
     if spielbestaetigung_raw is None or spielbestaetigung_raw["party"]["kind"] != "team":
-        return None
+        raise foreign_row_refusal()
 
     held = seats_on(seats, team_id=spielbestaetigung_raw["party"]["team_id"], saison_id=spielbestaetigung_raw["saison_id"])
+    if not held:
+        raise foreign_row_refusal()
 
-    return held[0] if held else None
+    seat = signatory_seat(held)
+    if seat is None:
+        raise APIError(HTTPStatus.FORBIDDEN, Code.ROLE_NOT_HELD)
+
+    return seat
 
 
 @router.post(
@@ -169,7 +178,7 @@ async def post_schiedsrichter_answer(
 @router.post(
     f"{by_id('spielbestaetigung_id')}/answer/team",
     status_code=status.HTTP_204_NO_CONTENT,
-    summary="Confirm a fixture's Ansetzung as the team's seat holder, or decline it proposing another date",
+    summary="Confirm a fixture's Ansetzung as the team's Ansprechperson or Stellvertretung, or decline it proposing another date",
 )
 async def post_team_answer(
     spielbestaetigung_id: CustomObjectId,
@@ -184,7 +193,7 @@ async def post_team_answer(
     germany_now: GermanyNow,
     today: GermanDay,
 ) -> None:
-    """Record one club's answer about one Ansetzung, from whichever of its confirmed seats presses first, and the seat it came from.
+    """Record one club's answer about one Ansetzung, from whichever of its two confirmed signatory seats presses first, and that seat.
 
     It writes no fixture, and refuses a decline's proposal on the save's judgements of its day, its sides and its clashes,
     never on the booked referee, whom the administrator's save of that date judges.
@@ -201,8 +210,7 @@ async def post_team_answer(
         # `find_one` rather than `pull_one_from_db`, whose 404 would tell the caller which ids exist.
         row = await spielbestaetigungen_collection.find_one({"_id": spielbestaetigung_id}, session=session)
         seat = _answering_seat(spielbestaetigung_raw=row, seats=subject.seats)
-        refuse(None if seat is not None else foreign_row_refusal())
-        assert row is not None and seat is not None
+        assert row is not None
 
         ansetzung_state = await pull_ansetzung_state(
             spiele_collection=spiele_collection,

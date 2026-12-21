@@ -198,7 +198,7 @@ SUPPORT_INDEXES: Sequence[tuple[Collection, IndexModel]] = (
     # A leaving pupil's line-ups, kept with no retention bound as the reports are.
     (Collection.AUFSTELLUNGEN, IndexModel([("spieler.spieler_id", ASCENDING)], name="aufstellungen_spieler_spieler_id")),
     (Collection.AUFSTELLUNGEN, IndexModel([("saison_id", ASCENDING), ("team_id", ASCENDING)], name="aufstellungen_saison_id_team_id")),
-    # Under the collation every read of a squad states, since the squad's names sort by it.
+    # Under the collation every read of one club's squad states, since the squad's names sort by it.
     (
         Collection.SAISON_SPIELER,
         IndexModel([("saison_id", ASCENDING), ("team_id", ASCENDING)], name="saison_spieler_saison_id_team_id_de", collation=GERMAN_COLLATION),

@@ -16,7 +16,7 @@ from app.api.account.services import (
     withdrawal_line,
     withdrawn_by_hand,
 )
-from app.api.identity.crud import refuse_without_a_seat
+from app.api.identity.crud import refuse_without_a_seat, refuse_without_a_signatory_seat
 from app.api.identity.lookup import RecordCollections, SubjectLookup
 from app.api.identity.services import is_own_registrierung
 from app.api.outbox.schemas import FLKaderNoticeData, FLRegistrierungAbsageData
@@ -215,12 +215,12 @@ async def _pull_the_teams_open_row(
     records: RecordCollections,
     session: AsyncClientSession,
 ) -> Mapping[str, Any]:
-    """The pending registration a team's press names, judged in its session: `role_not_held` alike for an unknown id and another team's row."""
+    """The pending registration a signatory's press names, `role_not_held` alike for an unknown id and another team's row."""
 
     registrierung_raw = await pull_registrierung(
         registrierungen_collection=registrierungen_collection, registrierung_id=registrierung_id, session=session
     )
-    await refuse_without_a_seat(
+    await refuse_without_a_signatory_seat(
         identifier, records, team_id=registrierung_raw["team_id"], saison_id=str(registrierung_raw["saison_id"]), session=session
     )
     # After the seat, so only the row's own team learns that it decided the row.

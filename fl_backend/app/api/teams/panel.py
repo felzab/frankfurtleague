@@ -9,6 +9,7 @@ from app.api.invitations.schemas import FLTeamLinkState
 from app.api.saisons.schemas import FLTeamPageSpiel
 from app.api.schiedsrichter.schemas import FLScheinState
 from app.api.spielbestaetigungen.schemas import FLSpielbestaetigungAppointment, FLSpielbestaetigungTeamState, FLSpielbestaetigungViewAnsetzung
+from app.api.spieler.schemas import FLKaderWaitingRow
 from app.api.teams.schemas import FLTeamGruppeOffer, FLTeamMembership, FLTeamRecord, FLTeamSaisonFacts, FLTeamSeat
 from app.shared.schemas.custom import CustomDateString, CustomNonEmptyString, CustomObjectId
 from app.shared.schemas.literals import FLConfirmationState, FLSpielerPosition, FLSpielerStufe, FLSpielSide, FLTrikotFarbe
@@ -133,3 +134,5 @@ class FLTeamSaisonAdminResponse(BaseReadModel):
     retire_blocked_by: str | None
     # Null with `membership`.
     link: FLTeamLinkState | None
+    # The club's live squad rows of the season the league has not released, by name.
+    kader_waiting: list[FLKaderWaitingRow]

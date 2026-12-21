@@ -426,6 +426,8 @@ def compose_kader_fields(*, registrierung_raw: Mapping[str, Any], team_id: Any, 
         "rolle": None,
         "is_nachnominiert": is_nachnominiert,
         "inactive_since": None,
+        # The league releases each admission, a retired row's re-admission included.
+        "released_on": None,
     }
 
 

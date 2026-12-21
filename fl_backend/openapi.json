@@ -76,7 +76,6 @@
           "bericht_elfmeter_in_the_gruppe",
           "aufstellung_locked",
           "aufstellung_spiel_undated",
-          "aufstellung_nominee_without_shortage",
           "bewerbung_already_decided",
           "bewerbung_schule_unusable",
           "bewerbung_window_closed",
@@ -172,6 +171,7 @@
           "kader_nummer_outside_range",
           "kader_stufe_not_allowed",
           "spieler_not_in_kader",
+          "spieler_not_released",
           "state_ergebnis_on_a_non_event",
           "state_forfeit_without_two_sides",
           "swap_not_a_swap",
@@ -1066,6 +1066,7 @@
           "team.replaced",
           "team.invitation_created",
           "team.invitation_withdrawn",
+          "team.kader_released",
           "bewerbung.accepted",
           "bewerbung.declined",
           "bewerbung.seat_changed",
@@ -1078,6 +1079,7 @@
           "spieler.photo_removed",
           "spieler.deregistered",
           "spieler.reactivated",
+          "spieler.released",
           "spieler.einwilligung_withdrawn",
           "schiedsrichter.created",
           "schiedsrichter.changed",
@@ -2695,10 +2697,6 @@
             ],
             "title": "First Name"
           },
-          "is_nachnominiert": {
-            "title": "Is Nachnominiert",
-            "type": "boolean"
-          },
           "last_name": {
             "anyOf": [
               {
@@ -2731,6 +2729,18 @@
               }
             ]
           },
+          "released_on": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Released On"
+          },
           "rolle": {
             "anyOf": [
               {
@@ -2754,7 +2764,7 @@
           "nummer",
           "position",
           "rolle",
-          "is_nachnominiert"
+          "released_on"
         ],
         "title": "FLAufstellungSpieler",
         "type": "object"
@@ -5468,6 +5478,37 @@
         "title": "FLKaderNoticeData",
         "type": "object"
       },
+      "FLKaderReleaseData": {
+        "description": "A team's word that the league released pupils of its squad, to one confirmed contact seat, owed at the release.",
+        "properties": {
+          "count": {
+            "minimum": 1.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "kader_released",
+            "title": "Kind",
+            "type": "string"
+          },
+          "saison_id": {
+            "title": "Saison Id",
+            "type": "string"
+          },
+          "team": {
+            "title": "Team",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "team",
+          "saison_id",
+          "count"
+        ],
+        "title": "FLKaderReleaseData",
+        "type": "object"
+      },
       "FLKaderResponse": {
         "description": "A team's squad for one season, live and ausgetragen rows alike, with the Stufen the season's rules offer.",
         "properties": {
@@ -5577,6 +5618,18 @@
               }
             ]
           },
+          "released_on": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Released On"
+          },
           "rolle": {
             "anyOf": [
               {
@@ -5617,10 +5670,60 @@
           "rolle",
           "is_nachnominiert",
           "inactive_since",
+          "released_on",
           "nummer_double",
           "version"
         ],
         "title": "FLKaderRow",
+        "type": "object"
+      },
+      "FLKaderWaitingRow": {
+        "description": "A pupil whose live squad row the league has not released.",
+        "properties": {
+          "first_name": {
+            "minLength": 1,
+            "title": "First Name",
+            "type": "string"
+          },
+          "is_nachnominiert": {
+            "title": "Is Nachnominiert",
+            "type": "boolean"
+          },
+          "last_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Name"
+          },
+          "spieler_id": {
+            "pattern": "^[0-9a-fA-F]{24}$",
+            "title": "Spieler Id",
+            "type": "string"
+          },
+          "stufe": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FLSpielerStufe"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "spieler_id",
+          "first_name",
+          "last_name",
+          "stufe",
+          "is_nachnominiert"
+        ],
+        "title": "FLKaderWaitingRow",
         "type": "object"
       },
       "FLKoRundeResponse": {
@@ -5918,10 +6021,6 @@
         ],
         "title": "FLKontaktpersonAdmin",
         "type": "object"
-      },
-      "FLKostenbeitragCapEuros": {
-        "const": 120,
-        "type": "integer"
       },
       "FLLandingBeforeStart": {
         "description": "Until the countdown's instant: its opening match, the earliest dated group match, null while none is.\n\nThat instant is the opening match's `anpfiff_at`, and `starts_at` where none stands.",
@@ -6567,6 +6666,7 @@
                 "grant": "#/components/schemas/FLGrantData",
                 "invitation": "#/components/schemas/FLInvitationData",
                 "kader_admitted": "#/components/schemas/FLKaderNoticeData",
+                "kader_released": "#/components/schemas/FLKaderReleaseData",
                 "kader_retired": "#/components/schemas/FLKaderNoticeData",
                 "kontakt_confirmation": "#/components/schemas/FLKontaktLinkData",
                 "passkey_added": "#/components/schemas/FLPasskeyData",
@@ -6677,6 +6777,9 @@
               },
               {
                 "$ref": "#/components/schemas/FLKaderNoticeData"
+              },
+              {
+                "$ref": "#/components/schemas/FLKaderReleaseData"
               },
               {
                 "$ref": "#/components/schemas/FLInvitationData"
@@ -7248,8 +7351,35 @@
         "title": "FLOverviewGruppeRow",
         "type": "object"
       },
+      "FLOverviewKaderRow": {
+        "description": "A club still in the season whose squad holds a live row the league has not released, listed once the registration window has ended.",
+        "properties": {
+          "kind": {
+            "const": "kader_waiting",
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "team_id": {
+            "pattern": "^[0-9a-fA-F]{24}$",
+            "title": "Team Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "team_id",
+          "name"
+        ],
+        "title": "FLOverviewKaderRow",
+        "type": "object"
+      },
       "FLOverviewKontaktRow": {
-        "description": "A club still in the season none of whose contact persons has confirmed, so that nobody there can be reached.",
+        "description": "A club still in the season holding no confirmed signatory, so that nobody there can agree to a match or admit a pupil.",
         "properties": {
           "kind": {
             "const": "kontakt_missing",
@@ -7356,6 +7486,7 @@
             "bracket_fault": "#/components/schemas/FLOverviewBracketFaultRow",
             "ergebnis_missing": "#/components/schemas/FLOverviewSpielRow",
             "gruppe_short": "#/components/schemas/FLOverviewGruppeRow",
+            "kader_waiting": "#/components/schemas/FLOverviewKaderRow",
             "kontakt_missing": "#/components/schemas/FLOverviewKontaktRow",
             "schiedsrichter_missing": "#/components/schemas/FLOverviewSpielRow",
             "spielbericht_open": "#/components/schemas/FLOverviewSpielberichtRow",
@@ -7392,6 +7523,9 @@
           },
           {
             "$ref": "#/components/schemas/FLOverviewKontaktRow"
+          },
+          {
+            "$ref": "#/components/schemas/FLOverviewKaderRow"
           },
           {
             "$ref": "#/components/schemas/FLOverviewBewerbungRow"
@@ -14403,7 +14537,7 @@
         "type": "object"
       },
       "FLSpielbestaetigungByKontakt": {
-        "description": "The seat its holder answered from, never the person: of two seats one person holds, the first in order is recorded.",
+        "description": "The seat its holder answered from, never the person: of two seats one person holds, the first that signs for the team is recorded.",
         "properties": {
           "kind": {
             "const": "kontakt",
@@ -14682,7 +14816,7 @@
       },
       "FLSpielbestaetigungTeamAnswerPayload": {
         "additionalProperties": false,
-        "description": "One club's answer about one Ansetzung, from whichever of its seats presses first.",
+        "description": "One club's answer about one Ansetzung, from whichever of its two signatory seats presses first.",
         "properties": {
           "answer": {
             "$ref": "#/components/schemas/FLSpielbestaetigungAnswerKind"
@@ -15036,6 +15170,18 @@
             "title": "Nummer Double",
             "type": "boolean"
           },
+          "released_on": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Released On"
+          },
           "spieler_id": {
             "pattern": "^[0-9a-fA-F]{24}$",
             "title": "Spieler Id",
@@ -15078,6 +15224,7 @@
           "stufe",
           "is_nachnominiert",
           "inactive_since",
+          "released_on",
           "nummer_double"
         ],
         "title": "FLSpielerAdminRow",
@@ -15304,6 +15451,18 @@
               }
             ]
           },
+          "released_on": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Released On"
+          },
           "rolle": {
             "anyOf": [
               {
@@ -15350,6 +15509,7 @@
           "team_name",
           "is_nachnominiert",
           "inactive_since",
+          "released_on",
           "nummer_double"
         ],
         "title": "FLSpielerSaisonKader",
@@ -15681,6 +15841,18 @@
               }
             ]
           },
+          "released_on": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Released On"
+          },
           "rolle": {
             "anyOf": [
               {
@@ -15730,6 +15902,7 @@
           "rolle",
           "is_nachnominiert",
           "inactive_since",
+          "released_on",
           "tore"
         ],
         "title": "FLSpielerSelfKaderRow",
@@ -17760,6 +17933,13 @@
             "title": "Gruppen",
             "type": "array"
           },
+          "kader_waiting": {
+            "items": {
+              "$ref": "#/components/schemas/FLKaderWaitingRow"
+            },
+            "title": "Kader Waiting",
+            "type": "array"
+          },
           "link": {
             "anyOf": [
               {
@@ -17832,7 +18012,8 @@
           "gruppe_locked",
           "taken_trikot_farben",
           "retire_blocked_by",
-          "link"
+          "link",
+          "kader_waiting"
         ],
         "title": "FLTeamSaisonAdminResponse",
         "type": "object"
@@ -18436,10 +18617,10 @@
           "payload_refused",
           "bewerbung_submission_subject_unresolved",
           "spieler_not_in_kader",
+          "spieler_not_released",
           "eligibility_disqualified",
           "state_forfeit_without_two_sides",
           "state_ergebnis_on_a_non_event",
-          "aufstellung_nominee_without_shortage",
           "rules_qualifiers_above_gruppe",
           "rules_points_out_of_order",
           "rules_forfeit_sieger_not_ahead",
@@ -23456,7 +23637,7 @@
     },
     "/api/spielbestaetigungen/{spielbestaetigung_id}/answer/team": {
       "post": {
-        "description": "Record one club's answer about one Ansetzung, from whichever of its confirmed seats presses first, and the seat it came from.\n\nIt writes no fixture, and refuses a decline's proposal on the save's judgements of its day, its sides and its clashes,\nnever on the booked referee, whom the administrator's save of that date judges.",
+        "description": "Record one club's answer about one Ansetzung, from whichever of its two confirmed signatory seats presses first, and that seat.\n\nIt writes no fixture, and refuses a decline's proposal on the save's judgements of its day, its sides and its clashes,\nnever on the booked referee, whom the administrator's save of that date judges.",
         "operationId": "spielbestaetigungen_post_team_answer",
         "parameters": [
           {
@@ -23494,7 +23675,7 @@
             "AdminKey": []
           }
         ],
-        "summary": "Confirm a fixture's Ansetzung as the team's seat holder, or decline it proposing another date",
+        "summary": "Confirm a fixture's Ansetzung as the team's Ansprechperson or Stellvertretung, or decline it proposing another date",
         "tags": [
           "spielbestaetigungen"
         ]
@@ -24167,6 +24348,51 @@
           }
         ],
         "summary": "Put a Spieler back in a squad they left",
+        "tags": [
+          "spieler"
+        ]
+      }
+    },
+    "/api/spieler/{spieler_id}/saisons/{saison_id}/release": {
+      "post": {
+        "description": "Release this pupil's squad row of the season as of today, and mail each confirmed seat of the team.\n\nA row released already or ausgetragen stays as it stands with nobody mailed, and a finished season's squad is refused.",
+        "operationId": "spieler_post_spieler_release",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "spieler_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-fA-F]{24}$",
+              "title": "Spieler Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "saison_id",
+            "required": true,
+            "schema": {
+              "title": "Saison Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure",
+            "description": "A refusal or a fault, its status naming which"
+          }
+        },
+        "security": [
+          {
+            "AdminKey": []
+          }
+        ],
+        "summary": "Release one waiting Spieler of a squad for play",
         "tags": [
           "spieler"
         ]
@@ -25267,6 +25493,51 @@
           }
         ],
         "summary": "Mail this team's live registration link to its confirmed contact seats",
+        "tags": [
+          "teams"
+        ]
+      }
+    },
+    "/api/teams/{team_id}/saisons/{saison_id}/kader/release": {
+      "post": {
+        "description": "Release, as of today, every live squad row of this team's season the league has not released.\n\nPressed again it takes the rows admitted since; each confirmed seat is mailed the count where the press released any.",
+        "operationId": "teams_post_kader_release",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-fA-F]{24}$",
+              "title": "Team Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "saison_id",
+            "required": true,
+            "schema": {
+              "title": "Saison Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure",
+            "description": "A refusal or a fault, its status naming which"
+          }
+        },
+        "security": [
+          {
+            "AdminKey": []
+          }
+        ],
+        "summary": "Release every waiting row of this team's squad for play",
         "tags": [
           "teams"
         ]

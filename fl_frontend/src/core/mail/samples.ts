@@ -368,6 +368,11 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
     roles: ["spieler"],
     cases: [{ ...MAILED, key: "default", data: { kind: "kader_retired", saison_id: SAISON, team: TEAM } }],
   },
+  kader_released: {
+    group: "teams",
+    roles: ["kontakt"],
+    cases: [{ ...MAILED, key: "default", data: { kind: "kader_released", saison_id: SAISON, team: TEAM, count: 3 } }],
+  },
 
   sign_in_code: {
     group: "accessAndPrivacy",

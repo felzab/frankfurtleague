@@ -690,6 +690,8 @@ def saison_spieler_document(spieler_id: Any, saison_id: str, team_id: Any, **fie
             "position": "Angriff",
             "nummer": None,
             "inactive_since": None,
+            # Released, unless a case about a waiting row passes null.
+            "released_on": "2026-08-01",
             "version": 0,
             **fields,
         },

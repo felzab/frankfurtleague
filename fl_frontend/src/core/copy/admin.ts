@@ -209,6 +209,8 @@ export const ADMIN_COPY = catalogue({
     linkSentOn: (day: CalendarDay) => `${COPY.shared.state.linkSent} ${COPY.shared.onDay(day)}`,
     noLinkYet: "Noch kein Link",
     noConfirmedAddress: "Keine bestätigte Adresse",
+    /** Neither signatory seat is confirmed, so nobody agrees to a match or admits a pupil for the club. */
+    noConfirmedSignatory: "Keine bestätigte Ansprechperson",
     addressBarred: "Adresse auf der Sperrliste",
     /** The rows say the rest. */
     sentTo: (count: number) => (count === 1 ? "An 1\u00A0Team gesendet" : `An ${boundBy(formatNumber(count), "Teams")} gesendet`),
@@ -272,9 +274,9 @@ export const ADMIN_COPY = catalogue({
     withoutEinwilligung: "Ohne Einwilligung",
     /** Why a referee is not choosable: their own club plays the match. */
     ownTeamPlays: "Eigenes Team spielt",
-    /** A club's share past the contract's cap. */
-    kostenbeitragOverCap: (share: number, cap: number) =>
-      `Kostenbeitrag je Team ${formatEuro(share)}, über ${formatEuro(cap)} nur mit Zustimmung in Textform`,
+    /** A club's share of rent and fee past the contract's cap, which the fixed Kostenbeitrag is no part of. */
+    kostenanteilOverCap: (share: number, cap: number) =>
+      `Kostenanteil je Team ${formatEuro(share)}, über ${formatEuro(cap)} nur mit Zustimmung in Textform`,
   },
 
   bewerbung: {
@@ -491,6 +493,7 @@ export const ADMIN_COPY = catalogue({
       "team.replaced": "Team ersetzt",
       "team.invitation_created": "Registrierungslink angelegt",
       "team.invitation_withdrawn": "Registrierungslink zurückgezogen",
+      "team.kader_released": "Kader freigegeben",
       "bewerbung.accepted": "Bewerbung angenommen",
       "bewerbung.declined": "Bewerbung abgelehnt",
       "bewerbung.seat_changed": SEAT_CHANGED,
@@ -500,6 +503,7 @@ export const ADMIN_COPY = catalogue({
       "spieler.photo_removed": PHOTO_REMOVED,
       "spieler.deregistered": "Spieler ausgetragen",
       "spieler.reactivated": "Spieler reaktiviert",
+      "spieler.released": "Spieler freigegeben",
       "spieler.einwilligung_withdrawn": WITHDRAWAL_ENTERED,
       "registrierung.admitted": "Spieler aufgenommen",
       "registrierung.declined": "Registrierung abgelehnt",

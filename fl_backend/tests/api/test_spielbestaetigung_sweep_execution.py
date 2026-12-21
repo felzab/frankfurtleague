@@ -119,12 +119,12 @@ async def move(
 
 
 async def press_answer(database: AsyncDatabase, client: AsyncMongoClient, row_id: Any, team_id: ObjectId) -> Any:
-    """A club's Zusage to one of its rows, its Trainer signed in."""
+    """A club's Zusage to one of its rows, its Ansprechperson signed in."""
 
     return await post_team_answer(
         spielbestaetigung_id=row_id,
         answer_data=FLSpielbestaetigungTeamAnswerPayload(answer="agreed", vorschlag=None, reason=None),
-        identifier=address(team_id, "trainer"),
+        identifier=address(team_id, "ansprechperson"),
         **wired(post_team_answer, database),
         records=record_collections(database),
         db=client,
@@ -195,7 +195,7 @@ class TestTheSweepAsksAboutNothingItCannotHelp:
         assert {row["asked_at"] for row in stored} == {TODAY}
 
 
-class TestTheRequestStatesItsKostenbeitrag:
+class TestTheRequestStatesItsKostenanteil:
     async def test_each_half_and_the_due_day_reach_both_teams(self, mongo_replica_set_url: str):
         """At short notice, so the due day is not the answer's deadline: swapped, every team pays the wrong figure or by the wrong day."""
 
@@ -203,7 +203,7 @@ class TestTheRequestStatesItsKostenbeitrag:
         async with on_a_league(mongo_replica_set_url, spiele=[soon]) as (database, client):
             asked = await sweep(database, client)
 
-        assert [request.kostenbeitrag for request in asked.requests] == [(40.0, 10.0, days_after(day=TODAY, days=2))] * 2
+        assert [request.kostenanteil for request in asked.requests] == [(40.0, 10.0, days_after(day=TODAY, days=2))] * 2
 
 
 class TestTheWindow:
@@ -225,7 +225,7 @@ def answered(answer: Literal["agreed", "declined"]) -> dict[str, Any]:
 
     return compose_answer_update(
         answer=answer,
-        seat="trainer",
+        seat="ansprechperson",
         vorschlag=FLSpielbestaetigungAppointment(date=days_after(day=NEXT_WEEK, days=1), time="18:00:00") if answer == "declined" else None,
         reason="Klassenfahrt" if answer == "declined" else None,
         today=TODAY,
@@ -533,7 +533,7 @@ class TestAMovedSpielAsksAgain:
         standing = [row for row in stored if row["closed"] is None]
         assert answered_id in {row["_id"] for row in closed}
         assert [row["closed"]["reason"] for row in closed] == ["ansetzung_changed"] * 3
-        assert (answered["answer"]["kind"], answered["answer"]["by"]["seat"]) == ("agreed", "trainer")
+        assert (answered["answer"]["kind"], answered["answer"]["by"]["seat"]) == ("agreed", "ansprechperson")
         assert next(row for row in closed if row["_id"] == answered_id)["answer"] == answered["answer"]
         assert [row["answer"] for row in closed if row["_id"] != answered_id] == [None, None]
         assert refusals == [Code.ANSETZUNG_UNANSWERABLE, Code.ANSETZUNG_UNANSWERABLE]
@@ -842,13 +842,13 @@ class TestATeamIsMailedAtItsConfirmedSeats:
         recipients = next(request.recipients for request in answer.requests if request.side == "team1")
         assert [(recipient.address, recipient.seats) for recipient in recipients] == [(address(ALPHA, "trainer"), ["trainer"])]
 
-    async def test_a_team_holding_no_confirmed_seat_is_asked_once_it_holds_one(self, mongo_replica_set_url: str):
-        """Minted unasked, the row reads as never asked; stamped then, the club would never hear of the fixture."""
+    async def test_a_team_whose_trainer_alone_confirmed_is_asked_once_a_signatory_has(self, mongo_replica_set_url: str):
+        """The Trainer may not answer: stamped on a request to them alone, the row would never ask anybody who may."""
 
-        unconfirmed = {**{seat: kontaktperson_document(first_name) for seat, first_name in SEATS[ALPHA].items()}, "trainer_is_also": None}
+        trainer_alone = kontakte(ALPHA, ansprechperson=kontaktperson_document("Anwen"), stellvertretung=kontaktperson_document("Stellan"))
 
         async with on_a_league(
-            mongo_replica_set_url, spiele=[a_spiel(SPIEL, 1, NEXT_WEEK)], junctions=[junction(ALPHA, kontakte=unconfirmed), junction(BETA)]
+            mongo_replica_set_url, spiele=[a_spiel(SPIEL, 1, NEXT_WEEK)], junctions=[junction(ALPHA, kontakte=trainer_alone), junction(BETA)]
         ) as (database, client):
             first = await sweep(database, client)
             unasked = row_of(await rows(database), team_id=ALPHA)
@@ -863,9 +863,26 @@ class TestATeamIsMailedAtItsConfirmedSeats:
         assert [request.side for request in first.requests] == ["team2"]
         assert unasked["asked_at"] is None
         assert [(request.spielbestaetigung_id, [recipient.address for recipient in request.recipients]) for request in second.requests] == [
-            (unasked["_id"], [address(ALPHA, "ansprechperson")])
+            (unasked["_id"], [address(ALPHA, "trainer"), address(ALPHA, "ansprechperson")])
         ]
         assert (third.requests, asked["asked_at"]) == ([], TODAY)
+
+    async def test_a_team_asked_that_lost_its_signatories_is_told_of_a_move_by_a_notice(self, mongo_replica_set_url: str):
+        """No request names the new slot to a Trainer alone, who would stand at the ground at the old one."""
+
+        async with on_a_league(mongo_replica_set_url, spiele=[a_spiel(SPIEL, 1, NEXT_WEEK)]) as (database, client):
+            await sweep(database, client)
+            await database[Collection.SAISON_TEAMS].update_one(
+                {"team_id": ALPHA, "saison_id": SAISON_ID}, {"$set": {"kontakte.ansprechperson": None, "kontakte.stellvertretung": None}}
+            )
+            await move(database, client, SPIEL, time="19:00:00")
+            moved = await sweep(database, client)
+
+        assert [request.side for request in moved.requests] == ["team2"]
+        assert [
+            (notice.old.time, notice.moved_to and notice.moved_to["time"], [recipient.address for recipient in notice.recipients])
+            for notice in moved.new_ansetzungen
+        ] == [("18:00:00", "19:00:00", [address(ALPHA, "trainer")])]
 
 
 class TestOneRowHoldsBackNoOther:

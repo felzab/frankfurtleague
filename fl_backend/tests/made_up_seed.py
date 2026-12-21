@@ -764,8 +764,8 @@ class MadeUpLeague:
     def row_seats(self, owner: str, sent_on: int, states: Mapping[str, SeatState]) -> dict[str, Any]:
         return self.seats(Mail(owner, sent_on, False), states)
 
-    def journey_seat(self, team_name: str, trainer: Mapping[str, str], ansprechperson: SeatState | None = None) -> None:
-        """One Trainer seated a month ago on `team_name`'s running season, confirmed next day, never a departing club's."""
+    def journey_seat(self, team_name: str, ansprechperson: Mapping[str, str], stellvertretung: SeatState | None = None) -> None:
+        """One Ansprechperson, as no Trainer answers a date or admits a pupil, on `team_name`'s running season, never a departing club's."""
 
         if team_name == DESKTOP["departing"]["team"]:
             raise ValueError(f"{team_name} holds a journey's seat and departs in another journey")
@@ -774,9 +774,9 @@ class MadeUpLeague:
                 f"{team_name.lower()}-{RUNNING}",
                 -30,
                 {
-                    "trainer": self.confirmed_seat(trainer["first_name"], trainer["last_name"], trainer["address"]),
-                    "ansprechperson": ansprechperson or self.vacant_seat(),
-                    "stellvertretung": self.vacant_seat(),
+                    "trainer": self.vacant_seat(),
+                    "ansprechperson": self.confirmed_seat(ansprechperson["first_name"], ansprechperson["last_name"], ansprechperson["address"]),
+                    "stellvertretung": stellvertretung or self.vacant_seat(),
                 },
             )
         )
@@ -808,15 +808,15 @@ class MadeUpLeague:
             "trainer_is_also": None,
         }
 
-        # The contact journeys' seats, then the registration journeys', and Kastanie's Ansprechperson, no journey's, whom a
+        # The contact journeys' seats, then the registration journeys', and Kastanie's Stellvertretung, no journey's, whom a
         # drive of the team's pages signs in as: a stored line-up, a locked one, an agreed date and several registrations.
         for project in PROJECTS:
-            self.journey_seat(project["contact"]["team"], project["contact"]["trainer"])
+            self.journey_seat(project["contact"]["team"], project["contact"]["ansprechperson"])
         kontakt = PEOPLE["others"]["contact"]
         desktop_registering, phone_registering = (project["registering"] for project in PROJECTS)
         if desktop_registering["team"] != "Kastanie":
             raise ValueError(
-                f"the desktop's registration journey names {desktop_registering['team']}, where the seed seats its Ansprechperson at Kastanie"
+                f"the desktop's registration journey names {desktop_registering['team']}, where the seed seats its Stellvertretung at Kastanie"
             )
         self.journey_seat(
             "Kastanie", desktop_registering["admitter"], self.confirmed_seat(kontakt["first_name"], kontakt["last_name"], kontakt["address"])
@@ -841,11 +841,11 @@ class MadeUpLeague:
     def _requests(self) -> None:
         running = self.running
         # Match 11, Birke against Linde next week, asked two weeks ago, as the pass asks three weeks out with a week's deadline,
-        # and declined by Birke's Trainer three days ago for the next day at the same hour, which clashes with nothing.
+        # and declined three days ago by Birke's Ansprechperson, gone since, for the next day at the same hour, a free one.
         proposed = running.spiel(11)
         decline = compose_answer_update(
             answer="declined",
-            seat="trainer",
+            seat="ansprechperson",
             vorschlag=FLSpielbestaetigungAppointment(date=self.day(8), time=proposed["time"]),
             reason="Am Spieltag ist unsere Halle belegt.",
             today=self.day(-3),
@@ -912,6 +912,9 @@ class MadeUpLeague:
         retired_on: int | None = None,
         rolle: str | None = None,
     ) -> dict[str, Any]:
+        # Every seeded row released on its season's first day, so the journeys' line-ups name whom they pick; a pupil a
+        # journey admits waits on the league as every admission does.
+        starts = {FINISHED: self.finished, RUNNING: self.running}[saison].saison["start_date"]
         return saison_spieler_document(
             person["_id"],
             saison,
@@ -922,6 +925,7 @@ class MadeUpLeague:
             position=position,
             nummer=nummer,
             inactive_since=None if retired_on is None else self.day(retired_on),
+            released_on=starts,
         )
 
     def _kader_rows(self) -> None:

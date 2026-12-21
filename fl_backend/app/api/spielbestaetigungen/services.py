@@ -672,13 +672,14 @@ def deadline_of(*, date: str, today: str) -> str:
     return max(tomorrow if tomorrow < date else today, days_after(day=date, days=-SPIELBESTAETIGUNG_DEADLINE_DAYS))
 
 
-# The league's contract sets both; `SPIELBESTAETIGUNG_DEADLINE_DAYS` is another clause's.
+# The league's contract sets both, one day for the Kostenbeitrag and the Kostenanteil; `SPIELBESTAETIGUNG_DEADLINE_DAYS`
+# is another clause's.
 KOSTENBEITRAG_DUE_DAYS: Final = 7
 KOSTENBEITRAG_SHORT_NOTICE_DAYS: Final = 2
 
 
-class Kostenbeitrag(NamedTuple):
-    """One team's half of what its fixture costs; `payment` is null while no referee is booked."""
+class Kostenanteil(NamedTuple):
+    """One team's half of what its fixture costs the league, and the day it falls due; `payment` is null while no referee is booked."""
 
     mietpreis: float
     payment: float | None
@@ -693,7 +694,7 @@ def _halves_of(spiel: Mapping[str, Any]) -> tuple[float, float | None]:
     return spiel["spielort"]["mietpreis"] / 2, None if schiedsrichter is None else schiedsrichter["payment"] / 2
 
 
-def kostenbeitrag_of(*, spiel: Mapping[str, Any], asked_on: str) -> Kostenbeitrag:
+def kostenanteil_of(*, spiel: Mapping[str, Any], asked_on: str) -> Kostenanteil:
     """Off a fixture holding its day and its ground, as every one a team is asked about does."""
 
     due_on = days_after(day=spiel["date"], days=-KOSTENBEITRAG_DUE_DAYS)
@@ -701,7 +702,7 @@ def kostenbeitrag_of(*, spiel: Mapping[str, Any], asked_on: str) -> Kostenbeitra
         due_on = min(days_after(day=asked_on, days=KOSTENBEITRAG_SHORT_NOTICE_DAYS), spiel["date"])
     mietpreis, payment = _halves_of(spiel)
 
-    return Kostenbeitrag(mietpreis=mietpreis, payment=payment, due_on=due_on)
+    return Kostenanteil(mietpreis=mietpreis, payment=payment, due_on=due_on)
 
 
 def settled_share_of(spiel: Mapping[str, Any]) -> float | None:
@@ -717,9 +718,9 @@ def settled_share_of(spiel: Mapping[str, Any]) -> float | None:
 def kostenbeitrag_data_of(*, spiel: Mapping[str, Any], side: FLSpielSide, today: str) -> FLSpielKostenbeitragData:
     """The changed share `side`'s club is told, of a fixture read through the name join, due as a request asked today would state it."""
 
-    kostenbeitrag = kostenbeitrag_of(spiel=spiel, asked_on=today)
+    kostenanteil = kostenanteil_of(spiel=spiel, asked_on=today)
     ansetzung = spiel_mail_ansetzung_from_spiel(spiel)
-    if ansetzung is None or kostenbeitrag.payment is None:
+    if ansetzung is None or kostenanteil.payment is None:
         raise ValueError("a share is told to a club asked about the fixture as it stands, which holds its slot, and of a booked referee's fee")
 
     return FLSpielKostenbeitragData(
@@ -727,9 +728,9 @@ def kostenbeitrag_data_of(*, spiel: Mapping[str, Any], side: FLSpielSide, today:
         team=spiel[side]["name"],
         spiel_nr=spiel["spiel_nr"],
         ansetzung=ansetzung,
-        kostenbeitrag_mietpreis=kostenbeitrag.mietpreis,
-        kostenbeitrag_payment=kostenbeitrag.payment,
-        kostenbeitrag_due_on=kostenbeitrag.due_on,
+        kostenbeitrag_mietpreis=kostenanteil.mietpreis,
+        kostenbeitrag_payment=kostenanteil.payment,
+        kostenbeitrag_due_on=kostenanteil.due_on,
     )
 
 
@@ -823,7 +824,7 @@ def teams_asked_as_it_stands(
 ) -> set[Any]:
     """The clubs among `rows`, each holding its party's question, that are asked about `spiel` as it stands, whatever each answered."""
 
-    # A row without `asked_at` counts: its club held no confirmed seat then, and this mail may be the first to name the costs.
+    # A row without `asked_at` counts: its club held no confirmed signatory seat then, and this mail may be the first to name the costs.
     return {
         row["party"]["team_id"]
         for row in rows
@@ -918,7 +919,7 @@ def compose_reminder_update(*, today: str) -> dict[str, Any]:
 
 
 def build_unasked_filter() -> dict[str, Any]:
-    """An open row whose request was never owed: minted while its club held no confirmed seat, asked once it does."""
+    """An open row whose request was never owed: minted while its club held no confirmed signatory seat, asked once it does."""
 
     return {**build_answerable_filter(), "asked_at": None}
 
@@ -1235,7 +1236,7 @@ def still_a_party(*, row: Mapping[str, Any], spiel: Mapping[str, Any]) -> bool:
 def asked_with_its_move(*, row: Mapping[str, Any], spiel: Mapping[str, Any], austritte: Mapping[Any, str], now: datetime) -> bool:
     """Whether this row about a slot its fixture left is the mint's to close: its party still the fixture's, the new slot asked today."""
 
-    # The mint closes it in the transaction asking about the new slot, so the request is the one mail telling of the move;
+    # The mint closes it in the transaction asking about the new slot, so one mail tells of the move;
     # the close step leaves it, and tells of any other move at once.
     return (
         reason_to_close(row=row, spiel=spiel, austritte=austritte, now=now) == "ansetzung_changed"

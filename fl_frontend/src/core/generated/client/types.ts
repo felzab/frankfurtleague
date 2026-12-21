@@ -42,7 +42,6 @@ export const Code = {
   bericht_elfmeter_in_the_gruppe: "bericht_elfmeter_in_the_gruppe",
   aufstellung_locked: "aufstellung_locked",
   aufstellung_spiel_undated: "aufstellung_spiel_undated",
-  aufstellung_nominee_without_shortage: "aufstellung_nominee_without_shortage",
   bewerbung_already_decided: "bewerbung_already_decided",
   bewerbung_schule_unusable: "bewerbung_schule_unusable",
   bewerbung_window_closed: "bewerbung_window_closed",
@@ -138,6 +137,7 @@ export const Code = {
   kader_nummer_outside_range: "kader_nummer_outside_range",
   kader_stufe_not_allowed: "kader_stufe_not_allowed",
   spieler_not_in_kader: "spieler_not_in_kader",
+  spieler_not_released: "spieler_not_released",
   state_ergebnis_on_a_non_event: "state_ergebnis_on_a_non_event",
   state_forfeit_without_two_sides: "state_forfeit_without_two_sides",
   swap_not_a_swap: "swap_not_a_swap",
@@ -536,6 +536,7 @@ export const FLAction = {
   teamreplaced: "team.replaced",
   teaminvitation_created: "team.invitation_created",
   teaminvitation_withdrawn: "team.invitation_withdrawn",
+  teamkader_released: "team.kader_released",
   bewerbungaccepted: "bewerbung.accepted",
   bewerbungdeclined: "bewerbung.declined",
   bewerbungseat_changed: "bewerbung.seat_changed",
@@ -548,6 +549,7 @@ export const FLAction = {
   spielerphoto_removed: "spieler.photo_removed",
   spielerderegistered: "spieler.deregistered",
   spielerreactivated: "spieler.reactivated",
+  spielerreleased: "spieler.released",
   spielereinwilligung_withdrawn: "spieler.einwilligung_withdrawn",
   schiedsrichtercreated: "schiedsrichter.created",
   schiedsrichterchanged: "schiedsrichter.changed",
@@ -1115,10 +1117,10 @@ export const FLSpielerPosition = {
  */
 export interface FLAufstellungSpieler {
   first_name: string | null;
-  is_nachnominiert: boolean;
   last_name: string | null;
   nummer: string | null;
   position: FLSpielerPosition | null;
+  released_on: string | null;
   rolle: FLSpielerRolle | null;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   spieler_id: string;
@@ -2356,6 +2358,17 @@ export interface FLKaderNoticeData {
 }
 
 /**
+ * A team's word that the league released pupils of its squad, to one confirmed contact seat, owed at the release.
+ */
+export interface FLKaderReleaseData {
+  /** @minimum 1 */
+  count: number;
+  kind: "kader_released";
+  saison_id: string;
+  team: string;
+}
+
+/**
  * One squad row as its team's seat holder reads it, the surname whole and no address or telephone number.
  */
 export interface FLKaderRow {
@@ -2367,6 +2380,7 @@ export interface FLKaderRow {
   nummer: string | null;
   nummer_double: boolean;
   position: FLSpielerPosition | null;
+  released_on: string | null;
   rolle: FLSpielerRolle | null;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   spieler_id: string;
@@ -2390,6 +2404,19 @@ export interface FLKaderResponse {
   allowed_stufen: FLSpielerStufe[];
   kader: FLKaderRow[];
   kader_room: FLKaderRoom;
+}
+
+/**
+ * A pupil whose live squad row the league has not released.
+ */
+export interface FLKaderWaitingRow {
+  /** @minLength 1 */
+  first_name: string;
+  is_nachnominiert: boolean;
+  last_name: string | null;
+  /** @pattern ^[0-9a-fA-F]{24}$ */
+  spieler_id: string;
+  stufe: FLSpielerStufe | null;
 }
 
 /**
@@ -2590,8 +2617,6 @@ export interface FLKontaktSeatPayload {
 export interface FLKontaktSeatResponse {
   email: string | null;
 }
-
-export type FLKostenbeitragCapEuros = 120;
 
 /**
  * What a fixture is awarded when one side does not appear, as both sides' goals rather than a margin.
@@ -3170,6 +3195,7 @@ export interface FLOutboxHandout {
     | FLRegistrierungLinkData
     | FLRegistrierungAbsageData
     | FLKaderNoticeData
+    | FLKaderReleaseData
     | FLInvitationData
     | FLBewerbungLinkData
     | FLBewerbungZusageData
@@ -3589,10 +3615,27 @@ export const FLOverviewKontaktRowKind = {
 } as const;
 
 /**
- * A club still in the season none of whose contact persons has confirmed, so that nobody there can be reached.
+ * A club still in the season holding no confirmed signatory, so that nobody there can agree to a match or admit a pupil.
  */
 export interface FLOverviewKontaktRow {
   kind: FLOverviewKontaktRowKind;
+  /** @minLength 1 */
+  name: string;
+  /** @pattern ^[0-9a-fA-F]{24}$ */
+  team_id: string;
+}
+
+export type FLOverviewKaderRowKind = (typeof FLOverviewKaderRowKind)[keyof typeof FLOverviewKaderRowKind];
+
+export const FLOverviewKaderRowKind = {
+  kader_waiting: "kader_waiting",
+} as const;
+
+/**
+ * A club still in the season whose squad holds a live row the league has not released, listed once the registration window has ended.
+ */
+export interface FLOverviewKaderRow {
+  kind: FLOverviewKaderRowKind;
   /** @minLength 1 */
   name: string;
   /** @pattern ^[0-9a-fA-F]{24}$ */
@@ -3608,6 +3651,7 @@ export type FLOverviewRow =
   | FLOverviewSpielplanRow
   | FLOverviewGruppeRow
   | FLOverviewKontaktRow
+  | FLOverviewKaderRow
   | FLOverviewBewerbungRow;
 
 /**
@@ -5220,7 +5264,7 @@ export const FLSpielbestaetigungByKontaktKind = {
 } as const;
 
 /**
- * The seat its holder answered from, never the person: of two seats one person holds, the first in order is recorded.
+ * The seat its holder answered from, never the person: of two seats one person holds, the first that signs for the team is recorded.
  */
 export interface FLSpielbestaetigungByKontakt {
   kind: FLSpielbestaetigungByKontaktKind;
@@ -5345,7 +5389,7 @@ export interface FLSpielbestaetigungVorschlagPayload {
 }
 
 /**
- * One club's answer about one Ansetzung, from whichever of its seats presses first.
+ * One club's answer about one Ansetzung, from whichever of its two signatory seats presses first.
  */
 export interface FLSpielbestaetigungTeamAnswerPayload {
   answer: FLSpielbestaetigungAnswerKind;
@@ -5443,6 +5487,7 @@ export interface FLSpielerAdminRow {
   last_name: string | null;
   nummer: string | null;
   nummer_double: boolean;
+  released_on: string | null;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   spieler_id: string;
   stufe: FLSpielerStufe | null;
@@ -5489,6 +5534,7 @@ export interface FLSpielerSaisonKader {
   nummer: string | null;
   nummer_double: boolean;
   position: FLSpielerPosition | null;
+  released_on: string | null;
   rolle: FLSpielerRolle | null;
   stufe: FLSpielerStufe | null;
   /** @pattern ^[0-9a-fA-F]{24}$ */
@@ -5532,6 +5578,7 @@ export interface FLSpielerSelfKaderRow {
   is_nachnominiert: boolean;
   nummer: string | null;
   position: FLSpielerPosition | null;
+  released_on: string | null;
   rolle: FLSpielerRolle | null;
   saison_id: string;
   stufe: FLSpielerStufe | null;
@@ -6062,6 +6109,7 @@ export interface FLTeamSaisonFacts {
 export interface FLTeamSaisonAdminResponse {
   gruppe_locked: boolean;
   gruppen: FLTeamGruppeOffer[];
+  kader_waiting: FLKaderWaitingRow[];
   link: FLTeamLinkState | null;
   logo_id: string | null;
   membership: FLTeamMembership | null;
@@ -6187,10 +6235,10 @@ export const FieldCode = {
   payload_refused: "payload_refused",
   bewerbung_submission_subject_unresolved: "bewerbung_submission_subject_unresolved",
   spieler_not_in_kader: "spieler_not_in_kader",
+  spieler_not_released: "spieler_not_released",
   eligibility_disqualified: "eligibility_disqualified",
   state_forfeit_without_two_sides: "state_forfeit_without_two_sides",
   state_ergebnis_on_a_non_event: "state_ergebnis_on_a_non_event",
-  aufstellung_nominee_without_shortage: "aufstellung_nominee_without_shortage",
   rules_qualifiers_above_gruppe: "rules_qualifiers_above_gruppe",
   rules_points_out_of_order: "rules_points_out_of_order",
   rules_forfeit_sieger_not_ahead: "rules_forfeit_sieger_not_ahead",

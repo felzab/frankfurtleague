@@ -149,6 +149,8 @@ export const COPY = catalogue({
       /** A club's decline and a referee's alike; a match called off reads as its event, „Ausgefallen“. */
       declined: DECLINED,
       nominee: "Nachnominiert",
+      /** A squad row the league has not released, whose pupil no line-up may name. */
+      notReleased: "Nicht freigegeben",
       /** A turned-down date proposal: the fixture keeps its date. */
       kept: "Termin bleibt",
       linkSent: SENT,
@@ -254,6 +256,7 @@ export const COPY = catalogue({
         save: SAVED,
         retire: RETIRED,
         admit: "Aufgenommen",
+        release: "Freigegeben",
         send: SENT,
         decline: DECLINED,
         accept: "Angenommen",
@@ -418,6 +421,8 @@ export const COPY = catalogue({
     legalNotice: "Impressum",
     privacyNotice: PRIVACY_NOTICE,
     terms: "Nutzungsbedingungen",
+    /** The rules page's footer entry and tab, its heading being the agreement's own, „Wettbewerbs- und Fußballordnung“. */
+    spielordnung: "Spielordnung",
     sitemap: "Sitemap",
     signIn: VERB.signIn,
     accountSignIn: SIGN_IN,
@@ -644,8 +649,6 @@ export const COPY = catalogue({
     last: "Letzte Aufstellung",
     /** The last circle of a row too narrow for everyone, standing for the rest. */
     more: (count: number) => `+${formatNumber(count)}`,
-    /** By the bound the backend publishes, never a typed figure. */
-    nomineeLocked: (max: number) => `Nur bei weniger als ${formatNumber(max)} Aufgestellten`,
     dueBy: (day: CalendarDay) => `Aufstellung bis ${formatDate(day)}`,
     /** Beside the „Überfällig“ chip, a whole phrase still: „seit“ with the noun alone would say the line-up stands. */
     overdueSince: (day: CalendarDay) => `Aufstellung seit ${formatDate(day)} überfällig`,

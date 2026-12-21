@@ -9,7 +9,7 @@ from app.api.spieler.schemas import FLSpielerRolle
 from app.core.crud import Anchored
 from app.core.exceptions import rule_refusal
 from app.shared.schemas.bounds import AUFSTELLUNG_STARTERS_MAX
-from app.shared.schemas.custom import CustomDateString, CustomObjectId, CustomTimeString, CustomVersion
+from app.shared.schemas.custom import CustomDateString, CustomObjectId, CustomOptionalDateString, CustomTimeString, CustomVersion
 from app.shared.schemas.literals import FLAufstellungFormation, FLSaisonPhase, FLSaisonStatus, FLSonderereignis, FLSpielerPosition
 from app.shared.schemas.responses import BasePayload, BaseReadModel
 
@@ -107,8 +107,8 @@ class FLAufstellungSpieler(BaseModel):
     nummer: str | None
     position: FLSpielerPosition | None
     rolle: FLSpielerRolle | None
-    # A nominee is named only while the line-up names fewer than eleven regular players, and no more of them than the gap.
-    is_nachnominiert: bool
+    # Null while the league has not released the squad row, which no save may newly name: the picker locks the pupil.
+    released_on: CustomOptionalDateString
 
 
 class FLAufstellungMarks(BaseReadModel):

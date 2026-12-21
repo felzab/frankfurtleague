@@ -79,8 +79,6 @@ class Code(StrEnum):
     AUFSTELLUNG_LOCKED = auto()
     # A fixture holding no day or no hour owes no line-up and takes none, from a seat or an administrator.
     AUFSTELLUNG_SPIEL_UNDATED = auto()
-    # A nominee named beside eleven regular players, or more nominees than the regular players leave open of eleven.
-    AUFSTELLUNG_NOMINEE_WITHOUT_SHORTAGE = auto()
     BEWERBUNG_ALREADY_DECIDED = auto()
     BEWERBUNG_SCHULE_UNUSABLE = auto()
     BEWERBUNG_WINDOW_CLOSED = auto()
@@ -237,6 +235,9 @@ class Code(StrEnum):
     # A pupil a report or a line-up newly names on a side whom that side's live squad of the season does not hold: one
     # code for both writes, which read one rule against one squad.
     SPIELER_NOT_IN_KADER = auto()
+    # A pupil a line-up newly names whose squad row the league has not released, from a seat or an administrator alike:
+    # the administrator releases first.
+    SPIELER_NOT_RELEASED = auto()
     STATE_ERGEBNIS_ON_A_NON_EVENT = auto()
     STATE_FORFEIT_WITHOUT_TWO_SIDES = auto()
     # Every pick of two clubs that is no swap, one club twice or a pair the season decides is none: the person's pick is
@@ -316,10 +317,10 @@ type FieldCode = Literal[
     Code.PAYLOAD_REFUSED,
     Code.BEWERBUNG_SUBMISSION_SUBJECT_UNRESOLVED,
     Code.SPIELER_NOT_IN_KADER,
+    Code.SPIELER_NOT_RELEASED,
     Code.ELIGIBILITY_DISQUALIFIED,
     Code.STATE_FORFEIT_WITHOUT_TWO_SIDES,
     Code.STATE_ERGEBNIS_ON_A_NON_EVENT,
-    Code.AUFSTELLUNG_NOMINEE_WITHOUT_SHORTAGE,
     Code.RULES_QUALIFIERS_ABOVE_GRUPPE,
     Code.RULES_POINTS_OUT_OF_ORDER,
     Code.RULES_FORFEIT_SIEGER_NOT_AHEAD,

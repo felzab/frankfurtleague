@@ -18,6 +18,8 @@ import { schiedsrichterName } from "@/features/schiedsrichter/schiedsrichterName
 import { spielName, whenOf } from "@/features/spiele/blocks";
 import { personName } from "@/features/spieler/spielerName";
 import { getTeamOverview } from "@/features/teams/queries";
+import { Button } from "@/kit/Button";
+import { actLabel } from "@/kit/dialogAct";
 import { ListPage } from "@/kit/ListPage";
 import { PressAct } from "@/kit/PressAct";
 import { CONFIRMED_CHIP, DECLINED_CHIP, EXPIRED_CHIP, UNCONFIRMED_CHIP } from "@/kit/stateChips";
@@ -27,8 +29,9 @@ import { pageMetadata } from "@/shared/utils/metadata";
 import { agreeSpielbestaetigung } from "./answerSpielbestaetigung";
 import { DeclineDialog } from "./DeclineDialog";
 import { SchiedsrichterDialog } from "./SchiedsrichterDialog";
+import { signatoryLock } from "./signatory";
 
-import type { Words } from "@/core/copy";
+import type { Copy, Words } from "@/core/copy";
 import type { CalendarDay } from "@/core/format";
 import type {
   FLSpielbestaetigungViewAnsetzung,
@@ -77,7 +80,13 @@ const opponentOf = ({ ansetzung, side }: FLTeamPanelSpielbestaetigung): Words =>
 });
 
 /** Past its deadline the backend takes no answer, and a declined date waits on the league: neither carries an act. */
-function spielbestaetigungRow(row: FLTeamPanelSpielbestaetigung, team: string, saison: string, today: CalendarDay): Row {
+function spielbestaetigungRow(
+  row: FLTeamPanelSpielbestaetigung,
+  team: string,
+  saison: string,
+  today: CalendarDay,
+  locked: Copy | undefined,
+): Row {
   const { ansetzung } = row;
   const when = whenOf(ansetzung);
   const deadline = dayOf(row.deadline);
@@ -97,16 +106,25 @@ function spielbestaetigungRow(row: FLTeamPanelSpielbestaetigung, team: string, s
         line: line([when, vorschlag ?? spielortOf(ansetzung), due]),
         acts: (
           <>
-            <PressAct
-              act={{ verb: "agree" }}
-              run={agreeSpielbestaetigung}
-              payload={{ id: row.spielbestaetigung_id }}
-            />
+            {locked === undefined ? (
+              <PressAct
+                act={{ verb: "agree" }}
+                run={agreeSpielbestaetigung}
+                payload={{ id: row.spielbestaetigung_id }}
+              />
+            ) : (
+              <Button
+                variant="primary"
+                label={actLabel({ verb: "agree" })}
+                locked={locked}
+              />
+            )}
             <DeclineDialog
               id={row.spielbestaetigung_id}
               spiel={base.name}
               earliest={first !== null && first > today ? first : today}
               latest={dayOf(row.spieltag_end)}
+              locked={locked}
             />
           </>
         ),
@@ -184,9 +202,11 @@ function seatRow(seat: FLTeamSeat) {
 }
 
 async function readOverview(params: Props["params"]) {
-  const [seat] = await requireTeamSeats(params, address);
+  const seats = await requireTeamSeats(params, address);
+  const [seat] = seats;
   const { team_id: team, saison_id: saison } = seat;
   const [read, trouble] = await Promise.all([overviewOf(seat), spielTroubleOf(seat)]);
+  const locked = signatoryLock(seats);
   // The league's calendar day, which the backend judges a deadline, a proposal's day and a late entry by.
   const today = dayIn(now());
   const nominees = nomineeLine(read.registrierung_ends_on, today);
@@ -200,7 +220,7 @@ async function readOverview(params: Props["params"]) {
       {
         id: "spielbestaetigungen",
         title: TITLES.spielbestaetigungen,
-        rows: read.spielbestaetigungen.map((row) => spielbestaetigungRow(row, team, saison, today)),
+        rows: read.spielbestaetigungen.map((row) => spielbestaetigungRow(row, team, saison, today, locked)),
       },
       { id: "aufstellungen", title: TITLES.aufstellungen, rows: read.aufstellungen.map((row) => aufstellungRow(row, team, saison)) },
       {

@@ -47,6 +47,8 @@ test("a pupil registers through their team's link, confirms, is admitted, and fi
   await typeInto(details.getByRole("textbox", { name: /^Trikotnummer/ }), pupil.nummer);
   await choose(page, details, /Position/, pupil.position);
   await choose(page, details, /Stufe/, pupil.stufe);
+  // Pressed on its words, as a person presses it: the form requires the Spielordnung accepted.
+  await details.getByText("Ich akzeptiere die Spielordnung.").check();
   await main.getByRole("button", { name: "Registrierung abschicken" }).click();
   // The outcome in the form's place says what the pupil does next.
   await expect(main.getByRole("heading", { name: "Bestätige deine Registrierung per E-\u2060Mail" })).toBeVisible();

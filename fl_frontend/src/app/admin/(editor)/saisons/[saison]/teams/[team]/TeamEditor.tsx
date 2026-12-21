@@ -5,28 +5,34 @@ import { useState } from "react";
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 import { FLAustrittType } from "@/core/generated/client/types";
+import { releaseKader } from "@/features/teams/kaderActs";
 import { schulformOptions } from "@/features/teams/options";
 import { SeatActs } from "@/features/teams/SeatActs";
 import { AddressFields } from "@/kit/AddressFields";
+import { CardActRow } from "@/kit/Card";
 import { Segmented } from "@/kit/ChoiceButtons";
 import { DateField } from "@/kit/DateField";
 import { EditorPage } from "@/kit/EditorPage";
 import { Facts } from "@/kit/Facts";
 import { MailRow } from "@/kit/MailRow";
+import { PressAct } from "@/kit/PressAct";
 import { SeatRows } from "@/kit/SeatRows";
+import { Section } from "@/kit/Section";
+import { SectionAct } from "@/kit/SectionAct";
 import { Select } from "@/kit/Select";
 import { TextField } from "@/kit/TextField";
 import { useEditor } from "@/kit/useEditor";
 
 import { FormInvitationSection } from "./FormInvitationSection";
 import { saveTeam } from "./saveTeam";
-import { reactivateTeam, recordAustritt, retireTeam, sendSeatLink, writeSeat } from "./teamActs";
+import { reactivateTeam, recordAustritt, releaseSpieler, retireTeam, sendSeatLink, writeSeat } from "./teamActs";
 
 import type { BoxRules } from "@/core/boxRules";
 import type { Copy, LockReason } from "@/core/copy";
 import type { CalendarDay } from "@/core/format";
+import type { CardActRowProps } from "@/kit/Card";
 import type { ChipProps } from "@/kit/Chip";
-import type { DangerAct, EditorSection } from "@/kit/EditorPage";
+import type { DangerAct, EditorPart, EditorSection } from "@/kit/EditorPage";
 import type { Fact } from "@/kit/Facts";
 import type { Option } from "@/kit/OptionList";
 import type { PageTitle } from "@/kit/RailFrame";
@@ -52,6 +58,8 @@ export type TeamRow = {
   version: number;
   seats: ReadonlyArray<Omit<SeatRow, "acts"> & { target: SeatTarget }>;
   invitation: InvitationView;
+  /** The squad's pupils who wait on the league's release, by their id, each leading to the pupil's own editor. */
+  waiting: ReadonlyArray<CardActRowProps & { id: string }>;
   /** The club left the season, which no write undoes. */
   departed?: true;
   /** The exit's act, which a club already out of the season no longer offers. */
@@ -159,7 +167,7 @@ export function TeamEditor({
     fields: <AddressFields draft={{ values: draft, set }} />,
   };
 
-  const saisonBoxes: EditorSection[] =
+  const saisonBoxes: EditorPart[] =
     row === null
       ? []
       : [
@@ -244,6 +252,40 @@ export function TeamEditor({
                 />
               ),
           },
+          // A finished season's squad is its record, and a club that left takes no release.
+          ...(isClosed || departed || row.waiting.length === 0
+            ? []
+            : [
+                {
+                  id: "kader",
+                  block: (
+                    <Section
+                      title={COPY.shared.kader}
+                      list={row.waiting.map(({ id, ...pupil }) => (
+                        <CardActRow
+                          key={id}
+                          {...pupil}
+                          acts={
+                            <PressAct
+                              act={{ verb: "release" }}
+                              run={releaseSpieler}
+                              payload={{ spieler_id: id, saison_id: saison }}
+                            />
+                          }
+                        />
+                      ))}>
+                      <SectionAct
+                        acts={[
+                          {
+                            act: { verb: "release", object: COPY.shared.kader },
+                            run: () => releaseKader({ team_id: team, saison_id: saison }),
+                          },
+                        ]}
+                      />
+                    </Section>
+                  ),
+                },
+              ]),
         ];
 
   const austrittSetup = row?.austrittSetup ?? null;

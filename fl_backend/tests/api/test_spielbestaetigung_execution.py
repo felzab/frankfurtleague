@@ -219,10 +219,10 @@ async def row_now(database: AsyncDatabase, row_id: ObjectId) -> Mapping[str, Any
 
 
 class TestTheSeatTheAnswerRecords:
-    async def test_the_stellvertretung_answers_and_the_trainers_press_then_finds_it_answered(self, mongo_replica_set_url: str):
+    async def test_the_stellvertretung_answers_and_the_ansprechpersons_press_then_finds_it_answered(self, mongo_replica_set_url: str):
         async with on_a_spiel(mongo_replica_set_url) as (database, client):
             await press_answer(database, client, holder(TEAM1, "stellvertretung"))
-            second = await outcome_of(press_answer(database, client, holder(TEAM1, "trainer")))
+            second = await outcome_of(press_answer(database, client, holder(TEAM1, "ansprechperson")))
             row = await row_now(database, ROW1)
             other = await row_now(database, ROW2)
 
@@ -236,6 +236,28 @@ class TestTheSeatTheAnswerRecords:
         assert second == Code.ANSETZUNG_UNANSWERABLE
         # The other club's row is its own question.
         assert other["answer"] is None
+
+
+class TestOnlyASeatSigningForTheClubAnswers:
+    """An answer commits the club to the fixture and its costs, which the Trainer, who may be a minor, signed nothing for."""
+
+    async def test_the_trainers_answer_is_refused_and_nothing_written(self, mongo_replica_set_url: str):
+        async with on_a_spiel(mongo_replica_set_url) as (database, client):
+            outcome = await outcome_of(press_answer(database, client, holder(TEAM1, "trainer")))
+            row = await row_now(database, ROW1)
+
+        assert (outcome, row["answer"]) == (Code.ROLE_NOT_HELD, None)
+
+    async def test_a_trainer_who_is_also_the_ansprechperson_answers_as_the_ansprechperson(self, mongo_replica_set_url: str):
+        async with on_a_spiel(mongo_replica_set_url) as (database, client):
+            trainer = (await the_row(database, Collection.SAISON_TEAMS, {"team_id": TEAM1}))["kontakte"]["trainer"]
+            await database[Collection.SAISON_TEAMS].update_one(
+                {"team_id": TEAM1}, {"$set": {"kontakte.ansprechperson": trainer, "kontakte.trainer_is_also": "ansprechperson"}}
+            )
+            await press_answer(database, client, holder(TEAM1, "trainer"))
+            row = await row_now(database, ROW1)
+
+        assert row["answer"]["by"] == {"kind": "kontakt", "seat": "ansprechperson"}
 
 
 class TestAVorschlagIsJudgedWhereTheAdminIsJudged:
@@ -292,7 +314,7 @@ class TestAVorschlagIsJudgedWhereTheAdminIsJudged:
                 await database[Collection.SAISON_TEAMS].update_one({"team_id": TEAM2}, {"$set": {"austritt": austritt_record}})
 
             with pytest.raises(APIError) as refused:
-                await decline_as_team(database, client, holder(TEAM1, "trainer"), vorschlag)
+                await decline_as_team(database, client, holder(TEAM1, "ansprechperson"), vorschlag)
 
             row = await row_now(database, ROW1)
             spieltag = await database[Collection.SPIELTAGE].find_one({"_id": SPIELTAG})
@@ -324,7 +346,7 @@ class TestATeamsAnswerAndASpielSaveCrossing:
                 database[Collection.SPIELBESTAETIGUNGEN], lambda: move_the_anpfiff(database)
             )
             outcome = await outcome_of(
-                press_answer(database, client, holder(TEAM1, "trainer"), spielbestaetigungen_collection=spielbestaetigungen)
+                press_answer(database, client, holder(TEAM1, "ansprechperson"), spielbestaetigungen_collection=spielbestaetigungen)
             )
             row = await row_now(database, ROW1)
 
@@ -360,7 +382,9 @@ class TestAVorschlagOfAPastDayIsRefusedThroughTheRoute:
             database,
             client,
         ):
-            outcome = await outcome_of(decline_as_team(database, client, holder(TEAM1, "trainer"), ("2126-05-11", "18:00:00"), now=noon(today)))
+            outcome = await outcome_of(
+                decline_as_team(database, client, holder(TEAM1, "ansprechperson"), ("2126-05-11", "18:00:00"), now=noon(today))
+            )
             row = await row_now(database, ROW1)
 
         assert outcome == Code.ANSETZUNG_VORSCHLAG_PAST
@@ -492,7 +516,7 @@ async def move_the_spiel(database: AsyncDatabase, client: AsyncMongoClient) -> N
 class TestTheDiscard:
     async def test_it_closes_the_decline_and_leaves_the_teams_answer_as_given(self, mongo_replica_set_url: str):
         async with on_a_spiel(mongo_replica_set_url) as (database, client):
-            await decline_as_team(database, client, holder(TEAM1, "trainer"), VORSCHLAG, reason=REASON)
+            await decline_as_team(database, client, holder(TEAM1, "ansprechperson"), VORSCHLAG, reason=REASON)
             declined = (await row_now(database, ROW1))["answer"]
             await discard_row(database, client, ROW1)
             owed = await database[Collection.OUTBOX].find({}, {"to": 1, "kind": 1, "reference": 1, "_id": 0}).to_list()
@@ -508,7 +532,7 @@ class TestTheDiscard:
         """The discard writes the fixture it judges, or the club would be told the date stands for a slot the match has left."""
 
         async with on_a_spiel(mongo_replica_set_url) as (database, client):
-            await decline_as_team(database, client, holder(TEAM1, "trainer"), VORSCHLAG, reason=REASON)
+            await decline_as_team(database, client, holder(TEAM1, "ansprechperson"), VORSCHLAG, reason=REASON)
             # Ahead of the discard's write of the fixture, the latest point a save can commit ahead of it.
             spiele = InterleavedCollection(database[Collection.SPIELE], lambda: move_the_spiel(database, client), before="update_many")
             outcome = await outcome_of(discard_row(database, client, ROW1, spiele_collection=spiele))
@@ -534,7 +558,7 @@ class TestTheAdoption:
         """Adopted, a fixture left at the slot its club declined would ask every party about a date the league gave up."""
 
         async with on_a_spiel(mongo_replica_set_url) as (database, client):
-            await decline_as_team(database, client, holder(TEAM1, "trainer"), VORSCHLAG, reason=REASON)
+            await decline_as_team(database, client, holder(TEAM1, "ansprechperson"), VORSCHLAG, reason=REASON)
             await adopt(database, client, ROW1)
             spiel = await spiel_now(database)
             again = await outcome_of(adopt(database, client, ROW1))
@@ -548,7 +572,7 @@ class TestTheAdoption:
         """The discard anchors the fixture, or the club would be told the date stands and every party asked about the proposal's."""
 
         async with on_a_spiel(mongo_replica_set_url) as (database, client):
-            await decline_as_team(database, client, holder(TEAM1, "trainer"), VORSCHLAG, reason=REASON)
+            await decline_as_team(database, client, holder(TEAM1, "ansprechperson"), VORSCHLAG, reason=REASON)
 
             async def discard() -> None:
                 await discard_row(database, client, ROW1)
@@ -567,7 +591,7 @@ class TestTheAdoption:
 
         async with on_a_spiel(mongo_replica_set_url) as (database, client):
             # Ahead of an exit on the match day, so the save's own eligibility check would take the move.
-            await decline_as_team(database, client, holder(TEAM1, "trainer"), ("2126-05-12", "18:00:00"), reason=REASON)
+            await decline_as_team(database, client, holder(TEAM1, "ansprechperson"), ("2126-05-12", "18:00:00"), reason=REASON)
             await let_the_opponent_leave_by_the_spiel_day(database, client)
             outcome = await outcome_of(adopt(database, client, ROW1))
             spiel = await spiel_now(database)
@@ -606,7 +630,7 @@ class TestTheAdoption:
         """The adoption posts no body, so the 409 says the proposal moved since the page was read, and the path picks the sentence."""
 
         async with on_a_spiel(mongo_replica_set_url) as (database, client):
-            await decline_as_team(database, client, holder(TEAM1, "trainer"), VORSCHLAG, reason=REASON)
+            await decline_as_team(database, client, holder(TEAM1, "ansprechperson"), VORSCHLAG, reason=REASON)
             if since is not None:
                 await since(database)
             with pytest.raises(APIError) as refused:
@@ -618,8 +642,8 @@ class TestTheAdoption:
         assert (spiel["date"], spiel["time"]) == (DATE, TIME)
 
 
-# The answering Trainer's address, and the clock their erasure runs on.
-IDA = "ida@example.com"
+# The answering Ansprechperson's address, and the clock their erasure runs on.
+JONAS = "jonas@example.com"
 ERASED_AT = datetime(2126, 5, 1, 12, 30, tzinfo=ZoneInfo("Europe/Berlin"))
 
 
@@ -647,12 +671,12 @@ class TestAnAnswerAndItsWritersErasureCross:
 
         async with on_a_spiel(mongo_replica_set_url) as (database, client):
 
-            async def erase_the_trainer() -> None:
-                await erased(database, client, IDA, germany_now=ERASED_AT)
+            async def erase_the_ansprechperson() -> None:
+                await erased(database, client, JONAS, germany_now=ERASED_AT)
 
-            junctions = JunctionsRunningARivalBeforeTheAnchor(database[Collection.SAISON_TEAMS], erase_the_trainer)
+            junctions = JunctionsRunningARivalBeforeTheAnchor(database[Collection.SAISON_TEAMS], erase_the_ansprechperson)
             outcome = await outcome_of(
-                decline_as_team(database, client, holder(TEAM1, "trainer"), VORSCHLAG, reason=REASON, saison_teams_collection=junctions)
+                decline_as_team(database, client, holder(TEAM1, "ansprechperson"), VORSCHLAG, reason=REASON, saison_teams_collection=junctions)
             )
             row = await row_now(database, ROW1)
 
@@ -663,17 +687,17 @@ class TestAnAnswerAndItsWritersErasureCross:
 
         async with on_a_spiel(mongo_replica_set_url) as (database, client):
 
-            async def answer_as_the_trainer() -> None:
-                await decline_as_team(database, client, holder(TEAM1, "trainer"), VORSCHLAG, reason=REASON)
+            async def answer_as_the_ansprechperson() -> None:
+                await decline_as_team(database, client, holder(TEAM1, "ansprechperson"), VORSCHLAG, reason=REASON)
 
-            junctions = JunctionsRunningARivalBeforeTheClearing(database[Collection.SAISON_TEAMS], answer_as_the_trainer)
-            await erased(database, client, IDA, germany_now=ERASED_AT, saison_teams_collection=junctions)
+            junctions = JunctionsRunningARivalBeforeTheClearing(database[Collection.SAISON_TEAMS], answer_as_the_ansprechperson)
+            await erased(database, client, JONAS, germany_now=ERASED_AT, saison_teams_collection=junctions)
 
             row = await row_now(database, ROW1)
 
         assert (row["answer"]["kind"], row["answer"]["by"], row["answer"]["reason"]) == (
             "declined",
-            {"kind": "kontakt", "seat": "trainer"},
+            {"kind": "kontakt", "seat": "ansprechperson"},
             None,
         )
 
@@ -685,7 +709,7 @@ class TestADiscardAndASeatHoldersErasureCross:
         """The Ansprechperson is erased between the discard's read of the seats and its write: the discard run again mails the rest."""
 
         async with on_a_spiel(mongo_replica_set_url) as (database, client):
-            await decline_as_team(database, client, holder(TEAM1, "trainer"), VORSCHLAG, reason=REASON)
+            await decline_as_team(database, client, holder(TEAM1, "stellvertretung"), VORSCHLAG, reason=REASON)
 
             async def erase_the_ansprechperson() -> None:
                 await erased(database, client, address(TEAM1, "ansprechperson"), germany_now=ERASED_AT)
@@ -929,10 +953,10 @@ class TestARowAnswersOnlyToItsOwnTeamsSeats:
     @pytest.mark.parametrize(
         ("who", "row_id", "unconfirmed"),
         [
-            pytest.param(holder(TEAM2, "trainer"), ROW1, False, id="the other club's row"),
-            pytest.param(holder(TEAM1, "trainer"), NO_SUCH_ROW, False, id="an id naming no row"),
-            pytest.param(holder(TEAM1, "trainer"), SCHIEDSRICHTER_ROW, False, id="the referee's row"),
-            pytest.param(holder(TEAM1, "trainer"), ROW1, True, id="their own club's row from a seat they never confirmed"),
+            pytest.param(holder(TEAM2, "ansprechperson"), ROW1, False, id="the other club's row"),
+            pytest.param(holder(TEAM1, "ansprechperson"), NO_SUCH_ROW, False, id="an id naming no row"),
+            pytest.param(holder(TEAM1, "ansprechperson"), SCHIEDSRICHTER_ROW, False, id="the referee's row"),
+            pytest.param(holder(TEAM1, "ansprechperson"), ROW1, True, id="their own club's row from a seat they never confirmed"),
         ],
     )
     async def test_a_row_of_no_seat_the_person_holds_is_refused_and_nothing_written(
@@ -943,7 +967,7 @@ class TestARowAnswersOnlyToItsOwnTeamsSeats:
         async with on_a_spiel(mongo_replica_set_url, rows=rows) as (database, client):
             if unconfirmed:
                 await database[Collection.SAISON_TEAMS].update_one(
-                    {"team_id": TEAM1}, {"$set": {"kontakte.trainer.einwilligung.confirmed_at": None}}
+                    {"team_id": TEAM1}, {"$set": {"kontakte.ansprechperson.einwilligung.confirmed_at": None}}
                 )
             spielbestaetigungen = database[Collection.SPIELBESTAETIGUNGEN]
             before = await spielbestaetigungen.find().sort("_id", 1).to_list(length=None)

@@ -31,7 +31,17 @@ const AUFSTELLUNG: FLAufstellungResponse = {
     sonderereignis: null,
   },
   team_id: TEAM,
-  kader: [{ spieler_id: PUPIL, first_name: "Lea", last_name: "Bauer", nummer: "7", position: null, rolle: null, is_nachnominiert: false }],
+  kader: [
+    {
+      spieler_id: PUPIL,
+      first_name: "Lea",
+      last_name: "Bauer",
+      nummer: "7",
+      position: null,
+      rolle: null,
+      released_on: "2026-08-01",
+    },
+  ],
   named: [],
   formation: "4-4-2",
   spieler: [{ spieler_id: PUPIL, starts: true, slot: 0 }],

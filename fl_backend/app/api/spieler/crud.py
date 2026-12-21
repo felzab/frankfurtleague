@@ -6,7 +6,8 @@ from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
 
 from app.api.aufstellungen.crud import erase_pupil_from_aufstellungen_in_session
-from app.api.outbox.schemas import FLKaderNoticeData
+from app.api.invitations.services import confirmed_recipients
+from app.api.outbox.schemas import FLKaderNoticeData, FLKaderReleaseData, FLOutboxReference, FLOutboxTeam
 from app.api.outbox.services import OwedMail, enqueue_mails
 from app.api.photos.crud import remove_picture_in_session
 from app.api.saisons.schemas import FLSaisonRules
@@ -17,17 +18,21 @@ from app.api.spieler.services import (
     build_live_kader_filter,
     build_live_rolle_filter,
     build_self_pupil_filter,
+    build_waiting_kader_filter,
     find_full_kader_refusal,
     find_kader_rolle_refusal,
 )
+from app.api.teams.services import find_austritt_standing_refusal
 from app.core.collections import Collection
 from app.core.crud import (
     GERMAN_COLLATION,
     VERSION_FIELD,
     anchor_in_db,
     delete_many_from_db,
+    patch_many_in_db,
     pull_and_anchor_one_in_db,
     pull_one_from_db,
+    pull_whole_from_db,
     refuse,
 )
 from app.core.exceptions import FieldFault
@@ -197,6 +202,85 @@ async def owe_the_kader_notice(
         mails=[OwedMail(key=key, to=str(person_raw["email"]), data=data)],
         now=now,
     )
+
+
+class KaderReleased(NamedTuple):
+    # The name the club plays the season under.
+    team: str
+    rows: int
+
+
+async def release_the_kader(
+    *,
+    saison_spieler_collection: AsyncCollection,
+    saison_teams_collection: AsyncCollection,
+    saisons_collection: AsyncCollection,
+    outbox_collection: AsyncCollection,
+    saison_id: str,
+    team_id: CustomObjectId,
+    # The one pupil the press names, `None` for the whole squad.
+    spieler_id: CustomObjectId | None,
+    today: str,
+    # Drawn outside the transaction: a retried one owes this press's mails once, and a later press its own.
+    nonce: str,
+    now: datetime,
+    # Required: the anchor below closes the race, and the mails are owed by this transaction.
+    session: AsyncClientSession,
+) -> KaderReleased:
+    """Release the squad's waiting rows as of `today`, and mail each confirmed seat their number where any waited."""
+
+    # First: nothing released repairs a season that has ended, whose squads are its record.
+    await refuse_a_closed_kader(saisons_collection=saisons_collection, saison_id=saison_id, session=session)
+
+    row = await pull_one_from_db(
+        collection=saison_teams_collection,
+        db_filter={"saison_id": saison_id, "team_id": team_id},
+        projection=["name", "kontakte", "austritt"],
+        session=session,
+    )
+    refuse(find_austritt_standing_refusal(stored=row.get("austritt")))
+
+    team = str(row["name"])
+    # Read by the squad index, then written by id: the write takes the rows this transaction read.
+    waiting = await pull_whole_from_db(
+        collection=saison_spieler_collection,
+        db_filter={
+            **build_waiting_kader_filter(saison_id=saison_id, team_id=team_id),
+            **({} if spieler_id is None else {"spieler_id": spieler_id}),
+        },
+        projection=["_id"],
+        collation=GERMAN_COLLATION,
+        session=session,
+    )
+    if not waiting:
+        return KaderReleased(team=team, rows=0)
+
+    # Through the count: the release is the league's act on what the squad pages show.
+    await patch_many_in_db(
+        collection=saison_spieler_collection,
+        db_filter={"_id": {"$in": [kader["_id"] for kader in waiting]}},
+        update={"$set": {"released_on": today}},
+        session=session,
+    )
+    data = FLKaderReleaseData(kind="kader_released", team=team, saison_id=saison_id, count=len(waiting))
+    await enqueue_mails(
+        outbox_collection=outbox_collection,
+        session=session,
+        mails=[
+            OwedMail(
+                key=f"{Collection.SAISON_TEAMS}/{row['_id']}/kader_released/{nonce}/{recipient.seat}",
+                to=recipient.email,
+                data=data,
+                # About the club's row with no seat, since on a seat the team editor would read it as that seat's link.
+                reference=FLOutboxReference(collection=Collection.SAISON_TEAMS, id=row["_id"], seat=None),
+                team=FLOutboxTeam(saison_id=saison_id, team_id=team_id),
+            )
+            for recipient in confirmed_recipients(kontakte=row.get("kontakte"))
+        ],
+        now=now,
+    )
+
+    return KaderReleased(team=team, rows=len(waiting))
 
 
 class PersonErased(NamedTuple):

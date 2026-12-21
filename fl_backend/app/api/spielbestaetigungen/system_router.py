@@ -15,6 +15,8 @@ from app.api.aufstellungen.services import (
     aufstellung_stands,
     build_aufstellung_reminder_filter,
 )
+from app.api.bewerbungen.services import person_of
+from app.api.identity.services import SIGNATORY_SEATS
 from app.api.invitations.services import confirmed_recipients
 from app.api.outbox.schemas import (
     FLAufstellungReminderData,
@@ -60,7 +62,7 @@ from app.api.spielbestaetigungen.services import (
     compose_spielbestaetigung,
     decision_of,
     junction_names_of,
-    kostenbeitrag_of,
+    kostenanteil_of,
     notice_owed,
     parties_of,
     party_key,
@@ -94,6 +96,7 @@ from app.core.middlewares import PASS
 from app.core.readonly import ReadCollection
 from app.core.security import SYSTEM_TIER
 from app.core.transactions import Saved, pass_each, save_each
+from app.shared.einwilligung import seat_is_confirmed
 from app.shared.schemas.bounds import LIST_LIMIT_DEFAULT
 from app.shared.schemas.literals import KONTAKT_SEATS, SIDES
 
@@ -197,7 +200,7 @@ async def _schiedsrichter_addresses(
 async def _asked_teams(
     *, spielbestaetigungen_collection: AsyncCollection, saison_id: str, spiel_ids: list[Any], session: AsyncClientSession | None
 ) -> set[tuple[Any, Any]]:
-    """Each fixture with each club asked about it, a closed row's included: a club that held no confirmed seat was asked nothing."""
+    """Each fixture with each club asked about it, a closed row's included: a club that held no confirmed signatory seat was asked nothing."""
 
     if not spiel_ids:
         return set()
@@ -224,9 +227,14 @@ def _request(
 ) -> list[OwedMail]:
     """A team row's request or reminder, a mail per confirmed seat, keyed by row and seat: the row's stamp keeps it from being owed twice."""
 
+    # On the seats, since a mailbox names a person holding two by the first: a request the Trainer alone may read would
+    # stamp the row, and a signatory confirming later would never be asked.
+    if kind == "spiel_request" and not any(seat_is_confirmed(person_of(kontakte, seat)) for seat in SIGNATORY_SEATS):
+        return []
+
     view = view_ansetzung_of(spiel)
     team = view.team1_name if side_of(row) == "team1" else view.team2_name
-    kostenbeitrag = kostenbeitrag_of(spiel=spiel, asked_on=today)
+    kostenanteil = kostenanteil_of(spiel=spiel, asked_on=today)
     data = FLSpielRequestData(
         kind=kind,
         team=team,
@@ -235,9 +243,9 @@ def _request(
         spiel_nr=spiel["spiel_nr"],
         ansetzung=spiel_mail_ansetzung_of(view),
         deadline=row["deadline"],
-        kostenbeitrag_mietpreis=kostenbeitrag.mietpreis,
-        kostenbeitrag_payment=kostenbeitrag.payment,
-        kostenbeitrag_due_on=kostenbeitrag.due_on,
+        kostenbeitrag_mietpreis=kostenanteil.mietpreis,
+        kostenbeitrag_payment=kostenanteil.payment,
+        kostenbeitrag_due_on=kostenanteil.due_on,
         moved_from=moved_from,
         asked_again=asked_again,
     )
@@ -340,7 +348,7 @@ async def sweep_spielbestaetigungen(
             """Why the close shuts this row now, `None` where it stands."""
 
             reason = reason_to_close(row=row, spiel=spiel, austritte=austritte, now=germany_now)
-            # A move whose new slot the mint asks today is the mint's to close, its request the one mail telling of it.
+            # A move whose new slot the mint asks today is the mint's to close, whose own mail tells of it.
             if reason == "ansetzung_changed" and asked_with_its_move(row=row, spiel=spiel, austritte=austritte, now=germany_now):
                 return None
 
@@ -509,19 +517,17 @@ async def sweep_spielbestaetigungen(
                     # The slot the move left, the newest asked about, where the party was asked about it and either day is
                     # still to come.
                     told = left[-1] if left and notice_owed(row=left[-1], reason="ansetzung_changed", spiel=spiel, now=germany_now) else None
-                    moved_from = (
+                    told_names = (
                         None
                         if told is None
-                        else spiel_mail_appointment_of(
-                            spielbestaetigung_raw=told,
-                            names=junction_names_of(
-                                spielbestaetigung_raw=told, ansetzung_state=AnsetzungState(spiel=spiel, junctions=junction_rows)
-                            ),
-                        )
+                        else junction_names_of(spielbestaetigung_raw=told, ansetzung_state=AnsetzungState(spiel=spiel, junctions=junction_rows))
+                    )
+                    moved_from = (
+                        None if told is None or told_names is None else spiel_mail_appointment_of(spielbestaetigung_raw=told, names=told_names)
                     )
 
-                    # The request or Einteilung is the one mail telling of a move: a row about the slot the fixture holds
-                    # never stands beside one about a slot it left, the plan inserting it closing every row it supersedes.
+                    # One mail tells each party of a move, its request, its Einteilung or the notice below: the plan inserting
+                    # the new slot's row closes every row about a slot the fixture left.
                     if party["kind"] == "schiedsrichter":
                         if existing is None:
                             row = compose_spielbestaetigung(
@@ -563,14 +569,14 @@ async def sweep_spielbestaetigungen(
                             moved_from=moved_from,
                             asked_again=asked_again,
                         )
-                        # Stamped where a mail is owed now; a club holding no confirmed seat is asked once it holds one.
+                        # Stamped where a mail is owed now; a club holding no confirmed signatory seat is asked once it holds one.
                         if requests:
                             own_row["asked_at"] = today
                         plan.inserts.append(own_row)
                     else:
                         own_row = dict(existing)
-                        # Open, in time and never asked: minted while the club held no confirmed seat. An answered or closed
-                        # row, or one past its deadline, takes no press, so no request.
+                        # Open, in time and never asked: minted while the club held no confirmed signatory seat. An answered or
+                        # closed row, or one past its deadline, takes no press, so no request.
                         if (
                             own_row.get("answer") is None
                             and own_row.get("closed") is None
@@ -592,6 +598,14 @@ async def sweep_spielbestaetigungen(
                     if requests:
                         plan.asked += 1
                         plan.mails += requests
+                    elif told is not None and told_names is not None:
+                        # Asked about the slot left and holding no confirmed signatory since: no request tells its Trainer of the move.
+                        plan.mails += team_mails(
+                            spielbestaetigung_raw=told,
+                            kontakte=kontakte,
+                            data=closing_notice_of(row=told, reason="ansetzung_changed", spiel=spiel, names=told_names),
+                            occasion="ansetzung_changed",
+                        )
 
                 return plan
 

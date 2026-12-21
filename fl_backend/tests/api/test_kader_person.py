@@ -318,7 +318,7 @@ class TestARetiredRow:
 
 
 class TestATrainerOnlySeat:
-    """Every operation open to the Trainer's seat exactly as to the Ansprechperson's: the case that goes red if a check narrows by seat."""
+    """Every squad operation open to the Trainer's seat as to the Ansprechperson's: the case that goes red if a squad check narrows by seat."""
 
     async def test_it_reads_edits_all_four_fields_and_retires(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url) as (database, _):

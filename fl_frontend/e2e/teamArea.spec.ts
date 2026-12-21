@@ -70,9 +70,9 @@ test("a contact answers the date, admits the pupil and enters the line-up", asyn
   await expect(toast(page, "Aufgenommen")).toBeVisible();
   await expect(registrierung).toHaveCount(0);
 
-  // The pupil stands in the Kader, a nominee, since the registration window had closed.
+  // The pupil stands in the Kader, waiting on the league's release as every admission does.
   await openPage(page, "Kader");
-  await expect(page.getByRole("main").getByRole("row").filter({ hasText: pupil })).toContainText("Nachnominiert");
+  await expect(page.getByRole("main").getByRole("row").filter({ hasText: pupil })).toContainText("Nicht freigegeben");
 
   // The answered date leaves the line-up as the one thing the match still needs from the club. A match row's link is
   // named by everything it shows, its two clubs among it.
@@ -87,10 +87,10 @@ test("a contact answers the date, admits the pupil and enters the line-up", asyn
   const aufstellung = box(page, "Aufstellung");
   const pitch = aufstellung.getByRole("group", { name: /^(Tor|Abwehr|Mittelfeld|Angriff)$/ });
   const free = aufstellung.getByRole("button", { name: "Aufstellen", exact: true });
-  /** Names a regular pupil through the free spot or the „+“ `place` is: the pupil just admitted is a nominee, locked. */
+  /** Names a pupil through the free spot or the „+“ `place` is, past the one just admitted, who waits for his release, locked. */
   const lineUp = async (place: Locator) => {
     await place.click();
-    await (await spotPupils(page)).filter({ hasNotText: "Nachnominiert" }).first().click();
+    await (await spotPupils(page)).filter({ hasNotText: "Nicht freigegeben" }).first().click();
   };
   // Each spot filled before the next is pressed: a press landing before the choice would open the same spot again.
   for (let count = 1; count <= STARTING; count++) {

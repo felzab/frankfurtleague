@@ -22,6 +22,7 @@ import {
   formatDateLong,
   formatDayAndTime,
   formatErgebnis,
+  formatEuro,
   formatInstant,
   formatInstantShort,
   formatList,
@@ -112,7 +113,7 @@ type MailKind = FLOutboxHandout["data"]["kind"];
 // The words a mail's subject and its name in the administration share.
 const MAIL_NAME = {
   request: "Anfrage",
-  kostenbeitrag: "Kostenbeitrag",
+  kostenanteil: "Kostenanteil",
   booked: "Einteilung",
   moved: "Verlegt",
   reinstated: "Findet statt",
@@ -153,6 +154,10 @@ const objectionRight = <Contact>(contact: Contact) =>
 const more = (link: TextLink) => ["Mehr unter ", link, "."] as const;
 // What an objection does to a contact's seat on a season row and to a referee's entry, each erased in its own write.
 const OBJECTION_DELETES_ENTRY = "Widersprichst du, löschen wir deinen Eintrag.";
+// The agreement's own heading of its Anlage 1.
+const SPIELORDNUNG_TITLE = "Wettbewerbs- und Fußballordnung";
+// The day a legal page's words took effect, under its title.
+const legalAsOf = (day: CalendarDay) => `Stand: ${formatDateLong(day)}`;
 
 /**
  * The bounds the code holds that the privacy notice's retention table states, the frontend's and the ones the backend
@@ -261,9 +266,6 @@ export const SERVER_COPY = catalogue({
     ansetzung_vorschlag_past: "Der vorgeschlagene Tag ist vorbei.",
     /** A club's decline proposing the day and hour the fixture holds. */
     ansetzung_vorschlag_unchanged: "Das ist der angesetzte Termin.",
-    /** A line-up's save naming more nominees than the eleven lack. */
-    aufstellung_nominee_without_shortage: ({ max }: FLRefusedField["ctx"]) =>
-      typeof max === "number" ? `Nachnominierte füllen nur die Lücke bis ${formatNumber(max)}.` : undefined,
     // A season's rules, a fact the person reads off the season editor itself. An act the read locks says its lock as its
     // tooltip instead, so a press on a page read before the lock reads the stale-page line.
     rules_bracket_impossible: ADMIN_COPY.saison.bracketImpossible,
@@ -385,23 +387,30 @@ export const SERVER_COPY = catalogue({
       /** The mail by the name the notices give it, „Anfrage“: a subject naming one answer would pass over the other. */
       requestSubject: (day: CalendarDay) => `${MAIL_NAME.request}: Spiel am ${formatDateLong(day)}`,
       reminderSubject: (day: CalendarDay) => `Erinnerung: ${MAIL_NAME.request} für den ${formatDateLong(day)}`,
-      kostenbeitragSubject: (day: CalendarDay) => `${MAIL_NAME.kostenbeitrag}: Spiel am ${formatDateLong(day)}`,
-      shareSettled: (spiel: Words) => `Für ${textOf(spiel)} steht der ${MAIL_NAME.kostenbeitrag} deines Teams fest.`,
+      kostenanteilSubject: (day: CalendarDay) => `${MAIL_NAME.kostenanteil}: Spiel am ${formatDateLong(day)}`,
+      shareSettled: (spiel: Words) => `Für ${textOf(spiel)} steht der ${MAIL_NAME.kostenanteil} deines Teams fest.`,
       /** The reminder's opening, ahead of the request's ask, which it repeats. */
       noAnswerYet: "Aus deinem Team kam noch keine Antwort.",
-      /** Both answers named before the press, as the page offers both. */
-      confirmAsk: (team: Words) => `Sag den Termin für ${textOf(team)} zu oder schlag einen anderen vor.`,
-      answerUntil: (day: string) => ["Antworte bis zum ", { strong: day }, "."] as const,
-      /** Any seat of the club answers, and the first answer binds the club. */
+      /**
+       * Both answers named before the press, as the page offers both, and the two seats giving them, since the Trainer
+       * reads the mail too and answers nothing.
+       */
+      confirmAsk: (team: Words) =>
+        `Für ${textOf(team)} sagt die Ansprechperson oder die Stellvertretung den Termin zu oder schlägt einen anderen vor.`,
+      answerUntil: (day: string) => ["Die Antwort muss bis zum ", { strong: day }, " da sein."] as const,
+      /** Either seat signing for the club answers, and the first answer binds the club. */
       firstAnswerCounts: "Es gilt die erste Antwort aus deinem Team.",
-      kostenbeitrag: {
+      /** What a club pays for the fixture: the fixed Kostenbeitrag, its Kostenanteil of rent and fee, and their sum. */
+      costs: {
+        kostenbeitrag: "Kostenbeitrag",
         mietpreis: `Anteil am ${COPY.shared.mietpreis}`,
         payment: `Anteil am ${COPY.shared.payment}`,
         unsettled: "Steht noch nicht fest",
+        total: "Gesamtbetrag",
         dueOn: "Fällig am",
         /** The site knows no payment, so a request asking again, and a share a save changed, say that one made counts. */
         paidCounts: "Schon Gezahltes wird angerechnet.",
-        /** The league's account, from the host's settings: the request and Kostenbeitrag mails name whom to pay. */
+        /** The league's account, from the host's settings: the request and the changed share's mail name whom to pay. */
         transferTo: "Überweisung an",
         account: (iban: string) => `${VEREIN_NAME}, IBAN ${iban}`,
         /** What the transfer names, by the club paying and its match: pupils pay from accounts no club's name stands on. */
@@ -749,8 +758,8 @@ export const SERVER_COPY = catalogue({
       subject: (team: string) => `${ADMIN_COPY.team.registrierungLink}: ${team}`,
       passOn: (saison: string, team: string) =>
         `Gib diesen Link an alle weiter, die in der ${COPY.shared.saisonNameBound(saison)} für ${team} spielen.`,
-      /** Its reader is a contact person, who admits: named as the team, they would wait for somebody else to. */
-      admission: "In den Kader kommt nur, wen du nach dem Anmelden aufnimmst.",
+      /** The two seats that admit, by name, since every seat reads it: named as the team, each would wait for another. */
+      admission: "In den Kader kommt nur, wen die Ansprechperson oder die Stellvertretung nach dem Anmelden aufnimmt.",
       /** A link replacing one the seat was mailed, which opens nothing since. */
       replaced: COPY.team.linkVoidConsequence,
     },
@@ -788,10 +797,27 @@ export const SERVER_COPY = catalogue({
       },
       lead: {
         kader_admitted: (team: string, saison: string) =>
-          ["Du stehst jetzt im Kader von ", { strong: team }, ` in der ${COPY.shared.saisonNameBound(saison)}.`] as const,
+          [
+            "Du stehst jetzt im Kader von ",
+            { strong: team },
+            // Said of a pupil brought back too, though one released before may play at once.
+            ` in der ${COPY.shared.saisonNameBound(saison)}. Spielen darfst du erst mit der Freigabe der Liga.`,
+          ] as const,
         kader_retired: (team: string, saison: string) =>
           ["Du stehst nicht mehr im Kader von ", { strong: team }, ` in der ${COPY.shared.saisonNameBound(saison)}.`] as const,
       },
+    },
+
+    /** The league's release of a squad's waiting pupils, to each confirmed seat of the team, by how many it took. */
+    kaderRelease: {
+      /** True of one pupil's release and of a whole squad's. */
+      subject: (team: string) => `${ADMIN_COPY.actionLog.action["spieler.released"]}: ${team}`,
+      lead: (count: number, team: string, saison: string) =>
+        [
+          `Wir haben ${count === 1 ? "1\u00A0Person" : boundBy(formatNumber(count), "Personen")} im Kader von `,
+          { strong: team },
+          ` in der ${COPY.shared.saisonNameBound(saison)} freigegeben.`,
+        ] as const,
     },
   },
 
@@ -806,8 +832,8 @@ export const SERVER_COPY = catalogue({
       spiel_request: { name: MAIL_NAME.request, occasion: BEFORE_SPIEL },
       spiel_reminder: { name: "Erinnerung an die Anfrage" },
       spiel_kostenbeitrag: {
-        name: MAIL_NAME.kostenbeitrag,
-        occasion: "Wenn sich der Anteil nach der Anfrage ändert",
+        name: MAIL_NAME.kostenanteil,
+        occasion: `Wenn sich der ${MAIL_NAME.kostenanteil} nach der Anfrage ändert`,
       },
       spiel_einteilung: { name: MAIL_NAME.booked, occasion: BEFORE_SPIEL },
       spiel_moved: { name: MAIL_NAME.moved },
@@ -837,6 +863,7 @@ export const SERVER_COPY = catalogue({
         occasion: `${ADMIN_COPY.actionLog.action["registrierung.admitted"]} oder ${ADMIN_COPY.actionLog.action["spieler.reactivated"]}`,
       },
       kader_retired: { name: ADMIN_COPY.actionLog.action["spieler.deregistered"] },
+      kader_released: { name: ADMIN_COPY.actionLog.action["spieler.released"] },
       sign_in_code: { name: "Anmeldecode" },
       passkey_added: { name: MAIL_NAME.passkeyAdded, recipients: PERSON_ONLY },
       passkey_erased: { name: MAIL_NAME.passkeyErased, recipients: PERSON_ONLY },
@@ -908,12 +935,15 @@ export const SERVER_COPY = catalogue({
          * The match's length, and the shoot-out after a level group match where the season the site is on plays one; with
          * no season, the length alone, as a season with draws reads.
          */
-        text: (kind: FLSaisonPoints["kind"] | null) =>
-          `11 gegen 11 über 90\u00A0Minuten${kind === "elfmeterschiessen" ? ", bei Unentschieden mit Elfmeterschießen" : ""}.`,
+        text: (kind: FLSaisonPoints["kind"] | null, spielordnung: TextLink) =>
+          [
+            `11 gegen 11 über 90\u00A0Minuten${kind === "elfmeterschiessen" ? ", bei Unentschieden mit Elfmeterschießen" : ""}. `,
+            ...more(spielordnung),
+          ] as const,
       },
       purpose: {
         title: "Wofür",
-        text: "Jedes Team behält seinen Vorverkauf und bekommt 40\u00A0% vom Verkauf vor Ort. Der Rest geht an Preisgeld und Liga.",
+        text: "Jedes Team behält seinen Vorverkauf. Die Einnahmen vor Ort teilen sich die beiden Teams je zur Hälfte.",
       },
       spielorte: { title: COPY.page.adminSpielorte, text: "Kein zentraler Platz. Wo und wann ein Spiel stattfindet, steht im Spielplan." },
       admission: { title: "Eintritt", text: `5\u00A0€, im Vorverkauf 3 bis 5\u00A0€. Für Mitglieder des ${VEREIN_NAME} frei.` },
@@ -936,11 +966,11 @@ export const SERVER_COPY = catalogue({
       },
       decision: {
         title: "Zusage der Liga",
-        text: "Wir prüfen die Bewerbung und sagen zu oder ab. Mit der Zusage ist deine Schule Teil der Saison.",
+        text: "Wir prüfen die Bewerbung und sagen zu oder ab. Mit der Zusage ist dein Team Teil der Saison.",
       },
       register: {
         title: "Spieler registrieren",
-        text: "Dein Team bekommt einen Link, über den sich die ausgewählten Spieler registrieren. Die Kontaktpersonen nehmen sie in den Kader auf.",
+        text: "Dein Team bekommt einen Link, über den sich die ausgewählten Spieler registrieren. Die Ansprechperson oder die Stellvertretung nimmt sie in den Kader auf, und die Liga gibt sie frei.",
       },
       /** The school's door while a window is open, where the band and the season card carry its date. */
       opened: "Das Bewerbungsfenster ist offen.",
@@ -977,12 +1007,12 @@ export const SERVER_COPY = catalogue({
       joinKader: {
         question: "Wie komme ich in den Kader meines Teams?",
         answer:
-          "Den Kader legen die drei Kontaktpersonen des Teams fest: Ansprechperson, Stellvertretung und Trainerin oder Trainer. Ein paar Monate vor der Saison bekommen sie einen Registrierungslink und leiten ihn an die ausgewählten Spielerinnen und Spieler weiter. Wer sich darüber registriert und die Registrierung bestätigt, kann in den Kader aufgenommen werden.",
+          "Ein paar Monate vor der Saison bekommen die Kontaktpersonen deines Teams einen Registrierungslink und leiten ihn an die ausgewählten Spielerinnen und Spieler weiter. Registrierst du dich darüber und bestätigst die Registrierung, kann dich die Ansprechperson oder die Stellvertretung in den Kader aufnehmen. Spielen darfst du, sobald die Liga dich freigibt.",
       },
       kontaktpersonen: {
         question: "Wer kann Kontaktperson sein?",
         answer: (minAge: number) =>
-          `Jedes Team hat drei Kontaktpersonen ab ${boundBy(formatNumber(minAge), "Jahren")}, und je älter sie sind, desto besser. Ansprechperson und Stellvertretung sind zwei verschiedene Personen und unterschreiben den Vertrag mit der Liga, unter 18 mit der Zustimmung der Eltern. Wer das Team trainiert, kann zusätzlich Ansprechperson oder Stellvertretung sein.`,
+          `Jedes Team hat zwei Kontaktpersonen ab ${boundBy(formatNumber(minAge), "Jahren")}, auf Wunsch eine dritte, und je älter sie sind, desto besser. Ansprechperson und Stellvertretung sind zwei verschiedene Personen und unterschreiben den Vertrag mit der Liga, unter 18 mit der Zustimmung der Eltern. Wer das Team trainiert, kann die dritte sein oder zugleich Ansprechperson oder Stellvertretung.`,
       },
       noShow: {
         question: "Was passiert, wenn ein Team nicht antritt?",
@@ -1027,14 +1057,13 @@ export const SERVER_COPY = catalogue({
         answer: (contact: TextLink) => ["Schreib uns über ", contact, ". Wir tragen deine neue Adresse für dich ein."] as const,
       },
       costs: {
-        question: "Was kostet die Teilnahme für eine Schule?",
-        answer:
-          "Nimmt dein Team teil, erfährst du bei der Generalversammlung alles im Detail. Eine Teilnahmegebühr gibt es nicht. Grundsätzlich zahlt jedes Team die Hälfte der Kosten eines Spiels, also Platz und Schiedsrichter.",
+        question: "Was kostet die Teilnahme für ein Team?",
+        answer: (kostenbeitrag: number) =>
+          `Nimmt dein Team teil, erfährst du bei der Generalversammlung alles im Detail. Eine Teilnahmegebühr gibt es nicht. Für jedes Spiel zahlt dein Team einen Kostenbeitrag von ${formatEuro(kostenbeitrag)} und die Hälfte der Kosten für Platz und Schiedsrichter.`,
       },
       tickets: {
         question: "Wo gibt es Tickets im Vorverkauf?",
-        answer:
-          "Den Vorverkauf übernehmen die Schulen selbst, meist in der Pause auf dem Schulhof. Danach gibt es Tickets nur noch am Spieltag.",
+        answer: "Den Vorverkauf übernehmen die Teams selbst, meist in der Pause auf dem Schulhof. Danach gibt es Tickets nur noch am Spieltag.",
       },
       months: { question: "In welchen Monaten spielt die Liga?", answer: "Ungefähr von März bis September." },
       // The 30 is the league's usual limit, typed, since each season's own setting may differ.
@@ -1059,7 +1088,7 @@ export const SERVER_COPY = catalogue({
     doors: {
       eyebrow: "Bei Anliegen",
       title: (withSchool: boolean) => (withSchool ? "Zwei Wege zu uns" : "Wege zu uns"),
-      school: { title: "Deine Schule will antreten" },
+      school: { title: "Dein Team will antreten" },
       question: { title: "Du hast eine Frage" },
       support: "Du willst die Liga unterstützen",
     },
@@ -1256,7 +1285,7 @@ export const SERVER_COPY = catalogue({
       },
       provided: {
         heading: "Deine Angaben",
-        text: "Deine Daten haben wir von dir, deinem Team, der Person, die dich genannt hat, oder der Person, die dein Spiel pfeift. Kein Gesetz und kein Vertrag verpflichtet dich zu Angaben. Ohne die Pflichtfelder eines Formulars können wir es aber nicht annehmen. Mit deinem Geburtsdatum prüfen wir dein Mindestalter.",
+        text: "Deine Daten haben wir von dir, deinem Team, der Person, die dich genannt hat, oder der Person, die dein Spiel pfeift. Kein Gesetz verpflichtet dich zu Angaben. Ohne die Pflichtfelder eines Formulars können wir es aber nicht annehmen. Unterschreibst du den Vertrag mit der Liga, verlangt er dein Geburtsdatum und deine aktuellen Kontaktdaten. Mit deinem Geburtsdatum prüfen wir dein Mindestalter.",
       },
       website: {
         heading: "Website und Browser",
@@ -1323,7 +1352,7 @@ export const SERVER_COPY = catalogue({
           // A returning pupil's earlier squad rows stand until the season after their last.
           {
             name: "Kader und Aufstellungen",
-            content: "Name, E-Mail-Adresse, Geburtsdatum, Trikotnummer, Position, Stufe, Rolle, Einwilligungen, Foto",
+            content: "Name, E-Mail-Adresse, Geburtsdatum, Trikotnummer, Position, Stufe, Rolle, Freigabe, Einwilligungen, Foto",
             period: "bis zum Ende der Saison nach deiner letzten im Kader",
           },
           {
@@ -1442,7 +1471,7 @@ export const SERVER_COPY = catalogue({
       },
     },
 
-    asOf: (day: CalendarDay) => `Stand: ${formatDateLong(day)}`,
+    asOf: legalAsOf,
 
     terms: {
       scope: { heading: "Geltung", text: "Diese Bedingungen gelten, wenn du ein Foto von dir oder das Logo deines Teams hochlädst." },
@@ -1457,6 +1486,66 @@ export const SERVER_COPY = catalogue({
       consequences: {
         heading: "Folgen",
         text: "Wird das Bild gemeldet, prüft es ein Mensch. Verstößt es gegen diese Bedingungen, löschen wir es. Bei einem schweren oder wiederholten Verstoß können wir deine E-Mail-Adresse sperren.",
+      },
+    },
+
+    /**
+     * The participation agreement's Anlage 1 word for word, each part and point keeping the letter or number the
+     * agreement cites it by.
+     */
+    spielordnung: {
+      title: SPIELORDNUNG_TITLE,
+      /** Where the text stands in the agreement, on the line of the day its words took effect. */
+      dated: (day: CalendarDay) => lineOf(["Anlage 1 der Teilnahme- und Durchführungsvereinbarung", legalAsOf(day)]),
+      preamble:
+        "Diese kurze Ordnung gilt für alle Spiele der Frankfurt League 2027. Sie soll faire und einfache Abläufe ermöglichen. Für nicht ausdrücklich geregelte Fragen gelten die Fußballregeln des DFB für die Saison 2026/27, soweit nachfolgend keine abweichende Sonderregel festgelegt ist.",
+      format: {
+        heading: "A Turnierformat",
+        items: [
+          "Im regulären Format treten 24 Mannschaften in acht Dreiergruppen an. Jede Mannschaft spielt in der Gruppenphase zwei Spiele. Die acht Gruppensieger qualifizieren sich für das Viertelfinale. Danach folgen Halbfinale und Endspiel. Je nach Verlauf bestreitet eine Mannschaft mindestens zwei und höchstens fünf Spiele.",
+          "Bei abweichender Teilnehmerzahl oder zwingenden organisatorischen Gründen darf der Verein den Modus angemessen anpassen und informiert die betroffenen Mannschaftsverantwortliche rechtzeitig.",
+        ],
+      },
+      eligibility: {
+        heading: "B Spielberechtigung",
+        items: [
+          "Spielberechtigt sind grundsätzlich Schülerinnen und Schüler des bezeichneten Abiturjahrgangs. Der vollständige Kader ist bis zum bekannt gegebenen Meldeschluss in Textform einzureichen. Nachmeldungen bedürfen der vorherigen Zustimmung des Vereins.",
+          "Bei akutem Spielermangel können Personen aus dem unmittelbar darunterliegenden Jahrgang nach vorheriger Genehmigung für das jeweilige Spiel eingesetzt werden. Mannschaften aus Jahrgängen an Schulen mit achtjährigem gymnasialem Bildungsgang dürfen aus Gründen der Fairness pro Spiel bis zu drei Personen aus dem unmittelbar darüberliegenden Jahrgang einsetzen; diese sind vor dem Spiel zu melden.",
+          "Der Verein darf geeignete Nachweise der Jahrgangszugehörigkeit verlangen. Angaben sind wahrheitsgemäß zu machen.",
+        ],
+      },
+      play: {
+        heading: "C Spieldauer und Spielregeln",
+        items: [
+          "Ein Spiel dauert regulär 90 Minuten mit zwei Halbzeiten von je 45 Minuten und einer Halbzeitpause von 15 Minuten.",
+          "Endet ein Spiel nach 90 Minuten unentschieden, folgt ein Elfmeterschießen. In der Gruppenphase erhält der Sieger des Elfmeterschießens zwei Punkte und die unterlegene Mannschaft einen Punkt.",
+          "Spielerwechsel und Rückwechsel sind unbegrenzt möglich. Je Mannschaft dürfen während der regulären Spielzeit höchstens fünf Wechselgelegenheiten genutzt werden; Wechsel zur Halbzeit zählen nicht mit. In der Nachspielzeit sind keine Wechsel zugelassen. Die Wechsel sind mit dem Schiedsrichter abzustimmen.",
+          "Gelbe Karten sind Verwarnungen. Bei Gelb-Rot oder Rot darf die betroffene Person am laufenden Spiel nicht weiter teilnehmen; die Mannschaft spielt in Unterzahl. Eine automatische Sperre für das nächste Spiel besteht nicht; bei schweren Fällen kann der Disziplinarausschuss nach §\u00A07 des Hauptvertrags eine Sperre aussprechen.",
+          "Entscheidungen des Schiedsrichters im laufenden Spiel sind zu beachten. Fragen zu späteren Sanktionen werden nicht auf dem Spielfeld ausgetragen, sondern nach §\u00A07 des Hauptvertrags behandelt.",
+        ],
+      },
+      scoring: {
+        heading: "D Punkte und Tabellen",
+        /** The table's two heads, the agreement's own words. */
+        ergebnis: "Ergebnis",
+        punkte: "Punkte",
+        rows: [
+          { ergebnis: "Sieg in der regulären Spielzeit", points: 3 },
+          { ergebnis: "Sieg im Elfmeterschießen", points: 2 },
+          { ergebnis: "Niederlage im Elfmeterschießen", points: 1 },
+          { ergebnis: "Niederlage in der regulären Spielzeit", points: 0 },
+        ],
+        tiebreak:
+          "Bei Punktgleichheit entscheidet in dieser Reihenfolge: (1) direkter Vergleich, sofern nur zwei Mannschaften punktgleich sind; (2) Tordifferenz; (3) Anzahl erzielter Tore; (4) Entscheidungsspiel, falls organisatorisch möglich, andernfalls Losentscheid. Die Turnierleitung stellt die offiziellen Ergebnisse und Tabellenstände fest.",
+      },
+      conduct: {
+        heading: "E Termine, Absagen und Verhalten",
+        items: [
+          "Mannschaften finden sich rechtzeitig vor dem angesetzten Spiel ein. Verspätungen sind der Turnierleitung unverzüglich mitzuteilen.",
+          "Eine absehbare Absage soll spätestens sieben Kalendertage vor dem Spiel in Textform mitgeteilt werden. Tritt eine Mannschaft ohne anerkannten Grund nicht an, kann das Spiel mit 0:3 Toren und null Punkten gegen ihn gewertet werden. Finanzielle Folgen richten sich nach Anlage 3.",
+          "Beleidigungen, Bedrohungen, körperliche Übergriffe, diskriminierende Äußerungen und das Werfen von Gegenständen sind untersagt. Flucht- und Rettungswege sowie Spielflächen sind freizuhalten. Vorfälle, Verletzungen und Sicherheitsrisiken sind der Turnierleitung möglichst unverzüglich zu melden.",
+          "Sportliche und disziplinarische Sanktionen richten sich nach §\u00A07 des Hauptvertrags. Die Korrektur einer Wertung oder ein Ausschluss erfolgt nicht automatisch, sondern nach Prüfung des Sachverhalts, soweit keine unmittelbare Sicherheitsmaßnahme erforderlich ist.",
+        ],
       },
     },
 
@@ -1494,13 +1583,13 @@ export const SERVER_COPY = catalogue({
 
   /**
    * The registration form's page, `ROUTES.registrierung`, beside the form's own words (`PUBLIC_COPY.registrierung`):
-   * what a pupil reads before typing, and a status card's title for each state where no form stands.
+   * the line under a box, and a status card's words for each state where no form stands.
    */
   registrierung: {
-    /** Shown to a nominee alone, whose squad entry stands outside the squad's cap. */
-    nominee: "Du wirst nachnominiert und spielst nur, wenn deinem Team sonst jemand fehlt.",
     /** No public page leads to the form. */
     linkFromTeam: `${REGISTRIERUNG_LINK_FROM_TEAM}.`,
+    /** Under the Spielordnung's box, around its page's link, which a box's own label cannot carry. */
+    more,
     end: {
       /** The outcome replacing the form, a replayed press alike: the title is what the pupil does next, its word joiner keeping „E-Mail“ whole where Anton has no non-breaking hyphen. */
       submitted: "Bestätige deine Registrierung per E-\u2060Mail",
@@ -1617,6 +1706,7 @@ export const SERVER_COPY = catalogue({
     legalNotice: `Anbieterkennzeichnung der ${COPY.brand.name}.`,
     privacyNotice: `Welche Daten die ${COPY.brand.name} verarbeitet, auf welcher Grundlage und wie lange.`,
     terms: `Die ${COPY.page.terms} der ${COPY.brand.name}.`,
+    spielordnung: `Die ${SPIELORDNUNG_TITLE} der ${COPY.brand.name}.`,
     sitemap: `Alle Seiten der ${COPY.brand.name} auf einen Blick.`,
   } satisfies Record<ListedRoute, string | ((...names: never) => string)>,
 });

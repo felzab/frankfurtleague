@@ -60,7 +60,6 @@ export function useAufstellungEditor({ aufstellung, spieler, words, readOnly, pa
           set("bench", next.bench);
         }}
         last={last === null ? null : draftOf(last).drafted}
-        startersMax={STARTERS_MAX}
         words={words}
         readOnly={readOnly}
         pastLock={pastLock}
