@@ -168,7 +168,7 @@ const ANSWER_MISSING = SERVER_COPY.overview.missing(COPY.spielplan.answer);
 
 /**
  * Asked nothing about the match as it stands: no row, one about a left slot holding no answer, one a call-off ended
- * unanswered or since undone, or one nobody could be mailed on, in time or lapsed.
+ * unanswered or since undone, or one nobody could be asked on, in time or lapsed.
  */
 const notAsked = (row: FLSpielbestaetigungEditorRow | undefined, spiel: FLSpielJoinedAdmin): boolean =>
   row === undefined ||
@@ -181,7 +181,7 @@ const asksAbout = (row: FLSpielbestaetigungEditorRow, spiel: FLSpielJoinedAdmin)
 
 /**
  * `requestOn` is the day the hourly pass first asks a party it has not asked about the match as it stands; a row minted
- * while its club held no confirmed seat is asked once one confirms, on no day the read can name, or never once lapsed.
+ * while its club held no confirmed signatory is asked once one confirms, on no day the read can name, or never once lapsed.
  */
 function answerRow(
   id: string,

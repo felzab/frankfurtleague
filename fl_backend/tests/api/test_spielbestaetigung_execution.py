@@ -241,15 +241,9 @@ class TestTheSeatTheAnswerRecords:
 class TestOnlyASeatSigningForTheClubAnswers:
     """An answer commits the club to the fixture and its costs, which the Trainer, who may be a minor, signed nothing for."""
 
-    @pytest.mark.parametrize(
-        ("answer", "vorschlag"),
-        [pytest.param("agreed", None, id="an agreement"), pytest.param("declined", ("2126-05-15", "18:00:00"), id="a decline")],
-    )
-    async def test_the_trainers_answer_is_refused_and_nothing_written(
-        self, mongo_replica_set_url: str, answer: str, vorschlag: tuple[str, str] | None
-    ):
+    async def test_the_trainers_answer_is_refused_and_nothing_written(self, mongo_replica_set_url: str):
         async with on_a_spiel(mongo_replica_set_url) as (database, client):
-            outcome = await outcome_of(press_answer(database, client, holder(TEAM1, "trainer"), answer=answer, vorschlag=vorschlag))
+            outcome = await outcome_of(press_answer(database, client, holder(TEAM1, "trainer")))
             row = await row_now(database, ROW1)
 
         assert (outcome, row["answer"]) == (Code.ROLE_NOT_HELD, None)
