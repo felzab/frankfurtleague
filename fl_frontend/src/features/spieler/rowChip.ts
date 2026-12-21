@@ -9,7 +9,7 @@ const WORDS = COPY.kader;
 type Row = { inactive_since: string | null; released_on: string | null; is_nachnominiert: boolean; nummer_double: boolean };
 
 /** Amber, as every state waiting on a press: the league's release, without which no line-up names the pupil. */
-const NOT_RELEASED_CHIP: ChipProps = { tone: "warn", label: COPY.shared.state.notReleased };
+export const NOT_RELEASED_CHIP: ChipProps = { tone: "warn", label: COPY.shared.state.notReleased };
 
 /** The one chip after a player's name where the row is out of the ordinary, none for a regular row, whose tile names no default. */
 export function rowChip(row: Row): ChipProps | undefined {

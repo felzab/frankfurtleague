@@ -10,11 +10,11 @@ import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { removePicture } from "@/features/reports/removalActs";
 import { RemovalDialog } from "@/features/reports/RemovalDialog";
+import { NOT_RELEASED_CHIP } from "@/features/spieler/rowChip";
 import { personName } from "@/features/spieler/spielerName";
 import { gruppeOptions, trikotOptions } from "@/features/teams/options";
 import { getTeamSaisonAdmin } from "@/features/teams/queries";
 import { adminTeamChip } from "@/features/teams/team";
-import { NOMINEE_CHIP } from "@/kit/stateChips";
 import { adminIdParamOf } from "@/shared/utils/adminRead";
 import { pageMetadata } from "@/shared/utils/metadata";
 import { metadataFor } from "@/shared/utils/notFoundMetadata";
@@ -78,8 +78,11 @@ function rowOf(read: FLTeamSaisonAdminResponse, membership: FLTeamMembership, li
       id: pupil.spieler_id,
       href: ROUTES.adminSpielerRecord.path(saison.id, pupil.spieler_id),
       name: { record: personName(pupil) },
-      ...(pupil.is_nachnominiert ? { chip: NOMINEE_CHIP } : {}),
-      ...(pupil.stufe === null ? {} : { line: { record: pupil.stufe } }),
+      chip: NOT_RELEASED_CHIP,
+      line: COPY.shared.line([
+        pupil.stufe === null ? null : { record: pupil.stufe },
+        pupil.is_nachnominiert ? COPY.shared.state.nominee : null,
+      ]),
     })),
     ...(austritt === null ? {} : { departed: true }),
     austrittSetup:
