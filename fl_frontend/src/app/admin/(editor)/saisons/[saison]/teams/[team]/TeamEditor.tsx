@@ -5,6 +5,7 @@ import { useState } from "react";
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 import { FLAustrittType } from "@/core/generated/client/types";
+import { releaseKader } from "@/features/teams/kaderActs";
 import { schulformOptions } from "@/features/teams/options";
 import { SeatActs } from "@/features/teams/SeatActs";
 import { AddressFields } from "@/kit/AddressFields";
@@ -23,7 +24,6 @@ import { TextField } from "@/kit/TextField";
 import { useEditor } from "@/kit/useEditor";
 
 import { FormInvitationSection } from "./FormInvitationSection";
-import { releaseKader } from "./kaderActs";
 import { saveTeam } from "./saveTeam";
 import { reactivateTeam, recordAustritt, releaseSpieler, retireTeam, sendSeatLink, writeSeat } from "./teamActs";
 

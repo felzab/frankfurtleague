@@ -7360,7 +7360,7 @@
         "type": "object"
       },
       "FLOverviewKaderRow": {
-        "description": "A club still in the season whose squad holds a live row the league has not released, whose pupil no line-up names.",
+        "description": "A club still in the season whose squad holds a live row the league has not released, listed once pupils no longer register.",
         "properties": {
           "kind": {
             "const": "kader_waiting",
@@ -7387,7 +7387,7 @@
         "type": "object"
       },
       "FLOverviewKontaktRow": {
-        "description": "A club still in the season none of whose contact persons has confirmed, so that nobody there can be reached.",
+        "description": "A club still in the season holding no confirmed signatory, so that nobody there can agree to a match or admit a pupil.",
         "properties": {
           "kind": {
             "const": "kontakt_missing",

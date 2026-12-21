@@ -3619,7 +3619,7 @@ export const FLOverviewKontaktRowKind = {
 } as const;
 
 /**
- * A club still in the season none of whose contact persons has confirmed, so that nobody there can be reached.
+ * A club still in the season holding no confirmed signatory, so that nobody there can agree to a match or admit a pupil.
  */
 export interface FLOverviewKontaktRow {
   kind: FLOverviewKontaktRowKind;
@@ -3636,7 +3636,7 @@ export const FLOverviewKaderRowKind = {
 } as const;
 
 /**
- * A club still in the season whose squad holds a live row the league has not released, whose pupil no line-up names.
+ * A club still in the season whose squad holds a live row the league has not released, listed once pupils no longer register.
  */
 export interface FLOverviewKaderRow {
   kind: FLOverviewKaderRowKind;

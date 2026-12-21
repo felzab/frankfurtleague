@@ -209,6 +209,8 @@ export const ADMIN_COPY = catalogue({
     linkSentOn: (day: CalendarDay) => `${COPY.shared.state.linkSent} ${COPY.shared.onDay(day)}`,
     noLinkYet: "Noch kein Link",
     noConfirmedAddress: "Keine bestätigte Adresse",
+    /** Neither signatory seat is confirmed, so nobody agrees to a match or admits a pupil for the club. */
+    noConfirmedSignatory: "Keine bestätigte Ansprechperson",
     addressBarred: "Adresse auf der Sperrliste",
     /** The rows say the rest. */
     sentTo: (count: number) => (count === 1 ? "An 1\u00A0Team gesendet" : `An ${boundBy(formatNumber(count), "Teams")} gesendet`),
