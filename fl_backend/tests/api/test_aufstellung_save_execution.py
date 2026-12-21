@@ -361,7 +361,6 @@ async def test_a_pupil_the_aufstellung_names_outside_the_teams_kader_is_named_of
         nummer=None,
         position=None,
         rolle=None,
-        is_nachnominiert=False,
         released_on=None,
     )
 

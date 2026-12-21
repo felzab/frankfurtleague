@@ -99,7 +99,6 @@ const PATTERNED = {
   team_entry_bewerbung_open: () => ADMIN_COPY.team.bewerbungOpen,
   // One rule over two codes: a match whose result no play decides carries no goals, on the fixture and in its report.
   state_ergebnis_on_a_non_event: () => field.without(COPY.shared.tore),
-  aufstellung_nominee_without_shortage: atMost,
   // A season's rules held to what the season already holds, each bound read by the server from the season as it stands.
   rules_qualifiers_above_gruppe: atMost,
   // Between the worths under the box and over it, each read by the server from the points as they stand.

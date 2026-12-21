@@ -42,7 +42,6 @@ export const Code = {
   bericht_elfmeter_in_the_gruppe: "bericht_elfmeter_in_the_gruppe",
   aufstellung_locked: "aufstellung_locked",
   aufstellung_spiel_undated: "aufstellung_spiel_undated",
-  aufstellung_nominee_without_shortage: "aufstellung_nominee_without_shortage",
   bewerbung_already_decided: "bewerbung_already_decided",
   bewerbung_schule_unusable: "bewerbung_schule_unusable",
   bewerbung_window_closed: "bewerbung_window_closed",
@@ -1117,7 +1116,6 @@ export const FLSpielerPosition = {
  */
 export interface FLAufstellungSpieler {
   first_name: string | null;
-  is_nachnominiert: boolean;
   last_name: string | null;
   nummer: string | null;
   position: FLSpielerPosition | null;
@@ -6241,7 +6239,6 @@ export const FieldCode = {
   eligibility_disqualified: "eligibility_disqualified",
   state_forfeit_without_two_sides: "state_forfeit_without_two_sides",
   state_ergebnis_on_a_non_event: "state_ergebnis_on_a_non_event",
-  aufstellung_nominee_without_shortage: "aufstellung_nominee_without_shortage",
   rules_qualifiers_above_gruppe: "rules_qualifiers_above_gruppe",
   rules_points_out_of_order: "rules_points_out_of_order",
   rules_forfeit_sieger_not_ahead: "rules_forfeit_sieger_not_ahead",

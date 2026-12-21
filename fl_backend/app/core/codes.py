@@ -79,8 +79,6 @@ class Code(StrEnum):
     AUFSTELLUNG_LOCKED = auto()
     # A fixture holding no day or no hour owes no line-up and takes none, from a seat or an administrator.
     AUFSTELLUNG_SPIEL_UNDATED = auto()
-    # A nominee named beside eleven regular players, or more nominees than the regular players leave open of eleven.
-    AUFSTELLUNG_NOMINEE_WITHOUT_SHORTAGE = auto()
     BEWERBUNG_ALREADY_DECIDED = auto()
     BEWERBUNG_SCHULE_UNUSABLE = auto()
     BEWERBUNG_WINDOW_CLOSED = auto()
@@ -323,7 +321,6 @@ type FieldCode = Literal[
     Code.ELIGIBILITY_DISQUALIFIED,
     Code.STATE_FORFEIT_WITHOUT_TWO_SIDES,
     Code.STATE_ERGEBNIS_ON_A_NON_EVENT,
-    Code.AUFSTELLUNG_NOMINEE_WITHOUT_SHORTAGE,
     Code.RULES_QUALIFIERS_ABOVE_GRUPPE,
     Code.RULES_POINTS_OUT_OF_ORDER,
     Code.RULES_FORFEIT_SIEGER_NOT_AHEAD,

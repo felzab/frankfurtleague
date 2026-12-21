@@ -45,7 +45,6 @@ const AUFSTELLUNG: FLAufstellungResponse = {
       nummer: "7",
       position: null,
       rolle: null,
-      is_nachnominiert: false,
       released_on: "2026-08-01",
     },
   ],

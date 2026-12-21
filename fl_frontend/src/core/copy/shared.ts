@@ -649,8 +649,6 @@ export const COPY = catalogue({
     last: "Letzte Aufstellung",
     /** The last circle of a row too narrow for everyone, standing for the rest. */
     more: (count: number) => `+${formatNumber(count)}`,
-    /** By the bound the backend publishes, never a typed figure. */
-    nomineeLocked: (max: number) => `Nur bei weniger als ${formatNumber(max)} Aufgestellten`,
     dueBy: (day: CalendarDay) => `Aufstellung bis ${formatDate(day)}`,
     /** Beside the „Überfällig“ chip, a whole phrase still: „seit“ with the noun alone would say the line-up stands. */
     overdueSince: (day: CalendarDay) => `Aufstellung seit ${formatDate(day)} überfällig`,

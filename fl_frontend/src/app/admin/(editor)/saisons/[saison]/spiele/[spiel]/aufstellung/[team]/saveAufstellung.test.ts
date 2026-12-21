@@ -17,7 +17,6 @@ const spieler = (spieler_id: string, nummer: string): FLAufstellungSpieler => ({
   nummer,
   position: null,
   rolle: null,
-  is_nachnominiert: false,
   released_on: "2026-08-01",
 });
 
