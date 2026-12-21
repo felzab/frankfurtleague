@@ -5,7 +5,7 @@ import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { getAdminSaisons } from "@/features/saisons/queries";
 import { getSpielerAdmin } from "@/features/spieler/queries";
-import { nomineeNote, rowState } from "@/features/spieler/rowChip";
+import { rowNote, rowState } from "@/features/spieler/rowChip";
 import { personName } from "@/features/spieler/spielerName";
 import { filterValue } from "@/kit/filterValue";
 import { ListPage } from "@/kit/ListPage";
@@ -44,7 +44,7 @@ function rowOf(saison: string, row: FLSpielerAdminRow): TableRow {
     name: { record: personName(row) },
     href: ROUTES.adminSpielerRecord.path(saison, row.spieler_id),
     chip: rowState(row),
-    line: nomineeNote(row),
+    line: rowNote(row),
     muted: row.inactive_since !== null,
     cells: {
       team: row.team_name === null ? COPY.shared.noValue : { record: row.team_name },

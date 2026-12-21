@@ -805,7 +805,8 @@ export const SERVER_COPY = catalogue({
 
     /** The league's release of a squad's waiting pupils, to each confirmed seat of the team, by how many it took. */
     kaderRelease: {
-      subject: (team: string) => `${ADMIN_COPY.actionLog.action["team.kader_released"]}: ${team}`,
+      /** True of one pupil's release and of a whole squad's. */
+      subject: (team: string) => `${ADMIN_COPY.actionLog.action["spieler.released"]}: ${team}`,
       lead: (count: number, team: string, saison: string) =>
         [
           `Wir haben ${count === 1 ? "1\u00A0Person" : boundBy(formatNumber(count), "Personen")} im Kader von `,
@@ -857,7 +858,7 @@ export const SERVER_COPY = catalogue({
         occasion: `${ADMIN_COPY.actionLog.action["registrierung.admitted"]} oder ${ADMIN_COPY.actionLog.action["spieler.reactivated"]}`,
       },
       kader_retired: { name: ADMIN_COPY.actionLog.action["spieler.deregistered"] },
-      kader_released: { name: ADMIN_COPY.actionLog.action["team.kader_released"] },
+      kader_released: { name: ADMIN_COPY.actionLog.action["spieler.released"] },
       sign_in_code: { name: "Anmeldecode" },
       passkey_added: { name: MAIL_NAME.passkeyAdded, recipients: PERSON_ONLY },
       passkey_erased: { name: MAIL_NAME.passkeyErased, recipients: PERSON_ONLY },

@@ -841,8 +841,7 @@ class MadeUpLeague:
     def _requests(self) -> None:
         running = self.running
         # Match 11, Birke against Linde next week, asked two weeks ago, as the pass asks three weeks out with a week's deadline,
-        # and declined three days ago by Birke's Ansprechperson, whose seat stands empty since, for the next day at the same
-        # hour, which clashes with nothing.
+        # and declined three days ago by Birke's Ansprechperson, gone since, for the next day at the same hour, a free one.
         proposed = running.spiel(11)
         decline = compose_answer_update(
             answer="declined",

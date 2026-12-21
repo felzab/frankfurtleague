@@ -270,7 +270,7 @@ class FLOverviewKontaktRow(BaseModel):
 
 
 class FLOverviewKaderRow(BaseModel):
-    """A club still in the season whose squad holds a live row the league has not released, listed once pupils no longer register."""
+    """A club still in the season whose squad holds a live row the league has not released, listed once the registration window has ended."""
 
     kind: Literal["kader_waiting"]
     team_id: CustomObjectId

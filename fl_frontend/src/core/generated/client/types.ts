@@ -2407,7 +2407,7 @@ export interface FLKaderResponse {
 }
 
 /**
- * A pupil of a squad whose release the league still owes, as the team editor lists them.
+ * A pupil whose live squad row the league has not released.
  */
 export interface FLKaderWaitingRow {
   /** @minLength 1 */
@@ -3632,7 +3632,7 @@ export const FLOverviewKaderRowKind = {
 } as const;
 
 /**
- * A club still in the season whose squad holds a live row the league has not released, listed once pupils no longer register.
+ * A club still in the season whose squad holds a live row the league has not released, listed once the registration window has ended.
  */
 export interface FLOverviewKaderRow {
   kind: FLOverviewKaderRowKind;

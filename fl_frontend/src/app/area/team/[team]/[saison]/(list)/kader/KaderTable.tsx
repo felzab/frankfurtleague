@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { COPY } from "@/core/copy/shared";
-import { nomineeNote, rowState } from "@/features/spieler/rowChip";
+import { rowNote, rowState } from "@/features/spieler/rowChip";
 import { byShirtNumber, personName, rolleMarkOf } from "@/features/spieler/spielerName";
 import { ListTable } from "@/kit/ListTable";
 
@@ -24,7 +24,7 @@ function rowsOf(kader: readonly FLKaderRow[], open: (row: FLKaderRow) => void): 
       // A role an ausgetragen row held is no longer the squad's: the write frees it for another live row.
       ...(isLive && mark !== undefined ? { mark } : {}),
       chip: rowState(row),
-      line: nomineeNote(row),
+      line: rowNote(row),
       muted: !isLive,
       ...(isLive ? { onOpen: () => open(row) } : {}),
       cells: {

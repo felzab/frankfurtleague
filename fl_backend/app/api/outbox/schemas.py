@@ -407,7 +407,7 @@ class FLKaderReleaseData(BaseReadModel):
     # The club's name in that season.
     team: str
     saison_id: str
-    # How many squad rows this release took, each one admitted since the last.
+    # How many squad rows this release took.
     count: int = Field(ge=1)
 
 

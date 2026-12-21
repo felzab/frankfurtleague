@@ -2684,7 +2684,7 @@ export const SpielerReactivateSaisonSpielerParams = zod.object({
 /**
  * Release this pupil's squad row of the season as of today, and mail each confirmed seat of the team.
  *
- * A row released already or ausgetragen stays as it stands, and nobody is mailed. A finished season's squad is refused.
+ * A row released already or ausgetragen stays as it stands with nobody mailed, and a finished season's squad is refused.
  * @summary Release one waiting Spieler of a squad for play
  */
 export const spielerPostSpielerReleasePathSpielerIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");

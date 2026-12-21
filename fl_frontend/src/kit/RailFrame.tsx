@@ -315,7 +315,7 @@ export function RailPage({
           <nav
             aria-label={COPY.template.legal}
             className="ms-auto hidden gap-1 lg:flex">
-            {/* A fourth link would cut a match's title at the strip's least width; the footer and the menus hold it. */}
+            {/* A fourth link would cut a match's title at the strip's least width. */}
             {LEGAL_PAGES.filter((page) => page !== "spielordnung").map((page) => (
               <NavigationLink
                 key={page}

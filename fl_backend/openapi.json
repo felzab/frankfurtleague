@@ -5678,7 +5678,7 @@
         "type": "object"
       },
       "FLKaderWaitingRow": {
-        "description": "A pupil of a squad whose release the league still owes, as the team editor lists them.",
+        "description": "A pupil whose live squad row the league has not released.",
         "properties": {
           "first_name": {
             "minLength": 1,
@@ -7352,7 +7352,7 @@
         "type": "object"
       },
       "FLOverviewKaderRow": {
-        "description": "A club still in the season whose squad holds a live row the league has not released, listed once pupils no longer register.",
+        "description": "A club still in the season whose squad holds a live row the league has not released, listed once the registration window has ended.",
         "properties": {
           "kind": {
             "const": "kader_waiting",
@@ -24355,7 +24355,7 @@
     },
     "/api/spieler/{spieler_id}/saisons/{saison_id}/release": {
       "post": {
-        "description": "Release this pupil's squad row of the season as of today, and mail each confirmed seat of the team.\n\nA row released already or ausgetragen stays as it stands, and nobody is mailed. A finished season's squad is refused.",
+        "description": "Release this pupil's squad row of the season as of today, and mail each confirmed seat of the team.\n\nA row released already or ausgetragen stays as it stands with nobody mailed, and a finished season's squad is refused.",
         "operationId": "spieler_post_spieler_release",
         "parameters": [
           {

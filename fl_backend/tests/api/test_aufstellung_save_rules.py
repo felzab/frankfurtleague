@@ -13,22 +13,9 @@ from app.core.exceptions import APIError
 from app.shared.schemas.bounds import AUFSTELLUNG_STARTERS_MAX
 
 # One past a side, so a line-up can name more pupils than start.
-REGULAR = [ObjectId() for _ in range(12)]
-NOMINEES = [ObjectId() for _ in range(2)]
-KADER = [
-    *({"spieler_id": pupil, "is_nachnominiert": False, "released_on": "2026-08-01"} for pupil in REGULAR),
-    *({"spieler_id": pupil, "is_nachnominiert": True, "released_on": "2026-08-01"} for pupil in NOMINEES),
-]
+PUPILS = [ObjectId() for _ in range(12)]
+KADER = [{"spieler_id": pupil, "released_on": "2026-08-01"} for pupil in PUPILS]
 LIVE_KADER = [{**row, "inactive_since": None} for row in KADER]
-
-
-def test_twelve_named_pupils_save_with_late_entries_among_them():
-    """A released late entry plays as any other pupil does, so no count of regular pupils beside them refuses the line-up."""
-
-    named = [*REGULAR[:10], *NOMINEES]
-    entries = [FLAufstellungEntry(spieler_id=pupil, starts=False, slot=None) for pupil in named]
-
-    judge_the_names(entries=entries, new=set(named), nameless=0, kader=LIVE_KADER)
 
 
 def test_a_pupil_newly_named_outside_the_live_kader_is_refused_on_each_entry_naming_one():
@@ -37,10 +24,10 @@ def test_a_pupil_newly_named_outside_the_live_kader_is_refused_on_each_entry_nam
     outside, withdrawn = ObjectId(), ObjectId()
     kader = [
         *({**row, "inactive_since": None} for row in KADER),
-        {"spieler_id": withdrawn, "is_nachnominiert": False, "inactive_since": "2026-10-01"},
+        {"spieler_id": withdrawn, "inactive_since": "2026-10-01"},
     ]
     saved = {"spieler": [{"spieler_id": withdrawn, "starts": False}]}
-    entries = [FLAufstellungEntry(spieler_id=pupil, starts=False, slot=None) for pupil in (REGULAR[0], outside, withdrawn, outside)]
+    entries = [FLAufstellungEntry(spieler_id=pupil, starts=False, slot=None) for pupil in (PUPILS[0], outside, withdrawn, outside)]
 
     faults = find_not_in_kader_refusal(entries=entries, new=newly_named(entries, saved), nameless=0, kader=kader)
 
@@ -54,9 +41,9 @@ def test_a_pupil_newly_named_while_unreleased_is_refused_and_one_named_before_st
     """Named, the pupil would play without the release the participation agreement requires; the administration releases first."""
 
     waiting, named_before = ObjectId(), ObjectId()
-    unreleased = {"is_nachnominiert": False, "inactive_since": None, "released_on": None}
+    unreleased = {"inactive_since": None, "released_on": None}
     kader = [*LIVE_KADER, {"spieler_id": waiting, **unreleased}, {"spieler_id": named_before, **unreleased}]
-    entries = [FLAufstellungEntry(spieler_id=pupil, starts=False, slot=None) for pupil in (REGULAR[0], waiting, named_before)]
+    entries = [FLAufstellungEntry(spieler_id=pupil, starts=False, slot=None) for pupil in (PUPILS[0], waiting, named_before)]
     saved = {"spieler": [{"spieler_id": named_before, "starts": False}]}
 
     with pytest.raises(APIError) as refused:
@@ -68,13 +55,13 @@ def test_a_pupil_newly_named_while_unreleased_is_refused_and_one_named_before_st
 def test_a_first_save_judges_everyone_it_names_against_the_kader():
     """With no stored line-up, none of its pupils is spared the squad's judgement, as one a stored line-up names is."""
 
-    entries = [FLAufstellungEntry(spieler_id=pupil, starts=False, slot=None) for pupil in REGULAR[:2]]
+    entries = [FLAufstellungEntry(spieler_id=pupil, starts=False, slot=None) for pupil in PUPILS[:2]]
 
-    assert newly_named(entries, None) == set(REGULAR[:2])
+    assert newly_named(entries, None) == set(PUPILS[:2])
 
 
 def _starters(count: int) -> list[dict[str, Any]]:
-    return [{"spieler_id": pupil, "starts": True, "slot": None} for pupil in [*REGULAR, *NOMINEES][:count]]
+    return [{"spieler_id": pupil, "starts": True, "slot": None} for pupil in PUPILS[:count]]
 
 
 def refusals_of(entries: list[dict[str, Any]], *, formation: str = "ohne") -> list[tuple[str, Any]]:
@@ -98,7 +85,7 @@ def refusals_of(entries: list[dict[str, Any]], *, formation: str = "ohne") -> li
             id="one starter past a side",
         ),
         pytest.param(
-            [{"spieler_id": REGULAR[0], "starts": True, "slot": None}, {"spieler_id": REGULAR[0], "starts": False, "slot": None}],
+            [{"spieler_id": PUPILS[0], "starts": True, "slot": None}, {"spieler_id": PUPILS[0], "starts": False, "slot": None}],
             [("spieler_named_twice", None)],
             id="one pupil twice",
         ),
@@ -116,7 +103,7 @@ def test_the_list_names_each_pupil_once_and_a_side_of_starters_at_most(entries: 
 
 
 def _on(index: int, slot: int | None, *, starts: bool = True) -> dict[str, Any]:
-    return {"spieler_id": REGULAR[index], "starts": starts, "slot": slot}
+    return {"spieler_id": PUPILS[index], "starts": starts, "slot": slot}
 
 
 @pytest.mark.parametrize(
@@ -145,9 +132,9 @@ def test_each_starter_holds_one_spot_of_the_formation_and_each_spot_holds_one(
 def test_a_save_keeps_the_entries_naming_nobody_and_adds_none(sent: int, refused: tuple[int, ...]):
     """Only an erasure makes an entry naming nobody: one a save added would field a place in a played match nobody filled."""
 
-    saved = {"spieler": [{"spieler_id": REGULAR[0], "starts": True}, {"spieler_id": None, "starts": True}]}
+    saved = {"spieler": [{"spieler_id": PUPILS[0], "starts": True}, {"spieler_id": None, "starts": True}]}
     entries = [
-        FLAufstellungEntry(spieler_id=REGULAR[0], starts=True, slot=None),
+        FLAufstellungEntry(spieler_id=PUPILS[0], starts=True, slot=None),
         *(FLAufstellungEntry(spieler_id=None, starts=False, slot=None) for _ in range(sent)),
     ]
 

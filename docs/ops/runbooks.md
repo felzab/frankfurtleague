@@ -439,7 +439,10 @@ Where each role's data is read:
 - **Pupil.**
   - `/admin/saisons/{saison}/spieler/{spieler}`, in each season the person holds a squad row. Its
     section „Foto“ shows their own photo, or the default picture where they have none. The answer
-    includes their own photo, which opens large from the pupil's row on the team's public page.
+    includes their own photo, which opens large from the pupil's row on the team's public page. The
+    day the league released them (`saison_spieler.released_on`) stands on no page: a read-only query
+    on their row finds it, run with `mongosh --file`
+    ([section 23](#23-a-sitting-against-the-cluster)).
   - A registration still awaiting its team, which no page of the administration lists: a read-only
     query on `registrierungen.email` finds it, run with `mongosh --file`
     ([section 23](#23-a-sitting-against-the-cluster)).
@@ -464,6 +467,7 @@ Where each role's data is read:
   - `/admin/saisons/{saison}/teams/{team_id}` for the season's seats, and
     `/admin/saisons/{saison}/bewerbungen/{bewerbung_id}` for the application it was collected on.
   - The fixture confirmations their seats were asked, which no page renders either (below).
+  - The signed contract, on paper, which the league's management keeps.
 - **Administrator.**
   - The sign-in store: the `auth` database, holding the address, the sessions, the sign-in codes and
     the passkey.
@@ -744,7 +748,10 @@ row on `/admin/log`, which outlives the person and is matched to the request by 
 stop writing to the person on WhatsApp, delete the league's chats with them, take them out of the
 WhatsApp groups** ([section 28](#28-ending-the-leagues-whatsapp-contact-with-a-person)) **and take
 down their name on the league's Instagram, any photo, video or interview of them there and every
-match picture of them on the website.** The erasure itself deletes a pupil's own photo.
+match picture of them on the website.** The erasure itself deletes a pupil's own photo. **Where the
+person signed a team's contract or stands in it as the third contact, ask the owner about the paper
+copy**, which no erasure on the website reaches: how long the league may keep it is put to a
+Datenschutzexperte ([issue 240](https://github.com/felzab/frankfurtleague/issues/240)).
 
 **The page refuses two kinds of address, and says so before anyone confirms**: the administrator's
 own, which goes through their account page or the owner; and any holding a grant, to anyone but the

@@ -241,7 +241,7 @@ class FLKaderResponse(BaseReadModel):
 
 
 class FLKaderWaitingRow(BaseModel):
-    """A pupil of a squad whose release the league still owes, as the team editor lists them."""
+    """A pupil whose live squad row the league has not released."""
 
     spieler_id: CustomObjectId
     first_name: CustomNonEmptyString
