@@ -31,8 +31,8 @@ chose for itself.
   `spielorte`, `schiedsrichter`). Each document is the row as it stands today.
 - **Season-scoped** — the season itself (`saisons`), and the two junctions that make a club and a
   person season-scoped at all (`saison_teams`, `saison_spieler`). A club's group, its kit colour,
-  the three people the league reaches it through and the name it played one season under are all
-  junction fields, none of them on the club.
+  the people the league reaches it through and the name it played one season under are all junction
+  fields, none of them on the club.
 - **Drawn** — the matchdays and the fixtures (`spieltage`, `spiele`), composed by one operation from
   a season's rules and the clubs entered into it.
 - **Standing apart** — each of these collections holds one record of its own:
@@ -160,8 +160,8 @@ were entered again since. An application whose new school bears a retired club's
 club instead, with its history, its name and its code, and the club takes the application's full
 name, `schulform` and address, and its website where it gives one. A registration's admission
 rewrites its person's retired squad row of that season, which then waits on the league's
-[`Freigabe`](glossary.md#freigabe--freigegeben_at) as a new row does. What a retired row loses is
-new work. A retired club is entered into no season (`team_retired`). A retired venue or referee is
+[`Freigabe`](glossary.md#freigabe--released_on) as a new row does. What a retired row loses is new
+work. A retired club is entered into no season (`team_retired`). A retired venue or referee is
 assigned to no fixture that does not already hold it, nor kept on one a save makes unplayed again
 (`booking_unknown_resource`). A retired referee is also kept on no match to be played whose day or
 side a save moves. Both judge the reference being made rather than one merely stored, and reopening
@@ -298,11 +298,14 @@ closed.
   an own goal too. A report keeps the nameless goals an erasure left and takes no further one
   (`spieler_not_in_kader`). A card may name nobody.
 - **A club's line-up names only pupils the league has released.** Every admission waits on an
-  administrator's [`Freigabe`](glossary.md#freigabe--freigegeben_at), one press per club taking each
-  waiting live row of its squad and mailing its confirmed seats how many it took. A save newly
-  naming a pupil whose row waits is refused (`spieler_not_freigegeben`), from a seat and an
-  administrator alike, and a pupil a stored line-up already names stays. A club still in the season
-  whose squad holds a waiting live row stands on the administrators' Übersicht until its release.
+  administrator's [`Freigabe`](glossary.md#freigabe--released_on), a late entry's included. One
+  press on the Übersicht or the club's page releases every waiting live row of a squad, and a press
+  beside a pupil's name on the club's page releases that pupil alone. Each mails the club's
+  confirmed seats how many it took. A club still in the season whose squad holds a waiting live row
+  stands on the administrators' Übersicht once the registration window has ended, or at once where
+  the season has none. A save newly naming a pupil whose row waits is refused
+  (`spieler_not_released`), from a seat and an administrator alike. A pupil a stored line-up already
+  names who waits again is marked there, and a save keeps them.
 - **A club's line-up closes to its seats before kick-off.** The contact seats enter it until
   `fl_backend/app/shared/schemas/bounds.py :: AUFSTELLUNG_LOCK_HOURS` before kick-off, counted in
   real hours, and from then on only the administration changes it (`aufstellung_locked`). A missing
@@ -310,9 +313,10 @@ closed.
 - **The same lock opens a club's line-up to the public.** The match's page serves neither side's
   line-up before it, so no club reads the other's formation while it can still answer it
   (`fl_backend/app/api/aufstellungen/services.py :: compose_public_aufstellungen`).
-- **A club's answer falls due by the league's contract.** It has a club confirm a fixture seven
-  calendar days before it, and „unverzüglich“ where it is set later. The site reads that word as the
-  end of the next day, or of the day asked where the next is match day
+- **A club's answer falls due by the league's contract.** A club is asked once its Ansprechperson or
+  its Stellvertretung is confirmed. The contract has it confirm a fixture seven calendar days before
+  it, and „unverzüglich“ where it is set later. The site reads that word as the end of the next day,
+  or of the day asked where the next is match day
   (`fl_backend/app/api/spielbestaetigungen/services.py :: deadline_of`).
 - **The league's contract sets one day for what a club pays.** The fixed
   [`Kostenbeitrag`](glossary.md#kostenbeitrag--kostenanteil) and the Kostenanteil, the club's half
@@ -479,46 +483,40 @@ is no party to it (p. 1). The table names, for each clause the site acts on, the
 site that acts on it, and no figure, so it never disagrees with either side. Each agreement's new
 version is compared with it as [the runbook says](ops/runbooks.md#31-when-the-contract-changes).
 
-| Clause                                              | What it governs                                                                                                                                         | Its home on the site                                                                                                                                                      |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Footer of every page                                | The association's register entry                                                                                                                        | `fl_frontend/src/core/brand.ts :: VEREINSREGISTER`, on the Impressum                                                                                                      |
-| Rubrum, § 2(1): „Mannschaftsverantwortliche“        | The two people who sign for a team                                                                                                                      | The contact seats Ansprechperson and Stellvertretung ([`kontakte`](glossary.md#kontakte)), `fl_backend/app/api/identity/services.py :: SIGNATORY_SEATS`                   |
-| § 2(7), p. 7: „Eventueller dritter Ansprechpartner“ | That a third contact, such as the Trainer, is optional and binds the team to nothing                                                                    | The Trainer seat, which confirms no fixture and admits no pupil; `SERVER_COPY.landing.questions.kontaktpersonen`                                                          |
-| § 7(1), Anlage 1 D: „Turnierleitung“                | Who states the official results and tables, a lasting tie and a no-show among them                                                                      | The league's administration, which places a lasting tie by hand and records a no-show in the match editor                                                                 |
-| Anlage 1                                            | The competition's rules, word for word                                                                                                                  | The page `fl_frontend/src/core/routes.ts :: ROUTES.spielordnung`, its text `SERVER_COPY.legal.spielordnung`, dated `fl_frontend/src/core/league.ts :: SPIELORDNUNG_AS_OF` |
-| Anlage 1 A 1                                        | The knockout rounds                                                                                                                                     | `fl_backend/app/api/saisons/spielplan.py :: draw_spielplan`                                                                                                               |
-| Anlage 1 B 1: „Nachmeldungen“                       | That a late entry plays only with the league's prior consent                                                                                            | `fl_backend/app/api/teams/admin_router.py :: post_kader_release`                                                                                                          |
-| Anlage 1 B 1 and B 2                                | Which school year a pupil plays for                                                                                                                     | The season's `rules.allowed_stufen`; `SERVER_COPY.landing.about.who` and `:: questions.playerAge`                                                                         |
-| Anlage 1 C 1                                        | A match's length                                                                                                                                        | `SERVER_COPY.landing.about.rules`                                                                                                                                         |
-| Anlage 1 C 2 and D                                  | The points a result earns                                                                                                                               | The season's `rules.points`                                                                                                                                               |
-| Anlage 1 D                                          | The order that separates clubs level on points                                                                                                          | The season's `rules.tiebreak_order`, applied by `fl_backend/app/api/teams/tabelle.py :: _break_tie`                                                                       |
-| Anlage 1 E 2                                        | The score a no-show is awarded                                                                                                                          | The season's `rules.forfeit_ergebnis`; `SERVER_COPY.landing.questions.noShow`                                                                                             |
-| Anlage 2 B 3                                        | The shirt numbers a squad gives out                                                                                                                     | `fl_backend/app/api/spieler/schemas.py :: KADER_NUMMER_MIN`, `:: KADER_NUMMER_MAX` and `:: KADER_NUMMER_RESERVE_KEEPER`                                                   |
-| § 1(3)                                              | When the agreement ends                                                                                                                                 | `SERVER_COPY.landing.questions.months`                                                                                                                                    |
-| § 3(2)                                              | When a club confirms a fixture                                                                                                                          | `fl_backend/app/shared/schemas/bounds.py :: SPIELBESTAETIGUNG_DEADLINE_DAYS`; `fl_backend/app/api/spielbestaetigungen/services.py :: deadline_of`                         |
-| § 3(2): who confirms                                | That a club's signatories confirm a fixture in text form                                                                                                | `fl_backend/app/api/spielbestaetigungen/person_router.py :: _answering_seat`                                                                                              |
-| § 4(5): the team's release                          | That a club's signatories admit a pupil to its squad                                                                                                    | `fl_backend/app/api/identity/crud.py :: refuse_without_a_signatory_seat`, through `fl_backend/app/api/registrierungen/person_router.py :: admit`                          |
-| § 4(5): the league's release                        | That a pupil plays only once the league has released them too                                                                                           | `fl_backend/app/api/teams/admin_router.py :: post_kader_release`; `fl_backend/app/api/aufstellungen/services.py :: find_unreleased_refusal`                               |
-| § 4(5): the rules                                   | That a registering pupil acknowledges and accepts Anlage 1                                                                                              | `fl_backend/app/api/registrierungen/schemas.py :: FLPostRegistrierungPayload`'s `spielordnung_accepted`                                                                   |
-| § 7(1), Anlage 3 E                                  | Who decides a fine                                                                                                                                      | `SERVER_COPY.landing.questions.noShow`                                                                                                                                    |
-| Anlage 3 A 1, § 5(1)                                | That a team pays no participation fee                                                                                                                   | `SERVER_COPY.landing.questions.costs`                                                                                                                                     |
-| Anlage 3 A 2: the Kostenbeitrag                     | The fixed sum a team pays for each match                                                                                                                | `fl_backend/app/shared/schemas/bounds.py :: KOSTENBEITRAG_EUROS`; `SERVER_COPY.landing.questions.costs`                                                                   |
-| Anlage 3 A 3 and A 5: the passed-on costs           | That the rent and the referee's fee are passed on, each club paying half as its Kostenanteil: A 3 names no split, and A 5's „anteilig“ fits an even one | `fl_backend/app/api/spielbestaetigungen/services.py :: kostenanteil_of`; `SERVER_COPY.landing.questions.costs`                                                            |
-| Anlage 3 A 3: telling the amount                    | That a club is told its costs with the fixture                                                                                                          | The request mail, `fl_backend/app/api/outbox/schemas.py :: FLSpielRequestData`, and the Kostenanteil when it changes, `:: FLSpielKostenbeitragData`                       |
-| Anlage 3 A 3: the cap                               | The Kostenanteil above which a team must agree in text form                                                                                             | `fl_backend/app/shared/schemas/bounds.py :: KOSTENANTEIL_CAP_EUROS`                                                                                                       |
-| Anlage 3 A 4                                        | When the Kostenbeitrag and the Kostenanteil fall due                                                                                                    | `fl_backend/app/api/spielbestaetigungen/services.py :: KOSTENBEITRAG_DUE_DAYS` and `:: KOSTENBEITRAG_SHORT_NOTICE_DAYS`                                                   |
-| Anlage 3 B 1 and B 2                                | The admission prices, and the members' free entry                                                                                                       | `SERVER_COPY.landing.about.admission`                                                                                                                                     |
-| Anlage 3 B 3 and B 4                                | Who keeps the presale, and the split of the takings at the gate                                                                                         | `SERVER_COPY.landing.about.purpose`; `SERVER_COPY.landing.questions.tickets`                                                                                              |
+| Clause                                               | What it governs                                                                      | Its home on the site                                                                                                                                                                                               |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Footer of every page                                 | The association's register entry                                                     | `fl_frontend/src/core/brand.ts :: VEREINSREGISTER`, on the Impressum                                                                                                                                               |
+| Rubrum, § 2(1) and (4): „Mannschaftsverantwortliche“ | The two people who sign for a team                                                   | The contact seats Ansprechperson and Stellvertretung ([`kontakte`](glossary.md#kontakte)), `fl_backend/app/api/identity/services.py :: SIGNATORY_SEATS`; `SERVER_COPY.landing.questions.kontaktpersonen`           |
+| p. 1, § 2(3)                                         | The data a signatory gives and keeps current                                         | `SERVER_COPY.legal.privacyNotice.provided`                                                                                                                                                                         |
+| § 2(7), p. 7: „Eventueller dritter Ansprechpartner“  | That a third contact, such as the Trainer, is optional and binds the team to nothing | The Trainer seat, which confirms no fixture and admits no pupil; `SERVER_COPY.landing.questions.kontaktpersonen`                                                                                                   |
+| § 7(1), Anlage 1 D: „Turnierleitung“                 | Who states the official results and tables, a lasting tie and a no-show among them   | The league's administration, which places a lasting tie by hand and records a no-show in the match editor                                                                                                          |
+| Anlage 1                                             | The competition's rules, word for word                                               | The page `fl_frontend/src/core/routes.ts :: ROUTES.spielordnung`, its text `SERVER_COPY.legal.spielordnung`, dated `fl_frontend/src/core/league.ts :: SPIELORDNUNG_AS_OF`                                          |
+| Anlage 1 A 1                                         | The groups and the knockout rounds                                                   | The season's `rules.number_of_gruppen`, `rules.teams_per_gruppe` and `rules.qualifiers_per_gruppe`; `fl_backend/app/api/saisons/spielplan.py :: draw_spielplan`                                                    |
+| Anlage 1 B 1: „Nachmeldungen“                        | That a late entry plays only with the league's prior consent                         | `fl_backend/app/api/teams/admin_router.py :: post_kader_release`                                                                                                                                                   |
+| Anlage 1 B 1 and B 2                                 | Which school year a pupil plays for                                                  | The season's `rules.allowed_stufen`; `SERVER_COPY.landing.about.who` and `:: questions.playerAge`                                                                                                                  |
+| Anlage 1 C 1                                         | A match's length                                                                     | `SERVER_COPY.landing.about.rules`                                                                                                                                                                                  |
+| Anlage 1 C 2 and D                                   | The points a result earns                                                            | The season's `rules.points`                                                                                                                                                                                        |
+| Anlage 1 D                                           | The order that separates clubs level on points                                       | The season's `rules.tiebreak_order`, applied by `fl_backend/app/api/teams/tabelle.py :: _break_tie`                                                                                                                |
+| Anlage 1 E 2                                         | The score a no-show is awarded                                                       | The season's `rules.forfeit_ergebnis`; `SERVER_COPY.landing.questions.noShow`                                                                                                                                      |
+| Anlage 2 B 1                                         | The shirt colour a club is assigned                                                  | The [`trikot_farbe`](glossary.md#trikot_farbe) on the club's `saison_teams` row                                                                                                                                    |
+| Anlage 2 B 3                                         | The shirt numbers a squad gives out                                                  | `fl_backend/app/api/spieler/schemas.py :: KADER_NUMMER_MIN`, `:: KADER_NUMMER_MAX` and `:: KADER_NUMMER_RESERVE_KEEPER`                                                                                            |
+| § 1(3)                                               | When the agreement ends                                                              | `SERVER_COPY.landing.questions.months`                                                                                                                                                                             |
+| § 3(2)                                               | When a club confirms a fixture                                                       | `fl_backend/app/shared/schemas/bounds.py :: SPIELBESTAETIGUNG_DEADLINE_DAYS`; `fl_backend/app/api/spielbestaetigungen/services.py :: deadline_of`                                                                  |
+| § 3(2): who confirms                                 | That a club's signatories confirm a fixture in text form                             | `fl_backend/app/api/spielbestaetigungen/person_router.py :: _answering_seat`                                                                                                                                       |
+| § 4(5): the team's release                           | That a club's signatories admit a pupil to its squad                                 | `fl_backend/app/api/identity/crud.py :: refuse_without_a_signatory_seat`, through `fl_backend/app/api/registrierungen/person_router.py :: admit`; `SERVER_COPY.landing.join.register` and `:: questions.joinKader` |
+| § 4(5): the league's release                         | That a pupil plays only once the league has released them too                        | `fl_backend/app/api/teams/admin_router.py :: post_kader_release`; `fl_backend/app/api/aufstellungen/services.py :: find_unreleased_refusal`; `SERVER_COPY.landing.join.register` and `:: questions.joinKader`      |
+| § 4(5): the rules                                    | That a registering pupil acknowledges and accepts Anlage 1                           | The form's required box, `fl_frontend/src/app/(classic)/registrierung/submitRegistrierung.ts :: submitRegistrierung`                                                                                               |
+| § 7(1), Anlage 3 E                                   | Who decides a fine                                                                   | `SERVER_COPY.landing.questions.noShow`                                                                                                                                                                             |
+| Anlage 3 A 1, § 5(1)                                 | That a team pays no participation fee                                                | `SERVER_COPY.landing.questions.costs`                                                                                                                                                                              |
+| Anlage 3 A 2: the Kostenbeitrag                      | The fixed sum a team pays for each match                                             | `fl_frontend/src/core/bounds.ts :: KOSTENBEITRAG_EUROS`; `SERVER_COPY.landing.questions.costs`                                                                                                                     |
+| Anlage 3 A 3: the passed-on costs                    | That the rent and the referee's fee are passed on                                    | `fl_backend/app/api/spielbestaetigungen/services.py :: kostenanteil_of`; `SERVER_COPY.landing.questions.costs`                                                                                                     |
+| Anlage 3 A 3: telling the amount                     | That a club is told its costs with the fixture                                       | The request mail, `fl_backend/app/api/outbox/schemas.py :: FLSpielRequestData`, and the Kostenanteil when it changes, `:: FLSpielKostenbeitragData`                                                                |
+| Anlage 3 A 3: the cap                                | The Kostenanteil above which a team must agree in text form                          | `fl_frontend/src/core/bounds.ts :: KOSTENANTEIL_CAP_EUROS`                                                                                                                                                         |
+| Anlage 3 A 4                                         | When the Kostenbeitrag and the Kostenanteil fall due                                 | `fl_backend/app/api/spielbestaetigungen/services.py :: KOSTENBEITRAG_DUE_DAYS` and `:: KOSTENBEITRAG_SHORT_NOTICE_DAYS`                                                                                            |
+| Anlage 3 B 1 and B 2                                 | The admission prices, and the members' free entry                                    | `SERVER_COPY.landing.about.admission`                                                                                                                                                                              |
+| Anlage 3 B 3 and B 4                                 | Who keeps the presale, and the split of the takings at the gate                      | `SERVER_COPY.landing.about.purpose`; `SERVER_COPY.landing.questions.tickets`                                                                                                                                       |
 
-The agreement's „Mannschaftsverantwortliche“ are two of a club's three contact seats, the
-Ansprechperson and the Stellvertretung. The Trainer is its „Eventueller dritter Ansprechpartner (z.
-B. Trainer)“ (p. 7), an optional contact who signs nothing, may be a minor and makes no binding
-declaration (§ 2(7)). An application without a third person names one of the two as the Trainer too
-(`trainer_is_also`). The seat therefore reads every team page and mail, enters line-ups and edits
-the squad, and the site refuses it a fixture's confirmation and a pupil's admission, the two acts
-that bind the team.
-
-**Two differences are known and kept.**
+**These differences are known and kept.**
 
 - The about page's costs answer says a team learns the details „bei der Generalversammlung“, while
   the agreement names no meeting, only „die Gemeinschaft aller Mannschaftsverantwortlichen“, which
@@ -526,6 +524,13 @@ that bind the team.
   (`SERVER_COPY.landing.questions.costs`).
 - Anlage 1 A 1 names the quarter-finals, the semi-finals and the final, and `draw_spielplan` draws a
   match for third place besides (`SERVER_COPY.landing.saisonCourse.platz3`).
+- The agreement's footer prints the association's register number with two digits swapped; the
+  Impressum's is right (`fl_frontend/src/core/brand.ts :: VEREINSREGISTER`).
+- Anlage 1 B 1 names no age, and the site registers no pupil below
+  `fl_backend/app/shared/schemas/bounds.py :: REGISTRIERUNG_MIN_AGE_YEARS`
+  (`SERVER_COPY.landing.questions.playerAge`).
+- Anlage 3 A 3 names no split of the rent and the referee's fee, and the site takes half from each
+  club (`fl_backend/app/api/spielbestaetigungen/services.py :: kostenanteil_of`).
 
 ---
 
