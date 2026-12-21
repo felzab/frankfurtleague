@@ -676,11 +676,7 @@ def mailbox_anchor_document(address: str, *, anchored_at: datetime) -> dict[str,
 
 
 def saison_spieler_document(spieler_id: Any, saison_id: str, team_id: Any, **fields: Any) -> dict[str, Any]:
-    """A live row carries an explicit null `inactive_since`, which is the shape a write leaves and what a `$match` reads.
-
-    Released by default, as a squad playing its season stands: a case about a row waiting on the league passes
-    `released_on=None`.
-    """
+    """A live row carries an explicit null `inactive_since`, which is the shape a write leaves and what a `$match` reads."""
 
     return read_back_document(
         Collection.SAISON_SPIELER,
@@ -694,6 +690,7 @@ def saison_spieler_document(spieler_id: Any, saison_id: str, team_id: Any, **fie
             "position": "Angriff",
             "nummer": None,
             "inactive_since": None,
+            # Released, unless a case about a waiting row passes null.
             "released_on": "2026-08-01",
             "version": 0,
             **fields,

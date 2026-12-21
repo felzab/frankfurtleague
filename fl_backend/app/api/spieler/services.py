@@ -161,7 +161,7 @@ def build_live_kader_filter(*, saison_id: str, team_id: CustomObjectId, excludin
 
 
 def build_waiting_kader_filter(*, saison_id: str, team_id: CustomObjectId) -> Mapping[str, Any]:
-    """The live rows of one squad the league has not released, which a release takes and the team editor counts."""
+    """The live rows of one squad the league has not released."""
 
     # A retired row waits for nothing: its re-admission writes it afresh, unreleased.
     return {"saison_id": saison_id, "team_id": team_id, "inactive_since": None, "released_on": None}

@@ -414,7 +414,7 @@ def holds_a_seat(seats: Iterable[FLSubjectSeat], *, team_id: ObjectId, saison_id
     return bool(seats_on(seats, team_id=team_id, saison_id=saison_id))
 
 
-# The two seats whose people sign the participation contract for the team: only they confirm a fixture, which binds the
+# The two seats whose people sign the participation agreement for the team: only they confirm a fixture, which binds the
 # team to its costs, and admit a pupil, while the Trainer, who may be a minor and signed nothing, binds the team to nothing.
 SIGNATORY_SEATS: Final[frozenset[FLKontaktSeat]] = frozenset({"ansprechperson", "stellvertretung"})
 

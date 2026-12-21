@@ -765,10 +765,7 @@ class MadeUpLeague:
         return self.seats(Mail(owner, sent_on, False), states)
 
     def journey_seat(self, team_name: str, ansprechperson: Mapping[str, str], stellvertretung: SeatState | None = None) -> None:
-        """One Ansprechperson, seated a month ago on `team_name`'s running season and confirmed next day, never on a departing club.
-
-        An Ansprechperson, since a journey answers a date and admits a pupil as no Trainer may.
-        """
+        """One Ansprechperson, as no Trainer answers a date or admits a pupil, on `team_name`'s running season, never a departing club's."""
 
         if team_name == DESKTOP["departing"]["team"]:
             raise ValueError(f"{team_name} holds a journey's seat and departs in another journey")
