@@ -154,7 +154,7 @@ const objectionRight = <Contact>(contact: Contact) =>
 const more = (link: TextLink) => ["Mehr unter ", link, "."] as const;
 // What an objection does to a contact's seat on a season row and to a referee's entry, each erased in its own write.
 const OBJECTION_DELETES_ENTRY = "Widersprichst du, löschen wir deinen Eintrag.";
-// The agreement's own heading of its Anlage 1, the rules page's title and its description's subject.
+// The agreement's own heading of its Anlage 1.
 const SPIELORDNUNG_TITLE = "Wettbewerbs- und Fußballordnung";
 // The day a legal page's words took effect, under its title.
 const legalAsOf = (day: CalendarDay) => `Stand: ${formatDateLong(day)}`;
@@ -1481,9 +1481,8 @@ export const SERVER_COPY = catalogue({
     },
 
     /**
-     * The participation agreement's Anlage 1 word for word, legal text that copy's rules never reword: its own heading
-     * is the page's title, which the footer names by `COPY.page.spielordnung`, and each part keeps its letter and its
-     * points their numbers, by which the agreement cites them. A new version of the agreement replaces it whole.
+     * The participation agreement's Anlage 1 word for word, each part and point keeping the letter or number the
+     * agreement cites it by.
      */
     spielordnung: {
       title: SPIELORDNUNG_TITLE,

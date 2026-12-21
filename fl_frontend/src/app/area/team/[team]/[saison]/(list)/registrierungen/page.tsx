@@ -10,7 +10,7 @@ import { ListPage } from "@/kit/ListPage";
 import { CONFIRMED_CHIP, UNCONFIRMED_CHIP } from "@/kit/stateChips";
 import { pageMetadata } from "@/shared/utils/metadata";
 
-import { unsignedReason } from "../signatory";
+import { signatoryLock } from "../signatory";
 import { RegistrierungTable } from "./RegistrierungTable";
 
 import type { Copy } from "@/core/copy";
@@ -33,19 +33,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return teamMetadata(params, address, registrierungenOf, async () => pageMetadata(ROUTES.teamRegistrierungen, address(await params)));
 }
 
-/**
- * Seats binding the team to nothing decide no registration at all. A missing confirmation, which the pupil can still
- * give, is named before a full squad, which the team changes.
- */
-function admissionOf(row: FLOpenRegistrierung, unsigned: Copy | undefined): Admission {
-  if (unsigned !== undefined) return { kind: "barred", reason: unsigned };
+/** A missing confirmation, which the pupil can still give, is named before a full squad, which the team changes. */
+function admissionOf(row: FLOpenRegistrierung, barred: Copy | undefined): Admission {
+  if (barred !== undefined) return { kind: "barred", reason: barred };
   if (!row.admissible) return { kind: "locked", reason: COPY.shared.afterConfirmation };
   if (row.kader_full) return { kind: "locked", reason: COPY.kader.full };
   if (row.person?.deviates_from === true) return { kind: "asks", spieler_id: row.person.spieler_id, name: personName(row.person) };
   return { kind: "once", spieler_id: row.person?.spieler_id ?? null };
 }
 
-function rowOf(row: FLOpenRegistrierung, unsigned: Copy | undefined): RegistrierungRow {
+function rowOf(row: FLOpenRegistrierung, barred: Copy | undefined): RegistrierungRow {
   const name = personName(row);
   const notes = [
     ...(row.is_nachnominiert ? [COPY.shared.state.nominee] : []),
@@ -72,7 +69,7 @@ function rowOf(row: FLOpenRegistrierung, unsigned: Copy | undefined): Registrier
         { label: COPY.kader.stufe, value: row.stufe === null ? COPY.shared.noValue : { record: row.stufe } },
         { label: COPY.shared.facts.received, value: received, figures: true },
       ],
-      admission: admissionOf(row, unsigned),
+      admission: admissionOf(row, barred),
     },
   };
 }
@@ -93,16 +90,16 @@ const EMPTY = {
 
 async function readRegistrierungen(params: Props["params"]) {
   const seats = await requireTeamSeats(params, address);
-  return { ...(await registrierungenOf(seats[0])), unsigned: unsignedReason(seats) };
+  return { ...(await registrierungenOf(seats[0])), barred: signatoryLock(seats) };
 }
 
 async function drawn(read: ReturnType<typeof readRegistrierungen>) {
-  const { kader_room, registrierungen, unsigned } = await read;
+  const { kader_room, registrierungen, barred } = await read;
   return {
     drawn: (
       <RegistrierungTable
         head={HEAD}
-        rows={registrierungen.map((row) => rowOf(row, unsigned))}
+        rows={registrierungen.map((row) => rowOf(row, barred))}
         // Only the league mints and mails a team's registration link, which a squad that counts a pupil has had.
         empty={kader_room.size === 0 ? { ...EMPTY, line: WORDS.linkFromLeague(KONTAKT_LINK) } : EMPTY}
       />
