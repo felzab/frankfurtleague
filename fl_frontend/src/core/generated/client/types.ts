@@ -4088,7 +4088,6 @@ export interface FLPostRegistrierungPayload {
   last_name: string;
   nummer: string | null;
   position: FLSpielerPosition | null;
-  spielordnung_accepted: true;
   stufe: FLSpielerStufe | null;
   /**
    * @minLength 1

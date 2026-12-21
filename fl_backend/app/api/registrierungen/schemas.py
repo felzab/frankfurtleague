@@ -122,9 +122,6 @@ class FLPostRegistrierungPayload(BasePayload):
     # Tightened on the write side alone.
     nummer: str | None = Field(pattern=KADER_NUMMER_PATTERN, max_length=KADER_NUMMER_MAX_LENGTH)
     stufe: FLSpielerStufe | None
-    # The pupil's acceptance of the Spielordnung, which the agreement makes a condition of registering. Stored nowhere:
-    # the row's `submitted_at` dates it, and the page's as-of day names the version accepted.
-    spielordnung_accepted: Literal[True]
 
 
 # The confirmation's token is the whole credential, so both its endpoints are base-tier and every

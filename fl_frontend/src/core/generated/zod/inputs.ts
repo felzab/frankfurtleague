@@ -1303,7 +1303,6 @@ export const RegistrierungenPostRegistrierungBody = zod
       zod.null(),
     ]),
     position: zod.union([zod.enum(["Tor", "Abwehr", "Mittelfeld", "Angriff"]), zod.null()]),
-    spielordnung_accepted: zod.literal(true).meta({ title: "Spielordnung Accepted" }),
     stufe: zod.union([zod.enum(["E1", "E2", "Q1", "Q2", "Q3", "Q4"]), zod.null()]),
     token: zod
       .string()
