@@ -239,7 +239,7 @@ class Code(StrEnum):
     SPIELER_NOT_IN_KADER = auto()
     # A pupil a line-up newly names whose squad row the league has not released, from a seat or an administrator alike:
     # the administrator releases first.
-    SPIELER_NOT_FREIGEGEBEN = auto()
+    SPIELER_NOT_RELEASED = auto()
     STATE_ERGEBNIS_ON_A_NON_EVENT = auto()
     STATE_FORFEIT_WITHOUT_TWO_SIDES = auto()
     # Every pick of two clubs that is no swap, one club twice or a pair the season decides is none: the person's pick is
@@ -319,7 +319,7 @@ type FieldCode = Literal[
     Code.PAYLOAD_REFUSED,
     Code.BEWERBUNG_SUBMISSION_SUBJECT_UNRESOLVED,
     Code.SPIELER_NOT_IN_KADER,
-    Code.SPIELER_NOT_FREIGEGEBEN,
+    Code.SPIELER_NOT_RELEASED,
     Code.ELIGIBILITY_DISQUALIFIED,
     Code.STATE_FORFEIT_WITHOUT_TWO_SIDES,
     Code.STATE_ERGEBNIS_ON_A_NON_EVENT,

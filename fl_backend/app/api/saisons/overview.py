@@ -414,7 +414,7 @@ def build_overview_pipeline(*, saison_id: str, today: str) -> list[Mapping[str, 
             "$lookup": {
                 "from": Collection.SAISON_SPIELER,
                 "pipeline": [
-                    {"$match": {"saison_id": saison_id, "inactive_since": None, "freigegeben_at": None}},
+                    {"$match": {"saison_id": saison_id, "inactive_since": None, "released_on": None}},
                     {"$group": {"_id": "$team_id"}},
                 ],
                 "as": KADER_WAITING_AS,

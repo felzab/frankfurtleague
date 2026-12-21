@@ -91,7 +91,7 @@ const PATTERNED = {
   // A pupil a report or a line-up names who left the squad since.
   spieler_not_in_kader: () => COPY.kader.deregistered,
   // A pupil a line-up names whose squad row the league has not released.
-  spieler_not_freigegeben: () => COPY.shared.state.notReleased,
+  spieler_not_released: () => COPY.shared.state.notReleased,
   // The administration's own phrases for a club out of the season, a forfeit picked before both sides are known, and a
   // club an open application names, a state no entry of the catalogue words.
   eligibility_disqualified: () => ADMIN_COPY.departed,

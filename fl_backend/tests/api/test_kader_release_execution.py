@@ -53,10 +53,10 @@ async def on_a_league(url: str) -> AsyncGenerator[AsyncDatabase]:
         )
         await database[Collection.SAISON_SPIELER].insert_many(
             [
-                *(saison_spieler_document(pupil, SAISON_ID, TEAM, freigegeben_at=None) for pupil in WAITING),
-                saison_spieler_document(RELEASED, SAISON_ID, TEAM, freigegeben_at="2026-03-15"),
-                saison_spieler_document(RETIRED, SAISON_ID, TEAM, freigegeben_at=None, inactive_since="2026-03-20"),
-                saison_spieler_document(OTHERS, SAISON_ID, OTHER, freigegeben_at=None),
+                *(saison_spieler_document(pupil, SAISON_ID, TEAM, released_on=None) for pupil in WAITING),
+                saison_spieler_document(RELEASED, SAISON_ID, TEAM, released_on="2026-03-15"),
+                saison_spieler_document(RETIRED, SAISON_ID, TEAM, released_on=None, inactive_since="2026-03-20"),
+                saison_spieler_document(OTHERS, SAISON_ID, OTHER, released_on=None),
             ]
         )
 
@@ -83,8 +83,8 @@ async def test_a_release_takes_the_teams_waiting_live_rows_alone_and_tells_its_s
         first, again = await release(database), await release(database)
         after = await waiting_in_the_editor(database)
         rows = {
-            row["spieler_id"]: (row["freigegeben_at"], row["version"])
-            async for row in database[Collection.SAISON_SPIELER].find({}, {"spieler_id": 1, "freigegeben_at": 1, "version": 1})
+            row["spieler_id"]: (row["released_on"], row["version"])
+            async for row in database[Collection.SAISON_SPIELER].find({}, {"spieler_id": 1, "released_on": 1, "version": 1})
         }
         mails = [(row["to"], row["data"]["count"]) async for row in database[Collection.OUTBOX].find({"kind": "kader_released"}).sort("to", 1)]
         acts = [(row["action"], row["by"], row["record_id"], row["count"]) async for row in database[Collection.ACTION_LOG].find()]

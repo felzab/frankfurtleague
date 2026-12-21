@@ -164,7 +164,7 @@ def build_waiting_kader_filter(*, saison_id: str, team_id: CustomObjectId) -> Ma
     """The live rows of one squad the league has not released, which a release takes and the team editor counts."""
 
     # A retired row waits for nothing: its re-admission writes it afresh, unreleased.
-    return {"saison_id": saison_id, "team_id": team_id, "inactive_since": None, "freigegeben_at": None}
+    return {"saison_id": saison_id, "team_id": team_id, "inactive_since": None, "released_on": None}
 
 
 def find_full_kader_refusal(*, room: FLKaderRoom, nominee: bool) -> APIError | None:
@@ -233,7 +233,7 @@ def build_kader_pipeline(*, saison_id: str, team_id: CustomObjectId | None) -> l
                 "rolle": 1,
                 "is_nachnominiert": 1,
                 "inactive_since": 1,
-                "freigegeben_at": 1,
+                "released_on": 1,
                 "version": 1,
             }
         },
@@ -449,7 +449,7 @@ def build_self_saison_pipeline(*, identifier: str, saison_id: str) -> list[Mappi
                             "rolle": 1,
                             "is_nachnominiert": 1,
                             "inactive_since": 1,
-                            "freigegeben_at": 1,
+                            "released_on": 1,
                             # One list in the draw's order: no fixture is both played and to come, and a pupil taken out
                             # has no club whose next ones are theirs.
                             "spiele": {

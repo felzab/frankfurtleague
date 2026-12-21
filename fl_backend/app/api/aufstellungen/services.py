@@ -146,12 +146,12 @@ def find_not_in_kader_refusal(
 def find_unreleased_refusal(
     *, entries: Sequence[FLAufstellungEntry], new: set[ObjectId], kader: Sequence[Mapping[str, Any]]
 ) -> tuple[FieldFault, ...]:
-    """`spieler_not_freigegeben`: a pupil newly named holds a squad row the league has released, so one named before stays."""
+    """`spieler_not_released`: a pupil newly named holds a squad row the league has released, so one named before stays."""
 
     # Only a live row the league has not released: a pupil holding no live row is `spieler_not_in_kader`'s.
-    waiting = {row["spieler_id"] for row in kader if row["inactive_since"] is None and row["freigegeben_at"] is None}
+    waiting = {row["spieler_id"] for row in kader if row["inactive_since"] is None and row["released_on"] is None}
     return tuple(
-        FieldFault(path=("spieler", index, "spieler_id"), code=Code.SPIELER_NOT_FREIGEGEBEN, status=HTTPStatus.CONFLICT)
+        FieldFault(path=("spieler", index, "spieler_id"), code=Code.SPIELER_NOT_RELEASED, status=HTTPStatus.CONFLICT)
         for index, entry in enumerate(entries)
         if entry.spieler_id in new & waiting
     )
@@ -215,7 +215,7 @@ def build_aufstellung_kader_pipeline(*, saison_id: str, team_id: ObjectId) -> li
                 "rolle": 1,
                 "is_nachnominiert": 1,
                 "inactive_since": 1,
-                "freigegeben_at": 1,
+                "released_on": 1,
                 # The number as the shirt reads it, so `7` comes before `10`; with four digits at most, a row holding none comes last.
                 _NUMMER_ORDER: {"$convert": {"input": "$nummer", "to": "int", "onError": 10000, "onNull": 10000}},
             }

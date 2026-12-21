@@ -1392,7 +1392,7 @@ async def post_kader_release(
         await patch_many_in_db(
             collection=saison_spieler_collection,
             db_filter={"_id": {"$in": [kader["_id"] for kader in waiting]}},
-            update={"$set": {"freigegeben_at": today}},
+            update={"$set": {"released_on": today}},
             session=session,
         )
         await record_act(

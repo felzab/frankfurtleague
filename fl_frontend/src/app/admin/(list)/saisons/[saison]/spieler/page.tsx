@@ -29,7 +29,7 @@ const STATES = {
   nominee: { label: COPY.shared.state.nominee, holds: (row: FLSpielerAdminRow) => row.inactive_since === null && row.is_nachnominiert },
   unreleased: {
     label: COPY.shared.state.notReleased,
-    holds: (row: FLSpielerAdminRow) => row.inactive_since === null && row.freigegeben_at === null,
+    holds: (row: FLSpielerAdminRow) => row.inactive_since === null && row.released_on === null,
   },
   deregistered: { label: COPY.kader.deregistered, holds: (row: FLSpielerAdminRow) => row.inactive_since !== null },
 };

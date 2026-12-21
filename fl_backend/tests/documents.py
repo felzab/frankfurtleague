@@ -679,7 +679,7 @@ def saison_spieler_document(spieler_id: Any, saison_id: str, team_id: Any, **fie
     """A live row carries an explicit null `inactive_since`, which is the shape a write leaves and what a `$match` reads.
 
     Released by default, as a squad playing its season stands: a case about a row waiting on the league passes
-    `freigegeben_at=None`.
+    `released_on=None`.
     """
 
     return read_back_document(
@@ -694,7 +694,7 @@ def saison_spieler_document(spieler_id: Any, saison_id: str, team_id: Any, **fie
             "position": "Angriff",
             "nummer": None,
             "inactive_since": None,
-            "freigegeben_at": "2026-08-01",
+            "released_on": "2026-08-01",
             "version": 0,
             **fields,
         },

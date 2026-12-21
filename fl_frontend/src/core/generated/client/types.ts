@@ -138,7 +138,7 @@ export const Code = {
   kader_nummer_outside_range: "kader_nummer_outside_range",
   kader_stufe_not_allowed: "kader_stufe_not_allowed",
   spieler_not_in_kader: "spieler_not_in_kader",
-  spieler_not_freigegeben: "spieler_not_freigegeben",
+  spieler_not_released: "spieler_not_released",
   state_ergebnis_on_a_non_event: "state_ergebnis_on_a_non_event",
   state_forfeit_without_two_sides: "state_forfeit_without_two_sides",
   swap_not_a_swap: "swap_not_a_swap",
@@ -1117,11 +1117,11 @@ export const FLSpielerPosition = {
  */
 export interface FLAufstellungSpieler {
   first_name: string | null;
-  freigegeben_at: string | null;
   is_nachnominiert: boolean;
   last_name: string | null;
   nummer: string | null;
   position: FLSpielerPosition | null;
+  released_on: string | null;
   rolle: FLSpielerRolle | null;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   spieler_id: string;
@@ -2383,13 +2383,13 @@ export interface FLKaderReleaseResponse {
 export interface FLKaderRow {
   /** @minLength 1 */
   first_name: string;
-  freigegeben_at: string | null;
   inactive_since: string | null;
   is_nachnominiert: boolean;
   last_name: string | null;
   nummer: string | null;
   nummer_double: boolean;
   position: FLSpielerPosition | null;
+  released_on: string | null;
   rolle: FLSpielerRolle | null;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   spieler_id: string;
@@ -5483,12 +5483,12 @@ export interface FLSpieleSpielplanAdminResponse {
 export interface FLSpielerAdminRow {
   /** @minLength 1 */
   first_name: string;
-  freigegeben_at: string | null;
   inactive_since: string | null;
   is_nachnominiert: boolean;
   last_name: string | null;
   nummer: string | null;
   nummer_double: boolean;
+  released_on: string | null;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   spieler_id: string;
   stufe: FLSpielerStufe | null;
@@ -5530,12 +5530,12 @@ export interface FLSpielerPublic {
  * The squad row the editor stands on, with the name its club plays the season under.
  */
 export interface FLSpielerSaisonKader {
-  freigegeben_at: string | null;
   inactive_since: string | null;
   is_nachnominiert: boolean;
   nummer: string | null;
   nummer_double: boolean;
   position: FLSpielerPosition | null;
+  released_on: string | null;
   rolle: FLSpielerRolle | null;
   stufe: FLSpielerStufe | null;
   /** @pattern ^[0-9a-fA-F]{24}$ */
@@ -5575,11 +5575,11 @@ export interface FLSpielerSaisonAdminResponse {
  * One squad row as its own pupil reads it, with the name the club played that season under.
  */
 export interface FLSpielerSelfKaderRow {
-  freigegeben_at: string | null;
   inactive_since: string | null;
   is_nachnominiert: boolean;
   nummer: string | null;
   position: FLSpielerPosition | null;
+  released_on: string | null;
   rolle: FLSpielerRolle | null;
   saison_id: string;
   stufe: FLSpielerStufe | null;
@@ -6237,7 +6237,7 @@ export const FieldCode = {
   payload_refused: "payload_refused",
   bewerbung_submission_subject_unresolved: "bewerbung_submission_subject_unresolved",
   spieler_not_in_kader: "spieler_not_in_kader",
-  spieler_not_freigegeben: "spieler_not_freigegeben",
+  spieler_not_released: "spieler_not_released",
   eligibility_disqualified: "eligibility_disqualified",
   state_forfeit_without_two_sides: "state_forfeit_without_two_sides",
   state_ergebnis_on_a_non_event: "state_ergebnis_on_a_non_event",

@@ -407,13 +407,13 @@ class TestTheFreigabe:
         async with on_a_league(mongo_replica_set_url) as (database, client):
             await database[Collection.SPIELER].insert_one(a_stored_person(stored_id))
             await database[Collection.SAISON_SPIELER].insert_one(
-                documents.saison_spieler_document(stored_id, SAISON_ID, TEAM_OID, freigegeben_at="2026-03-01", inactive_since="2026-03-10")
+                documents.saison_spieler_document(stored_id, SAISON_ID, TEAM_OID, released_on="2026-03-01", inactive_since="2026-03-10")
             )
             await admit(database, client, await seed(database, registrierung_document()))
 
             row = await admitted_row(database)
 
-        assert (row["spieler_id"], row["inactive_since"], row["freigegeben_at"]) == (stored_id, None, None)
+        assert (row["spieler_id"], row["inactive_since"], row["released_on"]) == (stored_id, None, None)
 
 
 class TestTheStufe:

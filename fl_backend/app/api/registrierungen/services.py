@@ -428,7 +428,7 @@ def compose_kader_fields(*, registrierung_raw: Mapping[str, Any], team_id: Any, 
         "inactive_since": None,
         # Waiting again, a released row's included: the league releases each admission, the re-admission of a retired row
         # among them.
-        "freigegeben_at": None,
+        "released_on": None,
     }
 
 

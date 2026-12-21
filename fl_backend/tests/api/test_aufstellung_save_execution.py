@@ -362,7 +362,7 @@ async def test_a_pupil_the_aufstellung_names_outside_the_teams_kader_is_named_of
         position=None,
         rolle=None,
         is_nachnominiert=False,
-        freigegeben_at=None,
+        released_on=None,
     )
 
     assert (read.named, reread.named) == ([named], [named])
@@ -386,13 +386,13 @@ async def test_a_pupil_the_league_has_not_released_is_refused_to_the_seat_and_th
     """Named, the pupil would play unreleased, which the league is fined for; the administration releases first."""
 
     async with on_a_saison(mongo_replica_set_url) as (database, client):
-        await database[Collection.SAISON_SPIELER].update_one({"spieler_id": MIA, "saison_id": SAISON_ID}, {"$set": {"freigegeben_at": None}})
+        await database[Collection.SAISON_SPIELER].update_one({"spieler_id": MIA, "saison_id": SAISON_ID}, {"$set": {"released_on": None}})
         by_the_seat = await refusal_of(seat_saves(database, client, _payload(OLE, MIA)))
         by_the_administrator = await refusal_of(admin_saves(database, client, _payload(OLE, MIA)))
-        waiting = [row.freigegeben_at for row in (await seat_reads(database, client)).kader if row.spieler_id == MIA]
+        waiting = [row.released_on for row in (await seat_reads(database, client)).kader if row.spieler_id == MIA]
         released = await seat_saves(database, client, _payload(OLE, LINA))
 
-    assert (by_the_seat, by_the_administrator) == ((Code.SPIELER_NOT_FREIGEGEBEN, [("spieler", 1, "spieler_id")]),) * 2
+    assert (by_the_seat, by_the_administrator) == ((Code.SPIELER_NOT_RELEASED, [("spieler", 1, "spieler_id")]),) * 2
     assert (waiting, released) == ([None], FLVersionResponse(version=0))
 
 

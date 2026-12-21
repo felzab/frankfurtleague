@@ -172,7 +172,7 @@
           "kader_nummer_outside_range",
           "kader_stufe_not_allowed",
           "spieler_not_in_kader",
-          "spieler_not_freigegeben",
+          "spieler_not_released",
           "state_ergebnis_on_a_non_event",
           "state_forfeit_without_two_sides",
           "swap_not_a_swap",
@@ -2697,18 +2697,6 @@
             ],
             "title": "First Name"
           },
-          "freigegeben_at": {
-            "anyOf": [
-              {
-                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Freigegeben At"
-          },
           "is_nachnominiert": {
             "title": "Is Nachnominiert",
             "type": "boolean"
@@ -2745,6 +2733,18 @@
               }
             ]
           },
+          "released_on": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Released On"
+          },
           "rolle": {
             "anyOf": [
               {
@@ -2769,7 +2769,7 @@
           "position",
           "rolle",
           "is_nachnominiert",
-          "freigegeben_at"
+          "released_on"
         ],
         "title": "FLAufstellungSpieler",
         "type": "object"
@@ -5586,18 +5586,6 @@
             "title": "First Name",
             "type": "string"
           },
-          "freigegeben_at": {
-            "anyOf": [
-              {
-                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Freigegeben At"
-          },
           "inactive_since": {
             "anyOf": [
               {
@@ -5650,6 +5638,18 @@
               }
             ]
           },
+          "released_on": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Released On"
+          },
           "rolle": {
             "anyOf": [
               {
@@ -5690,7 +5690,7 @@
           "rolle",
           "is_nachnominiert",
           "inactive_since",
-          "freigegeben_at",
+          "released_on",
           "nummer_double",
           "version"
         ],
@@ -15113,18 +15113,6 @@
             "title": "First Name",
             "type": "string"
           },
-          "freigegeben_at": {
-            "anyOf": [
-              {
-                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Freigegeben At"
-          },
           "inactive_since": {
             "anyOf": [
               {
@@ -15166,6 +15154,18 @@
           "nummer_double": {
             "title": "Nummer Double",
             "type": "boolean"
+          },
+          "released_on": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Released On"
           },
           "spieler_id": {
             "pattern": "^[0-9a-fA-F]{24}$",
@@ -15209,7 +15209,7 @@
           "stufe",
           "is_nachnominiert",
           "inactive_since",
-          "freigegeben_at",
+          "released_on",
           "nummer_double"
         ],
         "title": "FLSpielerAdminRow",
@@ -15395,18 +15395,6 @@
       "FLSpielerSaisonKader": {
         "description": "The squad row the editor stands on, with the name its club plays the season under.",
         "properties": {
-          "freigegeben_at": {
-            "anyOf": [
-              {
-                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Freigegeben At"
-          },
           "inactive_since": {
             "anyOf": [
               {
@@ -15447,6 +15435,18 @@
                 "type": "null"
               }
             ]
+          },
+          "released_on": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Released On"
           },
           "rolle": {
             "anyOf": [
@@ -15494,7 +15494,7 @@
           "team_name",
           "is_nachnominiert",
           "inactive_since",
-          "freigegeben_at",
+          "released_on",
           "nummer_double"
         ],
         "title": "FLSpielerSaisonKader",
@@ -15789,18 +15789,6 @@
       "FLSpielerSelfKaderRow": {
         "description": "One squad row as its own pupil reads it, with the name the club played that season under.",
         "properties": {
-          "freigegeben_at": {
-            "anyOf": [
-              {
-                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Freigegeben At"
-          },
           "inactive_since": {
             "anyOf": [
               {
@@ -15837,6 +15825,18 @@
                 "type": "null"
               }
             ]
+          },
+          "released_on": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Released On"
           },
           "rolle": {
             "anyOf": [
@@ -15887,7 +15887,7 @@
           "rolle",
           "is_nachnominiert",
           "inactive_since",
-          "freigegeben_at",
+          "released_on",
           "tore"
         ],
         "title": "FLSpielerSelfKaderRow",
@@ -18600,7 +18600,7 @@
           "payload_refused",
           "bewerbung_submission_subject_unresolved",
           "spieler_not_in_kader",
-          "spieler_not_freigegeben",
+          "spieler_not_released",
           "eligibility_disqualified",
           "state_forfeit_without_two_sides",
           "state_ergebnis_on_a_non_event",

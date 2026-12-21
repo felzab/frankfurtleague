@@ -110,7 +110,7 @@ class FLAufstellungSpieler(BaseModel):
     # A nominee is named only while the line-up names fewer than eleven regular players, and no more of them than the gap.
     is_nachnominiert: bool
     # Null while the league has not released the squad row, which no save may newly name: the picker locks the pupil.
-    freigegeben_at: CustomOptionalDateString
+    released_on: CustomOptionalDateString
 
 
 class FLAufstellungMarks(BaseReadModel):

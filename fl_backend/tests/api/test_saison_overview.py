@@ -181,11 +181,11 @@ SAISON_TEAMS = [
 # A live row the league has not released keeps its pupil out of every line-up; a released row, a retired one, one of
 # another season and one of a club out of the season ask nothing.
 KADER = [
-    documents.saison_spieler_document(ObjectId(OID.format(0x601)), SAISON, AWAY, freigegeben_at=None),
+    documents.saison_spieler_document(ObjectId(OID.format(0x601)), SAISON, AWAY, released_on=None),
     documents.saison_spieler_document(ObjectId(OID.format(0x602)), SAISON, HOME),
-    documents.saison_spieler_document(ObjectId(OID.format(0x603)), SAISON, PICKED, freigegeben_at=None, inactive_since="2026-03-01"),
-    documents.saison_spieler_document(ObjectId(OID.format(0x604)), OTHER_SAISON, HOME, freigegeben_at=None),
-    documents.saison_spieler_document(ObjectId(OID.format(0x605)), SAISON, EXITED, freigegeben_at=None),
+    documents.saison_spieler_document(ObjectId(OID.format(0x603)), SAISON, PICKED, released_on=None, inactive_since="2026-03-01"),
+    documents.saison_spieler_document(ObjectId(OID.format(0x604)), OTHER_SAISON, HOME, released_on=None),
+    documents.saison_spieler_document(ObjectId(OID.format(0x605)), SAISON, EXITED, released_on=None),
 ]
 
 

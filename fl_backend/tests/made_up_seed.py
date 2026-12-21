@@ -928,7 +928,7 @@ class MadeUpLeague:
             position=position,
             nummer=nummer,
             inactive_since=None if retired_on is None else self.day(retired_on),
-            freigegeben_at=starts,
+            released_on=starts,
         )
 
     def _kader_rows(self) -> None:
