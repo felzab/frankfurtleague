@@ -1236,7 +1236,7 @@ def still_a_party(*, row: Mapping[str, Any], spiel: Mapping[str, Any]) -> bool:
 def asked_with_its_move(*, row: Mapping[str, Any], spiel: Mapping[str, Any], austritte: Mapping[Any, str], now: datetime) -> bool:
     """Whether this row about a slot its fixture left is the mint's to close: its party still the fixture's, the new slot asked today."""
 
-    # The mint closes it in the transaction asking about the new slot, so the request is the one mail telling of the move;
+    # The mint closes it in the transaction asking about the new slot, so one mail tells of the move;
     # the close step leaves it, and tells of any other move at once.
     return (
         reason_to_close(row=row, spiel=spiel, austritte=austritte, now=now) == "ansetzung_changed"
