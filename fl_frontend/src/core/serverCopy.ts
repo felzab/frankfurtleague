@@ -154,7 +154,7 @@ const objectionRight = <Contact>(contact: Contact) =>
 const more = (link: TextLink) => ["Mehr unter ", link, "."] as const;
 // What an objection does to a contact's seat on a season row and to a referee's entry, each erased in its own write.
 const OBJECTION_DELETES_ENTRY = "Widersprichst du, löschen wir deinen Eintrag.";
-// The agreement's own heading of its Anlage 1, the rules page's title and its description's subject.
+// The agreement's own heading of its Anlage 1.
 const SPIELORDNUNG_TITLE = "Wettbewerbs- und Fußballordnung";
 // The day a legal page's words took effect, under its title.
 const legalAsOf = (day: CalendarDay) => `Stand: ${formatDateLong(day)}`;
@@ -397,7 +397,7 @@ export const SERVER_COPY = catalogue({
        */
       confirmAsk: (team: Words) =>
         `Für ${textOf(team)} sagt die Ansprechperson oder die Stellvertretung den Termin zu oder schlägt einen anderen vor.`,
-      answerUntil: (day: string) => ["Antworte bis zum ", { strong: day }, "."] as const,
+      answerUntil: (day: string) => ["Die Antwort muss bis zum ", { strong: day }, " da sein."] as const,
       /** Either seat signing for the club answers, and the first answer binds the club. */
       firstAnswerCounts: "Es gilt die erste Antwort aus deinem Team.",
       /** What a club pays for the fixture: the fixed Kostenbeitrag, its Kostenanteil of rent and fee, and their sum. */
@@ -808,7 +808,7 @@ export const SERVER_COPY = catalogue({
       subject: (team: string) => `${ADMIN_COPY.actionLog.action["team.kader_released"]}: ${team}`,
       lead: (count: number, team: string, saison: string) =>
         [
-          `Wir haben ${formatNumber(count)} Spieler im Kader von `,
+          `Wir haben ${count === 1 ? "1\u00A0Person" : boundBy(formatNumber(count), "Personen")} im Kader von `,
           { strong: team },
           ` in der ${COPY.shared.saisonNameBound(saison)} freigegeben.`,
         ] as const,
@@ -934,7 +934,7 @@ export const SERVER_COPY = catalogue({
       },
       purpose: {
         title: "Wofür",
-        text: "Jedes Team behält seinen Vorverkauf. Den Verkauf vor Ort teilen sich die beiden Teams je zur Hälfte, die Liga behält nichts davon.",
+        text: "Jedes Team behält seinen Vorverkauf. Die Einnahmen vor Ort teilen sich die beiden Teams je zur Hälfte.",
       },
       spielorte: { title: COPY.page.adminSpielorte, text: "Kein zentraler Platz. Wo und wann ein Spiel stattfindet, steht im Spielplan." },
       admission: { title: "Eintritt", text: `5\u00A0€, im Vorverkauf 3 bis 5\u00A0€. Für Mitglieder des ${VEREIN_NAME} frei.` },
@@ -1050,7 +1050,7 @@ export const SERVER_COPY = catalogue({
       costs: {
         question: "Was kostet die Teilnahme für ein Team?",
         answer: (kostenbeitrag: number) =>
-          `Nimmt dein Team teil, erfährst du bei der Generalversammlung alles im Detail. Eine Teilnahmegebühr gibt es nicht. Für jedes Spiel zahlt dein Team einen Kostenbeitrag von ${formatEuro(kostenbeitrag)} und die Hälfte der Kosten für Platz und Schiedsrichter, die wir weitergeben.`,
+          `Nimmt dein Team teil, erfährst du bei der Generalversammlung alles im Detail. Eine Teilnahmegebühr gibt es nicht. Für jedes Spiel zahlt dein Team einen Kostenbeitrag von ${formatEuro(kostenbeitrag)} und die Hälfte der Kosten für Platz und Schiedsrichter.`,
       },
       tickets: {
         question: "Wo gibt es Tickets im Vorverkauf?",
@@ -1276,7 +1276,7 @@ export const SERVER_COPY = catalogue({
       },
       provided: {
         heading: "Deine Angaben",
-        text: "Deine Daten haben wir von dir, deinem Team, der Person, die dich genannt hat, oder der Person, die dein Spiel pfeift. Kein Gesetz und kein Vertrag verpflichtet dich zu Angaben. Ohne die Pflichtfelder eines Formulars können wir es aber nicht annehmen. Mit deinem Geburtsdatum prüfen wir dein Mindestalter.",
+        text: "Deine Daten haben wir von dir, deinem Team, der Person, die dich genannt hat, oder der Person, die dein Spiel pfeift. Kein Gesetz verpflichtet dich zu Angaben. Ohne die Pflichtfelder eines Formulars können wir es aber nicht annehmen. Unterschreibst du den Vertrag mit der Liga, verlangt er dein Geburtsdatum und deine aktuellen Kontaktdaten. Mit deinem Geburtsdatum prüfen wir dein Mindestalter.",
       },
       website: {
         heading: "Website und Browser",
@@ -1343,7 +1343,7 @@ export const SERVER_COPY = catalogue({
           // A returning pupil's earlier squad rows stand until the season after their last.
           {
             name: "Kader und Aufstellungen",
-            content: "Name, E-Mail-Adresse, Geburtsdatum, Trikotnummer, Position, Stufe, Rolle, Einwilligungen, Foto",
+            content: "Name, E-Mail-Adresse, Geburtsdatum, Trikotnummer, Position, Stufe, Rolle, Freigabe, Einwilligungen, Foto",
             period: "bis zum Ende der Saison nach deiner letzten im Kader",
           },
           {
@@ -1481,9 +1481,8 @@ export const SERVER_COPY = catalogue({
     },
 
     /**
-     * The participation agreement's Anlage 1 word for word, legal text that copy's rules never reword: its own heading
-     * is the page's title, which the footer names by `COPY.page.spielordnung`, and each part keeps its letter and its
-     * points their numbers, by which the agreement cites them. A new version of the agreement replaces it whole.
+     * The participation agreement's Anlage 1 word for word, each part and point keeping the letter or number the
+     * agreement cites it by.
      */
     spielordnung: {
       title: SPIELORDNUNG_TITLE,
@@ -1491,24 +1490,24 @@ export const SERVER_COPY = catalogue({
       dated: (day: CalendarDay) => lineOf(["Anlage 1 der Teilnahme- und Durchführungsvereinbarung", legalAsOf(day)]),
       preamble:
         "Diese kurze Ordnung gilt für alle Spiele der Frankfurt League 2027. Sie soll faire und einfache Abläufe ermöglichen. Für nicht ausdrücklich geregelte Fragen gelten die Fußballregeln des DFB für die Saison 2026/27, soweit nachfolgend keine abweichende Sonderregel festgelegt ist.",
-      turnierformat: {
+      format: {
         heading: "A Turnierformat",
-        points: [
+        items: [
           "Im regulären Format treten 24 Mannschaften in acht Dreiergruppen an. Jede Mannschaft spielt in der Gruppenphase zwei Spiele. Die acht Gruppensieger qualifizieren sich für das Viertelfinale. Danach folgen Halbfinale und Endspiel. Je nach Verlauf bestreitet eine Mannschaft mindestens zwei und höchstens fünf Spiele.",
           "Bei abweichender Teilnehmerzahl oder zwingenden organisatorischen Gründen darf der Verein den Modus angemessen anpassen und informiert die betroffenen Mannschaftsverantwortliche rechtzeitig.",
         ],
       },
-      spielberechtigung: {
+      eligibility: {
         heading: "B Spielberechtigung",
-        points: [
+        items: [
           "Spielberechtigt sind grundsätzlich Schülerinnen und Schüler des bezeichneten Abiturjahrgangs. Der vollständige Kader ist bis zum bekannt gegebenen Meldeschluss in Textform einzureichen. Nachmeldungen bedürfen der vorherigen Zustimmung des Vereins.",
           "Bei akutem Spielermangel können Personen aus dem unmittelbar darunterliegenden Jahrgang nach vorheriger Genehmigung für das jeweilige Spiel eingesetzt werden. Mannschaften aus Jahrgängen an Schulen mit achtjährigem gymnasialem Bildungsgang dürfen aus Gründen der Fairness pro Spiel bis zu drei Personen aus dem unmittelbar darüberliegenden Jahrgang einsetzen; diese sind vor dem Spiel zu melden.",
           "Der Verein darf geeignete Nachweise der Jahrgangszugehörigkeit verlangen. Angaben sind wahrheitsgemäß zu machen.",
         ],
       },
-      spielregeln: {
+      play: {
         heading: "C Spieldauer und Spielregeln",
-        points: [
+        items: [
           "Ein Spiel dauert regulär 90 Minuten mit zwei Halbzeiten von je 45 Minuten und einer Halbzeitpause von 15 Minuten.",
           "Endet ein Spiel nach 90 Minuten unentschieden, folgt ein Elfmeterschießen. In der Gruppenphase erhält der Sieger des Elfmeterschießens zwei Punkte und die unterlegene Mannschaft einen Punkt.",
           "Spielerwechsel und Rückwechsel sind unbegrenzt möglich. Je Mannschaft dürfen während der regulären Spielzeit höchstens fünf Wechselgelegenheiten genutzt werden; Wechsel zur Halbzeit zählen nicht mit. In der Nachspielzeit sind keine Wechsel zugelassen. Die Wechsel sind mit dem Schiedsrichter abzustimmen.",
@@ -1516,23 +1515,23 @@ export const SERVER_COPY = catalogue({
           "Entscheidungen des Schiedsrichters im laufenden Spiel sind zu beachten. Fragen zu späteren Sanktionen werden nicht auf dem Spielfeld ausgetragen, sondern nach §\u00A07 des Hauptvertrags behandelt.",
         ],
       },
-      punkte: {
+      scoring: {
         heading: "D Punkte und Tabellen",
         /** The table's two heads, the agreement's own words. */
         ergebnis: "Ergebnis",
         punkte: "Punkte",
         rows: [
-          { ergebnis: "Sieg in der regulären Spielzeit", punkte: 3 },
-          { ergebnis: "Sieg im Elfmeterschießen", punkte: 2 },
-          { ergebnis: "Niederlage im Elfmeterschießen", punkte: 1 },
-          { ergebnis: "Niederlage in der regulären Spielzeit", punkte: 0 },
+          { ergebnis: "Sieg in der regulären Spielzeit", points: 3 },
+          { ergebnis: "Sieg im Elfmeterschießen", points: 2 },
+          { ergebnis: "Niederlage im Elfmeterschießen", points: 1 },
+          { ergebnis: "Niederlage in der regulären Spielzeit", points: 0 },
         ],
         tiebreak:
           "Bei Punktgleichheit entscheidet in dieser Reihenfolge: (1) direkter Vergleich, sofern nur zwei Mannschaften punktgleich sind; (2) Tordifferenz; (3) Anzahl erzielter Tore; (4) Entscheidungsspiel, falls organisatorisch möglich, andernfalls Losentscheid. Die Turnierleitung stellt die offiziellen Ergebnisse und Tabellenstände fest.",
       },
-      verhalten: {
+      conduct: {
         heading: "E Termine, Absagen und Verhalten",
-        points: [
+        items: [
           "Mannschaften finden sich rechtzeitig vor dem angesetzten Spiel ein. Verspätungen sind der Turnierleitung unverzüglich mitzuteilen.",
           "Eine absehbare Absage soll spätestens sieben Kalendertage vor dem Spiel in Textform mitgeteilt werden. Tritt eine Mannschaft ohne anerkannten Grund nicht an, kann das Spiel mit 0:3 Toren und null Punkten gegen ihn gewertet werden. Finanzielle Folgen richten sich nach Anlage 3.",
           "Beleidigungen, Bedrohungen, körperliche Übergriffe, diskriminierende Äußerungen und das Werfen von Gegenständen sind untersagt. Flucht- und Rettungswege sowie Spielflächen sind freizuhalten. Vorfälle, Verletzungen und Sicherheitsrisiken sind der Turnierleitung möglichst unverzüglich zu melden.",
@@ -1575,11 +1574,9 @@ export const SERVER_COPY = catalogue({
 
   /**
    * The registration form's page, `ROUTES.registrierung`, beside the form's own words (`PUBLIC_COPY.registrierung`):
-   * what a pupil reads before typing, and a status card's title for each state where no form stands.
+   * the line under a box, and a status card's words for each state where no form stands.
    */
   registrierung: {
-    /** Shown to a nominee alone, whose squad entry stands outside the squad's cap. */
-    nominee: "Du wirst nachnominiert und spielst nur, wenn deinem Team sonst jemand fehlt.",
     /** No public page leads to the form. */
     linkFromTeam: `${REGISTRIERUNG_LINK_FROM_TEAM}.`,
     /** Under the Spielordnung's box, around its page's link, which a box's own label cannot carry. */

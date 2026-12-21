@@ -15,7 +15,7 @@ export type ProseBlock =
   /** `ordered` where the text cites its points by number, as an agreement's clauses are. */
   | { kind: "list"; items: ReadonlyArray<ProseText>; ordered?: true }
   | { kind: "links"; links: ReadonlyArray<{ href: Route; label: Copy }> }
-  /** The kit's `Table` with `prose`, placed by the page, so a text holding no table ships none of the table's client code. */
+  /** The kit's `Table` with `prose` or `stack`, placed by the page, so a text holding no table ships none of the table's client code. */
   | { kind: "table"; table: ReactElement }
   | { kind: "callout"; callout: CalloutProps };
 

@@ -29,7 +29,7 @@ import { pageMetadata } from "@/shared/utils/metadata";
 import { agreeSpielbestaetigung } from "./answerSpielbestaetigung";
 import { DeclineDialog } from "./DeclineDialog";
 import { SchiedsrichterDialog } from "./SchiedsrichterDialog";
-import { unsignedReason } from "./signatory";
+import { signatoryLock } from "./signatory";
 
 import type { Copy, Words } from "@/core/copy";
 import type { CalendarDay } from "@/core/format";
@@ -79,10 +79,7 @@ const opponentOf = ({ ansetzung, side }: FLTeamPanelSpielbestaetigung): Words =>
   record: side === "team1" ? ansetzung.team2_name : ansetzung.team1_name,
 });
 
-/**
- * Past its deadline the backend takes no answer, and a declined date waits on the league: neither carries an act. An
- * open one's two acts stay locked, by `locked`, to a person whose seats bind the team to nothing.
- */
+/** Past its deadline the backend takes no answer, and a declined date waits on the league: neither carries an act. */
 function spielbestaetigungRow(
   row: FLTeamPanelSpielbestaetigung,
   team: string,
@@ -209,7 +206,7 @@ async function readOverview(params: Props["params"]) {
   const [seat] = seats;
   const { team_id: team, saison_id: saison } = seat;
   const [read, trouble] = await Promise.all([overviewOf(seat), spielTroubleOf(seat)]);
-  const locked = unsignedReason(seats);
+  const locked = signatoryLock(seats);
   // The league's calendar day, which the backend judges a deadline, a proposal's day and a late entry by.
   const today = dayIn(now());
   const nominees = nomineeLine(read.registrierung_ends_on, today);

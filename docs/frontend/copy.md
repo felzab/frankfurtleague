@@ -276,5 +276,5 @@ both, and the kit sets the date's letters in capitals
   `fl_frontend/src/core/einwilligungWordings.ts :: EINWILLIGUNG_WORDINGS`, where new words are a new
   label beside it ([the `Fassung` entry](../glossary.md#fassung--wording)).
 - **A contract's text quoted word for word keeps its own words**, such as „Mannschaft“, since the
-  page states what was signed: the [`Spielordnung`](../glossary.md#spielordnung) alone, in
+  page states what the teams sign: the [`Spielordnung`](../glossary.md#spielordnung) alone, in
   `SERVER_COPY.legal.spielordnung`.

@@ -15,7 +15,7 @@ import type { FLSpielerStufe } from "@/core/generated/client/types";
 const WORDS = PUBLIC_COPY.registrierung;
 const KADER = COPY.kader;
 
-/** The line under the Spielordnung's box, which names it by its id; the form holds one. */
+/** The line's id, which describes the Spielordnung's box: the page holds one form. */
 const SPIELORDNUNG_LINE = "registrierung-spielordnung";
 
 export function RegistrierungFields({
@@ -62,7 +62,7 @@ export function RegistrierungFields({
         name="stufe"
         options={stufeChoices(stufen)}
       />
-      {/* The last field before the press, its page opening beside the form so nothing typed is lost. */}
+      {/* The last field before the press. */}
       <Checkbox
         label={WORDS.spielordnung}
         aria-describedby={SPIELORDNUNG_LINE}
@@ -71,7 +71,6 @@ export function RegistrierungFields({
       <EinwilligungLine
         id={SPIELORDNUNG_LINE}
         line={SERVER_COPY.registrierung.more({ href: ROUTES.spielordnung.path(), label: COPY.page.spielordnung })}
-        newTab
       />
     </Section>
   );

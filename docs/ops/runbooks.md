@@ -1881,8 +1881,8 @@ version is compared with the site before the teams sign it. The comparison reads
 [`../domain.md`](../domain.md#the-contracts-terms-on-the-site), which names each clause the site
 acts on and the one place on the site acting on it, and no figure.
 
-1. **Export the version to compare as a PDF from the Doc**, after raising the version in its header,
-   so the copy compared is the one the teams will sign.
+1. **Export the version to compare as a PDF from the Doc**, after setting the new version's date in
+   its header, so the copy compared is the one the teams will sign.
 2. **Compare it with the map, or have it compared, clause by clause.** For each row, read the clause
    in the agreement and the place the row names, and note every clause where the two say different
    things. Note too every clause the site acts on that the map lacks, and every row whose clause the

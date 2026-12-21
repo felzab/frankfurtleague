@@ -77,7 +77,7 @@ export const VERB = {
   accept: "Annehmen",
   /** A team's own admission of a registered pupil, the glossary's `aufnehmen`, where `accept` is the league's of a school. */
   admit: "Aufnehmen",
-  /** The league's release of a squad's waiting pupils for play, the participation contract's „Freigabe“. */
+  /** The league's release of a squad's waiting pupils for play, the participation agreement's „Freigabe“. */
   release: "Freigeben",
   /** A club's or a referee's agreement to a fixture's date, the glossary's `Zusage`, whose other answer is `decline`. */
   agree: "Zusagen",

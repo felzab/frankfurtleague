@@ -93,8 +93,8 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
 - **Applications and contact seats** (`bewerbungen`; `saison_teams.kontakte`).
   - Purpose and basis: admitting a school's team to a season and reaching it while the season runs;
     Art. 6(1)(f), the WhatsApp scope and the media answer on consent.
-  - People and data: a school's three contact persons per application and per season row. Each has a
-    name, an address, a telephone number and the birthdate their own confirmation types, their
+  - People and data: a school's contact persons per application and per season row. Each has a name,
+    an address, a telephone number and the birthdate their own confirmation types, their
     confirmation or Widerspruch, and each consent choice with its evidence. Beside them, the
     school's details, its address among them. The persons are named by whoever submits the
     application or by an administrator, so their data is taken from a third party (Art. 14).
@@ -104,15 +104,18 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     holder of a season row, who sees on the team's overview each other seat's holder by name, the
     seats they hold and whether they confirmed, never their address, telephone number or birthdate.
 - **The signed contract** (on paper only, kept by the league's management).
+  - Purpose and basis: binding a team to a season's terms; Art. 6(1)(f).
   - People and data:
     - a team's Ansprechperson and Stellvertretung, who sign the league's contract (p. 1): name,
       address, telephone number, birthdate, whether the league may reach them over WhatsApp, and the
       place, day and signature of the signing;
-    - for a signer under 18, the parents or the guardian, whose consent is shown to the league (§
+    - for a signer under 18, the parents or the guardian: name and the proof of their consent (§
       2(4));
     - an optional third contact, such as the Trainer, who signs nothing (p. 7): name, birthdate,
       address, telephone number and whether the league may reach them over WhatsApp;
     - the two board members signing for the league, by name, office and signature.
+  - Recipients: the league's management; each signatory, whose copy (§ 9(3)) holds the other's and
+    the third contact's data.
   - How long it may be kept is put to a Datenschutzexperte
     ([issue 240](https://github.com/felzab/frankfurtleague/issues/240)).
 - **Squads** (`registrierungen`, `spieler`, `saison_spieler`, `invitations`).
@@ -121,7 +124,8 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
   - People and data:
     - pupils from 16, with name, address, birthdate, shirt number, position and Stufe;
     - the role of Kapitän or Co-Kapitän, where a team's contact seat sets one;
-    - the day the league released the pupil for play, which an administrator sets for each squad;
+    - the day the league released the pupil for play, which an administrator sets for a squad or one
+      pupil;
     - the publication scope and the media answer, with their evidence;
     - the registration link's entry, naming its team and season.
   - Recipients: administrators; the team's seats, of whom the Ansprechperson and the Stellvertretung
@@ -208,12 +212,13 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
   - Purpose and basis: telling people what concerns them, and answering them; Art. 6(1)(f), WhatsApp
     on consent.
   - Data: each message's recipient, facts until it is sent, and its delivery state; what anyone
-    writes to a league address, which arrives in the league's mailbox; a number and messages on
-    WhatsApp, and in each group of the league's WhatsApp community a member's name and number; what
-    anyone sends the league on Instagram or Threads, with the account it comes from, which arrives
-    in the league's account there; a vulnerability report sent through GitHub's private form, which
-    `SECURITY.md` names first, with its reporter's GitHub account, read by those who maintain the
-    repository.
+    writes to a league address, which arrives in the league's mailbox, the adult a signatory names
+    to attend a match (§ 4(2) of the agreement) among it, with mobile number and address, taken from
+    a third party (Art. 14); a number and messages on WhatsApp, and in each group of the league's
+    WhatsApp community a member's name and number; what anyone sends the league on Instagram or
+    Threads, with the account it comes from, which arrives in the league's account there; a
+    vulnerability report sent through GitHub's private form, which `SECURITY.md` names first, with
+    its reporter's GitHub account, read by those who maintain the repository.
   - Recipients: Resend, Google, private mailboxes, WhatsApp, Meta and GitHub (section 7); the other
     members of each WhatsApp group a person is in; every holder in effect, by mail, of a person
     ending the WhatsApp, the media or the name consent, by their own withdrawal, own erasure or a
@@ -358,7 +363,8 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     - their name, photos, videos and interviews on the league's Instagram account, where the person
       asked for the erasure. After a deletion by a period they stand until the person asks;
     - the match pictures of them on this site;
-    - their name and number in each group of the league's WhatsApp community.
+    - their name and number in each group of the league's WhatsApp community;
+    - the signed contract, on paper.
   - What others already received (section 7):
     - the access notices and the notices of a consent the person ended, in the holders' private
       mailboxes;
