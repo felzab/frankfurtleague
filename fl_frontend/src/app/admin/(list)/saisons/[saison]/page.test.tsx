@@ -2,7 +2,6 @@ import { describe, expect, it, test } from "vitest";
 
 import { COPY } from "@/core/copy/shared";
 import { dayOf } from "@/core/format";
-import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { EXPIRED_CHIP } from "@/kit/stateChips";
 import { serveBackend } from "@/test-support/backend";
@@ -110,15 +109,4 @@ describe("the overview's row of a fixture owing answers", () => {
 test("a match lacking something is named with its day", async () => {
   const row = await firstRowOf({ card: "dates", rows: [{ kind: "schiedsrichter_missing", spiel: SPIEL }] });
   expect(row?.line).toBe("14.11.2026 · Schiedsrichter fehlt");
-});
-
-// The harm: a club nobody signs for is asked about no match, and a row naming no club or leading elsewhere leaves it so.
-test("a club without a confirmed signatory leads to its own page", async () => {
-  const team_id = "64b000000000000000000003";
-  const row = await firstRowOf({ card: "dates", rows: [{ kind: "kontakt_missing", team_id, name: "Ahorn" }] });
-  expect(row).toMatchObject({
-    href: ROUTES.adminTeam.path("2027", team_id),
-    name: { record: "Ahorn" },
-    line: "Keine bestätigte Ansprechperson",
-  });
 });

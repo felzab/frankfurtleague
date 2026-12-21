@@ -315,14 +315,14 @@ export function RailPage({
           <nav
             aria-label={COPY.template.legal}
             className="ms-auto hidden gap-1 lg:flex">
-            {/* A fourth link would cut a match's title at the strip's least width. */}
-            {LEGAL_PAGES.filter((page) => page !== "spielordnung").map((page) => (
+            {/* The fourth link waits for the width at which a match's title keeps its room beside it. */}
+            {LEGAL_PAGES.map((page) => (
               <NavigationLink
                 key={page}
                 href={ROUTES[page].path()}
                 prefetch={false}
                 data-kit-focus="ring"
-                className={frameLink({ tone: "strip" })}>
+                className={frameLink({ tone: "strip", class: page === "spielordnung" ? "max-xl:hidden" : undefined })}>
                 {ROUTES[page].title}
               </NavigationLink>
             ))}
