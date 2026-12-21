@@ -2288,7 +2288,7 @@ export const SpielbestaetigungenPostTeamAnswerBody = zod
       zod.null(),
     ]),
   })
-  .describe("One club's answer about one Ansetzung, from whichever of its seats presses first.");
+  .describe("One club's answer about one Ansetzung, from whichever of its two signatory seats presses first.");
 
 /**
  * Close a club's open decline proposing another date, which then stands as that club's one answer to this Ansetzung.

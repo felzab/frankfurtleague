@@ -66,11 +66,7 @@ router = APIRouter(
 
 
 def _answering_seat(*, spielbestaetigung_raw: Mapping[str, Any] | None, seats: Iterable[FLSubjectSeat]) -> FLKontaktSeat:
-    """The seat a signed-in person answers a team row from, the first they hold that binds the team.
-
-    Refuses `ansetzung_foreign_row` where they hold no seat on the row's team, and `role_not_held` where they hold the
-    Trainer's alone, whose holder reads the row but may not commit the team to the fixture.
-    """
+    """The signatory seat a signed-in person answers a team row from, refusing whoever holds none on it."""
 
     if spielbestaetigung_raw is None or spielbestaetigung_raw["party"]["kind"] != "team":
         raise foreign_row_refusal()

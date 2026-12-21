@@ -5265,7 +5265,7 @@ export const FLSpielbestaetigungByKontaktKind = {
 } as const;
 
 /**
- * The seat its holder answered from, never the person: of two seats one person holds, the first in order is recorded.
+ * The seat its holder answered from, never the person: of two seats one person holds, the first that signs for the team is recorded.
  */
 export interface FLSpielbestaetigungByKontakt {
   kind: FLSpielbestaetigungByKontaktKind;
@@ -5390,7 +5390,7 @@ export interface FLSpielbestaetigungVorschlagPayload {
 }
 
 /**
- * One club's answer about one Ansetzung, from whichever of its seats presses first.
+ * One club's answer about one Ansetzung, from whichever of its two signatory seats presses first.
  */
 export interface FLSpielbestaetigungTeamAnswerPayload {
   answer: FLSpielbestaetigungAnswerKind;
