@@ -11,7 +11,8 @@ from app.api.bewerbungen.services import (
     build_bewerbungen_sort,
     pending_seats,
 )
-from app.api.saisons.services import lacks_its_winner
+from app.api.identity.services import SIGNATORY_SEATS
+from app.api.saisons.services import entry_is_a_nominee, lacks_its_winner
 from app.api.schiedsrichter.services import LISTED_NAME
 from app.api.spielberichte.schemas import FLSpielberichtBericht
 from app.api.spielberichte.services import FLSpielberichtOpenState, bericht_state_of, build_state_pipeline, is_open
@@ -87,7 +88,7 @@ CARD_OF: Final[Mapping[FLOverviewKind, FLOverviewCardName]] = {
     # A group short of clubs before the draw it holds up.
     "gruppe_short": "dates",
     "spielplan_missing": "dates",
-    # Before a fixture's gaps: its club gets no link, no question about a match and no squad.
+    # Before a fixture's gaps: nobody of its club may agree to a match or admit a pupil.
     "kontakt_missing": "dates",
     # Before a fixture too: no line-up may name a waiting pupil until the league releases them.
     "kader_waiting": "dates",
@@ -139,7 +140,7 @@ class FLOverviewParty(BaseModel):
     spielbestaetigung_id: CustomObjectId
     party: FLSpielbestaetigungParty
     name: CustomNonEmptyString
-    # Null where the request was never mailed, its club holding no confirmed seat, so the league enters its Zusage.
+    # Null where the request was never mailed, its club holding no confirmed signatory seat, so the league enters its Zusage.
     asked_at: CustomOptionalDateString
     # A club's stored deadline, and a referee's slot, whom no deadline binds.
     due_by: CustomDateString
@@ -261,7 +262,7 @@ class FLOverviewGruppeRow(BaseModel):
 
 
 class FLOverviewKontaktRow(BaseModel):
-    """A club still in the season none of whose contact persons has confirmed, so that nobody there can be reached."""
+    """A club still in the season holding no confirmed signatory, so that nobody there can agree to a match or admit a pupil."""
 
     kind: Literal["kontakt_missing"]
     team_id: CustomObjectId
@@ -269,7 +270,7 @@ class FLOverviewKontaktRow(BaseModel):
 
 
 class FLOverviewKaderRow(BaseModel):
-    """A club still in the season whose squad holds a live row the league has not released, whose pupil no line-up names."""
+    """A club still in the season whose squad holds a live row the league has not released, listed once pupils no longer register."""
 
     kind: Literal["kader_waiting"]
     team_id: CustomObjectId
@@ -356,7 +357,7 @@ def build_overview_pipeline(*, saison_id: str, today: str) -> list[Mapping[str, 
     # One document under MongoDB's 16 MiB cap, which holds since a season's rules bound its fixtures, rows, reports and line-ups.
     return [
         {"$match": {"_id": saison_id}},
-        {"$project": {"rules": 1, "status": 1}},
+        {"$project": {"rules": 1, "status": 1, "registrierung": 1}},
         {"$lookup": {"from": Collection.SPIELE, "pipeline": build_spiele_pipeline(db_filter={"saison_id": saison_id}), "as": SPIELE_AS}},
         # The rows in the administrator's queue: a standing proposal, a deadline passed, or due today. Each one still has
         # to speak for its fixture as it stands, which `reason_to_close` judges below.
@@ -414,7 +415,7 @@ def build_overview_pipeline(*, saison_id: str, today: str) -> list[Mapping[str, 
             "$lookup": {
                 "from": Collection.SAISON_SPIELER,
                 "pipeline": [
-                    {"$match": {"saison_id": saison_id, "inactive_since": None, "freigegeben_at": None}},
+                    {"$match": {"saison_id": saison_id, "inactive_since": None, "released_on": None}},
                     {"$group": {"_id": "$team_id"}},
                 ],
                 "as": KADER_WAITING_AS,
@@ -609,19 +610,22 @@ def overview_of(
     if not spiele:
         rows.extend(_undrawn(rules=read["rules"], gruppen=read[GRUPPEN_AS]))
 
-    # One confirmed person is enough for every mail a club is sent, so an empty seat beside one asks nothing.
+    # One confirmed signatory acts for the club, so an empty seat beside them asks nothing.
     rows.extend(
         FLOverviewKontaktRow(kind="kontakt_missing", team_id=team["team_id"], name=team["name"])
         for team in read[SAISON_TEAMS_AS]
-        if len(pending_seats(kontakte=team.get("kontakte"))) == len(KONTAKT_SEATS)
+        if SIGNATORY_SEATS.issubset(pending_seats(kontakte=team.get("kontakte")))
     )
 
-    waiting = {row["_id"] for row in read[KADER_WAITING_AS]}
-    rows.extend(
-        FLOverviewKaderRow(kind="kader_waiting", team_id=team["team_id"], name=team["name"])
-        for team in read[SAISON_TEAMS_AS]
-        if team["team_id"] in waiting
-    )
+    # The league releases a squad whole once its registration has ended; a season with no window has no end to wait for.
+    registrierung = read.get("registrierung")
+    if registrierung is None or entry_is_a_nominee(registrierung=registrierung, day=today):
+        waiting = {row["_id"] for row in read[KADER_WAITING_AS]}
+        rows.extend(
+            FLOverviewKaderRow(kind="kader_waiting", team_id=team["team_id"], name=team["name"])
+            for team in read[SAISON_TEAMS_AS]
+            if team["team_id"] in waiting
+        )
 
     for bewerbung in read[BEWERBUNGEN_AS]:
         picked = bewerbung[PICKED_TEAM_AS]

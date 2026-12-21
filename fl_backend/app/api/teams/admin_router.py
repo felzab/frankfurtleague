@@ -32,8 +32,8 @@ from app.api.invitations.services import (
     plan_invitation_mail,
 )
 from app.api.outbox.crud import deliveries_of
-from app.api.outbox.schemas import FLAustrittDepartedWay, FLKaderReleaseData, FLOutboxReference, FLOutboxTeam
-from app.api.outbox.services import OwedMail, enqueue_mails
+from app.api.outbox.schemas import FLAustrittDepartedWay
+from app.api.outbox.services import enqueue_mails
 from app.api.registrierungen.services import saison_takes_registrierungen
 from app.api.saisons.schemas import FLSaisonRules
 from app.api.saisons.services import find_invitation_send_refusal, find_saison_past_refusal, has_started
@@ -43,8 +43,9 @@ from app.api.spielbestaetigungen.crud import (
     pull_told_spiele,
 )
 from app.api.spielbestaetigungen.services import changes_keyed_by_version, departed_notices_of
-from app.api.spieler.schemas import FLKaderReleaseResponse
-from app.api.spieler.services import build_waiting_kader_filter
+from app.api.spieler.crud import release_the_kader
+from app.api.spieler.schemas import FLKaderWaitingRow
+from app.api.spieler.services import build_waiting_kader_pipeline
 from app.api.teams.crud import (
     close_the_accepted_bewerbung,
     enter_a_team,
@@ -343,7 +344,7 @@ async def get_team_saison_admin(
     )
     row_raw = rows_raw[0] if rows_raw else None
 
-    membership, junctions, held_saisons, drawn_spiel, live, kader_waiting = await concurrently(
+    membership, junctions, held_saisons, drawn_spiel, live, waiting = await concurrently(
         _membership_of(row_raw, outbox_collection=outbox_collection, today=today),
         pull_whole_from_db(
             collection=saison_teams_collection,
@@ -354,8 +355,12 @@ async def get_team_saison_admin(
         spiele_collection.find_one(build_team_spiele_filter(saison_id=saison_id, team_id=team_id), {"_id": 1}),
         # `find_one` rather than `pull_one_from_db`: a team legitimately holds no live invitation, which is no 404.
         invitations_collection.find_one(build_live_team_filter(saison_id=saison_id, team_id=team_id), WITHOUT_TOKEN_HASH),
-        # The squad index's collation, without which the count walks every squad row of every kept season.
-        saison_spieler_collection.count_documents(build_waiting_kader_filter(saison_id=saison_id, team_id=team_id), collation=GERMAN_COLLATION),
+        # The squad index's collation, without which the read walks every squad row of every kept season.
+        aggregate_many_from_db(
+            collection=saison_spieler_collection,
+            pipeline=build_waiting_kader_pipeline(saison_id=saison_id, team_id=team_id),
+            collation=GERMAN_COLLATION,
+        ),
     )
 
     link = None
@@ -389,7 +394,7 @@ async def get_team_saison_admin(
         taken_trikot_farben=assigned_trikot_farben(stored=[row.get("trikot_farbe") for row in junctions if row["team_id"] != team_id]),
         retire_blocked_by=saison_blocking_retirement(held_saisons),
         link=link,
-        kader_waiting=kader_waiting,
+        kader_waiting=[FLKaderWaitingRow.model_validate(kader) for kader in waiting],
     )
 
 
@@ -1343,6 +1348,7 @@ async def post_invitation_mail(
 
 @router.post(
     f"{by_id('team_id')}/saisons/{{saison_id}}/kader/release",
+    status_code=status.HTTP_204_NO_CONTENT,
     summary="Release every waiting row of this team's squad for play",
 )
 async def post_kader_release(
@@ -1355,73 +1361,37 @@ async def post_kader_release(
     db: DBClient,
     today: GermanDay,
     germany_now: GermanyNow,
-) -> FLKaderReleaseResponse:
-    """Release, as of today, every live squad row of this team's season the league has not released, `released` counting them.
+) -> None:
+    """Release, as of today, every live squad row of this team's season the league has not released.
 
     Pressed again it takes the rows admitted since; each confirmed seat is mailed the count where the press released any.
     """
 
-    # Outside the callback: a retried transaction owes this press's mails once, and a later press its own.
     nonce = secrets.token_hex(8)
 
-    async def release_the_kader(session: AsyncClientSession) -> FLKaderReleaseResponse:
-        saison_raw = await pull_one_from_db(collection=saisons_collection, db_filter={"_id": saison_id}, projection=["status"], session=session)
-        # First: nothing released repairs a season that has ended, whose squads are its record.
-        refuse(find_saison_past_refusal(saison_status=str(saison_raw["status"])))
-
-        row = await pull_one_from_db(
-            collection=saison_teams_collection,
-            db_filter={"saison_id": saison_id, "team_id": team_id},
-            projection=["name", "kontakte", "austritt"],
-            session=session,
-        )
-        refuse(find_austritt_standing_refusal(stored=row.get("austritt")))
-
-        # Read by the squad index, then written by id: the write takes the rows this transaction read.
-        waiting = await pull_whole_from_db(
-            collection=saison_spieler_collection,
-            db_filter=build_waiting_kader_filter(saison_id=saison_id, team_id=team_id),
-            projection=["_id"],
-            collation=GERMAN_COLLATION,
-            session=session,
-        )
-        if not waiting:
-            return FLKaderReleaseResponse(released=0)
-
-        # Through the count: the release is the league's act on what the squad pages show.
-        await patch_many_in_db(
-            collection=saison_spieler_collection,
-            db_filter={"_id": {"$in": [kader["_id"] for kader in waiting]}},
-            update={"$set": {"freigegeben_at": today}},
-            session=session,
-        )
-        await record_act(
-            collection=saison_spieler_collection,
-            action="team.kader_released",
-            record_id=team_id,
-            saison_id=saison_id,
-            label=str(row["name"]),
-            count=len(waiting),
-            session=session,
-        )
-        data = FLKaderReleaseData(kind="kader_released", team=str(row["name"]), saison_id=saison_id, count=len(waiting))
-        await enqueue_mails(
+    async def release_every_waiting_row(session: AsyncClientSession) -> None:
+        released = await release_the_kader(
+            saison_spieler_collection=saison_spieler_collection,
+            saison_teams_collection=saison_teams_collection,
+            saisons_collection=saisons_collection,
             outbox_collection=outbox_collection,
-            session=session,
-            mails=[
-                OwedMail(
-                    key=f"{Collection.SAISON_TEAMS}/{row['_id']}/kader_released/{nonce}/{recipient.seat}",
-                    to=recipient.email,
-                    data=data,
-                    # About the club's row with no seat, since on a seat the team editor would read it as that seat's link.
-                    reference=FLOutboxReference(collection=Collection.SAISON_TEAMS, id=row["_id"], seat=None),
-                    team=FLOutboxTeam(saison_id=saison_id, team_id=team_id),
-                )
-                for recipient in confirmed_recipients(kontakte=row.get("kontakte"))
-            ],
+            saison_id=saison_id,
+            team_id=team_id,
+            spieler_id=None,
+            today=today,
+            nonce=nonce,
             now=germany_now,
+            session=session,
         )
+        if released.rows > 0:
+            await record_act(
+                collection=saison_spieler_collection,
+                action="team.kader_released",
+                record_id=team_id,
+                saison_id=saison_id,
+                label=released.team,
+                count=released.rows,
+                session=session,
+            )
 
-        return FLKaderReleaseResponse(released=len(waiting))
-
-    return await transact(db, release_the_kader)
+    await transact(db, release_every_waiting_row)

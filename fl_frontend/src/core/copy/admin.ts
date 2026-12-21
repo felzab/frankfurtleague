@@ -209,6 +209,8 @@ export const ADMIN_COPY = catalogue({
     linkSentOn: (day: CalendarDay) => `${COPY.shared.state.linkSent} ${COPY.shared.onDay(day)}`,
     noLinkYet: "Noch kein Link",
     noConfirmedAddress: "Keine bestätigte Adresse",
+    /** Neither signatory seat is confirmed, so nobody agrees to a match or admits a pupil for the club. */
+    noConfirmedSignatory: "Keine bestätigte Ansprechperson",
     addressBarred: "Adresse auf der Sperrliste",
     /** The rows say the rest. */
     sentTo: (count: number) => (count === 1 ? "An 1\u00A0Team gesendet" : `An ${boundBy(formatNumber(count), "Teams")} gesendet`),
@@ -326,8 +328,6 @@ export const ADMIN_COPY = catalogue({
     /** The link box's day from which an entry through the link is a Nachnominierung, the link opening on until the season ends. */
     nomineeFrom: NOMINEE_FROM,
     linkOnce: "Der Link ist nur jetzt zu sehen.",
-    /** Why the squad's release is locked: every live row of it stands released already. */
-    nobodyWaits: "Niemand wartet auf Freigabe",
     linkVoidConsequence: COPY.team.linkVoidConsequence,
     dangerBox: (austritt: boolean, retirement: boolean) =>
       austritt && retirement ? `Austritt und ${RETIREMENT}` : austritt ? "Austritt" : RETIREMENT,
@@ -503,6 +503,7 @@ export const ADMIN_COPY = catalogue({
       "spieler.photo_removed": PHOTO_REMOVED,
       "spieler.deregistered": "Spieler ausgetragen",
       "spieler.reactivated": "Spieler reaktiviert",
+      "spieler.released": "Spieler freigegeben",
       "spieler.einwilligung_withdrawn": WITHDRAWAL_ENTERED,
       "registrierung.admitted": "Spieler aufgenommen",
       "registrierung.declined": "Registrierung abgelehnt",

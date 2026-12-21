@@ -26,7 +26,6 @@ const WORDS: AufstellungWords = {
 };
 const LINE_UP = COPY.shared.verb.lineUp;
 const LAST = COPY.shared.withObject(COPY.aufstellung.last, "adopt");
-const NOMINEE_LOCKED = COPY.aufstellung.nomineeLocked(MAX);
 
 const [TOR, ABWEHR, MITTELFELD, ANGRIFF] = ["Tor", "Abwehr", "Mittelfeld", "Angriff"] as const;
 
@@ -35,7 +34,7 @@ const idOf = (nummer: number) => `p${String(nummer)}`;
 /** A mark's name as a screen reader hears it: the number in its circle, then the whole name. */
 const markOf = (nummer: number) => `${String(nummer)} ${nameOf(nummer)}`;
 
-/** A regular pupil of the squad, numbered, at a position. */
+/** A pupil of the squad, numbered, at a position. */
 const pupil = (nummer: number, position: string = ABWEHR): AufstellungSpieler => ({
   id: idOf(nummer),
   name: { record: nameOf(nummer) },
@@ -43,8 +42,6 @@ const pupil = (nummer: number, position: string = ABWEHR): AufstellungSpieler =>
   nummer,
   position: { record: position },
 });
-
-const nominee = (nummer: number): AufstellungSpieler => ({ ...pupil(nummer), nominee: true });
 
 /** A line-up of `formation`: each pupil by number on the spot given, the rest free, and the bench. */
 const lineUp = (spots: Record<number, number>, bench: number[] = [], formation: FLAufstellungFormation = "4-4-2"): AufstellungValue => ({
@@ -88,7 +85,6 @@ function Held({
           seen?.(next);
         }}
         last={last}
-        startersMax={MAX}
         words={WORDS}
         readOnly={readOnly}
       />
@@ -134,41 +130,6 @@ describe("a line-up's spots", () => {
     // The keeper's own spot, given to the pupil on the bench: the two change places.
     await choose(await open(line(TOR), markOf(1)), 12);
     expect(seen).toHaveBeenLastCalledWith(lineUp({ 0: 12 }, [1]));
-  });
-
-  // The harm: a nominee named past the gap, which the save refuses with nothing on the spot saying why, and which only a
-  // contact who counts the regular pupils sees coming.
-  it("lock a nominee the regular pupils leave no gap for, with the reason, and name him while they leave one", async () => {
-    const seen = vi.fn();
-    const regulars = Array.from({ length: 11 }, (_, index) => pupil(index + 1));
-    const tenStart = Object.fromEntries(Array.from({ length: 10 }, (_, slot) => [slot, slot + 1]));
-    const squad = [...regulars, nominee(20)];
-    const { unmount } = renderUnderNext(
-      <Held
-        spieler={squad}
-        start={lineUp(tenStart, [11])}
-        seen={seen}
-      />,
-      AT_ADDRESS,
-    );
-
-    // Eleven regular pupils named: the nominee's row stands locked, and a press names nobody.
-    const locked = await open(line(ANGRIFF), LINE_UP);
-    await userEvent.click(locked.getByRole("option", { name: markOf(20), description: new RegExp(NOMINEE_LOCKED) }));
-    expect(seen).not.toHaveBeenCalled();
-    unmount();
-
-    // Ten named leave him the eleventh place.
-    renderUnderNext(
-      <Held
-        spieler={squad}
-        start={lineUp(tenStart)}
-        seen={seen}
-      />,
-      AT_ADDRESS,
-    );
-    await choose(await open(line(ANGRIFF), LINE_UP), 20);
-    expect(seen).toHaveBeenLastCalledWith(lineUp({ ...tenStart, 10: 20 }));
   });
 
   // The harm: a pupil the league has not released named, by a list or by the last line-up taken over, which the save
@@ -305,17 +266,15 @@ describe("a line-up's spots", () => {
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: markOf(12) })));
   });
 
-  // The harm: a coach sees no sign on a spot whose pupil the save refuses, a refused pupil, a nominee the regular pupils
-  // leave no gap for or one the squad no longer holds, or a sign with no reason anywhere, and learns it from the save.
+  // The harm: a coach sees no sign on a spot whose pupil the save refuses, the squad no longer holds or the league has not
+  // released since, or a sign with no reason anywhere, and fields a pupil who may not play.
   it("mark a spot whose pupil needs acting on with the warning, its reason in the spot's list and its description", async () => {
-    const regulars = Array.from({ length: 11 }, (_, index) => pupil(index + 1));
-    const tenStart = Object.fromEntries(Array.from({ length: 10 }, (_, slot) => [slot, slot + 1]));
     // A placeholder of the catalogue's, told apart from the other two reasons.
     const GONE = COPY.aufstellung.lockedLine;
     const marked = (readOnly: boolean) => (
       <Held
-        spieler={[...regulars.map((one) => (one.nummer === 3 ? { ...one, gone: GONE } : one)), nominee(20)]}
-        start={lineUp({ ...tenStart, 10: 20 }, [11])}
+        spieler={[pupil(2), { ...pupil(3), gone: GONE }, pupil(4), { ...pupil(5), locked: COPY.shared.state.notReleased }]}
+        start={lineUp({ 1: 2, 2: 3, 3: 4, 4: 5 })}
         faults={{ [`spieler.${idOf(2)}`]: COPY.kader.deregistered }}
         readOnly={readOnly}
       />
@@ -334,18 +293,18 @@ describe("a line-up's spots", () => {
       expect(within(button).queryByText(reason, { ignore: "[hidden]" })).toBeNull();
       expect(button.querySelector(".lucide-triangle-alert")).not.toBeNull();
     };
-    warned(line(ANGRIFF), 20, NOMINEE_LOCKED);
     warned(line(ABWEHR), 2, COPY.kader.deregistered);
     warned(line(ABWEHR), 3, GONE);
+    warned(line(ABWEHR), 5, COPY.shared.state.notReleased);
     const plain = line(ABWEHR).getByRole("button", { name: markOf(4) });
     expect(plain.getAttribute("aria-describedby")).toBeNull();
     expect(plain.querySelector(".lucide-triangle-alert")).toBeNull();
 
     // Over the spot's list stands its own pupil with the reason, whom the list does not offer.
-    const list = await open(line(ANGRIFF), markOf(20));
-    expect(list.getByRole("heading", { name: nameOf(20) })).toBeTruthy();
-    expect(list.getByText(NOMINEE_LOCKED)).toBeTruthy();
-    expect(list.queryByRole("option", { name: markOf(20) })).toBeNull();
+    const list = await open(line(ABWEHR), markOf(3));
+    expect(list.getByRole("heading", { name: nameOf(3) })).toBeTruthy();
+    expect(list.getByText(GONE)).toBeTruthy();
+    expect(list.queryByRole("option", { name: markOf(3) })).toBeNull();
   });
 
   // The harm: a line-up stored without a formation holds its starters in list order, so a formation chosen after

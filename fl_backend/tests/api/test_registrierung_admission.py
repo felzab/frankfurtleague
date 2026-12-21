@@ -398,24 +398,6 @@ class TestTheLateEntry:
         assert marked is True
 
 
-class TestTheFreigabe:
-    async def test_an_admission_waits_on_the_league_a_released_retired_row_re_admitted_included(self, mongo_replica_set_url: str):
-        """Kept from the retired row, the league's earlier release would field a pupil it never released for this admission."""
-
-        stored_id = ObjectId()
-
-        async with on_a_league(mongo_replica_set_url) as (database, client):
-            await database[Collection.SPIELER].insert_one(a_stored_person(stored_id))
-            await database[Collection.SAISON_SPIELER].insert_one(
-                documents.saison_spieler_document(stored_id, SAISON_ID, TEAM_OID, freigegeben_at="2026-03-01", inactive_since="2026-03-10")
-            )
-            await admit(database, client, await seed(database, registrierung_document()))
-
-            row = await admitted_row(database)
-
-        assert (row["spieler_id"], row["inactive_since"], row["freigegeben_at"]) == (stored_id, None, None)
-
-
 class TestTheStufe:
     async def test_a_stufe_the_saison_no_longer_offers_is_refused_and_writes_nothing(self, mongo_replica_set_url: str):
         """Seeded past the submission's own refusal, which is how a season narrowed after the pupil registered reaches the admission."""
@@ -789,11 +771,13 @@ class TestARetiredRow:
             rows = await kader_rows(database, spieler_id=stored_id)
 
         assert len(rows) == 1
-        assert {key: rows[0][key] for key in ("team_id", "nummer", "rolle", "inactive_since")} == {
+        # The league's earlier release goes with the retired row, or the pupil would play on one it never gave this admission.
+        assert {key: rows[0][key] for key in ("team_id", "nummer", "rolle", "inactive_since", "released_on")} == {
             "team_id": TEAM_OID,
             "nummer": "17",
             "rolle": None,
             "inactive_since": None,
+            "released_on": None,
         }
 
 
@@ -902,8 +886,8 @@ class TestASeatGrantingNothingHereIsRefused:
 
     @pytest.mark.parametrize(
         ("operation", "identifier"),
-        [("read", OTTO), ("admit", NORA), ("decline", OTTO)],
-        ids=("read by another team's seat", "admit by a seat in another season", "decline by another team's seat"),
+        [("read", OTTO), ("admit", NORA), ("decline", THEO)],
+        ids=("read by another team's seat", "admit by a seat in another season", "decline by the Trainer alone"),
     )
     async def test_a_seat_granting_nothing_here_is_refused_and_writes_nothing(
         self, mongo_replica_set_url: str, operation: str, identifier: str
@@ -924,33 +908,6 @@ class TestASeatGrantingNothingHereIsRefused:
 
         assert code == Code.ROLE_NOT_HELD
         assert after == before
-
-
-class TestTheTrainerDecidesNoRegistrierung:
-    """An admission is the release the participation contract gives the Ansprechperson and the Stellvertretung alone."""
-
-    @pytest.mark.parametrize("operation", ["admit", "decline"])
-    async def test_the_trainers_decision_is_refused_and_writes_nothing(self, mongo_replica_set_url: str, operation: str):
-        async with on_a_league(mongo_replica_set_url) as (database, client):
-            registrierung_id = await seed(database, registrierung_document())
-            before = await everything_in(database)
-            call = {
-                "admit": lambda: admit(database, client, registrierung_id, identifier=THEO),
-                "decline": lambda: decline(database, client, registrierung_id, identifier=THEO),
-            }[operation]
-            code = await refused_code(call())
-
-            after = await everything_in(database)
-
-        assert code == Code.ROLE_NOT_HELD
-        assert after == before
-
-    async def test_the_trainer_reads_the_open_registrierungen(self, mongo_replica_set_url: str):
-        async with on_a_league(mongo_replica_set_url) as (database, client):
-            registrierung_id = await seed(database, registrierung_document())
-            listed = [row.registrierung_id for row in (await read(database, client, identifier=THEO)).registrierungen]
-
-        assert listed == [registrierung_id]
 
 
 class TestTheDecline:

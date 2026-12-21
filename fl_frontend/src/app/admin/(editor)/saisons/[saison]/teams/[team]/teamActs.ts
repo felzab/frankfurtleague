@@ -5,6 +5,7 @@ import { z } from "zod";
 import { action, blankIsNull, numberBox, PAGE_HOLDER } from "@/core/action";
 import { COPY } from "@/core/copy/shared";
 import {
+  spielerPostSpielerRelease,
   teamsDeleteTeam,
   teamsPutAustritt,
   teamsPutKontaktSeat,
@@ -12,6 +13,7 @@ import {
   teamsResendKontaktConfirmation,
 } from "@/core/generated/client/sdk";
 import {
+  SpielerPostSpielerReleaseParams,
   TeamsDeleteTeamParams,
   TeamsPutAustrittBody,
   TeamsPutAustrittParams,
@@ -96,6 +98,16 @@ export const sendSeatLink = action({
   input: z.object(TeamsResendKontaktConfirmationParams.shape),
   run: async ({ team_id, saison_id, seat }) => {
     await teamsResendKontaktConfirmation(team_id, saison_id, seat);
+    return { ok: true, value: undefined };
+  },
+});
+
+export const releaseSpieler = action({
+  lane: "admin",
+  name: "releaseSpieler",
+  input: z.object(SpielerPostSpielerReleaseParams.shape),
+  run: async ({ spieler_id, saison_id }) => {
+    await spielerPostSpielerRelease(spieler_id, saison_id);
     return { ok: true, value: undefined };
   },
 });

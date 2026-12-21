@@ -1,3 +1,4 @@
+import secrets
 from collections.abc import Mapping
 from datetime import datetime
 from http import HTTPStatus
@@ -18,6 +19,7 @@ from app.api.spieler.crud import (
     owe_the_kader_notice,
     refuse_a_closed_kader,
     refuse_a_full_kader,
+    release_the_kader,
 )
 from app.api.spieler.schemas import (
     FLPatchSpielerSaisonPayload,
@@ -432,3 +434,55 @@ async def reactivate_saison_spieler(
             )
 
     await transact(db, bring_the_spieler_back)
+
+
+@router.post(
+    f"{by_id('spieler_id')}/saisons/{{saison_id}}/release",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Release one waiting Spieler of a squad for play",
+)
+async def post_spieler_release(
+    spieler_id: CustomObjectId,
+    saison_id: str,
+    saison_spieler_collection: SaisonSpielerCollection,
+    saison_teams_collection: SaisonTeamsCollection,
+    saisons_collection: SaisonsCollection,
+    outbox_collection: OutboxCollection,
+    db: DBClient,
+    today: GermanDay,
+    germany_now: GermanyNow,
+) -> None:
+    """Release this pupil's squad row of the season as of today, and mail each confirmed seat of the team.
+
+    A row released already or ausgetragen stays as it stands, and nobody is mailed. A finished season's squad is refused.
+    """
+
+    nonce = secrets.token_hex(8)
+
+    async def release_the_spieler(session: AsyncClientSession) -> None:
+        # The row first, so an id no squad of the season holds answers 404 rather than a refusal about its season.
+        row_raw = await pull_one_from_db(
+            collection=saison_spieler_collection,
+            db_filter={"spieler_id": spieler_id, "saison_id": saison_id},
+            projection=["team_id"],
+            session=session,
+        )
+        released = await release_the_kader(
+            saison_spieler_collection=saison_spieler_collection,
+            saison_teams_collection=saison_teams_collection,
+            saisons_collection=saisons_collection,
+            outbox_collection=outbox_collection,
+            saison_id=saison_id,
+            team_id=row_raw["team_id"],
+            spieler_id=spieler_id,
+            today=today,
+            nonce=nonce,
+            now=germany_now,
+            session=session,
+        )
+        if released.rows > 0:
+            await record_act(
+                collection=saison_spieler_collection, action="spieler.released", record_id=spieler_id, saison_id=saison_id, session=session
+            )
+
+    await transact(db, release_the_spieler)

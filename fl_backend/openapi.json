@@ -76,7 +76,6 @@
           "bericht_elfmeter_in_the_gruppe",
           "aufstellung_locked",
           "aufstellung_spiel_undated",
-          "aufstellung_nominee_without_shortage",
           "bewerbung_already_decided",
           "bewerbung_schule_unusable",
           "bewerbung_window_closed",
@@ -172,7 +171,7 @@
           "kader_nummer_outside_range",
           "kader_stufe_not_allowed",
           "spieler_not_in_kader",
-          "spieler_not_freigegeben",
+          "spieler_not_released",
           "state_ergebnis_on_a_non_event",
           "state_forfeit_without_two_sides",
           "swap_not_a_swap",
@@ -1080,6 +1079,7 @@
           "spieler.photo_removed",
           "spieler.deregistered",
           "spieler.reactivated",
+          "spieler.released",
           "spieler.einwilligung_withdrawn",
           "schiedsrichter.created",
           "schiedsrichter.changed",
@@ -2697,22 +2697,6 @@
             ],
             "title": "First Name"
           },
-          "freigegeben_at": {
-            "anyOf": [
-              {
-                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Freigegeben At"
-          },
-          "is_nachnominiert": {
-            "title": "Is Nachnominiert",
-            "type": "boolean"
-          },
           "last_name": {
             "anyOf": [
               {
@@ -2745,6 +2729,18 @@
               }
             ]
           },
+          "released_on": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Released On"
+          },
           "rolle": {
             "anyOf": [
               {
@@ -2768,8 +2764,7 @@
           "nummer",
           "position",
           "rolle",
-          "is_nachnominiert",
-          "freigegeben_at"
+          "released_on"
         ],
         "title": "FLAufstellungSpieler",
         "type": "object"
@@ -5514,21 +5509,6 @@
         "title": "FLKaderReleaseData",
         "type": "object"
       },
-      "FLKaderReleaseResponse": {
-        "description": "What a squad's release took: every live row of it the league had not released, 0 where none was waiting.",
-        "properties": {
-          "released": {
-            "minimum": 0.0,
-            "title": "Released",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "released"
-        ],
-        "title": "FLKaderReleaseResponse",
-        "type": "object"
-      },
       "FLKaderResponse": {
         "description": "A team's squad for one season, live and ausgetragen rows alike, with the Stufen the season's rules offer.",
         "properties": {
@@ -5586,18 +5566,6 @@
             "title": "First Name",
             "type": "string"
           },
-          "freigegeben_at": {
-            "anyOf": [
-              {
-                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Freigegeben At"
-          },
           "inactive_since": {
             "anyOf": [
               {
@@ -5650,6 +5618,18 @@
               }
             ]
           },
+          "released_on": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Released On"
+          },
           "rolle": {
             "anyOf": [
               {
@@ -5690,11 +5670,60 @@
           "rolle",
           "is_nachnominiert",
           "inactive_since",
-          "freigegeben_at",
+          "released_on",
           "nummer_double",
           "version"
         ],
         "title": "FLKaderRow",
+        "type": "object"
+      },
+      "FLKaderWaitingRow": {
+        "description": "A pupil of a squad whose release the league still owes, as the team editor lists them.",
+        "properties": {
+          "first_name": {
+            "minLength": 1,
+            "title": "First Name",
+            "type": "string"
+          },
+          "is_nachnominiert": {
+            "title": "Is Nachnominiert",
+            "type": "boolean"
+          },
+          "last_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Name"
+          },
+          "spieler_id": {
+            "pattern": "^[0-9a-fA-F]{24}$",
+            "title": "Spieler Id",
+            "type": "string"
+          },
+          "stufe": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FLSpielerStufe"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "spieler_id",
+          "first_name",
+          "last_name",
+          "stufe",
+          "is_nachnominiert"
+        ],
+        "title": "FLKaderWaitingRow",
         "type": "object"
       },
       "FLKoRundeResponse": {
@@ -7323,7 +7352,7 @@
         "type": "object"
       },
       "FLOverviewKaderRow": {
-        "description": "A club still in the season whose squad holds a live row the league has not released, whose pupil no line-up names.",
+        "description": "A club still in the season whose squad holds a live row the league has not released, listed once pupils no longer register.",
         "properties": {
           "kind": {
             "const": "kader_waiting",
@@ -7350,7 +7379,7 @@
         "type": "object"
       },
       "FLOverviewKontaktRow": {
-        "description": "A club still in the season none of whose contact persons has confirmed, so that nobody there can be reached.",
+        "description": "A club still in the season holding no confirmed signatory, so that nobody there can agree to a match or admit a pupil.",
         "properties": {
           "kind": {
             "const": "kontakt_missing",
@@ -15099,18 +15128,6 @@
             "title": "First Name",
             "type": "string"
           },
-          "freigegeben_at": {
-            "anyOf": [
-              {
-                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Freigegeben At"
-          },
           "inactive_since": {
             "anyOf": [
               {
@@ -15152,6 +15169,18 @@
           "nummer_double": {
             "title": "Nummer Double",
             "type": "boolean"
+          },
+          "released_on": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Released On"
           },
           "spieler_id": {
             "pattern": "^[0-9a-fA-F]{24}$",
@@ -15195,7 +15224,7 @@
           "stufe",
           "is_nachnominiert",
           "inactive_since",
-          "freigegeben_at",
+          "released_on",
           "nummer_double"
         ],
         "title": "FLSpielerAdminRow",
@@ -15381,18 +15410,6 @@
       "FLSpielerSaisonKader": {
         "description": "The squad row the editor stands on, with the name its club plays the season under.",
         "properties": {
-          "freigegeben_at": {
-            "anyOf": [
-              {
-                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Freigegeben At"
-          },
           "inactive_since": {
             "anyOf": [
               {
@@ -15433,6 +15450,18 @@
                 "type": "null"
               }
             ]
+          },
+          "released_on": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Released On"
           },
           "rolle": {
             "anyOf": [
@@ -15480,7 +15509,7 @@
           "team_name",
           "is_nachnominiert",
           "inactive_since",
-          "freigegeben_at",
+          "released_on",
           "nummer_double"
         ],
         "title": "FLSpielerSaisonKader",
@@ -15775,18 +15804,6 @@
       "FLSpielerSelfKaderRow": {
         "description": "One squad row as its own pupil reads it, with the name the club played that season under.",
         "properties": {
-          "freigegeben_at": {
-            "anyOf": [
-              {
-                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Freigegeben At"
-          },
           "inactive_since": {
             "anyOf": [
               {
@@ -15823,6 +15840,18 @@
                 "type": "null"
               }
             ]
+          },
+          "released_on": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Released On"
           },
           "rolle": {
             "anyOf": [
@@ -15873,7 +15902,7 @@
           "rolle",
           "is_nachnominiert",
           "inactive_since",
-          "freigegeben_at",
+          "released_on",
           "tore"
         ],
         "title": "FLSpielerSelfKaderRow",
@@ -17905,9 +17934,11 @@
             "type": "array"
           },
           "kader_waiting": {
-            "minimum": 0.0,
+            "items": {
+              "$ref": "#/components/schemas/FLKaderWaitingRow"
+            },
             "title": "Kader Waiting",
-            "type": "integer"
+            "type": "array"
           },
           "link": {
             "anyOf": [
@@ -18586,11 +18617,10 @@
           "payload_refused",
           "bewerbung_submission_subject_unresolved",
           "spieler_not_in_kader",
-          "spieler_not_freigegeben",
+          "spieler_not_released",
           "eligibility_disqualified",
           "state_forfeit_without_two_sides",
           "state_ergebnis_on_a_non_event",
-          "aufstellung_nominee_without_shortage",
           "rules_qualifiers_above_gruppe",
           "rules_points_out_of_order",
           "rules_forfeit_sieger_not_ahead",
@@ -24323,6 +24353,51 @@
         ]
       }
     },
+    "/api/spieler/{spieler_id}/saisons/{saison_id}/release": {
+      "post": {
+        "description": "Release this pupil's squad row of the season as of today, and mail each confirmed seat of the team.\n\nA row released already or ausgetragen stays as it stands, and nobody is mailed. A finished season's squad is refused.",
+        "operationId": "spieler_post_spieler_release",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "spieler_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-fA-F]{24}$",
+              "title": "Spieler Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "saison_id",
+            "required": true,
+            "schema": {
+              "title": "Saison Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure",
+            "description": "A refusal or a fault, its status naming which"
+          }
+        },
+        "security": [
+          {
+            "AdminKey": []
+          }
+        ],
+        "summary": "Release one waiting Spieler of a squad for play",
+        "tags": [
+          "spieler"
+        ]
+      }
+    },
     "/api/spieler/{spieler_id}/teams/{team_id}/saisons/{saison_id}": {
       "delete": {
         "description": "Take a player out of this team's squad for the season, as any contact seat of the team may, the row staying.\n\nThe person stays in the league and is mailed the change, and only an administrator brings the row back.",
@@ -25425,7 +25500,7 @@
     },
     "/api/teams/{team_id}/saisons/{saison_id}/kader/release": {
       "post": {
-        "description": "Release, as of today, every live squad row of this team's season the league has not released, `released` counting them.\n\nPressed again it takes the rows admitted since; each confirmed seat is mailed the count where the press released any.",
+        "description": "Release, as of today, every live squad row of this team's season the league has not released.\n\nPressed again it takes the rows admitted since; each confirmed seat is mailed the count where the press released any.",
         "operationId": "teams_post_kader_release",
         "parameters": [
           {
@@ -25449,14 +25524,7 @@
           }
         ],
         "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FLKaderReleaseResponse"
-                }
-              }
-            },
+          "204": {
             "description": "Successful Response"
           },
           "default": {

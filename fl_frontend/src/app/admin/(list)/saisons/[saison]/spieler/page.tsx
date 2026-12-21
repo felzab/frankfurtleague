@@ -5,7 +5,7 @@ import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { getAdminSaisons } from "@/features/saisons/queries";
 import { getSpielerAdmin } from "@/features/spieler/queries";
-import { rowState } from "@/features/spieler/rowChip";
+import { nomineeNote, rowState } from "@/features/spieler/rowChip";
 import { personName } from "@/features/spieler/spielerName";
 import { filterValue } from "@/kit/filterValue";
 import { ListPage } from "@/kit/ListPage";
@@ -29,7 +29,7 @@ const STATES = {
   nominee: { label: COPY.shared.state.nominee, holds: (row: FLSpielerAdminRow) => row.inactive_since === null && row.is_nachnominiert },
   unreleased: {
     label: COPY.shared.state.notReleased,
-    holds: (row: FLSpielerAdminRow) => row.inactive_since === null && row.freigegeben_at === null,
+    holds: (row: FLSpielerAdminRow) => row.inactive_since === null && row.released_on === null,
   },
   deregistered: { label: COPY.kader.deregistered, holds: (row: FLSpielerAdminRow) => row.inactive_since !== null },
 };
@@ -44,6 +44,7 @@ function rowOf(saison: string, row: FLSpielerAdminRow): TableRow {
     name: { record: personName(row) },
     href: ROUTES.adminSpielerRecord.path(saison, row.spieler_id),
     chip: rowState(row),
+    line: nomineeNote(row),
     muted: row.inactive_since !== null,
     cells: {
       team: row.team_name === null ? COPY.shared.noValue : { record: row.team_name },

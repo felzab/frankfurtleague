@@ -53,6 +53,8 @@ LINA, OLE, MIA, NEWCOMER, LEAVER = (ObjectId(f"6890a1b2c3d4e5f6074700{n}") for n
 AWAY_PUPIL = ObjectId("6890a1b2c3d4e5f607470051")
 
 HOME_SEAT, AWAY_SEAT = "ansprech.heim@schule.example.org", "ansprech.gast@schule.example.org"
+# The Trainer's seat alone, which signs nothing for the club and enters its line-ups all the same.
+HOME_TRAINER = "trainer.heim@schule.example.org"
 # The home club's seat for the next season alone.
 LATER_SAISON_ID, LATER_SEAT = "2027", "ansprech.folge@schule.example.org"
 ADMIN = "admin@example.org"
@@ -66,9 +68,10 @@ LOCKED = datetime(2026, 11, 14, 14, 30, tzinfo=UTC)
 PLAYED = datetime(2026, 11, 14, 17, tzinfo=UTC)
 
 
-def _junction(team_id: ObjectId, name: str, seat: str, *, saison_id: str = SAISON_ID) -> dict[str, Any]:
+def _junction(team_id: ObjectId, name: str, seat: str, *, saison_id: str = SAISON_ID, trainer: str | None = None) -> dict[str, Any]:
     ansprech = documents.kontaktperson_document("Anna", confirmed_at="2026-01-06", email=seat, phone="+49 69 90009199")
-    kontakte = {**{seat: None for seat in KONTAKT_SEATS}, "ansprechperson": ansprech, "trainer_is_also": None}
+    seated = None if trainer is None else documents.kontaktperson_document("Theo", confirmed_at="2026-01-06", email=trainer)
+    kontakte = {**{seat: None for seat in KONTAKT_SEATS}, "ansprechperson": ansprech, "trainer": seated, "trainer_is_also": None}
     return documents.saison_team_document(saison_id, team_id, name, name[:3].upper(), kontakte=kontakte)
 
 
@@ -93,7 +96,9 @@ async def on_a_saison(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMong
         await database[Collection.SPIELTAGE].insert_many(
             [documents.spieltag_document(spieltag_id, SAISON_ID, position) for spieltag_id, position in ((FIRST_SPIELTAG, 1), (SPIELTAG, 2))]
         )
-        await database[Collection.SAISON_TEAMS].insert_many([_junction(HOME, "Alpha", HOME_SEAT), _junction(AWAY, "Beta", AWAY_SEAT)])
+        await database[Collection.SAISON_TEAMS].insert_many(
+            [_junction(HOME, "Alpha", HOME_SEAT, trainer=HOME_TRAINER), _junction(AWAY, "Beta", AWAY_SEAT)]
+        )
         await database[Collection.SPIELORTE].insert_one(documents.spielort_document(SPIELORT, "Halle Ost"))
         await database[Collection.SPIELE].insert_many(
             [
@@ -239,7 +244,7 @@ async def test_a_seats_first_save_creates_the_aufstellung_the_screen_then_reads(
     """The squad, the matchday by its stored position, the ground by its name, each side with its Kürzel, and the act recorded."""
 
     async with on_a_saison(mongo_replica_set_url) as (database, client):
-        written = await seat_saves(database, client, _payload(LINA, OLE, starters=1, formation="4-4-2"))
+        written = await seat_saves(database, client, _payload(LINA, OLE, starters=1, formation="4-4-2"), seat=HOME_TRAINER)
         stored = await database[Collection.AUFSTELLUNGEN].find_one({"spiel_id": SPIEL, "team_id": HOME})
         answer = await seat_reads(database, client)
         acts = await acts_of(database)
@@ -361,8 +366,7 @@ async def test_a_pupil_the_aufstellung_names_outside_the_teams_kader_is_named_of
         nummer=None,
         position=None,
         rolle=None,
-        is_nachnominiert=False,
-        freigegeben_at=None,
+        released_on=None,
     )
 
     assert (read.named, reread.named) == ([named], [named])
@@ -380,20 +384,6 @@ async def test_a_save_judges_its_names_against_the_kader_and_the_stored_aufstell
         read = await seat_reads(database, client)
 
     assert (refused, [row.first_name for row in read.named]) == (Code.SPIELER_NOT_IN_KADER, ["Weg"])
-
-
-async def test_a_pupil_the_league_has_not_released_is_refused_to_the_seat_and_the_administrator(mongo_replica_set_url: str):
-    """Named, the pupil would play unreleased, which the league is fined for; the administration releases first."""
-
-    async with on_a_saison(mongo_replica_set_url) as (database, client):
-        await database[Collection.SAISON_SPIELER].update_one({"spieler_id": MIA, "saison_id": SAISON_ID}, {"$set": {"freigegeben_at": None}})
-        by_the_seat = await refusal_of(seat_saves(database, client, _payload(OLE, MIA)))
-        by_the_administrator = await refusal_of(admin_saves(database, client, _payload(OLE, MIA)))
-        waiting = [row.freigegeben_at for row in (await seat_reads(database, client)).kader if row.spieler_id == MIA]
-        released = await seat_saves(database, client, _payload(OLE, LINA))
-
-    assert (by_the_seat, by_the_administrator) == ((Code.SPIELER_NOT_FREIGEGEBEN, [("spieler", 1, "spieler_id")]),) * 2
-    assert (waiting, released) == ([None], FLVersionResponse(version=0))
 
 
 async def the_saison_ends(database: AsyncDatabase) -> None:

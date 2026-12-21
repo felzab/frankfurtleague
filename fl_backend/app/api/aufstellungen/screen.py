@@ -243,8 +243,7 @@ def _compose(
             nummer=None,
             position=None,
             rolle=None,
-            is_nachnominiert=False,
-            freigegeben_at=None,
+            released_on=None,
         )
 
     spiel = state.spiel

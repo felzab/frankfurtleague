@@ -37,9 +37,8 @@ function aufstellungSpielerOf(spieler: FLAufstellungSpieler, gone: boolean): Auf
     nummer: shirtNumber(spieler.nummer),
     position: spieler.position === null ? undefined : { record: spieler.position },
     mark: rolleMarkOf(spieler.rolle),
-    nominee: spieler.is_nachnominiert,
     // A pupil the league has not released, whom the save refuses newly named.
-    ...(!gone && spieler.freigegeben_at === null ? { locked: COPY.shared.state.notReleased } : {}),
+    ...(!gone && spieler.released_on === null ? { locked: COPY.shared.state.notReleased } : {}),
     // A pupil the stored line-up names whom the squad no longer holds: deregistered or erased since.
     gone: gone ? COPY.kader.deregistered : undefined,
   };

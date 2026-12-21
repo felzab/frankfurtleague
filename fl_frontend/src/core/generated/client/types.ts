@@ -42,7 +42,6 @@ export const Code = {
   bericht_elfmeter_in_the_gruppe: "bericht_elfmeter_in_the_gruppe",
   aufstellung_locked: "aufstellung_locked",
   aufstellung_spiel_undated: "aufstellung_spiel_undated",
-  aufstellung_nominee_without_shortage: "aufstellung_nominee_without_shortage",
   bewerbung_already_decided: "bewerbung_already_decided",
   bewerbung_schule_unusable: "bewerbung_schule_unusable",
   bewerbung_window_closed: "bewerbung_window_closed",
@@ -138,7 +137,7 @@ export const Code = {
   kader_nummer_outside_range: "kader_nummer_outside_range",
   kader_stufe_not_allowed: "kader_stufe_not_allowed",
   spieler_not_in_kader: "spieler_not_in_kader",
-  spieler_not_freigegeben: "spieler_not_freigegeben",
+  spieler_not_released: "spieler_not_released",
   state_ergebnis_on_a_non_event: "state_ergebnis_on_a_non_event",
   state_forfeit_without_two_sides: "state_forfeit_without_two_sides",
   swap_not_a_swap: "swap_not_a_swap",
@@ -550,6 +549,7 @@ export const FLAction = {
   spielerphoto_removed: "spieler.photo_removed",
   spielerderegistered: "spieler.deregistered",
   spielerreactivated: "spieler.reactivated",
+  spielerreleased: "spieler.released",
   spielereinwilligung_withdrawn: "spieler.einwilligung_withdrawn",
   schiedsrichtercreated: "schiedsrichter.created",
   schiedsrichterchanged: "schiedsrichter.changed",
@@ -1117,11 +1117,10 @@ export const FLSpielerPosition = {
  */
 export interface FLAufstellungSpieler {
   first_name: string | null;
-  freigegeben_at: string | null;
-  is_nachnominiert: boolean;
   last_name: string | null;
   nummer: string | null;
   position: FLSpielerPosition | null;
+  released_on: string | null;
   rolle: FLSpielerRolle | null;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   spieler_id: string;
@@ -2370,26 +2369,18 @@ export interface FLKaderReleaseData {
 }
 
 /**
- * What a squad's release took: every live row of it the league had not released, 0 where none was waiting.
- */
-export interface FLKaderReleaseResponse {
-  /** @minimum 0 */
-  released: number;
-}
-
-/**
  * One squad row as its team's seat holder reads it, the surname whole and no address or telephone number.
  */
 export interface FLKaderRow {
   /** @minLength 1 */
   first_name: string;
-  freigegeben_at: string | null;
   inactive_since: string | null;
   is_nachnominiert: boolean;
   last_name: string | null;
   nummer: string | null;
   nummer_double: boolean;
   position: FLSpielerPosition | null;
+  released_on: string | null;
   rolle: FLSpielerRolle | null;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   spieler_id: string;
@@ -2413,6 +2404,19 @@ export interface FLKaderResponse {
   allowed_stufen: FLSpielerStufe[];
   kader: FLKaderRow[];
   kader_room: FLKaderRoom;
+}
+
+/**
+ * A pupil of a squad whose release the league still owes, as the team editor lists them.
+ */
+export interface FLKaderWaitingRow {
+  /** @minLength 1 */
+  first_name: string;
+  is_nachnominiert: boolean;
+  last_name: string | null;
+  /** @pattern ^[0-9a-fA-F]{24}$ */
+  spieler_id: string;
+  stufe: FLSpielerStufe | null;
 }
 
 /**
@@ -3611,7 +3615,7 @@ export const FLOverviewKontaktRowKind = {
 } as const;
 
 /**
- * A club still in the season none of whose contact persons has confirmed, so that nobody there can be reached.
+ * A club still in the season holding no confirmed signatory, so that nobody there can agree to a match or admit a pupil.
  */
 export interface FLOverviewKontaktRow {
   kind: FLOverviewKontaktRowKind;
@@ -3628,7 +3632,7 @@ export const FLOverviewKaderRowKind = {
 } as const;
 
 /**
- * A club still in the season whose squad holds a live row the league has not released, whose pupil no line-up names.
+ * A club still in the season whose squad holds a live row the league has not released, listed once pupils no longer register.
  */
 export interface FLOverviewKaderRow {
   kind: FLOverviewKaderRowKind;
@@ -5478,12 +5482,12 @@ export interface FLSpieleSpielplanAdminResponse {
 export interface FLSpielerAdminRow {
   /** @minLength 1 */
   first_name: string;
-  freigegeben_at: string | null;
   inactive_since: string | null;
   is_nachnominiert: boolean;
   last_name: string | null;
   nummer: string | null;
   nummer_double: boolean;
+  released_on: string | null;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   spieler_id: string;
   stufe: FLSpielerStufe | null;
@@ -5525,12 +5529,12 @@ export interface FLSpielerPublic {
  * The squad row the editor stands on, with the name its club plays the season under.
  */
 export interface FLSpielerSaisonKader {
-  freigegeben_at: string | null;
   inactive_since: string | null;
   is_nachnominiert: boolean;
   nummer: string | null;
   nummer_double: boolean;
   position: FLSpielerPosition | null;
+  released_on: string | null;
   rolle: FLSpielerRolle | null;
   stufe: FLSpielerStufe | null;
   /** @pattern ^[0-9a-fA-F]{24}$ */
@@ -5570,11 +5574,11 @@ export interface FLSpielerSaisonAdminResponse {
  * One squad row as its own pupil reads it, with the name the club played that season under.
  */
 export interface FLSpielerSelfKaderRow {
-  freigegeben_at: string | null;
   inactive_since: string | null;
   is_nachnominiert: boolean;
   nummer: string | null;
   position: FLSpielerPosition | null;
+  released_on: string | null;
   rolle: FLSpielerRolle | null;
   saison_id: string;
   stufe: FLSpielerStufe | null;
@@ -6105,8 +6109,7 @@ export interface FLTeamSaisonFacts {
 export interface FLTeamSaisonAdminResponse {
   gruppe_locked: boolean;
   gruppen: FLTeamGruppeOffer[];
-  /** @minimum 0 */
-  kader_waiting: number;
+  kader_waiting: FLKaderWaitingRow[];
   link: FLTeamLinkState | null;
   logo_id: string | null;
   membership: FLTeamMembership | null;
@@ -6232,11 +6235,10 @@ export const FieldCode = {
   payload_refused: "payload_refused",
   bewerbung_submission_subject_unresolved: "bewerbung_submission_subject_unresolved",
   spieler_not_in_kader: "spieler_not_in_kader",
-  spieler_not_freigegeben: "spieler_not_freigegeben",
+  spieler_not_released: "spieler_not_released",
   eligibility_disqualified: "eligibility_disqualified",
   state_forfeit_without_two_sides: "state_forfeit_without_two_sides",
   state_ergebnis_on_a_non_event: "state_ergebnis_on_a_non_event",
-  aufstellung_nominee_without_shortage: "aufstellung_nominee_without_shortage",
   rules_qualifiers_above_gruppe: "rules_qualifiers_above_gruppe",
   rules_points_out_of_order: "rules_points_out_of_order",
   rules_forfeit_sieger_not_ahead: "rules_forfeit_sieger_not_ahead",

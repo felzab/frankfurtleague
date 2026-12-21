@@ -10,8 +10,10 @@ import { getSaisonOverview } from "@/features/saisons/queries";
 import { vorschlagActs, zusageAct } from "@/features/spielbestaetigungen/answerActs";
 import { adminSpielName } from "@/features/spiele/blocks";
 import { saveSpiel } from "@/features/spiele/saveSpiel";
+import { releaseKader } from "@/features/teams/kaderActs";
 import { KONTAKT_SEATS } from "@/features/teams/team";
 import { ListPage } from "@/kit/ListPage";
+import { PressAct } from "@/kit/PressAct";
 import { DECLINED_CHIP, EXPIRED_CHIP } from "@/kit/stateChips";
 
 import { AppointmentDialog } from "./AppointmentDialog";
@@ -149,15 +151,22 @@ function rowOf(row: FLOverviewRow, card: FLOverviewCardName, saison: string, bew
         id: row.team_id,
         href: ROUTES.adminTeam.path(saison, row.team_id),
         name: { record: row.name },
-        line: ADMIN_COPY.saison.noConfirmedAddress,
+        line: ADMIN_COPY.saison.noConfirmedSignatory,
       };
-    // The club's editor, where its squad is released; keyed apart from the club's own contact row on the same card.
+    // Leading to the club's editor, which names the waiting pupils; keyed apart from the club's contact row on the same card.
     case "kader_waiting":
       return {
         id: `${row.kind}/${row.team_id}`,
         href: ROUTES.adminTeam.path(saison, row.team_id),
         name: { record: row.name },
-        line: COPY.shared.state.notReleased,
+        line: COPY.shared.line([COPY.shared.kader, COPY.shared.state.notReleased]),
+        acts: (
+          <PressAct
+            act={{ verb: "release" }}
+            run={releaseKader}
+            payload={{ team_id: row.team_id, saison_id: saison }}
+          />
+        ),
       };
   }
   const { chip, line, acts } = openOf(row);

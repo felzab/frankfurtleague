@@ -12,45 +12,23 @@ from app.core.codes import Code
 from app.core.exceptions import APIError
 from app.shared.schemas.bounds import AUFSTELLUNG_STARTERS_MAX
 
-# One past a side, so a line-up can name more regular players than start.
+# One past a side, so a line-up can name more pupils than start.
 REGULAR = [ObjectId() for _ in range(12)]
 NOMINEES = [ObjectId() for _ in range(2)]
 KADER = [
-    *({"spieler_id": pupil, "is_nachnominiert": False, "freigegeben_at": "2026-08-01"} for pupil in REGULAR),
-    *({"spieler_id": pupil, "is_nachnominiert": True, "freigegeben_at": "2026-08-01"} for pupil in NOMINEES),
+    *({"spieler_id": pupil, "is_nachnominiert": False, "released_on": "2026-08-01"} for pupil in REGULAR),
+    *({"spieler_id": pupil, "is_nachnominiert": True, "released_on": "2026-08-01"} for pupil in NOMINEES),
 ]
 LIVE_KADER = [{**row, "inactive_since": None} for row in KADER]
 
 
-def judged(entries: list[FLAufstellungEntry]) -> APIError | None:
-    """The refusal a save naming `entries` meets, none of them newly named, or None: judged as the save judges, every rule in its order."""
+def test_twelve_named_pupils_save_with_late_entries_among_them():
+    """A released late entry plays as any other pupil does, so no count of regular pupils beside them refuses the line-up."""
 
-    try:
-        judge_the_names(entries=entries, new=set(), nameless=0, kader=LIVE_KADER)
-    except APIError as refusal:
-        return refusal
+    named = [*REGULAR[:10], *NOMINEES]
+    entries = [FLAufstellungEntry(spieler_id=pupil, starts=False, slot=None) for pupil in named]
 
-    return None
-
-
-@pytest.mark.parametrize(
-    ("regular", "nominees", "refused"),
-    [
-        pytest.param(10, 1, False, id="one nominee into a gap of one"),
-        pytest.param(9, 2, False, id="two nominees into a gap of two"),
-        pytest.param(10, 2, True, id="two nominees into a gap of one"),
-        pytest.param(11, 1, True, id="a nominee beside eleven regular players"),
-        pytest.param(12, 0, False, id="twelve regular players and no nominee"),
-    ],
-)
-def test_nominees_fill_the_gap_below_eleven_and_no_more(regular: int, nominees: int, refused: bool):
-    """Off by one here and a club fields a nominee a regular player's place was owed to, or is refused one it was owed."""
-
-    refusal = judged([FLAufstellungEntry(spieler_id=pupil, starts=False, slot=None) for pupil in [*REGULAR[:regular], *NOMINEES[:nominees]]])
-
-    assert (refusal is not None and refusal.error_code == Code.AUFSTELLUNG_NOMINEE_WITHOUT_SHORTAGE) is refused
-    # The bound the screen words the eleven from: dropped, its line would fall to the unexpected one.
-    assert refusal is None or [(fault.path, fault.bounds) for fault in refusal.faults] == [(("spieler",), {"max": AUFSTELLUNG_STARTERS_MAX})]
+    judge_the_names(entries=entries, new=set(named), nameless=0, kader=LIVE_KADER)
 
 
 def test_a_pupil_newly_named_outside_the_live_kader_is_refused_on_each_entry_naming_one():
@@ -70,6 +48,21 @@ def test_a_pupil_newly_named_outside_the_live_kader_is_refused_on_each_entry_nam
         (Code.SPIELER_NOT_IN_KADER, ("spieler", 1, "spieler_id")),
         (Code.SPIELER_NOT_IN_KADER, ("spieler", 3, "spieler_id")),
     ]
+
+
+def test_a_pupil_newly_named_while_unreleased_is_refused_and_one_named_before_stays():
+    """Named, the pupil would play without the release the participation agreement requires; the administration releases first."""
+
+    waiting, named_before = ObjectId(), ObjectId()
+    unreleased = {"is_nachnominiert": False, "inactive_since": None, "released_on": None}
+    kader = [*LIVE_KADER, {"spieler_id": waiting, **unreleased}, {"spieler_id": named_before, **unreleased}]
+    entries = [FLAufstellungEntry(spieler_id=pupil, starts=False, slot=None) for pupil in (REGULAR[0], waiting, named_before)]
+    saved = {"spieler": [{"spieler_id": named_before, "starts": False}]}
+
+    with pytest.raises(APIError) as refused:
+        judge_the_names(entries=entries, new=newly_named(entries, saved), nameless=0, kader=kader)
+
+    assert [(fault.code, fault.path) for fault in refused.value.faults] == [(Code.SPIELER_NOT_RELEASED, ("spieler", 1, "spieler_id"))]
 
 
 def test_a_first_save_judges_everyone_it_names_against_the_kader():
@@ -117,7 +110,7 @@ def refusals_of(entries: list[dict[str, Any]], *, formation: str = "ohne") -> li
     ],
 )
 def test_the_list_names_each_pupil_once_and_a_side_of_starters_at_most(entries: list[dict[str, Any]], refusals: list[Any]):
-    """A `>=` refuses a team ticking a whole side; a pupil named twice counts twice towards the shortage above."""
+    """A `>=` refuses a team ticking a whole side; a pupil named twice holds two places in the match."""
 
     assert refusals_of(entries) == refusals
 

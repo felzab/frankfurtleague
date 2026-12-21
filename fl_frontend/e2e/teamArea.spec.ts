@@ -87,10 +87,10 @@ test("a contact answers the date, admits the pupil and enters the line-up", asyn
   const aufstellung = box(page, "Aufstellung");
   const pitch = aufstellung.getByRole("group", { name: /^(Tor|Abwehr|Mittelfeld|Angriff)$/ });
   const free = aufstellung.getByRole("button", { name: "Aufstellen", exact: true });
-  /** Names a regular pupil through the free spot or the „+“ `place` is: the pupil just admitted is a nominee, locked. */
+  /** Names a pupil through the free spot or the „+“ `place` is, past the one just admitted, who waits for his release, locked. */
   const lineUp = async (place: Locator) => {
     await place.click();
-    await (await spotPupils(page)).filter({ hasNotText: "Nachnominiert" }).first().click();
+    await (await spotPupils(page)).filter({ hasNotText: "Nicht freigegeben" }).first().click();
   };
   // Each spot filled before the next is pressed: a press landing before the choice would open the same spot again.
   for (let count = 1; count <= STARTING; count++) {

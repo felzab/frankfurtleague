@@ -765,10 +765,7 @@ class MadeUpLeague:
         return self.seats(Mail(owner, sent_on, False), states)
 
     def journey_seat(self, team_name: str, ansprechperson: Mapping[str, str], stellvertretung: SeatState | None = None) -> None:
-        """One Ansprechperson, seated a month ago on `team_name`'s running season and confirmed next day, never on a departing club.
-
-        An Ansprechperson, since a journey answers a date and admits a pupil as no Trainer may.
-        """
+        """One Ansprechperson, as no Trainer answers a date or admits a pupil, on `team_name`'s running season, never a departing club's."""
 
         if team_name == DESKTOP["departing"]["team"]:
             raise ValueError(f"{team_name} holds a journey's seat and departs in another journey")
@@ -844,11 +841,12 @@ class MadeUpLeague:
     def _requests(self) -> None:
         running = self.running
         # Match 11, Birke against Linde next week, asked two weeks ago, as the pass asks three weeks out with a week's deadline,
-        # and declined by Birke's Trainer three days ago for the next day at the same hour, which clashes with nothing.
+        # and declined three days ago by Birke's Ansprechperson, whose seat stands empty since, for the next day at the same
+        # hour, which clashes with nothing.
         proposed = running.spiel(11)
         decline = compose_answer_update(
             answer="declined",
-            seat="trainer",
+            seat="ansprechperson",
             vorschlag=FLSpielbestaetigungAppointment(date=self.day(8), time=proposed["time"]),
             reason="Am Spieltag ist unsere Halle belegt.",
             today=self.day(-3),
@@ -928,7 +926,7 @@ class MadeUpLeague:
             position=position,
             nummer=nummer,
             inactive_since=None if retired_on is None else self.day(retired_on),
-            freigegeben_at=starts,
+            released_on=starts,
         )
 
     def _kader_rows(self) -> None:

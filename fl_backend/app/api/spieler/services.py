@@ -161,10 +161,10 @@ def build_live_kader_filter(*, saison_id: str, team_id: CustomObjectId, excludin
 
 
 def build_waiting_kader_filter(*, saison_id: str, team_id: CustomObjectId) -> Mapping[str, Any]:
-    """The live rows of one squad the league has not released, which a release takes and the team editor counts."""
+    """The live rows of one squad the league has not released."""
 
     # A retired row waits for nothing: its re-admission writes it afresh, unreleased.
-    return {"saison_id": saison_id, "team_id": team_id, "inactive_since": None, "freigegeben_at": None}
+    return {"saison_id": saison_id, "team_id": team_id, "inactive_since": None, "released_on": None}
 
 
 def find_full_kader_refusal(*, room: FLKaderRoom, nominee: bool) -> APIError | None:
@@ -233,12 +233,21 @@ def build_kader_pipeline(*, saison_id: str, team_id: CustomObjectId | None) -> l
                 "rolle": 1,
                 "is_nachnominiert": 1,
                 "inactive_since": 1,
-                "freigegeben_at": 1,
+                "released_on": 1,
                 "version": 1,
             }
         },
         # The id last, so two pupils of one name keep one order between two reads.
         {"$sort": {"first_name": 1, "last_name": 1, "spieler_id": 1}},
+    ]
+
+
+def build_waiting_kader_pipeline(*, saison_id: str, team_id: CustomObjectId) -> list[Mapping[str, Any]]:
+    """One squad's rows a release would take, each named and in the squad's own order."""
+
+    return [
+        {"$match": build_waiting_kader_filter(saison_id=saison_id, team_id=team_id)},
+        *build_kader_pipeline(saison_id=saison_id, team_id=team_id),
     ]
 
 
@@ -449,7 +458,7 @@ def build_self_saison_pipeline(*, identifier: str, saison_id: str) -> list[Mappi
                             "rolle": 1,
                             "is_nachnominiert": 1,
                             "inactive_since": 1,
-                            "freigegeben_at": 1,
+                            "released_on": 1,
                             # One list in the draw's order: no fixture is both played and to come, and a pupil taken out
                             # has no club whose next ones are theirs.
                             "spiele": {

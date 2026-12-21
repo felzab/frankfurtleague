@@ -215,10 +215,7 @@ async def _pull_the_teams_open_row(
     records: RecordCollections,
     session: AsyncClientSession,
 ) -> Mapping[str, Any]:
-    """The pending registration a signatory's press names, judged in its session.
-
-    `role_not_held` alike for an unknown id, another team's row and a press from the Trainer's seat alone.
-    """
+    """The pending registration a signatory's press names, `role_not_held` alike for an unknown id and another team's row."""
 
     registrierung_raw = await pull_registrierung(
         registrierungen_collection=registrierungen_collection, registrierung_id=registrierung_id, session=session

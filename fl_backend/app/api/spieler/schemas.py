@@ -126,7 +126,7 @@ class FLSaisonSpielerRow(Anchored):
     # The day this squad row was retired, which is not the day the person left the league.
     inactive_since: CustomOptionalDateString
     # The day the league released this row for play, its Freigabe; null while it waits, and again on each admission.
-    freigegeben_at: CustomOptionalDateString
+    released_on: CustomOptionalDateString
     version: int
 
 
@@ -144,7 +144,7 @@ class FLSpielerAdminRow(BaseReadModel):
     stufe: FLSpielerStufe | None
     is_nachnominiert: bool
     inactive_since: CustomOptionalDateString
-    freigegeben_at: CustomOptionalDateString
+    released_on: CustomOptionalDateString
     # Judged within the row's own squad: two clubs' number 7 are two shirts.
     nummer_double: bool
 
@@ -178,7 +178,7 @@ class FLSpielerSaisonKader(_SaisonSpielerWritable, BaseReadModel):
     team_name: str | None
     is_nachnominiert: bool
     inactive_since: CustomOptionalDateString
-    freigegeben_at: CustomOptionalDateString
+    released_on: CustomOptionalDateString
     nummer_double: bool
 
 
@@ -216,7 +216,7 @@ class FLKaderRow(BaseReadModel):
     # Set, the row is ausgetragen and read-only to a representative: only the administrator brings it back.
     inactive_since: CustomOptionalDateString
     # Null while the league has not released the row, which keeps its pupil out of every line-up.
-    freigegeben_at: CustomOptionalDateString
+    released_on: CustomOptionalDateString
     # Composed on read and stored nowhere, so it cannot go stale beside the rows it compares.
     nummer_double: bool
     # The writes counted so far, which the editor's save sends back.
@@ -240,10 +240,14 @@ class FLKaderResponse(BaseReadModel):
     kader: list[FLKaderRow]
 
 
-class FLKaderReleaseResponse(BaseReadModel):
-    """What a squad's release took: every live row of it the league had not released, 0 where none was waiting."""
+class FLKaderWaitingRow(BaseModel):
+    """A pupil of a squad whose release the league still owes, as the team editor lists them."""
 
-    released: int = Field(ge=0)
+    spieler_id: CustomObjectId
+    first_name: CustomNonEmptyString
+    last_name: str | None
+    stufe: FLSpielerStufe | None
+    is_nachnominiert: bool
 
 
 class _KaderRowFields(BasePayload):
@@ -295,7 +299,7 @@ class FLSpielerSelfKaderRow(BaseModel):
     rolle: FLSpielerRolle | None
     is_nachnominiert: bool
     inactive_since: CustomOptionalDateString
-    freigegeben_at: CustomOptionalDateString
+    released_on: CustomOptionalDateString
     # Their goals of the season as the Torschützen count them, for every club they played it for: their own figure,
     # whatever their consent withholds from the public list.
     tore: int = Field(ge=0)

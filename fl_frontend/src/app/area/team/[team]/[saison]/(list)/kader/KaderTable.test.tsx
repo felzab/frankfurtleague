@@ -30,7 +30,7 @@ const row = (spieler_id: string, first_name: string, nummer: string | null, roll
   stufe: "Q2",
   rolle,
   is_nachnominiert: false,
-  freigegeben_at: "2026-08-01",
+  released_on: "2026-08-01",
   inactive_since: null,
   version,
 });
@@ -38,12 +38,12 @@ const row = (spieler_id: string, first_name: string, nummer: string | null, roll
 // The read's order is by name; the page lists by shirt number, so a row's place on the page is not its place in the read.
 const KADER = [row("64b000000000000000000001", "Anna", "11", "kapitaen", 3), row("64b000000000000000000002", "Ben", "4", null, 7)];
 
-function drawn() {
+function drawn(kader = KADER) {
   return renderUnderNext(
     <ListQueryScope>
       <KaderTable
         head={{ nameLabel: COPY.shared.name, columns: [] }}
-        read={{ allowed_stufen: ["Q1", "Q2"], kader_room: { size: KADER.length, cap: 18 }, kader: KADER }}
+        read={{ allowed_stufen: ["Q1", "Q2"], kader_room: { size: kader.length, cap: 18 }, kader }}
         team={TEAM}
         saison={SAISON}
         rules={{}}
@@ -57,6 +57,14 @@ async function openRow(name: string) {
   await userEvent.click(await screen.findByRole("button", { name }));
   return screen.findByRole("dialog");
 }
+
+// The harm: two pupils keep one shirt number until the match, since the save takes a shared number and no line but this
+// one tells the team, whose whole squad waits for its release while it hands the numbers out.
+it("names a shared shirt number on rows still waiting for the league's release", () => {
+  drawn(KADER.map((one) => ({ ...one, nummer: "4", nummer_double: true, released_on: null })));
+
+  expect(screen.getAllByText(COPY.kader.nummerDouble)).toHaveLength(2);
+});
 
 describe("the Kader's dialog", () => {
   // The harm: a save or an „Austragen“ landing on another player than the one whose row was pressed, the list being in

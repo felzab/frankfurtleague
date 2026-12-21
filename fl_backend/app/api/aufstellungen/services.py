@@ -15,7 +15,7 @@ from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.crud import refuse, refuse_faults
 from app.core.exceptions import APIError, FieldFault
-from app.shared.schemas.bounds import AUFSTELLUNG_DUE_DAYS, AUFSTELLUNG_LOCK_HOURS, AUFSTELLUNG_REMINDER_DAYS, AUFSTELLUNG_STARTERS_MAX
+from app.shared.schemas.bounds import AUFSTELLUNG_DUE_DAYS, AUFSTELLUNG_LOCK_HOURS, AUFSTELLUNG_REMINDER_DAYS
 from app.shared.schemas.literals import SIDES, FLSpielSide
 
 _LOCK_BEFORE: Final = timedelta(hours=AUFSTELLUNG_LOCK_HOURS)
@@ -146,31 +146,14 @@ def find_not_in_kader_refusal(
 def find_unreleased_refusal(
     *, entries: Sequence[FLAufstellungEntry], new: set[ObjectId], kader: Sequence[Mapping[str, Any]]
 ) -> tuple[FieldFault, ...]:
-    """`spieler_not_freigegeben`: a pupil newly named holds a squad row the league has released, so one named before stays."""
+    """`spieler_not_released`: a pupil newly named holds a squad row the league has released, so one named before stays."""
 
     # Only a live row the league has not released: a pupil holding no live row is `spieler_not_in_kader`'s.
-    waiting = {row["spieler_id"] for row in kader if row["inactive_since"] is None and row["freigegeben_at"] is None}
+    waiting = {row["spieler_id"] for row in kader if row["inactive_since"] is None and row["released_on"] is None}
     return tuple(
-        FieldFault(path=("spieler", index, "spieler_id"), code=Code.SPIELER_NOT_FREIGEGEBEN, status=HTTPStatus.CONFLICT)
+        FieldFault(path=("spieler", index, "spieler_id"), code=Code.SPIELER_NOT_RELEASED, status=HTTPStatus.CONFLICT)
         for index, entry in enumerate(entries)
         if entry.spieler_id in new & waiting
-    )
-
-
-def find_nominee_refusal(*, entries: Sequence[FLAufstellungEntry], kader: Sequence[Mapping[str, Any]]) -> FieldFault | None:
-    """`aufstellung_nominee_without_shortage`: a line-up names nominees only into the gap its regular players leave below eleven."""
-
-    # A pupil holding no squad row of the club, and an entry naming nobody, count as regular players: only a row says who
-    # was nominated late.
-    nominees = {row["spieler_id"] for row in kader if row["is_nachnominiert"]}
-    named_nominees = sum(entry.spieler_id in nominees for entry in entries)
-    regular = len(entries) - named_nominees
-    if named_nominees <= max(0, AUFSTELLUNG_STARTERS_MAX - regular):
-        return None
-
-    # The bound on the list, so the screen words the eleven from the server rather than a copied figure.
-    return FieldFault(
-        path=("spieler",), code=Code.AUFSTELLUNG_NOMINEE_WITHOUT_SHORTAGE, status=HTTPStatus.CONFLICT, bounds={"max": AUFSTELLUNG_STARTERS_MAX}
     )
 
 
@@ -180,7 +163,6 @@ def judge_the_names(*, entries: Sequence[FLAufstellungEntry], new: set[ObjectId]
     refuse_faults(
         find_not_in_kader_refusal(entries=entries, new=new, nameless=nameless, kader=kader),
         find_unreleased_refusal(entries=entries, new=new, kader=kader),
-        find_nominee_refusal(entries=entries, kader=kader),
     )
 
 
@@ -213,9 +195,8 @@ def build_aufstellung_kader_pipeline(*, saison_id: str, team_id: ObjectId) -> li
                 "nummer": 1,
                 "position": 1,
                 "rolle": 1,
-                "is_nachnominiert": 1,
                 "inactive_since": 1,
-                "freigegeben_at": 1,
+                "released_on": 1,
                 # The number as the shirt reads it, so `7` comes before `10`; with four digits at most, a row holding none comes last.
                 _NUMMER_ORDER: {"$convert": {"input": "$nummer", "to": "int", "onError": 10000, "onNull": 10000}},
             }
