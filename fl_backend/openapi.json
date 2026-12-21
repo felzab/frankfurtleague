@@ -1079,6 +1079,7 @@
           "spieler.photo_removed",
           "spieler.deregistered",
           "spieler.reactivated",
+          "spieler.released",
           "spieler.einwilligung_withdrawn",
           "schiedsrichter.created",
           "schiedsrichter.changed",
@@ -5508,21 +5509,6 @@
         "title": "FLKaderReleaseData",
         "type": "object"
       },
-      "FLKaderReleaseResponse": {
-        "description": "What a squad's release took: every live row of it the league had not released, 0 where none was waiting.",
-        "properties": {
-          "released": {
-            "minimum": 0.0,
-            "title": "Released",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "released"
-        ],
-        "title": "FLKaderReleaseResponse",
-        "type": "object"
-      },
       "FLKaderResponse": {
         "description": "A team's squad for one season, live and ausgetragen rows alike, with the Stufen the season's rules offer.",
         "properties": {
@@ -5689,6 +5675,55 @@
           "version"
         ],
         "title": "FLKaderRow",
+        "type": "object"
+      },
+      "FLKaderWaitingRow": {
+        "description": "A pupil of a squad whose release the league still owes, as the team editor lists them.",
+        "properties": {
+          "first_name": {
+            "minLength": 1,
+            "title": "First Name",
+            "type": "string"
+          },
+          "is_nachnominiert": {
+            "title": "Is Nachnominiert",
+            "type": "boolean"
+          },
+          "last_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Name"
+          },
+          "spieler_id": {
+            "pattern": "^[0-9a-fA-F]{24}$",
+            "title": "Spieler Id",
+            "type": "string"
+          },
+          "stufe": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FLSpielerStufe"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "spieler_id",
+          "first_name",
+          "last_name",
+          "stufe",
+          "is_nachnominiert"
+        ],
+        "title": "FLKaderWaitingRow",
         "type": "object"
       },
       "FLKoRundeResponse": {
@@ -17913,9 +17948,11 @@
             "type": "array"
           },
           "kader_waiting": {
-            "minimum": 0.0,
+            "items": {
+              "$ref": "#/components/schemas/FLKaderWaitingRow"
+            },
             "title": "Kader Waiting",
-            "type": "integer"
+            "type": "array"
           },
           "link": {
             "anyOf": [
@@ -24330,6 +24367,51 @@
         ]
       }
     },
+    "/api/spieler/{spieler_id}/saisons/{saison_id}/release": {
+      "post": {
+        "description": "Release this pupil's squad row of the season as of today, and mail each confirmed seat of the team.\n\nA row released already or ausgetragen stays as it stands, and nobody is mailed. A finished season's squad is refused.",
+        "operationId": "spieler_post_spieler_release",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "spieler_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-fA-F]{24}$",
+              "title": "Spieler Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "saison_id",
+            "required": true,
+            "schema": {
+              "title": "Saison Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure",
+            "description": "A refusal or a fault, its status naming which"
+          }
+        },
+        "security": [
+          {
+            "AdminKey": []
+          }
+        ],
+        "summary": "Release one waiting Spieler of a squad for play",
+        "tags": [
+          "spieler"
+        ]
+      }
+    },
     "/api/spieler/{spieler_id}/teams/{team_id}/saisons/{saison_id}": {
       "delete": {
         "description": "Take a player out of this team's squad for the season, as any contact seat of the team may, the row staying.\n\nThe person stays in the league and is mailed the change, and only an administrator brings the row back.",
@@ -25432,7 +25514,7 @@
     },
     "/api/teams/{team_id}/saisons/{saison_id}/kader/release": {
       "post": {
-        "description": "Release, as of today, every live squad row of this team's season the league has not released, `released` counting them.\n\nPressed again it takes the rows admitted since; each confirmed seat is mailed the count where the press released any.",
+        "description": "Release, as of today, every live squad row of this team's season the league has not released.\n\nPressed again it takes the rows admitted since; each confirmed seat is mailed the count where the press released any.",
         "operationId": "teams_post_kader_release",
         "parameters": [
           {
@@ -25456,14 +25538,7 @@
           }
         ],
         "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FLKaderReleaseResponse"
-                }
-              }
-            },
+          "204": {
             "description": "Successful Response"
           },
           "default": {

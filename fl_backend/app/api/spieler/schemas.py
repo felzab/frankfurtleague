@@ -240,10 +240,14 @@ class FLKaderResponse(BaseReadModel):
     kader: list[FLKaderRow]
 
 
-class FLKaderReleaseResponse(BaseReadModel):
-    """What a squad's release took: every live row of it the league had not released, 0 where none was waiting."""
+class FLKaderWaitingRow(BaseModel):
+    """A pupil of a squad whose release the league still owes, as the team editor lists them."""
 
-    released: int = Field(ge=0)
+    spieler_id: CustomObjectId
+    first_name: CustomNonEmptyString
+    last_name: str | None
+    stufe: FLSpielerStufe | None
+    is_nachnominiert: bool
 
 
 class _KaderRowFields(BasePayload):

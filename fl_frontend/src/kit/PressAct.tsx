@@ -7,6 +7,7 @@ import { COPY } from "@/core/copy/shared";
 
 import { Button } from "./Button";
 import { actLabel } from "./dialogAct";
+import { useLocked } from "./draftUnsaved";
 import { toastAnswer } from "./Toast";
 import { answering } from "./useFormAction";
 
@@ -42,11 +43,14 @@ export function PressAct<Payload, Value>({
   payload: Payload;
 }) {
   const { isBusy, press } = usePressAct(COPY.shared.toast.done[act.verb]);
+  // The unsaved draft's reason, which an editor alone provides.
+  const locked = useLocked(undefined);
   return (
     <Button
       variant="primary"
       label={actLabel(act)}
       isBusy={isBusy}
+      locked={locked}
       onPress={() => press(() => run(payload))}
     />
   );

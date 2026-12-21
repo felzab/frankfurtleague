@@ -2683,6 +2683,19 @@ export const SpielerReactivateSaisonSpielerParams = zod.object({
 });
 
 /**
+ * Release this pupil's squad row of the season as of today, and mail each confirmed seat of the team.
+ *
+ * A row released already or ausgetragen stays as it stands, and nobody is mailed. A finished season's squad is refused.
+ * @summary Release one waiting Spieler of a squad for play
+ */
+export const spielerPostSpielerReleasePathSpielerIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
+
+export const SpielerPostSpielerReleaseParams = zod.object({
+  spieler_id: zod.string().regex(spielerPostSpielerReleasePathSpielerIdRegExp),
+  saison_id: zod.string(),
+});
+
+/**
  * Take a player out of this team's squad for the season, as any contact seat of the team may, the row staying.
  *
  * The person stays in the league and is mailed the change, and only an administrator brings the row back.
@@ -3264,7 +3277,7 @@ export const TeamsPostInvitationMailBody = zod
   .describe("The team's live link, to be mailed to its confirmed seats.");
 
 /**
- * Release, as of today, every live squad row of this team's season the league has not released, `released` counting them.
+ * Release, as of today, every live squad row of this team's season the league has not released.
  *
  * Pressed again it takes the rows admitted since; each confirmed seat is mailed the count where the press released any.
  * @summary Release every waiting row of this team's squad for play

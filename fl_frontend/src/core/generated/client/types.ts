@@ -549,6 +549,7 @@ export const FLAction = {
   spielerphoto_removed: "spieler.photo_removed",
   spielerderegistered: "spieler.deregistered",
   spielerreactivated: "spieler.reactivated",
+  spielerreleased: "spieler.released",
   spielereinwilligung_withdrawn: "spieler.einwilligung_withdrawn",
   schiedsrichtercreated: "schiedsrichter.created",
   schiedsrichterchanged: "schiedsrichter.changed",
@@ -2368,14 +2369,6 @@ export interface FLKaderReleaseData {
 }
 
 /**
- * What a squad's release took: every live row of it the league had not released, 0 where none was waiting.
- */
-export interface FLKaderReleaseResponse {
-  /** @minimum 0 */
-  released: number;
-}
-
-/**
  * One squad row as its team's seat holder reads it, the surname whole and no address or telephone number.
  */
 export interface FLKaderRow {
@@ -2411,6 +2404,19 @@ export interface FLKaderResponse {
   allowed_stufen: FLSpielerStufe[];
   kader: FLKaderRow[];
   kader_room: FLKaderRoom;
+}
+
+/**
+ * A pupil of a squad whose release the league still owes, as the team editor lists them.
+ */
+export interface FLKaderWaitingRow {
+  /** @minLength 1 */
+  first_name: string;
+  is_nachnominiert: boolean;
+  last_name: string | null;
+  /** @pattern ^[0-9a-fA-F]{24}$ */
+  spieler_id: string;
+  stufe: FLSpielerStufe | null;
 }
 
 /**
@@ -6108,8 +6114,7 @@ export interface FLTeamSaisonFacts {
 export interface FLTeamSaisonAdminResponse {
   gruppe_locked: boolean;
   gruppen: FLTeamGruppeOffer[];
-  /** @minimum 0 */
-  kader_waiting: number;
+  kader_waiting: FLKaderWaitingRow[];
   link: FLTeamLinkState | null;
   logo_id: string | null;
   membership: FLTeamMembership | null;

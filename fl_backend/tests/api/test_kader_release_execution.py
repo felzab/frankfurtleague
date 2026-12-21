@@ -1,4 +1,4 @@
-"""A squad's release by the league, pressed in the team editor, against a real database."""
+"""A squad's release by the league, whole and pupil by pupil, against a real database."""
 
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
@@ -8,11 +8,19 @@ import pytest
 from bson import ObjectId
 from pymongo.asynchronous.database import AsyncDatabase
 
+from app.api.spieler.admin_router import post_spieler_release
 from app.api.teams.admin_router import get_team_saison_admin, post_kader_release
 from app.core.collections import Collection
 from tests.acts import acting_as
 from tests.database import a_clean_database
-from tests.documents import kontaktperson_document, saison_document, saison_spieler_document, saison_team_document, team_document
+from tests.documents import (
+    kontaktperson_document,
+    saison_document,
+    saison_spieler_document,
+    saison_team_document,
+    spieler_document,
+    team_document,
+)
 from tests.handles import wired
 from tests.outbox import MAIL_NOW
 from tests.worker import worker_database
@@ -51,6 +59,9 @@ async def on_a_league(url: str) -> AsyncGenerator[AsyncDatabase]:
                 saison_team_document(SAISON_ID, OTHER, "Bieber", "BIE", _id=ObjectId(), kontakte=None),
             ]
         )
+        await database[Collection.SPIELER].insert_many(
+            [spieler_document(pupil, f"Kind {n}", "Muster") for n, pupil in enumerate((*WAITING, RELEASED, RETIRED, OTHERS))]
+        )
         await database[Collection.SAISON_SPIELER].insert_many(
             [
                 *(saison_spieler_document(pupil, SAISON_ID, TEAM, released_on=None) for pupil in WAITING),
@@ -63,16 +74,40 @@ async def on_a_league(url: str) -> AsyncGenerator[AsyncDatabase]:
         yield database
 
 
-async def release(database: AsyncDatabase) -> int:
+async def release(database: AsyncDatabase) -> None:
     with acting_as(ADMIN):
-        answer = await post_kader_release(
+        await post_kader_release(
             team_id=TEAM, saison_id=SAISON_ID, **wired(post_kader_release, database), db=database.client, today=TODAY, germany_now=MAIL_NOW
         )
-    return answer.released
 
 
-async def waiting_in_the_editor(database: AsyncDatabase) -> int:
-    return (await get_team_saison_admin(team_id=TEAM, saison_id=SAISON_ID, **wired(get_team_saison_admin, database), today=TODAY)).kader_waiting
+async def release_one(database: AsyncDatabase, spieler_id: ObjectId) -> None:
+    with acting_as(ADMIN):
+        await post_spieler_release(
+            spieler_id=spieler_id,
+            saison_id=SAISON_ID,
+            **wired(post_spieler_release, database),
+            db=database.client,
+            today=TODAY,
+            germany_now=MAIL_NOW,
+        )
+
+
+async def waiting_in_the_editor(database: AsyncDatabase) -> list[ObjectId]:
+    read = await get_team_saison_admin(team_id=TEAM, saison_id=SAISON_ID, **wired(get_team_saison_admin, database), today=TODAY)
+    return [row.spieler_id for row in read.kader_waiting]
+
+
+async def written(database: AsyncDatabase) -> tuple[dict[ObjectId, Any], list[Any], list[Any]]:
+    """Each squad row's release day and count, the mails with the number each names, and the acts recorded."""
+
+    rows = {
+        row["spieler_id"]: (row["released_on"], row["version"])
+        async for row in database[Collection.SAISON_SPIELER].find({}, {"spieler_id": 1, "released_on": 1, "version": 1})
+    }
+    mails = [(row["to"], row["data"]["count"]) async for row in database[Collection.OUTBOX].find({"kind": "kader_released"}).sort("to", 1)]
+    acts = [(row["action"], row["by"], row["record_id"], row["count"]) async for row in database[Collection.ACTION_LOG].find()]
+    return rows, mails, acts
 
 
 async def test_a_release_takes_the_teams_waiting_live_rows_alone_and_tells_its_seats_once(mongo_replica_set_url: str):
@@ -80,16 +115,12 @@ async def test_a_release_takes_the_teams_waiting_live_rows_alone_and_tells_its_s
 
     async with on_a_league(mongo_replica_set_url) as database:
         before = await waiting_in_the_editor(database)
-        first, again = await release(database), await release(database)
+        await release(database)
+        await release(database)
         after = await waiting_in_the_editor(database)
-        rows = {
-            row["spieler_id"]: (row["released_on"], row["version"])
-            async for row in database[Collection.SAISON_SPIELER].find({}, {"spieler_id": 1, "released_on": 1, "version": 1})
-        }
-        mails = [(row["to"], row["data"]["count"]) async for row in database[Collection.OUTBOX].find({"kind": "kader_released"}).sort("to", 1)]
-        acts = [(row["action"], row["by"], row["record_id"], row["count"]) async for row in database[Collection.ACTION_LOG].find()]
+        rows, mails, acts = await written(database)
 
-    assert (before, first, again, after) == (2, 2, 0, 0)
+    assert (before, after) == (WAITING, [])
     assert rows == {
         WAITING[0]: (TODAY, 1),
         WAITING[1]: (TODAY, 1),
@@ -99,3 +130,22 @@ async def test_a_release_takes_the_teams_waiting_live_rows_alone_and_tells_its_s
     }
     assert mails == [(SEATS[0], 2), (SEATS[1], 2)]
     assert acts == [("team.kader_released", ADMIN, TEAM, 2)]
+
+
+async def test_a_single_release_takes_the_named_pupils_row_alone_and_writes_nothing_pressed_again(mongo_replica_set_url: str):
+    """Both presses share one write, so one that forgot the pupil would release the whole squad, late entries nobody consented to included."""
+
+    async with on_a_league(mongo_replica_set_url) as database:
+        await release_one(database, WAITING[0])
+        await release_one(database, WAITING[0])
+        rows, mails, acts = await written(database)
+
+    assert rows == {
+        WAITING[0]: (TODAY, 1),
+        WAITING[1]: (None, 0),
+        RELEASED: ("2026-03-15", 0),
+        RETIRED: (None, 0),
+        OTHERS: (None, 0),
+    }
+    assert mails == [(SEATS[0], 1), (SEATS[1], 1)]
+    assert acts == [("spieler.released", ADMIN, WAITING[0], None)]

@@ -242,6 +242,15 @@ def build_kader_pipeline(*, saison_id: str, team_id: CustomObjectId | None) -> l
     ]
 
 
+def build_waiting_kader_pipeline(*, saison_id: str, team_id: CustomObjectId) -> list[Mapping[str, Any]]:
+    """One squad's rows a release would take, each named and in the squad's own order."""
+
+    return [
+        {"$match": build_waiting_kader_filter(saison_id=saison_id, team_id=team_id)},
+        *build_kader_pipeline(saison_id=saison_id, team_id=team_id),
+    ]
+
+
 def shared_nummern(rows: Sequence[Mapping[str, Any]]) -> frozenset[str]:
     """Each `nummer` two or more live rows of one squad wear, an ausgetragen row wearing none."""
 

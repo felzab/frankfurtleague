@@ -69,7 +69,6 @@ import type {
   FLInvitationMintResponse,
   FLInvitationsMailResponse,
   FLInvitationViewResponse,
-  FLKaderReleaseResponse,
   FLKaderResponse,
   FLKontaktSeatPayload,
   FLKontaktSeatResponse,
@@ -2979,6 +2978,27 @@ export const spielerReactivateSaisonSpieler = async (
   });
 };
 
+export const getSpielerPostSpielerReleaseUrl = (spielerId: string, saisonId: string) => {
+  return `/api/spieler/${encodeURIComponent(String(spielerId))}/saisons/${encodeURIComponent(String(saisonId))}/release`;
+};
+
+/**
+ * Release this pupil's squad row of the season as of today, and mail each confirmed seat of the team.
+ *
+ * A row released already or ausgetragen stays as it stands, and nobody is mailed. A finished season's squad is refused.
+ * @summary Release one waiting Spieler of a squad for play
+ */
+export const spielerPostSpielerRelease = async (
+  spielerId: string,
+  saisonId: string,
+  options?: Parameters<typeof adminKeyTransport>[1],
+): Promise<void> => {
+  return adminKeyTransport<void>(getSpielerPostSpielerReleaseUrl(spielerId, saisonId), {
+    ...options,
+    method: "POST",
+  });
+};
+
 export const getSpielerDeleteKaderRowUrl = (spielerId: string, teamId: string, saisonId: string) => {
   return `/api/spieler/${encodeURIComponent(String(spielerId))}/teams/${encodeURIComponent(String(teamId))}/saisons/${encodeURIComponent(String(saisonId))}`;
 };
@@ -3450,7 +3470,7 @@ export const getTeamsPostKaderReleaseUrl = (teamId: string, saisonId: string) =>
 };
 
 /**
- * Release, as of today, every live squad row of this team's season the league has not released, `released` counting them.
+ * Release, as of today, every live squad row of this team's season the league has not released.
  *
  * Pressed again it takes the rows admitted since; each confirmed seat is mailed the count where the press released any.
  * @summary Release every waiting row of this team's squad for play
@@ -3459,8 +3479,8 @@ export const teamsPostKaderRelease = async (
   teamId: string,
   saisonId: string,
   options?: Parameters<typeof adminKeyTransport>[1],
-): Promise<FLKaderReleaseResponse> => {
-  return adminKeyTransport<FLKaderReleaseResponse>(getTeamsPostKaderReleaseUrl(teamId, saisonId), {
+): Promise<void> => {
+  return adminKeyTransport<void>(getTeamsPostKaderReleaseUrl(teamId, saisonId), {
     ...options,
     method: "POST",
   });

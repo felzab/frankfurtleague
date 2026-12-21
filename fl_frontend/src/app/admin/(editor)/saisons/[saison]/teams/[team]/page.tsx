@@ -5,14 +5,16 @@ import { getAdminHolder } from "@/core/auth/guards";
 import { now } from "@/core/clock";
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
-import { dayIn, dayOf, formatDate, formatNumber } from "@/core/format";
+import { dayIn, dayOf, formatDate } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { removePicture } from "@/features/reports/removalActs";
 import { RemovalDialog } from "@/features/reports/RemovalDialog";
+import { personName } from "@/features/spieler/spielerName";
 import { gruppeOptions, trikotOptions } from "@/features/teams/options";
 import { getTeamSaisonAdmin } from "@/features/teams/queries";
 import { adminTeamChip } from "@/features/teams/team";
+import { NOMINEE_CHIP } from "@/kit/stateChips";
 import { adminIdParamOf } from "@/shared/utils/adminRead";
 import { pageMetadata } from "@/shared/utils/metadata";
 import { metadataFor } from "@/shared/utils/notFoundMetadata";
@@ -72,10 +74,13 @@ function rowOf(read: FLTeamSaisonAdminResponse, membership: FLTeamMembership, li
       live: link.invitation?.id ?? null,
       sendLocked: sendLockOf(link, saison),
     },
-    kader: {
-      facts: [{ label: COPY.shared.state.notReleased, value: { record: formatNumber(read.kader_waiting) }, figures: true }],
-      ...(read.kader_waiting === 0 ? { releaseLocked: WORDS.nobodyWaits } : {}),
-    },
+    waiting: read.kader_waiting.map((pupil) => ({
+      id: pupil.spieler_id,
+      href: ROUTES.adminSpielerRecord.path(saison.id, pupil.spieler_id),
+      name: { record: personName(pupil) },
+      ...(pupil.is_nachnominiert ? { chip: NOMINEE_CHIP } : {}),
+      ...(pupil.stufe === null ? {} : { line: { record: pupil.stufe } }),
+    })),
     ...(austritt === null ? {} : { departed: true }),
     austrittSetup:
       austritt !== null

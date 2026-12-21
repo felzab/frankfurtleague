@@ -69,6 +69,7 @@ type FLAction = Literal[
     "spieler.photo_removed",
     "spieler.deregistered",
     "spieler.reactivated",
+    "spieler.released",
     "spieler.einwilligung_withdrawn",
     "schiedsrichter.created",
     "schiedsrichter.changed",
