@@ -67,7 +67,10 @@ export type AufstellungSpieler = {
   position?: Words;
   /** The role the pupil holds in the squad: the armband on the circle and the boxed letter after the name. */
   mark?: RolleMarkProps;
-  /** Why no list may name the pupil while the line-up does not, shown in his facts' place; the last line-up leaves him out. */
+  /**
+   * Why no list may name the pupil, shown in his facts' place, the last line-up leaving him out; before the lock the reason
+   * his mark warns with where the line-up names him already.
+   */
   locked?: Copy;
   /**
    * What a pupil the squad no longer holds is: before the lock the reason his mark warns with, and once taken out then, no
@@ -313,7 +316,7 @@ export function Aufstellung({ spieler, value, nameless, onChange, last, words, r
     if (readOnly) return undefined;
     const refusal = faults?.[boxOf(pupil.id)];
     if (refusal !== undefined) return refusal;
-    return pastLock ? undefined : pupil.gone;
+    return pastLock ? undefined : (pupil.gone ?? pupil.locked);
   };
 
   const groundOf = (to: Place) => (to === "bench" || lines === null ? "card" : "pitch");

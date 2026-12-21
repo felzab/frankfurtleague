@@ -66,8 +66,8 @@ export function payloadOf(
 export const REFUSED_PUPIL = "spieler.";
 
 /**
- * `spieler_not_in_kader` names an entry by its index among those `sent`, an order the editor never showed, so each
- * fault of that kind is read back to its pupil's mark.
+ * `spieler_not_in_kader` and `spieler_not_released` name an entry by its index among those `sent`, an order the editor
+ * never showed, so each fault of either kind is read back to its pupil's mark.
  */
 export function refusedPupils(error: unknown, sent: readonly FLAufstellungEntry[]): Faulted | undefined {
   const refusal = asRefusal(error);
@@ -75,10 +75,12 @@ export function refusedPupils(error: unknown, sent: readonly FLAufstellungEntry[
   let pupils = 0;
   const faults = refusal.refusedFields.map((refused): Fault | FLRefusedField => {
     const [list, index] = refused.path;
-    const entry = refused.kind === "spieler_not_in_kader" && list === "spieler" && typeof index === "number" ? sent[index] : undefined;
+    const { kind, ctx } = refused;
+    if (kind !== "spieler_not_in_kader" && kind !== "spieler_not_released") return refused;
+    const entry = list === "spieler" && typeof index === "number" ? sent[index] : undefined;
     if (entry?.spieler_id == null) return refused;
     pupils += 1;
-    return { box: `changes.${REFUSED_PUPIL}${entry.spieler_id}`, kind: "spieler_not_in_kader", ctx: refused.ctx };
+    return { box: `changes.${REFUSED_PUPIL}${entry.spieler_id}`, kind, ctx };
   });
   return pupils === 0 ? undefined : { ok: false, errorCode: refusal.serverErrorCode, faults };
 }

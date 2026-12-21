@@ -266,15 +266,15 @@ describe("a line-up's spots", () => {
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: markOf(12) })));
   });
 
-  // The harm: a coach sees no sign on a spot whose pupil the save refuses or the squad no longer holds, or a sign with
-  // no reason anywhere, and learns it from the save.
+  // The harm: a coach sees no sign on a spot whose pupil the save refuses, the squad no longer holds or the league has not
+  // released since, or a sign with no reason anywhere, and fields a pupil who may not play.
   it("mark a spot whose pupil needs acting on with the warning, its reason in the spot's list and its description", async () => {
-    // A placeholder of the catalogue's, told apart from the other reason.
+    // A placeholder of the catalogue's, told apart from the other two reasons.
     const GONE = COPY.aufstellung.lockedLine;
     const marked = (readOnly: boolean) => (
       <Held
-        spieler={[pupil(2), { ...pupil(3), gone: GONE }, pupil(4)]}
-        start={lineUp({ 1: 2, 2: 3, 3: 4 })}
+        spieler={[pupil(2), { ...pupil(3), gone: GONE }, pupil(4), { ...pupil(5), locked: COPY.shared.state.notReleased }]}
+        start={lineUp({ 1: 2, 2: 3, 3: 4, 4: 5 })}
         faults={{ [`spieler.${idOf(2)}`]: COPY.kader.deregistered }}
         readOnly={readOnly}
       />
@@ -295,6 +295,7 @@ describe("a line-up's spots", () => {
     };
     warned(line(ABWEHR), 2, COPY.kader.deregistered);
     warned(line(ABWEHR), 3, GONE);
+    warned(line(ABWEHR), 5, COPY.shared.state.notReleased);
     const plain = line(ABWEHR).getByRole("button", { name: markOf(4) });
     expect(plain.getAttribute("aria-describedby")).toBeNull();
     expect(plain.querySelector(".lucide-triangle-alert")).toBeNull();
