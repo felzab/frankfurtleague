@@ -1276,7 +1276,7 @@ export const SERVER_COPY = catalogue({
       },
       provided: {
         heading: "Deine Angaben",
-        text: "Deine Daten haben wir von dir, deinem Team, der Person, die dich genannt hat, oder der Person, die dein Spiel pfeift. Kein Gesetz und kein Vertrag verpflichtet dich zu Angaben. Ohne die Pflichtfelder eines Formulars können wir es aber nicht annehmen. Mit deinem Geburtsdatum prüfen wir dein Mindestalter.",
+        text: "Deine Daten haben wir von dir, deinem Team, der Person, die dich genannt hat, oder der Person, die dein Spiel pfeift. Kein Gesetz verpflichtet dich zu Angaben. Ohne die Pflichtfelder eines Formulars können wir es aber nicht annehmen. Unterschreibst du den Vertrag mit der Liga, verlangt er dein Geburtsdatum und deine aktuellen Kontaktdaten. Mit deinem Geburtsdatum prüfen wir dein Mindestalter.",
       },
       website: {
         heading: "Website und Browser",
@@ -1343,7 +1343,7 @@ export const SERVER_COPY = catalogue({
           // A returning pupil's earlier squad rows stand until the season after their last.
           {
             name: "Kader und Aufstellungen",
-            content: "Name, E-Mail-Adresse, Geburtsdatum, Trikotnummer, Position, Stufe, Rolle, Einwilligungen, Foto",
+            content: "Name, E-Mail-Adresse, Geburtsdatum, Trikotnummer, Position, Stufe, Rolle, Freigabe, Einwilligungen, Foto",
             period: "bis zum Ende der Saison nach deiner letzten im Kader",
           },
           {
