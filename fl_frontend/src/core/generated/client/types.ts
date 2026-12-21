@@ -2614,10 +2614,6 @@ export interface FLKontaktSeatResponse {
   email: string | null;
 }
 
-export type FLKostenanteilCapEuros = 100;
-
-export type FLKostenbeitragEuros = 25;
-
 /**
  * What a fixture is awarded when one side does not appear, as both sides' goals rather than a margin.
  *
@@ -4092,7 +4088,6 @@ export interface FLPostRegistrierungPayload {
   last_name: string;
   nummer: string | null;
   position: FLSpielerPosition | null;
-  spielordnung_accepted: true;
   stufe: FLSpielerStufe | null;
   /**
    * @minLength 1

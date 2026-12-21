@@ -29,8 +29,8 @@ const Registrierung = z.object({
   nummer: blankIsNull(shape.nummer),
   position: blankIsNull(shape.position),
   stufe: blankIsNull(shape.stufe),
-  // Required as the box's own tick, „on“, so the press asks for it on its box rather than the write refusing it.
-  spielordnung_accepted: z.literal("on").transform(() => true as const),
+  // An acceptance nothing stores, so the press needs it ticked and the write is sent nothing of it.
+  spielordnung_accepted: z.literal("on"),
   [IDEMPOTENCY_KEY_FIELD]: z.uuid(),
 });
 
@@ -53,7 +53,7 @@ export const submitRegistrierung = action({
   input: Registrierung,
   boxes: ["email", "nummer"],
   examples: { first_name: exampleFirstName, last_name: exampleLastName },
-  run: async ({ [IDEMPOTENCY_KEY_FIELD]: key, ...registrierung }) => {
+  run: async ({ [IDEMPOTENCY_KEY_FIELD]: key, spielordnung_accepted: _accepted, ...registrierung }) => {
     try {
       await registrierungenPostRegistrierung(registrierung, { headers: { [IDEMPOTENCY_KEY_HEADER]: key } });
     } catch (error) {
