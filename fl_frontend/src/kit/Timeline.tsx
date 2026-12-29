@@ -59,6 +59,7 @@ export function Timeline({ label, items }: { label: Copy; items: readonly Checkp
   const slots = timeline();
   return (
     <ol
+      role="list"
       aria-label={label}
       className={slots.list()}>
       {items.map(({ title, spiel, outcome }, index) => (

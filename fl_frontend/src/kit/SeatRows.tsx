@@ -55,6 +55,7 @@ export function SeatRows({
   const row = actRow({ opens: false, sideActs: rows.some((seat) => seat.acts !== undefined) });
   return (
     <ul
+      role="list"
       aria-label={label}
       className={s.root()}>
       {rows.map((seat) => (

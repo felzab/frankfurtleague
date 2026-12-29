@@ -62,7 +62,9 @@ function Block({ block }: { block: ProseBlock }) {
     }
     case "links":
       return (
-        <ul className={slots.links()}>
+        <ul
+          role="list"
+          className={slots.links()}>
           {block.links.map((link) => (
             <li key={link.href}>
               <Link

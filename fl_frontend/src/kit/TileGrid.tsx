@@ -48,7 +48,9 @@ export function SchoolTiles({ schools }: { schools: readonly SchoolTile[] }) {
   const slots = grid({ kind: "school" });
   return (
     <BlockBox>
-      <ul className={slots.root()}>
+      <ul
+        role="list"
+        className={slots.root()}>
         {schools.map((school) => (
           <li
             key={school.href}
@@ -88,7 +90,9 @@ export function SponsorTiles({ sponsors }: { sponsors: readonly Sponsor[] }) {
   const slots = grid({ kind: "sponsor" });
   return (
     <BlockBox>
-      <ul className={slots.root()}>
+      <ul
+        role="list"
+        className={slots.root()}>
         {sponsors.map((sponsor) => (
           <li
             key={sponsor.href}

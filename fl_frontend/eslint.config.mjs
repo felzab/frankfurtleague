@@ -1368,6 +1368,8 @@ const eslintConfig = defineConfig([
         "error",
         { ...jsxA11y.flatConfigs.recommended.rules["jsx-a11y/no-interactive-element-to-noninteractive-role"][1], td: ["cell"] },
       ],
+      // A list without markers may say `list`: Safari stops announcing one Tailwind's base style took the markers from.
+      "jsx-a11y/no-redundant-roles": ["error", { nav: ["navigation"], ol: ["list"], ul: ["list"] }],
     },
   },
 

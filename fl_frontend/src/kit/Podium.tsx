@@ -71,7 +71,9 @@ export function Podium({ plaetze }: { plaetze: readonly [Platz, Platz, Platz, Pl
   const slots = podium();
   return (
     <div className={slots.root()}>
-      <ol className={slots.steps()}>
+      <ol
+        role="list"
+        className={slots.steps()}>
         {[first, second, third].map((team, index) => {
           const platz = (index + 1) as 1 | 2 | 3;
           const look = podium({ platz });

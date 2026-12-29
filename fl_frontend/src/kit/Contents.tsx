@@ -69,7 +69,7 @@ function useCurrentSection(entries: readonly ContentsEntry[]): string | undefine
 
 function Entries({ entries, current }: { entries: readonly ContentsEntry[]; current: string | undefined }) {
   return (
-    <ol>
+    <ol role="list">
       {entries.map((entry) => (
         <li key={entry.id}>
           <Link

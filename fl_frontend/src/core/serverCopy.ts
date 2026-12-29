@@ -1291,14 +1291,15 @@ export const SERVER_COPY = catalogue({
       },
       website: {
         heading: "Website und Browser",
-        browser: "Cookies setzt die Website nur für die Anmeldung und für Links, die du öffnest.",
+        browser:
+          "Cookies setzt die Website nur für die Anmeldung und für Links, die du öffnest. Ob du sie hell oder dunkel siehst, merkt sich dein Browser.",
         turnstile:
           "In öffentlichen Formularen prüft Cloudflare Turnstile anhand von Merkmalen deines Browsers und deiner Verbindung, ob ein Mensch sie abschickt, und nutzt diese Merkmale auch selbst verantwortlich, um automatisierte Zugriffe besser zu erkennen.",
       },
       published: {
         heading: "Was wir veröffentlichen",
         record:
-          "Auf der Website stehen Kader, Aufstellungen, Tore, Torschützenlisten, Karten, Beschreibungen von Teams und der Grund für einen Rückzug oder eine Disqualifikation.",
+          "Auf der Website stehen Kader, Aufstellungen, Tore, Torschützenlisten, Karten, Name und Anschrift der Schulen, Beschreibungen von Teams und der Grund für einen Rückzug oder eine Disqualifikation.",
         names:
           "Nur mit deiner Einwilligung zeigen wir deinen Vornamen und den Anfangsbuchstaben deines Nachnamens, auf der Website und auf Instagram. Sonst steht auf der Website „anonym“. Trikotnummer, Position und Rolle im Kader zeigen wir nur neben deinem Namen.",
         media: "Fotos, Videos und Interviews von dir zeigen wir ebenfalls nur mit deiner Einwilligung, auf der Website und auf Instagram.",

@@ -68,7 +68,9 @@ export function SpielEvents({ label, teams, items }: { label: Copy; teams: Recor
           className={slots.club({ side: "team2" })}
         />
       </div>
-      <ol aria-label={label}>
+      <ol
+        role="list"
+        aria-label={label}>
         {items.map(({ side, minute, name, kind, spoken, score, colour }, index) => (
           <li
             key={index}
