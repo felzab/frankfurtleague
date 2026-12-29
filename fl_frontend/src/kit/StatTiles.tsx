@@ -38,11 +38,11 @@ const tiles = tv({
     // Each tile takes three of the list's rows as its own, so tiles side by side set their values on one baseline and
     // stand one height.
     tile: "row-span-3 grid grid-rows-subgrid items-baseline gap-y-0.5 px-4 py-3",
-    // One line inside its tile, set without the capitals' tracking so „Schiedsrichter“, the longest label, takes the
-    // least room; never cut, since a label is what its value is read by, each layout's columns being wide enough.
-    label: "text-xs font-medium whitespace-nowrap text-fg-muted uppercase",
-    // A figure never breaks inside itself and is never cut, so no figure shows short of a digit.
-    value: "font-numeric text-xl font-semibold whitespace-nowrap",
+    // Set without the capitals' tracking so „Schiedsrichter“, the longest label, takes the least room; never cut, since a
+    // label is what its value is read by, and breaking only under text a visitor's browser enlarges.
+    label: "text-xs font-medium wrap-break-word hyphens-auto text-fg-muted uppercase",
+    // Never cut, so no figure shows short of a digit; a date too wide for its tile breaks between its parts.
+    value: "font-numeric text-xl font-semibold",
     line: "text-xs text-fg-muted",
     chipped: "flex flex-wrap items-center gap-x-2 gap-y-1",
   },
@@ -56,7 +56,7 @@ const tiles = tv({
     // Words wrap between themselves, a word longer than its tile at a hyphenation point, and only past that
     // anywhere, so a venue's name never runs over a narrow tile's edge.
     words: {
-      true: { value: "text-base break-words hyphens-auto whitespace-normal" },
+      true: { value: "text-base break-words hyphens-auto" },
     },
     // The five's fifth tile runs across both columns, and takes its one place once the five stand in one row.
     wide: {

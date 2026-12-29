@@ -73,7 +73,7 @@ export async function apply(page: Page, school: string, { isListed }: { isListed
   const team = box(page, "Team");
   await choose(page, team, /^Wunschfarbe/, "Rot");
   await typeInto(team.getByRole("textbox", { name: /^Voraussichtliche Kadergröße/ }), "14");
-  await typeInto(team.getByRole("textbox", { name: /^Davon im Verein/ }), "3");
+  await typeInto(team.getByRole("textbox", { name: /^Davon ab Verbandsliga/ }), "3");
 
   await page.getByRole("main").getByRole("button", { name: "Bewerbung abschicken" }).click();
   await expect(page.getByRole("main").getByRole("heading", { name: /^Bewerbung abgeschickt$/ })).toBeVisible();

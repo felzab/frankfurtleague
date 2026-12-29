@@ -37,7 +37,8 @@ const grid = tv({
   },
   variants: {
     kind: {
-      // The name breaks at its own hyphens, and is cut only beside a mark, which leaves it too little width.
+      // The name breaks at its own hyphens, one word wider than its tile inside itself, and is cut only beside a mark,
+      // which leaves it too little width.
       school: { content: "flex min-h-11 items-center gap-2 px-2.5 py-1 pointer-coarse:min-h-12" },
       sponsor: { content: "grid content-start gap-2 p-2 text-center" },
     },
@@ -70,7 +71,7 @@ export function SchoolTiles({ schools }: { schools: readonly SchoolTile[] }) {
                     muted={school.muted === true}
                   />
                 </span>
-                <span className="grid min-w-0">
+                <span className="grid min-w-0 wrap-break-word hyphens-auto">
                   <span className="flex min-w-0 items-center gap-2">
                     <span className={school.chip === undefined ? "min-w-0" : "truncate"}>{school.name.record}</span>
                     {school.chip !== undefined && <Chip {...school.chip} />}
