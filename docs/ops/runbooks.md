@@ -390,8 +390,9 @@ the ones it hides; its filters narrow the rows it holds and reach no others. A r
 `bewerbungen.saison_id`, run with `mongosh --file`
 ([section 23](#23-a-sitting-against-the-cluster)), tells how many there are.
 
-1. **Close the window**: in the season editor's „Bewerbungsfenster“ box, move its end to today or
-   pause it. The next submission is refused, and no row already written is touched.
+1. **Close the window**: pause it in the season editor's „Bewerbungsfenster“ box. The next
+   submission is refused, and no row already written is touched. An end moved to today still takes
+   applications until midnight.
 2. **Read the list for „Nicht gesendet“ within the 15 days.** A mailbox already holding
    `OPEN_LINKS_PER_MAILBOX` unanswered links of the season is mailed nothing for a new seat, and its
    sender is answered alike (`fl_backend/app/api/bewerbungen/public_router.py :: post_bewerbung`),
@@ -974,9 +975,11 @@ hourly passes as the pass's deadline needs, so a long first pass then is expecte
 
 **The owner's one-time steps, before and in the first season's first weeks:**
 
-- **Once, before the site's fixture confirmations first go out, the mail provider's plan is raised
-  above the Free plan's 100 mails a day.** The burst would spend a day's 100, and a sign-in code
-  refused that day is not sent again. The line goes once the plan is raised.
+- **Once, before the first registration links go out, the mail provider's plan is raised above the
+  Free plan's 100 mails a day.** Each pupil is mailed at least twice, at the registration and at the
+  admission, so a season's squads need far more than a day's 100. Past them every mail waits for the
+  next day, and a sign-in code refused that day is not sent again. The line goes once the plan is
+  raised.
 - **Once, when a referee first holds a booked fixture and a mail carrying „Widersprechen“ has gone
   out, the referee's match report and that mail's page are each opened on an iPhone and on one other
   phone**, which no automated run reaches. A page failing on either phone is a defect to fix, and
