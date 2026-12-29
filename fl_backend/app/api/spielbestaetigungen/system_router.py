@@ -64,11 +64,11 @@ from app.api.spielbestaetigungen.services import (
     junction_names_of,
     kostenanteil_of,
     notice_owed,
+    parties_due,
     parties_of,
     party_key,
     reason_to_close,
     reference_of,
-    request_is_due,
     side_of,
     spiel_mail_ansetzung_of,
     spiel_mail_appointment_of,
@@ -499,10 +499,10 @@ async def sweep_spielbestaetigungen(
             def plan_of(spiel: Mapping[str, Any]) -> _MintPlan:
                 plan = _MintPlan()
                 asked_before = any(spiel_id == spiel["_id"] for spiel_id, _ in moved)
-                if spiel["_id"] in waiting or not request_is_due(spiel=spiel, austritte=austritte, now=germany_now, asked_before=asked_before):
+                if spiel["_id"] in waiting:
                     return plan
 
-                for party in parties_of(spiel):
+                for party in parties_due(spiel=spiel, austritte=austritte, now=germany_now, asked_before=asked_before):
                     existing = held.get((spiel["_id"], party_key(party), current[spiel["_id"]]))
                     left = moved.get((spiel["_id"], party_key(party)), [])
                     plan.closed += len(left)

@@ -5452,13 +5452,13 @@ export interface FLSpieleAdminSingleResponse {
   saison_begun: boolean;
   saison_status: FLSaisonStatus;
   schiedsrichter: FLSpielEditorSchiedsrichter[];
+  schiedsrichter_request_on: string | null;
   spiel: FLSpielJoinedAdmin;
   spielbericht: FLSpielEditorBericht | null;
   spielbestaetigungen: FLSpielbestaetigungEditorRow[];
   spielorte: FLSpielEditorSpielort[];
   spieltag_end: string | null;
   spieltag_start: string | null;
-  stand_in_enterable: boolean;
   teams: FLSpielEditorTeam[] | null;
   without_einwilligung: FLSpielEditorWithoutEinwilligung[];
 }

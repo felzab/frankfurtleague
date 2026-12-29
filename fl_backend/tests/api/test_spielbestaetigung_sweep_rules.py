@@ -11,8 +11,8 @@ from app.api.spielbestaetigungen.services import (
     compose_spielbestaetigung,
     kostenanteil_of,
     notice_owed,
+    parties_due,
     reason_to_close,
-    request_is_due,
     team_state_of,
     teams_asked_as_it_stands,
 )
@@ -123,23 +123,27 @@ class TestAChangedShareReachesTheTeamsAskedAboutTheSpielAsItStands:
 
 
 class TestTheMintFirstAsksInsideItsWindow:
-    def test_a_spiel_today_is_not_asked(self):
-        """The floor's edge is a day and not the kick-off: a request's deadline lies before the day, so a match today is asked of nobody."""
+    def test_a_spiel_today_is_asked_of_its_referee_alone_until_the_kick_off(self):
+        """A stand-in booked in the morning is asked by mail as anybody; a club's deadline lies before the day."""
 
-        assert request_is_due(spiel=spiel(date=TODAY), austritte={}, now=NOW, asked_before=False) is False
+        today = spiel(date=TODAY)
+        before, after = (clock.german_instant(TODAY, time) for time in ("00:00:00", "23:59:00"))
+        due = [parties_due(spiel=today, austritte={}, now=now, asked_before=False) for now in (before, after)]
+
+        assert due == [[SCHIEDSRICHTER_PARTY], []]
 
     def test_a_team_gone_after_the_spiel_is_still_asked(self):
         """Its exit the day after the fixture, the club still plays it: only an exit by the fixture's day shuts the row."""
 
-        assert request_is_due(spiel=spiel(), austritte={ALPHA: days_after(day=spiel()["date"], days=1)}, now=NOW, asked_before=False) is True
+        assert parties_due(spiel=spiel(), austritte={ALPHA: days_after(day=spiel()["date"], days=1)}, now=NOW, asked_before=False)
 
     def test_a_team_gone_on_the_spiels_day_is_not_asked(self):
         """The next close shuts a row its club left by the fixture's day, so a request here would be minted afresh every pass."""
 
-        assert request_is_due(spiel=spiel(), austritte={ALPHA: spiel()["date"]}, now=NOW, asked_before=False) is False
+        assert parties_due(spiel=spiel(), austritte={ALPHA: spiel()["date"]}, now=NOW, asked_before=False) == []
 
     def test_a_spiel_past_the_window_is_not_asked_first(self):
-        assert request_is_due(spiel=spiel(date=days_after(day=TODAY, days=60)), austritte={}, now=NOW, asked_before=False) is False
+        assert parties_due(spiel=spiel(date=days_after(day=TODAY, days=60)), austritte={}, now=NOW, asked_before=False) == []
 
 
 class TestAPartyAskedIsAskedAboutAMoveAtOnce:

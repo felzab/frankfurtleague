@@ -156,7 +156,7 @@ class TestTheSweepAsksAboutNothingItCannotHelp:
     """Both halves driven: `has_taken_place` reads a record and never a date, and the pass walks the seasons itself."""
 
     async def test_a_pass_asks_about_the_coming_spiel_alone(self, mongo_replica_set_url: str):
-        """Today's fixture is the floor's edge; the past season's is dated inside the window, so only the season keeps it out."""
+        """Today's fixture is asked of its referee alone; the past season's is dated inside the window, so only the season keeps it out."""
 
         spiele = [
             a_spiel(SPIEL, 1, NEXT_WEEK),
@@ -170,9 +170,14 @@ class TestTheSweepAsksAboutNothingItCannotHelp:
         async with on_a_league(mongo_replica_set_url, spiele=spiele, junctions=junctions) as (database, client):
             await sweep(database, client)
 
-            asked = sorted({(row["saison_id"], str(row["spiel_id"])) for row in await rows(database)})
+            asked = sorted((row["saison_id"], str(row["spiel_id"]), row["party"]["kind"]) for row in await rows(database))
 
-        assert asked == [(SAISON_ID, str(SPIEL))]
+        assert asked == [
+            (SAISON_ID, str(SPIEL), "schiedsrichter"),
+            (SAISON_ID, str(SPIEL), "team"),
+            (SAISON_ID, str(SPIEL), "team"),
+            (SAISON_ID, str(TODAYS_SPIEL), "schiedsrichter"),
+        ]
 
     async def test_the_same_pass_twice_owes_each_mail_once(self, mongo_replica_set_url: str):
         """The rows the first pass stamped in the transaction owing their mails are what the second finds asked."""
@@ -293,8 +298,8 @@ class TestADiscardedDeclineIsNotAskedAgain:
         ]
         assert moved.new_ansetzungen == []
 
-    async def test_a_move_onto_today_ends_the_discard_and_tells_every_party_promising_nothing(self, mongo_replica_set_url: str):
-        """Nobody is asked about a match on its own day, so the close's notice is the last mail about it, the discarding club's too."""
+    async def test_a_move_onto_today_ends_the_discard_tells_each_team_and_asks_the_referee(self, mongo_replica_set_url: str):
+        """No team is asked about a match on its own day, so the close's notice is its last mail about it, the discarding team's too."""
 
         async with on_a_league(mongo_replica_set_url, spiele=[a_spiel(SPIEL, 1, NEXT_WEEK)]) as (database, client):
             await sweep(database, client)
@@ -304,12 +309,13 @@ class TestADiscardedDeclineIsNotAskedAgain:
             told, discarded = await sweep(database, client), row_of(await rows(database), team_id=BETA)
 
         today = {"team1": "Alpha", "team2": "Beta", "date": TODAY, "time": "18:00:00", "spielort": "Sportpark"}
-        assert (told.closed, told.requests, told.einteilungen) == (3, [], [])
+        assert (told.closed, told.requests, told.schiedsrichter_new_ansetzungen) == (3, [], [])
         # Alpha's row unanswered, Beta's the discard: each club told of the slot it was asked about.
         assert sorted(
             (sorted(r.address for r in notice.recipients), notice.old.date, notice.moved_to, notice.stays) for notice in told.new_ansetzungen
         ) == [(sorted(address(team_id, seat) for seat in KONTAKT_SEATS), NEXT_WEEK, today, True) for team_id in (ALPHA, BETA)]
-        assert [(notice.moved_to, notice.stays) for notice in told.schiedsrichter_new_ansetzungen] == [(today, True)]
+        left = {"team1": "Alpha", "team2": "Beta", "date": NEXT_WEEK, "time": "18:00:00"}
+        assert [einteilung.moved_from for einteilung in told.einteilungen] == [left]
         assert discarded["closed"] == {"reason": "ansetzung_changed", "discarded": True, "matched": False}
 
     async def test_moved_away_and_back_it_is_asked_again_as_an_agreeing_team_is(self, mongo_replica_set_url: str):
@@ -1309,7 +1315,7 @@ class TestASaveAfterALiftTellsWhomTheLiftToldAsTheCloseWould:
         assert (lifted_again.spiel_cancelled, lifted_again.schiedsrichter_spiel_cancelled) == ([], []), "a call-off was told twice"
 
     async def test_each_move_on_the_match_day_is_told_from_the_slot_last_told(self, mongo_replica_set_url: str):
-        """No pass asks about a fixture on its own day, so a party told the match is on would come at the hour the lift named."""
+        """No pass asks a team about a fixture on its own day, so one told the match is on would come at the hour the lift named."""
 
         now = clock_of(NEXT_WEEK)
         async with on_a_league(mongo_replica_set_url, spiele=[a_spiel(SPIEL, 1, NEXT_WEEK)]) as (database, client):
@@ -1320,15 +1326,14 @@ class TestASaveAfterALiftTellsWhomTheLiftToldAsTheCloseWould:
             await move(database, client, SPIEL, time="20:30:00", now=now)
             moved_again = await sweep(database, client, today=NEXT_WEEK)
 
-        told = told_mailboxes(called_off.spiel_cancelled, called_off.schiedsrichter_spiel_cancelled)
-        assert told_mailboxes(moved.spiel_reinstated, moved.schiedsrichter_spiel_reinstated) == told
+        told = told_mailboxes(called_off.spiel_cancelled, [])
+        assert told_mailboxes(moved.spiel_reinstated, []) == told
         for answer, left, to in ((moved, "18:00:00", "20:00:00"), (moved_again, "20:00:00", "20:30:00")):
-            assert (answer.closed, answer.requests, answer.einteilungen) == (0, [], [])
-            assert told_mailboxes(answer.new_ansetzungen, answer.schiedsrichter_new_ansetzungen) == told, "not each told once"
-            notices = [*answer.new_ansetzungen, *answer.schiedsrichter_new_ansetzungen]
+            assert answer.requests == []
+            assert told_mailboxes(answer.new_ansetzungen, []) == told, "not each told once"
             assert {
                 (notice.old.date, notice.old.time, (notice.moved_to or {}).get("date"), (notice.moved_to or {}).get("time"), notice.stays)
-                for notice in notices
+                for notice in answer.new_ansetzungen
             } == {(NEXT_WEEK, left, NEXT_WEEK, to, True)}
 
     async def test_a_referee_switched_off_before_a_pass_asks_afresh_is_told_the_booking_is_lifted(self, mongo_replica_set_url: str):
@@ -1362,13 +1367,13 @@ def moves_told(answer: Pass) -> set[tuple[Any, ...]]:
 
 
 class TestASaveOnTheMatchDayTellsWhomTheMoveTold:
-    """The pass telling a move onto or within the day closes every row and asks nobody, so no close tells a later change."""
+    """The pass telling a move onto or within the day closes every team's row and asks none, so no close tells a later change."""
 
     async def test_each_move_onto_within_and_away_from_the_day_is_told_once(self, mongo_replica_set_url: str):
         """Told by nothing else, every party would come at the hour the first move named."""
 
         async with on_a_league(mongo_replica_set_url, spiele=[a_spiel(SPIEL, 1, NEXT_WEEK)]) as (database, client):
-            everyone = await an_asked_league(database, client)
+            everyone = [mailbox for mailbox in await an_asked_league(database, client) if mailbox != SCHIEDSRICHTER_EMAIL]
             await move(database, client, SPIEL, date=TODAY, time="20:00:00")
             onto, onto_again = await sweep(database, client), await sweep(database, client)
             await move(database, client, SPIEL, time="20:30:00")
@@ -1382,18 +1387,18 @@ class TestASaveOnTheMatchDayTellsWhomTheMoveTold:
             (away, (TODAY, "20:30:00", LATER, "20:30:00")),
         )
         for answer, told in steps:
-            assert told_mailboxes(answer.new_ansetzungen, answer.schiedsrichter_new_ansetzungen) == everyone, "not each told once"
+            assert told_mailboxes(answer.new_ansetzungen, []) == everyone, "not each told once"
             assert moves_told(answer) == {told}
         for answer in (onto_again, within_again, away_again):
             assert (answer.new_ansetzungen, answer.schiedsrichter_new_ansetzungen, answer.requests, answer.einteilungen) == ([], [], [], [])
-        # Asked about the new day alone, and once.
-        assert [(len(answer.requests), len(answer.einteilungen)) for answer in (onto, within, away)] == [(0, 0), (0, 0), (2, 1)]
+        # The teams asked about the new day alone, and once; the referee asked about each slot, its mail naming the one left.
+        assert [(len(answer.requests), len(answer.einteilungen)) for answer in (onto, within, away)] == [(0, 1), (0, 1), (2, 1)]
 
     async def test_a_call_off_after_a_move_within_the_day_and_its_lift_are_told_once_each(self, mongo_replica_set_url: str):
         """Told by nothing else, every party would stand at the ground of a match called off after it moved."""
 
         async with on_a_league(mongo_replica_set_url, spiele=[a_spiel(SPIEL, 1, NEXT_WEEK)]) as (database, client):
-            everyone = await an_asked_league(database, client)
+            everyone = [mailbox for mailbox in await an_asked_league(database, client) if mailbox != SCHIEDSRICHTER_EMAIL]
             now = clock_of(NEXT_WEEK)
             await move(database, client, SPIEL, time="20:00:00", now=now)
             moved = await sweep(database, client, today=NEXT_WEEK)
@@ -1405,14 +1410,14 @@ class TestASaveOnTheMatchDayTellsWhomTheMoveTold:
             await move(database, client, SPIEL, sonderereignis=None, now=now)
             lifted_again = await sweep(database, client, today=NEXT_WEEK)
 
-        assert told_mailboxes(moved.new_ansetzungen, moved.schiedsrichter_new_ansetzungen) == everyone
+        assert told_mailboxes(moved.new_ansetzungen, []) == everyone
         # Entered on the day, a no-show tells nobody the match is off, so its going tells nobody it is on.
         assert (no_show_taken_back.spiel_reinstated, no_show_taken_back.schiedsrichter_spiel_reinstated) == ([], [])
-        assert told_mailboxes(called_off.spiel_cancelled, called_off.schiedsrichter_spiel_cancelled) == everyone, "not each told once"
+        assert told_mailboxes(called_off.spiel_cancelled, []) == everyone, "not each told once"
         cancelled = [*called_off.spiel_cancelled, *called_off.schiedsrichter_spiel_cancelled]
         assert {(notice.old.date, notice.old.time) for notice in cancelled} == {(NEXT_WEEK, "20:00:00")}
         assert (called_off_again.spiel_cancelled, called_off_again.schiedsrichter_spiel_cancelled) == ([], [])
-        assert told_mailboxes(lifted_again.spiel_reinstated, lifted_again.schiedsrichter_spiel_reinstated) == everyone, "not each told once"
+        assert told_mailboxes(lifted_again.spiel_reinstated, []) == everyone, "not each told once"
 
 
 # Two days ahead of the fixture, so a pass asks its parties afresh only at its next run.

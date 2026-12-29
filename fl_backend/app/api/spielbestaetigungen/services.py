@@ -35,7 +35,6 @@ from app.api.spielbestaetigungen.schemas import (
 )
 from app.api.spiele.schemas import (
     SONDEREREIGNIS_CALLING_OFF_BEFORE_ITS_DAY,
-    SONDEREREIGNIS_KEEPING_ITS_SLOT,
     SONDEREREIGNIS_NO_SHOW,
     SONDEREREIGNIS_WITHOUT_AN_ERGEBNIS,
     FLPatchSpielDataPayload,
@@ -561,33 +560,6 @@ def compose_enter_update(*, reason: str, today: str) -> dict[str, Any]:
     return {"$set": {"answer": {"kind": "agreed", "at": today, "by": {"kind": "admin"}, "vorschlag": None, "reason": reason}}}
 
 
-def find_stand_in_refusal(
-    *, spiel: Mapping[str, Any], rows: Iterable[Mapping[str, Any]], request_on: str | None, saison_status: str
-) -> APIError | None:
-    """The league enters a Zusage only for a booked referee no row asks and no pass ever will, on a fixture that kept its slot."""
-
-    schiedsrichter_id = _schiedsrichter_id(spiel)
-    holds_a_row = any(row["party"]["kind"] == "schiedsrichter" and row["party"].get("schiedsrichter_id") == schiedsrichter_id for row in rows)
-    # A pass asks once the season runs and the fixture holds what a request names, so either missing means later, not never.
-    asked_later = saison_status != "active" or not _names_a_request(spiel)
-    # An abandoned match and one declared lost were refereed before their event, where every other event records a non-event.
-    a_non_event = spiel.get("sonderereignis") not in SONDEREREIGNIS_KEEPING_ITS_SLOT
-
-    if schiedsrichter_id is None or holds_a_row or request_on is not None or asked_later or a_non_event:
-        return not_actionable_refusal()
-
-    return None
-
-
-def compose_stand_in_zusage(*, row_id: Any, saison_id: str, spiel: Mapping[str, Any], reason: str, today: str) -> dict[str, Any]:
-    """The booked referee's row about the Ansetzung as it stands, answered as the league enters a Zusage: never asked, so mailed nothing."""
-
-    party = {"kind": "schiedsrichter", "schiedsrichter_id": _schiedsrichter_id(spiel)}
-    row = compose_spielbestaetigung(row_id=row_id, saison_id=saison_id, spiel=spiel, party=party, today=today, asked=False)
-
-    return {**row, **compose_enter_update(reason=reason, today=today)["$set"]}
-
-
 def build_discardable_filter() -> dict[str, Any]:
     """An open team decline carrying a proposal: the one row a discard closes."""
 
@@ -744,12 +716,12 @@ def last_request_day(*, today: str) -> str:
 
 
 def build_request_filter(*, saison_id: str, today: str, asked_ids: Sequence[Any]) -> dict[str, Any]:
-    """The season's fixtures the mint may ask about, a narrowing `request_is_due` decides within."""
+    """The season's fixtures the mint may ask about, a narrowing `parties_due` decides within."""
 
     return {
         "saison_id": saison_id,
         # A fixture among `asked_ids` is read however far out it moved, since a party asked already is asked about a move at once.
-        "$or": [{"date": {"$gt": today, "$lte": last_request_day(today=today)}}, {"_id": {"$in": list(asked_ids)}, "date": {"$gt": today}}],
+        "$or": [{"date": {"$gte": today, "$lte": last_request_day(today=today)}}, {"_id": {"$in": list(asked_ids)}, "date": {"$gte": today}}],
         "time": {"$ne": None},
         "spielort": {"$ne": None},
         "team1": {"$ne": None},
@@ -840,15 +812,13 @@ def _kicked_off(ansetzung: Mapping[str, Any], *, now: datetime) -> bool:
 CLOSE_FIELDS: Final = ["saison_id", "spiel_id", "party", "ansetzung", "asked_at", "closed"]
 
 
-def request_is_due(*, spiel: Mapping[str, Any], austritte: Mapping[Any, str], now: datetime, asked_before: bool) -> bool:
-    """Whether the mint asks about this fixture today: after today, fully set, undecided, in the window unless `asked_before`."""
+def parties_due(*, spiel: Mapping[str, Any], austritte: Mapping[Any, str], now: datetime, asked_before: bool) -> list[dict[str, Any]]:
+    """The parties the mint asks about this fixture now: fully set, undecided, not kicked off, in the window unless `asked_before`."""
 
     today = clock.german_day(now)
-    # The floor is a date, as `has_taken_place` reads an unplayed fixture of the past as open, and the day after today, since a
-    # request asks ahead of the day, its deadline lying before it.
     asked = (
         _names_a_request(spiel)
-        and today < spiel["date"]
+        and today <= spiel["date"]
         and (asked_before or spiel["date"] <= last_request_day(today=today))
         and spiel.get("ergebnis") is None
         and spiel.get("sonderereignis") is None
@@ -857,7 +827,11 @@ def request_is_due(*, spiel: Mapping[str, Any], austritte: Mapping[Any, str], no
     # Never a row the close would shut, which would be minted, closed and minted again every pass; asked as a side's
     # row, a party of the fixture as it stands.
     minted = {"party": {"kind": "team", "team_id": team_id_of(spiel, "team1")}, "ansetzung": compose_ansetzung(spiel)}
-    return asked and reason_to_close(row=minted, spiel=spiel, austritte=austritte, now=now) is None
+    if not asked or reason_to_close(row=minted, spiel=spiel, austritte=austritte, now=now) is not None:
+        return []
+
+    # A club's deadline lies before the day; a referee answers until the kick-off, so one booked on the day itself is asked.
+    return [party for party in parties_of(spiel) if today < spiel["date"] or party["kind"] == "schiedsrichter"]
 
 
 def parties_of(spiel: Mapping[str, Any]) -> list[dict[str, Any]]:
@@ -1234,15 +1208,13 @@ def still_a_party(*, row: Mapping[str, Any], spiel: Mapping[str, Any]) -> bool:
 
 
 def asked_with_its_move(*, row: Mapping[str, Any], spiel: Mapping[str, Any], austritte: Mapping[Any, str], now: datetime) -> bool:
-    """Whether this row about a slot its fixture left is the mint's to close: its party still the fixture's, the new slot asked today."""
+    """Whether this row about a slot its fixture left is the mint's to close: its party asked about the new slot now."""
 
     # The mint closes it in the transaction asking about the new slot, so one mail tells of the move;
     # the close step leaves it, and tells of any other move at once.
-    return (
-        reason_to_close(row=row, spiel=spiel, austritte=austritte, now=now) == "ansetzung_changed"
-        and still_a_party(row=row, spiel=spiel)
-        and request_is_due(spiel=spiel, austritte=austritte, now=now, asked_before=True)
-    )
+    return reason_to_close(row=row, spiel=spiel, austritte=austritte, now=now) == "ansetzung_changed" and party_key(row["party"]) in {
+        party_key(party) for party in parties_due(spiel=spiel, austritte=austritte, now=now, asked_before=True)
+    }
 
 
 def reference_of(*, spielbestaetigung_id: Any, seat: FLKontaktSeat | None) -> FLOutboxReference:

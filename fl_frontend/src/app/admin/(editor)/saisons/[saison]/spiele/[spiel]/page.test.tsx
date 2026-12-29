@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { textOf } from "@/core/copy";
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
+import { dayOf } from "@/core/format";
 import { FLSonderereignis } from "@/core/generated/client/types";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { AnswerRows } from "@/kit/AnswerRows";
@@ -53,7 +54,7 @@ const VIEW: FLSpieleAdminSingleResponse = {
   spieltag_start: "2026-11-13",
   spieltag_end: "2026-11-15",
   request_on: null,
-  stand_in_enterable: false,
+  schiedsrichter_request_on: null,
   saison_status: "active",
   saison_begun: true,
   elfmeterschiessen_in_gruppenphase: false,
@@ -73,7 +74,6 @@ serveBackend(({ method, path }) => (method === "GET" && path === `/spiele/${SPIE
 signedInRequest();
 
 const { default: SpielEditorPage } = await import("./page");
-const { enterStandInZusage } = await import("./enterStandInZusage");
 
 async function editorOver(view: FLSpieleAdminSingleResponse) {
   served = view;
@@ -320,28 +320,16 @@ describe("the booked referee", () => {
     expect(notes).toStrictEqual([COPY.shared.state.withoutSchein, COPY.shared.state.withoutSchein, undefined, undefined]);
   });
 
-  // The harm: a match-day stand-in's agreement the league cannot enter, so the match reads unconfirmed; or the act
-  // offered where a pass will still ask the referee, whose request mail the entry would then forestall.
-  it.each([
-    [true, null],
-    [false, null],
-    [true, "abgebrochen"],
-  ] as const)(
-    "is offered „Zusage eintragen“ without a request where the read serves it so: %s, on the event %s",
-    async (enterable, sonderereignis) => {
-      const spiel = { ...booked.spiel, sonderereignis };
-      const row = (await editorOver({ ...booked, spiel, stand_in_enterable: enterable })).props.answers.find(
-        ({ id }) => id === "schiedsrichter",
-      );
+  // The harm: a referee booked on the day read as never asked, so somebody calls them beside the mail.
+  it("names the day a referee is asked, apart from the teams', whom nobody asks on the day itself", async () => {
+    const { answers } = (await editorOver({ ...booked, request_on: null, schiedsrichter_request_on: "2026-11-14" })).props;
 
-      const act = row?.acts?.props as { parties?: { id: string }[]; run?: unknown } | undefined;
-      expect([
-        row?.line === SERVER_COPY.overview.withoutRequest,
-        act?.run === enterStandInZusage,
-        act?.parties?.map(({ id }) => id),
-      ]).toStrictEqual(enterable ? [true, true, [SPIEL_ID]] : [false, false, undefined]);
-    },
-  );
+    expect(answers.map(({ id, line }) => [id, line])).toStrictEqual([
+      ["team1", SERVER_COPY.overview.notAsked],
+      ["team2", SERVER_COPY.overview.notAsked],
+      ["schiedsrichter", SERVER_COPY.overview.requestOn(dayOf("2026-11-14"))],
+    ]);
+  });
 });
 
 describe("the match editor's answers", () => {
@@ -511,20 +499,19 @@ describe("the match editor's answers", () => {
   });
 
   // The harm: a party never asked drawn as „Offen · Noch nicht angefragt“, a request that can no longer come; or an
-  // answer given or lapsed dropped with it, or a stand-in, whose Zusage only the league can enter.
+  // answer given or lapsed dropped with it.
   it.each([
     { on: "a finished season's match", view: { saison_status: "past" as const }, kept: ["team1"] },
     {
-      on: "a match holding its result, and its stand-in",
+      on: "a match holding its result",
       view: {
         spiel: {
           ...VIEW.spiel,
           ergebnis: "1:0",
           schiedsrichter: { schiedsrichter_id: "64b000000000000000000005", name: "Kiefer", payment: 25 },
         },
-        stand_in_enterable: true,
       },
-      kept: ["team1", "schiedsrichter"],
+      kept: ["team1"],
     },
   ])("keeps only the answers given or lapsed on $on", async ({ view, kept }) => {
     const rows = [row("expired", { lapsed_on: "2026-11-10" }), row("cancelled", { party: { kind: "team", team_id: TEAM2 } })];

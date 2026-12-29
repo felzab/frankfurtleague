@@ -17,7 +17,6 @@ from app.api.spielbestaetigungen.admin_router import (
     adopt_spielbestaetigung,
     discard_spielbestaetigung,
     enter_spielbestaetigung,
-    enter_stand_in_zusage,
 )
 from app.api.spielbestaetigungen.person_router import post_schiedsrichter_answer, post_team_answer
 from app.api.spielbestaetigungen.schemas import (
@@ -436,75 +435,6 @@ class TestTheAdministratorsZusage:
             row = await row_now(database, ROW1)
 
         assert (outcome, row["answer"]) == (Code.ANSETZUNG_NOT_ACTIONABLE, None)
-
-
-async def enter_for_the_stand_in(database: AsyncDatabase, client: AsyncMongoClient, *, now: datetime) -> None:
-    return await enter_stand_in_zusage(
-        spiel_id=SPIEL,
-        enter_data=FLSpielbestaetigungEnterPayload(reason=SETTLE_REASON),
-        **wired(enter_stand_in_zusage, database),
-        db=client,
-        today=clock.german_day(now),
-        germany_now=now,
-    )
-
-
-# The match's own day, before its kick-off: no pass asks about a fixture on the day it is played.
-ON_THE_DAY = noon(DATE)
-
-
-class TestTheStandInsZusage:
-    """A referee booked where no pass will ask them, a match-day stand-in, has their agreement entered by the league."""
-
-    async def test_it_stores_their_agreement_about_the_ansetzung_as_it_stands_and_mails_nobody(self, mongo_replica_set_url: str):
-        async with on_a_spiel(mongo_replica_set_url) as (database, client):
-            await enter_for_the_stand_in(database, client, now=ON_THE_DAY)
-            rows = await database[Collection.SPIELBESTAETIGUNGEN].find({"party.kind": "schiedsrichter"}).to_list()
-            owed = await database[Collection.OUTBOX].count_documents({})
-            acts = await database[Collection.ACTION_LOG].find({}, {"action": 1, "record_id": 1, "spiel_nr": 1, "_id": 0}).to_list()
-
-        (row,) = rows
-        assert (row["party"], row["ansetzung"]["date"], row["ansetzung"]["time"], row["asked_at"], row["closed"]) == (
-            {"kind": "schiedsrichter", "schiedsrichter_id": SCHIEDSRICHTER},
-            DATE,
-            TIME,
-            None,
-            None,
-        )
-        assert row["answer"] == {"kind": "agreed", "at": DATE, "by": {"kind": "admin"}, "vorschlag": None, "reason": SETTLE_REASON}
-        assert owed == 0
-        # With the match's number, without which the Protokoll's line names no match.
-        assert acts == [{"action": "spielbestaetigung.entered", "record_id": row["_id"], "spiel_nr": 1}]
-
-    async def test_it_is_refused_where_the_pass_will_ask_them(self, mongo_replica_set_url: str):
-        """Two weeks out the pass asks the referee itself, which the editor's `request_on` names, so no Zusage is entered for them."""
-
-        async with on_a_spiel(mongo_replica_set_url) as (database, client):
-            outcome = await outcome_of(enter_for_the_stand_in(database, client, now=NOW))
-            stored = await database[Collection.SPIELBESTAETIGUNGEN].count_documents({"party.kind": "schiedsrichter"})
-
-        assert (outcome, stored) == (Code.ANSETZUNG_NOT_ACTIONABLE, 0)
-
-    async def test_it_is_refused_where_a_pass_will_ask_them_once_the_season_runs(self, mongo_replica_set_url: str):
-        """`request_on` is null here too, and the route reads the season's stored state, which no fixture carries."""
-
-        async with on_a_spiel(mongo_replica_set_url) as (database, client):
-            await database[Collection.SAISONS].replace_one(
-                {"_id": SAISON_ID}, documents.saison_document(SAISON_ID, "future", end_date="2126-06-30")
-            )
-            outcome = await outcome_of(enter_for_the_stand_in(database, client, now=ON_THE_DAY))
-            stored = await database[Collection.SPIELBESTAETIGUNGEN].count_documents({"party.kind": "schiedsrichter"})
-
-        assert (outcome, stored) == (Code.ANSETZUNG_NOT_ACTIONABLE, 0)
-
-    async def test_it_is_refused_where_the_referee_holds_a_row(self, mongo_replica_set_url: str):
-        """Their own row is the one the league's Zusage goes on, and a second would stand beside it."""
-
-        async with on_a_spiel(mongo_replica_set_url, rows=[schiedsrichter_row()]) as (database, client):
-            outcome = await outcome_of(enter_for_the_stand_in(database, client, now=ON_THE_DAY))
-            stored = await database[Collection.SPIELBESTAETIGUNGEN].count_documents({"party.kind": "schiedsrichter"})
-
-        assert (outcome, stored) == (Code.ANSETZUNG_NOT_ACTIONABLE, 1)
 
 
 # The same day an hour later: a move the save takes.

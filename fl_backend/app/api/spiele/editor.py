@@ -27,12 +27,11 @@ from app.api.spielbestaetigungen.services import (
     austritte_of,
     due_by_of,
     find_enter_refusal,
-    find_stand_in_refusal,
     holds_an_open_vorschlag,
     joined_decision_of,
     lapsed_on,
+    parties_due,
     reason_of,
-    request_is_due,
     state_of,
 )
 from app.api.spiele.crud import BOOKED_SCHIEDSRICHTER_FIELDS, MEMBERSHIP_FIELDS, booked_schiedsrichter_of, membership_of
@@ -202,11 +201,10 @@ class FLSpieleAdminSingleResponse(BaseReadModel):
     # The matchday's own days, both null while it is undated; a save past the end moves the end.
     spieltag_start: CustomOptionalDateString
     spieltag_end: CustomOptionalDateString
-    # The day the hourly pass first asks the fixture's parties it has not asked about it as it stands; null where it asks
-    # none, the fixture lacking what a request names, decided, past, or of a season the pass does not run for.
+    # The day the hourly pass first asks a club, and a booked referee, it has not asked about the fixture as it stands; null
+    # where it asks none, the fixture lacking what a request names, decided, past, or of a season the pass does not run for.
     request_on: CustomOptionalDateString
-    # Whether the league may enter the booked referee's Zusage where no request asks them, as the write judges it.
-    stand_in_enterable: bool
+    schiedsrichter_request_on: CustomOptionalDateString
     # On the response rather than on the fixture: the editor alone asks it, to open a finished season's match read-only,
     # which the save refuses, and a fixture carries no season-scoped state.
     saison_status: FLSaisonStatus
@@ -459,9 +457,14 @@ SPIELTAG_SPAN_AS: Final = "spieltag_span"
 
 
 def request_day_of(
-    *, spiel_raw: Mapping[str, Any], rows: Sequence[Mapping[str, Any]], saison_status: FLSaisonStatus, now: datetime
+    *,
+    spiel_raw: Mapping[str, Any],
+    rows: Sequence[Mapping[str, Any]],
+    saison_status: FLSaisonStatus,
+    now: datetime,
+    kind: Literal["team", "schiedsrichter"],
 ) -> str | None:
-    """The first day `request_is_due` holds for the fixture as it stands, read as the pass reads it, or `None`."""
+    """The first day the pass asks a party of this `kind` about the fixture as it stands, or `None`."""
 
     date = spiel_raw.get("date")
     if saison_status != "active" or date is None:
@@ -477,7 +480,8 @@ def request_day_of(
     at = now if day == today else clock.german_instant(day, "00:00:00")
 
     # The window already judged by the day picked, so the rest of the pass's judgement decides.
-    return day if request_is_due(spiel=spiel_raw, austritte=austritte, now=at, asked_before=True) else None
+    due = parties_due(spiel=spiel_raw, austritte=austritte, now=at, asked_before=True)
+    return day if any(party["kind"] == kind for party in due) else None
 
 
 async def read_spiel_editor(
@@ -608,17 +612,15 @@ async def read_spiel_editor(
             return None
         return {"reason": refusal.reason, **({} if refusal.schein_expires_on is None else {"schein_expires_on": refusal.schein_expires_on})}
 
-    request_on = request_day_of(spiel_raw=spiele_raw[0], rows=spielbestaetigungen_raw, saison_status=saison_raw["status"], now=now)
-    stand_in_refusal = find_stand_in_refusal(
-        spiel=spiele_raw[0], rows=spielbestaetigungen_raw, request_on=request_on, saison_status=saison_raw["status"]
-    )
+    def request_on(kind: Literal["team", "schiedsrichter"]) -> str | None:
+        return request_day_of(spiel_raw=spiele_raw[0], rows=spielbestaetigungen_raw, saison_status=saison_raw["status"], now=now, kind=kind)
 
     return FLSpieleAdminSingleResponse(
         spiel=spiel,
         spieltag_start=span["start"],
         spieltag_end=span["end"],
-        request_on=request_on,
-        stand_in_enterable=stand_in_refusal is None,
+        request_on=request_on("team"),
+        schiedsrichter_request_on=request_on("schiedsrichter"),
         saison_status=saison_raw["status"],
         saison_begun=has_started(start_date=str(saison_raw["start_date"]), today=clock.german_day(now)),
         elfmeterschiessen_in_gruppenphase=saison_raw["rules"]["points"]["kind"] == "elfmeterschiessen",

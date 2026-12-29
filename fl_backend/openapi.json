@@ -15040,6 +15040,18 @@
             "title": "Schiedsrichter",
             "type": "array"
           },
+          "schiedsrichter_request_on": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Schiedsrichter Request On"
+          },
           "spiel": {
             "$ref": "#/components/schemas/FLSpielJoinedAdmin"
           },
@@ -15091,10 +15103,6 @@
             ],
             "title": "Spieltag Start"
           },
-          "stand_in_enterable": {
-            "title": "Stand In Enterable",
-            "type": "boolean"
-          },
           "teams": {
             "anyOf": [
               {
@@ -15122,7 +15130,7 @@
           "spieltag_start",
           "spieltag_end",
           "request_on",
-          "stand_in_enterable",
+          "schiedsrichter_request_on",
           "saison_status",
           "saison_begun",
           "elfmeterschiessen_in_gruppenphase",
@@ -23576,52 +23584,6 @@
         "summary": "Write one fixture's report as its referee",
         "tags": [
           "spielberichte"
-        ]
-      }
-    },
-    "/api/spielbestaetigungen/spiele/{spiel_id}/enter": {
-      "post": {
-        "description": "Record that the referee booked on a fixture no pass will ask them about, a match-day stand-in, agreed elsewhere.\n\nThe row about the Ansetzung as it stands is minted answered, the reason saying how it was given, and nobody is mailed.",
-        "operationId": "spielbestaetigungen_enter_stand_in_zusage",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "spiel_id",
-            "required": true,
-            "schema": {
-              "pattern": "^[0-9a-fA-F]{24}$",
-              "title": "Spiel Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/FLSpielbestaetigungEnterPayload"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "default": {
-            "$ref": "#/components/responses/Failure",
-            "description": "A refusal or a fault, its status naming which"
-          }
-        },
-        "security": [
-          {
-            "AdminKey": []
-          }
-        ],
-        "summary": "Record the booked referee's Zusage where no request asks them",
-        "tags": [
-          "spielbestaetigungen"
         ]
       }
     },

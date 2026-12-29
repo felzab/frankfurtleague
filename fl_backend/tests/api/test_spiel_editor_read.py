@@ -173,13 +173,13 @@ SPIELORT = ObjectId("6890a1b2c3d4e5f607460061")
 
 
 @pytest.mark.parametrize(
-    ("today", "request_on", "stand_in_enterable"),
-    [pytest.param("2026-04-27", "2026-05-11", False, id="weeks ahead"), pytest.param("2026-06-01", None, True, id="on the day")],
+    ("today", "teams", "schiedsrichter"),
+    [pytest.param("2026-04-27", "2026-05-11", "2026-05-11", id="weeks ahead"), pytest.param("2026-06-01", None, "2026-06-01", id="on the day")],
 )
-async def test_the_read_serves_the_day_the_pass_first_asks_and_whether_the_league_enters_the_referees_zusage(
-    mongo_replica_set_url: str, today: str, request_on: str | None, stand_in_enterable: bool
+async def test_the_read_serves_the_day_the_pass_first_asks_each_kind_of_party(
+    mongo_replica_set_url: str, today: str, teams: str | None, schiedsrichter: str
 ):
-    """A match on 1 June is first asked about 21 days before it, on 11 May; on its day no pass asks, so the league enters the Zusage."""
+    """A match on 1 June is first asked about 21 days before it, on 11 May; on its own day the pass asks a referee alone."""
 
     spiel = {
         **_spiel(spielort={"spielort_id": SPIELORT, "mietpreis": 40}, schiedsrichter={"schiedsrichter_id": SCHIEDSRICHTER, "payment": 20}),
@@ -195,7 +195,7 @@ async def test_the_read_serves_the_day_the_pass_first_asks_and_whether_the_leagu
         )
         editor = await _editor_read(database, spiel["_id"], now=clock.german_instant(today, "12:00:00"))
 
-    assert (editor.request_on, editor.stand_in_enterable) == (request_on, stand_in_enterable)
+    assert (editor.request_on, editor.schiedsrichter_request_on) == (teams, schiedsrichter)
 
 
 REPLACED = ObjectId("6890a1b2c3d4e5f607460005")

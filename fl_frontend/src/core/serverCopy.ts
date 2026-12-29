@@ -332,8 +332,6 @@ export const SERVER_COPY = catalogue({
     requestOn: (day: CalendarDay) => `${MAIL_NAME.request} ${COPY.shared.onDay(day)}`,
     /** A party of a fixture the league has not yet asked about its date. */
     notAsked: "Noch nicht angefragt",
-    /** A booking no pass will ask about, such as a stand-in's on the match day itself. */
-    withoutRequest: `Ohne ${MAIL_NAME.request}`,
     /** What a fixture lacks, by its own word: „Termin“, or the label its box carries in the match editor. */
     missing: (label: Copy) => `${label} fehlt`,
     spielbericht: {

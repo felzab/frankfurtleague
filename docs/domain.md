@@ -318,6 +318,8 @@ closed.
   it, and „unverzüglich“ where it is set later. The site reads that word as the end of the next day,
   or of the day asked where the next is match day
   (`fl_backend/app/api/spielbestaetigungen/services.py :: deadline_of`).
+- **A referee is asked by mail whenever they are booked**, on the match day itself too, and answers
+  until the kick-off.
 - **The league's contract sets one day for what a club pays.** The fixed
   [`Kostenbeitrag`](glossary.md#kostenbeitrag--kostenanteil) and the Kostenanteil, the club's half
   of the rent and of the referee's fee, are due seven calendar days before the fixture. For one set
