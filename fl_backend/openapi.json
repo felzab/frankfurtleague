@@ -6857,6 +6857,22 @@
         "title": "FLOutboxHandout",
         "type": "object"
       },
+      "FLOutboxHandoutPayload": {
+        "additionalProperties": false,
+        "description": "When the calling drain began: a mail handed back since then waits for the next drain, so each drain tries a mail once.",
+        "properties": {
+          "began_at": {
+            "format": "date-time",
+            "title": "Began At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "began_at"
+        ],
+        "title": "FLOutboxHandoutPayload",
+        "type": "object"
+      },
       "FLOutboxHandoutResponse": {
         "description": "The owed mails one claim holds, oldest first; `lease` is null exactly where it holds none.",
         "properties": {
@@ -20897,8 +20913,18 @@
     },
     "/api/outbox/handout": {
       "post": {
-        "description": "Claim a page of the mails owed now, the sign-in library's first, and hand each out with the link minted for it.\n\nThe caller sends each under the idempotency key its `attempt` names and reports every outcome with `lease` before the\nlease lapses, after which the next claim hands the mail out again.",
+        "description": "Claim a page of the mails owed now, the sign-in library's first, and hand each out with the link minted for it.\n\nThe caller sends each under the idempotency key its `attempt` names and reports every outcome with `lease` before the\nlease lapses, after which the next claim hands the mail out again. A mail handed back after `began_at` is left out.",
         "operationId": "outbox_post_handout",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FLOutboxHandoutPayload"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {

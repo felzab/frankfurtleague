@@ -10,6 +10,7 @@ from app.api.schiedsrichter.services import ADDRESS_PATH, TOKEN_HASHES_PATH, bui
 from app.api.spielbestaetigungen.services import build_schiedsrichter_rows_filter
 from app.api.spiele.schemas import is_played
 from app.api.teams.schemas import FLTeamEntryTeam
+from app.core.clock import end_of_day
 from app.core.collections import Collection
 from app.core.crud import (
     GERMAN_COLLATION,
@@ -92,6 +93,7 @@ async def owe_the_confirmation(
                 # Minted only while the record still holds this address, so a correction since stops the mail rather than
                 # sending a live link to the replaced mailbox.
                 link=FLOutboxLink(paths=[TOKEN_HASHES_PATH], addresses=[ADDRESS_PATH], replaced=True),
+                valid_until=end_of_day(deadline),
             )
         ],
         now=now,

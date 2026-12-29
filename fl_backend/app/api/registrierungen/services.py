@@ -7,7 +7,7 @@ from typing import Any, Final
 from app.api.outbox.schemas import FLOutboxLink, FLOutboxReference, FLRegistrierungLinkData
 from app.api.outbox.services import OwedMail
 from app.api.saisons.services import entry_is_a_nominee
-from app.core.clock import days_after
+from app.core.clock import days_after, end_of_day
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.exceptions import APIError, link_invalid
@@ -142,6 +142,7 @@ def confirmation_mail(*, registrierung_id: Any, key: str, address: str, team: st
         data=FLRegistrierungLinkData(kind="registrierung_confirmation", team=team, saison_id=saison_id, deadline=deadline),
         reference=registrierung_reference(registrierung_id),
         link=REGISTRIERUNG_LINK,
+        valid_until=end_of_day(deadline),
     )
 
 

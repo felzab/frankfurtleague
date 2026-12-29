@@ -1078,6 +1078,19 @@ export const OutboxPostEventBody = zod
   .describe("One delivery event about a message the provider accepted, named by the row the message was sent from.");
 
 /**
+ * Claim a page of the mails owed now, the sign-in library's first, and hand each out with the link minted for it.
+ *
+ * The caller sends each under the idempotency key its `attempt` names and reports every outcome with `lease` before the
+ * lease lapses, after which the next claim hands the mail out again. A mail handed back after `began_at` is left out.
+ * @summary Claim the mails owed now and hand them out
+ */
+export const OutboxPostHandoutBody = zod
+  .object({
+    began_at: zod.iso.datetime({ offset: true }),
+  })
+  .describe("When the calling drain began: a mail handed back since then waits for the next drain, so each drain tries a mail once.");
+
+/**
  * Settle the named mail by its send's outcome where the named claim still holds it, answering `ignored` for a mail it does not hold.
  *
  * `held` reports a deployment that sends no mail, `abandon` a refusal every send would meet (any 4xx but a 429), and

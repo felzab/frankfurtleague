@@ -91,7 +91,7 @@ class OwedMail:
     reference: FLOutboxReference | None = None
     # Minted at the hand-out on the record `reference` names.
     link: FLOutboxLink | None = None
-    # Ends the row where its link dies before the delivery deadline, since a late send would make the mail's dates false.
+    # The last moment a send may happen where the mail names one, sooner or later than the delivery deadline: a link's own end.
     valid_until: datetime | None = None
     # Set on every mail to a club's contact seats, which the hand-out drops once no confirmed seat there holds `to`.
     team: FLOutboxTeam | None = None

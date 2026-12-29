@@ -31,10 +31,10 @@ DATABASE_NAME = worker_database("fl_kontakt_seat_write_test")
 
 SAISON_ID = "2026"
 PAST_SAISON_ID = "2025"
-TODAY = "2026-04-01"
-CONFIRMED_ON = "2026-03-15"
-BIRTH_DATE = "1990-05-17"
-ERASED_AT = datetime(2026, 4, 1, 12, 30, tzinfo=ZoneInfo("Europe/Berlin"))
+TODAY = "2126-04-01"
+CONFIRMED_ON = "2126-03-15"
+BIRTH_DATE = "2090-05-17"
+ERASED_AT = datetime(2126, 4, 1, 12, 30, tzinfo=ZoneInfo("Europe/Berlin"))
 
 TEAM_OID = ObjectId("6890a1b2c3d4e5f607910001")
 
@@ -75,7 +75,7 @@ def block(**seats: Any) -> dict[str, Any]:
 
 
 def link_entry() -> dict[str, Any]:
-    return {"token_hashes": ["held"], "sent_at": "2026-03-01", "deadline": "2026-03-15", "declined_at": None}
+    return {"token_hashes": ["held"], "sent_at": "2126-03-01", "deadline": "2126-03-15", "declined_at": None}
 
 
 @asynccontextmanager
@@ -132,12 +132,12 @@ class TestTheSeatsStateDecidesTheWrite:
         # A Trainer who confirmed, evidence and choices included: what a record carried over would bring along.
         confirmed = {
             "scope": "kontakt_data_whatsapp",
-            "date": "2026-03-01",
+            "date": "2126-03-01",
             "confirmed_at": CONFIRMED_ON,
             "media": True,
             "evidence": {
-                "scope": {"at": "2026-03-15T09:00:00+00:00", "text_version": SEAT_TEXT_VERSIONS["scope"]},
-                "media": {"at": "2026-03-20T09:00:00+00:00", "text_version": SEAT_TEXT_VERSIONS["media"]},
+                "scope": {"at": "2126-03-15T09:00:00+00:00", "text_version": SEAT_TEXT_VERSIONS["scope"]},
+                "media": {"at": "2126-03-20T09:00:00+00:00", "text_version": SEAT_TEXT_VERSIONS["media"]},
             },
         }
         seeded = block(trainer={**stored_person("Ida", confirmed_at=CONFIRMED_ON), "einwilligung": confirmed})
@@ -275,7 +275,7 @@ class TestAConfirmationLandingBeforeTheSave:
 
     UNCONFIRMED = block(trainer={**stored_person("Ida"), "birth_date": None})
     LINKED: ClassVar[dict[str, Any]] = {
-        "trainer": {**link_entry(), "token_hashes": [hash_token(LINK)], "deadline": "2026-04-15"},
+        "trainer": {**link_entry(), "token_hashes": [hash_token(LINK)], "deadline": "2126-04-15"},
         "ansprechperson": None,
         "stellvertretung": None,
     }

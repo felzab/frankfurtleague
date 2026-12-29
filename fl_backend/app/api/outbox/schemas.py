@@ -705,6 +705,12 @@ class FLOutboxRow(BaseModel):
         return self
 
 
+class FLOutboxHandoutPayload(BasePayload):
+    """When the calling drain began: a mail handed back since then waits for the next drain, so each drain tries a mail once."""
+
+    began_at: AwareDatetime
+
+
 class FLOutboxHandout(BaseReadModel):
     """One owed mail a claim hands out, server to server alone: it names its recipient and may carry a live link or secret."""
 

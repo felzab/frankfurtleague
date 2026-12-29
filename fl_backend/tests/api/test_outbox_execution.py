@@ -17,6 +17,7 @@ from app.api.outbox.schemas import (
     FLOutboxData,
     FLOutboxDeliveryState,
     FLOutboxEventPayload,
+    FLOutboxHandoutPayload,
     FLOutboxHandoutResponse,
     FLOutboxLink,
     FLOutboxReference,
@@ -121,8 +122,16 @@ async def stored_by_key(database: AsyncDatabase, key: str) -> Mapping[str, Any]:
     return await the_row(database, Collection.OUTBOX, {"key": key})
 
 
-async def claimed(database: AsyncDatabase, client: AsyncMongoClient, *, now: datetime = MAIL_NOW) -> FLOutboxHandoutResponse:
-    return await post_handout(**wired(post_handout, database), db=database, db_client=client, germany_now=now)
+async def claimed(
+    database: AsyncDatabase, client: AsyncMongoClient, *, now: datetime = MAIL_NOW, began_at: datetime | None = None
+) -> FLOutboxHandoutResponse:
+    return await post_handout(
+        handout_data=FLOutboxHandoutPayload(began_at=now if began_at is None else began_at),
+        **wired(post_handout, database),
+        db=database,
+        db_client=client,
+        germany_now=now,
+    )
 
 
 async def reported(
@@ -334,13 +343,15 @@ class TestTheDrain:
             first = await claimed(database, client)
             failed = await reported(database, first.lease, row_id, "retry", delivery_reason="rate_limit_exceeded")
             waiting = await claimed(database, client, now=MAIL_NOW + REPETITION_AFTER - timedelta(seconds=1))
+            # A drain still running past the wait: handed the mail again, a refusing provider would keep it going without an end.
+            same_drain = await claimed(database, client, now=MAIL_NOW + 2 * REPETITION_AFTER, began_at=MAIL_NOW)
             refused = (await stored(database, row_id))["delivery_reason"]
             again = await claimed(database, client, now=MAIL_NOW + REPETITION_AFTER)
             await reported(database, again.lease, row_id, "sent", now=MAIL_NOW + REPETITION_AFTER)
 
             row = await stored(database, row_id)
 
-        assert (failed.outcome, waiting.mails, [mail.id for mail in again.mails]) == ("repeated", [], [row_id])
+        assert (failed.outcome, waiting.mails, same_drain.mails, [mail.id for mail in again.mails]) == ("repeated", [], [], [row_id])
         assert (refused, row["state"], row["delivery_reason"]) == ("rate_limit_exceeded", "sent", None)
 
     async def test_a_mail_whose_link_supersedes_drops_the_older_one_still_waiting_to_go_again(self, mongo_replica_set_url: str):

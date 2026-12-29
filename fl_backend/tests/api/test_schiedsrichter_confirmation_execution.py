@@ -51,14 +51,14 @@ pytestmark = pytest.mark.db
 DATABASE_NAME = worker_database("fl_schiedsrichter_confirmation_test")
 
 SAISON_ID = "2026"
-TODAY = "2026-04-01"
+TODAY = "2126-04-01"
 # One day past the deadline a link minted on `TODAY` carries, so the expiry case needs no second mint.
-AFTER_THE_DEADLINE = "2026-04-16"
-NOW = datetime(2026, 4, 1, 12, 30, tzinfo=ZoneInfo("Europe/Berlin"))
+AFTER_THE_DEADLINE = "2126-04-16"
+NOW = datetime(2126, 4, 1, 12, 30, tzinfo=ZoneInfo("Europe/Berlin"))
 # The deadline of a link minted on `TODAY`, and the German midnight closing its day, from which the hourly pass erases an
-# entry still unanswered: 2026-04-16 at 00:00 in summer time.
-DEADLINE = "2026-04-15"
-LAPSED_AT = datetime(2026, 4, 15, 22, tzinfo=UTC)
+# entry still unanswered: 2126-04-16 at 00:00 in summer time.
+DEADLINE = "2126-04-15"
+LAPSED_AT = datetime(2126, 4, 15, 22, tzinfo=UTC)
 
 SCHIEDSRICHTER_OID = ObjectId("6890a1b2c3d4e5f607810001")
 # A second person's row, which holds the address a case moves the first towards.
@@ -74,8 +74,8 @@ CORRECTED_EMAIL = "erika.mustermann@example.com"
 # The administrator whose save this suite's corrections are, and who looks at a licence there.
 OPERATOR = "admin@example.com"
 
-AN_ADULTS_BIRTHDATE = "1984-05-09"
-A_CHILDS_BIRTHDATE = "2018-01-01"
+AN_ADULTS_BIRTHDATE = "2084-05-09"
+A_CHILDS_BIRTHDATE = "2118-01-01"
 
 # The labels the referee page names beside its two choices.
 TEXT_VERSIONS = documents.SCHIEDSRICHTER_TEXT_VERSIONS
@@ -346,7 +346,7 @@ class TestACorrectedAddressReMintsAndRetiresTheOldLink:
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
             first = await resend(database, client)
-            await database[Collection.SCHIEDSRICHTER].update_one({"_id": SCHIEDSRICHTER_OID}, {"$set": {"inactive_since": "2026-01-01"}})
+            await database[Collection.SCHIEDSRICHTER].update_one({"_id": SCHIEDSRICHTER_OID}, {"$set": {"inactive_since": "2126-01-01"}})
             saved = await correct(database, client, email=CORRECTED_EMAIL)
 
             with pytest.raises(APIError) as old_link:
@@ -396,7 +396,7 @@ class TestTheReSend:
 
         assert second.token is not None
         # Spelled out rather than composed: built by the composer the write calls, a key it misspelled would stand on both sides.
-        assert row[CONFIRMATION_FIELD] == {"token_hashes": [hash_token(second.token)], "sent_at": TODAY, "deadline": "2026-04-15"}
+        assert row[CONFIRMATION_FIELD] == {"token_hashes": [hash_token(second.token)], "sent_at": TODAY, "deadline": "2126-04-15"}
         assert first_link.value.error_code == Code.LINK_INVALID
 
     async def test_a_retired_schiedsrichter_is_refused(self, mongo_replica_set_url: str):
@@ -457,7 +457,7 @@ async def reactivate(database: AsyncDatabase, client: AsyncMongoClient) -> Maile
     return await mailed(database, client, answer)
 
 
-RETIRED: Mapping[str, Any] = {"inactive_since": "2026-01-01"}
+RETIRED: Mapping[str, Any] = {"inactive_since": "2126-01-01"}
 
 
 class TestTheReactivation:
@@ -527,8 +527,8 @@ class TestTheConfirmation:
             "confirmed_at": TODAY,
             "media": True,
             "evidence": {
-                "scope": {"at": "2026-04-01T10:30:00+00:00", "text_version": TEXT_VERSIONS["scope"]},
-                "media": {"at": "2026-04-01T10:30:00+00:00", "text_version": TEXT_VERSIONS["media"]},
+                "scope": {"at": "2126-04-01T10:30:00+00:00", "text_version": TEXT_VERSIONS["scope"]},
+                "media": {"at": "2126-04-01T10:30:00+00:00", "text_version": TEXT_VERSIONS["media"]},
             },
         }
 
@@ -598,7 +598,7 @@ class TestTheConfirmation:
         )
 
 
-A_LICENCES_LAST_DAY = "2027-03-31"
+A_LICENCES_LAST_DAY = "2127-03-31"
 # A later save's instant, so a stamp it moved reads apart from the first look's.
 LATER = MAIL_NOW + timedelta(days=3)
 

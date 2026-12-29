@@ -40,11 +40,11 @@ pytestmark = pytest.mark.db
 DATABASE_NAME = worker_database("fl_kontakt_confirmation_test")
 
 SAISON_ID = "2026"
-TODAY = "2026-04-01"
+TODAY = "2126-04-01"
 DEADLINE = confirmation_deadline_from(today=TODAY)
 # The day after the deadline a link minted on `TODAY` carries.
-AFTER_THE_DEADLINE = "2026-04-16"
-NOW = datetime(2026, 4, 1, 12, 30, tzinfo=ZoneInfo("Europe/Berlin"))
+AFTER_THE_DEADLINE = "2126-04-16"
+NOW = datetime(2126, 4, 1, 12, 30, tzinfo=ZoneInfo("Europe/Berlin"))
 
 TEAM_OID = ObjectId("6890a1b2c3d4e5f607a50001")
 ROW_OID = ObjectId("6890a1b2c3d4e5f607a50011")
@@ -53,13 +53,13 @@ OTHER_ROW_OID = ObjectId("6890a1b2c3d4e5f607a50012")
 INCOMING_TEAM_OID = ObjectId("6890a1b2c3d4e5f607a50003")
 
 TEAM_NAME = "Adler"
-AN_ADULTS_BIRTHDATE = "1984-05-09"
+AN_ADULTS_BIRTHDATE = "2084-05-09"
 
 PHONE = {"Ida": "+491713920001", "Jonas": "+491713920002", "Klara": "+491713920003", "Lea": "+491713920004"}
 
 SEATS = ("trainer", "ansprechperson", "stellvertretung")
 
-AUSTRITT = {"type": "rueckzug", "reason": "Keine Mannschaft mehr", "date": "2026-03-01"}
+AUSTRITT = {"type": "rueckzug", "reason": "Keine Mannschaft mehr", "date": "2126-03-01"}
 
 
 def person(first_name: str) -> dict[str, Any]:
@@ -81,7 +81,7 @@ def stored(first_name: str, *, confirmed_at: str | None = None) -> dict[str, Any
     return documents.kontaktperson_document(
         first_name,
         confirmed_at=confirmed_at,
-        einwilligung={"date": "2026-03-01"},
+        einwilligung={"date": "2126-03-01"},
         last_name=sent["last_name"],
         email=sent["email"],
         phone=sent["phone"],
@@ -126,7 +126,7 @@ async def on_a_league(
 
     async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
         # Starting the day after `TODAY`, so the club's replacement is still open to it.
-        await database[Collection.SAISONS].insert_one(documents.saison_document(SAISON_ID, saison_status, start_date="2026-04-02"))
+        await database[Collection.SAISONS].insert_one(documents.saison_document(SAISON_ID, saison_status, start_date="2126-04-02"))
         for team_id, name, shorthand in (
             (TEAM_OID, TEAM_NAME, "ADX"),
             (OTHER_TEAM_OID, "Falken", "FAX"),
@@ -335,12 +335,12 @@ class TestTheResend:
     async def test_a_resend_replaces_the_link_and_restarts_the_deadline(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url) as (database, _):
             first = await save(database, THREE)
-            again = await resend(database, "trainer", today="2026-04-05")
+            again = await resend(database, "trainer", today="2126-04-05")
 
             code, row = await refused_code(read_view(database, first.confirmations[0].token)), await row_now(database)
 
         assert code == Code.LINK_INVALID
-        assert row["confirmations"]["trainer"]["deadline"] == confirmation_deadline_from(today="2026-04-05") == again.confirmation.deadline
+        assert row["confirmations"]["trainer"]["deadline"] == confirmation_deadline_from(today="2126-04-05") == again.confirmation.deadline
         # The two seats the re-send did not name keep the links already in their inboxes.
         assert row["confirmations"]["ansprechperson"]["token_hashes"] == [hash_token(first.confirmations[1].token)]
 
@@ -358,7 +358,7 @@ class TestTheResend:
     @pytest.mark.parametrize(
         "kontakte",
         [
-            pytest.param({**STORED_UNCONFIRMED, "trainer": stored("Ida", confirmed_at="2026-03-20")}, id="a seat its person has confirmed"),
+            pytest.param({**STORED_UNCONFIRMED, "trainer": stored("Ida", confirmed_at="2126-03-20")}, id="a seat its person has confirmed"),
         ],
     )
     async def test_a_seat_with_nothing_left_to_confirm_is_refused_and_writes_nothing(
@@ -412,8 +412,8 @@ class TestTheLinkConfirms:
     ):
         """The page names the one seat the press writes, and the earlier answer keeps its stamp, date and scope."""
 
-        before = {**STORED_UNCONFIRMED, confirmed: stored("Ida", confirmed_at="2026-03-20"), newly: stored("Lea")}
-        spent = {**compose_kontakt_confirmation(today="2026-03-10"), "token_hashes": [hash_token("the-link-already-answered")]}
+        before = {**STORED_UNCONFIRMED, confirmed: stored("Ida", confirmed_at="2126-03-20"), newly: stored("Lea")}
+        spent = {**compose_kontakt_confirmation(today="2126-03-10"), "token_hashes": [hash_token("the-link-already-answered")]}
 
         async with on_a_league(
             mongo_replica_set_url, kontakte=before, row_fields={"confirmations": {seat: spent if seat == confirmed else None for seat in SEATS}}
@@ -427,7 +427,7 @@ class TestTheLinkConfirms:
         assert [mint.seats for mint in response.confirmations] == [[newly]]
         assert (view.seat, view.also_seat) == (newly, None)
         held = row["kontakte"][confirmed]
-        assert (held["einwilligung"]["confirmed_at"], held["einwilligung"]["scope"]) == ("2026-03-20", "kontakt_data")
+        assert (held["einwilligung"]["confirmed_at"], held["einwilligung"]["scope"]) == ("2126-03-20", "kontakt_data")
         assert row["kontakte"][newly]["einwilligung"]["confirmed_at"] == TODAY, "the press confirmed nothing, so this case proves nothing"
 
     async def test_an_objection_empties_the_seat_and_records_it(self, mongo_replica_set_url: str):

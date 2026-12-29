@@ -5,11 +5,11 @@ from datetime import UTC, datetime
 from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.api.outbox.schemas import FLOutboxHandout, FLOutboxResultPayload
+from app.api.outbox.schemas import FLOutboxHandout, FLOutboxHandoutPayload, FLOutboxResultPayload
 from app.api.outbox.system_router import post_handout, post_result
 from tests.handles import wired
 
-MAIL_NOW = datetime(2126, 4, 16, 12, 30, tzinfo=UTC)
+MAIL_NOW = datetime(2126, 4, 1, 12, 30, tzinfo=UTC)
 
 
 async def drained(database: AsyncDatabase, client: AsyncMongoClient, *, now: datetime = MAIL_NOW) -> list[FLOutboxHandout]:
@@ -17,7 +17,9 @@ async def drained(database: AsyncDatabase, client: AsyncMongoClient, *, now: dat
 
     mails: list[FLOutboxHandout] = []
     while True:
-        answer = await post_handout(**wired(post_handout, database), db=database, db_client=client, germany_now=now)
+        answer = await post_handout(
+            handout_data=FLOutboxHandoutPayload(began_at=now), **wired(post_handout, database), db=database, db_client=client, germany_now=now
+        )
         if answer.lease is None:
             return mails
 

@@ -13,6 +13,7 @@ from app.api.outbox.schemas import (
     FLOutboxEventPayload,
     FLOutboxEventResponse,
     FLOutboxHandout,
+    FLOutboxHandoutPayload,
     FLOutboxHandoutResponse,
     FLOutboxResultPayload,
     FLOutboxResultResponse,
@@ -45,9 +46,10 @@ router = APIRouter(
 )
 
 
-# Open, and no live claim holding it.
-def _free(now: datetime) -> dict[str, Any]:
-    return {"state": "open", "$or": [{"leased_until": None}, {"leased_until": {"$lte": now}}]}
+def _free(at: datetime) -> dict[str, Any]:
+    """Open, and held by no claim and waiting for no repetition at the moment named."""
+
+    return {"state": "open", "$or": [{"leased_until": None}, {"leased_until": {"$lte": at}}]}
 
 
 def _link_record_filter(row: Mapping[str, Any]) -> dict[str, Any]:
@@ -87,6 +89,7 @@ def _link_update(link: Mapping[str, Any], token_hash: str) -> dict[str, Any]:
 # Server to server alone: the answer names addresses, live links and secrets.
 @router.post("/handout", summary="Claim the mails owed now and hand them out")
 async def post_handout(
+    handout_data: FLOutboxHandoutPayload,
     outbox_collection: OutboxCollection,
     ban_list_collection: BanListReadCollection,
     db: DB,
@@ -96,7 +99,7 @@ async def post_handout(
     """Claim a page of the mails owed now, the sign-in library's first, and hand each out with the link minted for it.
 
     The caller sends each under the idempotency key its `attempt` names and reports every outcome with `lease` before the
-    lease lapses, after which the next claim hands the mail out again.
+    lease lapses, after which the next claim hands the mail out again. A mail handed back after `began_at` is left out.
     """
 
     async def claim(session: AsyncClientSession) -> tuple[list[FLOutboxHandout], str | None, int]:
@@ -116,7 +119,7 @@ async def post_handout(
                 break
             due += await pull_many_from_db(
                 collection=outbox_collection,
-                db_filter={**_free(germany_now), "deadline": {"$gt": germany_now}, "kind": kind_filter},
+                db_filter={**_free(handout_data.began_at), "deadline": {"$gt": germany_now}, "kind": kind_filter},
                 sort_by=[("recorded_at", ASCENDING), ("_id", ASCENDING)],
                 limit=PAGE - len(due),
                 session=session,

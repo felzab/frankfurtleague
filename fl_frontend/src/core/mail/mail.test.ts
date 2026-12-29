@@ -197,6 +197,25 @@ describe("one drain of the Postausgang", () => {
     expect(reports()).toStrictEqual([{ id: handed(1).id, result, delivery_reason: reason }]);
   });
 
+  /* Going on instead, the drain would ask for every waiting mail over and over until the quota returns, and the hourly
+     pass waiting on it would never report. */
+  it("stops at a spent quota, handing the rest of its page back unsent and claiming no further one", async () => {
+    claims = [
+      { mails: [handed(1), handed(2)], abandoned: 0 },
+      { mails: [handed(3)], abandoned: 0 },
+    ];
+    provider = () => Response.json({ name: "daily_quota_exceeded" }, { status: 429 });
+
+    await drainOutbox();
+
+    expect(sends().map(({ body }) => body["to"])).toStrictEqual([handed(1).to]);
+    expect(reports()).toStrictEqual([
+      { id: handed(1).id, result: "retry", delivery_reason: "daily_quota_exceeded" },
+      { id: handed(2).id, result: "retry", delivery_reason: null },
+    ]);
+    expect(claims).toHaveLength(1);
+  });
+
   /* The provider reaches the mailbox inside a spelled address, whose ban the hand-out judged on the whole spelling: sent,
      the mail would reach a barred person. */
   it("gives up a row addressed to anything but one bare mailbox, and reaches no provider", async () => {

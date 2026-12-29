@@ -135,6 +135,9 @@ export function requestOf(error: unknown): { status?: number; server_error_code?
  */
 const TRANSIENT_CONFLICTS: ReadonlySet<string> = new Set(["concurrent_idempotent_requests", "resource_locked"]);
 
+/** The two 429s naming a quota of the whole account, which refuse every send until it returns. */
+const SPENT_QUOTAS: ReadonlySet<string> = new Set(["daily_quota_exceeded", "monthly_quota_exceeded"]);
+
 export class MailSendError extends Error {
   override name = "MailSendError";
   readonly traceId: string;
@@ -150,6 +153,11 @@ export class MailSendError extends Error {
     if (this.statusCode === 429 || this.statusCode >= 500) return true;
 
     return this.providerErrorName !== undefined && TRANSIENT_CONFLICTS.has(this.providerErrorName);
+  }
+
+  /** Whether no send of the account can land for now, this one's next attempt included. */
+  get isQuotaSpent(): boolean {
+    return this.providerErrorName !== undefined && SPENT_QUOTAS.has(this.providerErrorName);
   }
 
   constructor({

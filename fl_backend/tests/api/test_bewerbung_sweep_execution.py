@@ -47,11 +47,11 @@ DATABASE_NAME = worker_database("fl_bewerbung_sweep_test")
 SAISON_ID = "2026"
 NEXT_SAISON_ID = "2027"
 OTHER_SAISON_ID = "2025"
-TODAY = "2026-04-01"
-YESTERDAY = "2026-03-31"
-MAILED_ON_THE_MARK = "2026-03-29"
+TODAY = "2126-04-01"
+YESTERDAY = "2126-03-31"
+MAILED_ON_THE_MARK = "2126-03-29"
 # After every day a case sweeps on but the start's own, since a started season leaves no undecided application.
-STARTS_ON = "2026-05-01"
+STARTS_ON = "2126-05-01"
 
 REMIND_OID = ObjectId("6890a1b2c3d4e5f607960001")
 DELETE_OID = ObjectId("6890a1b2c3d4e5f607960002")
@@ -89,7 +89,7 @@ def kontakte(*, pair: str = "Wraxlington", other: str = "Bramblewick") -> dict[s
 
 
 def bewerbung(
-    bewerbung_id: ObjectId, *, saison_id: str = SAISON_ID, confirmation_deadline: str = "2026-04-12", **overrides: Any
+    bewerbung_id: ObjectId, *, saison_id: str = SAISON_ID, confirmation_deadline: str = "2126-04-12", **overrides: Any
 ) -> dict[str, Any]:
     # Each seat's first link minted from the application's id, as `first_hashes` reads it back.
     stored = documents.bewerbung_document(
@@ -111,19 +111,19 @@ def the_corpus() -> list[dict[str, Any]]:
     return [
         bewerbung(REMIND_OID),
         bewerbung(DELETE_OID, confirmation_deadline=YESTERDAY),
-        bewerbung(DECLINED_OID, status="declined", decision={"made_at": "2026-02-15", "reason": "kein Platz"}),
+        bewerbung(DECLINED_OID, status="declined", decision={"made_at": "2126-02-15", "reason": "kein Platz"}),
         bewerbung(
             ACCEPTED_OID,
             status="accepted",
             team_id=TEAM_OID,
             schule=None,
-            decision={"made_at": "2026-03-01", "reason": None},
+            decision={"made_at": "2126-03-01", "reason": None},
         ),
         bewerbung(
             OTHER_SAISON_OID,
             saison_id=OTHER_SAISON_ID,
             status="declined",
-            decision={"made_at": "2025-01-15", "reason": "kein Platz"},
+            decision={"made_at": "2125-01-15", "reason": "kein Platz"},
         ),
     ]
 
@@ -228,7 +228,7 @@ async def refuse_the_ansprechpersons_address(database: AsyncDatabase, client: As
     await a_mail_that_bounced(database, client, bewerbung_id=bewerbung_id, seat="ansprechperson", to="wraxlington@example.com")
 
 
-CONFIRMED_BIRTH_DATE = "1994-07-19"
+CONFIRMED_BIRTH_DATE = "2094-07-19"
 
 
 async def confirm_the_seats(database: AsyncDatabase, bewerbung_id: ObjectId, *seats: str) -> None:
@@ -276,7 +276,7 @@ def reminder_mail(to: str, name: str, seats: list[str]) -> dict[str, Any]:
     return {
         "key": f"{Collection.BEWERBUNGEN}/{REMIND_OID}/reminder/{seats[0]}/{TODAY}",
         "to": to,
-        "data": {"kind": "bewerbung_reminder", "saison_id": SAISON_ID, "name": name, "seats": seats, "deadline": "2026-04-06"},
+        "data": {"kind": "bewerbung_reminder", "saison_id": SAISON_ID, "name": name, "seats": seats, "deadline": "2126-04-06"},
     }
 
 
@@ -289,7 +289,7 @@ class TestTheReminderClock:
         async with on_a_league(mongo_replica_set_url) as (database, client):
             # A re-send moved one person's own deadline past this one, which still takes the whole application.
             await database[Collection.BEWERBUNGEN].update_one(
-                {"_id": REMIND_OID}, {"$set": {"confirmations.stellvertretung.deadline": "2026-04-06"}}
+                {"_id": REMIND_OID}, {"$set": {"confirmations.stellvertretung.deadline": "2126-04-06"}}
             )
             await sweep(database, client)
             chased, mails, document, due, other, rows = (
@@ -322,7 +322,7 @@ class TestTheReminderClock:
             # No link before the hand-out: the first one alone stands until the drain mints the reminder's beside it.
             assert bookkeeping["token_hashes"] == [first[seat]]
             assert (bookkeeping["reminded_at"], bookkeeping["sent_at"]) == (TODAY, MAILED_ON_THE_MARK)
-        assert document["confirmations"]["trainer"]["deadline"] == "2026-04-12"
+        assert document["confirmations"]["trainer"]["deadline"] == "2126-04-12"
 
     async def test_the_reminders_link_joins_the_first_and_both_open_the_seat(self, mongo_replica_set_url: str):
         """The reader still looking at the first mail is not punished by the chase."""
@@ -501,11 +501,11 @@ class TestASeatNoMailReaches:
             await refuse_the_ansprechpersons_address(database, client, REMIND_OID)
             await database[Collection.BEWERBUNGEN].update_one(
                 {"_id": REMIND_OID},
-                {"$set": {"confirmations.stellvertretung.sent_at": YESTERDAY, "confirmations.stellvertretung.deadline": "2026-04-14"}},
+                {"$set": {"confirmations.stellvertretung.sent_at": YESTERDAY, "confirmations.stellvertretung.deadline": "2126-04-14"}},
             )
             await sweep(database, client, now=MAIL_NOW)
             closed = await stored(database, REMIND_OID)
-            await sweep(database, client, today="2026-04-03", now=MAIL_NOW + timedelta(days=2))
+            await sweep(database, client, today="2126-04-03", now=MAIL_NOW + timedelta(days=2))
             mails = await owed(database, "bewerbung_reminder")
 
         assert closed is not None
@@ -527,7 +527,7 @@ class TestASeatNoMailReaches:
             notice = await database[Collection.OUTBOX].find_one({"kind": "bewerbung_objection"})
             assert notice is not None
             await post_event(event_data=FLOutboxEventPayload(id=notice["_id"], state="delivered"), **wired(post_event, database))
-            await sweep(database, client, today="2026-04-02", now=MAIL_NOW + timedelta(days=1))
+            await sweep(database, client, today="2126-04-02", now=MAIL_NOW + timedelta(days=1))
             mails = await owed(database, "bewerbung_reminder")
 
         assert closed is not None
@@ -543,12 +543,12 @@ class TestASeatNoMailReaches:
             closed = await stored(database, REMIND_OID)
             await resend(database, "trainer")
             await drained(database, client)
-            await sweep(database, client, today="2026-04-04", now=MAIL_NOW + timedelta(days=3))
+            await sweep(database, client, today="2126-04-04", now=MAIL_NOW + timedelta(days=3))
             mails = await owed(database, "bewerbung_reminder")
 
         assert closed is not None
         assert closed["confirmations"]["ansprechperson"]["reminded_at"] is None
-        assert any(mail["key"].endswith("reminder/ansprechperson/2026-04-04") for mail in mails), mails
+        assert any(mail["key"].endswith("reminder/ansprechperson/2126-04-04") for mail in mails), mails
 
 
 async def served_version(database: AsyncDatabase) -> int:
@@ -655,7 +655,7 @@ class TestTheFourteenDayClocksTerms:
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
             await database[Collection.BEWERBUNGEN].update_one(
-                {"_id": DELETE_OID}, {"$set": {"confirmations.stellvertretung.deadline": "2026-04-12"}}
+                {"_id": DELETE_OID}, {"$set": {"confirmations.stellvertretung.deadline": "2126-04-12"}}
             )
             await sweep(database, client)
             gone = await stored(database, DELETE_OID) is None
@@ -695,7 +695,7 @@ class TestTheDeclineClock:
 
     @pytest.mark.parametrize(
         ("made_at", "erased"),
-        [pytest.param("2026-03-19", False, id="decided thirteen days ago"), pytest.param("2026-03-18", True, id="decided fourteen days ago")],
+        [pytest.param("2126-03-19", False, id="decided thirteen days ago"), pytest.param("2126-03-18", True, id="decided fourteen days ago")],
     )
     async def test_a_declined_bewerbung_goes_on_the_fourteenth_day_after_its_decision(
         self, mongo_replica_set_url: str, made_at: str, erased: bool
@@ -794,7 +794,7 @@ class TestTheSaisonAndOneClock:
     async def test_the_rows_confirmation_links_go_too(self, mongo_replica_set_url: str, people: Any):
         """A link's entry carries a token hash, which has no clock of its own."""
 
-        link = {"token_hashes": ["a" * 64], "sent_at": "2026-03-02", "deadline": "2026-03-16", "declined_at": None}
+        link = {"token_hashes": ["a" * 64], "sent_at": "2126-03-02", "deadline": "2126-03-16", "declined_at": None}
 
         async with on_a_league(mongo_replica_set_url, status="past", next_status="past") as (database, client):
             await database[Collection.SAISON_TEAMS].update_one(
@@ -873,7 +873,7 @@ class TestOneRowHoldsBackNoOther:
             async with on_a_league(mongo_replica_set_url, stores_a_refused_shape=UNREADABLE_DATES) as (database, client):
                 seeded = bewerbung(SECOND_OID)
                 # Written past the builder, which refuses a deadline its record model does not read.
-                unreadable = {seat: {**entry, "deadline": "2026-04-1"} for seat, entry in seeded["confirmations"].items()}
+                unreadable = {seat: {**entry, "deadline": "2126-04-1"} for seat, entry in seeded["confirmations"].items()}
                 await database[Collection.BEWERBUNGEN].insert_one({**seeded, "confirmations": unreadable})
                 count = await sweep(database, client, now=MAIL_NOW)
                 refused = await stored(database, SECOND_OID)
@@ -926,7 +926,7 @@ class TestTheSaisonsWalked:
 
         async with on_a_league(mongo_replica_set_url, next_status="future") as (database, client):
             await database[Collection.BEWERBUNGEN].insert_one(
-                bewerbung(SECOND_OID, saison_id=NEXT_SAISON_ID, status="declined", decision={"made_at": "2026-02-15", "reason": "kein Platz"})
+                bewerbung(SECOND_OID, saison_id=NEXT_SAISON_ID, status="declined", decision={"made_at": "2126-02-15", "reason": "kein Platz"})
             )
             await sweep(database, client)
             walked, erased = (
@@ -946,7 +946,7 @@ def open_spielbestaetigung(team_id: ObjectId) -> dict[str, Any]:
         saison_id=SAISON_ID,
         spiel_nr=1,
         spieltag_id=ObjectId(),
-        date="2026-04-18",
+        date="2126-04-18",
         time="14:00:00",
         team1={"team_id": team_id, "tore": None},
         team2={"team_id": TEAM_OID, "tore": None},
@@ -955,7 +955,7 @@ def open_spielbestaetigung(team_id: ObjectId) -> dict[str, Any]:
     return documents.spielbestaetigung_document(
         spiel,
         party={"kind": "team", "team_id": team_id},
-        deadline="2026-04-11",
+        deadline="2126-04-11",
         asked_at=TODAY,
     )
 
@@ -1148,7 +1148,7 @@ class TestTheSaisonsEndStripsItsSpielbestaetigungen:
     async def test_an_administrators_settle_reason_goes_and_their_answer_gains_no_holder(self, mongo_replica_set_url: str):
         settled = {
             **a_declined_spielbestaetigung(TEAM_OID, SAISON_ID),
-            "answer": {"kind": "declined", "at": "2026-04-03", "by": {"kind": "admin"}, "vorschlag": None, "reason": "Platz gesperrt"},
+            "answer": {"kind": "declined", "at": "2126-04-03", "by": {"kind": "admin"}, "vorschlag": None, "reason": "Platz gesperrt"},
         }
 
         async with on_a_league(mongo_replica_set_url, status="past", next_status="past") as (database, client):

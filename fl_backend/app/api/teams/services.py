@@ -27,6 +27,7 @@ from app.api.teams.schemas import (
     FLTeamsAdminRow,
     FLTeamStatistik,
 )
+from app.core.clock import end_of_day
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.exceptions import APIError, FieldFault
@@ -483,6 +484,7 @@ def owed_kontakt_link(
                 addresses=[f"kontakte.{seat}.email" for seat in seats],
                 replaced=True,
             ),
+            valid_until=end_of_day(deadline),
         ),
         FLKontaktMint(seats=list(seats), email=email),
     )

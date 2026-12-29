@@ -77,6 +77,7 @@ import type {
   FLOpenRegistrierungenResponse,
   FLOutboxEventPayload,
   FLOutboxEventResponse,
+  FLOutboxHandoutPayload,
   FLOutboxHandoutResponse,
   FLOutboxResultPayload,
   FLOutboxResultResponse,
@@ -1301,13 +1302,18 @@ export const getOutboxPostHandoutUrl = () => {
  * Claim a page of the mails owed now, the sign-in library's first, and hand each out with the link minted for it.
  *
  * The caller sends each under the idempotency key its `attempt` names and reports every outcome with `lease` before the
- * lease lapses, after which the next claim hands the mail out again.
+ * lease lapses, after which the next claim hands the mail out again. A mail handed back after `began_at` is left out.
  * @summary Claim the mails owed now and hand them out
  */
-export const outboxPostHandout = async (options?: Parameters<typeof systemKeyTransport>[1]): Promise<FLOutboxHandoutResponse> => {
+export const outboxPostHandout = async (
+  fLOutboxHandoutPayload: FLOutboxHandoutPayload,
+  options?: Parameters<typeof systemKeyTransport>[1],
+): Promise<FLOutboxHandoutResponse> => {
   return systemKeyTransport<FLOutboxHandoutResponse>(getOutboxPostHandoutUrl(), {
     ...options,
     method: "POST",
+    headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
+    body: JSON.stringify(fLOutboxHandoutPayload),
   });
 };
 

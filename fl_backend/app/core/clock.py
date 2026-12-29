@@ -29,6 +29,12 @@ def german_instant(day: str, wall_time: str) -> datetime:
     return datetime.fromisoformat(f"{day}T{wall_time}").replace(tzinfo=GERMANY).astimezone(UTC)
 
 
+def end_of_day(day: str) -> datetime:
+    """The instant a German day is over, in UTC."""
+
+    return german_instant(days_after(day=day, days=1), "00:00")
+
+
 def utc_stamp(moment: datetime) -> str:
     """The instant a person's evidence is stamped with, in UTC with an offset: a local string sorts October's repeated hour wrongly."""
 

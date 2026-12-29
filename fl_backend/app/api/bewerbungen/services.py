@@ -24,7 +24,7 @@ from app.api.outbox.schemas import (
 )
 from app.api.outbox.services import OwedMail
 from app.api.teams.schemas import FLPostTeamPayload
-from app.core.clock import days_after
+from app.core.clock import days_after, end_of_day
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.crud import pull_whole_from_db
@@ -1007,6 +1007,7 @@ def owed_link(
         data=FLBewerbungLinkData(kind=kind, saison_id=saison_id, name=name_of(kontakte[seats[0]]), seats=list(seats), deadline=deadline),
         reference=bewerbung_reference(bewerbung_id, seats),
         link=bewerbung_link(seats, replaced=kind != "bewerbung_reminder"),
+        valid_until=end_of_day(deadline),
     )
 
 

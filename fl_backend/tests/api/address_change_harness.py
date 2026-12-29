@@ -27,7 +27,7 @@ from app.api.address_change.schemas import (
 )
 from app.api.address_change.services import build_address_filter
 from app.api.address_change.system_router import sweep_address_change
-from app.api.outbox.schemas import FLAddressChangeLinkData, FLAddressChangeNoticeData
+from app.api.outbox.schemas import FLAddressChangeLinkData, FLAddressChangeNoticeData, FLOutboxHandoutPayload
 from app.api.outbox.services import final_update
 from app.api.outbox.system_router import post_handout
 from app.core.collections import Collection
@@ -301,7 +301,11 @@ async def handed_out(database: AsyncDatabase, client: AsyncMongoClient, address_
 
     # Claim after claim until one holds nothing, each holding its rows past the next: a page of older mail comes first.
     mails = []
-    while (claim := await post_handout(**wired(post_handout, database), db=database, db_client=client, germany_now=now)).mails:
+    while (
+        claim := await post_handout(
+            handout_data=FLOutboxHandoutPayload(began_at=now), **wired(post_handout, database), db=database, db_client=client, germany_now=now
+        )
+    ).mails:
         mails += claim.mails
     links = {_LINKS[mail.data.kind]: mail.token for mail in mails if mail.data.kind in _LINKS}
     holders: dict[str, FLAdminTier | None] = {

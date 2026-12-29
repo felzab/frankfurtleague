@@ -23,7 +23,7 @@ from app.api.identity.admin_router import post_erasure
 from app.api.identity.crud import find_sign_in, find_subject, unreferenced_of
 from app.api.identity.lookup import MoveCollections
 from app.api.identity.schemas import FLErasurePayload
-from app.api.outbox.schemas import FLBanData, FLOutboxLink, FLOutboxReference, FLPasskeyData, FLRegistrierungLinkData
+from app.api.outbox.schemas import FLBanData, FLOutboxHandoutPayload, FLOutboxLink, FLOutboxReference, FLPasskeyData, FLRegistrierungLinkData
 from app.api.outbox.services import OwedMail, final_update, row_of
 from app.api.outbox.system_router import post_handout
 from app.api.registrierungen.public_router import get_confirmation_view
@@ -706,7 +706,13 @@ class TestTheNewAddressesOwnRecords:
         async with on_a_person(mongo_replica_set_url) as (database, client):
             payload = FLAddressChangeAdminPayload.model_validate({"address": EMAIL, "email": NEW_EMAIL})
             await call(post_address_change_admin, database, client, address_change_data=payload)
-            late = await post_handout(**wired(post_handout, database), db=database, db_client=client, germany_now=AFTER_THE_DEADLINE)
+            late = await post_handout(
+                handout_data=FLOutboxHandoutPayload(began_at=AFTER_THE_DEADLINE),
+                **wired(post_handout, database),
+                db=database,
+                db_client=client,
+                germany_now=AFTER_THE_DEADLINE,
+            )
             found = [mail.data.kind for mail in late.mails], late.abandoned
 
         assert found == (["address_change_notice"], 1)
@@ -716,7 +722,13 @@ class TestTheNewAddressesOwnRecords:
 
         async with on_a_person(mongo_replica_set_url) as (database, client):
             await call(post_address_change, database, client, address_change_data=FLEmailPayload(email=NEW_EMAIL))
-            late = await post_handout(**wired(post_handout, database), db=database, db_client=client, germany_now=AFTER_THE_DEADLINE)
+            late = await post_handout(
+                handout_data=FLOutboxHandoutPayload(began_at=AFTER_THE_DEADLINE),
+                **wired(post_handout, database),
+                db=database,
+                db_client=client,
+                germany_now=AFTER_THE_DEADLINE,
+            )
             found = late.mails, late.abandoned
 
         assert found == ([], 1)

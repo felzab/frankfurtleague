@@ -3214,6 +3214,13 @@ export interface FLOutboxHandout {
 }
 
 /**
+ * When the calling drain began: a mail handed back since then waits for the next drain, so each drain tries a mail once.
+ */
+export interface FLOutboxHandoutPayload {
+  began_at: string;
+}
+
+/**
  * The owed mails one claim holds, oldest first; `lease` is null exactly where it holds none.
  */
 export interface FLOutboxHandoutResponse {
