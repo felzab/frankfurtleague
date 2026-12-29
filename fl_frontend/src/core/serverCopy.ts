@@ -353,7 +353,8 @@ export const SERVER_COPY = catalogue({
      */
     fault: {
       gruppe_too_small: (gruppe: string, platz: number) => `${gruppeName(gruppe)} hat keinen ${platzName(platz)}`,
-      tie_unresolved: (gruppe: string, platz: number) => `Gleichstand um den ${platzName(platz)} der ${gruppeName(gruppe)}, trag das Team nach dem Los ein`,
+      tie_unresolved: (gruppe: string, platz: number) =>
+        `Gleichstand um den ${platzName(platz)} der ${gruppeName(gruppe)}, trag das Team nach dem Los ein`,
       wiring: `${COPY.shared.kOBaum} fehlerhaft`,
       /** The club, and its exit as the club's exit note heads it. */
       departed_occupant: (team: Words, austritt: Copy) => lineOf([textOf(team), austritt]),
