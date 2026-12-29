@@ -25,8 +25,8 @@ from tests.documents import (
 
 STAMP = "2026-02-01"
 
-# What a pupil's name was asked under for the website alone.
-NAME_ON_THE_WEBSITE = "2026-11-name-kader-1"
+# What a pupil's name was asked under before: for the website alone, then with a referee's words.
+EARLIER_NAME_LABELS = ("2026-11-name-kader-1", "2026-12-name-2")
 
 
 @pytest.mark.parametrize(
@@ -92,7 +92,7 @@ class TestARecordCitesItsKindsWordings:
     ):
         shown = {labels[choice]}
         if labels is SPIELER_TEXT_VERSIONS and choice == "scope":
-            shown.add(NAME_ON_THE_WEBSITE)
+            shown.update(EARLIER_NAME_LABELS)
         others = labels_of(FLEinwilligungTextVersion) - shown
         assert others, "every kind's choice shares its words with no other choice"
         for other in others:
@@ -102,10 +102,11 @@ class TestARecordCitesItsKindsWordings:
                 model.model_validate(stored)
             assert [error["type"] for error in refused.value.errors()] == ["text_version_of_another_wording"], other
 
-    def test_a_pupils_name_given_for_the_website_alone_still_reads(self):
+    @pytest.mark.parametrize("label", EARLIER_NAME_LABELS)
+    def test_a_pupils_name_given_under_an_earlier_wording_still_reads(self, label: str):
         """No migration moves these records, so a label refused here fails the read-back on every one of them."""
 
-        einwilligung = _own({**SPIELER_TEXT_VERSIONS, "scope": NAME_ON_THE_WEBSITE})
+        einwilligung = _own({**SPIELER_TEXT_VERSIONS, "scope": label})
 
         FLSpielerRecord.model_validate(spieler_document(ObjectId(), "Anna", "Muster", einwilligung=einwilligung))
 

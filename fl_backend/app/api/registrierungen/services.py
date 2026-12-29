@@ -177,8 +177,8 @@ def build_confirmation_filter(*, token_hash: str) -> Mapping[str, Any]:
     return {"confirmation.token_hashes": token_hash}
 
 
-# What the link's view and its answer read: an inclusion, so this base-tier read serves no name, address or hash, a hash
-# no handler reads being a credential carried for nothing.
+# What the link's view and its answer both read: an inclusion, so neither read carries a hash, which no handler reads and
+# which would be a credential carried for nothing.
 CONFIRMATION_FIELDS: Mapping[str, int] = {
     "confirmation.deadline": 1,
     "status": 1,
@@ -187,6 +187,12 @@ CONFIRMATION_FIELDS: Mapping[str, int] = {
     # The stamp alone: nothing the pupil answered reaches the link's view.
     "einwilligung.confirmed_at": 1,
 }
+
+
+def published_name(*, first_name: str, last_name: str) -> str:
+    """The name as the public squad shows it once its pupil consents, the surname its initial (`PUBLIC_PICTURED_PERSON`)."""
+
+    return f"{first_name} {last_name[:1]}."
 
 
 def link_is_over(*, confirmation: Mapping[str, Any], status: Any, departed: bool, today: str) -> bool:

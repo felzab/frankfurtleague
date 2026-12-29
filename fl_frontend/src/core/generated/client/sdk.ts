@@ -1622,7 +1622,7 @@ export const getRegistrierungenGetConfirmationViewUrl = () => {
 };
 
 /**
- * What the registration this confirmation link opens shows; of the pupil, the day they answered and whether their address holds one.
+ * What a registration's confirmation link shows: what a yes publishes, the day already answered, whether the address holds a pupil.
  *
  * A confirmed or expired link is served in that state, and a link whose club has left the season reads expired.
  * @summary What one registration confirmation link opens
@@ -3360,8 +3360,9 @@ export const getTeamsPutAustrittUrl = (teamId: string, saisonId: string) => {
  * Record how a team left the season, once: an exit is never lifted and never replaced.
  *
  * An exit is taken from the season's start date on, before which the replacement takes a club out, and never on a
- * finished season. The club's confirmed seats and the pupils of its live squad are told, each opponent in a fixture it
- * reaches is told, and each referee told of a match and not asked since is told the booking is lifted.
+ * finished season. The club's open registrations end; its confirmed seats, the pupils of its live squad and those whose
+ * confirmed registration ended are told, each opponent in a fixture it reaches is told, and each referee told of a match
+ * and not asked since is told the booking is lifted.
  * @summary Record a team's exit from a season
  */
 export const teamsPutAustritt = async (
@@ -3576,9 +3577,9 @@ export const getTeamsReplaceSaisonTeamUrl = (teamId: string, saisonId: string) =
  * Hand this season's row, and every fixture on it, to another club, keeping the schedule.
  *
  * The row's links are cleared, and its colour and contacts too except where the payload names an application, which
- * brings its people and a colour the payload picks. The outgoing club's live squad rows are retired, and its confirmed
- * seats, those pupils and each party a lifted call-off told its match is on are told what the change of club means
- * for them.
+ * brings its people and a colour the payload picks. The outgoing club's live squad rows are retired and its open
+ * registrations end, and its confirmed seats, those pupils and each party a lifted call-off told its match is on are
+ * told what the change of club means for them.
  * @summary Replace a club in a season, keeping its schedule
  */
 export const teamsReplaceSaisonTeam = async (

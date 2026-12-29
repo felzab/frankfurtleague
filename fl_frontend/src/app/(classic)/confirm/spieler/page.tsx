@@ -49,6 +49,10 @@ function question(view: FLRegistrierungConfirmationViewValid, token: string): Ma
       { label: COPY.shared.facts.team, value: { record: view.team } },
       { label: COPY.shared.facts.school, value: { record: view.schule } },
       { label: COPY.shared.saison, value: { record: view.saison_id } },
+      // As the public squad would show the row: another person may have filled the form in, and the consent is to these.
+      { label: COPY.shared.name, value: { record: view.published_name } },
+      ...(view.nummer === null ? [] : [{ label: COPY.kader.nummer, value: { record: view.nummer }, figures: true }]),
+      ...(view.position === null ? [] : [{ label: COPY.kader.position, value: { record: view.position } }]),
     ],
     sentence: WORDS.opening({ record: view.team }, view.saison_id),
     more: WORDS.more,

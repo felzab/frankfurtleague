@@ -327,14 +327,14 @@ export interface FLEinwilligungStatePayload {
 
 export type FLMediaTextVersion = "2026-11-media-1";
 
-export type FLNameTextVersion = "2026-12-name-2";
+export type FLNameKaderTextVersion = "2027-01-name-kader-2";
 
 /**
  * A pupil's two wordings: the name and the media switch.
  */
 export interface FLSpielerTextVersions {
   media: FLMediaTextVersion;
-  scope: FLNameTextVersion;
+  scope: FLNameKaderTextVersion;
 }
 
 /**
@@ -2026,9 +2026,12 @@ export interface FLDeletionNoticeData {
   saison_id: string | null;
 }
 
+export type FLNameTextVersion = "2026-12-name-2";
+
 export type FLNameKaderWebsiteTextVersion = "2026-11-name-kader-1";
 
-export type FLEinwilligungTextVersion = FLWhatsappTextVersion | FLNameTextVersion | FLNameKaderWebsiteTextVersion | FLMediaTextVersion;
+export type FLEinwilligungTextVersion =
+  FLWhatsappTextVersion | FLNameTextVersion | FLNameKaderTextVersion | FLNameKaderWebsiteTextVersion | FLMediaTextVersion;
 
 export type FLWithdrawalChoice = (typeof FLWithdrawalChoice)[keyof typeof FLWithdrawalChoice];
 
@@ -4238,7 +4241,7 @@ export interface FLRegistrierungConfirmationViewConfirmed {
 }
 
 /**
- * A standing link: what the pupil registered for, until when, and the age bounds their answer is judged by.
+ * A standing link: what the pupil registered for, what a yes publishes, until when, and the age bounds their answer is judged by.
  */
 export interface FLRegistrierungConfirmationViewValid {
   /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
@@ -4246,6 +4249,10 @@ export interface FLRegistrierungConfirmationViewValid {
   /** @exclusiveMinimum 0 */
   maximum_age: number;
   minimum_age: number;
+  nummer: string | null;
+  position: FLSpielerPosition | null;
+  /** @minLength 1 */
+  published_name: string;
   returning: boolean;
   saison_id: string;
   /** @minLength 1 */

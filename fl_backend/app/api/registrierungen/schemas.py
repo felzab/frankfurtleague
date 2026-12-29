@@ -129,7 +129,7 @@ class FLPostRegistrierungPayload(BasePayload):
 
 
 class FLRegistrierungConfirmationViewValid(BaseReadModel):
-    """A standing link: what the pupil registered for, until when, and the age bounds their answer is judged by."""
+    """A standing link: what the pupil registered for, what a yes publishes, until when, and the age bounds their answer is judged by."""
 
     state: Literal["valid"]
     # The club's short name and its own `full_name`, a club here being a school: the consent text
@@ -137,6 +137,11 @@ class FLRegistrierungConfirmationViewValid(BaseReadModel):
     team: CustomNonEmptyString
     schule: CustomNonEmptyString
     saison_id: str
+    # What the name's consent publishes, as the public squad would show it and no more: whoever typed the form may be
+    # another person, and an address mistyped there reaches a stranger, who is owed no surname.
+    published_name: CustomNonEmptyString
+    nummer: str | None
+    position: FLSpielerPosition | None
     # Served rather than read from a constant of the page's own: the floor the write judges by is
     # the one the paragraph a pupil reads before consenting has to state.
     minimum_age: int

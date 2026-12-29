@@ -140,17 +140,21 @@ async def stored(database: AsyncDatabase) -> Mapping[str, Any]:
 
 
 class TestWhatALinkOpens:
-    async def test_the_link_carries_no_other_teams_name_and_nothing_else_of_the_registrierung(self, mongo_replica_set_url: str):
-        """A leaked link learns what the mail it arrived in already said, and never a name, the address, the number or the Stufe."""
+    async def test_the_link_shows_what_a_yes_publishes_and_nothing_else_of_the_registrierung(self, mongo_replica_set_url: str):
+        """The pupil sees what the consent is to, whoever typed it, and a stranger behind a mistyped address no surname and no Stufe."""
 
         async with on_a_league(mongo_replica_set_url) as (database, _):
-            rendered = (await read_view(database, RAW)).model_dump_json()
+            view = await read_view(database, RAW)
+            rendered = view.model_dump_json()
 
         registrierung = registrierung_document()
         assert OTHER_TEAM_NAME not in rendered and OTHER_SCHOOL not in rendered
-        assert registrierung["first_name"] not in rendered and registrierung["last_name"] not in rendered
+        assert view.state == "valid"
+        assert view.published_name == f"{registrierung['first_name']} {registrierung['last_name'][0]}."
+        assert (view.nummer, view.position) == (registrierung["nummer"], registrierung["position"])
+        assert registrierung["last_name"] not in rendered
         assert FOLDED_EMAIL not in rendered
-        assert registrierung["position"] not in rendered and registrierung["stufe"] not in rendered
+        assert registrierung["stufe"] not in rendered
 
     @pytest.mark.parametrize("held", [True, False], ids=("an address holding a pupil", "an address holding nobody"))
     async def test_it_says_whether_the_address_already_holds_a_pupil(self, mongo_replica_set_url: str, held: bool):

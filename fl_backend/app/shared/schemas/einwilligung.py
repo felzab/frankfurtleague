@@ -12,13 +12,17 @@ from app.shared.schemas.responses import BasePayload, BaseReadModel
 type FLWhatsappTextVersion = Literal["2026-12-whatsapp-2"]
 type FLMediaTextVersion = Literal["2026-11-media-1"]
 type FLNameTextVersion = Literal["2026-12-name-2"]
+# A pupil's name takes a wording of its own, since a pupil's yes publishes the squad row, the goals and the cards beside it.
+type FLNameKaderTextVersion = Literal["2027-01-name-kader-2"]
 
 # A pupil's name asked for the website alone: no press names it, and a stored yes under it stays good for the website.
 type FLNameKaderWebsiteTextVersion = Literal["2026-11-name-kader-1"]
 
 # Every label any record cites: the frontend's `EINWILLIGUNG_WORDINGS` keys their words by it, checked against it through
 # the published contract.
-type FLEinwilligungTextVersion = FLWhatsappTextVersion | FLNameTextVersion | FLNameKaderWebsiteTextVersion | FLMediaTextVersion
+type FLEinwilligungTextVersion = (
+    FLWhatsappTextVersion | FLNameTextVersion | FLNameKaderTextVersion | FLNameKaderWebsiteTextVersion | FLMediaTextVersion
+)
 
 
 def labels_of(alias: Any) -> frozenset[str]:
@@ -97,7 +101,7 @@ class FLSeatTextVersions(_TextVersions):
 class FLSpielerTextVersions(_TextVersions):
     """A pupil's two wordings: the name and the media switch."""
 
-    scope: FLNameTextVersion
+    scope: FLNameKaderTextVersion
     media: FLMediaTextVersion
 
 
@@ -119,7 +123,7 @@ def by_choice(text_versions: PressTextVersions) -> TextVersions:
 
 # The labels a kind's stored choice may cite beside its current one, each shown for it before a rewording.
 _SHOWN_BEFORE: Final[Mapping[tuple[type[_TextVersions], FLEinwilligungChoice], frozenset[str]]] = {
-    (FLSpielerTextVersions, "scope"): labels_of(FLNameKaderWebsiteTextVersion),
+    (FLSpielerTextVersions, "scope"): labels_of(FLNameKaderWebsiteTextVersion) | labels_of(FLNameTextVersion),
 }
 
 

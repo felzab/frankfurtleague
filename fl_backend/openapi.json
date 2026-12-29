@@ -4713,6 +4713,9 @@
             "$ref": "#/components/schemas/FLNameTextVersion"
           },
           {
+            "$ref": "#/components/schemas/FLNameKaderTextVersion"
+          },
+          {
             "$ref": "#/components/schemas/FLNameKaderWebsiteTextVersion"
           },
           {
@@ -6435,6 +6438,10 @@
       },
       "FLMediaTextVersion": {
         "const": "2026-11-media-1",
+        "type": "string"
+      },
+      "FLNameKaderTextVersion": {
+        "const": "2027-01-name-kader-2",
         "type": "string"
       },
       "FLNameKaderWebsiteTextVersion": {
@@ -9236,7 +9243,7 @@
         "type": "object"
       },
       "FLRegistrierungConfirmationViewValid": {
-        "description": "A standing link: what the pupil registered for, until when, and the age bounds their answer is judged by.",
+        "description": "A standing link: what the pupil registered for, what a yes publishes, until when, and the age bounds their answer is judged by.",
         "properties": {
           "deadline": {
             "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
@@ -9251,6 +9258,32 @@
           "minimum_age": {
             "title": "Minimum Age",
             "type": "integer"
+          },
+          "nummer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nummer"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FLSpielerPosition"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "published_name": {
+            "minLength": 1,
+            "title": "Published Name",
+            "type": "string"
           },
           "returning": {
             "title": "Returning",
@@ -9281,6 +9314,9 @@
           "team",
           "schule",
           "saison_id",
+          "published_name",
+          "nummer",
+          "position",
           "minimum_age",
           "maximum_age",
           "deadline",
@@ -15943,7 +15979,7 @@
             "$ref": "#/components/schemas/FLMediaTextVersion"
           },
           "scope": {
-            "$ref": "#/components/schemas/FLNameTextVersion"
+            "$ref": "#/components/schemas/FLNameKaderTextVersion"
           }
         },
         "required": [
@@ -21596,7 +21632,7 @@
     },
     "/api/registrierungen/confirmation/view": {
       "post": {
-        "description": "What the registration this confirmation link opens shows; of the pupil, the day they answered and whether their address holds one.\n\nA confirmed or expired link is served in that state, and a link whose club has left the season reads expired.",
+        "description": "What a registration's confirmation link shows: what a yes publishes, the day already answered, whether the address holds a pupil.\n\nA confirmed or expired link is served in that state, and a link whose club has left the season reads expired.",
         "operationId": "registrierungen_get_confirmation_view",
         "requestBody": {
           "content": {
@@ -25259,7 +25295,7 @@
     },
     "/api/teams/{team_id}/saisons/{saison_id}/austritt": {
       "put": {
-        "description": "Record how a team left the season, once: an exit is never lifted and never replaced.\n\nAn exit is taken from the season's start date on, before which the replacement takes a club out, and never on a\nfinished season. The club's confirmed seats and the pupils of its live squad are told, each opponent in a fixture it\nreaches is told, and each referee told of a match and not asked since is told the booking is lifted.",
+        "description": "Record how a team left the season, once: an exit is never lifted and never replaced.\n\nAn exit is taken from the season's start date on, before which the replacement takes a club out, and never on a\nfinished season. The club's open registrations end; its confirmed seats, the pupils of its live squad and those whose\nconfirmed registration ended are told, each opponent in a fixture it reaches is told, and each referee told of a match\nand not asked since is told the booking is lifted.",
         "operationId": "teams_put_austritt",
         "parameters": [
           {
@@ -25764,7 +25800,7 @@
     },
     "/api/teams/{team_id}/saisons/{saison_id}/replace": {
       "post": {
-        "description": "Hand this season's row, and every fixture on it, to another club, keeping the schedule.\n\nThe row's links are cleared, and its colour and contacts too except where the payload names an application, which\nbrings its people and a colour the payload picks. The outgoing club's live squad rows are retired, and its confirmed\nseats, those pupils and each party a lifted call-off told its match is on are told what the change of club means\nfor them.",
+        "description": "Hand this season's row, and every fixture on it, to another club, keeping the schedule.\n\nThe row's links are cleared, and its colour and contacts too except where the payload names an application, which\nbrings its people and a colour the payload picks. The outgoing club's live squad rows are retired and its open\nregistrations end, and its confirmed seats, those pupils and each party a lifted call-off told its match is on are\ntold what the change of club means for them.",
         "operationId": "teams_replace_saison_team",
         "parameters": [
           {

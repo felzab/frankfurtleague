@@ -29,6 +29,7 @@ from app.api.registrierungen.services import (
     find_stufe_refusal,
     find_team_departed_refusal,
     link_is_over,
+    published_name,
     saison_takes_registrierungen,
     state_of,
 )
@@ -318,7 +319,7 @@ async def get_confirmation_view(
     spieler_collection: SpielerReadCollection,
     today: GermanDay,
 ) -> FLRegistrierungConfirmationViewResponse:
-    """What the registration this confirmation link opens shows; of the pupil, the day they answered and whether their address holds one.
+    """What a registration's confirmation link shows: what a yes publishes, the day already answered, whether the address holds a pupil.
 
     A confirmed or expired link is served in that state, and a link whose club has left the season reads expired.
     """
@@ -328,8 +329,8 @@ async def get_confirmation_view(
     raw = await pull_by_token(
         collection=registrierungen_collection,
         db_filter=build_confirmation_filter(token_hash=token_hash),
-        # The address too, read for the stored pupil it resolves to and served nowhere.
-        projection={**CONFIRMATION_FIELDS, "email": 1},
+        # The address too, read for the stored pupil it resolves to and served nowhere, and the surname, served as its initial.
+        projection={**CONFIRMATION_FIELDS, "email": 1, "first_name": 1, "last_name": 1, "nummer": 1, "position": 1},
     )
 
     departed = await _team_departed(saison_teams_collection=saison_teams_collection, registrierung_raw=raw)
@@ -351,6 +352,9 @@ async def get_confirmation_view(
         team=str(team_raw["name"]),
         schule=str(team_raw["full_name"]),
         saison_id=str(raw["saison_id"]),
+        published_name=published_name(first_name=str(raw["first_name"]), last_name=str(raw["last_name"])),
+        nummer=raw["nummer"],
+        position=raw["position"],
         minimum_age=REGISTRIERUNG_MIN_AGE_YEARS,
         maximum_age=BIRTH_DATE_MAX_AGE_YEARS,
         # The token filter matched inside the block, so it stands, and its record model requires the day.

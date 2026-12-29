@@ -57,6 +57,18 @@ export const EINWILLIGUNG_WORDINGS = {
       ".",
     ],
   },
+  "2027-01-name-kader-2": {
+    question: "Was darf von deinem Namen auf der Website und auf Instagram stehen?",
+    options: {
+      kader_public: "Vorname und Anfangsbuchstabe des Nachnamens",
+      internal: "Kein Name",
+    },
+    line: [
+      "Neben deinem Namen stehen auf der Website auch deine Trikotnummer, Position und Rolle, deine Aufstellungen, Tore und Karten. Suchmaschinen können diese Seiten finden. Du kannst das jederzeit in deinem Konto oder per E-Mail an kontakt@frankfurtleague.de widerrufen. Mehr unter ",
+      { href: PRIVACY_NOTICE, label: "Datenschutz" },
+      ".",
+    ],
+  },
   // No page shows it: a pupil's stored yes under it stays good for the website.
   "2026-11-name-kader-1": {
     question: "Was darf von deinem Namen auf der Website stehen?",
@@ -76,7 +88,7 @@ export const EINWILLIGUNG_WORDINGS = {
 // Each choice's current label, the one the backend's request schema admits, so a press from a page drawn before a
 // rewording is answered as a stale page, and a label moved there alone fails the type check here.
 export const SEAT_TEXT_VERSIONS = { scope: "2026-12-whatsapp-2", media: "2026-11-media-1" } as const satisfies FLSeatTextVersions;
-export const SPIELER_TEXT_VERSIONS = { scope: "2026-12-name-2", media: "2026-11-media-1" } as const satisfies FLSpielerTextVersions;
+export const SPIELER_TEXT_VERSIONS = { scope: "2027-01-name-kader-2", media: "2026-11-media-1" } as const satisfies FLSpielerTextVersions;
 export const SCHIEDSRICHTER_TEXT_VERSIONS = {
   scope: "2026-12-name-2",
   media: "2026-11-media-1",
