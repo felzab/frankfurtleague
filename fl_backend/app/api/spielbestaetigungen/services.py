@@ -686,7 +686,7 @@ class Kostenanteil(NamedTuple):
     due_on: str
 
 
-def _halves_of(spiel: Mapping[str, Any]) -> tuple[float, float | None]:
+def halves_of(spiel: Mapping[str, Any]) -> tuple[float, float | None]:
     """One team's half of the rent and of the fee, the fee's null while no referee is booked."""
 
     schiedsrichter = spiel.get("schiedsrichter")
@@ -700,7 +700,7 @@ def kostenanteil_of(*, spiel: Mapping[str, Any], asked_on: str) -> Kostenanteil:
     due_on = days_after(day=spiel["date"], days=-KOSTENBEITRAG_DUE_DAYS)
     if due_on <= asked_on:
         due_on = min(days_after(day=asked_on, days=KOSTENBEITRAG_SHORT_NOTICE_DAYS), spiel["date"])
-    mietpreis, payment = _halves_of(spiel)
+    mietpreis, payment = halves_of(spiel)
 
     return Kostenanteil(mietpreis=mietpreis, payment=payment, due_on=due_on)
 
@@ -711,7 +711,7 @@ def settled_share_of(spiel: Mapping[str, Any]) -> float | None:
     if spiel.get("spielort") is None:
         return None
 
-    mietpreis, payment = _halves_of(spiel)
+    mietpreis, payment = halves_of(spiel)
     return None if payment is None else mietpreis + payment
 
 
@@ -1344,7 +1344,7 @@ def departed_notices_of(
     # The club's season row as it stood before the write: its `_id`, `name` and `kontakte`, and a replacement's `version`.
     departed: Mapping[str, Any],
     austritt: FLAustrittDepartedWay | None,
-    # The `_id` and `email` of each pupil on the club's live squad rows before the write.
+    # The `_id` and `email` of each pupil on the club's live squad rows before the write, then of each confirmed registration it ends.
     pupils: Iterable[Mapping[str, Any]],
 ) -> list[OwedMail]:
     """The departed club's own notice, one mail to each confirmed seat's mailbox and to each pupil's not among them."""
@@ -1362,13 +1362,13 @@ def departed_notices_of(
 
     seats = confirmed_recipients(kontakte=departed.get("kontakte"))
     mails = [OwedMail(key=f"{key}/{seat.seat}", to=seat.email, data=data, reference=reference, team=team) for seat in seats]
-    # A seat holder on the squad too is told once, both addresses stored folded.
+    # One mail a mailbox, whichever of these its person is, every address stored folded.
     told = {seat.email for seat in seats}
-    mails += [
-        OwedMail(key=f"{key}/spieler/{pupil['_id']}", to=pupil["email"], data=data, reference=reference)
-        for pupil in pupils
-        if pupil["email"] not in told
-    ]
+    for pupil in pupils:
+        if pupil["email"] in told:
+            continue
+        told.add(pupil["email"])
+        mails.append(OwedMail(key=f"{key}/spieler/{pupil['_id']}", to=pupil["email"], data=data, reference=reference))
 
     return mails
 

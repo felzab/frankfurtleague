@@ -34,7 +34,8 @@ from app.api.invitations.services import (
 from app.api.outbox.crud import deliveries_of
 from app.api.outbox.schemas import FLAustrittDepartedWay
 from app.api.outbox.services import enqueue_mails
-from app.api.registrierungen.services import saison_takes_registrierungen
+from app.api.registrierungen.crud import erase_registrierungen_in_session
+from app.api.registrierungen.services import build_open_filter, saison_takes_registrierungen
 from app.api.saisons.schemas import FLSaisonRules
 from app.api.saisons.services import find_invitation_send_refusal, find_saison_past_refusal, has_started
 from app.api.spielbestaetigungen.crud import (
@@ -133,6 +134,7 @@ from app.core.dependencies import (
     OutboxCollection,
     OutboxReadCollection,
     PicturesReadCollection,
+    RegistrierungenCollection,
     SaisonsCollection,
     SaisonSpielerCollection,
     SaisonSpielerReadCollection,
@@ -153,6 +155,7 @@ from app.core.readonly import ReadCollection
 from app.core.recording import record_act
 from app.core.routing import DRY_RUN_PASSED, SAFE_WHEN, DryRun, by_id, dry_run_passed
 from app.core.transactions import transact
+from app.shared.einwilligung import is_confirmed
 from app.shared.schemas.custom import CustomObjectId
 from app.shared.schemas.literals import SIDES
 from app.shared.schemas.responses import FLVersionResponse
@@ -645,10 +648,11 @@ async def patch_team_saison(
     return await transact(db, save_the_team_and_its_row)
 
 
-async def _owe_the_departed_notice(
+async def _see_the_departed_off(
     *,
     saison_spieler_collection: ReadCollection,
     spieler_collection: ReadCollection,
+    registrierungen_collection: AsyncCollection,
     outbox_collection: AsyncCollection,
     saison_id: str,
     team_id: CustomObjectId,
@@ -658,7 +662,7 @@ async def _owe_the_departed_notice(
     # The write's own, so the club leaves and is told in one commit; read before the write clears its seats or squad.
     session: AsyncClientSession,
 ) -> None:
-    """Owe the departed club's confirmed seats and the pupils of its live squad the notice of its leaving."""
+    """End the club's open registrations, and owe its confirmed seats, its live squad and each confirmed registration's pupil the notice."""
 
     # Under the squad index's collation, without which the read walks every squad row of every kept season.
     squad = await pull_whole_from_db(
@@ -678,6 +682,17 @@ async def _owe_the_departed_notice(
         if squad
         else []
     )
+
+    # Only the club's own seats decide a registration, and they are out with it, so each would wait out the season unanswered.
+    waiting = await pull_whole_from_db(
+        collection=registrierungen_collection,
+        db_filter=build_open_filter(saison_id=saison_id, team_id=team_id),
+        projection=["email", "einwilligung.confirmed_at"],
+        session=session,
+    )
+    await erase_registrierungen_in_session(registrierungen_collection=registrierungen_collection, registrierungen=waiting, session=session)
+    # An address nobody confirmed may be a stranger's.
+    pupils += [row for row in waiting if is_confirmed(row.get("einwilligung"))]
 
     await enqueue_mails(
         outbox_collection=outbox_collection,
@@ -703,6 +718,7 @@ async def put_austritt(
     schiedsrichter_collection: SchiedsrichterCollection,
     saison_spieler_collection: SaisonSpielerReadCollection,
     spieler_collection: SpielerReadCollection,
+    registrierungen_collection: RegistrierungenCollection,
     outbox_collection: OutboxCollection,
     db: DBClient,
     today: GermanDay,
@@ -711,8 +727,9 @@ async def put_austritt(
     """Record how a team left the season, once: an exit is never lifted and never replaced.
 
     An exit is taken from the season's start date on, before which the replacement takes a club out, and never on a
-    finished season. The club's confirmed seats and the pupils of its live squad are told, each opponent in a fixture it
-    reaches is told, and each referee told of a match and not asked since is told the booking is lifted.
+    finished season. The club's open registrations end; its confirmed seats, the pupils of its live squad and those whose
+    confirmed registration ended are told, each opponent in a fixture it reaches is told, and each referee told of a match
+    and not asked since is told the booking is lifted.
     """
 
     row_filter = {"team_id": team_id, "saison_id": saison_id}
@@ -763,9 +780,10 @@ async def put_austritt(
             now=germany_now,
             session=session,
         )
-        await _owe_the_departed_notice(
+        await _see_the_departed_off(
             saison_spieler_collection=saison_spieler_collection,
             spieler_collection=spieler_collection,
+            registrierungen_collection=registrierungen_collection,
             outbox_collection=outbox_collection,
             saison_id=saison_id,
             team_id=team_id,
@@ -874,6 +892,7 @@ async def replace_saison_team(
     spiele_collection: SpieleCollection,
     saison_spieler_collection: SaisonSpielerCollection,
     spieler_collection: SpielerReadCollection,
+    registrierungen_collection: RegistrierungenCollection,
     aufstellungen_collection: AufstellungenCollection,
     spielbestaetigungen_collection: SpielbestaetigungenReadCollection,
     schiedsrichter_collection: SchiedsrichterCollection,
@@ -886,9 +905,9 @@ async def replace_saison_team(
     """Hand this season's row, and every fixture on it, to another club, keeping the schedule.
 
     The row's links are cleared, and its colour and contacts too except where the payload names an application, which
-    brings its people and a colour the payload picks. The outgoing club's live squad rows are retired, and its confirmed
-    seats, those pupils and each party a lifted call-off told its match is on are told what the change of club means
-    for them.
+    brings its people and a colour the payload picks. The outgoing club's live squad rows are retired and its open
+    registrations end, and its confirmed seats, those pupils and each party a lifted call-off told its match is on are
+    told what the change of club means for them.
     """
 
     bewerbung = replacement_data.bewerbung
@@ -981,9 +1000,10 @@ async def replace_saison_team(
             incoming_team_id = await found_a_team(teams_collection=teams_collection, team=new_team, session=session)
 
         # Ahead of the hand-over, which clears the seats and retires the squad this reads.
-        await _owe_the_departed_notice(
+        await _see_the_departed_off(
             saison_spieler_collection=saison_spieler_collection,
             spieler_collection=spieler_collection,
+            registrierungen_collection=registrierungen_collection,
             outbox_collection=outbox_collection,
             saison_id=saison_id,
             team_id=team_id,

@@ -111,7 +111,11 @@ OPPONENTS_PUPIL = ObjectId("6890a1b2c3d4e5f6077600c4")
 class TestTheDepartedTeamHearsOfItsOwnAustritt:
     """Owed in the exit's own write, since nothing else tells a club's pupils that their team is out of the season."""
 
-    async def test_its_confirmed_seats_and_its_live_pupils_are_told_once_and_no_other_teams_pupil(self, mongo_replica_set_url: str):
+    async def test_its_confirmed_seats_its_live_pupils_and_its_waiting_ones_are_told_once_and_no_other_teams_pupil(
+        self, mongo_replica_set_url: str
+    ):
+        """The club's open registrations end with it, since only its own seats decide one: left standing, each pupil waits out the season."""
+
         async with on_a_league(mongo_replica_set_url, spiele=[spiel(1, DEPARTED, OPPONENT, LATER)]) as (database, client):
             seat_address = addresses(DEPARTED)[0]
             await database[Collection.SPIELER].insert_many(
@@ -130,6 +134,20 @@ class TestTheDepartedTeamHearsOfItsOwnAustritt:
                     documents.saison_spieler_document(OPPONENTS_PUPIL, SAISON_ID, OPPONENT),
                 ]
             )
+            await database[Collection.REGISTRIERUNGEN].insert_many(
+                [
+                    documents.pupils_registrierung_document(
+                        ObjectId(), email, saison_id=SAISON_ID, team_id=team, token=email, confirmed=confirmed
+                    )
+                    for email, team, confirmed in (
+                        ("waiting@schule.example", DEPARTED, True),
+                        # Two links answered for one squad.
+                        ("waiting@schule.example", DEPARTED, True),
+                        ("nobody.answered@schule.example", DEPARTED, False),
+                        ("opponents.waiting@schule.example", OPPONENT, True),
+                    )
+                ]
+            )
             await record_the_austritt(
                 database,
                 {"type": "disqualifikation", "reason": "Nicht angetreten", "date": AUSTRITT_DAY},
@@ -140,8 +158,10 @@ class TestTheDepartedTeamHearsOfItsOwnAustritt:
             )
 
             departed = [mail for mail in await drained(database, client) if isinstance(mail.data, FLAustrittDepartedData)]
+            registered = [row["email"] async for row in database[Collection.REGISTRIERUNGEN].find()]
 
-        assert sorted(mail.to for mail in departed) == sorted([*addresses(DEPARTED), f"{PUPIL}@schule.example"])
+        assert sorted(mail.to for mail in departed) == sorted([*addresses(DEPARTED), f"{PUPIL}@schule.example", "waiting@schule.example"])
+        assert registered == ["opponents.waiting@schule.example"]
         told = FLAustrittDepartedData(
             kind="austritt_departed",
             team="Goethe",
