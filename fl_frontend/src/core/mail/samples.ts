@@ -52,7 +52,14 @@ const MAILED: SampleHandout = { token: null, secret: null };
 /** The bare word, since a link's query would percent-encode brackets. */
 const LINKED: SampleHandout = { ...MAILED, token: "Token" };
 
-const ANSETZUNG: FLSpielMailAnsetzung = { date: "2030-03-15", time: "18:00:00", team1: TEAM, team2: GEGNER, spielort: "[Spielort]" };
+const ANSETZUNG: FLSpielMailAnsetzung = {
+  date: "2030-03-15",
+  time: "18:00:00",
+  team1: TEAM,
+  team2: GEGNER,
+  spielort: "[Spielort]",
+  spielort_note: "[Hinweise]",
+};
 const APPOINTMENT: FLSpielMailAppointment = { date: "2030-03-15", time: "18:00:00", team1: TEAM, team2: GEGNER };
 const EARLIER_APPOINTMENT: FLSpielMailAppointment = { ...APPOINTMENT, date: "2030-03-13" };
 const EARLIER_PAARUNG: FLSpielMailAppointment = { ...APPOINTMENT, team2: "[Bisheriger Gegner]" };

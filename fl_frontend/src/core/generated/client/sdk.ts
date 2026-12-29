@@ -3069,7 +3069,7 @@ export const getSpielortePatchSpielortUrl = (spielortId: string) => {
 /**
  * Save a venue on the `version` it was read at, answering the version stored.
  *
- * Every fixture at the venue shows its new name and `maps_query`, and keeps the `mietpreis` agreed for it.
+ * Every fixture at the venue shows its new name, `maps_query` and `note`, and keeps the `mietpreis` agreed for it.
  * @summary Update a Spielort
  */
 export const spielortePatchSpielort = async (

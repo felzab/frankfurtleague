@@ -75,6 +75,7 @@ export const ADMIN_COPY = catalogue({
   spielort: {
     /** The record as a danger box's sentence names it. */
     withArticle: "Der Spielort",
+    noteDescription: "Ohne Namen, denn der Text steht auf der Seite jedes Spiels hier und in den E-Mails dazu.",
     search: COPY.shared.search(COPY.page.adminSpielorte),
     /** Under the rent once changed while matches to come are booked there: each keeps the rent it was booked at. */
     mietpreisReach: "Angesetzte Spiele behalten ihren Mietpreis",
@@ -127,7 +128,7 @@ export const ADMIN_COPY = catalogue({
   /** The day a link's last mail went. */
   sentOn: labelOnDay(COPY.shared.state.linkSent),
   /** Named by the act that closes it, since the season's chip still reads „Geplant“ between the switch and its start. */
-  onlyPlanned: "Nur vor der Umstellung",
+  onlyPlanned: "Nur vor der Aktivierung",
   departed: "Aus der Saison ausgeschieden",
   /** Why a squad row cannot return: a replacement took its club out of the season. */
   teamNotInSaison: "Team nicht in der Saison",
@@ -165,9 +166,9 @@ export const ADMIN_COPY = catalogue({
     gruppentausch: "Gruppentausch",
     replacement: REPLACEMENT,
     invitations: "Registrierungslinks",
+    activation: "Aktivierung",
     /** Never „Spielplan“, which titles the box above it, nor the bare „Löschung“, a person's erasure. */
-    dangerBox: (spielplan: boolean, activation: boolean) =>
-      spielplan && activation ? "Spielplanlöschung und Umstellung" : spielplan ? "Spielplanlöschung" : "Umstellung",
+    spielplanDeletion: "Spielplanlöschung",
 
     winPoints: SIEG,
     drawPoints: UNENTSCHIEDEN,
@@ -219,8 +220,7 @@ export const ADMIN_COPY = catalogue({
     /** The registration end's warn-hue consequence while it is today or past, by the day after the end. */
     registrierungEndsToday: COPY.shared.nomineeFrom,
 
-    onto: (saison: string) => `Auf ${saisonNameBound(saison)}`,
-    /** By the season the switch closes for good, after which a pupil whose last squad is older falls due for erasure. */
+    /** By the season the activation closes for good. */
     activateConsequence: (left: string) => `Die ${saisonNameBound(left)} ist dann abgeschlossen.`,
 
     /** Why a season's act is locked, as its tooltip says it, by the refusal its write would answer, which the read serves. */
@@ -320,6 +320,8 @@ export const ADMIN_COPY = catalogue({
     description: "Beschreibung",
     austrittFrom: "Wirksam ab",
     registrierungLink: "Registrierungslink",
+    copyEmails: "Adressen kopieren",
+    emailsCopied: "Kopiert, in „Bcc“ einfügen",
     /** The link box's day from which an entry through the link is a Nachnominierung, the link opening on until the season ends. */
     nomineeFrom: NOMINEE_FROM,
     linkVoidConsequence: COPY.team.linkVoidConsequence,
@@ -460,7 +462,7 @@ export const ADMIN_COPY = catalogue({
     action: {
       "saison.created": "Saison angelegt",
       "saison.changed": "Saison geändert",
-      "saison.activated": "Saison umgestellt",
+      "saison.activated": "Saison aktiviert",
       "saison.gruppen_swapped": "Gruppen getauscht",
       "saison.spielplan_created": "Spielplan angelegt",
       "saison.spielplan_deleted": "Spielplan gelöscht",

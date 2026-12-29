@@ -2703,6 +2703,11 @@ export const spielortePostSpielortBodyDefaultMietpreisMin = 0;
 export const spielortePostSpielortBodyNameMin = 1;
 export const spielortePostSpielortBodyNameMax = 120;
 
+export const spielortePostSpielortBodyNoteOneMin = 1;
+export const spielortePostSpielortBodyNoteOneMax = 300;
+
+export const spielortePostSpielortBodyNoteOneRegExp = new RegExp("^[^\\x00\\v\\f\\u0085\\u2028\\u2029]*$");
+
 export const SpielortePostSpielortBody = zod.object({
   address: zod.object({
     city: zod.string().min(spielortePostSpielortBodyAddressCityMin).max(spielortePostSpielortBodyAddressCityMax),
@@ -2717,6 +2722,14 @@ export const SpielortePostSpielortBody = zod.object({
   }),
   default_mietpreis: zod.int().min(spielortePostSpielortBodyDefaultMietpreisMin),
   name: zod.string().min(spielortePostSpielortBodyNameMin).max(spielortePostSpielortBodyNameMax),
+  note: zod.union([
+    zod
+      .string()
+      .min(spielortePostSpielortBodyNoteOneMin)
+      .max(spielortePostSpielortBodyNoteOneMax)
+      .regex(spielortePostSpielortBodyNoteOneRegExp),
+    zod.null(),
+  ]),
 });
 
 /**
@@ -2744,7 +2757,7 @@ export const SpielorteGetSpielortParams = zod.object({
 /**
  * Save a venue on the `version` it was read at, answering the version stored.
  *
- * Every fixture at the venue shows its new name and `maps_query`, and keeps the `mietpreis` agreed for it.
+ * Every fixture at the venue shows its new name, `maps_query` and `note`, and keeps the `mietpreis` agreed for it.
  * @summary Update a Spielort
  */
 export const spielortePatchSpielortPathSpielortIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
@@ -2773,6 +2786,10 @@ export const spielortePatchSpielortBodyDefaultMietpreisMin = 0;
 export const spielortePatchSpielortBodyNameMin = 1;
 export const spielortePatchSpielortBodyNameMax = 120;
 
+export const spielortePatchSpielortBodyNoteOneMin = 1;
+export const spielortePatchSpielortBodyNoteOneMax = 300;
+
+export const spielortePatchSpielortBodyNoteOneRegExp = new RegExp("^[^\\x00\\v\\f\\u0085\\u2028\\u2029]*$");
 export const spielortePatchSpielortBodyVersionMin = 0;
 
 export const SpielortePatchSpielortBody = zod.object({
@@ -2789,6 +2806,14 @@ export const SpielortePatchSpielortBody = zod.object({
   }),
   default_mietpreis: zod.int().min(spielortePatchSpielortBodyDefaultMietpreisMin),
   name: zod.string().min(spielortePatchSpielortBodyNameMin).max(spielortePatchSpielortBodyNameMax),
+  note: zod.union([
+    zod
+      .string()
+      .min(spielortePatchSpielortBodyNoteOneMin)
+      .max(spielortePatchSpielortBodyNoteOneMax)
+      .regex(spielortePatchSpielortBodyNoteOneRegExp),
+    zod.null(),
+  ]),
   version: zod.int().min(spielortePatchSpielortBodyVersionMin),
 });
 

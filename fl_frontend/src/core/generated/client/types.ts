@@ -1032,6 +1032,7 @@ export interface FLSpielMailAnsetzung {
   /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
   date: string;
   spielort: string | null;
+  spielort_note: string | null;
   team1: string;
   team2: string;
   /** @pattern ^([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]$ */
@@ -1107,13 +1108,14 @@ export const FLSonderereignis = {
 } as const;
 
 /**
- * The venue as the public reads serve it: which ground, its current name and where to find it, without the rent.
+ * The venue as the public reads serve it: which ground, its current name, where to find it and what to know there, without the rent.
  */
 export interface FLSpielortFieldPublic {
   /** @minLength 1 */
   maps_query: string;
   /** @minLength 1 */
   name: string;
+  note: string | null;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   spielort_id: string;
 }
@@ -3369,6 +3371,7 @@ export interface FLSpielortField {
   mietpreis: number;
   /** @minLength 1 */
   name: string;
+  note: string | null;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   spielort_id: string;
 }
@@ -3862,6 +3865,7 @@ export interface FLPatchSpielortPayload {
    * @maxLength 120
    */
   name: string;
+  note: string | null;
   /** @minimum 0 */
   version: number;
 }
@@ -4082,6 +4086,7 @@ export interface FLPostSpielortPayload {
    * @maxLength 120
    */
   name: string;
+  note: string | null;
 }
 
 /**
@@ -5606,6 +5611,7 @@ export interface FLSpielort {
   maps_query: string;
   /** @minLength 1 */
   name: string;
+  note: string | null;
   version: number;
 }
 
@@ -6122,6 +6128,7 @@ export interface FLTeamsAdminRow {
  */
 export interface FLTeamsAdminListResponse {
   entry: FLTeamEntryOffer;
+  kontakt_emails: string[];
   teams: FLTeamsAdminRow[];
 }
 

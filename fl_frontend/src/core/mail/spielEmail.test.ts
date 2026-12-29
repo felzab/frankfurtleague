@@ -51,7 +51,14 @@ describe("the fixture request", () => {
     team_id: "6890a1b2c3d4e5f607000001",
     saison_id: "2026",
     spiel_nr: 35,
-    ansetzung: { team1: "Ernst-Reuter-Schule", team2: "Goethe-Gymnasium", date: "2026-11-20", time: "14:30:00", spielort: null },
+    ansetzung: {
+      team1: "Ernst-Reuter-Schule",
+      team2: "Goethe-Gymnasium",
+      date: "2026-11-20",
+      time: "14:30:00",
+      spielort: null,
+      spielort_note: null,
+    },
     deadline: "2026-11-13",
     kostenbeitrag_mietpreis: 42.5,
     kostenbeitrag_payment: 10,
@@ -130,7 +137,14 @@ describe("the Einteilung", () => {
   /* Told only that they referee the match, a referee takes it for settled; without the weekday or the match's own fee
      they answer for a day and a sum the mail leaves out. */
   it("asks for the answer in its opening, and names the weekday and this match's fee", () => {
-    const ansetzung = { team1: "Ernst-Reuter-Schule", team2: "Goethe-Gymnasium", date: "2026-11-20", time: "14:30:00", spielort: "Halle Nord" };
+    const ansetzung = {
+      team1: "Ernst-Reuter-Schule",
+      team2: "Goethe-Gymnasium",
+      date: "2026-11-20",
+      time: "14:30:00",
+      spielort: "Halle Nord",
+      spielort_note: null,
+    };
     const mail = mailFor(
       "spiel_einteilung",
       { kind: "spiel_einteilung", ansetzung, payment: 50, moved_from: null, reinstated: false },
@@ -154,7 +168,7 @@ describe("the Einteilung", () => {
    club waits at the slot it left. */
 describe("the notice of a move", () => {
   const left = { team1: "Ernst-Reuter-Schule", team2: "Goethe-Gymnasium", date: "2026-11-20", time: "14:30:00" };
-  const next = { ...left, date: "2026-11-27", spielort: "Halle Nord" };
+  const next = { ...left, date: "2026-11-27", spielort: "Halle Nord", spielort_note: null };
   const request = { ...REQUEST, moved_from: left };
 
   it("tells a staying party of the move, promising nothing, where the fixture holds no new slot", () => {
@@ -200,7 +214,7 @@ describe("the notice of a move", () => {
   /* A replacement or a bracket correction changes the sides and keeps the slot: worded as moved, the reader looks for a
      new day that does not exist. */
   it("words a new pairing at its slot as no move, in a request, an Einteilung and a notice", () => {
-    const replaced = { ...left, team1: "Carl-Schurz-Schule", spielort: "Halle Nord" };
+    const replaced = { ...left, team1: "Carl-Schurz-Schule", spielort: "Halle Nord", spielort_note: null };
     const origin = { token: null, secret: null, origin: ORIGIN };
     const day = dayOf(replaced.date);
     // Each mail under the subject its kind gives a fixture nothing moved.
@@ -263,7 +277,7 @@ describe("the notice of a move", () => {
   /* An hour moved on the same day is a move, whatever the sides did: its day alone names nothing new, and a reader of the
      subject comes at the old hour. */
   it("names the new hour in the subject of a move that keeps its day, in a request, an Einteilung and a notice", () => {
-    const replaced = { ...left, team1: "Carl-Schurz-Schule", time: "16:00:00", spielort: "Halle Nord" };
+    const replaced = { ...left, team1: "Carl-Schurz-Schule", time: "16:00:00", spielort: "Halle Nord", spielort_note: null };
     const origin = { token: null, secret: null, origin: ORIGIN };
     const mails = [
       mailFor("spiel_request", { ...request, ansetzung: replaced }, origin),
@@ -281,7 +295,14 @@ describe("the notice of a move", () => {
 /* The season and the match are two words of one address: swapped, the one button opens no report. */
 describe("the reminder of a missing report", () => {
   it("leads to the report's own page", () => {
-    const ansetzung = { team1: "Ernst-Reuter-Schule", team2: "Goethe-Gymnasium", date: "2026-11-20", time: "14:30:00", spielort: null };
+    const ansetzung = {
+      team1: "Ernst-Reuter-Schule",
+      team2: "Goethe-Gymnasium",
+      date: "2026-11-20",
+      time: "14:30:00",
+      spielort: null,
+      spielort_note: null,
+    };
     const data = { kind: "bericht_reminder", spiel_id: "6890a1b2c3d4e5f607000002", saison_id: "2026", ansetzung } as const;
     const mail = mailFor("bericht_reminder", data, { token: null, secret: null, origin: ORIGIN });
 
@@ -344,7 +365,7 @@ describe("the notice of a match the league declared lost", () => {
 describe("a call-off lifted", () => {
   it("opens on it in the notice, and ahead of the question in a request and an Einteilung", () => {
     const appointment = { team1: "Ernst-Reuter-Schule", team2: "Goethe-Gymnasium", date: "2026-11-20", time: "14:30:00" };
-    const ansetzung = { ...appointment, spielort: "Halle Nord" };
+    const ansetzung = { ...appointment, spielort: "Halle Nord", spielort_note: null };
     const handout = { token: null, secret: null, origin: ORIGIN };
     const notice = mailFor("spiel_reinstated", { kind: "spiel_reinstated", appointment }, handout);
     const request = mailFor("spiel_request", { ...REQUEST, ansetzung, reinstated: true }, handout);

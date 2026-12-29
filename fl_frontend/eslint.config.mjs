@@ -633,9 +633,9 @@ const DESIGN_BANS = [
       { element, message: "render the kit's control or block for it, built on React Aria." },
       KIT,
       // The table blocks write their own rows, which stay one line on a phone, and the kit's link writes the one
-      // plain anchor, its full-document load, which Next's link never makes.
+      // plain anchor, its full-document load, which Next's link never makes, beside the skip link's leap in the page.
       {
-        a: { allow: ["src/kit/Link.tsx"] },
+        a: { allow: ["src/kit/Link.tsx", "src/kit/SkipLink.tsx"] },
         table: TABLE_BLOCK,
         tr: TABLE_BLOCK,
         td: TABLE_BLOCK,

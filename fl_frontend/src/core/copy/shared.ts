@@ -240,7 +240,7 @@ export const COPY = catalogue({
         withdraw: "Zurückgezogen",
         discard: "Verworfen",
         delete: DELETED,
-        activate: "Umgestellt",
+        activate: "Aktiviert",
         enter: "Eingetragen",
         handOver: "Übergeben",
         replace: "Ersetzt",
@@ -424,7 +424,6 @@ export const COPY = catalogue({
     terms: "Nutzungsbedingungen",
     /** The rules page's footer entry and tab, its heading being the agreement's own, „Wettbewerbs- und Fußballordnung“. */
     spielordnung: "Spielordnung",
-    sitemap: "Sitemap",
     signIn: VERB.signIn,
     accountSignIn: SIGN_IN,
     accountSecurity: "Sicherheit",
@@ -573,6 +572,7 @@ export const COPY = catalogue({
       date: "Datum",
       time: "Uhrzeit",
       spielort: "Spielort",
+      spielortNote: "Hinweise zum Spielort",
       schiedsrichter: SCHIEDSRICHTER,
     },
     /** A match by its `spiel_nr`, „Spiel 35“. */
@@ -663,6 +663,7 @@ export const COPY = catalogue({
   },
 
   template: {
+    toContent: "Zum Inhalt",
     more: "Mehr",
     less: "Weniger",
     showAll: "Alle anzeigen",

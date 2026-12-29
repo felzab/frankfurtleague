@@ -123,6 +123,7 @@ function ansetzungBlock(
     facts: [
       ...when,
       { label: spielortOnly ? WORDS.newSpielort : FACT.spielort, value: ansetzung.spielort ?? COPY.shared.notProvided },
+      ...(ansetzung.spielort_note === null ? [] : [{ label: FACT.spielortNote, value: ansetzung.spielort_note }]),
       ...more,
     ],
   };

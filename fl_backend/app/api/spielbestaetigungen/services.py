@@ -483,7 +483,9 @@ def view_ansetzung_of(spiel: Mapping[str, Any]) -> FLSpielbestaetigungViewAnsetz
         time=spiel["time"],
         spielort=None
         if spielort is None
-        else FLSpielortFieldPublic(spielort_id=spielort["spielort_id"], name=spielort["name"], maps_query=spielort["maps_query"]),
+        else FLSpielortFieldPublic(
+            spielort_id=spielort["spielort_id"], name=spielort["name"], maps_query=spielort["maps_query"], note=spielort["note"]
+        ),
     )
 
 
@@ -863,6 +865,7 @@ def spiel_mail_ansetzung_of(view: FLSpielbestaetigungViewAnsetzung) -> FLSpielMa
         date=view.date,
         time=view.time,
         spielort=None if view.spielort is None else view.spielort.name,
+        spielort_note=None if view.spielort is None else view.spielort.note,
     )
 
 

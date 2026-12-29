@@ -84,8 +84,9 @@ included.\
 ### `Spielort`
 
 **Is:** a venue, the playing location, referenced on a match as `{spielort_id, mietpreis}`, the
-venue's current `name` and `maps_query` joined beside it at read. `maps_query` is the venue's name
-and whole postal address in one string, searched on Google Maps.\
+venue's current `name`, `maps_query` and `note` joined beside it at read. `maps_query` is the
+venue's name and whole postal address in one string, searched on Google Maps. `note` says what
+everybody coming has to know, such as which gate is open; pages and mails show it.\
 **In code:** `fl_backend/app/api/spielorte/schemas.py :: FLSpielort`; on a match
 `fl_backend/app/api/spiele/schemas.py :: FLSpielortFieldRecord`.
 

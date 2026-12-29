@@ -183,6 +183,7 @@ class TestASpielNamesItsSpielortAsItIsCalledNow:
             "mietpreis": 80,
             "name": "Sporthalle Ost",
             "maps_query": "Sporthalle Ost, Frankfurt",
+            "note": None,
         }
 
 

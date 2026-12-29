@@ -87,7 +87,7 @@ def joined_document() -> dict[str, Any]:
             "austritt": dict(AUSTRITT),
             "exited": AUSTRITT["type"],
         },
-        "spielort": {**document["spielort"], "name": SPIELORT_NAME, "maps_query": "Sportplatz Ost, Frankfurt"},
+        "spielort": {**document["spielort"], "name": SPIELORT_NAME, "maps_query": "Sportplatz Ost, Frankfurt", "note": None},
         "ansetzung_confirmed": None,
         "for_third_place": False,
         # A referee publishing their name and agreeing to this fixture: both gates pass, so the reduction is what is left.
@@ -122,7 +122,7 @@ def keys_under(payload: Any, field: str) -> set[str]:
 
 # The whole membership of each base-tier embedded shape, so a field added to one is named here or fails.
 PUBLIC_EMBEDDED_FIELDS = [
-    pytest.param(FLSpielortFieldPublic, frozenset({"spielort_id", "name", "maps_query"}), id="the venue"),
+    pytest.param(FLSpielortFieldPublic, frozenset({"spielort_id", "name", "maps_query", "note"}), id="the venue"),
     pytest.param(FLSpielSchiedsrichterFieldPublic, frozenset({"name", "name_is_public"}), id="the referee"),
 ]
 

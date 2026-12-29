@@ -151,6 +151,7 @@ describe("each form's posted names meet its lane's keys", () => {
         {
           name: "Sporthalle Nord",
           default_mietpreis: 40,
+          note: null,
           address: { street: "Hauptstraße", house_number: "12a", postcode: "60311", district: "Innenstadt", city: "Frankfurt am Main" },
         },
       ],

@@ -282,7 +282,7 @@ async def get_teams_admin(
         pull_whole_from_db(
             collection=saison_teams_collection,
             db_filter={"saison_id": filters.saison_id},
-            projection=["team_id", "name", "shorthand", "gruppe", "trikot_farbe", "austritt.type"],
+            projection=["team_id", "name", "shorthand", "gruppe", "trikot_farbe", "austritt.type", "kontakte"],
             sort_by=[("name", 1)],
             collation=GERMAN_COLLATION,
         ),
@@ -298,6 +298,11 @@ async def get_teams_admin(
 
     return FLTeamsAdminListResponse(
         teams=teams_admin_rows(rows=rows, teams=teams, state=filters.state, gruppe=filters.gruppe),
+        kontakt_emails=list(
+            dict.fromkeys(
+                person.email for row in rows if row.get("austritt") is None for person in confirmed_recipients(kontakte=row.get("kontakte"))
+            )
+        ),
         entry=FLTeamEntryOffer(
             teams=[FLTeamEntryTeam.model_validate(team) for team in teams if team["_id"] not in entered and team.get("inactive_since") is None],
             gruppen=gruppe_offer(rules=FLSaisonRules.model_validate(saison_raw["rules"]), gruppen=[row["gruppe"] for row in rows]),

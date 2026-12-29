@@ -1,11 +1,10 @@
 import { Callout } from "./Callout";
 import { ClassicPage, PageHead } from "./ClassicPage";
 import { Contents } from "./Contents";
-import { Link, Run } from "./Link";
+import { Run } from "./Link";
 import { tv } from "./tv";
 
 import type { Copy } from "@/core/copy";
-import type { Route } from "next";
 import type { ComponentProps, ReactElement } from "react";
 import type { CalloutProps } from "./Callout";
 import type { ProseText } from "./Link";
@@ -14,7 +13,6 @@ export type ProseBlock =
   | { kind: "paragraph"; text: ProseText }
   /** `ordered` where the text cites its points by number, as an agreement's clauses are. */
   | { kind: "list"; items: ReadonlyArray<ProseText>; ordered?: true }
-  | { kind: "links"; links: ReadonlyArray<{ href: Route; label: Copy }> }
   /** The kit's `Table` with `prose` or `stack`, placed by the page, so a text holding no table ships none of the table's client code. */
   | { kind: "table"; table: ReactElement }
   | { kind: "callout"; callout: CalloutProps };
@@ -28,7 +26,6 @@ const prose = tv({
     heading: "max-w-measure text-xl font-semibold",
     paragraph: "max-w-measure",
     list: "grid max-w-measure gap-2 ps-6 marker:text-fg-muted",
-    links: "grid max-w-measure gap-1",
   },
   variants: {
     ordered: {
@@ -60,23 +57,6 @@ function Block({ block }: { block: ProseBlock }) {
         </List>
       );
     }
-    case "links":
-      return (
-        <ul
-          role="list"
-          className={slots.links()}>
-          {block.links.map((link) => (
-            <li key={link.href}>
-              <Link
-                href={link.href}
-                placement="standalone"
-                label={link.label}
-                prefetch={false}
-              />
-            </li>
-          ))}
-        </ul>
-      );
     case "table":
       return block.table;
     case "callout":
@@ -158,8 +138,4 @@ export function ReadingPage({ sections, ...head }: { sections: ReadonlyArray<Pro
       </div>
     </ClassicPage>
   );
-}
-
-export async function ProseOnceRead({ sections }: { sections: Promise<ReadonlyArray<ProseSection>> }) {
-  return <Prose sections={await sections} />;
 }

@@ -117,8 +117,6 @@ export const ROUTES = {
   terms: { path: () => "/terms" as const, title: COPY.page.terms, crawl: "index" },
   /** The participation agreement's Anlage 1, which a pupil accepts on registering. */
   spielordnung: { path: () => "/spielordnung" as const, title: COPY.page.spielordnung, crawl: "index" },
-  /** The site's pages for a person; `/sitemap.xml` is the crawler's list. */
-  sitemap: { path: () => "/sitemap" as const, title: COPY.page.sitemap, crawl: "index" },
   /**
    * A coming season's application form. Never listed, in the sitemap or by a search engine, whatever its window: the
    * sitemap's one season is the season the site is on and not the one taking applications.

@@ -40,7 +40,7 @@ from app.shared.schemas.literals import SIDES
 JUDGED_SPIEL_FIELDS: Mapping[str, int] = {
     "_id": 1,
     **dict.fromkeys(ANSETZUNG_QUELLEN.values(), 1),
-    **dict.fromkeys(("team1.name", "team2.name", "team1.tore", "team2.tore", "spielort.name", "spielort.maps_query"), 1),
+    **dict.fromkeys(("team1.name", "team2.name", "team1.tore", "team2.tore", "spielort.name", "spielort.maps_query", "spielort.note"), 1),
     **dict.fromkeys(("spiel_nr", "ergebnis", "sonderereignis", "schiedsrichter.schiedsrichter_id"), 1),
 }
 

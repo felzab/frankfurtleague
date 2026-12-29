@@ -299,7 +299,20 @@ export function popupFactsOf(spiel: FLSpielJoined): Fact[] {
           glyph: "spielorte",
           link: { href: buildMapsSearchUrl(spiel.spielort.maps_query), label: { record: spiel.spielort.name } },
         },
+    ...spielortNoteOf(spiel),
   ];
+}
+
+/** What a visitor has to know at the ground, while the match is still to come. */
+export function spielortNoteOf({
+  spielort,
+  ergebnis,
+  sonderereignis,
+}: Pick<FLSpielJoined, "spielort" | "ergebnis" | "sonderereignis">): Fact[] {
+  const note = spielort?.note ?? null;
+  return note === null || ergebnis !== null || sonderereignis !== null
+    ? []
+    : [{ label: COPY.spielplan.fact.spielortNote, glyph: "info", value: { record: note } }];
 }
 
 /** What befell a match in a visitor's words: a no-show names the side that did not turn up. */

@@ -87,7 +87,6 @@ const ADDRESS_WORDS = [
   "security",
   "settings",
   "signin",
-  "sitemap",
   "sponsors",
   "terms",
   "withdrawals",

@@ -1,5 +1,6 @@
 import { cardSurface } from "./cardStyles";
 import { PageFade } from "./PageFade";
+import { MAIN_ID } from "./SkipLink";
 import { tv } from "./tv";
 
 import type { Copy } from "@/core/copy";
@@ -29,7 +30,9 @@ export function ClassicPage({ width, children }: { width: "form" | "mailed" | "c
   const { main, column } = page({ width });
   return (
     <PageFade>
-      <main className={main()}>
+      <main
+        id={MAIN_ID}
+        className={main()}>
         <div className={column()}>{children}</div>
       </main>
     </PageFade>

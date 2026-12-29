@@ -1349,6 +1349,7 @@ RETIRED_GROUND_BOOKING = {
     "spielort_id": RETIRED_GROUND,
     "name": "Bezirkssportanlage West",
     "maps_query": "Bezirkssportanlage West",
+    "note": None,
     "mietpreis": 40,
 }
 
@@ -1495,7 +1496,13 @@ class TestADoubleBookingALiftedNoShowLeaves:
         assert _clash_refusal_of(lifted, holders, time="13:00:00") == ()
 
 
-A_SECOND_GROUND = {"spielort_id": "6890a1b2c3d4e5f607240002", "name": "Sportplatz Nord", "maps_query": "Sportplatz Nord", "mietpreis": 40}
+A_SECOND_GROUND = {
+    "spielort_id": "6890a1b2c3d4e5f607240002",
+    "name": "Sportplatz Nord",
+    "maps_query": "Sportplatz Nord",
+    "note": None,
+    "mietpreis": 40,
+}
 AT_THE_FIRST_GROUND_NR, AN_HOUR_LATER_AT_THE_SECOND_NR = 32, 33
 
 

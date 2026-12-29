@@ -228,10 +228,11 @@ class FLSpielortFieldRecord(_SpielortBooking):
 
 
 class FLSpielortFieldPublic(_SpielortBooking):
-    """The venue as the public reads serve it: which ground, its current name and where to find it, without the rent."""
+    """The venue as the public reads serve it: which ground, its current name, where to find it and what to know there, without the rent."""
 
     name: str = Field(min_length=1)
     maps_query: str = Field(min_length=1)
+    note: str | None
 
 
 class FLSpielortField(FLSpielortFieldPublic):

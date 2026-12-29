@@ -99,6 +99,14 @@ export function SpielortEditor({
                 value={draft.default_mietpreis}
                 onChange={(price) => set("default_mietpreis", price)}
               />
+              <TextField
+                label={COPY.spielplan.fact.spielortNote}
+                name="note"
+                kind="paragraph"
+                description={WORDS.noteDescription}
+                value={draft.note}
+                onChange={(note) => set("note", note)}
+              />
             </>
           ),
         },

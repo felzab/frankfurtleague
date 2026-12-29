@@ -13,6 +13,7 @@ import { PageFade } from "./PageFade";
 import { RailRoot, RailToggle, RailTooltip } from "./RailState";
 import { RAIL_ID, railFade, railGlyph } from "./railStyles";
 import { SaisonButton } from "./SaisonButton";
+import { MAIN_ID } from "./SkipLink";
 import { ThemeRow } from "./ThemeChoice";
 import { ToastRegion } from "./Toast";
 import { tv } from "./tv";
@@ -170,7 +171,11 @@ function RailColumn({ back, children }: { back?: Back; children: ReactNode }) {
       </header>
       {/* The page's one `main` stands in the column a navigation keeps mounted, so a screen reader moving to it lands on
           the title. */}
-      <main className="flex min-w-0 flex-1 flex-col">{children}</main>
+      <main
+        id={MAIN_ID}
+        className="flex min-w-0 flex-1 flex-col">
+        {children}
+      </main>
       {back === undefined && (
         <div className="contents group-has-[[data-kit-page-bar]]/column:hidden">
           <BarPlaces />

@@ -164,6 +164,8 @@ class FLSpielMailAnsetzung(FLSpielMailAppointment):
 
     # The ground's name; null where nobody assigned one.
     spielort: str | None
+    # What everybody coming has to know at the ground.
+    spielort_note: str | None
 
 
 class FLSpielRequestData(BaseReadModel):

@@ -98,7 +98,7 @@ export const VERB = {
   upload: "Hochladen",
   report: "Melden",
   handOver: "Übergeben",
-  activate: "Umstellen",
+  activate: "Aktivieren",
   retire: "Stilllegen",
   reactivate: "Reaktivieren",
   next: "Weiter",

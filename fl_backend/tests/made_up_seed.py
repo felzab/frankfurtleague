@@ -361,6 +361,7 @@ class MadeUpLeague:
                 address=at,
                 maps_query=compose_maps_query(name, FLAddress(**at)),
                 inactive_since=inactive_since,
+                note="Bitte nur das Tor an der Straße nehmen." if mietpreis == 40 else None,
             )
 
         self.spielorte = [

@@ -21,7 +21,7 @@ const AUFSTELLUNG: FLAufstellungResponse = {
     saison_id: "2027",
     date: "2026-11-14",
     time: "16:00:00",
-    spielort: { spielort_id: "6890a1b2c3d4e5f607250041", name: "Halle Ost", maps_query: "Halle Ost, Frankfurt" },
+    spielort: { spielort_id: "6890a1b2c3d4e5f607250041", name: "Halle Ost", maps_query: "Halle Ost, Frankfurt", note: null },
     team1: { team_id: "6890a1b2c3d4e5f607250011", name: "Ahorn", shorthand: "AHO" },
     team2: { team_id: TEAM, name: "Eiche", shorthand: "EIC" },
     saison_phase: "gruppenphase",

@@ -293,7 +293,7 @@ def _spielort_lookup() -> Mapping[str, Any]:
             # A fixture with no venue looks up a missing path, which the manual reads as null: no venue's `_id` is.
             "localField": "spielort.spielort_id",
             "foreignField": "_id",
-            "pipeline": [{"$project": {"_id": 0, "name": 1, "maps_query": 1}}],
+            "pipeline": [{"$project": {"_id": 0, "name": 1, "maps_query": 1, "note": 1}}],
             "as": SPIELORTE_AS_NAME,
         }
     }

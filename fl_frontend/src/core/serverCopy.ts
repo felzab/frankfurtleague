@@ -1731,6 +1731,5 @@ export const SERVER_COPY = catalogue({
     privacyNotice: `Welche Daten die ${COPY.brand.name} verarbeitet, auf welcher Grundlage und wie lange.`,
     terms: `Die ${COPY.page.terms} der ${COPY.brand.name}.`,
     spielordnung: `Die ${SPIELORDNUNG_TITLE} der ${COPY.brand.name}.`,
-    sitemap: `Alle Seiten der ${COPY.brand.name} auf einen Blick.`,
   } satisfies Record<ListedRoute, string | ((...names: never) => string)>,
 });

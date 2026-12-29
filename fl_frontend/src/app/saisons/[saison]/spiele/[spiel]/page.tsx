@@ -9,7 +9,7 @@ import { STARTERS_MAX } from "@/features/aufstellungen/constants";
 import { SpielPictures, viewedPicture } from "@/features/reports/PictureView";
 import { getSpielPage } from "@/features/saisons/queries";
 import { listedSaisonOf } from "@/features/saisons/resolvers";
-import { headOf, schiedsrichterOf, sidesOf, sonderereignisCalloutOf, spieltagOf } from "@/features/spiele/blocks";
+import { headOf, schiedsrichterOf, sidesOf, sonderereignisCalloutOf, spielortNoteOf, spieltagOf } from "@/features/spiele/blocks";
 import { byMinute, creditedSide, isForfeit } from "@/features/spiele/ergebnis";
 import { rolleMarkOf, shirtNumber, spielerName } from "@/features/spieler/spielerName";
 import { linesOf, Pitch } from "@/kit/Pitch";
@@ -83,6 +83,7 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
   // The goals and cards as official: null until the report is adopted and where none is stored, so a result
   // without its report never reads as nobody having scored, which an adopted report's empty lists say.
   const official = bericht?.scorers == null || bericht.cards === null ? null : { tore: bericht.scorers, cards: bericht.cards };
+  const note = spielortNoteOf(spiel);
   const teams = { team1: team1.name, team2: team2.name };
   const events = official === null ? [] : eventsOf(teams, official.tore, official.cards);
   const aufstellungHeld = [aufstellungen.team1, aufstellungen.team2].some((aufstellung) => (aufstellung?.spieler.length ?? 0) > 0);
@@ -94,6 +95,7 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
     spiel: { head: headOf(spiel, page, standings), sonderereignis: sonderereignisCalloutOf(spiel) },
     groups: [
       { kind: "tiles", tiles: { layout: "five", items: tilesOf(spiel, page) } },
+      ...(note.length > 0 ? [{ kind: "facts" as const, facts: note }] : []),
       ...(drawn(spiel.sonderereignis, aufstellungHeld)
         ? [
             {

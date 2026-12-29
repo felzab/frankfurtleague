@@ -6,6 +6,7 @@ import { SITE_LOCALE, SITE_URL } from "@/core/brand";
 import { COPY } from "@/core/copy/shared";
 import { BrandSprite } from "@/kit/BrandSprite";
 import { RootProviders } from "@/kit/RootProviders";
+import { SkipLink } from "@/kit/SkipLink";
 import { ThemeColor } from "@/kit/ThemeColor";
 import { WholePages } from "@/kit/WholePage";
 import { SITE_OPEN_GRAPH } from "@/shared/utils/metadata";
@@ -100,6 +101,7 @@ export default function RootLayout({ children, modal }: LayoutProps<"/">) {
       {/* No containing-block trigger on either root: one would make
           the page the containing block for every portalled overlay. */}
       <body className="flex min-h-dvh w-full flex-col bg-bg font-primary text-fg antialiased">
+        <SkipLink />
         <BrandSprite />
         <RootProviders>
           <ThemeColor />

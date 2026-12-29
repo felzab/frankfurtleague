@@ -258,7 +258,7 @@ def joined_spiel_document(spiel: Mapping[str, Any]) -> dict[str, Any]:
         )
 
     def ground(stored: Mapping[str, Any] | None) -> dict[str, Any] | None:
-        return None if stored is None else {"name": "Sportplatz Ost", "maps_query": "Sportplatz Ost, Frankfurt", **stored}
+        return None if stored is None else {"name": "Sportplatz Ost", "maps_query": "Sportplatz Ost, Frankfurt", "note": None, **stored}
 
     def schiedsrichter(stored: Mapping[str, Any] | None) -> dict[str, Any] | None:
         return None if stored is None else {"name": "A. Referee", **stored}
@@ -453,6 +453,7 @@ def spielort_document(spielort_id: Any, name: str, *, default_mietpreis: int = 8
             "address": dict(ADDRESS),
             "maps_query": f"{name}, Frankfurt",
             "default_mietpreis": default_mietpreis,
+            "note": None,
             "inactive_since": None,
             "version": 0,
             **fields,

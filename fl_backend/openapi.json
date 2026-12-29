@@ -8105,6 +8105,20 @@
             "title": "Name",
             "type": "string"
           },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "minLength": 1,
+                "pattern": "^[^\\x00\\v\\f\\u0085\\u2028\\u2029]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
           "version": {
             "minimum": 0.0,
             "title": "Version",
@@ -8115,6 +8129,7 @@
           "address",
           "name",
           "default_mietpreis",
+          "note",
           "version"
         ],
         "title": "FLPatchSpielortPayload",
@@ -8796,12 +8811,27 @@
             "minLength": 1,
             "title": "Name",
             "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "minLength": 1,
+                "pattern": "^[^\\x00\\v\\f\\u0085\\u2028\\u2029]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
           }
         },
         "required": [
           "address",
           "name",
-          "default_mietpreis"
+          "default_mietpreis",
+          "note"
         ],
         "title": "FLPostSpielortPayload",
         "type": "object"
@@ -12839,6 +12869,17 @@
             ],
             "title": "Spielort"
           },
+          "spielort_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spielort Note"
+          },
           "team1": {
             "title": "Team1",
             "type": "string"
@@ -12858,7 +12899,8 @@
           "team2",
           "date",
           "time",
-          "spielort"
+          "spielort",
+          "spielort_note"
         ],
         "title": "FLSpielMailAnsetzung",
         "type": "object"
@@ -15999,6 +16041,17 @@
             "title": "Name",
             "type": "string"
           },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
           "version": {
             "title": "Version",
             "type": "integer"
@@ -16008,6 +16061,7 @@
           "address",
           "name",
           "default_mietpreis",
+          "note",
           "id",
           "maps_query",
           "inactive_since",
@@ -16034,6 +16088,17 @@
             "title": "Name",
             "type": "string"
           },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
           "spielort_id": {
             "pattern": "^[0-9a-fA-F]{24}$",
             "title": "Spielort Id",
@@ -16044,6 +16109,7 @@
           "spielort_id",
           "name",
           "maps_query",
+          "note",
           "mietpreis"
         ],
         "title": "FLSpielortField",
@@ -16072,7 +16138,7 @@
         "type": "object"
       },
       "FLSpielortFieldPublic": {
-        "description": "The venue as the public reads serve it: which ground, its current name and where to find it, without the rent.",
+        "description": "The venue as the public reads serve it: which ground, its current name, where to find it and what to know there, without the rent.",
         "properties": {
           "maps_query": {
             "minLength": 1,
@@ -16084,6 +16150,17 @@
             "title": "Name",
             "type": "string"
           },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
           "spielort_id": {
             "pattern": "^[0-9a-fA-F]{24}$",
             "title": "Spielort Id",
@@ -16093,7 +16170,8 @@
         "required": [
           "spielort_id",
           "name",
-          "maps_query"
+          "maps_query",
+          "note"
         ],
         "title": "FLSpielortFieldPublic",
         "type": "object"
@@ -18265,6 +18343,13 @@
           "entry": {
             "$ref": "#/components/schemas/FLTeamEntryOffer"
           },
+          "kontakt_emails": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Kontakt Emails",
+            "type": "array"
+          },
           "teams": {
             "items": {
               "$ref": "#/components/schemas/FLTeamsAdminRow"
@@ -18275,6 +18360,7 @@
         },
         "required": [
           "teams",
+          "kontakt_emails",
           "entry"
         ],
         "title": "FLTeamsAdminListResponse",
@@ -24591,7 +24677,7 @@
         ]
       },
       "patch": {
-        "description": "Save a venue on the `version` it was read at, answering the version stored.\n\nEvery fixture at the venue shows its new name and `maps_query`, and keeps the `mietpreis` agreed for it.",
+        "description": "Save a venue on the `version` it was read at, answering the version stored.\n\nEvery fixture at the venue shows its new name, `maps_query` and `note`, and keeps the `mietpreis` agreed for it.",
         "operationId": "spielorte_patch_spielort",
         "parameters": [
           {

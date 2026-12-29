@@ -538,6 +538,8 @@ class FLTeamsAdminListResponse(BaseReadModel):
     """One season's Teams list, and what its entry dialog offers."""
 
     teams: list[FLTeamsAdminRow]
+    # Every confirmed contact's address of the clubs still in the season, each once, whatever the filters left.
+    kontakt_emails: list[str]
     entry: FLTeamEntryOffer
 
 

@@ -90,6 +90,9 @@ export default function AdminTeamsPage({ params, searchParams }: Props) {
     <ListPage
       head={{ scope: "area", title: { route: "adminTeams" } }}
       filters={readFilters(list, searchParams)}
+      copy={list.then(({ kontakt_emails: emails }) =>
+        emails.length === 0 ? null : { label: WORDS.copyEmails, text: emails.join(", "), done: WORDS.emailsCopied },
+      )}
       create={readCreate(list, params)}
       list={{
         kind: "table",
