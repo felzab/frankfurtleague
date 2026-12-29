@@ -161,11 +161,7 @@ def named_ids_of(bericht: Mapping[str, Any] | FLSpielberichtBerichtPayload | Non
     if bericht is None:
         return named
 
-    raw = (
-        bericht.model_dump(context={"keep_oid": True}, include={"scorers", "cards"})
-        if isinstance(bericht, FLSpielberichtBerichtPayload)
-        else bericht
-    )
+    raw = bericht.model_dump(include={"scorers", "cards"}) if isinstance(bericht, FLSpielberichtBerichtPayload) else bericht
     for entry in [*raw["scorers"], *raw["cards"]]:
         if entry["spieler_id"] is not None:
             named[entry["side"]].add(entry["spieler_id"])
@@ -432,7 +428,7 @@ def content_of(payload: FLSpielberichtBerichtPayload) -> dict[str, Any]:
     """What a write stores of its payload: the entries and the remarks as sent, the proposal with the two counts they credit."""
 
     return {
-        **payload.model_dump(context={"keep_oid": True}, exclude={"ergebnis_vorschlag"}),
+        **payload.model_dump(exclude={"ergebnis_vorschlag"}),
         "ergebnis_vorschlag": payload.proposed().model_dump(),
     }
 

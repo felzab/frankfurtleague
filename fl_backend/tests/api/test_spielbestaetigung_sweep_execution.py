@@ -1087,7 +1087,7 @@ class TestTheBerichtReminder:
             await database[Collection.SCHIEDSRICHTER].update_one({"_id": OTHER_SCHIEDSRICHTER}, {"$set": {"inactive_since": "2126-04-15"}})
             first, later = await sweep(database, client, today=AUFSTELLUNG_TODAY), await sweep(database, client, today=AUFSTELLUNG_TODAY)
 
-        assert first.berichte == [(str(SPIEL), SCHIEDSRICHTER_EMAIL)]
+        assert first.berichte == [(SPIEL, SCHIEDSRICHTER_EMAIL)]
         # Counted too: a pass owing it again every hour reports a mail nobody gets.
         assert (later.berichte, later.answer.mails) == ([], 0)
 

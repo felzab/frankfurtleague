@@ -206,7 +206,7 @@ async def post_schiedsrichter(
         created = await insert_live(
             collection=schiedsrichter_collection,
             document={
-                **schiedsrichter_data.model_dump(context={"keep_oid": True}, include={"team_id", "default_payment"}),
+                **schiedsrichter_data.model_dump(include={"team_id", "default_payment"}),
                 # The league's own entry, whatever club the referee belongs to.
                 "entered_by_team_id": None,
                 **compose_entry(email=email, today=today),
@@ -259,7 +259,7 @@ async def patch_schiedsrichter(
     answering 204 and writing nothing where it would land.
     """
 
-    payload = schiedsrichter_data.model_dump(context={"keep_oid": True}, exclude={"version"})
+    payload = schiedsrichter_data.model_dump(exclude={"version"})
     email = schiedsrichter_data.kontakt.email
 
     async def judge(session: AsyncClientSession) -> Mapping[str, Any]:

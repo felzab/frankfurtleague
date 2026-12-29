@@ -217,7 +217,7 @@ def test_an_aufstellungs_nameless_rows_read_alike_after_its_named_ones():
     assert (served.team1.formation, [entry.model_dump() for entry in served.team1.spieler]) == (
         "4-4-2",
         [
-            {"first_name": "Maxim", "last_name": "M.", "nummer": "7", "rolle": None, "photo_id": str(PHOTO), "starts": True, "slot": 0},
+            {"first_name": "Maxim", "last_name": "M.", "nummer": "7", "rolle": None, "photo_id": PHOTO, "starts": True, "slot": 0},
             {**nobody, "starts": True, "slot": 4},
             {**nobody, "starts": False, "slot": None},
         ],

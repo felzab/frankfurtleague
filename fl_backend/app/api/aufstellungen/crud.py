@@ -52,7 +52,7 @@ async def write_aufstellung(
     """One club's line-up for one fixture written whole and recorded, created by its first save or replaced, answering it as written."""
 
     key = {"spiel_id": spiel_id, "team_id": team_id}
-    entries = [entry.model_dump(context={"keep_oid": True}) for entry in spieler]
+    entries = [entry.model_dump() for entry in spieler]
 
     # A save committing after the caller's read conflicts with this write, two first saves on the unique index, and the retry judges again.
     if saved is None:

@@ -452,8 +452,7 @@ def _stored_side(side: FLSpielTeamField | None) -> Mapping[str, Any] | None:
     if side is None:
         return None
 
-    # `keep_oid` keeps `team_id` an ObjectId: stored as a string, it would match no lookup by id.
-    return side.model_dump(context={"keep_oid": True}, include=set(FLSpielTeamField.model_fields))
+    return side.model_dump(include=set(FLSpielTeamField.model_fields))
 
 
 async def advance_bracket_winners(
@@ -924,13 +923,13 @@ async def save_spiel_in_session(
     # From the normalised fixture, with keys off the payload's field set: keys off the fixture would put `saison_id`,
     # `saison_phase`, `spiel_nr` and `spieltag_id` in the `$set`.
     written = {*SPIEL_PATCH_WRITTEN_FIELDS, "ergebnis"}
-    document = judged.patched.model_dump(context={"keep_oid": True}, include=written)
+    document = judged.patched.model_dump(include=written)
 
     # The fixture's one count moves for a change alone: a save storing what stands, as an adoption of the result its
     # fields already hold, raises no version that would refuse every other open editor, and the Protokoll records no
     # change nobody made. Only where resolving the bracket would move nothing either, as the dry run resolves it: on a
     # stale bracket it names results the resolution voids, and a save skipping it would refuse their confirmation.
-    held = stored.model_dump(context={"keep_oid": True}, include=written)
+    held = stored.model_dump(include=written)
     unchanged = document == held
     if unchanged and not judged.releases and not await _bracket_moves(judged, collections=collections, session=session):
         return await _save_moving_nothing(
@@ -1012,7 +1011,7 @@ async def save_spiel_in_session(
     )
     await owe_the_told_notices_in_session(
         changes=changes_keyed_by_version(
-            stored={each: by_id[each].model_dump(context={"keep_oid": True}) for each in touched},
+            stored={each: by_id[each].model_dump() for each in touched},
             changed=changed,
             austritte=departures_of(judged.membership),
         ),

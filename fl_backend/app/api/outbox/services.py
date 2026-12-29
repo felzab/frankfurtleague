@@ -177,11 +177,9 @@ def row_of(mail: OwedMail, *, now: datetime, secret: str | None, valid_until: da
         # JSON, so an instant keeps its offset and reads back as the aware value its member requires.
         "data": mail.data.model_dump(mode="json"),
         "secret": secret,
-        # Spelled field by field: the id type dumps as its hex string, which no stored id equals.
-        "reference": None if reference is None else {"collection": str(reference.collection), "id": reference.id, "seat": reference.seat},
+        "reference": None if reference is None else {**reference.model_dump(), "collection": str(reference.collection)},
         "link": None if mail.link is None else mail.link.model_dump(),
-        # Field by field, so `team_id` is stored as an id rather than its hex string.
-        "team": None if mail.team is None else {"saison_id": mail.team.saison_id, "team_id": mail.team.team_id},
+        "team": None if mail.team is None else mail.team.model_dump(),
         "state": "open",
         "recorded_at": now,
         "deadline": deadline,

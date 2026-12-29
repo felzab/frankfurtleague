@@ -12,7 +12,6 @@ from pydantic import (
     Field,
     GetCoreSchemaHandler,
     GetJsonSchemaHandler,
-    SerializationInfo,
     StringConstraints,
 )
 from pydantic.json_schema import JsonSchemaValue, WithJsonSchema
@@ -51,11 +50,6 @@ class CustomObjectIdAnnotation:
 
             return oid
 
-        def serialize_oid(v: ObjectId, info: SerializationInfo) -> Any:
-            if info.context and info.context.get("keep_oid"):
-                return v
-            return str(v)
-
         from_str_schema = core_schema.chain_schema(
             [
                 core_schema.str_schema(),
@@ -73,13 +67,13 @@ class CustomObjectIdAnnotation:
                     from_str_schema,
                 ]
             ),
-            serialization=core_schema.plain_serializer_function_ser_schema(serialize_oid, info_arg=True),
+            # A plain dump keeps the id, so what it writes is found by its id; only JSON has no literal for one.
+            serialization=core_schema.plain_serializer_function_ser_schema(str, when_used="json"),
         )
 
     @classmethod
     def __get_pydantic_json_schema__(cls, _core_schema: CoreSchema, handler: GetJsonSchemaHandler) -> JsonSchemaValue:
         """A string on the wire in both modes, declared since serialization walks to a plain validator no JSON schema describes."""
-        # Not a `return_schema` on the serializer, which warns on every `keep_oid` dump.
         return handler(core_schema.str_schema(pattern=f"^{OBJECT_ID_REGEX}$"))
 
 
