@@ -18,6 +18,13 @@ from app.shared.schemas.responses import BaseReadModel
 type FLTeamPanelSpielbestaetigungState = Literal["valid", "vorschlag", "expired", "declined"]
 
 
+class FLTeamPanelKostenanteil(BaseModel):
+    """The team's half of the fixture's rent and of its referee's fee, the fee's null while no referee is booked."""
+
+    mietpreis: float
+    payment: float | None
+
+
 class FLTeamPanelSpielbestaetigung(BaseModel):
     """One date the league asked the team to confirm, while it still holds work for the team or waits on the league.
 
@@ -39,6 +46,8 @@ class FLTeamPanelSpielbestaetigung(BaseModel):
     # On `vorschlag` the other club's proposed date and hour, never which of its seats answered; on
     # `declined` the team's own; null otherwise.
     vorschlag: FLSpielbestaetigungAppointment | None
+    # What an acceptance binds the team to beside its fixed sum; null on a fixture whose ground went since it was asked about.
+    kostenanteil: FLTeamPanelKostenanteil | None
 
 
 class FLTeamPanelAufstellung(BaseModel):

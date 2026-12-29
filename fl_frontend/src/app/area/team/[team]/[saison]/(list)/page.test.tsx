@@ -6,6 +6,7 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import { KONTAKT_LINK } from "@/core/brand";
 import { AREA_COPY } from "@/core/copy/area";
 import { COPY } from "@/core/copy/shared";
+import { formatEuro } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { UNCONFIRMED_CHIP } from "@/kit/stateChips";
@@ -70,6 +71,7 @@ const spielbestaetigung = (overrides: Partial<FLTeamPanelSpielbestaetigung>): FL
   spieltag_start: "2026-11-09",
   spieltag_end: "2026-11-29",
   vorschlag: null,
+  kostenanteil: { mietpreis: 40, payment: 25 },
   ...overrides,
 });
 
@@ -177,6 +179,22 @@ describe("a date's answer", () => {
     await userEvent.click(within(dialog).getByRole("button", { name: COPY.shared.verb.decline }));
 
     await waitFor(() => expect(answers()).toStrictEqual([{ path: answerPath, answer: "declined" }]));
+  });
+});
+
+// The harm: an acceptance binds the club to its costs, and the mail stating them is deleted or never opened, so the person
+// pressing has read no sum anywhere.
+describe("the costs of an open date", () => {
+  it("stand on its row, the fixed sum included, and as a least sum while no referee is booked", async () => {
+    const rows = await spielbestaetigungen(
+      spielbestaetigung({ kostenanteil: { mietpreis: 40, payment: 25 } }),
+      spielbestaetigung({ kostenanteil: { mietpreis: 40, payment: null } }),
+    );
+
+    expect(rows.map((row) => row.line)).toStrictEqual([
+      expect.stringContaining(`Kosten ${formatEuro(90)}`),
+      expect.stringContaining(`Kosten mindestens ${formatEuro(65)}`),
+    ]);
   });
 });
 

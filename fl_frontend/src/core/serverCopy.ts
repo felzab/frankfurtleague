@@ -340,6 +340,8 @@ export const SERVER_COPY = catalogue({
     } satisfies Record<FLSpielberichtOpenState, string>,
     /** A club's proposed date and hour, as a match row writes them; a club the fixture no longer fields is not named. */
     vorschlag: (when: Copy, team: Words | null) => (team === null ? `Schlägt ${when} vor` : `${textOf(team)} schlägt ${when} vor`),
+    /** What a match will cost the club, as its row asks for the answer; at least so much while no referee is booked, whose fee adds to it. */
+    costs: (total: number, isSettled: boolean) => (isSettled ? `Kosten ${formatEuro(total)}` : `Kosten mindestens ${formatEuro(total)}`),
     /** A count short of all names no noun: it counts seats, and one person may hold two. */
     seatsConfirmed: (confirmed: number, seats: number) =>
       confirmed === seats ? "Alle Kontaktpersonen bestätigt" : `${COPY.shared.ofTotal(confirmed, seats)} bestätigt`,

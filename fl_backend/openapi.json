@@ -17485,6 +17485,32 @@
         "title": "FLTeamPanelAufstellung",
         "type": "object"
       },
+      "FLTeamPanelKostenanteil": {
+        "description": "The team's half of the fixture's rent and of its referee's fee, the fee's null while no referee is booked.",
+        "properties": {
+          "mietpreis": {
+            "title": "Mietpreis",
+            "type": "number"
+          },
+          "payment": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment"
+          }
+        },
+        "required": [
+          "mietpreis",
+          "payment"
+        ],
+        "title": "FLTeamPanelKostenanteil",
+        "type": "object"
+      },
       "FLTeamPanelRegistrierung": {
         "description": "One pending registration as the Übersicht names it: who waits, as what, and whether the team may admit them yet.",
         "properties": {
@@ -17813,6 +17839,16 @@
             "title": "Deadline",
             "type": "string"
           },
+          "kostenanteil": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FLTeamPanelKostenanteil"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "side": {
             "$ref": "#/components/schemas/FLSpielSide"
           },
@@ -17873,7 +17909,8 @@
           "deadline",
           "spieltag_start",
           "spieltag_end",
-          "vorschlag"
+          "vorschlag",
+          "kostenanteil"
         ],
         "title": "FLTeamPanelSpielbestaetigung",
         "type": "object"

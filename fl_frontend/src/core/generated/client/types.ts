@@ -5923,6 +5923,14 @@ export interface FLTeamSeat {
   seats: FLKontaktSeat[];
 }
 
+/**
+ * The team's half of the fixture's rent and of its referee's fee, the fee's null while no referee is booked.
+ */
+export interface FLTeamPanelKostenanteil {
+  mietpreis: number;
+  payment: number | null;
+}
+
 export type FLTeamPanelSpielbestaetigungState = (typeof FLTeamPanelSpielbestaetigungState)[keyof typeof FLTeamPanelSpielbestaetigungState];
 
 export const FLTeamPanelSpielbestaetigungState = {
@@ -5942,6 +5950,7 @@ export interface FLTeamPanelSpielbestaetigung {
   ansetzung: FLSpielbestaetigungViewAnsetzung;
   /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
   deadline: string;
+  kostenanteil: FLTeamPanelKostenanteil | null;
   side: FLSpielSide;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   spiel_id: string;

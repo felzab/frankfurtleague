@@ -325,6 +325,8 @@ class TestTheOverview:
             (str(DECLINED["_id"]), "declined", "team2", {"date": "2026-04-23", "time": "17:00:00"}),
             (str(VALID["_id"]), "valid", "team1", None),
         ]
+        # Half the rent, the other club paying the rest, and no fee while no referee is booked.
+        assert served["spielbestaetigungen"][3]["kostenanteil"] == {"mietpreis": 20, "payment": None}
         # The matchday's span, which the decline's calendar offers its days from.
         assert {(entry["spieltag_start"], entry["spieltag_end"]) for entry in served["spielbestaetigungen"]} == {("2026-03-01", "2026-06-30")}
         # Stored, locked within the hour, undated, called off, against a club gone by its day, or in time with neither a club

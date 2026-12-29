@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 
+import { KOSTENBEITRAG_EUROS } from "@/core/bounds";
 import { now } from "@/core/clock";
 import { AREA_COPY } from "@/core/copy/area";
 import { COPY } from "@/core/copy/shared";
@@ -79,6 +80,13 @@ const opponentOf = ({ ansetzung, side }: FLTeamPanelSpielbestaetigung): Words =>
   record: side === "team1" ? ansetzung.team2_name : ansetzung.team1_name,
 });
 
+/** What an acceptance binds the club to, the sum its request's mail states, so nobody accepts a date without having seen it. */
+function costsOf({ kostenanteil }: FLTeamPanelSpielbestaetigung): Copy | null {
+  if (kostenanteil === null) return null;
+  const { mietpreis, payment } = kostenanteil;
+  return WORDS.costs(KOSTENBEITRAG_EUROS + mietpreis + (payment ?? 0), payment !== null);
+}
+
 /** Past its deadline the backend takes no answer, and a declined date waits on the league: neither carries an act. */
 function spielbestaetigungRow(
   row: FLTeamPanelSpielbestaetigung,
@@ -103,7 +111,7 @@ function spielbestaetigungRow(
       const due = deadline === today ? WORDS.answerDue : COPY.shared.answerBy(deadline);
       return {
         ...base,
-        line: line([when, vorschlag ?? spielortOf(ansetzung), due]),
+        line: line([when, vorschlag ?? spielortOf(ansetzung), costsOf(row), due]),
         acts: (
           <>
             {locked === undefined ? (

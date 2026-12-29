@@ -31,6 +31,7 @@ from app.api.spielbestaetigungen.services import (
     ansetzung_values_of,
     build_closable_filter,
     compose_ansetzung,
+    halves_of,
     joined_decision_of,
     team_state_of,
     view_ansetzung_of,
@@ -40,6 +41,7 @@ from app.api.teams.crud import pull_the_logo_id
 from app.api.teams.panel import (
     FLTeamOverviewResponse,
     FLTeamPanelAufstellung,
+    FLTeamPanelKostenanteil,
     FLTeamPanelRegistrierung,
     FLTeamPanelSchiedsrichter,
     FLTeamPanelSpiel,
@@ -250,6 +252,14 @@ def _team_spiele_pipeline(*, saison_id: str, team_id: Any) -> list[Mapping[str, 
     ]
 
 
+def _kostenanteil_of(spiel: Mapping[str, Any]) -> FLTeamPanelKostenanteil | None:
+    if spiel["spielort"] is None:
+        return None
+    mietpreis, payment = halves_of(spiel)
+
+    return FLTeamPanelKostenanteil(mietpreis=mietpreis, payment=payment)
+
+
 class _Spielbestaetigung(NamedTuple):
     """The team's row about a fixture as it stands, and the state its pages show of it."""
 
@@ -420,6 +430,7 @@ async def get_team_overview(
                         else spielbestaetigung.vorschlag_open
                         if spielbestaetigung.state == "vorschlag"
                         else None,
+                        "kostenanteil": _kostenanteil_of(spiel),
                     }
                 )
             )
