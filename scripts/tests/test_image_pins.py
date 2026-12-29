@@ -116,7 +116,6 @@ def script_references() -> dict[str, tuple[str, str]]:
 # --- one version of each tool across CI and the images ---------------------------------------------
 
 FRONTEND_MANIFEST: Final = REPO_ROOT / "fl_frontend" / "package.json"
-FRONTEND_LOCKFILE: Final = REPO_ROOT / "fl_frontend" / "pnpm-lock.yaml"
 PYTHON_VERSION_FILE: Final = REPO_ROOT / "fl_backend" / ".python-version"
 
 
@@ -129,19 +128,13 @@ def _from_tags(dockerfile: Path, image: str) -> list[str]:
     ]
 
 
-def test_devengines_the_lockfile_and_the_frontend_image_name_one_exact_node_release() -> None:
-    """The image's Node is the release pnpm installs for the checkout and CI: `devEngines` names one exact release, the lockfile records it."""
+def test_the_frontend_image_runs_the_node_major_ci_installs() -> None:
+    """CI's Node comes from `devEngines`, production's from the image's tag, where a security update moves the tag alone."""
     runtime = json.loads(FRONTEND_MANIFEST.read_bytes())["devEngines"]["runtime"]
     # `pnpm/setup` installs from the manifest alone, so a range there resolves afresh on every CI run.
-    exact = re.fullmatch(r"\d+\.\d+\.\d+", runtime["version"])
-    resolved = set(re.findall(r"^  node@runtime:(\S+?):?$", FRONTEND_LOCKFILE.read_text(encoding="utf-8"), re.MULTILINE))
+    assert runtime["name"] == "node" and re.fullmatch(r"\d+\.\d+\.\d+", runtime["version"]), runtime
     tags = _from_tags(DOCKERFILES[0], "node")
-    assert runtime["name"] == "node" and exact and resolved and tags, (
-        f"read devEngines {runtime}, the lockfile's {resolved} and the image's {tags}, where the case reads one exact release of each"
-    )
-    assert set(tags) == {runtime["version"]} == resolved, (
-        f"devEngines {runtime['version']}, the lockfile's Node {sorted(resolved)}, fl_frontend/Dockerfile {tags}"
-    )
+    assert {tag.split(".")[0] for tag in tags} == {runtime["version"].split(".")[0]}, f"{runtime['version']} in devEngines, {tags} in the image"
 
 
 def test_the_backend_image_runs_the_python_series_ci_installs() -> None:

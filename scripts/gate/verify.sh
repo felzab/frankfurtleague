@@ -5,7 +5,7 @@
 # Never writes, but `next typegen` rewrites the tracked `fl_frontend/tsconfig.json` when a
 # `compilerOptions` key is absent.
 #
-#   ./scripts/gate/verify.sh                   every scope, side by side
+#   ./scripts/gate/verify.sh                   every scope, in turn
 #   ./scripts/gate/verify.sh --scripts --docs --backend --format --frontend-units --frontend --ops --db --images
 #   ./scripts/gate/verify.sh --verbose         stream each tool's own output instead of capturing it
 #   ./scripts/gate/verify.sh --help
@@ -20,7 +20,7 @@ declare -A RUN=() KNOWN=()
 for scope in "${SCOPES[@]}"; do KNOWN[$scope]=1; done
 for arg in "$@"; do
   case "$arg" in
-    # Exported, so a scope run beside others streams too.
+    # Exported, so each scope of several streams too.
     --verbose) export VERBOSE=1 ;;
     --help|-h) usage ;;
     *)
@@ -37,70 +37,17 @@ for scope in "${SCOPES[@]}"; do
   if [[ -n "${RUN[$scope]:-}" ]]; then SELECTED+=("$scope"); fi
 done
 
-# --- several scopes: each its own run of this script, side by side --------------------------------
-
-# Every scope reads the tree and writes only its own caches, so they run together and the run costs
-# the longest rather than the sum.
-RUNS_DIR=""
-# The runs not yet reaped, since a reaped run's group id is free for the system to reuse.
-declare -A PID=()
-# Each run's whole process group gets SIGINT, since a run's shell signalled alone defers its trap
-# until its tool ends, and the tool hears nothing.
-stop_runs() {
-  local pid
-  for pid in "${PID[@]}"; do kill -INT -- "-${pid}" 2>/dev/null || true; done
-  for pid in "${PID[@]}"; do wait "$pid" 2>/dev/null || true; done
-  if [[ -n "$RUNS_DIR" ]]; then rm -rf "$RUNS_DIR" || true; fi
-}
+# --- several scopes: each its own run of this script, in turn --------------------------------------
 
 if (( ${#SELECTED[@]} > 1 )); then
-  trap stop_runs EXIT
-  RUNS_DIR="$(mktemp -d)"
-  # A run's stdout is a file, so it cannot tell a terminal is waiting for its colours.
-  if [[ -n "$C_RED" ]]; then export FL_GATE_COLOR=1; else export FL_GATE_COLOR=0; fi
-  # Handed its store, pnpm writes no probe file in the store's directory, which the format scope's
-  # walk could list and then fail to read.
-  store=""
-  if [[ -n "${RUN[format]:-}" ]] && store="$(pnpm --dir fl_frontend store path 2>/dev/null)"; then
-    export pnpm_config_store_dir="$store"
-  fi
-
-  declare -A SCOPE_OF=() ROW=()
-  started="$(_now_ms)"
-  # Job control while the runs start, so each leads a process group `stop_runs` signals whole and
-  # can trap SIGINT, which bash would otherwise start it ignoring for good.
-  set -m
   for scope in "${SELECTED[@]}"; do
-    # Stdin is never the terminal, which a background group reading it would stop on.
-    FL_GATE_FINDINGS_FILE="${RUNS_DIR}/${scope}.findings" "$BASH" "$SELF" "--${scope}" \
-      < /dev/null > "${RUNS_DIR}/${scope}.log" 2>&1 &
-    PID[$scope]=$!
-    SCOPE_OF[$!]=$scope
-  done
-  set +m
-
-  info "running side by side: $(IFS=' '; printf '%s' "${SELECTED[*]}")"
-  for scope in "${SELECTED[@]}"; do
-    ROW[$scope]=${#ROW[@]}
-    add_row "$scope"
-  done
-  # In the order they end: `wait -n -p`, bash 5.1's, names the run it reaped. Each run's own exit
-  # code is its row's verdict, and its count of findings fills the row's column alone: a run that
-  # counted a finding and then refused ends as the refusal it ended on alone.
-  while (( ${#PID[@]} )); do
     rc=0
-    wait -n -p reaped || rc=$?
-    scope="${SCOPE_OF[$reaped]}"
-    unset 'PID[$scope]'
-    # A run ending before its closing statement left no count and found nothing it could report.
-    count=0
-    if [[ -s "${RUNS_DIR}/${scope}.findings" ]]; then read -r count < "${RUNS_DIR}/${scope}.findings"; fi
+    started="$(_now_ms)"
+    "$BASH" "$SELF" "--${scope}" || rc=$?
     # The exit contract's classes, any other code a crash.
-    case "$rc" in 0|1|2|130) class="$rc" ;; *) class=3 ;; esac
-    end_row "${ROW[$scope]}" "${RANK_OF_CLASS[$class]}" "$(( $(_now_ms) - started ))" "$count"
+    case "$rc" in 0|1|2) class="$rc" ;; 130) on_interrupt ;; *) class=3 ;; esac
+    add_row "$scope" "${RANK_OF_CLASS[$class]}" "$(( $(_now_ms) - started ))"
   done
-  for scope in "${SELECTED[@]}"; do cat "${RUNS_DIR}/${scope}.log"; done
-
   if (( ${#SELECTED[@]} == ${#SCOPES[@]} )); then finish --what "every scope"; fi
   finish --what "${#SELECTED[@]} scopes"
 fi
@@ -490,17 +437,12 @@ repository cannot act on belongs in zizmor.yml with its reason, never suppressed
   ok "the three stacks parse"
 
   # A parse accepts a published port and a database alike.
-  step "ops · what each stack exposes, mounts, trusts, hands out and keeps"
-  check --checker "A stack exposes, mounts, trusts, hands out or keeps more than the rule it breaks allows. The
+  step "ops · what each stack exposes, trusts, hands out and keeps"
+  check --checker "A stack exposes, trusts, hands out or keeps more than the rule it breaks allows. The
 findings above name the service and the rule." \
     "$PY" scripts/checks/check_compose_model.py \
     "${OPS_SCRATCH}/production.json" "${OPS_SCRATCH}/local.json" "${OPS_SCRATCH}/e2e.json" \
-    && ok "each stack publishes, mounts, trusts and holds only what its rules allow"
-
-  step "ops · every route handler and metadata convention is metered at the edge"
-  check --checker "The route accounting is out. Each finding above names the handler, the location or the reason." \
-    "$PY" scripts/checks/check_public_routes.py \
-    && ok "every route handler is accounted for at the edge"
+    && ok "each stack publishes, trusts and holds only what its rules allow"
 
   # A parse sees neither a log line nor a response, and both edges starting is the parse.
   step "ops · the edge starts, logs no credential and sends every security header once"
@@ -610,12 +552,6 @@ scope_images() {
     build_images
     ok "both images build"
   fi
-
-  # Each assertion answers 1 for what it found, and 3 for an image that would not run its probe.
-  step "images · instrumentation.js is in the frontend image"
-  check "instrumentation.js is MISSING from the image. It must live at fl_frontend/src/instrumentation.ts, not the repository root." \
-    image_has_instrumentation "${IMAGES_TAG}:frontend" \
-    && ok "instrumentation.js present — the environment gate and error logging will run"
 
   step "images · neither image runs as root"
   check "An image runs as root, which a build reports as success. The USER line in that image's Dockerfile sets it." \

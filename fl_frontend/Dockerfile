@@ -1,7 +1,7 @@
 # Debian rather than Alpine: Node's glibc builds are its Tier 1 platform, its musl builds experimental.
 
-# The tag names the Node `devEngines` pins in package.json, and Dependabot moves it together with
-# the digest.
+# The tag stays in the Node major `devEngines` pins in package.json, and Dependabot moves it together
+# with the digest.
 FROM node:26.15.0-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS base
 
 ENV NEXT_TELEMETRY_DISABLED=1

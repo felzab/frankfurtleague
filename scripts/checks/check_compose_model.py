@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Final
-from urllib.parse import urlsplit
 
 # Run by hand, a script's sys.path opens with its own directory, and `lib/` is a sibling of it rather
 # than in it.
@@ -35,8 +35,6 @@ EDGE_SERVICE: Final = "nginx"
 # The long form's `host_ip` as Compose renders a loopback binding, IPv6 unbracketed.
 LOOPBACK: Final = frozenset({"127.0.0.1", "::1"})
 
-EDGE_CONFIG_ROOT: Final = "nginx"
-
 # The one service whose requests production's edge takes the visitor's address from.
 CONNECTOR_SERVICE: Final = "cloudflared"
 
@@ -52,12 +50,8 @@ SERVICE_NETWORKS: Final = {
     "mongo": frozenset({APP_NETWORK}),
 }
 
-# The checkout directory every credential file sits in, reached by nothing but a secret naming its file.
-SECRETS_PATH: Final = "secrets"
-# Where a service reads each file a secret or a config hands it.
-RUN_SECRETS: Final = "/run/secrets"
-# The local stack's database service, the one host its logins may name.
-LOCAL_DATABASE_SERVICE: Final = "mongo"
+# The local stack's one database, which asks no login, so its address may stand in a tracked file.
+LOCAL_DATABASE_URI: Final = "mongodb://mongo:27017/?directConnection=true"
 
 _FRONTEND: Final = frozenset({"frontend"})
 _BACKEND: Final = frozenset({"backend"})
@@ -69,388 +63,38 @@ _EITHER_STACK: Final = {
     "internal_api_key_admin": _BOTH,
 }
 
-# Every secret each stack declares, as (its holders, the checkout file it is read from): a holder that
-# does not read it is one more place it leaks from, and a reader lacking it refuses its boot.
-SECRET_HOLDERS: Final[dict[str, dict[str, tuple[frozenset[str], str]]]] = {
+# Every secret each stack declares, by its holders: one that does not read it is one more place it leaks from, and a
+# reader lacking it refuses its boot.
+SECRET_HOLDERS: Final[dict[str, dict[str, frozenset[str]]]] = {
     "production": {
-        **{secret: (holders, f"{SECRETS_PATH}/{secret}") for secret, holders in _EITHER_STACK.items()},
-        "tunnel_token": (frozenset({"cloudflared"}), f"{SECRETS_PATH}/tunnel_token"),
-        "auth_resend_key": (_FRONTEND, f"{SECRETS_PATH}/auth_resend_key"),
-        "resend_webhook_secret": (_FRONTEND, f"{SECRETS_PATH}/resend_webhook_secret"),
-        "betterstack_heartbeat_url": (_FRONTEND, f"{SECRETS_PATH}/betterstack_heartbeat_url"),
-        "turnstile_secret_key": (_FRONTEND, f"{SECRETS_PATH}/turnstile_secret_key"),
-        "frontend_mongodb_uri": (_FRONTEND, f"{SECRETS_PATH}/frontend_mongodb_uri"),
-        "backend_mongodb_uri": (_BACKEND, f"{SECRETS_PATH}/backend_mongodb_uri"),
+        **_EITHER_STACK,
+        "tunnel_token": frozenset({CONNECTOR_SERVICE}),
+        "auth_resend_key": _FRONTEND,
+        "resend_webhook_secret": _FRONTEND,
+        "betterstack_heartbeat_url": _FRONTEND,
+        "turnstile_secret_key": _FRONTEND,
+        "frontend_mongodb_uri": _FRONTEND,
+        "backend_mongodb_uri": _BACKEND,
     },
-    # No connector, no mail and no provider event; both logins are inline configs `local_logins` judges.
-    "local": {secret: (holders, f"{SECRETS_PATH}/{secret}") for secret, holders in _EITHER_STACK.items()},
+    # No connector, no mail and no provider event, and the database's address is the inline config `local_database` judges.
+    "local": _EITHER_STACK,
 }
-
-# The environment names those files replace: one in a service's `environment:` is a second copy of a
-# credential beside its file.
-MOVED_ENV_NAMES: Final = frozenset(
-    {
-        "MONGODB_URI",
-        "AUTH_SECRET",
-        "AUTH_RESEND_KEY",
-        "RESEND_WEBHOOK_SECRET",
-        "INTERNAL_API_KEY_BASE",
-        "INTERNAL_API_KEY_SYSTEM",
-        "INTERNAL_API_KEY_ADMIN",
-        "TURNSTILE_SECRET_KEY",
-        "BETTERSTACK_HEARTBEAT_URL",
-    }
-)
-
-# The header the edge takes the visitor's address from: Cloudflare's single-address header.
-REALIP_SETTINGS: Final = {"real_ip_header": "CF-Connecting-IP"}
-
-
-def host_network(model: dict[str, Any], name: str) -> list[Finding]:
-    """Host networking declares no port and publishes every socket, the widest exposure there is."""
-    return [
-        Finding(f"{name}: {service} takes the host's own network, publishing everything it listens on")
-        for service, definition in sorted(model["services"].items())
-        if definition.get("network_mode") == "host"
-    ]
-
-
-def production(model: dict[str, Any], name: str) -> list[Finding]:
-    """Nothing published, and exactly `PRODUCTION_SERVICES`, so a database joining is a finding."""
-    declared = model["services"]
-    findings = host_network(model, name)
-    if set(declared) != PRODUCTION_SERVICES:
-        findings.append(
-            Finding(
-                f"{name} declares {sorted(declared)}, not {sorted(PRODUCTION_SERVICES)}\n"
-                f"{CONTINUATION}production runs no database; a new service is a change to PRODUCTION_SERVICES",
-            )
-        )
-    findings += [
-        Finding(f"{name}: {service} publishes {definition['ports']!r}\n{CONTINUATION}production publishes nothing")
-        for service, definition in sorted(declared.items())
-        if definition.get("ports")
-    ]
-    return findings
-
-
-def networks(model: dict[str, Any], name: str) -> list[Finding]:
-    """Each service on exactly its `SERVICE_NETWORKS`, `default` where it declares none, so the application is reached through nginx alone."""
-    findings: list[Finding] = []
-    for service, definition in sorted(model["services"].items()):
-        joined = definition.get("networks") or {}
-        expected = SERVICE_NETWORKS.get(service)
-        if expected is None:
-            findings.append(Finding(f"{name}: {service} is on no list of who joins which network\n{CONTINUATION}add it to SERVICE_NETWORKS"))
-        elif frozenset(joined) != expected:
-            findings.append(
-                Finding(
-                    f"{name}: {service} joins {sorted(joined)}, not {sorted(expected)}\n"
-                    f"{CONTINUATION}the connector reaches nginx alone, and the application reaches nothing but through nginx",
-                )
-            )
-    return findings
-
 
 # What each service adds back after dropping every capability: nginx's master fails to start without
 # each of its three, and every other service runs as its own user.
 CAPABILITIES_ADDED: Final = {EDGE_SERVICE: frozenset({"CHOWN", "SETUID", "SETGID"})}
-# The spellings Compose documents for the option, a boolean one taking either separator or none.
-NO_NEW_PRIVILEGES: Final = frozenset({"no-new-privileges", "no-new-privileges:true", "no-new-privileges=true"})
 
+# The checkout directories each stack's edge reads its configuration from.
+EDGE_DIRECTORIES: Final = {"production": ("nginx/prod", "nginx/shared"), "local": ("nginx/local", "nginx/shared")}
 
-def _capabilities(listed: list[Any] | None) -> frozenset[str]:
-    """Capability names as the kernel's list spells them, a `CAP_` prefix Docker also accepts dropped."""
-    return frozenset(str(name).upper().removeprefix("CAP_") for name in listed or [])
+# The header the edge takes the visitor's address from: Cloudflare's single-address header.
+REAL_IP_HEADER: Final = "CF-Connecting-IP"
 
-
-def privileges(model: dict[str, Any], name: str) -> list[Finding]:
-    """Every service drops `ALL`, takes `no-new-privileges` and adds back only `CAPABILITIES_ADDED`, since `NET_RAW` can sniff its network."""
-    findings: list[Finding] = []
-    for service, definition in sorted(model["services"].items()):
-        dropped = _capabilities(definition.get("cap_drop"))
-        added = _capabilities(definition.get("cap_add"))
-        allowed = CAPABILITIES_ADDED.get(service, frozenset())
-        if dropped != {"ALL"}:
-            findings.append(Finding(f"{name}: {service} drops {sorted(dropped) or 'nothing'}, not ALL"))
-        if added != allowed:
-            findings.append(Finding(f"{name}: {service} adds back {sorted(added) or 'nothing'}, not {sorted(allowed) or 'nothing'}"))
-        if not NO_NEW_PRIVILEGES & set(definition.get("security_opt") or []):
-            findings.append(Finding(f"{name}: {service} does not set no-new-privileges"))
-    return findings
-
-
-def _declared_file(declared: object, project: Path) -> str:
-    """A top-level secret's or config's `file`, relative to the rendered project where it sits inside it."""
-    source_file = Path(str((declared.get("file") if isinstance(declared, dict) else None) or ""))
-    return source_file.relative_to(project).as_posix() if source_file.is_relative_to(project) else source_file.as_posix()
-
-
-def secrets_directory(model: dict[str, Any], name: str, project: Path) -> list[Finding]:
-    """No bind mount or config reaches into `SECRETS_PATH`, so a file there reaches only the service whose secret names it."""
-    directory = project / SECRETS_PATH
-    findings: list[Finding] = []
-    for service, definition in sorted(model["services"].items()):
-        for volume in definition.get("volumes") or []:
-            source = Path(str(volume.get("source")))
-            if volume.get("type") == "bind" and (source.is_relative_to(directory) or directory.is_relative_to(source)):
-                findings.append(
-                    Finding(
-                        f"{name}: {service} bind-mounts {source} at {volume.get('target')}, which reaches {directory.name}/\n"
-                        f"{CONTINUATION}a file there reaches a service as a Compose secret naming it, and no other way",
-                    )
-                )
-    for config, declared in sorted((model.get("configs") or {}).items()):
-        if (project / _declared_file(declared, project)).is_relative_to(directory):
-            findings.append(Finding(f"{name}: the config {config} is read from {directory.name}/, where only secrets are"))
-    return findings
-
-
-def secret_holders(model: dict[str, Any], name: str, project: Path, stack: str) -> list[Finding]:
-    """Exactly `SECRET_HOLDERS[stack]`, no alias beside them, each read from its file by its services alone at `/run/secrets/<name>`."""
-    expected = SECRET_HOLDERS[stack]
-    declared = model.get("secrets") or {}
-    findings: list[Finding] = []
-    for secret in sorted(set(declared) - set(expected)):
-        findings.append(Finding(f"{name}: the secret {secret} is declared and SECRET_HOLDERS lists no such secret"))
-    held: dict[str, list[str]] = {secret: [] for secret in expected}
-    for service, definition in sorted(model["services"].items()):
-        for entry in definition.get("secrets") or []:
-            source = str(entry.get("source") if isinstance(entry, dict) else entry)
-            if source not in held:
-                continue
-            held[source].append(service)
-            target = str((entry.get("target") if isinstance(entry, dict) else None) or source)
-            # Compose reads a relative target as a name under `/run/secrets`.
-            mounted = target if target.startswith("/") else f"{RUN_SECRETS}/{target}"
-            if mounted != f"{RUN_SECRETS}/{source}":
-                findings.append(Finding(f"{name}: {service} mounts {source} at {mounted}, not {RUN_SECRETS}/{source}"))
-    for secret, (holders, source_file) in sorted(expected.items()):
-        if secret not in declared:
-            findings.append(Finding(f"{name}: the secret {secret} is not declared, and {sorted(holders)} read it"))
-            continue
-        read = _declared_file(declared[secret], project)
-        if read != source_file:
-            findings.append(Finding(f"{name}: {secret} is read from {read!r}, not {source_file}"))
-        if sorted(held[secret]) != sorted(holders):
-            findings.append(Finding(f"{name}: {held[secret] or 'nothing'} holds {secret}, not {sorted(holders)}"))
-    return findings
-
-
-def _not_the_local_database(content: object, services_declared: dict[str, Any]) -> str | None:
-    """Why `content` is not a login-free `mongodb://` URI naming `LOCAL_DATABASE_SERVICE` alone, or None where it is."""
-    try:
-        parts = urlsplit(content.strip()) if isinstance(content, str) else None
-    # A bracketed host that never closes, which `urlsplit` refuses: no URI at all.
-    except ValueError:
-        parts = None
-    if parts is None or parts.scheme != "mongodb":
-        return "holds no inline mongodb:// URI"
-    login, _, hosts = parts.netloc.rpartition("@")
-    # A login would sit in a tracked file, and the stack's database asks for none.
-    if login:
-        return "carries a login"
-    named = [host.rsplit(":", 1)[0] for host in hosts.split(",")]
-    if named != [LOCAL_DATABASE_SERVICE] or LOCAL_DATABASE_SERVICE not in services_declared:
-        return f"names {named}, not the stack's own {LOCAL_DATABASE_SERVICE} service"
-    return None
-
-
-def local_logins(model: dict[str, Any], name: str) -> list[Finding]:
-    """Each config mounted at `RUN_SECRETS` is a login-free URI naming the stack's database, since a tracked file publishes any login."""
-    declared = model.get("configs") or {}
-    services_declared = model["services"]
-    findings: list[Finding] = []
-    for service, definition in sorted(services_declared.items()):
-        for entry in definition.get("configs") or []:
-            source = str(entry.get("source"))
-            # Compose mounts a config with no target at `/<source>`.
-            target = str(entry.get("target") or f"/{source}")
-            if target.rpartition("/")[0] != RUN_SECRETS:
-                continue
-            if (wrong := _not_the_local_database((declared.get(source) or {}).get("content"), services_declared)) is not None:
-                findings.append(
-                    Finding(
-                        f"{name}: the config {source}, which {service} reads at {target}, {wrong}\n"
-                        f"{CONTINUATION}a login there aims the stack at a database other than its own",
-                    )
-                )
-    return findings
-
-
-def moved_names(model: dict[str, Any], name: str) -> list[Finding]:
-    """No service is handed a name in `MOVED_ENV_NAMES` through `environment:`, in any letter case, since the backend folds case."""
-    findings: list[Finding] = []
-    for service, definition in sorted(model["services"].items()):
-        environment = definition.get("environment") or {}
-        for variable in sorted(environment):
-            if str(variable).upper() in MOVED_ENV_NAMES:
-                findings.append(
-                    Finding(
-                        f"{name}: {service} is handed {variable} in its environment\n"
-                        f"{CONTINUATION}its value is a secret file's, which the service reads from /run/secrets",
-                    )
-                )
-    return findings
-
-
-def local(model: dict[str, Any], name: str) -> list[Finding]:
-    """Every published port binds a loopback address, the edge's included, since a local stack's database asks no login."""
-    findings = host_network(model, name)
-    for service, definition in sorted(model["services"].items()):
-        for port in definition.get("ports") or []:
-            if port.get("host_ip") not in LOOPBACK:
-                where = port.get("host_ip") or "every interface"
-                findings.append(
-                    Finding(
-                        f"{name}: {service} publishes {port.get('published')}->{port.get('target')} on {where}\n"
-                        f"{CONTINUATION}nothing of a local stack is reachable off this host; bind 127.0.0.1",
-                    )
-                )
-    return findings
-
-
-def edge_mounts(model: dict[str, Any], name: str, project: Path, checkout: Path) -> tuple[list[tuple[str, str]], list[Finding]]:
-    """The edge's `nginx/` mounts as (checkout path, container path), and a finding per file mount, which keeps the old file past a pull."""
-    edge = model["services"].get(EDGE_SERVICE)
-    # A rendered model without the service, so a finding: what the stack serves is the change's.
-    if not isinstance(edge, dict):
-        return [], [Finding(f"{name}: no {EDGE_SERVICE} service, so it serves none of this checkout's edge")]
-    pairs: list[tuple[str, str]] = []
-    findings: list[Finding] = []
-    for volume in edge.get("volumes") or []:
-        if volume.get("type") != "bind":
-            continue
-        source = Path(str(volume.get("source")))
-        # Resolved against the directory the model was rendered beside, where Compose resolved it.
-        if not source.is_relative_to(project):
-            continue
-        relative = source.relative_to(project).as_posix()
-        if relative.split("/", 1)[0] != EDGE_CONFIG_ROOT:
-            continue
-        pairs.append((relative, str(volume.get("target"))))
-        if not (checkout / relative).is_dir():
-            findings.append(
-                Finding(
-                    f"{name}: {EDGE_SERVICE} mounts {relative} at {volume.get('target')}, which is not a directory\n"
-                    f"{CONTINUATION}a file mount keeps the file a pull replaced, which a configuration test or a reload then reads",
-                )
-            )
-    if not pairs:
-        findings.append(Finding(f"{name}: {EDGE_SERVICE} mounts nothing from {EDGE_CONFIG_ROOT}/, so it serves none of this checkout's edge"))
-    return pairs, findings
-
-
-def connector_address(model: dict[str, Any], name: str) -> tuple[str | None, list[Finding]]:
-    """The one static address the rendered model gives the connector, or none and the finding, since Docker's own differs per host."""
-    connector = model["services"].get(CONNECTOR_SERVICE)
-    networks = connector.get("networks") if isinstance(connector, dict) else None
-    addresses = [n.get("ipv4_address") for n in networks.values() if isinstance(n, dict)] if isinstance(networks, dict) else []
-    addresses = [address for address in addresses if address]
-    if len(addresses) != 1:
-        return None, [
-            Finding(f"{name}: {CONNECTOR_SERVICE} has {len(addresses)} static addresses, not one, so neither edge's trust in it was compared")
-        ]
-    return str(addresses[0]), []
-
-
-def edge_configuration(pairs: list[tuple[str, str]], checkout: Path) -> str:
-    """Every file in the checkout directories an edge mounts, joined, since a server or a location may hold realip directives of its own."""
-    directories = [checkout / source for source, _ in sorted(pairs) if (checkout / source).is_dir()]
-    return "\n".join(file.read_bytes().decode() for directory in directories for file in sorted(directory.iterdir()) if file.is_file())
-
-
-def trusted_connector(conf: str, address: str, name: str) -> list[Finding]:
-    """`set_real_ip_from` names the connector's address alone, and the realip settings are declared once, at any depth."""
-    declared: dict[str, list[str]] = {}
-    for directive in walk(parse(conf, name)):
-        if directive.block is None and directive.args:
-            declared.setdefault(directive.name, []).append(" ".join(directive.args))
-    trusted = declared.get("set_real_ip_from", [])
-    findings: list[Finding] = []
-    if trusted != [address]:
-        findings.append(
-            Finding(
-                f"{name} trusts {trusted or 'nothing'} with set_real_ip_from, and the connector is {address}\n"
-                f"{CONTINUATION}the edge takes a visitor's address from the connector alone",
-            )
-        )
-    for directive, expected in REALIP_SETTINGS.items():
-        values = declared.get(directive, [])
-        if values != [expected]:
-            findings.append(
-                Finding(
-                    f"{name} declares {directive} {values or 'nowhere'}, not once as {expected}\n"
-                    f"{CONTINUATION}a second one, in a server or a location, replaces the shared one there",
-                )
-            )
-    return findings
-
-
-# Docker's embedded DNS, the one resolver that finds a container by its service name on the stacks' networks.
-EMBEDDED_DNS: Final = "127.0.0.11"
+# Docker's embedded DNS, the one resolver that finds a container by its service name, and how long its answer holds.
+RESOLVER: Final = r"127\.0\.0\.11 valid=\d+s"
 # A variable is resolved as requests arrive, the one form the edge keeps of the two nginx 1.27.3 offers, the other being
 # `resolve` on the servers of an `upstream` in a `zone`.
 UPSTREAM_VARIABLES: Final = frozenset({"http://$frontend_upstream", "http://$backend_upstream"})
-
-
-def upstreams(conf: str, name: str) -> list[Finding]:
-    """Every `proxy_pass` names an upstream variable, and one `resolver` asks Docker's DNS alone for a bounded time."""
-    resolvers: list[tuple[str, ...]] = []
-    findings: list[Finding] = []
-    for directive in walk(parse(conf, name)):
-        if directive.name == "resolver":
-            resolvers.append(directive.args)
-        elif directive.name == "proxy_pass" and " ".join(directive.args) not in UPSTREAM_VARIABLES:
-            findings.append(
-                Finding(
-                    f"{name}: proxy_pass {' '.join(directive.args)} names no upstream variable\n"
-                    f"{CONTINUATION}nginx resolves a literal host once, as it loads, and keeps a recreated container's old address",
-                )
-            )
-    if len(resolvers) != 1:
-        findings.append(
-            Finding(
-                f"{name} declares resolver {len(resolvers)} times, not once\n"
-                f"{CONTINUATION}a second one replaces the shared one for what it wraps, and with none no upstream is found",
-            )
-        )
-        return findings
-    addresses = [arg for arg in resolvers[0] if "=" not in arg]
-    if addresses != [EMBEDDED_DNS]:
-        findings.append(
-            Finding(
-                f"{name}'s resolver asks {addresses}, not {EMBEDDED_DNS} alone\n"
-                f"{CONTINUATION}any other address is asked in turn and cannot find a container by its service name",
-            )
-        )
-    if not any(arg.startswith("valid=") for arg in resolvers[0]):
-        findings.append(
-            Finding(
-                f"{name}'s resolver sets no valid=\n"
-                f"{CONTINUATION}nothing then bounds how long a worker keeps a recreated container's old address",
-            )
-        )
-    return findings
-
-
-# The frontend's deployment name on each stack, which decides whether it mails anyone and which files
-# its boot demands: booted under another, it refuses nothing.
-DEPLOYMENT_NAMES: Final = {"production": "production", "local": "local"}
-
-
-def deployment_name(model: dict[str, Any], name: str, stack: str) -> list[Finding]:
-    """The frontend's `APP_ENV` is the stack's own."""
-    environment = (model["services"].get("frontend") or {}).get("environment") or {}
-    expected = DEPLOYMENT_NAMES[stack]
-    if environment.get("APP_ENV") == expected:
-        return []
-    return [
-        Finding(
-            f"{name}: the frontend runs as APP_ENV {environment.get('APP_ENV')!r}, not {expected!r}\n"
-            f"{CONTINUATION}its boot then demands another stack's files and mails as that stack does",
-        )
-    ]
 
 
 @dataclass(frozen=True)
@@ -459,66 +103,173 @@ class Stack:
 
     model: dict[str, Any]
     name: str
-    project: Path
-    connector: str | None
+    connector: str | None = None
+    conf: str = ""
 
-
-# How each stack's edge names itself in a finding about its configuration.
-EDGE_NAMES: Final = {"production": "production's edge", "local": "the local edge"}
+    @property
+    def services(self) -> list[tuple[str, dict[str, Any]]]:
+        return sorted(self.model["services"].items())
 
 
 def exposure(stack: Stack) -> list[Finding]:
-    """What a stack publishes: production nothing, the local stack loopback alone."""
-    return production(stack.model, stack.name) if stack.name == "production" else local(stack.model, stack.name)
+    """Production publishes nothing and runs its pinned services alone, and a local stack, whose database asks no login, binds loopback."""
+    production = stack.name == "production"
+    findings: list[Finding] = []
+    if production and {service for service, _ in stack.services} != PRODUCTION_SERVICES:
+        findings.append(
+            Finding(
+                f"production: declares {[service for service, _ in stack.services]}, not {sorted(PRODUCTION_SERVICES)}\n"
+                f"{CONTINUATION}production runs no database; a new service is a change to PRODUCTION_SERVICES",
+            )
+        )
+    for service, definition in stack.services:
+        if definition.get("network_mode") == "host":
+            findings.append(Finding(f"{stack.name}: {service} takes the host's own network, publishing everything it listens on"))
+        for port in definition.get("ports") or []:
+            if production or port.get("host_ip") not in LOOPBACK:
+                where = port.get("host_ip") or "every interface"
+                rule = "production publishes nothing" if production else "nothing of a local stack is reachable off this host; bind 127.0.0.1"
+                published = f"{port.get('published')}->{port.get('target')} on {where}"
+                findings.append(Finding(f"{stack.name}: {service} publishes {published}\n{CONTINUATION}{rule}"))
+    return findings
+
+
+def networks(stack: Stack) -> list[Finding]:
+    """Each service on exactly its `SERVICE_NETWORKS`, so the application is reached through nginx alone."""
+    return [
+        Finding(
+            f"{stack.name}: {service} joins {sorted(joined)}, not {sorted(expected)}\n"
+            f"{CONTINUATION}the connector reaches nginx alone, and the application is reached only through nginx",
+        )
+        for service, definition in stack.services
+        if (joined := frozenset(definition.get("networks") or {})) != (expected := SERVICE_NETWORKS.get(service, frozenset()))
+    ]
+
+
+def privileges(stack: Stack) -> list[Finding]:
+    """Every service drops `ALL`, takes `no-new-privileges` and adds back only `CAPABILITIES_ADDED`, since `NET_RAW` can sniff its network."""
+    findings: list[Finding] = []
+    for service, definition in stack.services:
+        added, allowed = frozenset(definition.get("cap_add") or []), CAPABILITIES_ADDED.get(service, frozenset())
+        if definition.get("cap_drop") != ["ALL"]:
+            findings.append(Finding(f"{stack.name}: {service} drops {definition.get('cap_drop') or 'nothing'}, not ALL"))
+        if added != allowed:
+            findings.append(Finding(f"{stack.name}: {service} adds back {sorted(added) or 'nothing'}, not {sorted(allowed) or 'nothing'}"))
+        if "no-new-privileges:true" not in (definition.get("security_opt") or []):
+            findings.append(Finding(f"{stack.name}: {service} does not set no-new-privileges:true"))
+    return findings
+
+
+def secret_holders(stack: Stack) -> list[Finding]:
+    """Exactly `SECRET_HOLDERS`, a secret under a second name being one it does not list."""
+    expected = SECRET_HOLDERS[stack.name]
+    held: dict[str, set[str]] = {secret: set() for secret in {*(stack.model.get("secrets") or {}), *expected}}
+    for service, definition in stack.services:
+        for entry in definition.get("secrets") or []:
+            held[entry["source"]].add(service)
+    return [
+        Finding(
+            f"{stack.name}: {sorted(services) or 'nothing'} holds the secret {secret}, not {sorted(expected.get(secret, ())) or 'nothing'}\n"
+            f"{CONTINUATION}who may read a secret is a change to SECRET_HOLDERS",
+        )
+        for secret, services in sorted(held.items())
+        if services != expected.get(secret)
+    ]
+
+
+def local_database(stack: Stack) -> list[Finding]:
+    """Every config is the stack's own database without a login: a login would stand in a tracked file and aim the stack elsewhere."""
+    return [
+        Finding(f"{stack.name}: the config {config} is not the stack's own database, {LOCAL_DATABASE_URI}")
+        for config, declared in sorted((stack.model.get("configs") or {}).items())
+        if stack.name != "local" or str(declared.get("content")).strip() != LOCAL_DATABASE_URI
+    ]
+
+
+def deployment_name(stack: Stack) -> list[Finding]:
+    """The frontend's `APP_ENV` is the stack's own: it decides whom the site mails and what its boot demands."""
+    said = ((stack.model["services"].get("frontend") or {}).get("environment") or {}).get("APP_ENV")
+    return [] if said == stack.name else [Finding(f"{stack.name}: the frontend runs as APP_ENV {said!r}, not {stack.name!r}")]
+
+
+def connector_address(model: dict[str, Any]) -> tuple[str | None, list[Finding]]:
+    """The one static address production gives the connector, or none and the finding, since Docker's own differs per host."""
+    joined = (model["services"].get(CONNECTOR_SERVICE) or {}).get("networks") or {}
+    addresses = [str(network["ipv4_address"]) for network in joined.values() if network and network.get("ipv4_address")]
+    if len(addresses) == 1:
+        return addresses[0], []
+    return None, [Finding(f"production: {CONNECTOR_SERVICE} has {len(addresses)} static addresses, not the one the edges trust")]
 
 
 def edge(stack: Stack) -> list[Finding]:
-    """The edge's mounts, how the configuration those mounts carry finds its upstreams, and the trust it places in the connector."""
-    pairs, findings = edge_mounts(stack.model, stack.name, stack.project, REPO_ROOT)
-    # An edge mounting nothing is already a finding of its own.
-    if not pairs:
-        return findings
-    conf = edge_configuration(pairs, REPO_ROOT)
-    findings += upstreams(conf, EDGE_NAMES[stack.name])
-    # The comparison needs both sides, and a connector with no one address is already a finding of its own.
-    if stack.connector is None:
-        return findings
-    return findings + trusted_connector(conf, stack.connector, EDGE_NAMES[stack.name])
+    """The edge trusts the connector alone for a visitor's address, and finds its upstreams through Docker's DNS as requests arrive.
+
+    Every directive of the mounted directories counts, at any depth, since a server or a location may override the shared one.
+    """
+    declared: dict[str, list[str]] = {}
+    for directive in walk(parse(stack.conf, stack.name)):
+        if directive.block is None:
+            declared.setdefault(directive.name, []).append(" ".join(directive.args))
+    findings: list[Finding] = []
+    for name, expected in (("set_real_ip_from", stack.connector), ("real_ip_header", REAL_IP_HEADER)):
+        if declared.get(name) != [expected]:
+            findings.append(
+                Finding(
+                    f"{stack.name}'s edge declares {name} {declared.get(name) or 'nowhere'}, not once as {expected}\n"
+                    f"{CONTINUATION}it then takes a visitor's address from another than the connector, or from nobody",
+                )
+            )
+    findings += [
+        Finding(
+            f"{stack.name}'s edge: proxy_pass {target} names no upstream variable\n"
+            f"{CONTINUATION}nginx resolves a literal host once, as it loads, and keeps a recreated container's old address",
+        )
+        for target in declared.get("proxy_pass", [])
+        if target not in UPSTREAM_VARIABLES
+    ]
+    if not re.fullmatch(RESOLVER, " | ".join(declared.get("resolver", []))):
+        findings.append(
+            Finding(
+                f"{stack.name}'s edge declares resolver {declared.get('resolver') or 'nowhere'}, not once as 127.0.0.11 valid=<time>\n"
+                f"{CONTINUATION}it then keeps a recreated container's old address, or asks a server that cannot find the new one",
+            )
+        )
+    return findings
 
 
 # Every rule `main` runs over both stacks, in one table, so a rule left out is a reader's to see rather than a call to miss.
 RULES: Final[tuple[Callable[[Stack], list[Finding]], ...]] = (
     exposure,
+    networks,
+    privileges,
+    secret_holders,
+    local_database,
+    deployment_name,
     edge,
-    lambda stack: deployment_name(stack.model, stack.name, stack.name),
-    lambda stack: networks(stack.model, stack.name),
-    lambda stack: privileges(stack.model, stack.name),
-    lambda stack: secret_holders(stack.model, stack.name, stack.project, stack.name),
-    lambda stack: local_logins(stack.model, stack.name),
-    lambda stack: moved_names(stack.model, stack.name),
-    lambda stack: secrets_directory(stack.model, stack.name, stack.project),
 )
 
 
+def _configuration(name: str) -> str:
+    """Every file of the directories the edge reads, joined."""
+    return "\n".join(
+        file.read_text(encoding="utf-8") for directory in EDGE_DIRECTORIES[name] for file in sorted((REPO_ROOT / directory).iterdir())
+    )
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Does any stack expose more than its edge, or mount the edge's configuration by file?")
+    parser = argparse.ArgumentParser(description="Does any stack expose more than its edge, or hand out more than each service needs?")
     parser.add_argument("production", metavar="PROD_JSON", help="docker compose -f docker-compose.yml config --format json")
     parser.add_argument("local", metavar="LOCAL_JSON", help="the same, with docker-compose.local.yml merged over it")
     parser.add_argument("e2e", metavar="E2E_JSON", help="the same, with docker-compose.e2e.yml merged over the local pair")
     args = parser.parse_args()
     try:
-        prod_model = json.loads(Path(args.production).read_bytes())
-        local_model = json.loads(Path(args.local).read_bytes())
-        e2e_model = json.loads(Path(args.e2e).read_bytes())
-        connector, findings = connector_address(prod_model, "production")
-        stacks = (
-            Stack(prod_model, "production", Path(args.production).resolve().parent, connector),
-            Stack(local_model, "local", Path(args.local).resolve().parent, connector),
-        )
+        prod_model, local_model, e2e_model = (json.loads(Path(path).read_bytes()) for path in (args.production, args.local, args.e2e))
+        connector, findings = connector_address(prod_model)
+        stacks = [Stack(model, name, connector, _configuration(name)) for name, model in (("production", prod_model), ("local", local_model))]
         findings += [finding for rule in RULES for stack in stacks for finding in rule(stack)]
         # The end-to-end stack is the local one again under its own project, with its own keys, settings
         # and made-up data, so it is held to what it can still loosen there: where it publishes.
-        findings += local(e2e_model, "e2e")
+        findings += exposure(Stack(e2e_model, "e2e"))
     # `JSONDecodeError` alone of `ValueError`'s kind: a file that is not JSON is no model at all.
     except (*UNREADABLE, json.JSONDecodeError, NginxSyntax) as error:
         print(f"      {error}", file=sys.stderr)

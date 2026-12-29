@@ -1540,8 +1540,6 @@ read 2026-12-29), and the one `docker-compose.yml` pins is the only way in.
   [section 1](#1-deploying-a-build-and-going-back-to-an-earlier-one) once its `publish` job on
   `main` has succeeded.
 - **A red one waits on a hand step**, pushed to the bot's branch:
-  - a new Node: `fl_frontend/package.json :: devEngines` moved to the image's tag, then
-    `pnpm install` to rewrite the lockfile;
   - Playwright or orval: the journeys' Playwright image pin, or `pnpm run contract`;
   - a frontend security update under a day old: nothing but a re-run of its failed job a day on.
 - **Any other red one is an update that breaks a check**: repaired on the bot's branch, or closed

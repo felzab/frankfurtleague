@@ -88,9 +88,6 @@ updates:
   # --- Base images ----------------------------------------------------------------------------
 
   # Weekly, since no security update reaches this ecosystem.
-  #
-  # A Node bump moves the `FROM` line alone, so its pull request stays red until the frontend's
-  # `devEngines` Node moves on the same branch.
   - package-ecosystem: docker
     directory: /fl_frontend
     schedule:

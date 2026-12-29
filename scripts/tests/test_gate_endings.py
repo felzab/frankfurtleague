@@ -1,4 +1,4 @@
-"""A scope's status read into the exit contract, alone or beside others, since a wrong class prints the same lines and no reader sees it."""
+"""A scope's status read into the exit contract, alone or one of several, since a wrong class prints the same lines and no reader sees it."""
 
 from __future__ import annotations
 
@@ -133,22 +133,20 @@ def test_a_green_run_closes_on_what_ran(tmp_path: Path) -> None:
     ("answers", "code", "row", "closes"),
     [
         # lychee answers 2 for a broken link and 1 for its own failure.
-        pytest.param({"FL_LYCHEE_EXIT": "2"}, 1, ("docs", "failed"), "finding(s) in this run", id="a-finding"),
+        pytest.param({"FL_LYCHEE_EXIT": "2"}, 1, ("docs", "failed"), "This run ends on findings, 2 section(s)", id="a-finding"),
         pytest.param({"FL_EDGE": "refusal"}, 2, ("ops", "refused"), "Refused after", id="a-refusal"),
         pytest.param({"FL_LYCHEE_EXIT": "1"}, 3, ("docs", "crashed"), "Crashed after", id="a-crash"),
     ],
 )
-def test_a_run_beside_others_ends_on_the_class_its_scope_ended_on(
+def test_a_run_of_several_scopes_ends_on_the_class_its_scope_ended_on(
     answers: dict[str, str], code: int, row: tuple[str, str], closes: str, tmp_path: Path
 ) -> None:
-    """The docs and ops scopes side by side, one ending on a finding, a refusal or a crash: the run and its row end so."""
+    """The docs and ops scopes in turn, one ending on a finding, a refusal or a crash: the run and its row end so."""
     exited, output = _gate(tmp_path, "--docs", "--ops", answers=answers)
-    wrong = _wrong(exited, output, code, "running side by side: docs ops")
+    wrong = _wrong(exited, output, code, closes)
     scope, result = row
     if not re.search(rf"^\s+{scope}\s+{result}\s", output, re.MULTILINE):
         wrong.append(f"the table gives the {scope} row no {result!r}")
-    if closes not in output:
-        wrong.append(f"the run closed on no {closes!r}")
     assert not wrong, "\n".join(wrong) + "\n" + output
 
 

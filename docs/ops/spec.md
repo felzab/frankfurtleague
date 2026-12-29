@@ -28,7 +28,7 @@ section stays true.
 
 **Production declares exactly four services, `frontend`, `backend`, `nginx` and `cloudflared`, and
 none publishes a port**, so no database runs beside them
-(`scripts/checks/check_compose_model.py :: production`, over `:: PRODUCTION_SERVICES`, both reading
+(`scripts/checks/check_compose_model.py :: exposure`, over `:: PRODUCTION_SERVICES`, both reading
 the model `docker compose config` renders). `cloudflared` dials out to Cloudflare and carries every
 request back to nginx over `frankfurtleague-net`. It holds the static address `172.30.0.250` there,
 because `nginx/shared/http.conf` trusts it by address (§1.3). It reads its credential with
@@ -64,20 +64,20 @@ release series the managed cluster runs**, so no test passes on a feature produc
 `.github/dependabot.yml` proposes no later series, and a move of the cluster moves the one pin by
 hand.
 
-**The toolchain an image bakes in is the one the checkout declares**, so what CI tested is what
-production runs:
+**The toolchain an image bakes in is the one the checkout declares**, and CI's journeys run in the
+images themselves:
 
-- the frontend base's Node is the exact release `fl_frontend/package.json :: devEngines` names,
-  which `pnpm/setup` installs for every CI job and `fl_frontend/pnpm-lock.yaml` records;
+- the frontend base's Node is of the major `fl_frontend/package.json :: devEngines` names, whose
+  exact release `pnpm/setup` installs for every CI job;
 - the backend base's Python lies inside the series `fl_backend/.python-version` pins, which every CI
   job's interpreter comes from;
 - the backend image's uv is the release CI installs, which
   `.github/actions/backend-toolchain/action.yml` reads off that image's `FROM` line.
 
-Dependabot's `docker` ecosystem moves a tag alone, so its pull request for a new Node release is
-refused by `scripts/tests/test_image_pins.py` until the pin moves on the same branch. **Its pull
-request for a new uv is the whole change, and meets no wait**: CI reads the one line it moves, and
-`ghcr.io` publishes no date, so the ecosystem's cooldown holds nothing back.
+**Dependabot's pull request for a new Node release is the whole change**: the image's Node may run
+ahead of the checkout's by a minor release. **So is its pull request for a new uv, which meets no
+wait**: CI reads the one line it moves, and `ghcr.io` publishes no date, so the ecosystem's cooldown
+holds nothing back.
 
 **`orval` is pinned exactly** (`fl_frontend/package.json`): a generator release can change the
 generated client, so a bump is its own change, regenerated in the same pull request.
@@ -149,18 +149,12 @@ value**: the backend's `fl_backend/app/core/config.py :: get_config`, which
 `fl_frontend/src/core/config.test.ts` holds, and `:: refuseUnreadableSecretFiles`, which nothing
 holds.
 
-**nginx's configuration is mounted as directories, never as a file**, in both stacks
-(`scripts/checks/check_compose_model.py :: edge_mounts`), for the reason `docker-compose.yml` gives
-at the mount.
-
 **Every credential the stack holds is a Compose file secret, and none is an environment variable**:
 `docker inspect` prints a container's environment, and never the contents of a mount. Each file has
 one name on the host and at `/run/secrets/`, so the two database logins are two files. Who holds
 which is `scripts/checks/check_compose_model.py :: SECRET_HOLDERS`, to which `:: secret_holders`
-holds every service, `:: secrets_directory` holds each secret to its own file under `secrets/`, and
-`:: moved_names` refuses an environment variable naming what a secret file holds, in any letter
-case. **`./secrets/` is `.gitignore`d**, which keeps the credentials uncommittable from a checkout
-that has to hold them.
+holds every service. **`./secrets/` is `.gitignore`d**, which keeps the credentials uncommittable
+from a checkout that has to hold them.
 
 **Compose mounts a file secret as a bind mount and ignores its `uid`, `gid` and `mode`**, so the
 host file's own owner and mode are what the container sees
@@ -216,9 +210,9 @@ argued at their lines in `nginx/shared/`.** What holds them:
 
 - `scripts/checks/edge_test.py` drives every zone past the burst it reads off `site.conf`, and every
   body cap at and one byte past a figure it writes itself rather than reads off that file.
-- `scripts/checks/check_compose_model.py :: trusted_connector` holds `set_real_ip_from`, in both
-  edges, to the address the rendered model gives the connector, and `:: upstreams` holds each
-  `proxy_pass` to a name nginx resolves as it serves.
+- `scripts/checks/check_compose_model.py :: edge` holds `set_real_ip_from`, in both edges, to the
+  address the rendered model gives the connector, and each `proxy_pass` to a name nginx resolves as
+  it serves.
 
 **A link page's location writes no error line at all**, its frontend failing included, which
 `scripts/checks/edge_test.py` holds, **and a refusal writes none anywhere. Every other error line
@@ -227,12 +221,11 @@ repeats its request line whole**, its query and referrer with it, an upstream fa
 **`fl_frontend/src/core/mailedLink.ts :: MAILED_LINK_PAGES` names the link pages, and nothing
 compares it with nginx's locations.**
 
-**Every route handler is accounted for against these locations, public or not**
-(`scripts/checks/check_public_routes.py`): an exact match metering it, a prefix recorded at
-`:: REASONS`, or a handler recorded unmetered at `:: UNMETERED`. No predicate selects the public
-handlers, since nothing a handler imports or exports says whether it answers a stranger. A handler
-under a dynamic segment is unmeterable unless a prefix covers it. Next's code-generated metadata
-routes are accounted for at `:: METADATA` and reach Next through `location /`.
+**A route handler is a public address, and each has a limit of its own here or a reason to need
+none.** `fl_frontend/eslint-rules/server-action.mjs` refuses a new one until it is listed, and its
+message asks for that limit. Those reached through `location /` answer a `GET` as cheap as a page's,
+and the mail provider's webhook is unmetered because a refusal would start its retries and, kept up,
+disable the endpoint.
 
 **The body cap is nginx's default 1m wherever no location sets one**, which is Next's own bound on a
 server action's body (`serverActions.bodySizeLimit`, left at its default in
@@ -346,9 +339,9 @@ reads it for every command, and refuses to parse `docker-compose.yml` without a 
 
 **The local stack is `docker-compose.local.yml` merged over `docker-compose.yml`**, each difference
 argued at its key. Every port it and the end-to-end stack publish binds loopback
-(`scripts/checks/check_compose_model.py :: local`), and both application services read its database
-through the one inline login `docker-compose.local.yml :: local_mongodb_uri` names
-(`scripts/checks/check_compose_model.py :: local_logins`). The database runs unauthenticated:
+(`scripts/checks/check_compose_model.py :: exposure`), and both application services read its
+database through the one inline login `docker-compose.local.yml :: local_mongodb_uri` names
+(`scripts/checks/check_compose_model.py :: local_database`). The database runs unauthenticated:
 authentication on `--replSet` wants a keyfile whose permissions `mongod` checks, which a Windows
 host does not reliably give it (`fl_backend/tests/conftest.py :: _replica_set_mongod`).
 
@@ -395,8 +388,8 @@ edge test's alike, whose interpreter `uv` holds to `fl_backend/pyproject.toml`'s
 
 ### 1.6 The verification gate
 
-`./scripts/gate/verify.sh --help` lists the scopes and their flags; a bare run starts every scope
-side by side and replays each one's output in the order below.
+`./scripts/gate/verify.sh --help` lists the scopes and their flags; a bare run runs every scope in
+the order below.
 
 | Scope              | Runs                                                                                                                                                                                                          | Needs                                                                                                                         |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
@@ -406,9 +399,9 @@ side by side and replays each one's output in the order below.
 | `--format`         | Prettier in check mode over the whole repository, then markdownlint over every Markdown file, then no conflict marker, whitespace error or invisible character in any tracked file                            | pnpm install                                                                                                                  |
 | `--frontend-units` | the unit tests `fl_frontend/package.json`'s `test` script finds under `fl_frontend/`                                                                                                                          | pnpm install                                                                                                                  |
 | `--frontend`       | the peer and dedupe checks, `next typegen`, tsc, eslint and both knip runs                                                                                                                                    | pnpm install                                                                                                                  |
-| `--ops`            | zizmor audits `.github/`; the three stacks parse; `check_compose_model.py` judges their models; `check_public_routes.py` accounts for every route; `edge_test.py` starts both edges and drives them           | Docker with its Compose plugin, refused at start-up without it, and the backend virtualenv with its dev group                 |
+| `--ops`            | zizmor audits `.github/`; the three stacks parse; `check_compose_model.py` judges their models; `edge_test.py` starts both edges and drives them                                                              | Docker with its Compose plugin, refused at start-up without it, and the backend virtualenv with its dev group                 |
 | `--db`             | the contract and its client generated into an ignored scratch folder and compared with the committed ones, `pytest -m db` over the backend and `pnpm run test:db` over `*.db.test.ts`, the three side by side | venv + pnpm install + Docker                                                                                                  |
-| `--images`         | both images baked from `docker-bake.hcl`, CI's own definition, then what a build does not prove: `instrumentation.js` present, and neither image running as uid 0                                             | Docker                                                                                                                        |
+| `--images`         | both images baked from `docker-bake.hcl`, CI's own definition, then what a build does not prove: neither image running as uid 0                                                                               | Docker                                                                                                                        |
 
 **CI runs every scope on every event**, one job per scope in `.github/workflows/verify.yml`, each
 running `./scripts/gate/verify.sh` with that scope's flag, and every job but the three below runs
@@ -508,9 +501,8 @@ function run there spells its every failure out, as `cmd || return 3` or
 `cmd || crash "<sentence>"`.
 
 **A run of several scopes ends on the class its scopes ended on**, each scope's own exit code
-deciding its row and its count of findings filling the row's column alone: an interrupt first, then
-a finding, a refusal and a crash. One map, `_lib.sh :: RANK_OF_CLASS`, ranks a class for the verbs
-and for that table alike.
+deciding its row: a finding first, then a refusal and a crash, and an interrupt ends the run at
+once. One map, `_lib.sh :: RANK_OF_CLASS`, ranks a class for the verbs and for that table alike.
 
 `scripts/ops/deploy.sh` keeps the scale's meaning for a deploy, its steps and what each ending
 leaves standing being

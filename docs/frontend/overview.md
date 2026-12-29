@@ -125,9 +125,8 @@ tab (`fl_frontend/src/kit/useUnsavedChangesWarning.ts`). An open dialog asks on 
 (`fl_frontend/src/kit/Dialog.tsx`). The Bewerbung asks on unload alone, a short form never.
 
 **A frame's part that differs by page reads the address on the client**, never a route group's
-layout, since a layout stays mounted across a navigation (`fl_frontend/src/kit/FrameNav.tsx`). The
-lint allows the editor template under an `(editor)` folder alone, so every editor's band leads back
-to its list.
+layout, since a layout stays mounted across a navigation (`fl_frontend/src/kit/FrameNav.tsx`). An
+editor's page stands under an `(editor)` folder, where its band leads back to its list.
 
 ## Styling and copy
 
