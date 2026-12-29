@@ -35,12 +35,12 @@ SAISON_RULES = FLSaisonRules.model_validate(rules_document())
 
 class TestASpielSitsInsideItsSpieltag:
     @pytest.mark.parametrize(
-        ("date", "bounds"), [("2026-03-06", {"earliest": "2026-03-07"}), ("2026-03-20", {"latest": "2026-03-08"})], ids=["before", "after"]
+        ("date", "bounds"), [("2026-03-06", {"earliest": "2026-03-07"}), ("2026-10-01", {"latest": "2026-09-30"})], ids=["before", "after"]
     )
     def test_a_date_outside_is_refused_naming_the_side_it_falls_past(self, date, bounds):
         """Without the side's bound the date box cannot say which day it must keep to."""
 
-        refusal = find_spiel_date_refusal(date=date, spieltag_start="2026-03-07", spieltag_end="2026-03-08")
+        refusal = find_spiel_date_refusal(date=date, spieltag_start="2026-03-07", saison_end="2026-09-30")
 
         assert refusal is not None
         assert (refusal.code, refusal.path, refusal.bounds) == (Code.SPIEL_OUTSIDE_SPIELTAG, ("date",), bounds)
@@ -162,15 +162,15 @@ class TestOneSpielortAndOneSchiedsrichterAtATime:
     ) -> BookedSlot:
         return BookedSlot(spiel_id=ObjectId(), saison_id=OTHER_SAISON, spiel_nr=nr, date=date, time=time, resource=resource)
 
-    @pytest.mark.parametrize("time", ["18:00:00", "21:59:00"])
+    @pytest.mark.parametrize("time", ["18:00:00", "20:59:00"])
     def test_inside_the_buffer_is_refused(self, time):
         refusal = find_clash_refusal(date="2026-03-07", time=time, booked=[self.slot("18:00:00")])
 
         assert [fault.code for fault in refusal] == [Code.SPIEL_DOUBLE_BOOKED]
 
-    @pytest.mark.parametrize("time", ["14:00:00", "22:00:00"])
+    @pytest.mark.parametrize("time", ["15:00:00", "21:00:00"])
     def test_the_whole_buffer_apart_is_admitted(self, time):
-        """The buffer is the gap two bookings need, so one exactly four hours from another is no clash."""
+        """The buffer is the gap two bookings need, so one exactly three hours from another is no clash."""
 
         assert find_clash_refusal(date="2026-03-07", time=time, booked=[self.slot("18:00:00")]) == ()
 
@@ -179,7 +179,7 @@ class TestOneSpielortAndOneSchiedsrichterAtATime:
 
         # One booking earlier and one later, so a clash judged in one direction alone loses a box.
         refusal = find_clash_refusal(
-            date="2026-03-07", time="16:00:00", booked=[self.slot("15:00:00", resource="Schiedsrichter"), self.slot("18:00:00")]
+            date="2026-03-07", time="17:00:00", booked=[self.slot("15:00:00", resource="Schiedsrichter"), self.slot("18:00:00")]
         )
 
         assert [fault.path for fault in refusal] == [("spielort", "spielort_id"), ("schiedsrichter", "schiedsrichter_id")]

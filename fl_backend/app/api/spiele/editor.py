@@ -199,7 +199,7 @@ class FLSpieleAdminSingleResponse(BaseReadModel):
     """One fixture for the match editor, money and `version` included, and all its sections offer and show beside it."""
 
     spiel: FLSpielJoinedAdmin
-    # The span of the fixture's matchday, which bounds the day a save takes; null while the matchday holds none.
+    # The matchday's own days, both null while it is undated; a save past the end moves the end.
     spieltag_start: CustomOptionalDateString
     spieltag_end: CustomOptionalDateString
     # The day the hourly pass first asks the fixture's parties it has not asked about it as it stands; null where it asks

@@ -168,7 +168,7 @@ def refused_writes(league: MadeUpLeague) -> list[str]:
         for spiel in seeded.spiele:
             what = f"{label}, match {spiel['spiel_nr']}"
             span = spans[spiel["spieltag_id"]]
-            judge(find_spiel_date_refusal(date=spiel["date"], spieltag_start=span["start"], spieltag_end=span["end"]), what)
+            judge(find_spiel_date_refusal(date=spiel["date"], spieltag_start=span["start"], saison_end=saison["end_date"]), what)
             judge(find_ergebnis_before_start_refusal(drawn(spiel), FLSpiel.model_validate(spiel), started=started), what)
             judge(find_missing_elfmeterschiessen_refusal(FLSpiel.model_validate(spiel), rules), what)
         for row in seeded.rows:

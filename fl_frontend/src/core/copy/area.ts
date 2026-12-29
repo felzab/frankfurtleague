@@ -65,6 +65,8 @@ export const AREA_COPY = catalogue({
       colour: { gelb: "Gelb", gelb_rot: "Gelb-Rot", rot: "Rot" } satisfies Record<FLCardColour, string>,
       /** A goal's or a card's side as its column head: the player's own club, an own goal's too. */
       spielerTeam: "Team des Spielers",
+      /** The choice, last in the list, for a goal or a card whose player nobody recognised. */
+      notRecognised: "Nicht erkannt",
       /** The save's note in the place of „Gespeichert“. */
       withLeague: "Liegt der Liga vor",
       /** A goal's or a card's row, counting the rows from 1. */

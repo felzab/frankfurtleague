@@ -131,7 +131,7 @@ function spielbestaetigungRow(
               id={row.spielbestaetigung_id}
               spiel={base.name}
               earliest={first !== null && first > today ? first : today}
-              latest={dayOf(row.spieltag_end)}
+              latest={dayOf(row.saison_end)}
               locked={locked}
             />
           </>

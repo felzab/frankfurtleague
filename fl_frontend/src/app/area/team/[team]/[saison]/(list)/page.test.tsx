@@ -69,7 +69,7 @@ const spielbestaetigung = (overrides: Partial<FLTeamPanelSpielbestaetigung>): FL
   state: "valid",
   deadline: "2026-11-12",
   spieltag_start: "2026-11-09",
-  spieltag_end: "2026-11-29",
+  saison_end: "2026-11-29",
   vorschlag: null,
   kostenanteil: { mietpreis: 40, payment: 25 },
   ...overrides,

@@ -391,7 +391,7 @@ async def get_team_overview(
     saison = await pull_one_from_db(
         collection=saisons_collection,
         db_filter={"_id": saison_id},
-        projection=["status", "registrierung.end", "registrierung.open"],
+        projection=["status", "end_date", "registrierung.end", "registrierung.open"],
         session=session,
     )
     window = saison.get("registrierung")
@@ -424,7 +424,7 @@ async def get_team_overview(
                         "state": spielbestaetigung.state,
                         "deadline": spielbestaetigung.row["deadline"],
                         "spieltag_start": span["start"],
-                        "spieltag_end": span["end"],
+                        "saison_end": saison["end_date"],
                         "vorschlag": answer.get("vorschlag")
                         if declined
                         else spielbestaetigung.vorschlag_open

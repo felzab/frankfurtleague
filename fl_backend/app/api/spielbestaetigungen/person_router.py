@@ -38,12 +38,13 @@ from app.api.spiele.crud import pull_booked_slots, pull_saison_membership, pull_
 from app.api.spiele.schemas import FLSpiel
 from app.api.spiele.services import find_claims_made, find_clash_refusal, find_eligibility_refusal, find_spiel_date_refusal
 from app.core.codes import Code
-from app.core.crud import anchor_in_db, patch_one_in_db, pull_many_from_db, refuse, refuse_faults
+from app.core.crud import anchor_in_db, patch_one_in_db, pull_many_from_db, pull_one_from_db, refuse, refuse_faults
 from app.core.dependencies import (
     DBClient,
     GermanDay,
     GermanyNow,
     SaisonsCollection,
+    SaisonsReadCollection,
     SaisonTeamsCollection,
     SaisonTeamsReadCollection,
     SpielbestaetigungenCollection,
@@ -188,6 +189,7 @@ async def post_team_answer(
     spiele_collection: SpieleCollection,
     saison_teams_collection: SaisonTeamsCollection,
     spieltage_collection: SpieltageReadCollection,
+    saisons_collection: SaisonsReadCollection,
     records: SubjectLookup,
     db: DBClient,
     germany_now: GermanyNow,
@@ -240,10 +242,13 @@ async def post_team_answer(
             refuse(as_judged_on_the_stored_vorschlag(find_eligibility_refusal(stored.id, proposed, [stored], membership)))
 
             span = await pull_spieltag_span(spieltage_collection=spieltage_collection, spieltag_id=stored.spieltag_id, session=session)
+            saison_raw = await pull_one_from_db(
+                collection=saisons_collection, db_filter={"_id": stored.saison_id}, projection=["end_date"], session=session
+            )
             if span is not None:
                 refuse(
                     as_judged_on_the_stored_vorschlag(
-                        find_spiel_date_refusal(date=proposed.date, spieltag_start=span.start, spieltag_end=span.end)
+                        find_spiel_date_refusal(date=proposed.date, spieltag_start=span.start, saison_end=str(saison_raw["end_date"]))
                     )
                 )
 

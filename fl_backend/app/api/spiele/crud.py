@@ -306,7 +306,7 @@ async def pull_spieltag_span(
     spieltag_id: CustomObjectId,
     session: AsyncClientSession | None = None,
 ) -> SpieltagSpan | None:
-    """The dates a fixture on this matchday must fall between, or `None`, never a 404, where the id names no matchday."""
+    """The matchday's own days, both null while it is undated, or `None`, never a 404, where the id names no matchday."""
 
     row = await spieltage_collection.find_one({"_id": spieltag_id}, {"start": 1, "end": 1}, session=session)
     if row is None:
@@ -622,6 +622,8 @@ class _JudgedSave:
     patched: FLSpiel
     anchored_schiedsrichter: CustomObjectId | None
     membership: dict[CustomObjectId, SaisonMembership]
+    # Whether the saved day lies past its matchday's end, which the save then moves to it.
+    outlasts_spieltag: bool
 
 
 async def _judge_spiel_save(
@@ -644,7 +646,10 @@ async def _judge_spiel_save(
     # it closes, so a rollover landing under this save conflicts with its write and the retry reads `past`. Ahead of
     # the normalisation because a forfeit is awarded from the rules rather than typed.
     saison_raw = await pull_one_from_db(
-        collection=collections.saisons_collection, db_filter={"_id": saison_id}, projection=["rules", "status", "start_date"], session=session
+        collection=collections.saisons_collection,
+        db_filter={"_id": saison_id},
+        projection=["rules", "status", "start_date", "end_date"],
+        session=session,
     )
     rules = FLSaisonRules.model_validate(saison_raw["rules"])
 
@@ -681,7 +686,7 @@ async def _judge_spiel_save(
     verdict = judge_spieltag_occupancy(spiel_id, payload, saison)
     refuse(verdict.refusal)
 
-    # The session is what makes a matchday widened by a concurrent write visible.
+    # The session is what makes a matchday re-dated by a concurrent write visible.
     span = await pull_spieltag_span(spieltage_collection=collections.spieltage_collection, spieltag_id=stored.spieltag_id, session=session)
 
     # Read whatever the payload names, unchanged reference included: the booking rule judges the row each reference
@@ -708,7 +713,7 @@ async def _judge_spiel_save(
         find_state_refusal(payload),
         find_missing_elfmeterschiessen_refusal(patched, rules),
         find_eligibility_refusal(spiel_id, payload, saison, membership),
-        None if span is None else find_spiel_date_refusal(date=payload.date, spieltag_start=span.start, spieltag_end=span.end),
+        None if span is None else find_spiel_date_refusal(date=payload.date, spieltag_start=span.start, saison_end=str(saison_raw["end_date"])),
         bookings,
         # Behind the bookings, box by box: a venue or a referee whose booking is refused needs another row, whoever
         # else holds this one.
@@ -729,6 +734,7 @@ async def _judge_spiel_save(
         # rules above judged.
         anchored_schiedsrichter=find_schiedsrichter_to_anchor(stored, payload, rules),
         membership=membership,
+        outlasts_spieltag=span is not None and span.end is not None and payload.date is not None and payload.date > span.end,
     )
 
 
@@ -955,6 +961,18 @@ async def save_spiel_in_session(
             session=session,
             return_document=ReturnDocument.BEFORE,
         )
+        if judged.outlasts_spieltag:
+            await patch_one_in_db(
+                collection=collections.spieltage_collection,
+                db_filter={"_id": stored.spieltag_id},
+                update={"$set": {"end": judged.patched.date}},
+                expected_version=None,
+                session=session,
+                return_document=ReturnDocument.BEFORE,
+            )
+            # A season's end moved under this save conflicts with it, and the retry judges the day against the moved end.
+            await anchor_in_db(collection=collections.saisons_collection, db_filter={"_id": judged.saison_id}, session=session)
+
         # A match to come holds no entry naming nobody, so a re-dating putting a played match back among those to come
         # drops them from its line-ups.
         if is_played(date=stored.date, time=stored.time, now=now) and not is_played(

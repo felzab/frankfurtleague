@@ -13766,7 +13766,7 @@
         "type": "object"
       },
       "FLSpielberichtCard": {
-        "description": "One card: who was shown it, when, and its colour.\n\nA null `spieler_id` names nobody: a side whose club holds no squad still takes cards.",
+        "description": "One card: who was shown it, when, and its colour.\n\nA null `spieler_id` names nobody, as a goal's does; a side whose club holds no squad still takes cards.",
         "properties": {
           "colour": {
             "$ref": "#/components/schemas/FLCardColour"
@@ -14036,7 +14036,7 @@
         "type": "object"
       },
       "FLSpielberichtScorer": {
-        "description": "One goal, a null `spieler_id` naming nobody, as an erasure leaves it; a write sends no more such goals than the stored report holds.",
+        "description": "One goal; a null `spieler_id` names nobody, a scorer the referee did not recognise or one erased since.",
         "properties": {
           "eigentor": {
             "title": "Eigentor",
@@ -17856,6 +17856,11 @@
               }
             ]
           },
+          "saison_end": {
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "title": "Saison End",
+            "type": "string"
+          },
           "side": {
             "$ref": "#/components/schemas/FLSpielSide"
           },
@@ -17868,18 +17873,6 @@
             "pattern": "^[0-9a-fA-F]{24}$",
             "title": "Spielbestaetigung Id",
             "type": "string"
-          },
-          "spieltag_end": {
-            "anyOf": [
-              {
-                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Spieltag End"
           },
           "spieltag_start": {
             "anyOf": [
@@ -17915,7 +17908,7 @@
           "state",
           "deadline",
           "spieltag_start",
-          "spieltag_end",
+          "saison_end",
           "vorschlag",
           "kostenanteil"
         ],

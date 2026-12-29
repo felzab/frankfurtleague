@@ -4917,7 +4917,7 @@ export interface FLSpielEditorAufstellungen {
 /**
  * One card: who was shown it, when, and its colour.
  *
- * A null `spieler_id` names nobody: a side whose club holds no squad still takes cards.
+ * A null `spieler_id` names nobody, as a goal's does; a side whose club holds no squad still takes cards.
  */
 export interface FLSpielberichtCard {
   colour: FLCardColour;
@@ -4959,7 +4959,7 @@ export interface FLSpielEditorSpieler {
 }
 
 /**
- * One goal, a null `spieler_id` naming nobody, as an erasure leaves it; a write sends no more such goals than the stored report holds.
+ * One goal; a null `spieler_id` names nobody, a scorer the referee did not recognise or one erased since.
  */
 export interface FLSpielberichtScorer {
   eigentor: boolean;
@@ -5953,12 +5953,13 @@ export interface FLTeamPanelSpielbestaetigung {
   /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
   deadline: string;
   kostenanteil: FLTeamPanelKostenanteil | null;
+  /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
+  saison_end: string;
   side: FLSpielSide;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   spiel_id: string;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   spielbestaetigung_id: string;
-  spieltag_end: string | null;
   spieltag_start: string | null;
   state: FLTeamPanelSpielbestaetigungState;
   vorschlag: FLSpielbestaetigungAppointment | null;

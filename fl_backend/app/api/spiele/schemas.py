@@ -428,7 +428,7 @@ class FLBracketFaultBooking(_BracketFault):
 
 
 class FLBracketFaultClash(_BracketFault):
-    """A venue or referee claimed less than four hours from another fixture's claim, one entry per claim."""
+    """A venue or referee claimed less than three hours from another fixture's claim, one entry per claim."""
 
     reason: Literal["double_booked"]
     # The faulted fixture's own season beside the other's: the read spans every season and `spiel_nr`

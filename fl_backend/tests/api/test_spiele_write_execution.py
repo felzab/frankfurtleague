@@ -673,6 +673,21 @@ class TestTheLogTellsAnErgebnisFromARedating:
         assert logged == [(action, VIERTELFINALE, SAISON_ID, VIERTELFINALE_NR, None)]
 
 
+class TestAPostponedSpiel:
+    async def test_a_day_past_its_spieltag_moves_that_spieltags_end_and_raises_its_version(self, mongo_replica_set_url: str):
+        """An end left behind dates the matchday wrongly on every page, and an unraised version lets an open editor put it back."""
+
+        later = clock.days_after(day=SPIELTAGE[SPIELTAG_VIERTELFINALE][1], days=9)
+
+        async with on_a_seeded_saison(mongo_replica_set_url, spiele=bracket_saison()) as (database, client):
+            before = await database[Collection.SPIELTAGE].find_one({"_id": SPIELTAG_VIERTELFINALE})
+            await call_patch(database, client, VIERTELFINALE, await payload_for(database, VIERTELFINALE, date=later))
+            after = await database[Collection.SPIELTAGE].find_one({"_id": SPIELTAG_VIERTELFINALE})
+
+        assert before is not None and after is not None
+        assert after == {**before, "end": later, "version": before["version"] + 1}
+
+
 class TestAnElfmeterschiessenIsStoredAsItsCounts:
     async def test_a_level_knockout_spiel_saved_with_an_elfmeterschiessen_stores_the_two_counts_alone(self, mongo_replica_set_url: str):
         """The winner is read off the counts on every read: one stored beside them could contradict them."""
@@ -1227,8 +1242,8 @@ class TestOnlyALandedSaveStamps:
 
         async with on_a_seeded_saison(mongo_replica_set_url, spiele=spiele) as (database, client):
             before = await with_spielberichte(database, spielberichte)
-            # A day off its matchday's span, so the refusal is `spiel_outside_spieltag`.
-            spiel_data = await payload_for(database, VIERTELFINALE, team1=side(ALPHA, 3), team2=side(BETA, 1), date="2026-05-02")
+            # A day before its matchday begins, so the refusal is `spiel_outside_spieltag`.
+            spiel_data = await payload_for(database, VIERTELFINALE, team1=side(ALPHA, 3), team2=side(BETA, 1), date="2026-04-30")
 
             refusal = await refused_code(call_patch(database, client, VIERTELFINALE, spiel_data, adopts_bericht=SEEDED_VERSION))
             spiele_after = await spiele_now(database)

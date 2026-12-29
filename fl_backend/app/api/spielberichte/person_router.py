@@ -17,7 +17,6 @@ from app.api.spielberichte.schemas import (
 )
 from app.api.spielberichte.services import (
     compose_view,
-    count_nameless,
     find_not_refereed_refusal,
     judge_bericht,
     kader_is_open,
@@ -148,7 +147,7 @@ async def put_spielbericht_bericht(
         refuse(find_not_refereed_refusal(spiel_raw=context.spiel, schiedsrichter_ids=own))
         refuse(find_saison_past_refusal(saison_status=context.saison_status))
         refuse(find_stale_first_save_refusal(saved, version=bericht_data.version))
-        judge_bericht(context=context, payload=payload, new=new, nameless=count_nameless(saved_bericht), now=germany_now)
+        judge_bericht(context=context, payload=payload, new=new, now=germany_now)
 
         await anchor_the_pupils_named(spieler_collection=spieler_collection, spieler_ids=set().union(*new.values()), session=session)
         document = await write_bericht(

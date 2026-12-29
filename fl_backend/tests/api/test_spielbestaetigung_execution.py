@@ -151,7 +151,7 @@ async def on_a_spiel(url: str, *, rows: list[dict[str, Any]] | None = None) -> A
     """The running season, its two clubs with three seats each, the fixture, its ground and its bookable referee, and one open row per club."""
 
     async with a_clean_database(url, DATABASE_NAME) as (client, database):
-        await database[Collection.SAISONS].insert_one(documents.saison_document(SAISON_ID, "active"))
+        await database[Collection.SAISONS].insert_one(documents.saison_document(SAISON_ID, "active", end_date="2126-06-30"))
         for team_id, (name, shorthand) in NAMES.items():
             await database[Collection.TEAMS].insert_one(documents.team_document(team_id, name, shorthand))
             await database[Collection.SAISON_TEAMS].insert_one(junction(team_id))
@@ -267,20 +267,20 @@ class TestAVorschlagIsJudgedWhereTheAdminIsJudged:
         ("vorschlag", "neighbour", "austritt", "code", "subject"),
         [
             pytest.param(
-                ("2126-05-20", "18:00:00"),
+                ("2126-07-01", "18:00:00"),
                 None,
                 None,
                 Code.SPIEL_OUTSIDE_SPIELTAG,
-                Subject(path=("date",), location="body", bounds={"latest": SPAN[1]}),
-                id="outside-the-matchday",
+                Subject(path=("date",), location="body", bounds={"latest": "2126-06-30"}),
+                id="after-the-season",
             ),
-            # Four hours apart is the buffer; two is inside it, on the referee's other booking.
+            # Three hours apart is the buffer; two is inside it, on the referee's other booking.
             pytest.param(
                 ("2126-05-15", "20:00:00"),
                 ("2126-05-15", "18:00:00"),
                 None,
                 Code.SPIEL_DOUBLE_BOOKED,
-                Subject(path=("schiedsrichter", "schiedsrichter_id"), location="body", bounds={"hours": 4, "time": "18:00:00"}),
+                Subject(path=("schiedsrichter", "schiedsrichter_id"), location="body", bounds={"hours": 3, "time": "18:00:00"}),
                 id="beside-the-referees-other-fixture",
             ),
             pytest.param(
@@ -359,8 +359,8 @@ VORSCHLAG = ("2126-05-15", "18:00:00")
 REASON = "Leider hat Zora an dem Tag Prüfungen"
 
 
-async def narrow_the_spieltag(database: AsyncDatabase) -> None:
-    await database[Collection.SPIELTAGE].update_one({"_id": SPIELTAG}, {"$set": {"end": "2126-05-14"}})
+async def shorten_the_saison(database: AsyncDatabase) -> None:
+    await database[Collection.SAISONS].update_one({"_id": SAISON_ID}, {"$set": {"end_date": "2126-05-14"}})
 
 
 # A write after which the pass's next close shuts the fixture's rows, though it closes none itself: a page read before
@@ -489,7 +489,9 @@ class TestTheStandInsZusage:
         """`request_on` is null here too, and the route reads the season's stored state, which no fixture carries."""
 
         async with on_a_spiel(mongo_replica_set_url) as (database, client):
-            await database[Collection.SAISONS].replace_one({"_id": SAISON_ID}, documents.saison_document(SAISON_ID, "future"))
+            await database[Collection.SAISONS].replace_one(
+                {"_id": SAISON_ID}, documents.saison_document(SAISON_ID, "future", end_date="2126-06-30")
+            )
             outcome = await outcome_of(enter_for_the_stand_in(database, client, now=ON_THE_DAY))
             stored = await database[Collection.SPIELBESTAETIGUNGEN].count_documents({"party.kind": "schiedsrichter"})
 
@@ -609,9 +611,9 @@ class TestTheAdoption:
                 Subject(path=("vorschlag", "date"), location="body", bounds={"earliest": "2126-05-16"}),
                 id="the-proposed-day-gone-by",
             ),
-            # The save's own refusal of the proposed day, past the narrowed matchday's end.
+            # The save's own refusal of the proposed day, past the shortened season's end.
             pytest.param(
-                narrow_the_spieltag,
+                shorten_the_saison,
                 TODAY,
                 Code.SPIEL_OUTSIDE_SPIELTAG,
                 Subject(path=("date",), location="body", bounds={"latest": "2126-05-14"}),

@@ -143,7 +143,7 @@ describe("each row the save sends", () => {
   });
 });
 
-// The harm: refused where an erasure took the player, the referee could never correct that report again.
+// The harm: refused, a referee who recognised nobody names a wrong pupil in public.
 describe("a goal naming nobody", () => {
   const MIAS = { side: "team1", spieler_id: MIA, minute: "12", eigentor: false } as const;
 

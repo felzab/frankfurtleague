@@ -293,9 +293,9 @@ closed.
   the start. So the group swap and a replacement, which the start locks, rewrite a side without
   handing anybody's goals to another club, and a result fixes the start date only once the season
   has begun.
-- **Every goal a referee reports names a pupil of that side's live squad**, in the line-up or not,
-  an own goal too. A report keeps the nameless goals an erasure left and takes no further one
-  (`spieler_not_in_kader`). A card may name nobody.
+- **A goal or a card a referee reports names a pupil of that side's live squad**, in the line-up or
+  not, an own goal too (`spieler_not_in_kader`), or nobody, where the referee did not recognise the
+  player („Nicht erkannt“).
 - **A club's line-up names only pupils the league has released.** Every admission waits on an
   administrator's [`Freigabe`](glossary.md#freigabe--released_on), a late entry's included. One
   press on the Übersicht or the club's page releases every waiting live row of a squad, and a press
@@ -442,7 +442,7 @@ and never stored, so no later feature can come to depend on a flag.
   a result about another fixture, and the second concerns one referee of about a dozen, whose
   matches to come are listed on the page the change is made on. The match editor names the booked
   referee's reason beside them.
-- **One venue or referee claimed by two fixtures under four hours apart.** `spiel_double_booked`
+- **One venue or referee claimed by two fixtures under three hours apart.** `spiel_double_booked`
   refuses only a claim a save newly makes. A lifted no-show reclaiming its slot is reported, because
   which fixture moves is a competition call.
 - **A Spieltag on which a club already stands twice.** `spieltag_occupied` and

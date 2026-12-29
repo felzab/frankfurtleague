@@ -1102,9 +1102,9 @@ def find_eligibility_refusal(
     return tuple(faults)
 
 
-# A match plus its overrun, the changeover and the travel: the league plays several matches at one
-# ground, so this spaces them rather than banning the pairing.
-CLASH_BUFFER_HOURS = 4
+# A match with its break and a shoot-out, then the changeover or a referee's way to the next ground: the league plays
+# several matches at one ground, so this spaces them rather than banning the pairing.
+CLASH_BUFFER_HOURS = 3
 CLASH_BUFFER_MINUTES = CLASH_BUFFER_HOURS * 60
 
 MINUTES_PER_DAY = 24 * 60
@@ -1134,16 +1134,16 @@ def days_a_clash_can_reach(day: str) -> list[str]:
     return [days_after(day=day, days=offset) for offset in range(-CLASH_REACH_DAYS, CLASH_REACH_DAYS + 1)]
 
 
-def find_spiel_date_refusal(*, date: str | None, spieltag_start: str | None, spieltag_end: str | None) -> FieldFault | None:
-    """Why this fixture's date must be refused, bounded by the side of the span it falls past, or `None`, an undated one included."""
+def find_spiel_date_refusal(*, date: str | None, spieltag_start: str | None, saison_end: str) -> FieldFault | None:
+    """Why this fixture's date must be refused: a day before its dated matchday begins or after its season ends, else `None`.
 
-    if date is None or spieltag_start is None or spieltag_end is None:
+    Never the matchday's own end, since a postponed match keeps its matchday and is played on a later day.
+    """
+
+    if date is None or spieltag_start is None or spieltag_start <= date <= saison_end:
         return None
 
-    if spieltag_start <= date <= spieltag_end:
-        return None
-
-    bounds: dict[str, Bound] = {"earliest": spieltag_start} if date < spieltag_start else {"latest": spieltag_end}
+    bounds: dict[str, Bound] = {"earliest": spieltag_start} if date < spieltag_start else {"latest": saison_end}
 
     return FieldFault(path=("date",), code=Code.SPIEL_OUTSIDE_SPIELTAG, status=HTTPStatus.CONFLICT, bounds=bounds)
 

@@ -120,7 +120,7 @@ function payloadOf(read: FLSpielberichtSchiedsrichterResponse, changes: Changes)
           ? { team1: elfmeterschiessen1, team2: elfmeterschiessen2 }
           : null,
     },
-    // „Anonym“ is the null player the write reads as a player nobody named.
+    // „Nicht erkannt“ is the null player the write reads as a player nobody named.
     scorers: tore.map((goal) => ({ ...goal, spieler_id: goal.spieler_id === UNKNOWN_SPIELER ? null : goal.spieler_id })),
     cards: cardRows.map((card) => ({ ...card, spieler_id: card.spieler_id === UNKNOWN_SPIELER ? null : card.spieler_id })),
     remarks: changes.remarks === undefined ? (stored?.remarks ?? null) : changes.remarks,
