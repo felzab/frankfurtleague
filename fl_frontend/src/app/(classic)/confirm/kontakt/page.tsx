@@ -4,7 +4,7 @@ import { boxRulesOf } from "@/core/action";
 import { now } from "@/core/clock";
 import { COPY } from "@/core/copy/shared";
 import { bornAfter, bornBy } from "@/core/dayArithmetic";
-import { SEAT_TEXT_VERSIONS, SEAT_WORDINGS } from "@/core/einwilligungWordings";
+import { SEAT_TEXT_VERSION } from "@/core/einwilligungWordings";
 import { dayIn, dayOf } from "@/core/format";
 import { bewerbungenGetConfirmationView } from "@/core/generated/client/sdk";
 import { mailedLinkToken } from "@/core/mailedLink";
@@ -97,12 +97,11 @@ function question(view: FLBewerbungEinwilligungViewValid, token: string, until: 
       primary: COPY.page.entryConfirmation,
       refusal: objection(onSaisonRow ? WORDS.objectionEffect.saisonRow : WORDS.objectionEffect.bewerbung),
     },
-    // The labels of the wordings the page draws, so a press after a rewording is refused rather than stamped.
-    carry: { token, "text_versions.scope": SEAT_TEXT_VERSIONS.scope, "text_versions.media": SEAT_TEXT_VERSIONS.media },
+    // The label of the words the page draws, so a press after a rewording is refused rather than stamped.
+    carry: { token, text_version: SEAT_TEXT_VERSION },
     children: (
       <ConfirmationFields
-        einwilligung={{ name: "whatsapp", wording: SEAT_WORDINGS.scope }}
-        media={SEAT_WORDINGS.media}
+        textVersion={SEAT_TEXT_VERSION}
         // The range the write judges, as the link's view serves it.
         minimumAge={view.minimum_age}
         earliestBirth={bornAfter(today, view.maximum_age)}

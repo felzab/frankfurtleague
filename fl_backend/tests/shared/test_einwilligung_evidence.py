@@ -3,153 +3,79 @@ from typing import Any, Final
 
 import pytest
 
-from app.api.bewerbungen.services import compose_einwilligung
 from app.api.registrierungen.services import compose_person_update
-from app.shared.einwilligung_evidence import (
-    TextVersions,
-    compose_choices,
-    compose_initial,
-    compose_receipt,
-    compose_renewed,
-    evidence_state_of,
-    is_given,
-)
+from app.shared.einwilligung_evidence import compose_choices, compose_initial, compose_mail_withdrawal, compose_renewed, is_given
+from tests.documents import person_choices
 
 # Three instants, in order, spelled as the clock stamps one.
 GIVEN_AT: Final = "2026-04-01T10:30:00+00:00"
 WITHDRAWN_AT: Final = "2026-05-02T07:00:00+00:00"
 LATER: Final = "2026-07-04T12:00:00+00:00"
 
-# The label a person confirmed a choice under, and a later wording's label a press is given under.
+# The label a person confirmed under, and a later wording's a press is given under.
 CONFIRMED_LABEL: Final = "2026-10-schiedsrichterseite-4"
 ACCOUNT_LABEL: Final = "2026-10-schiedsrichterkonto"
-# One wording per choice, as a press names them.
-CONFIRMED_LABELS: Final[TextVersions] = {"scope": "2026-10-name", "media": CONFIRMED_LABEL}
 
-# A referee's record as their confirmation left it: both choices granted, each with its evidence.
-CONFIRMED: Final[Mapping[str, Any]] = {
-    "scope": "kader_public",
-    "confirmed_at": "2026-04-01",
-    "media": True,
-    "evidence": {
-        "scope": {"at": GIVEN_AT, "text_version": CONFIRMED_LABELS["scope"]},
-        "media": {"at": GIVEN_AT, "text_version": CONFIRMED_LABEL},
-    },
-}
+GRANT: Final = {"at": GIVEN_AT, "text_version": CONFIRMED_LABEL}
 
-# The same record once a press withdrew the media consent.
+# A referee's record as their confirmation left it: name and pictures granted on the website.
+CONFIRMED: Final[Mapping[str, Any]] = compose_initial(
+    confirmed_at="2026-04-01",
+    chosen={"website_name": True, "website_media": True},
+    at=GIVEN_AT,
+    text_version=CONFIRMED_LABEL,
+)
+
+# The same record once a press withdrew the pictures.
 MEDIA_WITHDRAWN: Final[Mapping[str, Any]] = {
     **CONFIRMED,
-    "media": False,
-    "evidence": {
-        "scope": {"at": GIVEN_AT, "text_version": CONFIRMED_LABELS["scope"]},
-        "media": {"at": WITHDRAWN_AT, "text_version": ACCOUNT_LABEL, "given_before": {"at": GIVEN_AT, "text_version": CONFIRMED_LABEL}},
-    },
+    "website_media": False,
+    "evidence": {**CONFIRMED["evidence"], "website_media": {"at": WITHDRAWN_AT, "text_version": ACCOUNT_LABEL, "given_before": GRANT}},
 }
 
-# The same record as the referee's press composes it, before `compose_initial` evidences it.
-AS_PRESSED: Final[Mapping[str, Any]] = {key: value for key, value in CONFIRMED.items() if key != "evidence"}
 
-# A contact seat's record as the application seated its person, nobody having answered.
-SEATED: Final[Mapping[str, Any]] = compose_einwilligung(today="2026-03-20")
+@pytest.mark.parametrize(
+    ("block", "given"),
+    # `1 == True` in Python: a stored integer is no consent.
+    [({"website_media": True}, True), ({"website_media": False}, False), ({"website_media": 1}, False), ({}, False), (None, False)],
+)
+def test_only_a_stored_yes_grants(block: Any, given: bool):
+    assert is_given(block, "website_media") is given
 
 
-class TestWhichValueGrants:
-    @pytest.mark.parametrize(
-        ("choice", "value", "given"),
-        [
-            ("scope", "kader_public", True),
-            ("scope", "internal", False),
-            # A seat's acknowledgement is no consent; WhatsApp is the one on top of it.
-            ("scope", "kontakt_data", False),
-            ("scope", "kontakt_data_whatsapp", True),
-            ("media", True, True),
-            ("media", False, False),
-            # Absent reads as off on both read models, so an absent value never grants.
-            ("media", None, False),
-            # `1 == True` in Python: a stored integer is no media consent.
-            ("media", 1, False),
-        ],
-    )
-    def test_a_value_grants_only_where_it_is_an_einwilligung(self, choice: Any, value: Any, given: bool):
-        assert is_given(choice, value) is given
+def pressed(saved: Mapping[str, Any], *, value: bool, at: str) -> dict[str, Any]:
+    return compose_choices(path="einwilligung", saved=saved, chosen={"website_media": value}, at=at, text_version=ACCOUNT_LABEL)
 
 
 class TestTheEvidenceOfOneChoice:
-    def test_a_grant_keeps_when_and_under_which_label_and_nothing_else(self):
-        """No speaker: only the person's own write stamps evidence, so a field naming one would say nothing."""
+    """A press sets the moved choice and its evidence dotted, so `confirmed_at` and every other choice stay as stored."""
 
-        assert compose_receipt(saved=MEDIA_WITHDRAWN, choice="media", value=True, at=LATER, text_version=ACCOUNT_LABEL) == {
-            "at": LATER,
-            "text_version": ACCOUNT_LABEL,
-        }
+    @pytest.mark.parametrize(
+        ("saved", "value", "ended"),
+        [
+            pytest.param(MEDIA_WITHDRAWN, True, None, id="a grant, which keeps nothing of what was before"),
+            pytest.param(CONFIRMED, False, GRANT, id="a withdrawal, which keeps the grant it ended"),
+            pytest.param(MEDIA_WITHDRAWN, False, GRANT, id="a withdrawal restated, which keeps the grant the first one ended"),
+            pytest.param({}, False, None, id="a first no, which ends nothing"),
+        ],
+    )
+    def test_it_keeps_when_under_which_label_and_the_grant_it_ended(self, saved: Mapping[str, Any], value: bool, ended: Any):
+        receipt = {"at": LATER, "text_version": ACCOUNT_LABEL, **({} if ended is None else {"given_before": ended})}
 
-    def test_a_withdrawal_keeps_the_grant_it_ended(self):
-        assert compose_receipt(saved=CONFIRMED, choice="media", value=False, at=WITHDRAWN_AT, text_version=ACCOUNT_LABEL) == {
-            "at": WITHDRAWN_AT,
-            "text_version": ACCOUNT_LABEL,
-            "given_before": {"at": GIVEN_AT, "text_version": CONFIRMED_LABEL},
-        }
-
-    def test_a_withdrawal_restated_keeps_the_grant_the_first_one_ended(self):
-        """Not the first withdrawal itself: what a withdrawal proves is the grant it ended."""
-
-        assert compose_receipt(saved=MEDIA_WITHDRAWN, choice="media", value=False, at=LATER, text_version=ACCOUNT_LABEL) == {
-            "at": LATER,
-            "text_version": ACCOUNT_LABEL,
-            "given_before": {"at": GIVEN_AT, "text_version": CONFIRMED_LABEL},
-        }
-
-    def test_a_seat_answered_without_whatsapp_keeps_no_earlier_grant(self):
-        """`kontakt_data` withholds, so a seat's first answer declining WhatsApp is a withdrawal of nothing."""
-
-        assert compose_receipt(saved=SEATED, choice="scope", value="kontakt_data", at=LATER, text_version="v6") == {
-            "at": LATER,
-            "text_version": "v6",
+        assert pressed(saved, value=value, at=LATER) == {
+            "einwilligung.website_media": value,
+            "einwilligung.evidence.website_media": receipt,
         }
 
 
-class TestTheTwoShapesOfAWrite:
-    def test_a_press_sets_the_moved_choice_and_its_evidence_dotted(self):
-        """Dotted, so `confirmed_at` and the other choice's evidence stay as stored."""
-
-        assert compose_choices(
-            path="einwilligung",
-            saved=CONFIRMED,
-            set_fields={"media": False},
-            at=WITHDRAWN_AT,
-            text_versions={"scope": "unread", "media": ACCOUNT_LABEL},
-        ) == {
-            "einwilligung.media": False,
-            "einwilligung.evidence.media": {
-                "at": WITHDRAWN_AT,
-                "text_version": ACCOUNT_LABEL,
-                "given_before": {"at": GIVEN_AT, "text_version": CONFIRMED_LABEL},
-            },
-        }
-
-    def test_a_record_born_whole_carries_each_choice_it_holds_evidenced_under_its_own_label(self):
-        born = compose_initial(block=AS_PRESSED, at=GIVEN_AT, text_versions=CONFIRMED_LABELS)
-
-        assert born == CONFIRMED
-
-    def test_a_block_already_holding_evidence_is_never_born_again(self):
-        """Born over stored evidence, a withdrawal's earlier grant would go in one `$set`."""
-
-        with pytest.raises(ValueError):
-            compose_initial(block=MEDIA_WITHDRAWN, at=LATER, text_versions=CONFIRMED_LABELS)
-
-
-# A registration confirmed between the record's confirmation and its withdrawal: scope narrowed, media granted.
+# A registration confirmed between the record's confirmation and its withdrawal: the name withheld, the pictures granted.
 REGISTERED_AT: Final = "2026-04-15T09:00:00+00:00"
+REGISTERED_RECEIPT: Final = {"at": REGISTERED_AT, "text_version": "2026-10-spielerseite-5"}
 REGISTERED: Final[Mapping[str, Any]] = {
-    "scope": "internal",
+    "website_name": False,
+    "website_media": True,
     "confirmed_at": "2026-04-15",
-    "media": True,
-    "evidence": {
-        "scope": {"at": REGISTERED_AT, "text_version": "2026-10-spielerseite-5"},
-        "media": {"at": REGISTERED_AT, "text_version": "2026-10-spielerseite-5"},
-    },
+    "evidence": {"website_name": REGISTERED_RECEIPT, "website_media": REGISTERED_RECEIPT},
 }
 
 
@@ -161,43 +87,13 @@ class TestARenewalFromTheSamePersonsLaterAnswers:
     """`compose_renewed`, the admission's renewal: each choice goes to whichever answer is the newer."""
 
     def test_a_newer_answer_renews_its_choice_and_an_older_one_leaves_the_stored(self):
-        """`MEDIA_WITHDRAWN`'s media withdrawal postdates the registration; its scope's grant does not."""
+        """The stored withdrawal of the pictures postdates the registration; the name's grant does not."""
 
-        update = renew(MEDIA_WITHDRAWN, REGISTERED)
-
-        assert "einwilligung.media" not in update and "einwilligung.evidence.media" not in update
-        assert (update["einwilligung.scope"], update["einwilligung.evidence.scope"]) == (
-            "internal",
-            {
-                "at": REGISTERED_AT,
-                "text_version": "2026-10-spielerseite-5",
-                "given_before": {"at": GIVEN_AT, "text_version": CONFIRMED_LABELS["scope"]},
-            },
-        )
-
-    def test_an_older_answer_on_the_first_choice_leaves_a_newer_one_on_the_second_to_renew(self):
-        """The mirror, the stored scope set after the registration: its media withdrawal still lands, naming the grant it ended."""
-
-        scope_moved_later = {**CONFIRMED, "evidence": {**CONFIRMED["evidence"], "scope": {"at": LATER, "text_version": ACCOUNT_LABEL}}}
-
-        update = renew(scope_moved_later, {**REGISTERED, "media": False})
-
-        assert "einwilligung.scope" not in update and "einwilligung.evidence.scope" not in update
-        assert (update["einwilligung.media"], update["einwilligung.evidence.media"]) == (
-            False,
-            {
-                "at": REGISTERED_AT,
-                "text_version": "2026-10-spielerseite-5",
-                "given_before": {"at": GIVEN_AT, "text_version": CONFIRMED_LABEL},
-            },
-        )
-
-    def test_every_field_but_the_choices_is_renewed(self):
-        """The stamp follows the newer confirmation."""
-
-        update = renew(MEDIA_WITHDRAWN, REGISTERED)
-
-        assert update["einwilligung.confirmed_at"] == "2026-04-15"
+        assert renew(MEDIA_WITHDRAWN, REGISTERED) == {
+            "einwilligung.confirmed_at": "2026-04-15",
+            "einwilligung.website_name": False,
+            "einwilligung.evidence.website_name": {**REGISTERED_RECEIPT, "given_before": GRANT},
+        }
 
     @pytest.mark.parametrize(
         ("registered_on", "carried"),
@@ -215,93 +111,58 @@ class TestARenewalFromTheSamePersonsLaterAnswers:
         assert ("einwilligung.confirmed_at" in update) is carried, "the stamp moved against the stored confirmation's day"
 
     def test_a_returning_pupil_takes_the_answers_they_gave(self):
-        """The narrowed scope and the declined media land, each naming the grant it ended, or the name would stay published."""
+        """Every no lands, each naming the grant it ended, or the name would stay published."""
 
         saved = compose_initial(
-            block={
-                "scope": "kader_public",
-                "confirmed_at": "2025-09-01",
-                "media": True,
-            },
-            at="2025-09-01T08:00:00+00:00",
-            text_versions={"scope": "2025-09", "media": "2025-09"},
+            confirmed_at="2025-09-01", chosen=dict.fromkeys(person_choices(), True), at="2025-09-01T08:00:00+00:00", text_version="2025-09"
         )
         registrierung = {
             "first_name": "Ida",
             "last_name": "Muster",
             "birth_date": "2009-05-04",
             "einwilligung": compose_initial(
-                block={
-                    "scope": "internal",
-                    "confirmed_at": "2026-10-01",
-                    "media": False,
-                },
-                at="2026-10-01T08:00:00+00:00",
-                text_versions={"scope": "2026-10-spielerseite-5", "media": "2026-10-spielerseite-5"},
+                confirmed_at="2026-10-01", chosen=person_choices(), at="2026-10-01T08:00:00+00:00", text_version="2026-10"
             ),
         }
 
         update = compose_person_update(registrierung_raw=registrierung, saved=saved, address="ida@example.com")
-        set_fields = update["$set"]
 
         assert set(update) == {"$set"}
-
         stamp = {
             "at": "2026-10-01T08:00:00+00:00",
-            "text_version": "2026-10-spielerseite-5",
+            "text_version": "2026-10",
             "given_before": {"at": "2025-09-01T08:00:00+00:00", "text_version": "2025-09"},
         }
-        assert {key: value for key, value in set_fields.items() if key.startswith("einwilligung.")} == {
-            "einwilligung.scope": "internal",
-            "einwilligung.media": False,
+        assert {key: value for key, value in update["$set"].items() if key.startswith("einwilligung.")} == {
             "einwilligung.confirmed_at": "2026-10-01",
-            "einwilligung.evidence.scope": stamp,
-            "einwilligung.evidence.media": stamp,
+            **{f"einwilligung.{choice}": False for choice in person_choices()},
+            **{f"einwilligung.evidence.{choice}": stamp for choice in person_choices()},
         }
 
     def test_instants_are_compared_as_instants(self):
         """Two spellings of one instant are a tie, which a comparison of the strings would order."""
 
-        # `CONFIRMED`'s scope was set at `GIVEN_AT`, spelled here in German summer time.
-        offset = {**REGISTERED, "evidence": {**REGISTERED["evidence"], "scope": {"at": "2026-04-01T12:30:00+02:00", "text_version": "x"}}}
-
-        assert "einwilligung.scope" not in renew(CONFIRMED, offset)
-
-
-class TestTheStateAPressEchoes:
-    """`evidence_state_of`, the one derivation the account read serves and a consent PATCH compares with."""
-
-    def test_a_grant_and_its_withdrawal_in_one_second_answer_two_states(self):
-        """The evidence is stamped to the second, so an instant leaves a page served between the two acts its state, and it re-grants."""
-
-        receipt = {"at": WITHDRAWN_AT, "text_version": ACCOUNT_LABEL}
-        granted = {**CONFIRMED, "media": True, "evidence": {**CONFIRMED["evidence"], "media": receipt}}
-        withdrawn = {**CONFIRMED, "media": False, "evidence": {**CONFIRMED["evidence"], "media": receipt}}
-
-        assert evidence_state_of(blocks=[granted])["media"] != evidence_state_of(blocks=[withdrawn])["media"]
-
-    def test_a_whatsapp_grant_its_withdrawal_and_its_renewal_answer_three_scope_states(self):
-        """A contact seat's `scope`, digested from its own value and its own evidence as `media` is, each choice judged by its own."""
-
-        receipt = {"at": WITHDRAWN_AT, "text_version": ACCOUNT_LABEL}
-        media = {"at": GIVEN_AT, "text_version": CONFIRMED_LABEL}
-        granted = {**SEATED, "scope": "kontakt_data_whatsapp", "evidence": {"scope": receipt, "media": media}}
-        withdrawn = {**granted, "scope": "kontakt_data"}
-        renewed = {**granted, "evidence": {"scope": {"at": LATER, "text_version": ACCOUNT_LABEL}, "media": media}}
-
-        # The withdrawal in the grant's second differs by the value alone and the renewal by the evidence alone.
-        states = [evidence_state_of(blocks=[block]) for block in (granted, withdrawn, renewed)]
-
-        assert len({state["scope"] for state in states}) == 3
-        assert len({state["media"] for state in states}) == 1
-
-    def test_an_act_on_any_one_of_several_blocks_moves_the_state(self):
-        """One press moves every held seat, so a stale page holding one seat's old state is refused on all of them."""
-
-        moved = {
-            **MEDIA_WITHDRAWN,
-            "media": True,
-            "evidence": {**MEDIA_WITHDRAWN["evidence"], "media": {"at": LATER, "text_version": ACCOUNT_LABEL}},
+        # `CONFIRMED`'s name was given at `GIVEN_AT`, spelled here in German summer time.
+        offset = {
+            **REGISTERED,
+            "evidence": {**REGISTERED["evidence"], "website_name": {"at": "2026-04-01T12:30:00+02:00", "text_version": "x"}},
         }
 
-        assert evidence_state_of(blocks=[CONFIRMED, MEDIA_WITHDRAWN])["media"] != evidence_state_of(blocks=[CONFIRMED, moved])["media"]
+        assert "einwilligung.website_name" not in renew(CONFIRMED, offset)
+
+    def test_a_withdrawal_by_mail_on_the_registrierung_is_carried_with_its_mark(self):
+        """It cites no wording, the person having used their own words, and names the grant it ended on the pupil's record."""
+
+        granted = {**REGISTERED, "website_name": True}
+        moved = compose_mail_withdrawal(blocks={"einwilligung": granted}, choices=["website_name"], at=WITHDRAWN_AT)
+        withdrawn = {
+            **granted,
+            "website_name": False,
+            "evidence": {**granted["evidence"], "website_name": moved["einwilligung.evidence.website_name"]},
+        }
+
+        assert renew(CONFIRMED, withdrawn)["einwilligung.evidence.website_name"] == {
+            "at": WITHDRAWN_AT,
+            "via": "mail",
+            "given_before": GRANT,
+        }

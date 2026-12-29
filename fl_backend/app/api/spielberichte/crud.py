@@ -200,10 +200,10 @@ async def strip_the_saisons_spielberichte(
     *,
     spielberichte_collection: AsyncCollection,
     saison_id: str,
-    # The caller has judged the season after ended, outside this session: a past season never reopens, so that still holds.
+    # The caller has judged the season due by the date, which no later write takes back.
     session: AsyncClientSession,
 ) -> int:
-    """Once the season after `saison_id` has ended, every report's remarks, answering how many reports it stripped."""
+    """Clear every report's remarks, answering how many reports it stripped."""
 
     stripped = await patch_many_in_db(
         collection=spielberichte_collection,

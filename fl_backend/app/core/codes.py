@@ -199,7 +199,6 @@ class Code(StrEnum):
     SCHIEDSRICHTER_RETIRED = auto()
     SCHIEDSRICHTER_NO_ADDRESS = auto()
     SCHIEDSRICHTER_ADDRESS_ONLY_PER_CHANGE = auto()
-    BAN_LIST_NO_SAISON = auto()
     BAN_LIST_ADMIN = auto()
     SPIELPLAN_ALREADY_DRAWN = auto()
     # One code, because one repair reaches all three: every offered group holding exactly

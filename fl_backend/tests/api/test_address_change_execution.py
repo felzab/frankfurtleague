@@ -620,7 +620,7 @@ async def held_by_another(database: AsyncDatabase, what: str) -> None:
             )
         case "a-referee" | "an-unconfirmed-referee":
             einwilligung = (
-                documents.own_einwilligung_document(text_versions=documents.SCHIEDSRICHTER_TEXT_VERSIONS, confirmed_at="2126-03-02")
+                documents.own_einwilligung_document(text_version=documents.SCHIEDSRICHTER_TEXT_VERSION, confirmed_at="2126-03-02")
                 if what == "a-referee"
                 else None
             )
@@ -642,7 +642,7 @@ async def held_by_another(database: AsyncDatabase, what: str) -> None:
                     submitted_at="2126-03-30",
                     deadline="2126-04-06",
                     confirmed=documents.registrierung_confirmed(
-                        birth_date="2010-01-01", today="2126-03-31", at="2126-03-31T08:00:00+00:00", scope="internal", media=False
+                        birth_date="2010-01-01", today="2126-03-31", at="2126-03-31T08:00:00+00:00", website_name=False, website_media=False
                     )
                     if what == "a-registration"
                     else None,
@@ -1576,7 +1576,7 @@ class TestWhatTheEffectLeavesTheErasure:
         """Kept, a sent row names the replaced mailbox and what it reported for its month, where no erasure of the new one looks."""
 
         reference = FLOutboxReference(collection=Collection.SAISON_TEAMS, id=ObjectId(), seat="trainer")
-        data = FLBanData(kind="ban", ban_reason="Erfunden", barred_until_saison_id="2127")
+        data = FLBanData(kind="ban", ban_reason="Erfunden", last_day="2131-12-31")
 
         async with on_a_person(mongo_replica_set_url) as (database, client):
             sent = row_of(OwedMail(key="reminder/sent", to=EMAIL, data=data, reference=reference), now=NOW, secret=None, valid_until=None)

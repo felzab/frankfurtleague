@@ -1,6 +1,6 @@
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, BaseModel, Field
+from pydantic import BaseModel, Field
 
 from app.api.spieler.schemas import KADER_NUMMER_MAX_LENGTH, KADER_NUMMER_PATTERN, FLEinwilligung, FLKaderRoom
 from app.shared.schemas.confirmation import CustomToken, FLConfirmation, FLConfirmationViewExpired
@@ -10,14 +10,9 @@ from app.shared.schemas.custom import (
     CustomObjectId,
     CustomOptionalDateString,
 )
-from app.shared.schemas.einwilligung import (
-    FLEinwilligungEvidenceSet,
-    FLSpielerTextVersions,
-    cite_their_kind,
-)
+from app.shared.schemas.einwilligung import FLPersonChoices, FLSpielerTextVersion
 from app.shared.schemas.kontakt import CustomEmail, CustomKontaktName, CustomStoredAddress
 from app.shared.schemas.literals import (
-    FLEinwilligungScope,
     FLRegistrierungStatus,
     FLSaisonStatus,
     FLSpielerPosition,
@@ -43,9 +38,6 @@ class FLRegistrierungDecision(BaseModel):
 
 class FLRegistrierungEinwilligung(FLEinwilligung, BaseReadModel):
     """A pending registration's consent record, as its pupil's own confirmation wrote it whole."""
-
-    # A pupil's wordings alone: a registration becomes the pupil's record.
-    evidence: Annotated[FLEinwilligungEvidenceSet, AfterValidator(lambda evidence_set: cite_their_kind(evidence_set, FLSpielerTextVersions))]
 
 
 class _RegistrierungStored(BaseModel):
@@ -129,7 +121,7 @@ class FLPostRegistrierungPayload(BasePayload):
 
 
 class FLRegistrierungConfirmationViewValid(BaseReadModel):
-    """A standing link: what the pupil registered for, what a yes publishes, until when, and the age bounds their answer is judged by."""
+    """A standing link: what the pupil registered for and under which name, until when, and the age bounds their answer is judged by."""
 
     state: Literal["valid"]
     # The club's short name and its own `full_name`, a club here being a school: the consent text
@@ -137,11 +129,9 @@ class FLRegistrierungConfirmationViewValid(BaseReadModel):
     team: CustomNonEmptyString
     schule: CustomNonEmptyString
     saison_id: str
-    # What the name's consent publishes, as the public squad would show it and no more: whoever typed the form may be
-    # another person, and an address mistyped there reaches a stranger, who is owed no surname.
+    # As the public squad would show it and no more: whoever typed the form may be another person, and an address mistyped
+    # there reaches a stranger, who is owed no surname.
     published_name: CustomNonEmptyString
-    nummer: str | None
-    position: FLSpielerPosition | None
     # Served rather than read from a constant of the page's own: the floor the write judges by is
     # the one the paragraph a pupil reads before consenting has to state.
     minimum_age: int
@@ -170,19 +160,15 @@ FLRegistrierungConfirmationViewResponse = Annotated[
 ]
 
 
-class FLRegistrierungConfirmationPayload(BasePayload):
-    """One pupil's own answer: their date of birth and the two consents."""
+# Its choices required rather than defaulted: a page omitting one would store this model's answer in place of the person's.
+class FLRegistrierungConfirmationPayload(FLPersonChoices, BasePayload):
+    """One pupil's own answer: their date of birth and their choices."""
 
     token: CustomToken
     # Unbounded: the age is a 422 with its own code, never a `payload_refused`, so the page marks its one
     # field and keeps the typed date.
     birth_date: CustomDateString
-    # Required rather than defaulted: a page omitting one would store this model's answer in place of
-    # the person's.
-    scope: FLEinwilligungScope
-    media: bool
-    # The wordings the page showed beside the two choices.
-    text_versions: FLSpielerTextVersions
+    text_version: FLSpielerTextVersion
 
 
 # No model below declares `email`, `phone`, `birth_date` or `einwilligung`: a seat holder reads who

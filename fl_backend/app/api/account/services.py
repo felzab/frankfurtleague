@@ -1,12 +1,12 @@
 """One module for every kind of own record, deciding from what the routers pass."""
 
-from collections.abc import Awaitable, Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 from datetime import datetime
 from functools import partial
 from http import HTTPStatus
-from typing import Any, Final, Literal, Protocol, get_args
+from typing import Any, Final, Literal, Protocol
 
 from bson import ObjectId
 from pymongo import AsyncMongoClient
@@ -47,96 +47,57 @@ from app.core.transactions import transact
 from app.shared.einwilligung_evidence import (
     CHOICES,
     FLEinwilligungChoice,
-    TextVersions,
     compose_choices,
     compose_mail_withdrawal,
-    evidence_state_of,
     is_given,
 )
 from app.shared.folding import name_of
 from app.shared.schemas.einwilligung import (
-    WITHHELD_BY_A_PERSON,
-    WITHHELD_ON_A_SEAT,
-    FLAccountEinwilligungPayload,
-    FLSchiedsrichterAccountEinwilligungPayload,
-    FLWithdrawalChoice,
-    by_choice,
+    FLSchiedsrichterEinwilligungPayload,
+    FLSeatChoices,
+    FLSpielerEinwilligungPayload,
+    chosen_in,
 )
 from app.shared.schemas.literals import KONTAKT_SEATS
 
 
-def gives_anything(*, saved: Mapping[str, Any], chosen: Mapping[FLEinwilligungChoice, Any]) -> bool:
-    """Whether a press grants a choice the stored record withholds, in either vocabulary."""
+def _moves(block: Mapping[str, Any], chosen: Mapping[FLEinwilligungChoice, bool]) -> dict[FLEinwilligungChoice, bool]:
+    return {choice: value for choice, value in chosen.items() if value != is_given(block, choice)}
+
+
+def gives_anything(*, blocks: Iterable[Mapping[str, Any]], chosen: Mapping[FLEinwilligungChoice, bool]) -> bool:
+    """Whether a press grants a choice any stored block withholds."""
 
     # Only a grant asks its record's grant predicate: a withdrawal is admitted on every confirmed one (Art. 7(3) DSGVO).
-    return any(is_given(choice, value) and not is_given(choice, saved.get(choice)) for choice, value in chosen.items())
+    return any(value for block in blocks for value in _moves(block, chosen).values())
 
 
-def _moved(saved: Mapping[str, Any], choice: FLEinwilligungChoice, value: Any) -> bool:
-    return value != (is_given("media", saved.get("media")) if choice == "media" else saved.get(choice))
-
-
-def compose_person_move(
-    *, saved: Mapping[str, Any], chosen: Mapping[FLEinwilligungChoice, Any], at: str, text_versions: TextVersions
+def compose_press(
+    *, blocks: Mapping[str, Mapping[str, Any]], chosen: Mapping[FLEinwilligungChoice, bool], at: str, text_version: str
 ) -> dict[str, dict[str, Any]] | None:
-    """The update moving a person's own block, at `einwilligung`, by the choices that change; `None` where none does."""
+    """The update moving a person's blocks, keyed by path, by the choices that change on each; `None` where none does."""
 
-    moved: list[FLEinwilligungChoice] = [choice for choice in CHOICES if choice in chosen and _moved(saved, choice, chosen[choice])]
-    if not moved:
-        return None
-
-    # Never `confirmed_at`: each press's labels are its evidence's.
-    return {
-        "$set": compose_choices(
-            path="einwilligung",
-            saved=saved,
-            set_fields={choice: chosen[choice] for choice in moved},
-            at=at,
-            text_versions=text_versions,
-        )
-    }
-
-
-def compose_seat_move(
-    *, seats: Mapping[str, Mapping[str, Any]], chosen: Mapping[FLEinwilligungChoice, Any], at: str, text_versions: TextVersions
-) -> dict[str, dict[str, Any]] | None:
-    """The update moving every held seat's block of one row or application, `seats` keyed by seat; `None` where none moves."""
-
+    # Never `confirmed_at`: each press's label is its evidence's.
     set_fields: dict[str, Any] = {}
-    for seat, saved in seats.items():
-        set_fields.update(
-            compose_choices(
-                path=f"kontakte.{seat}.einwilligung",
-                saved=saved,
-                set_fields={choice: chosen[choice] for choice in CHOICES if choice in chosen and _moved(saved, choice, chosen[choice])},
-                at=at,
-                text_versions=text_versions,
-            )
-        )
+    for path, saved in blocks.items():
+        set_fields.update(compose_choices(path=path, saved=saved, chosen=_moves(saved, chosen), at=at, text_version=text_version))
 
     return {"$set": set_fields} if set_fields else None
 
 
-def withdrawal_line(
-    *, blocks: Sequence[Mapping[str, Any]], chosen: Mapping[FLEinwilligungChoice, Any]
-) -> tuple[FLEinwilligungChoice, ...] | None:
-    """The choices a press moved off a grant on any of `blocks`, for its journal line; `None` where it withdrew none."""
+def withdrawal_line(*, blocks: Iterable[Mapping[str, Any]], chosen: Mapping[FLEinwilligungChoice, bool]) -> tuple[FLEinwilligungChoice, ...]:
+    """The choices a press moved off a grant on any of `blocks`, for its journal line; empty where it withdrew none."""
 
     # A grant is never journalled: a restore taking one back leaves the person less exposed, never more.
-    return (
-        tuple(
-            choice
-            for choice, value in chosen.items()
-            if not is_given(choice, value) and any(is_given(choice, block.get(choice)) for block in blocks)
-        )
-        or None
-    )
+    held = list(blocks)
+
+    return tuple(choice for choice, value in chosen.items() if not value and any(is_given(block, choice) for block in held))
 
 
-def withdrawn_by_hand(moved: Sequence[FLEinwilligungChoice], *, scope: Literal["name", "whatsapp"]) -> list[FLWithdrawalNoticeChoice]:
-    """The ended choices as a notice names them, `scope` as the record means it: WhatsApp on a seat, the name on every other."""
+def ended_by_a_holder(ended: Iterable[FLEinwilligungChoice]) -> list[FLWithdrawalNoticeChoice]:
+    """The ended choices a holder carries out by hand: every one but the name on the website, which the next read withholds."""
 
-    return [scope if choice == "scope" else choice for choice in moved]
+    return [choice for choice in ended if choice != "website_name"]
 
 
 async def club_named_with(
@@ -210,9 +171,13 @@ async def tell_the_holders_of_the_withdrawal_in_session(
     )
 
 
-async def end_the_photo_in_session(*, collection: AsyncCollection, spieler_id: ObjectId, session: AsyncClientSession) -> None:
-    """Delete the pupil's own photo once an act ended a choice on their record, since the photo stands on both."""
+async def end_the_photo_in_session(
+    *, ended: Iterable[FLEinwilligungChoice], collection: AsyncCollection, spieler_id: ObjectId, session: AsyncClientSession
+) -> None:
+    """Delete the pupil's own photo once an act ended either website choice, since the photo stands on both."""
 
+    if not set(ended) & {"website_name", "website_media"}:
+        return
     await remove_picture_in_session(
         pictures_collection=collection.database[DbCollection.PICTURES], db_filter={"owner_id": spieler_id}, session=session
     )
@@ -228,17 +193,6 @@ def find_own_entry_refusal(*, held: bool) -> APIError | None:
     return APIError(HTTPStatus.FORBIDDEN, Code.ROLE_NOT_HELD)
 
 
-def find_evidence_state_refusal(*, expected: Mapping[str, Any], blocks: Sequence[Any]) -> APIError | None:
-    """`choices_stale`: a choice's evidence moved since the page was served."""
-
-    if dict(expected) == evidence_state_of(blocks=blocks):
-        return None
-
-    # Refused rather than merged: a stale page sends the other choice as it last saw it, and taking that would re-grant
-    # what the person withdrew elsewhere.
-    return APIError(HTTPStatus.CONFLICT, Code.CHOICES_STALE)
-
-
 # Whether the record the press found may take a grant, asked only of a press granting something: the
 # read behind it is the Funktion lookup, and a withdrawal needs none.
 MayGive = Callable[[], Awaitable[bool]]
@@ -252,17 +206,13 @@ async def may_always_give(_session: AsyncClientSession) -> bool:
 
 async def judge_press(
     *,
-    blocks: Sequence[Mapping[str, Any]],
-    chosen: Mapping[FLEinwilligungChoice, Any],
-    evidence_state: Mapping[str, Any],
+    blocks: Iterable[Mapping[str, Any]],
+    chosen: Mapping[FLEinwilligungChoice, bool],
     may_give: MayGive | None,
 ) -> None:
-    """Refuse a press from a stale page, or granting where the record may not take a grant; `may_give` is `None` where it takes none."""
+    """Refuse a press granting where the record may not take a grant; `may_give` is `None` where it takes none."""
 
-    refuse(find_evidence_state_refusal(expected=evidence_state, blocks=blocks))
-
-    given = any(gives_anything(saved=block, chosen=chosen) for block in blocks)
-    if given and (may_give is None or not await may_give()):
+    if gives_anything(blocks=blocks, chosen=chosen) and (may_give is None or not await may_give()):
         raise APIError(HTTPStatus.FORBIDDEN, Code.GIVING_NOT_ALLOWED)
 
 
@@ -276,7 +226,7 @@ class OwnWrite(Protocol):
 
 async def press_own_einwilligung(
     *,
-    einwilligung_data: FLAccountEinwilligungPayload | FLSchiedsrichterAccountEinwilligungPayload,
+    einwilligung_data: FLSpielerEinwilligungPayload | FLSchiedsrichterEinwilligungPayload,
     kind: DbCollection,
     collection: AsyncCollection,
     own_entry: Mapping[str, Any],
@@ -289,8 +239,7 @@ async def press_own_einwilligung(
 ) -> None:
     """One press on a person's own consent record of `kind`, refused unless it `owns` it; `may_give` is `None` where the kind takes no grant."""
 
-    chosen: dict[FLEinwilligungChoice, object] = {"scope": einwilligung_data.scope, "media": einwilligung_data.media}
-    evidence_state = einwilligung_data.evidence_state.model_dump()
+    chosen = chosen_in(einwilligung_data)
     # One instant for every attempt.
     at = utc_stamp(now)
     journal = Journal()
@@ -307,23 +256,22 @@ async def press_own_einwilligung(
         await judge_press(
             blocks=[saved],
             chosen=chosen,
-            evidence_state=evidence_state,
             may_give=None if may_give is None else partial(may_give, session),
         )
 
-        update = compose_person_move(saved=saved, chosen=chosen, at=at, text_versions=by_choice(einwilligung_data.text_versions))
+        update = compose_press(blocks={"einwilligung": saved}, chosen=chosen, at=at, text_version=einwilligung_data.text_version)
         if update is not None:
             await write(collection=collection, db_filter={"_id": row["_id"]}, update=update, session=session)
         if moved := withdrawal_line(blocks=[saved], chosen=chosen):
             journal.note("withdrawal", [f"{kind}/{row['_id']}"], choices=list(moved))
             if kind == DbCollection.SPIELER:
-                await end_the_photo_in_session(collection=collection, spieler_id=row["_id"], session=session)
+                await end_the_photo_in_session(ended=moved, collection=collection, spieler_id=row["_id"], session=session)
             await tell_the_holders_of_the_withdrawal_in_session(
                 collection=collection,
                 about=f"{kind}/{row['_id']}",
                 name=name_of(row),
                 seat=await club_named_with(kind, row, database=collection.database, session=session),
-                withdrawn=withdrawn_by_hand(moved, scope="name"),
+                withdrawn=ended_by_a_holder(moved),
                 erased=False,
                 now=now,
                 session=session,
@@ -372,16 +320,13 @@ class AddressRecords:
 # The kinds of record an address holds a consent on, each as `FLEinwilligungWithdrawalReport` names it.
 type WithdrawalKind = Literal["spieler", "schiedsrichter", "kontakt_seats", "bewerbung_seats", "registrierungen"]
 
-# Every withdrawal choice in its type's order, the order the report lists them in.
-_WITHDRAWAL_CHOICES: Final[tuple[FLWithdrawalChoice, ...]] = get_args(FLWithdrawalChoice.__value__)
-
 # A seat's projection: the address `own_seats` judges each seat by, and the block it moves.
 _SEAT_FIELDS: Final = {f"kontakte.{seat}.{field}": 1 for seat in KONTAKT_SEATS for field in ("email", "einwilligung")}
 
 
 @dataclass(frozen=True, kw_only=True)
 class _Kind:
-    """How one kind of record is selected by the address, which of its blocks the person holds, and what a choice sets there."""
+    """How one kind of record is selected by the address, and which of its blocks the person holds."""
 
     report: WithdrawalKind
     collection: DbCollection
@@ -389,7 +334,6 @@ class _Kind:
     select: Callable[[str], Mapping[str, Any]]
     projection: Mapping[str, Any]
     held_of: Callable[[Mapping[str, Any], str], Held]
-    withheld: Mapping[FLWithdrawalChoice, tuple[FLEinwilligungChoice, Any]]
 
 
 _KINDS: Final = (
@@ -399,7 +343,6 @@ _KINDS: Final = (
         select=build_self_pupil_filter,
         projection={"einwilligung": 1},
         held_of=_held_by_the_record,
-        withheld=WITHHELD_BY_A_PERSON,
     ),
     _Kind(
         report="schiedsrichter",
@@ -407,7 +350,6 @@ _KINDS: Final = (
         select=build_self_schiedsrichter_filter,
         projection={EINWILLIGUNG_FIELD: 1},
         held_of=_held_by_the_record,
-        withheld=WITHHELD_BY_A_PERSON,
     ),
     _Kind(
         report="kontakt_seats",
@@ -415,7 +357,6 @@ _KINDS: Final = (
         select=rows_seating,
         projection={"team_id": 1, "name": 1, **_SEAT_FIELDS},
         held_of=_held_on_the_seats,
-        withheld=WITHHELD_ON_A_SEAT,
     ),
     _Kind(
         report="bewerbung_seats",
@@ -423,7 +364,6 @@ _KINDS: Final = (
         select=rows_seating,
         projection={"team_id": 1, "schule": 1, **_SEAT_FIELDS},
         held_of=_held_on_the_seats,
-        withheld=WITHHELD_ON_A_SEAT,
     ),
     _Kind(
         report="registrierungen",
@@ -431,7 +371,6 @@ _KINDS: Final = (
         select=build_erasure_registrierung_filter,
         projection={"einwilligung": 1},
         held_of=_held_by_the_record,
-        withheld=WITHHELD_BY_A_PERSON,
     ),
 )
 
@@ -448,31 +387,21 @@ def _collection_of(records: AddressRecords, kind: _Kind) -> AsyncCollection:
 
 @dataclass(frozen=True, kw_only=True)
 class _Withdrawal:
-    """One record a withdrawal moves: the blocks it withholds on, what it sets there, and the choices of the mail it ends."""
+    """One record a withdrawal moves: the blocks it withholds on, and the choices it ends there."""
 
     kind: _Kind
     row: Mapping[str, Any]
     held: Held
-    withheld: Mapping[FLEinwilligungChoice, Any]
-    # The record's choices the entry moves off a grant, for the journal, whose replay reads a record's own vocabulary.
-    moved: tuple[FLEinwilligungChoice, ...]
-    ended: frozenset[FLWithdrawalChoice]
+    ended: tuple[FLEinwilligungChoice, ...]
 
 
 async def _withdrawals_at(
-    identifier: str, *, choices: AbstractSet[FLWithdrawalChoice], records: AddressRecords, session: AsyncClientSession
+    identifier: str, *, choices: AbstractSet[FLEinwilligungChoice], records: AddressRecords, session: AsyncClientSession
 ) -> list[_Withdrawal]:
     """Every record at the address on which a named choice is granted, read in `session`, in the kinds' order."""
 
     withdrawals: list[_Withdrawal] = []
     for kind in _KINDS:
-        # Typed, as pyright widens a comprehension's literal keys to `str`.
-        named: dict[FLWithdrawalChoice, tuple[FLEinwilligungChoice, Any]] = {
-            choice: pair for choice, pair in kind.withheld.items() if choice in choices
-        }
-        withheld = dict(named.values())
-        if not withheld:
-            continue
         rows = await aggregate_many_from_db(
             collection=_collection_of(records, kind),
             pipeline=[{"$match": kind.select(identifier)}, {"$project": kind.projection}, {"$sort": {"_id": 1}}],
@@ -480,29 +409,27 @@ async def _withdrawals_at(
         )
         for row in rows:
             held = kind.held_of(row, identifier)
-            moved = withdrawal_line(blocks=list(held.blocks.values()), chosen=withheld)
-            if moved is None:
-                continue
-            ended: frozenset[FLWithdrawalChoice] = frozenset(choice for choice, (record_choice, _) in named.items() if record_choice in moved)
-            withdrawals.append(_Withdrawal(kind=kind, row=row, held=held, withheld=withheld, moved=moved, ended=ended))
+            ended = withdrawal_line(blocks=held.blocks.values(), chosen={choice: False for choice in CHOICES if choice in choices})
+            if ended:
+                withdrawals.append(_Withdrawal(kind=kind, row=row, held=held, ended=ended))
 
     return withdrawals
 
 
 def _report_of(withdrawals: Sequence[_Withdrawal]) -> FLEinwilligungWithdrawalReport:
-    """Per kind, the choices the entry ends on any of its records, in the mail's order of `FLWithdrawalChoice`."""
+    """Per kind, the choices the entry ends on any of its records, in the order of `CHOICES`."""
 
-    ended: dict[WithdrawalKind, set[FLWithdrawalChoice]] = {kind.report: set() for kind in _KINDS}
+    ended: dict[WithdrawalKind, set[FLEinwilligungChoice]] = {kind.report: set() for kind in _KINDS}
     for withdrawal in withdrawals:
-        ended[withdrawal.kind.report] |= withdrawal.ended
+        ended[withdrawal.kind.report].update(withdrawal.ended)
 
     return FLEinwilligungWithdrawalReport.model_validate(
-        {kind: [choice for choice in _WITHDRAWAL_CHOICES if choice in chosen] for kind, chosen in ended.items()}
+        {kind: [choice for choice in CHOICES if choice in chosen] for kind, chosen in ended.items()}
     )
 
 
 async def preview_withdrawal_at_address(
-    identifier: str, *, choices: AbstractSet[FLWithdrawalChoice], records: AddressRecords, session: AsyncClientSession
+    identifier: str, *, choices: AbstractSet[FLEinwilligungChoice], records: AddressRecords, session: AsyncClientSession
 ) -> FLEinwilligungWithdrawalReport:
     """What `withdraw_at_address` would end, read in a snapshot session and writing nothing: the entry's dry run."""
 
@@ -510,7 +437,7 @@ async def preview_withdrawal_at_address(
 
 
 async def withdraw_at_address(
-    identifier: str, *, choices: AbstractSet[FLWithdrawalChoice], records: AddressRecords, db: AsyncMongoClient, now: datetime
+    identifier: str, *, choices: AbstractSet[FLEinwilligungChoice], records: AddressRecords, db: AsyncMongoClient, now: datetime
 ) -> FLEinwilligungWithdrawalReport:
     """An administrator's entry of a withdrawal the person asked for by mail, on every record the address holds, in one write.
 
@@ -531,13 +458,13 @@ async def withdraw_at_address(
             await patch_past_the_version_in_db(
                 collection=collection,
                 db_filter={"_id": row["_id"]},
-                update={"$set": compose_mail_withdrawal(blocks=withdrawal.held.blocks, withheld=withdrawal.withheld, at=at)},
+                update={"$set": compose_mail_withdrawal(blocks=withdrawal.held.blocks, choices=withdrawal.ended, at=at)},
                 session=session,
             )
             if kind.collection == DbCollection.SPIELER:
-                await end_the_photo_in_session(collection=collection, spieler_id=row["_id"], session=session)
+                await end_the_photo_in_session(ended=withdrawal.ended, collection=collection, spieler_id=row["_id"], session=session)
             await _record(withdrawal, collection=collection, teams=records.teams, session=session)
-            journal.note("withdrawal", [f"{kind.collection}/{row['_id']}"], choices=list(withdrawal.moved), seats=withdrawal.held.seats)
+            journal.note("withdrawal", [f"{kind.collection}/{row['_id']}"], choices=list(withdrawal.ended), seats=withdrawal.held.seats)
 
         return _report_of(withdrawals)
 
@@ -587,7 +514,7 @@ def context_teams_lookup(local_field: str) -> Mapping[str, Any]:
 
 
 def _account_einwilligung(block: Mapping[str, Any]) -> dict[str, Any]:
-    return {"scope": block["scope"], "media": block["media"]}
+    return {choice: block[choice] for choice in CHOICES if choice in block}
 
 
 def _compose_spieler_person(row: Mapping[str, Any]) -> dict[str, Any]:
@@ -625,7 +552,6 @@ def compose_spieler_account(row: Mapping[str, Any]) -> dict[str, Any]:
         **_compose_spieler_person(row),
         "photo_id": next((photo["_id"] for photo in row["photos"]), None),
         "einwilligung": _account_einwilligung(row["einwilligung"]),
-        "evidence_state": evidence_state_of(blocks=[row["einwilligung"]]),
     }
 
 
@@ -671,7 +597,6 @@ def compose_schiedsrichter_account(row: Mapping[str, Any], *, givable: bool) -> 
         "default_payment": row["default_payment"],
         "team_name": next((team["name"] for team in row["teams"]), None),
         "einwilligung": _account_einwilligung(row["einwilligung"]),
-        "evidence_state": evidence_state_of(blocks=[row["einwilligung"]]),
         "givable": givable,
     }
 
@@ -703,31 +628,13 @@ def build_self_seat_pipeline(identifier: str) -> list[Mapping[str, Any]]:
     ]
 
 
-def seat_choices_of_row(blocks: Sequence[Mapping[str, Any]]) -> dict[FLEinwilligungChoice, Any]:
-    """Each choice as the account page serves one person's seats on a row: on where any held seat's is, so a withdrawal stays offered."""
+def _seats_einwilligung(held: Sequence[Mapping[str, Any]]) -> dict[FLEinwilligungChoice, bool]:
+    """Each choice over one person's seats on a row: on where any held seat's is, so a withdrawal stays offered."""
 
     # One person's seats on a row may disagree, each seat's link being answered on its own.
-    return {
-        "scope": "kontakt_data_whatsapp" if any(is_given("scope", block.get("scope")) for block in blocks) else "kontakt_data",
-        "media": any(is_given("media", block.get("media")) for block in blocks),
-    }
-
-
-def changed_seat_choices(
-    *, blocks: Sequence[Mapping[str, Any]], pressed: Mapping[FLEinwilligungChoice, Any]
-) -> dict[FLEinwilligungChoice, Any]:
-    """The choices a seat press changed against the row its page served; one sent back as shown is no grant and no move."""
-
-    shown = seat_choices_of_row(blocks)
-
-    # On seats answered apart, moving a choice sent back as shown would grant one seat what was never pressed.
-    return {choice: value for choice, value in pressed.items() if value != shown[choice]}
-
-
-def _seat_choices_held(held: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     blocks = [person["einwilligung"] for person in held]
 
-    return {**seat_choices_of_row(blocks), "evidence_state": evidence_state_of(blocks=blocks)}
+    return {choice: any(is_given(block, choice) for block in blocks) for choice in CHOICES if choice in FLSeatChoices.model_fields}
 
 
 def _seat_persons(row: Mapping[str, Any], seats: Sequence[str]) -> list[dict[str, Any]]:
@@ -757,7 +664,7 @@ def compose_seats_self(
                 "saison_id": row["saison_id"],
                 "seats": seats,
                 "persons": _seat_persons(row, seats),
-                **_seat_choices_held(held),
+                "einwilligung": _seats_einwilligung(held),
                 "givable": holds_a_seat(seats_with_panel, team_id=row["team_id"], saison_id=row["saison_id"]),
             }
         )
@@ -797,7 +704,7 @@ def compose_bewerbung_seats_self(rows: Sequence[Mapping[str, Any]], identifier: 
                 **seat_counts_of(kontakte=row["kontakte"], confirmations=None),
                 "seats": seats,
                 "persons": _seat_persons(row, seats),
-                **_seat_choices_held(held),
+                "einwilligung": _seats_einwilligung(held),
             }
         )
 
@@ -845,9 +752,7 @@ def compose_registrierungen_self(
                 "registrierung_id": row["_id"],
                 "team_name": None if team is None else team.get("name"),
                 "saison_id": row["saison_id"],
-                "scope": block["scope"],
-                "media": is_given("media", block["media"]),
-                "evidence_state": evidence_state_of(blocks=[block]),
+                "einwilligung": _account_einwilligung(block),
                 **{field: row.get(field) for field in ("first_name", "last_name", "birth_date")},
             }
         )

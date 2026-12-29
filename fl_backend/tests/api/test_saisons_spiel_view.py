@@ -132,7 +132,7 @@ def named_only_spielbericht(spiel: dict[str, Any]) -> dict[str, Any]:
 @pytest.fixture(scope="module")
 async def seeded_url(mongo_replica_set_url: str) -> AsyncIterator[str]:
     spiel = adopted_spiel()
-    internal = {**documents.EINWILLIGUNG, "scope": "internal"}
+    internal = {**documents.EINWILLIGUNG, "website_name": False}
 
     async def seed(database: AsyncDatabase) -> None:
         await database[Collection.SAISONS].insert_one(documents.saison_document(SAISON, "active"))

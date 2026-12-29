@@ -430,8 +430,10 @@ async def test_everyone_of_the_spiel_without_the_media_consent_is_listed(mongo_r
         await database[Collection.SPIELER].insert_many(
             [
                 documents.spieler_document(OLE, "Ole", "Ohne"),
-                documents.spieler_document(TOM, "Ole", "Ohne"),
-                documents.spieler_document(MIA, "Mia", "Mit", einwilligung={**documents.EINWILLIGUNG, "media": True}),
+                documents.spieler_document(TOM, "Ole", "Ohne", einwilligung={**documents.EINWILLIGUNG, "website_media": True}),
+                documents.spieler_document(
+                    MIA, "Mia", "Mit", einwilligung={**documents.EINWILLIGUNG, "website_media": True, "instagram_media": True}
+                ),
             ]
         )
         await database[Collection.SAISON_SPIELER].insert_many(
@@ -450,11 +452,11 @@ async def test_everyone_of_the_spiel_without_the_media_consent_is_listed(mongo_r
         )
         editor = await _editor_read(database, spiel["_id"], now=clock.now())
 
-    assert [(person.side, person.nummer, person.name) for person in editor.without_einwilligung] == [
-        ("team1", "7", "Ole Ohne"),
-        ("team2", "11", "Ole Ohne"),
-        (None, None, "Tarek Trainer"),
-        (None, None, "Anna Körner"),
+    assert [(person.side, person.nummer, person.name, person.website, person.instagram) for person in editor.without_einwilligung] == [
+        ("team1", "7", "Ole Ohne", False, False),
+        ("team2", "11", "Ole Ohne", True, False),
+        (None, None, "Tarek Trainer", False, False),
+        (None, None, "Anna Körner", False, False),
     ]
 
 

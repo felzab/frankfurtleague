@@ -56,7 +56,7 @@ from app.core.routing import by_id
 from app.core.security import PERSON_TIER, PersonIdentifier
 from app.core.transactions import transact
 from app.shared.schemas.custom import CustomObjectId
-from app.shared.schemas.einwilligung import FLAccountEinwilligungPayload
+from app.shared.schemas.einwilligung import FLSpielerEinwilligungPayload
 
 # The person lane's identifier in place of `bind_actor` and the grants check, which a seat holder holding
 # no grant would fail.
@@ -286,19 +286,19 @@ def _own_pupil_row(rows: Sequence[Mapping[str, Any]]) -> Mapping[str, Any]:
 @router.patch(
     "/self/einwilligung",
     status_code=status.HTTP_204_NO_CONTENT,
-    summary="Change a signed-in pupil's own publication and media consent",
+    summary="Change a signed-in pupil's own consents",
 )
 async def patch_einwilligung(
-    einwilligung_data: FLAccountEinwilligungPayload,
+    einwilligung_data: FLSpielerEinwilligungPayload,
     identifier: PersonIdentifier,
     spieler_collection: SpielerCollection,
     db: DBClient,
     germany_now: GermanyNow,
 ) -> None:
-    """Set the two choices of the signed-in address's own pupil consent record: the publication scope and the media consent.
+    """Set the consents the signed-in pupil moved on their own record.
 
     Each moved choice is written with its evidence, and the caller drops its cached squad lists after a success, since
-    the scope decides whether a name is served.
+    the name's consent decides whether it is served.
     """
 
     await press_own_einwilligung(

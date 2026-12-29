@@ -31,8 +31,7 @@ async def address_is_barred(
 ) -> bool:
     """Whether a ban holds this address, asked of the one reader that folds it.
 
-    A row's presence is the whole answer: the activation that runs past a ban removes it in the
-    transaction moving the season.
+    A row's presence is the whole answer: the hourly pass removes a ban past its last day.
     """
 
     return bool(await read_barred_addresses([address], ban_list_collection=ban_list_collection, session=session))

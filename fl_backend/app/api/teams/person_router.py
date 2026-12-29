@@ -6,13 +6,12 @@ from fastapi import APIRouter, status
 from pymongo.asynchronous.client_session import AsyncClientSession
 
 from app.api.account.services import (
-    changed_seat_choices,
-    compose_seat_move,
+    compose_press,
+    ended_by_a_holder,
     find_own_entry_refusal,
     judge_press,
     tell_the_holders_of_the_withdrawal_in_session,
     withdrawal_line,
-    withdrawn_by_hand,
 )
 from app.api.aufstellungen.schemas import FLAufstellungMarks
 from app.api.aufstellungen.services import aufstellung_marks, aufstellung_reminder_owed, aufstellung_stands
@@ -79,10 +78,10 @@ from app.core.routing import by_id
 from app.core.security import PERSON_TIER, PersonIdentifier
 from app.core.transactions import transact
 from app.shared.einwilligung import is_confirmed, seat_is_confirmed
-from app.shared.einwilligung_evidence import FLEinwilligungChoice, is_given
+from app.shared.einwilligung_evidence import is_given
 from app.shared.folding import name_of
 from app.shared.schemas.custom import CustomObjectId
-from app.shared.schemas.einwilligung import FLSeatEinwilligungPayload, by_choice
+from app.shared.schemas.einwilligung import FLSeatEinwilligungPayload, chosen_in
 from app.shared.schemas.literals import KONTAKT_SEATS, SIDES, FLKontaktSeat, FLSpielSide
 
 router = APIRouter(
@@ -116,7 +115,7 @@ def _seats_of(kontakte: Mapping[str, Any]) -> list[FLTeamSeat]:
 @router.patch(
     f"{by_id('team_id')}/saisons/{{saison_id}}/einwilligung",
     status_code=status.HTTP_204_NO_CONTENT,
-    summary="Change a seat holder's own WhatsApp and media consent on one team's season",
+    summary="Change a seat holder's own consents on one team's season",
 )
 async def patch_einwilligung(
     team_id: CustomObjectId,
@@ -128,13 +127,12 @@ async def patch_einwilligung(
     db: DBClient,
     germany_now: GermanyNow,
 ) -> None:
-    """Set the signed-in person's two consents on every seat they hold on this team's season row: WhatsApp and media.
+    """Set the consents the signed-in person moved, on every seat they hold on this team's season row.
 
-    Each choice moves only where it differs from the row as the page served it, so seats answered apart keep their
-    answers to a choice not changed.
+    A choice sent as null stays as each seat answered it, so seats answered apart keep their answers.
     """
 
-    pressed: dict[FLEinwilligungChoice, object] = {"scope": einwilligung_data.scope, "media": einwilligung_data.media}
+    chosen = chosen_in(einwilligung_data)
     at = utc_stamp(germany_now)
     journal = Journal()
 
@@ -156,35 +154,24 @@ async def patch_einwilligung(
         refuse(find_own_entry_refusal(held=bool(seats)))
         assert row is not None
         held = {seat: row["kontakte"][seat] for seat in seats}
-        chosen = changed_seat_choices(blocks=[person["einwilligung"] for person in held.values()], pressed=pressed)
+        blocks = {f"kontakte.{seat}.einwilligung": person["einwilligung"] for seat, person in held.items()}
 
         async def may_give() -> bool:
             # The panel narrowing a grant waits on: a `past` season's seat and a withdrawn team's grant none.
             subject = await roles_of(identifier, records, session=session)
             return holds_a_seat(subject.seats, team_id=team_id, saison_id=saison_id)
 
-        await judge_press(
-            blocks=[person["einwilligung"] for person in held.values()],
-            chosen=chosen,
-            evidence_state=einwilligung_data.evidence_state.model_dump(),
-            may_give=may_give,
-        )
+        await judge_press(blocks=blocks.values(), chosen=chosen, may_give=may_give)
 
-        update = compose_seat_move(
-            seats={seat: person["einwilligung"] for seat, person in held.items()},
-            chosen=chosen,
-            at=at,
-            text_versions=by_choice(einwilligung_data.text_versions),
-        )
+        update = compose_press(blocks=blocks, chosen=chosen, at=at, text_version=einwilligung_data.text_version)
         if update is not None:
             # Past the row's count: the team editor saves no consent, keeping each kept seat's record as its own read in
             # session finds it, so an editor opened before this press saves around it rather than meeting a stale version.
             await patch_past_the_version_in_db(
                 collection=saison_teams_collection, db_filter={"_id": row["_id"]}, update=update, session=session
             )
-        choices = withdrawal_line(blocks=[person["einwilligung"] for person in held.values()], chosen=chosen)
-        if choices is not None:
-            journal.note("withdrawal", [f"{Collection.SAISON_TEAMS}/{row['_id']}"], choices=list(choices), seats=seats)
+        if ended := withdrawal_line(blocks=blocks.values(), chosen=chosen):
+            journal.note("withdrawal", [f"{Collection.SAISON_TEAMS}/{row['_id']}"], choices=list(ended), seats=seats)
             await tell_the_holders_of_the_withdrawal_in_session(
                 collection=saison_teams_collection,
                 about=f"{Collection.SAISON_TEAMS}/{row['_id']}",
@@ -192,8 +179,8 @@ async def patch_einwilligung(
                 name=name_of(held[seats[0]]),
                 seat=FLWithdrawalNoticeSeat(team=str(row["name"]), saison_id=saison_id),
                 # The number of the first seat granting WhatsApp, since a person's seats may store two.
-                phone=next((person["phone"] for person in held.values() if is_given("scope", person["einwilligung"]["scope"])), None),
-                withdrawn=withdrawn_by_hand(choices, scope="whatsapp"),
+                phone=next((person["phone"] for person in held.values() if is_given(person["einwilligung"], "whatsapp")), None),
+                withdrawn=ended_by_a_holder(ended),
                 erased=False,
                 now=germany_now,
                 session=session,

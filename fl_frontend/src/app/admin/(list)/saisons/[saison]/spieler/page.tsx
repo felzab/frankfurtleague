@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 
+import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
@@ -30,6 +31,11 @@ const STATES = {
   unreleased: {
     label: COPY.shared.state.notReleased,
     holds: (row: FLSpielerAdminRow) => row.inactive_since === null && row.released_on === null,
+  },
+  // Read before a squad is posted on Instagram.
+  unnamedOnInstagram: {
+    label: ADMIN_COPY.spieler.unnamedOnInstagram,
+    holds: (row: FLSpielerAdminRow) => row.inactive_since === null && !row.instagram_name,
   },
   deregistered: { label: COPY.kader.deregistered, holds: (row: FLSpielerAdminRow) => row.inactive_since !== null },
 };

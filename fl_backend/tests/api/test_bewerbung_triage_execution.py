@@ -1178,10 +1178,9 @@ class TestSeatingAnotherPersonInAnEmptiedSeat:
             # Born afresh: nothing of the person who stepped out of the seat travels to the one seated,
             # their evidence included.
             "einwilligung": {
-                "scope": "kontakt_data",
                 "date": TODAY,
                 "confirmed_at": None,
-                "media": False,
+                **dict.fromkeys(("whatsapp", "website_media", "instagram_media"), False),
             },
         }
         # The link is the mail's alone, minted at its hand-out to the person now seated.

@@ -58,8 +58,7 @@ served to the base tier.
 **Is:** one team's squad in one season, as its own contact seats see it: every `saison_spieler` row
 the team holds for that season, live and ausgetragen alike. The seats read and edit it, and the code
 names it `kader` wherever it means it, its cap included. The word also names an application's
-`kader`, the school's estimate in two counts, a pupil's own squad row of one season, and the consent
-scope `kader_public`.\
+`kader`, the school's estimate in two counts, and a pupil's own squad row of one season.\
 **In code:** `fl_backend/app/api/spieler/schemas.py :: FLKaderResponse` over `:: FLKaderRow`, its
 cap `fl_backend/app/api/spieler/schemas.py :: FLKaderRoom`; the other senses
 `fl_backend/app/api/bewerbungen/schemas.py :: FLBewerbungKader` and
@@ -433,7 +432,8 @@ the team. It is never `rolle`, the captaincy.\
 **Is:** one stored key over two vocabularies: the block stored under `einwilligung`. On a pupil, a
 referee and a pending registration it is an Einwilligung, the person's own consent. On a contact
 seat it is a Kenntnisnahme, an acknowledgement that the details are held, and the seat's person's
-own answer to their link is a `Bestätigung`.\
+own answer to their link is a `Bestätigung`. Each consent in it is a choice of its own: a name or
+the media, on the website or on Instagram, and on a seat WhatsApp.\
 **In code:** `fl_backend/app/api/spieler/schemas.py :: FLEinwilligung`;
 `fl_backend/app/api/registrierungen/schemas.py :: FLRegistrierungEinwilligung`;
 `fl_backend/app/api/teams/schemas.py :: FLKontaktKenntnisnahme`; the evidence
@@ -627,8 +627,8 @@ request by `fl_backend/app/api/grants/guard.py :: verify_actor_is_admin`.
 ### `Löschung` · `erasure`
 
 **Is:** deleting what the league holds about a person, one erasure by two routes. „Löschung auf
-Anfrage“ takes every record held at an address, and the season-after rule's pass deletes a pupil's
-own data once none of it sits in a kept season.\
+Anfrage“ takes every record held at an address, and the hourly pass deletes a pupil's own data on 1
+January, once the year after their last squad season has ended.\
 **In code:** `fl_backend/app/api/identity/crud.py :: erase_everything`, the rule's run
 `fl_backend/app/api/identity/system_router.py :: sweep_erasure`.
 
@@ -704,8 +704,8 @@ public page stating them, `/terms`. They are neither the privacy notice nor a co
 
 ### `Fassung` · `wording`
 
-**Is:** one frozen consent wording a person was shown: the words of one consent under the label each
-choice's evidence stamps as `text_version`. A label's words never change: new words are a new
+**Is:** the frozen consent wording one kind of person was shown: every box's words under the label
+each choice's evidence stamps as `text_version`. A label's words never change: new words are a new
 label.\
 **In code:** `fl_frontend/src/core/einwilligungWordings.ts :: EINWILLIGUNG_WORDINGS`;
 `fl_backend/app/shared/schemas/einwilligung.py :: FLEinwilligungTextVersion`.

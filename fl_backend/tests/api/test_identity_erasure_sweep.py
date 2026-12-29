@@ -1,4 +1,4 @@
-"""The season-after rule's run, against the shipped indexes and the whole database."""
+"""The run of the pupils' deletion, against the shipped indexes and the whole database."""
 
 import logging
 from collections.abc import AsyncGenerator, Awaitable, Callable
@@ -10,7 +10,7 @@ import pytest
 from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.api.identity.crud import erasure_due_page, saison_statuses
+from app.api.identity.crud import erasure_due_page
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.logging import JSONFormatter
@@ -49,7 +49,7 @@ PATH = "/api/identity/erasure/sweep"
 
 TODAY = "2026-04-01"
 
-# The latest ended season: the rule keeps a squad row in it and in every later one.
+# The season before this year's: the rule keeps a squad row in it and in every later one.
 JUST_ENDED = "2025"
 
 
@@ -77,7 +77,7 @@ WHOLE = 1000
 
 async def population(database: AsyncDatabase) -> list[Any]:
     page = await erasure_due_page(
-        await saison_statuses(saisons_collection=database[Collection.SAISONS]),
+        today=TODAY,
         size=WHOLE,
         spieler_collection=database[Collection.SPIELER],
         registrierungen_collection=database[Collection.REGISTRIERUNGEN],
@@ -207,9 +207,8 @@ class TestThePupilsOwnDataAlone:
 
             answer, deletions = counts(answer), await deletions_of(database, "retention.spieler")
 
-        assert deletions == [("system", JUST_ENDED, 1, None)]
+        assert deletions == [("system", None, 1, None)]
         assert answer == {
-            "completed_saison_id": JUST_ENDED,
             "spieler": 1,
             "saison_spieler": 2,
             "registrierungen": 1,

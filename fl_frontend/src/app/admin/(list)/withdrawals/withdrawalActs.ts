@@ -2,11 +2,11 @@
 
 import { z } from "zod";
 
-import { action, ticked } from "@/core/action";
+import { action, PERSON_CONSENTS, SEAT_CONSENTS } from "@/core/action";
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 import { identityPostWithdrawal } from "@/core/generated/client/sdk";
-import { FLWithdrawalChoice } from "@/core/generated/client/types";
+import { FLEinwilligungChoice } from "@/core/generated/client/types";
 import { IdentityPostWithdrawalBody } from "@/core/generated/zod/inputs";
 import { SERVER_COPY } from "@/core/serverCopy";
 
@@ -28,9 +28,8 @@ const KINDS = [
 /** A choice missing here fails to type, since the question reads the form by the list that names the page's boxes. */
 const WithdrawalForm = z.object({
   email: IdentityPostWithdrawalBody.shape.email,
-  name: ticked,
-  whatsapp: ticked,
-  media: ticked,
+  ...PERSON_CONSENTS,
+  ...SEAT_CONSENTS,
 });
 
 /**
@@ -38,9 +37,9 @@ const WithdrawalForm = z.object({
  * list choices, and the „und“ inside „Fotos und Videos“ would blur where one ends.
  */
 const factsOf = (report: FLEinwilligungWithdrawalReport): Fact[] =>
-  Object.values(FLWithdrawalChoice).flatMap((choice) => {
+  Object.values(FLEinwilligungChoice).flatMap((choice) => {
     const kinds = KINDS.filter(([, kind]) => report[kind].includes(choice)).map(([label]) => label);
-    return kinds.length === 0 ? [] : [{ label: WORDS.choice[choice], value: WORDS.ended(kinds) }];
+    return kinds.length === 0 ? [] : [{ label: ADMIN_COPY.einwilligung.choice[choice], value: WORDS.ended(kinds) }];
   });
 
 /** Read from the entry's dry run, by choice and kind and never by name. */
@@ -50,7 +49,7 @@ export const readWithdrawal = action({
   input: WithdrawalForm,
   boxes: ["email"],
   run: async (form) => {
-    const choices = Object.values(FLWithdrawalChoice).filter((choice) => form[choice]);
+    const choices = Object.values(FLEinwilligungChoice).filter((choice) => form[choice]);
     if (choices.length === 0) return { ok: false, reason: SERVER_COPY.actAnswer.withdrawal.noneChosen };
     const facts = factsOf(await identityPostWithdrawal({ email: form.email, choices }, { dry_run: true }));
     if (facts.length === 0) return { ok: false, reason: SERVER_COPY.actAnswer.withdrawal.nothingGranted };

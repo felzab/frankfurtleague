@@ -7,15 +7,14 @@ from pymongo.asynchronous.client_session import AsyncClientSession
 from app.api.address_change.services import build_incoming_filter
 from app.api.ban_list.crud import find_address_barred_refusal, read_ban_list
 from app.api.ban_list.schemas import FLBanListResponse, FLBanListRow, FLPostBanListEntryPayload, FLPostBanListEntryResponse
-from app.api.ban_list.services import compose_barred_until_saison_id, find_admin_refusal, find_no_saison_refusal, seat_teams
+from app.api.ban_list.services import find_admin_refusal, last_day_of, seat_teams
 from app.api.grants.crud import pull_the_list_to_judge, read_grants
 from app.api.grants.guard import ADMIN_TIER
 from app.api.identity.crud import roles_of
 from app.api.identity.lookup import SubjectLookup
 from app.api.outbox.schemas import FLBanData
 from app.api.outbox.services import OwedMail, enqueue_mails
-from app.api.saisons.crud import pull_governing_saison_id
-from app.core.crud import delete_many_from_db, post_one_to_db, refuse, refuse_faults
+from app.core.crud import delete_many_from_db, post_one_to_db, refuse_faults
 from app.core.dependencies import (
     AddressChangeReadCollection,
     BanListCollection,
@@ -25,7 +24,6 @@ from app.core.dependencies import (
     GermanyNow,
     GrantsCollection,
     OutboxCollection,
-    SaisonsReadCollection,
     SnapshotSession,
 )
 from app.core.exceptions import DocumentNotFoundError
@@ -42,11 +40,11 @@ router = APIRouter(
 
 @router.get("", summary="List the banned addresses")
 async def get_ban_list_entries(ban_list_collection: BanListReadCollection) -> FLBanListResponse:
-    """Every ban, newest first, with the address, why, on which day and the last season it covers."""
+    """Every ban, newest first, with the address, why, since which day and until which."""
 
     rows = await read_ban_list(ban_list_collection=ban_list_collection)
 
-    return FLBanListResponse(ban_list=[FLBanListRow.model_validate(row) for row in rows])
+    return FLBanListResponse(ban_list=[FLBanListRow.model_validate({**row, "last_day": last_day_of(row["created_at"])}) for row in rows])
 
 
 @router.post(
@@ -57,7 +55,6 @@ async def get_ban_list_entries(ban_list_collection: BanListReadCollection) -> FL
 async def post_ban_list_entry(
     ban_list_data: FLPostBanListEntryPayload,
     ban_list_collection: BanListCollection,
-    saisons_collection: SaisonsReadCollection,
     grants_collection: GrantsCollection,
     address_changes_collection: AddressChangeReadCollection,
     outbox_collection: OutboxCollection,
@@ -70,16 +67,12 @@ async def post_ban_list_entry(
 ) -> FLPostBanListEntryResponse:
     """Ban an address: it cannot sign in, and no mail leaves for it but the ban's own notice, sent where `notify` is set.
 
-    The ban runs a fixed number of seasons past the running one, and it and its reason outlive the person's erasure.
+    The ban runs a fixed number of years, to 31 December, and it and its reason outlive the person's erasure.
     """
 
     address = str(ban_list_data.email)
 
-    async def judge(grants: Sequence[Mapping[str, Any]], session: AsyncClientSession) -> tuple[str, FLPostBanListEntryResponse]:
-        # Through the session: a season read outside it counts a ban one season short against a list the rollover swept.
-        running_saison_id = await pull_governing_saison_id(saisons_collection=saisons_collection, session=session)
-        refuse(find_no_saison_refusal(running_saison_id=running_saison_id))
-
+    async def judge(grants: Sequence[Mapping[str, Any]], session: AsyncClientSession) -> FLPostBanListEntryResponse:
         holders = [str(grant["address"]) for grant in grants]
         incoming = await address_changes_collection.find_one(
             build_incoming_filter(email=address, holders=holders), projection={"_id": 1}, session=session
@@ -92,28 +85,20 @@ async def post_ban_list_entry(
         )
 
         # The sign-in's own judgement of who holds a seat, so a warning never names a club the address is not mailed for.
-        report = FLPostBanListEntryResponse(teams=seat_teams((await roles_of(address, records, session=session)).seats))
-
-        # `str` past the refusal: the composer refuses the spelling `None` would take rather than
-        # storing a bound off it.
-        return str(running_saison_id), report
+        return FLPostBanListEntryResponse(teams=seat_teams((await roles_of(address, records, session=session)).seats))
 
     if dry_run:
-        _, report = await judge(await read_grants(grants_collection=grants_collection, session=session), session)
-        return report
+        return await judge(await read_grants(grants_collection=grants_collection, session=session), session)
 
     async def judge_and_ban(session: AsyncClientSession) -> FLPostBanListEntryResponse:
         # Through the grants' anchor: a grant of this address committing beside this ban writes the
         # same rows, so one of the two retries and meets the other's refusal.
-        running_saison_id, report = await judge(await pull_the_list_to_judge(grants_collection=grants_collection, session=session), session)
-        barred_until_saison_id = compose_barred_until_saison_id(running_saison_id=running_saison_id)
+        report = await judge(await pull_the_list_to_judge(grants_collection=grants_collection, session=session), session)
 
         document: dict[str, Any] = {
             "address": address,
             "ban_reason": ban_list_data.ban_reason,
             "created_at": today,
-            # Inclusive: the season named here is still barred, and „bis“ alone does not say so.
-            "barred_until_saison_id": barred_until_saison_id,
         }
 
         created = await post_one_to_db(collection=ban_list_collection, document=document, session=session)
@@ -127,7 +112,7 @@ async def post_ban_list_entry(
                     OwedMail(
                         key=f"ban/{created.inserted_id}",
                         to=address,
-                        data=FLBanData(kind="ban", ban_reason=ban_list_data.ban_reason, barred_until_saison_id=barred_until_saison_id),
+                        data=FLBanData(kind="ban", ban_reason=ban_list_data.ban_reason, last_day=last_day_of(today)),
                     )
                 ],
                 now=germany_now,

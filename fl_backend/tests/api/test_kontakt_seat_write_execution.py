@@ -16,7 +16,7 @@ from app.shared.schemas.literals import FLKontaktSeat
 from app.shared.tokens import hash_token
 from tests.bewerbung_routes import answered
 from tests.database import a_clean_database
-from tests.documents import SEAT_TEXT_VERSIONS, kontaktperson_document, saison_document, saison_team_document
+from tests.documents import SEAT_TEXT_VERSION, kontaktperson_document, saison_document, saison_team_document
 from tests.erasure import erased, seats_cleared
 from tests.isolation import InterleavedCollection
 from tests.outbox import MAIL_NOW, drained
@@ -131,13 +131,14 @@ class TestTheSeatsStateDecidesTheWrite:
 
         # A Trainer who confirmed, evidence and choices included: what a record carried over would bring along.
         confirmed = {
-            "scope": "kontakt_data_whatsapp",
+            "whatsapp": True,
             "date": "2126-03-01",
             "confirmed_at": CONFIRMED_ON,
-            "media": True,
+            "website_media": True,
+            "instagram_media": False,
             "evidence": {
-                "scope": {"at": "2126-03-15T09:00:00+00:00", "text_version": SEAT_TEXT_VERSIONS["scope"]},
-                "media": {"at": "2126-03-20T09:00:00+00:00", "text_version": SEAT_TEXT_VERSIONS["media"]},
+                "whatsapp": {"at": "2126-03-15T09:00:00+00:00", "text_version": SEAT_TEXT_VERSION},
+                "website_media": {"at": "2126-03-20T09:00:00+00:00", "text_version": SEAT_TEXT_VERSION},
             },
         }
         seeded = block(trainer={**stored_person("Ida", confirmed_at=CONFIRMED_ON), "einwilligung": confirmed})
@@ -156,7 +157,11 @@ class TestTheSeatsStateDecidesTheWrite:
         assert answer.email == "lea@example.com"
         seat = row["kontakte"]["trainer"]
         assert (seat["first_name"], seat["birth_date"]) == ("Lea", None)
-        assert seat["einwilligung"] == {"scope": "kontakt_data", "date": TODAY, "confirmed_at": None, "media": False}
+        assert seat["einwilligung"] == {
+            "date": TODAY,
+            "confirmed_at": None,
+            **dict.fromkeys(("whatsapp", "website_media", "instagram_media"), False),
+        }
         assert [(mail.to, mail.data.seats) for mail in mails] == [("lea@example.com", ["trainer"])]
         # The seats beside it keep their people, and with them the link they already hold.
         assert {key: row["kontakte"][key] for key in ("ansprechperson", "stellvertretung", "trainer_is_also")} == {
@@ -259,8 +264,9 @@ async def confirm_by_link(database: AsyncDatabase) -> None:
             "token": LINK,
             "birth_date": BIRTH_DATE,
             "whatsapp": False,
-            "media": False,
-            "text_versions": dict(SEAT_TEXT_VERSIONS),
+            "website_media": False,
+            "instagram_media": False,
+            "text_version": SEAT_TEXT_VERSION,
         },
         today=TODAY,
         germany_now=MAIL_NOW,

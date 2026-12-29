@@ -138,9 +138,7 @@ async def _seed(database: AsyncDatabase) -> None:
             for address, confirmed in ((REGISTERED, True), (REGISTERED_OPEN, False))
         ]
     )
-    await database[Collection.BAN_LIST].insert_many(
-        [ban_document(BARRED_SCHIEDSRICHTER, until=ACTIVE_SAISON), ban_document(BARRED, until=ACTIVE_SAISON)]
-    )
+    await database[Collection.BAN_LIST].insert_many([ban_document(BARRED_SCHIEDSRICHTER), ban_document(BARRED)])
     granted = datetime(2026, 1, 1, tzinfo=UTC)
     await database[Collection.GRANTS].insert_many(
         [

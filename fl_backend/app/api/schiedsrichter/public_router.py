@@ -36,7 +36,7 @@ from app.core.transactions import transact
 from app.shared.links import deadline_passed, find_age_refusal, find_expired_token_refusal
 from app.shared.schemas.bounds import SCHIEDSRICHTER_MIN_AGE_YEARS
 from app.shared.schemas.confirmation import FLTokenPayload
-from app.shared.schemas.einwilligung import by_choice
+from app.shared.schemas.einwilligung import chosen_in
 from app.shared.tokens import hash_token
 
 # Base-tier: the token is the whole credential.
@@ -126,9 +126,8 @@ async def post_confirmation(
                 last_name=answer_data.last_name,
                 phone=answer_data.phone,
                 birth_date=answer_data.birth_date,
-                scope=answer_data.scope,
-                media=answer_data.media,
-                text_versions=by_choice(answer_data.text_versions),
+                chosen=chosen_in(answer_data),
+                text_version=answer_data.text_version,
                 today=today,
                 at=utc_stamp(germany_now),
             ),

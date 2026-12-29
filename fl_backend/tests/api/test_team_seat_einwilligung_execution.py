@@ -17,7 +17,6 @@ from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.teams.person_router import patch_einwilligung
 from app.core.collections import Collection
-from app.shared.einwilligung_evidence import evidence_state_of
 from app.shared.schemas.einwilligung import FLSeatEinwilligungPayload
 from tests import documents
 from tests.database import a_clean_database
@@ -36,7 +35,7 @@ NOW = datetime(2026, 4, 1, 12, 30, tzinfo=ZoneInfo("Europe/Berlin"))
 TEAM = ObjectId("6890a1b2c3d4e5f607a10001")
 
 # Theo confirmed the Trainer's seat granting both choices, and withdraws them.
-THEO = documents.kontaktperson_document("Theo", confirmed_at="2026-03-21", einwilligung={"scope": "kontakt_data_whatsapp", "media": True})
+THEO = documents.kontaktperson_document("Theo", confirmed_at="2026-03-21", einwilligung={"whatsapp": True, "website_media": True})
 
 
 def person(seat: dict[str, Any]) -> dict[str, Any]:
@@ -68,14 +67,7 @@ async def pressed_then_saved(database: AsyncDatabase, client: AsyncMongoClient) 
     await patch_einwilligung(
         team_id=TEAM,
         saison_id=SAISON_ID,
-        einwilligung_data=FLSeatEinwilligungPayload.model_validate(
-            {
-                "scope": "kontakt_data",
-                "media": False,
-                "text_versions": dict(documents.SEAT_TEXT_VERSIONS),
-                "evidence_state": evidence_state_of(blocks=[THEO["einwilligung"]]),
-            }
-        ),
+        einwilligung_data=FLSeatEinwilligungPayload.model_validate(documents.seat_press(whatsapp=False, website_media=False)),
         identifier=THEO["email"],
         **wired(patch_einwilligung, database),
         records=record_collections(database),
@@ -98,10 +90,8 @@ class TestASeatHoldersEinwilligungPressAndTheTeamEditor:
             opened_on, pressed, saved = await pressed_then_saved(database, client)
 
         # The premise: the press moved both choices and left the count where the editor read it.
-        assert (pressed["kontakte"]["trainer"]["einwilligung"]["scope"], pressed["kontakte"]["trainer"]["einwilligung"]["media"]) == (
-            "kontakt_data",
-            False,
-        )
+        answers = pressed["kontakte"]["trainer"]["einwilligung"]
+        assert (answers["whatsapp"], answers["website_media"]) == (False, False)
         assert pressed.get("version", 0) == opened_on
         # The save on that version took, and kept the press's record whole.
         assert saved.get("version", 0) == opened_on + 1

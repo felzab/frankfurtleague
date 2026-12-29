@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { COPY } from "@/core/copy/shared";
-import { SEAT_TEXT_VERSIONS } from "@/core/einwilligungWordings";
+import { SEAT_TEXT_VERSION } from "@/core/einwilligungWordings";
 import { ROUTES } from "@/core/routes";
 import { refusal, serveBackend } from "@/test-support/backend";
 import { doubleNextRequest, forgottenLinks } from "@/test-support/nextRequest";
@@ -29,8 +29,7 @@ const CONFIRMATION = {
   act: "primary",
   token: TOKEN,
   birth_date: "2000-01-01",
-  "text_versions.scope": SEAT_TEXT_VERSIONS.scope,
-  "text_versions.media": SEAT_TEXT_VERSIONS.media,
+  text_version: SEAT_TEXT_VERSION,
 };
 
 const ledTo = async (press: Promise<unknown>) => (await thrownRedirect(press)).address;
@@ -46,15 +45,15 @@ const answeredAs = (state: FLBewerbungEinwilligungViewAnsweredState) =>
 
 describe("a contact person's answer", () => {
   // The harm: a ticked consent stored as refused, or an unticked one as given, nothing on the page saying so.
-  it("confirms with the consents the boxes' ticks post, under the wordings the page showed", async () => {
+  it("confirms with the consents the boxes' ticks post, under the wording the page showed", async () => {
     expect(await ledTo(answerKontakt(posted({ ...CONFIRMATION, whatsapp: "on" })))).toBe(DONE);
-    expect(await ledTo(answerKontakt(posted({ ...CONFIRMATION, media: "on" })))).toBe(DONE);
+    expect(await ledTo(answerKontakt(posted({ ...CONFIRMATION, website_media: "on" })))).toBe(DONE);
 
     expect(backend.sent.map(({ body }) => body)).toStrictEqual(
       [
-        { whatsapp: true, media: false },
-        { whatsapp: false, media: true },
-      ].map((ticks) => ({ answer: "given", token: TOKEN, birth_date: "2000-01-01", text_versions: SEAT_TEXT_VERSIONS, ...ticks })),
+        { whatsapp: true, website_media: false, instagram_media: false },
+        { whatsapp: false, website_media: true, instagram_media: false },
+      ].map((ticks) => ({ answer: "given", token: TOKEN, birth_date: "2000-01-01", text_version: SEAT_TEXT_VERSION, ...ticks })),
     );
     // The next person at a shared browser opening the plain address meets no earlier link.
     expect(forgottenLinks()).toStrictEqual(FORGOTTEN);
@@ -62,7 +61,7 @@ describe("a contact person's answer", () => {
 
   // The harm: an objection handing over a birthdate or a consent the person filled in before deciding against it.
   it("objects by the token alone, whatever the fields hold", async () => {
-    const objection = posted({ act: "secondary", token: TOKEN, birth_date: "2000-01-01", whatsapp: "on", media: "on" });
+    const objection = posted({ act: "secondary", token: TOKEN, birth_date: "2000-01-01", whatsapp: "on", website_media: "on" });
 
     expect(await ledTo(answerKontakt(objection))).toBe(`${DONE}?end=objected`);
     expect(await ledTo(objectKontakt(posted({ act: "primary", token: TOKEN })))).toBe(`${DONE}?end=objected`);

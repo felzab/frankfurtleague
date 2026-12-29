@@ -122,8 +122,8 @@ PRESSES = {
     "a consent press": (
         Collection.SPIELER,
         documents.spieler_document(PUPIL, "Lina", "Albers", version=0),
-        {"einwilligung.media": False},
-        {"einwilligung.media": True},
+        {"einwilligung.website_media": False},
+        {"einwilligung.website_media": True},
         {"first_name": "Lina-Marie"},
     ),
     "a seat's confirmation": (

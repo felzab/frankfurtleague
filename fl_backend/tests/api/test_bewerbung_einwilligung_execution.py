@@ -121,8 +121,9 @@ async def answer(
         "answer": "given",
         "birth_date": AN_ADULTS_BIRTHDATE,
         "whatsapp": True,
-        "media": False,
-        "text_versions": dict(documents.SEAT_TEXT_VERSIONS),
+        "website_media": False,
+        "instagram_media": False,
+        "text_version": documents.SEAT_TEXT_VERSION,
     }
     body = {"token": token, **(overrides if overrides.get("answer") == "declined" else {**given, **overrides})}
 
@@ -178,30 +179,23 @@ class TestWhatAConfirmationWrites:
         trainer = document["kontakte"]["trainer"]
         assert trainer["birth_date"] == AN_ADULTS_BIRTHDATE
         # No label on the block and the stored speaker gone: whether the person answered is the stamp's
-        # to say, and which words each choice was given under its evidence's.
+        # to say, and which words the choices were given under their evidence's.
         assert trainer["einwilligung"] == {
-            "scope": "kontakt_data_whatsapp",
+            "whatsapp": True,
             "date": "2026-03-20",
             "confirmed_at": TODAY,
-            "media": False,
-            # Each choice's evidence under its own wording: the WhatsApp grant, and the media answer
-            # withholding.
+            "website_media": False,
+            "instagram_media": False,
+            # A no is evidenced as a yes is.
             "evidence": {
-                "scope": {"at": "2126-04-01T10:30:00+00:00", "text_version": documents.SEAT_TEXT_VERSIONS["scope"]},
-                "media": {"at": "2126-04-01T10:30:00+00:00", "text_version": documents.SEAT_TEXT_VERSIONS["media"]},
+                choice: {"at": "2126-04-01T10:30:00+00:00", "text_version": documents.SEAT_TEXT_VERSION}
+                for choice in ("whatsapp", "website_media", "instagram_media")
             },
         }
         # Not nulled on use: single use is the stamp's doing, so the reopened link can show its state.
         assert document["confirmations"]["trainer"]["token_hashes"] == [HASHES["trainer"]]
         for seat in ("ansprechperson", "stellvertretung"):
             assert document["kontakte"][seat] == bewerbung_document()["kontakte"][seat], f"the {seat} moved with the Trainer's answer"
-
-    async def test_a_declined_whatsapp_tick_keeps_the_narrow_scope(self, mongo_replica_set_url: str):
-        async with on_a_league(mongo_replica_set_url) as (database, client):
-            await answer(database, client, RAW["trainer"], whatsapp=False)
-            scope = (await stored(database))["kontakte"]["trainer"]["einwilligung"]["scope"]
-
-        assert scope == "kontakt_data"
 
     async def test_the_double_seated_trainer_is_answered_on_both_seats_by_one_click(self, mongo_replica_set_url: str):
         """Without the mirror the two blocks can hold two dates, and the equality the submission asserted becomes a claim about the form."""
@@ -216,20 +210,6 @@ class TestWhatAConfirmationWrites:
             assert document["kontakte"][seat]["birth_date"] == AN_ADULTS_BIRTHDATE
             assert document["kontakte"][seat]["einwilligung"]["confirmed_at"] == TODAY
         assert document["kontakte"]["trainer"] == document["kontakte"]["ansprechperson"]
-
-
-class TestTheMediaEinwilligung:
-    """A seat's own media consent, asked on its confirmation page as on a pupil's and a referee's."""
-
-    async def test_a_confirmation_giving_media_stores_it_on_the_seat_with_its_evidence(self, mongo_replica_set_url: str):
-        async with on_a_league(mongo_replica_set_url) as (database, client):
-            await answer(database, client, RAW["trainer"], media=True)
-            document = await stored(database)
-
-        einwilligung = document["kontakte"]["trainer"]["einwilligung"]
-
-        assert einwilligung["media"] is True
-        assert einwilligung["evidence"]["media"] == {"at": "2126-04-01T10:30:00+00:00", "text_version": documents.SEAT_TEXT_VERSIONS["media"]}
 
 
 class TestTheDaysTheViewNames:

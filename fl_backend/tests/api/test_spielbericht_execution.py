@@ -99,7 +99,7 @@ def schiedsrichter(schiedsrichter_id: ObjectId, name: str, email: str) -> dict[s
         email=email,
         name=name,
         default_payment=20,
-        einwilligung=documents.own_einwilligung_document(text_versions=documents.SCHIEDSRICHTER_TEXT_VERSIONS, confirmed_at="2027-01-10"),
+        einwilligung=documents.own_einwilligung_document(text_version=documents.SCHIEDSRICHTER_TEXT_VERSION, confirmed_at="2027-01-10"),
     )
 
 

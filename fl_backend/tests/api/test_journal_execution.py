@@ -15,25 +15,25 @@ from pymongo.asynchronous.database import AsyncDatabase
 from app.api.schiedsrichter.services import compose_confirmation
 from app.api.teams.services import compose_kontakt_confirmation
 from app.core.collections import Collection
-from app.shared.einwilligung_evidence import TextVersions, evidence_state_of
 from app.shared.tokens import hash_token
 from tests.acts import journal_records
 from tests.app_client import app_client, app_under_test
 from tests.config import ADMIN_KEY, BASE_AUTH
 from tests.database import a_clean_database
 from tests.documents import (
-    SCHIEDSRICHTER_TEXT_VERSIONS,
-    SEAT_TEXT_VERSIONS,
-    SPIELER_TEXT_VERSIONS,
+    SCHIEDSRICHTER_TEXT_VERSION,
+    SPIELER_TEXT_VERSION,
     bewerbung_document,
     kontakte_document,
     kontaktperson_document,
     own_einwilligung_document,
+    person_press,
     registrierung_confirmed,
     registrierung_document,
     saison_document,
     saison_team_document,
     schiedsrichter_document,
+    seat_press,
     spieler_document,
     team_document,
 )
@@ -72,10 +72,10 @@ BEWERBUNG_LINK = "the-applications-link"
 SCHIEDSRICHTER_LINK = "the-referees-link"
 
 
-def own(text_versions: TextVersions) -> dict[str, Any]:
+def own(text_version: str) -> dict[str, Any]:
     """A person's own record's consent, both choices granted under its kind's wordings."""
 
-    return own_einwilligung_document(text_versions=text_versions, confirmed_at="2126-09-02", media=True)
+    return own_einwilligung_document(text_version=text_version, confirmed_at="2126-09-02", website_media=True)
 
 
 def seat(email: str, *, confirmed: bool = True) -> dict[str, Any]:
@@ -83,7 +83,7 @@ def seat(email: str, *, confirmed: bool = True) -> dict[str, Any]:
         "Ortrud" if confirmed else "Ida",
         confirmed_at="2126-09-03" if confirmed else None,
         birth_date=ADULT if confirmed else None,
-        einwilligung={"scope": "kontakt_data_whatsapp", "media": True} if confirmed else {},
+        einwilligung={"whatsapp": True, "website_media": True} if confirmed else {},
     )
 
     return {**held, "email": email}
@@ -135,7 +135,7 @@ async def seeded(database: AsyncDatabase) -> None:
         ]
     )
     await database[Collection.SPIELER].insert_one(
-        spieler_document(PUPIL_OID, "Ortrud", "Zwiebelmayer", email=PERSON, birth_date=ADULT, einwilligung=own(SPIELER_TEXT_VERSIONS))
+        spieler_document(PUPIL_OID, "Ortrud", "Zwiebelmayer", email=PERSON, birth_date=ADULT, einwilligung=own(SPIELER_TEXT_VERSION))
     )
     await database[Collection.SCHIEDSRICHTER].insert_many(
         [
@@ -144,7 +144,7 @@ async def seeded(database: AsyncDatabase) -> None:
                 email=PERSON,
                 name="Ortrud Zwiebelmayer",
                 default_payment=20,
-                einwilligung=own(SCHIEDSRICHTER_TEXT_VERSIONS),
+                einwilligung=own(SCHIEDSRICHTER_TEXT_VERSION),
                 birth_date=ADULT,
             ),
             # Entered and mailed earlier, and unanswered: the link the objection is pressed through.
@@ -176,8 +176,8 @@ async def seeded(database: AsyncDatabase) -> None:
                 birth_date=ADULT,
                 today="2126-09-21",
                 at="2126-09-21T08:00:00+00:00",
-                scope="kader_public",
-                media=True,
+                website_name=True,
+                website_media=True,
             ),
         )
     )
@@ -187,23 +187,14 @@ def as_person(email: str) -> StampedHeaders:
     return StampedHeaders(email, ADMIN_KEY, lane="person")
 
 
-def withdrawal(text_versions: TextVersions, block: dict[str, Any], **choices: Any) -> dict[str, Any]:
-    return {"text_versions": dict(text_versions), "evidence_state": evidence_state_of(blocks=[block]), **choices}
-
-
 def declined(token: str) -> dict[str, str]:
     return {"token": token, "answer": "declined"}
 
 
-async def registrierung_withdrawal(http: AsyncClient, database: AsyncDatabase) -> Any:
-    """Its confirmation stamped evidence, so the page serves that evidence's state."""
-
-    stored = await database[Collection.REGISTRIERUNGEN].find_one({"_id": REGISTRIERUNG_OID})
-    assert stored is not None
-
+async def registrierung_withdrawal(http: AsyncClient, _database: AsyncDatabase) -> Any:
     return await http.patch(
         f"{V}/registrierungen/{REGISTRIERUNG_OID}/einwilligung",
-        json=withdrawal(SPIELER_TEXT_VERSIONS, stored["einwilligung"], scope="internal", media=True),
+        json=person_press(SPIELER_TEXT_VERSION, website_name=False),
         headers=as_person(REGISTRANT),
     )
 
@@ -215,7 +206,7 @@ PRESSES: dict[str, tuple[Press, str, Collection, ObjectId, list[str]]] = {
     "a pupil's withdrawal": (
         lambda http, _database: http.patch(
             f"{V}/spieler/self/einwilligung",
-            json=withdrawal(SPIELER_TEXT_VERSIONS, own(SPIELER_TEXT_VERSIONS), scope="internal", media=False),
+            json=person_press(SPIELER_TEXT_VERSION, website_name=False, website_media=False),
             headers=as_person(PERSON),
         ),
         "withdrawal",
@@ -226,7 +217,7 @@ PRESSES: dict[str, tuple[Press, str, Collection, ObjectId, list[str]]] = {
     "a referee's withdrawal": (
         lambda http, _database: http.patch(
             f"{V}/schiedsrichter/{SCHIEDSRICHTER_OID}/einwilligung",
-            json=withdrawal(SCHIEDSRICHTER_TEXT_VERSIONS, own(SCHIEDSRICHTER_TEXT_VERSIONS), scope="kader_public", media=False),
+            json=person_press(SCHIEDSRICHTER_TEXT_VERSION, website_media=False),
             headers=as_person(PERSON),
         ),
         "withdrawal",
@@ -237,7 +228,7 @@ PRESSES: dict[str, tuple[Press, str, Collection, ObjectId, list[str]]] = {
     "a season seat's withdrawal": (
         lambda http, _database: http.patch(
             f"{V}/teams/{TEAM_OID}/saisons/{SAISON_ID}/einwilligung",
-            json=withdrawal(SEAT_TEXT_VERSIONS, seat(PERSON)["einwilligung"], scope="kontakt_data", media=True),
+            json=seat_press(whatsapp=False),
             headers=as_person(PERSON),
         ),
         "withdrawal",
@@ -248,7 +239,7 @@ PRESSES: dict[str, tuple[Press, str, Collection, ObjectId, list[str]]] = {
     "a pending application seat's withdrawal": (
         lambda http, _database: http.patch(
             f"{V}/bewerbungen/{BEWERBUNG_OID}/einwilligung",
-            json=withdrawal(SEAT_TEXT_VERSIONS, seat(PERSON)["einwilligung"], scope="kontakt_data_whatsapp", media=False),
+            json=seat_press(website_media=False),
             headers=as_person(PERSON),
         ),
         "withdrawal",

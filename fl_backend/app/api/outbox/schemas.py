@@ -55,7 +55,7 @@ class FLBanData(BaseReadModel):
 
     kind: Literal["ban"]
     ban_reason: str
-    barred_until_saison_id: str
+    last_day: CustomDateString
 
 
 class FLGrantData(BaseReadModel):
@@ -75,9 +75,9 @@ class FLGrantData(BaseReadModel):
     owner: bool
 
 
-# What a person ends that a holder carries out by hand: no code reaches the WhatsApp groups, a name on Instagram, or the
-# photos and videos already shown.
-type FLWithdrawalNoticeChoice = Literal["name", "whatsapp", "media"]
+# What a person ends that a holder carries out by hand: no code reaches the WhatsApp groups, Instagram, or the photos and
+# videos already shown on the website, while the name there goes with the next read.
+type FLWithdrawalNoticeChoice = Literal["website_media", "instagram_name", "instagram_media", "whatsapp"]
 
 
 class FLWithdrawalNoticeSeat(BaseReadModel):

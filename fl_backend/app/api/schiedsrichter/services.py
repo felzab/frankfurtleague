@@ -21,9 +21,10 @@ from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.exceptions import APIError, FieldFault, FieldPath, Subject
 from app.shared.einwilligung import is_confirmed
-from app.shared.einwilligung_evidence import TextVersions, compose_initial
+from app.shared.einwilligung_evidence import FLEinwilligungChoice, compose_initial
 from app.shared.folding import league_address, sign_in_identifier
 from app.shared.links import confirmation_deadline_from, deadline_passed
+from app.shared.retention import oldest_kept_saison_id
 from app.shared.schemas.bounds import BIRTH_DATE_MAX_AGE_YEARS, SCHIEDSRICHTER_MIN_AGE_YEARS
 from app.shared.schemas.confirmation import FLConfirmationViewExpired
 from app.shared.schemas.literals import FLConfirmationState
@@ -112,6 +113,33 @@ def build_erasure_due_filter(*, now: datetime) -> Mapping[str, Any]:
     return {f"{CONFIRMATION_FIELD}.deadline": {"$lt": clock.german_day(now)}, f"{EINWILLIGUNG_FIELD}.confirmed_at": None}
 
 
+def build_unbooked_due_pipeline(*, today: str, size: int, schiedsrichter_id: Any = None) -> list[Mapping[str, Any]]:
+    """The first `size` referees, or the one named, who neither confirmed in a kept season's year nor are booked in a kept season."""
+
+    oldest_kept = oldest_kept_saison_id(today)
+
+    return [
+        {
+            "$match": {
+                f"{EINWILLIGUNG_FIELD}.confirmed_at": {"$lt": f"{oldest_kept}-01-01"},
+                **({} if schiedsrichter_id is None else {"_id": schiedsrichter_id}),
+            }
+        },
+        {
+            "$lookup": {
+                "from": Collection.SPIELE,
+                "localField": "_id",
+                "foreignField": "schiedsrichter.schiedsrichter_id",
+                "pipeline": [{"$match": {"saison_id": {"$gte": oldest_kept}}}, {"$limit": 1}, {"$project": {"_id": 1}}],
+                "as": "booked",
+            }
+        },
+        {"$match": {"booked": {"$size": 0}}},
+        {"$project": {"_id": 1}},
+        {"$limit": size},
+    ]
+
+
 def build_lapsed_look_filter(*, today: str) -> Mapping[str, Any]:
     """Every row still naming who looked at a licence whose last day is behind `today`: the look vouches for nothing now."""
 
@@ -147,25 +175,14 @@ def compose_mint_update(*, today: str) -> dict[str, Any]:
     return {CONFIRMATION_FIELD: compose_confirmation(today=today)}
 
 
-def compose_einwilligung(*, scope: str, media: bool, today: str) -> dict[str, Any]:
-    """The record as the person's own press writes it, given and confirmed in that one press."""
-
-    return {
-        "scope": scope,
-        "confirmed_at": today,
-        "media": media,
-    }
-
-
 def compose_confirmation_update(
     *,
     first_name: str,
     last_name: str,
     phone: str,
     birth_date: str,
-    scope: str,
-    media: bool,
-    text_versions: TextVersions,
+    chosen: Mapping[FLEinwilligungChoice, bool],
+    text_version: str,
     today: str,
     at: str,
 ) -> Mapping[str, Any]:
@@ -173,7 +190,7 @@ def compose_confirmation_update(
 
     # Born whole rather than moved: the stamp refusal admits only a row whose stored block no answer
     # of this referee's stands on, and a dotted `$set` under a null block aborts the transaction.
-    record = compose_initial(block=compose_einwilligung(scope=scope, media=media, today=today), at=at, text_versions=text_versions)
+    record = compose_initial(confirmed_at=today, chosen=chosen, at=at, text_version=text_version)
 
     # The answer stops the clock: a confirmed entry stays until its person or the league ends it.
     return {

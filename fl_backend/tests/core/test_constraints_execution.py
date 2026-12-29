@@ -134,7 +134,7 @@ def valid_documents() -> dict[Collection, dict[str, Any]]:
         Collection.ACTION_LOG: action_log_document(
             "team.changed", by="admin@example.invalid", at=datetime(2026, 3, 15, 9, 30, tzinfo=UTC), record_id=TEAM_OID, label="Lessing"
         ),
-        Collection.BAN_LIST: ban_document("gesperrt@example.com", until="2031", _id=BAN_LIST_OID),
+        Collection.BAN_LIST: ban_document("gesperrt@example.com", _id=BAN_LIST_OID),
         Collection.INVITATIONS: invitation_document(INVITATION_OID, saison_id=SAISON_ID, team_id=TEAM_OID, token="the team's link"),
         Collection.REGISTRIERUNGEN: registrierung_document(
             REGISTRIERUNG_OID,

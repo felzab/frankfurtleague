@@ -20,7 +20,7 @@ let clock = 0;
 const MAIL: FLOutboxHandout = {
   id: "a".repeat(24),
   to: "person@example.org",
-  data: { kind: "ban", ban_reason: "Grund", barred_until_saison_id: "2627" },
+  data: { kind: "ban", ban_reason: "Grund", last_day: "2032-12-31" },
   token: null,
   secret: null,
   attempt: 1,

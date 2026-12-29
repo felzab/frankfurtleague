@@ -1,6 +1,6 @@
 import type {
   FLActionLogRetentionYears,
-  FLBanDurationSaisons,
+  FLBanDurationYears,
   FLConfirmationDeadlineDays,
   FLMailboxAnchorRetentionHours,
   FLOutboxRetentionDays,
@@ -23,8 +23,8 @@ export const KOSTENANTEIL_CAP_EUROS = 100;
  */
 export const CONFIRMATION_DEADLINE_DAYS = 14 satisfies FLConfirmationDeadlineDays;
 
-/** How many seasons a ban runs after its own: the ban list's dialog and the privacy notice state it. */
-export const BAN_DURATION_SAISONS = 5 satisfies FLBanDurationSaisons;
+/** How many years a ban runs past its own, to 31 December: the ban list's dialog and the privacy notice state it. */
+export const BAN_DURATION_YEARS = 5 satisfies FLBanDurationYears;
 
 /** The age from which a person may referee for the league. */
 export const SCHIEDSRICHTER_MIN_AGE = 16 satisfies FLSchiedsrichterMinAgeYears;

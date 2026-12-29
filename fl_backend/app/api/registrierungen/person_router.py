@@ -11,10 +11,10 @@ from pymongo.asynchronous.collection import AsyncCollection
 from app.api.account.services import (
     club_named_with,
     end_the_photo_in_session,
+    ended_by_a_holder,
     press_own_einwilligung,
     tell_the_holders_of_the_withdrawal_in_session,
     withdrawal_line,
-    withdrawn_by_hand,
 )
 from app.api.identity.crud import refuse_without_a_seat, refuse_without_a_signatory_seat
 from app.api.identity.lookup import RecordCollections, SubjectLookup
@@ -89,7 +89,7 @@ from app.shared.einwilligung import is_confirmed
 from app.shared.einwilligung_evidence import CHOICES, FLEinwilligungChoice
 from app.shared.folding import name_of
 from app.shared.schemas.custom import CustomObjectId
-from app.shared.schemas.einwilligung import FLAccountEinwilligungPayload
+from app.shared.schemas.einwilligung import FLSpielerEinwilligungPayload
 
 # A person's route in place of `bind_actor`: a seat holder signs in by code and holds no grant, so the
 # administrator's actor check would refuse every one of them.
@@ -327,19 +327,18 @@ async def admit(
                 expected_version=None,
                 return_document=ReturnDocument.BEFORE,
             )
-            renewed: dict[FLEinwilligungChoice, Any] = {
+            renewed: dict[FLEinwilligungChoice, bool] = {
                 choice: update["$set"][f"einwilligung.{choice}"] for choice in CHOICES if f"einwilligung.{choice}" in update["$set"]
             }
-            ended = withdrawal_line(blocks=[saved["einwilligung"]], chosen=renewed) or ()
-            if ended:
-                await end_the_photo_in_session(collection=spieler_collection, spieler_id=spieler_id, session=session)
+            if ended := withdrawal_line(blocks=[saved["einwilligung"]], chosen=renewed):
+                await end_the_photo_in_session(ended=ended, collection=spieler_collection, spieler_id=spieler_id, session=session)
                 await tell_the_holders_of_the_withdrawal_in_session(
                     collection=spieler_collection,
                     about=f"{Collection.SPIELER}/{spieler_id}",
                     name=name_of(registrierung_raw),
                     # Ahead of this season's squad row below: the name and the pictures stand with the squad they were shown in.
                     seat=await club_named_with(Collection.SPIELER, {"_id": spieler_id}, database=spieler_collection.database, session=session),
-                    withdrawn=withdrawn_by_hand(ended, scope="name"),
+                    withdrawn=ended_by_a_holder(ended),
                     erased=False,
                     now=germany_now,
                     session=session,
@@ -492,19 +491,19 @@ async def decline(
 @router.patch(
     f"{by_id('registrierung_id')}/einwilligung",
     status_code=status.HTTP_204_NO_CONTENT,
-    summary="Withdraw a pupil's own publication and media consent on their pending registration",
+    summary="Withdraw a pupil's own consents on their pending registration",
 )
 async def patch_einwilligung(
     registrierung_id: CustomObjectId,
-    einwilligung_data: FLAccountEinwilligungPayload,
+    einwilligung_data: FLSpielerEinwilligungPayload,
     identifier: PersonIdentifier,
     registrierungen_collection: RegistrierungenCollection,
     db: DBClient,
     germany_now: GermanyNow,
 ) -> None:
-    """Withdraw the publication scope or the media consent the signed-in pupil gave on their own pending registration.
+    """Withdraw the consents the signed-in pupil moved on their own pending registration.
 
-    A grant is refused, and a request moving neither choice writes nothing.
+    A grant is refused, and a request moving no choice writes nothing.
     """
 
     await press_own_einwilligung(

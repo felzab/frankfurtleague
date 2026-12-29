@@ -98,8 +98,8 @@ def registrierung(registrierung_id: ObjectId, team_id: ObjectId, *, confirmed: b
             birth_date="2009-05-04",
             today="2126-03-31",
             at="2126-03-31T08:00:00+00:00",
-            scope="internal",
-            media=False,
+            website_name=False,
+            website_media=False,
         )
         if confirmed
         else None,
@@ -126,9 +126,7 @@ async def _seed(database: AsyncDatabase, *, pupil: bool, records: bool) -> None:
                 email=EMAIL,
                 name="Lenore Quastenbach",
                 default_payment=20,
-                einwilligung=documents.own_einwilligung_document(
-                    text_versions=documents.SCHIEDSRICHTER_TEXT_VERSIONS, confirmed_at="2126-03-02"
-                ),
+                einwilligung=documents.own_einwilligung_document(text_version=documents.SCHIEDSRICHTER_TEXT_VERSION, confirmed_at="2126-03-02"),
                 confirmation={"token_hashes": ["c" * 64], "sent_at": "2126-03-01", "deadline": "2126-03-15"},
             ),
             # Entered by an administrator under the same address, never confirmed and since retired, as one address holds

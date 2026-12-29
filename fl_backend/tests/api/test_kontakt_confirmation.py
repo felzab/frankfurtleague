@@ -251,7 +251,13 @@ async def answer(
 ) -> Any:
     body: dict[str, Any] = {"token": token, "answer": answer}
     if answer == "given":
-        body |= {"birth_date": AN_ADULTS_BIRTHDATE, "whatsapp": True, "media": media, "text_versions": dict(documents.SEAT_TEXT_VERSIONS)}
+        body |= {
+            "birth_date": AN_ADULTS_BIRTHDATE,
+            "whatsapp": True,
+            "website_media": media,
+            "instagram_media": False,
+            "text_version": documents.SEAT_TEXT_VERSION,
+        }
 
     return await answered(
         database,
@@ -387,7 +393,7 @@ class TestTheLinkConfirms:
         assert before == []
         seat = row["kontakte"]["ansprechperson"]
         assert (seat["birth_date"], seat["einwilligung"]["confirmed_at"]) == (AN_ADULTS_BIRTHDATE, TODAY)
-        assert seat["einwilligung"]["scope"] == "kontakt_data_whatsapp"
+        assert seat["einwilligung"]["whatsapp"] is True
         assert row["kontakte"]["trainer"]["einwilligung"]["confirmed_at"] is None, "the press reached a seat its link does not open"
         assert after == [(SAISON_ID, "ansprechperson")]
 
@@ -427,7 +433,7 @@ class TestTheLinkConfirms:
         assert [mint.seats for mint in response.confirmations] == [[newly]]
         assert (view.seat, view.also_seat) == (newly, None)
         held = row["kontakte"][confirmed]
-        assert (held["einwilligung"]["confirmed_at"], held["einwilligung"]["scope"]) == ("2126-03-20", "kontakt_data")
+        assert (held["einwilligung"]["confirmed_at"], held["einwilligung"]["whatsapp"]) == ("2126-03-20", False)
         assert row["kontakte"][newly]["einwilligung"]["confirmed_at"] == TODAY, "the press confirmed nothing, so this case proves nothing"
 
     async def test_an_objection_empties_the_seat_and_records_it(self, mongo_replica_set_url: str):

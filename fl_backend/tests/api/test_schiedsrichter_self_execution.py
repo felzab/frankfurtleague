@@ -121,7 +121,7 @@ async def seed(database: AsyncDatabase, *, saison_status: str) -> None:
     )
     await database[Collection.SPIELORTE].insert_one(documents.spielort_document(SPIELORT, "Halle Ost"))
     await database[Collection.SPIELTAGE].insert_one(documents.spieltag_document(SPIELTAG, SAISON_ID, 1))
-    einwilligung = documents.own_einwilligung_document(text_versions=documents.SCHIEDSRICHTER_TEXT_VERSIONS, confirmed_at="2027-04-01")
+    einwilligung = documents.own_einwilligung_document(text_version=documents.SCHIEDSRICHTER_TEXT_VERSION, confirmed_at="2027-04-01")
     await database[Collection.SCHIEDSRICHTER].insert_many(
         [
             documents.schiedsrichter_document(schiedsrichter_id, email=email, name=name, default_payment=20, einwilligung=einwilligung)

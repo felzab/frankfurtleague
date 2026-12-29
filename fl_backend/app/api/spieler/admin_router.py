@@ -131,7 +131,9 @@ async def get_spieler_admin(
     await pull_one_from_db(collection=saisons_collection, db_filter={"_id": saison_id}, projection=["_id"])
     rows, team_names = await concurrently(
         aggregate_many_from_db(
-            collection=saison_spieler_collection, pipeline=build_kader_pipeline(saison_id=saison_id, team_id=None), collation=GERMAN_COLLATION
+            collection=saison_spieler_collection,
+            pipeline=build_kader_pipeline(saison_id=saison_id, team_id=None, for_the_administration=True),
+            collation=GERMAN_COLLATION,
         ),
         pull_saison_team_names(saison_teams_collection=saison_teams_collection, saison_id=saison_id),
     )

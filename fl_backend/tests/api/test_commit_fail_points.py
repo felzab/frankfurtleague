@@ -22,7 +22,6 @@ from app.core.collections import Collection
 from app.core.db import CLIENT_OPTIONS
 from app.core.recording import ACT_BY_KONTAKT, record_act
 from app.core.transactions import UNKNOWN_COMMIT_RESULT
-from app.shared.einwilligung_evidence import evidence_state_of
 from tests import austritt_corpus as austritt
 from tests import spiel_saves
 from tests import spielbestaetigung_corpus as spielbestaetigungen
@@ -30,7 +29,7 @@ from tests.acts import journal_records
 from tests.app_client import app_client, app_under_test
 from tests.config import ADMIN_KEY, ADMINISTRATORS, grants_for_the_suite
 from tests.database import a_clean_database
-from tests.documents import SPIELER_TEXT_VERSIONS, own_einwilligung_document, saison_document, spieler_document
+from tests.documents import SPIELER_TEXT_VERSION, own_einwilligung_document, person_press, saison_document, spieler_document
 from tests.erasure import erased_on_request
 from tests.erasure_corpus import (
     IDENTIFIER,
@@ -344,7 +343,7 @@ PERSON = "ortrud.zwiebelmayer@schule.example.org"
 PUPIL_OID = ObjectId("6890a1b2c3d4e5f607870011")
 PRESS_NOW = datetime(2126, 10, 3, 12, 0, tzinfo=ZoneInfo("Europe/Berlin"))
 RECORDED_TEAM = "Lessing"
-THEIR_EINWILLIGUNG = own_einwilligung_document(text_versions=SPIELER_TEXT_VERSIONS, confirmed_at="2126-09-02", media=True)
+THEIR_EINWILLIGUNG = own_einwilligung_document(text_version=SPIELER_TEXT_VERSION, confirmed_at="2126-09-02", website_media=True)
 
 
 def _person(email: str) -> StampedHeaders:
@@ -352,7 +351,7 @@ def _person(email: str) -> StampedHeaders:
 
 
 def _withdrawal(**choices: Any) -> dict[str, Any]:
-    return {"text_versions": dict(SPIELER_TEXT_VERSIONS), "evidence_state": evidence_state_of(blocks=[THEIR_EINWILLIGUNG]), **choices}
+    return person_press(SPIELER_TEXT_VERSION, **choices)
 
 
 @asynccontextmanager
@@ -381,7 +380,7 @@ class TestAPersonsOwnPress:
     ):
         """Catches the journal left to a commit that answered: this one landed and answered only that its time ran out."""
 
-        withdrawn = {"scope": "internal", "media": False}
+        withdrawn = {"website_name": False, "website_media": False}
 
         async def chosen(database: AsyncDatabase) -> dict[str, Any]:
             stored = await the_row(database, Collection.SPIELER, {"_id": PUPIL_OID})

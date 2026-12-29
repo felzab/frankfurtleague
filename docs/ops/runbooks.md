@@ -663,11 +663,10 @@ empties an unconfirmed one past its own day.
 
 **A consent withdrawn by mail is entered on „Widerrufe“, `/admin/withdrawals`, for the address the
 mail came from, and never by an erasure or an edit by hand.** Paste that address, tick exactly what
-the mail withdraws, and press „Eintragen“: „Namensnennung“ for the name a pupil's, a referee's or a
-registration's record publishes, „WhatsApp“ for a contact seat's WhatsApp consent, and „Fotos und
-Videos“ for the media consent on every record. A mail withdrawing its consent without naming one
-ticks all three. Where „WhatsApp“ is ticked, also stop writing to the person on WhatsApp and take
-them out of the WhatsApp groups
+the mail withdraws, and press „Eintragen“. A name, or photos and videos, have a box for the website
+and one for Instagram: tick both where the mail names no place. A mail withdrawing its consent
+without naming one ticks every box. Where „WhatsApp“ is ticked, also stop writing to the person on
+WhatsApp and take them out of the WhatsApp groups
 ([section 28](#28-ending-the-leagues-whatsapp-contact-with-a-person)). The entry reaches every
 record the address holds, and where the page's question says that nothing of it is granted, tell the
 person so. Only the person can consent again, on Konto's „Deine Einträge“, `/account/entries`.
@@ -687,17 +686,17 @@ says what to remove.
 - **A mail withdrawing on one record alone**, one season's seat say, is pointed to „Deine Einträge“,
   which withdraws record by record: the page withdraws on every record the address holds.
 - **A withdrawn name** leaves the public squad page and the fixture list at the next read, and
-  deletes a pupil's own photo in the same step; check the squad page before you answer. Take the
-  name off the league's Instagram by hand. An admission carries a registration's withdrawal onto the
-  pupil.
-- **A withdrawn media consent** deletes a pupil's own photo in the same step. Take down by hand, as
-  the privacy notice promises, every match picture the person is recognisable in, with „Foto
-  entfernen“ in the match's editor, and every photo, video or interview of them on the league's
-  Instagram.
+  deletes a pupil's own photo in the same step; check the squad page before you answer. A name
+  withdrawn for Instagram you take off the league's Instagram by hand. An admission carries a
+  registration's withdrawal onto the pupil.
+- **A withdrawn media consent**, the website's, deletes a pupil's own photo in the same step. Take
+  down by hand, as the privacy notice promises, whatever they are recognisable in at the place they
+  withdrew for: every match picture, with „Foto entfernen“ in the match's editor, and every photo,
+  video or interview on the league's Instagram.
 
-**A squad post on Instagram names whom the squad page names, for seasons from 2027 alone**, since
-the pupils of earlier seasons were asked for the website alone. A post showing a face beside a name
-needs both of that person's consents, the name's and the one to „Fotos und Videos“.
+**A post on Instagram names nobody whom the season's „Spieler“ list shows under „Kein Name auf
+Instagram“**, a choice of its filter „Stand“. A post showing a face beside a name also needs „Fotos
+und Videos auf Instagram“.
 
 **Taking a contact person off their seat is an erasure, unless the seat's own link still takes their
 Widerspruch.** On an application, which of the three cases below you are in is decided by that
@@ -810,11 +809,11 @@ what surfaces is somebody recognising the person or the school saying so.
 stores a barred address, and a link already mailed still opens. An administrator reads the
 applications alone, so only there does a person keep a barred address out: a pupil's registration is
 admitted by the team's contact people, whom nothing tells of a ban. It has to be confirmed first,
-though, and the link that confirms it is never mailed to a barred address. **A ban lapses five full
-seasons after the one it was entered under**, the season it was entered in not counting, and goes at
-the activation that runs past it. Lift one earlier from the page, once its reason is gone, as a
-person who lied about their age reaching the floor their seat asks for; a lift mails nobody, so a
-lift on a request is answered in that mail thread.
+though, and the link that confirms it is never mailed to a barred address. **A ban ends by itself on
+31 December, five years after the year it was entered in**, the day the page and the ban's own mail
+name. Lift one earlier from the page, once its reason is gone, as a person who lied about their age
+reaching the floor their seat asks for; a lift mails nobody, so a lift on a request is answered in
+that mail thread.
 
 ## 6. When personal data has been exposed
 
@@ -1083,8 +1082,8 @@ are the ones the owner kept for that deploy, each written to be run again.
 on the admin pages, so the frontend serves from step 5 on, and what the hold stops is §2's
 ([What the hold stops](#what-the-hold-stops)). Unheld, a pass would do harm nothing undoes:
 
-- **The pupils' deletion** would delete each pupil the season-after rule makes due, a returning
-  pupil whose squad row the snapshot predates among them, and nothing brings one back.
+- **The pupils' deletion** would delete each pupil due by the date, a returning pupil whose squad
+  row the snapshot predates among them, and nothing brings one back.
 - **The fixture confirmations** would mail seat holders and referees whose erasure has not run
   again, and the retention sweep would remind the seats of erased people.
 - **The drain** would send what the snapshot held unsent.
@@ -1143,17 +1142,16 @@ whose ids the `removal` lines name. An id the snapshot does not hold needs nothi
 fields of its line, the person's evidence having gone with the lost window:
 
 - **A withdrawal** is set again on its record; a seat's in the `einwilligung` of each seat its
-  `seats` name, and no other. A pupil's withdrawal of either choice also deletes the `pictures`
-  document whose `owner_id` is that pupil, as the withdrawal did.
+  `seats` name, and no other. A pupil's withdrawal of either choice for the website also deletes the
+  `pictures` document whose `owner_id` is that pupil, as the withdrawal did.
 - **A seat's Widerspruch** empties its seats again.
 - **A referee's** erases the entry again: its file sets the record's `confirmation.deadline` to the
   day before the run, so the next hourly pass erases it as an objection does, its coming bookings
   with it.
 
-A line names the choice and no value, and each choice withholds by one value on each kind of record.
-`scope` is set to `internal` on a pupil, a referee or a registration, and to `kontakt_data` on a
-seat. `media` is set to `false`. A choice granted since by evidence later than the line stands. A
-person who made one of these acts and whose record the restore does not hold needs nothing.
+A line names each choice by its field in the `einwilligung` block, and the file sets it to `false`.
+A choice granted since by evidence later than the line stands. A person who made one of these acts
+and whose record the restore does not hold needs nothing.
 
 **Then run each erasure again on „Löschungen“, with the address its line shows**: keyed on the
 address, the erasure reaches every other record it names. Read it in the restored rows, in this
@@ -1225,9 +1223,9 @@ undid the erasures, and which nothing re-runs:
   others there. The mail thread that asked for each is the record, the log having rolled back with
   it.
 
-**Then activate again each season whose activation the snapshot predates**, last of all: the first
-pass after the hold runs the pupils' deletion over the state the steps above re-entered. Its
-deletions are re-derived: it writes no line.
+**Then activate again each season whose activation the snapshot predates.** The first pass after the
+hold runs the pupils' deletion over the state the steps above re-entered. Its deletions follow the
+date again: it writes no line.
 
 **Once the hold lifts, the first pass runs a minute after the boot**, pinging the heartbeat, and the
 drain sends what waited, so these follow:
@@ -1851,19 +1849,19 @@ removes them from every group of the league's WhatsApp community by hand** when:
 - a team's contacts editor replaces or empties their seat, unless another seat of theirs allows
   WhatsApp;
 - no seat holds a member of a group with WhatsApp allowed, from 2027-01-06;
-- a season's contact seats are cleared, by the first hourly pass after the activation that ends the
-  season following theirs. Before that activation, read the seats of the season before the one it
-  ends, and do so for each person there whom no seat of a later season holds with WhatsApp allowed.
+- a season's contact seats are cleared, on 1 January once the year after their season is over. In
+  the December before, read that season's seats, and do so for each person there whom no seat of a
+  later season holds with WhatsApp allowed.
 
 ## 29. Match pictures, and taking a picture down
 
-**In a match picture, on the website and on Instagram, nobody without the media consent is
-recognisable.** A crowd in the background where nobody stands out needs none. Crop the picture, blur
-the person or leave the picture out. The card „Fotos“ in the match's editor lists under „Ohne
-Einwilligung“ everyone of the match without the consent: both squads, players taken out included,
-both teams' confirmed contact people and the referee. Anyone it cannot know, a guest or a spectator
-say, counts as without it. Nothing checks an upload, and „Fotos hochladen“ shows the pictures at
-once.
+**In a match picture nobody is recognisable who has not consented to photos and videos for the place
+it is shown, the website or Instagram.** A crowd in the background where nobody stands out needs
+none. Crop the picture, blur the person or leave the picture out. The card „Fotos“ in the match's
+editor lists under „Ohne Einwilligung“ everyone of the match without one of the two consents, saying
+where only one place is allowed: both squads, players taken out included, both teams' confirmed
+contact people and the referee. Anyone it cannot know, a guest or a spectator say, counts as without
+it. Nothing checks an upload, and „Fotos hochladen“ shows the pictures at once.
 
 ### Deciding a report
 

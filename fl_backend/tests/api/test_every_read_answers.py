@@ -55,8 +55,10 @@ BEWERBUNG = ObjectId("6890a1b2c3d4e5f607f00031")
 REGISTRIERUNG = ObjectId("6890a1b2c3d4e5f607f00041")
 REPORTED_PHOTO = ObjectId("6890a1b2c3d4e5f607f00052")
 
-CONSENTED_SCHIEDSRICHTER = documents.own_einwilligung_document(text_versions=documents.SCHIEDSRICHTER_TEXT_VERSIONS, confirmed_at="2126-01-10")
-CONSENTED_SPIELER = documents.own_einwilligung_document(text_versions=documents.SPIELER_TEXT_VERSIONS, confirmed_at="2126-01-10", media=True)
+CONSENTED_SCHIEDSRICHTER = documents.own_einwilligung_document(text_version=documents.SCHIEDSRICHTER_TEXT_VERSION, confirmed_at="2126-01-10")
+CONSENTED_SPIELER = documents.own_einwilligung_document(
+    text_version=documents.SPIELER_TEXT_VERSION, confirmed_at="2126-01-10", website_media=True
+)
 
 
 def _drawn() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
@@ -265,7 +267,7 @@ async def _seed(database: AsyncDatabase, phase: Phase) -> None:
     await database[Collection.ADDRESS_CHANGES].insert_one(
         documents.address_change_document(address=PERSON, email="pia.neu@example.com", token_hash=None, day="2126-02-20")
     )
-    await database[Collection.BAN_LIST].insert_one(documents.ban_document("gesperrt@example.com", until=NEXT_SAISON))
+    await database[Collection.BAN_LIST].insert_one(documents.ban_document("gesperrt@example.com"))
 
 
 def _path_values(phase: Phase) -> dict[str, str]:

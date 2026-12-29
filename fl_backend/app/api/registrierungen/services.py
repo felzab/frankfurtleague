@@ -12,7 +12,7 @@ from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.exceptions import APIError, link_invalid
 from app.shared.einwilligung import is_confirmed
-from app.shared.einwilligung_evidence import TextVersions, compose_initial, compose_renewed
+from app.shared.einwilligung_evidence import FLEinwilligungChoice, compose_initial, compose_renewed
 from app.shared.folding import person_name_key, sign_in_identifier
 from app.shared.links import deadline_passed
 from app.shared.mailbox import mailbox_pattern
@@ -239,22 +239,13 @@ def person_name(raw: Mapping[str, Any]) -> tuple[str, ...] | None:
 
 
 def compose_confirmation_update(
-    *, birth_date: str, scope: str, media: bool, text_versions: TextVersions, today: str, at: str
+    *, birth_date: str, chosen: Mapping[FLEinwilligungChoice, bool], text_version: str, today: str, at: str
 ) -> Mapping[str, Any]:
     """The one `$set` a confirmation is, the consent record beside the date, so no row holds a birthdate nobody consented to keeping."""
 
     # Born whole rather than moved: the submission stores no record and a second press is refused, so
     # no earlier choice stands on this block; the admission carries its evidence onto the person.
-    record = compose_initial(
-        block={
-            "scope": scope,
-            # This press is both the giving of the consent and the confirming of it.
-            "confirmed_at": today,
-            "media": media,
-        },
-        at=at,
-        text_versions=text_versions,
-    )
+    record = compose_initial(confirmed_at=today, chosen=chosen, at=at, text_version=text_version)
 
     return {"$set": {"birth_date": birth_date, "einwilligung": record}}
 

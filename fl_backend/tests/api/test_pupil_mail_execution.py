@@ -18,7 +18,7 @@ from app.core.collections import Collection
 from tests import documents
 from tests.acts import acting_as
 from tests.database import a_clean_database
-from tests.documents import SPIELER_TEXT_VERSIONS
+from tests.documents import SPIELER_TEXT_VERSION
 from tests.handles import wired
 from tests.isolation import InterleavedCollection
 from tests.records import record_collections
@@ -108,9 +108,8 @@ async def admit_a_registrierung(database: AsyncDatabase, client: AsyncMongoClien
         stufe="Q1",
         confirmed={
             "birth_date": "2009-05-04",
-            "scope": "internal",
-            "media": False,
-            "text_versions": SPIELER_TEXT_VERSIONS,
+            "chosen": documents.person_choices(),
+            "text_version": SPIELER_TEXT_VERSION,
             "today": "2026-03-31",
             "at": "2026-03-31T08:00:00+00:00",
         },

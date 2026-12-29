@@ -75,9 +75,9 @@ from app.shared.schemas.bounds import CONFIRMATION_DEADLINE_DAYS
 from app.shared.schemas.literals import FLAddressChangeWay
 from app.shared.tokens import hash_token
 from tests.documents import (
-    SCHIEDSRICHTER_TEXT_VERSIONS,
-    SEAT_TEXT_VERSIONS,
-    SPIELER_TEXT_VERSIONS,
+    SCHIEDSRICHTER_TEXT_VERSION,
+    SEAT_TEXT_VERSION,
+    SPIELER_TEXT_VERSION,
     action_log_document,
     aufstellung_document,
     ban_document,
@@ -88,6 +88,7 @@ from tests.documents import (
     invitation_document,
     mailbox_anchor_document,
     outbox_document,
+    person_choices,
     read_back_document,
     registrierung_confirmed,
     registrierung_document,
@@ -390,9 +391,8 @@ class MadeUpLeague:
                     last_name=last_name,
                     phone=SCHIEDSRICHTER_PHONE,
                     birth_date=self.day(-20 * 365),
-                    scope="internal",
-                    media=False,
-                    text_versions=SCHIEDSRICHTER_TEXT_VERSIONS,
+                    chosen=person_choices(),
+                    text_version=SCHIEDSRICHTER_TEXT_VERSION,
                     today=self.day(self.consented),
                     at=self.stamp(self.consented),
                 )["$set"]
@@ -706,16 +706,15 @@ class MadeUpLeague:
         }
 
     def confirmed_person(self, person: Mapping[str, Any], answered_on: int) -> dict[str, Any]:
-        """The same person after their own link: no WhatsApp and no media, each choice evidenced under a seat's wordings."""
+        """The same person after their own link: every answer a no, evidenced under a seat's wording."""
 
         answer = compose_seat_confirmation_update(
             kontakte={"trainer": person},
             seats=["trainer"],
             birth_date=self.day(-40 * 365),
             today=self.day(answered_on),
-            text_versions=SEAT_TEXT_VERSIONS,
-            whatsapp=False,
-            media=False,
+            chosen={"whatsapp": False, "website_media": False, "instagram_media": False},
+            text_version=SEAT_TEXT_VERSION,
             at=self.stamp(answered_on),
         )
         return applied({"kontakte": {"trainer": person}}, answer)["kontakte"]["trainer"]
@@ -884,15 +883,16 @@ class MadeUpLeague:
         self.spielbestaetigungen = [*vorschlaege, asked_schiedsrichter, *journey_requests, *stated_requests]
 
     def pupil(
-        self, first_name: str, last_name: str, consented_on: int | None = None, email: str | None = None, scope: str = "kader_public"
+        self, first_name: str, last_name: str, consented_on: int | None = None, email: str | None = None, *, website_name: bool = True
     ) -> dict[str, Any]:
-        """A pupil, consenting to `scope` and no media, aged sixteen and a half: old enough two months back."""
+        """A pupil, giving the name on the website alone unless told otherwise, aged sixteen and a half: old enough two months back."""
 
         on = self.consented if consented_on is None else consented_on
         einwilligung = compose_initial(
-            block={"scope": scope, "confirmed_at": self.day(on), "media": False},
+            confirmed_at=self.day(on),
+            chosen=person_choices(website_name=website_name),
             at=self.stamp(on),
-            text_versions=SPIELER_TEXT_VERSIONS,
+            text_version=SPIELER_TEXT_VERSION,
         )
         return spieler_document(
             ObjectId(),
@@ -936,7 +936,7 @@ class MadeUpLeague:
         self.mia = self.pupil(mia["first_name"], mia["last_name"], email=mia["address"])
         self.jonas = self.pupil(kader_pupil, "Ahornberg")
         self.lena = self.pupil(*LENA)
-        self.kaya = self.pupil("Kaya", "Kunz", scope="internal")
+        self.kaya = self.pupil("Kaya", "Kunz", website_name=False)
         self.ahorn = [self.pupil(*name) for name in AHORN_KADER]
         nominee = self.pupil("Karl", "Quast")
         retired_nominee = self.pupil("Rosa", "Reiter")
@@ -1015,9 +1015,8 @@ class MadeUpLeague:
                 confirmed=registrierung_confirmed(
                     birth_date=person["birth_date"],
                     today=einwilligung["confirmed_at"],
-                    at=einwilligung["evidence"]["scope"]["at"],
-                    scope=einwilligung["scope"],
-                    media=einwilligung["media"],
+                    at=einwilligung["evidence"]["website_name"]["at"],
+                    **{choice: einwilligung[choice] for choice in person_choices()},
                 )
                 if confirmed
                 else None,
@@ -1360,13 +1359,8 @@ class MadeUpLeague:
         ]
 
         access = PEOPLE["access"]
-        # Long enough for a phone's row to have to wrap it. None before a first season: a ban counts its five seasons from
-        # the running one, and the list refuses a ban while none runs (`ban_list_no_saison`).
-        self.ban_list = (
-            []
-            if self.first_year
-            else [ban_document(access["ban"], until="2031", ban_reason="Beleidigungen am Spielfeldrand", created_at=self.day(-30))]
-        )
+        # Long enough for a phone's row to have to wrap it.
+        self.ban_list = [ban_document(access["ban"], ban_reason="Beleidigungen am Spielfeldrand", created_at=self.day(-30))]
 
         def address_change(holder: str, way: FLAddressChangeWay, label: str, **step: Any) -> dict[str, Any]:
             """A running change as its start writes it, its links minted at their hand-outs, `step` the presses since."""

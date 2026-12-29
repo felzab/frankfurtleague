@@ -12,15 +12,14 @@ from pymongo.asynchronous.database import AsyncDatabase
 from app.api.identity.crud import find_own_entries
 from app.api.registrierungen.services import compose_decline_update
 from app.core.collections import Collection
-from app.shared.einwilligung_evidence import TextVersions
 from app.shared.folding import sign_in_identifier
 from tests.app_client import app_client, app_under_test
 from tests.config import ADMIN_KEY
 from tests.database import held_corpus, shared_client
 from tests.documents import (
     AUSTRITT,
-    SCHIEDSRICHTER_TEXT_VERSIONS,
-    SPIELER_TEXT_VERSIONS,
+    SCHIEDSRICHTER_TEXT_VERSION,
+    SPIELER_TEXT_VERSION,
     bewerbung_document,
     kontakte_document,
     kontaktperson_document,
@@ -93,8 +92,8 @@ def _person(email: str) -> StampedHeaders:
     return StampedHeaders(email, ADMIN_KEY, lane="person")
 
 
-def _einwilligung(text_versions: TextVersions = SPIELER_TEXT_VERSIONS) -> dict[str, Any]:
-    return own_einwilligung_document(text_versions=text_versions, confirmed_at="2026-09-02")
+def _einwilligung(text_version: str = SPIELER_TEXT_VERSION) -> dict[str, Any]:
+    return own_einwilligung_document(text_version=text_version, confirmed_at="2026-09-02")
 
 
 def _schiedsrichter(schiedsrichter_id: ObjectId, email: str, name: str, **fields: Any) -> dict[str, Any]:
@@ -103,7 +102,7 @@ def _schiedsrichter(schiedsrichter_id: ObjectId, email: str, name: str, **fields
         email=email,
         name=name,
         default_payment=20,
-        **{"einwilligung": _einwilligung(SCHIEDSRICHTER_TEXT_VERSIONS), "birth_date": "2000-05-09", **fields},
+        **{"einwilligung": _einwilligung(SCHIEDSRICHTER_TEXT_VERSION), "birth_date": "2000-05-09", **fields},
     )
 
 
@@ -114,7 +113,7 @@ def _seat(email: str, *, confirmed_at: str | None = "2026-09-03") -> dict[str, A
         email=email,
         phone="+49 69 90009101",
         birth_date="2000-05-09",
-        einwilligung={"date": "2026-09-01", "media": True},
+        einwilligung={"date": "2026-09-01", "website_media": True},
     )
 
 
@@ -138,7 +137,9 @@ def _registrierung(oid: ObjectId, email: str, *, answered: bool = True, first_na
     """A registration as its composers leave it, its pupil's own confirmation among them unless `answered` is false."""
 
     confirmed = (
-        registrierung_confirmed(birth_date="2008-05-09", today="2026-09-21", at="2026-09-21T08:00:00+00:00", scope="kader_public", media=True)
+        registrierung_confirmed(
+            birth_date="2008-05-09", today="2026-09-21", at="2026-09-21T08:00:00+00:00", website_name=True, website_media=True
+        )
         if answered
         else None
     )
@@ -262,18 +263,15 @@ async def test_the_account_page_serves_a_registrierung_as_its_pupil_stored_it(se
 
     assert response.status_code == 200, response.text
     [entry] = [entry for entry in response.json()["registrierungen"] if entry["registrierung_id"] == str(REGISTRIERUNG_NEW)]
-    assert {key: value for key, value in entry.items() if key != "evidence_state"} == {
+    assert entry == {
         "registrierung_id": str(REGISTRIERUNG_NEW),
         "team_name": "Schule3",
         "saison_id": ACTIVE,
-        "scope": "kader_public",
-        "media": True,
+        "einwilligung": {"website_name": True, "website_media": True, "instagram_name": False, "instagram_media": False},
         "first_name": "Wiltrudis",
         "last_name": "Ehrenpreis",
         "birth_date": "2008-05-09",
     }
-    assert set(entry["evidence_state"]) == {"scope", "media"}
-    assert all(isinstance(value, str) for value in entry["evidence_state"].values())
 
 
 @pytest.mark.db

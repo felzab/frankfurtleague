@@ -1,4 +1,4 @@
-import { ADMIN_COPY } from "@/core/copy/admin";
+import { einwilligungFacts } from "@/app/admin/(editor)/einwilligungFacts";
 import { COPY } from "@/core/copy/shared";
 import { dayOf } from "@/core/format";
 import { deliveryChip } from "@/features/outbox/deliveryChip";
@@ -17,8 +17,6 @@ import type {
 import type { ChipProps } from "@/kit/Chip";
 import type { Fact } from "@/kit/Facts";
 import type { SeatRow } from "@/kit/SeatRows";
-
-const EINWILLIGUNG = ADMIN_COPY.einwilligung;
 
 export type SeatTarget = {
   seat: FLKontaktSeat;
@@ -53,11 +51,7 @@ function standingOf(
 
 function answersOf(person: FLKontaktpersonAdmin | null): Fact[] {
   if (person === null || person.einwilligung.confirmed_at === null) return [];
-  const { scope, media } = person.einwilligung;
-  return [
-    { label: EINWILLIGUNG.whatsapp, value: scope === "kontakt_data_whatsapp" ? EINWILLIGUNG.yes : EINWILLIGUNG.no },
-    { label: EINWILLIGUNG.media, value: media ? EINWILLIGUNG.yes : EINWILLIGUNG.no },
-  ];
+  return einwilligungFacts(person.einwilligung);
 }
 
 /** One seat's row, and what its acts read: one row per person, the Trainer's carrying a second seat they hold. */

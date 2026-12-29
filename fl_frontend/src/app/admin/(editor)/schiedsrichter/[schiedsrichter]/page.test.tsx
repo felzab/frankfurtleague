@@ -53,7 +53,13 @@ const confirmed = (delivery: FLOutboxStatus | null): FLSchiedsrichterSingleRespo
       schein_seen_at: "2026-11-04T10:00:00+00:00",
       schein_state: "valid",
       state: "confirmed",
-      einwilligung: { confirmed_at: "2026-11-03", media: false, scope: "internal" },
+      einwilligung: {
+        confirmed_at: "2026-11-03",
+        website_name: false,
+        website_media: false,
+        instagram_name: false,
+        instagram_media: false,
+      },
     },
   };
 };

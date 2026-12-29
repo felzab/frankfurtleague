@@ -22,7 +22,7 @@ def seat_is_confirmed(person: Mapping[str, Any] | None) -> TypeGuard[Mapping[str
 NAME_IS_PUBLIC: Final[Mapping[str, Any]] = {
     "$and": [
         {"$eq": [{"$type": "$einwilligung"}, "object"]},
-        {"$eq": ["$einwilligung.scope", "kader_public"]},
+        {"$eq": ["$einwilligung.website_name", True]},
         {"$eq": [{"$type": "$einwilligung.confirmed_at"}, "string"]},
     ]
 }

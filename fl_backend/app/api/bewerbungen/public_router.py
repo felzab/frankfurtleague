@@ -108,7 +108,7 @@ from app.shared.links import deadline_passed, find_age_refusal, find_expired_tok
 from app.shared.mailbox import OPEN_LINKS_PER_MAILBOX, mailbox_anchor_ids, mailbox_of
 from app.shared.schemas.bounds import BEWERBUNG_KONTAKT_MIN_AGE_YEARS
 from app.shared.schemas.confirmation import FLConfirmationViewExpired, FLTokenPayload
-from app.shared.schemas.einwilligung import by_choice
+from app.shared.schemas.einwilligung import chosen_in
 from app.shared.schemas.literals import SIGNATORY_SEATS
 from app.shared.tokens import hash_token
 
@@ -478,9 +478,8 @@ async def post_confirmation(
                     seats=seats,
                     birth_date=birth_date,
                     today=today,
-                    text_versions=by_choice(answer_data.text_versions),
-                    whatsapp=answer_data.whatsapp,
-                    media=answer_data.media,
+                    chosen=chosen_in(answer_data),
+                    text_version=answer_data.text_version,
                     at=at,
                 ),
                 session=session,
@@ -559,9 +558,8 @@ async def post_confirmation(
                     seats=seats,
                     birth_date=birth_date,
                     today=today,
-                    text_versions=by_choice(answer_data.text_versions),
-                    whatsapp=answer_data.whatsapp,
-                    media=answer_data.media,
+                    chosen=chosen_in(answer_data),
+                    text_version=answer_data.text_version,
                     at=at,
                 ),
                 session=session,

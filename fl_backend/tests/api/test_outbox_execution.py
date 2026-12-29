@@ -56,7 +56,7 @@ DATABASE_NAME = worker_database("fl_outbox_test")
 INVITATION = ObjectId("6890a1b2c3d4e5f607f30001")
 REFERENCE = FLOutboxReference(collection=Collection.REGISTRIERUNGEN, id=INVITATION, seat=None)
 NORA = "nora.neu@beispielschule.example.org"
-BAN = FLBanData(kind="ban", ban_reason="Falsches Geburtsdatum", barred_until_saison_id="2127")
+BAN = FLBanData(kind="ban", ban_reason="Falsches Geburtsdatum", last_day="2131-12-31")
 
 
 def a_registrierung() -> dict[str, Any]:
@@ -319,7 +319,7 @@ class TestTheDrain:
         """The second of the ban's two checkpoints, which a ban entered in any spelling holds against the row's folded address."""
 
         async with on_a_database(mongo_replica_set_url) as (database, client):
-            await database[Collection.BAN_LIST].insert_one(ban_document(NORA.upper(), until="2999"))
+            await database[Collection.BAN_LIST].insert_one(ban_document(NORA.upper()))
             code = await owe(database, client, "sign-in-code/1", data=FLSignInCodeData(kind="sign_in_code"))
             linked = await owe(database, client, "link/1", data=FLSignInCodeData(kind="sign_in_code"), link=True)
             ban = await owe(database, client, "ban/1")

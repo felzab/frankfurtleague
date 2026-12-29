@@ -21,11 +21,17 @@ from app.core.clock import utc_stamp
 from app.core.collections import Collection
 from app.core.crud import ANCHOR_FIELD
 from app.readback import RECORD_MODELS
-from app.shared.einwilligung_evidence import CHOICES, EVIDENCE, TextVersions, compose_initial, compose_receipt
+from app.shared.einwilligung_evidence import EVIDENCE, compose_initial
 from app.shared.folding import league_address
 from app.shared.links import confirmation_deadline_from
 from app.shared.mailbox import mailbox_anchor_ids
-from app.shared.schemas.einwilligung import FLMediaTextVersion, FLNameKaderTextVersion, FLNameTextVersion, FLWhatsappTextVersion
+from app.shared.schemas.einwilligung import (
+    FLPersonChoices,
+    FLSchiedsrichterTextVersion,
+    FLSeatChoices,
+    FLSeatTextVersion,
+    FLSpielerTextVersion,
+)
 from app.shared.schemas.literals import KONTAKT_SEATS, FLAddressChangeWay
 from app.shared.tokens import hash_token
 
@@ -61,10 +67,28 @@ def label_of(alias: TypeAliasType) -> str:
     return get_args(alias.__value__)[0]
 
 
-# The labels each kind of record's press names, keyed by the choice each evidences.
-SEAT_TEXT_VERSIONS: Final[TextVersions] = {"scope": label_of(FLWhatsappTextVersion), "media": label_of(FLMediaTextVersion)}
-SPIELER_TEXT_VERSIONS: Final[TextVersions] = {"scope": label_of(FLNameKaderTextVersion), "media": label_of(FLMediaTextVersion)}
-SCHIEDSRICHTER_TEXT_VERSIONS: Final[TextVersions] = {"scope": label_of(FLNameTextVersion), "media": label_of(FLMediaTextVersion)}
+# The label each kind of record's press names.
+SEAT_TEXT_VERSION: Final = label_of(FLSeatTextVersion)
+SPIELER_TEXT_VERSION: Final = label_of(FLSpielerTextVersion)
+SCHIEDSRICHTER_TEXT_VERSION: Final = label_of(FLSchiedsrichterTextVersion)
+
+
+def person_choices(**given: bool) -> dict[Any, bool]:
+    """A pupil's or a referee's four answers, no but where `given` says otherwise."""
+
+    return {**dict.fromkeys(FLPersonChoices.model_fields, False), **given}
+
+
+def person_press(text_version: str, **moved: bool) -> dict[str, Any]:
+    """A press on a pupil's or a referee's record as the page sends one: the choices `moved`, and null for every other."""
+
+    return {**dict.fromkeys(FLPersonChoices.model_fields), **moved, "text_version": text_version}
+
+
+def seat_press(**moved: bool) -> dict[str, Any]:
+    """A press on a person's seats as the page sends one."""
+
+    return {**dict.fromkeys(FLSeatChoices.model_fields), **moved, "text_version": SEAT_TEXT_VERSION}
 
 
 def confirmed_instant(tag: str) -> str:
@@ -74,15 +98,12 @@ def confirmed_instant(tag: str) -> str:
 
 
 # A pupil's record as their own confirmation wrote it and their admission carried it onto the person,
-# publishing the name and no media.
+# giving the name on the website alone.
 EINWILLIGUNG: Final[Mapping[str, Any]] = compose_initial(
-    block={
-        "scope": "kader_public",
-        "confirmed_at": "2026-01-20",
-        "media": False,
-    },
+    confirmed_at="2026-01-20",
+    chosen=person_choices(website_name=True),
     at=confirmed_instant("2026-01-20"),
-    text_versions=SPIELER_TEXT_VERSIONS,
+    text_version=SPIELER_TEXT_VERSION,
 )
 
 
@@ -383,7 +404,7 @@ def outbox_document(
     """One owed mail's row as the outbox stores it, its id minted here, a ban notice about no record unless `data` says otherwise."""
 
     if data is None:
-        data = FLBanData(kind="ban", ban_reason="Falsches Geburtsdatum", barred_until_saison_id="2127")
+        data = FLBanData(kind="ban", ban_reason="Falsches Geburtsdatum", last_day="2131-12-31")
     owed = OwedMail(key=key, to=to, data=data, reference=reference)
     return read_back_document(Collection.OUTBOX, {"_id": ObjectId(), **row_of(owed, now=now, secret=None, valid_until=None), **fields})
 
@@ -594,16 +615,11 @@ def kontaktperson_document(
         # A blank stamp, which only a hand edit stores and every reader takes for none: nobody answered.
         block = {**seated, "confirmed_at": confirmed_at, **(einwilligung or {})}
     else:
-        # As the confirmation answers the seat: both choices with their evidence, judged against the seat as seated.
+        # As the confirmation answers the seat: every choice with its evidence.
         block = {**seated, "confirmed_at": confirmed_at, **(einwilligung or {})}
         if EVIDENCE not in block:
             receipt_at = at if at is not None else confirmed_instant(confirmed_at)
-            block[EVIDENCE] = {
-                choice: compose_receipt(
-                    saved=seated, choice=choice, value=block[choice], at=receipt_at, text_version=SEAT_TEXT_VERSIONS[choice]
-                )
-                for choice in CHOICES
-            }
+            block[EVIDENCE] = {choice: {"at": receipt_at, "text_version": SEAT_TEXT_VERSION} for choice in FLSeatChoices.model_fields}
 
     return {
         "first_name": first_name,
@@ -622,8 +638,8 @@ def confirmed_kenntnisnahme(*, date: str = "2026-01-15", confirmed_at: str = "20
     return dict(kontaktperson_document("Kenntnis", confirmed_at=confirmed_at, einwilligung={"date": date})["einwilligung"])
 
 
-def ban_document(address: str, *, until: str, **fields: Any) -> dict[str, Any]:
-    """One ban as the shipped write stores it, `until` with no default, since an activation lapses the row on it."""
+def ban_document(address: str, **fields: Any) -> dict[str, Any]:
+    """One ban as the shipped write stores it."""
 
     return read_back_document(
         Collection.BAN_LIST,
@@ -632,7 +648,6 @@ def ban_document(address: str, *, until: str, **fields: Any) -> dict[str, Any]:
             "address": league_address(address),
             "ban_reason": "Falsches Geburtsdatum bei der Anmeldung",
             "created_at": "2026-03-15",
-            "barred_until_saison_id": until,
             **fields,
         },
     )
@@ -699,17 +714,14 @@ def saison_spieler_document(spieler_id: Any, saison_id: str, team_id: Any, **fie
     )
 
 
-def own_einwilligung_document(*, text_versions: TextVersions, confirmed_at: str, at: str | None = None, **fields: Any) -> dict[str, Any]:
-    """A pupil's or a referee's consent as their own confirmation left it, publishing the name and no media, evidenced at `at`."""
+def own_einwilligung_document(*, text_version: str, confirmed_at: str, at: str | None = None, **fields: Any) -> dict[str, Any]:
+    """A pupil's or a referee's consent as their own confirmation left it, giving the name on the website alone, evidenced at `at`."""
 
     born = compose_initial(
-        block={
-            "scope": "kader_public",
-            "confirmed_at": confirmed_at,
-            "media": False,
-        },
+        confirmed_at=confirmed_at,
+        chosen=person_choices(website_name=True),
         at=at if at is not None else confirmed_instant(confirmed_at),
-        text_versions=text_versions,
+        text_version=text_version,
     )
 
     return {**born, **fields}
@@ -763,7 +775,7 @@ def confirmed_schiedsrichter_document(schiedsrichter_id: Any, email: str, name: 
         email=email,
         name=name,
         default_payment=20,
-        **{"einwilligung": own_einwilligung_document(text_versions=SCHIEDSRICHTER_TEXT_VERSIONS, confirmed_at=confirmed_at), **fields},
+        **{"einwilligung": own_einwilligung_document(text_version=SCHIEDSRICHTER_TEXT_VERSION, confirmed_at=confirmed_at), **fields},
     )
 
 
@@ -773,10 +785,10 @@ def kontakte_document(**seats: Any) -> dict[str, Any]:
     return {**dict.fromkeys(KONTAKT_SEATS), "trainer_is_also": None, **seats}
 
 
-def registrierung_confirmed(*, birth_date: str, today: str, at: str, scope: str, media: bool) -> dict[str, Any]:
-    """`registrierung_document`'s `confirmed` for a pupil's confirmation."""
+def registrierung_confirmed(*, birth_date: str, today: str, at: str, **given: bool) -> dict[str, Any]:
+    """`registrierung_document`'s `confirmed` for a pupil's confirmation, granting what `given` names."""
 
-    return {"birth_date": birth_date, "scope": scope, "media": media, "text_versions": SPIELER_TEXT_VERSIONS, "today": today, "at": at}
+    return {"birth_date": birth_date, "chosen": person_choices(**given), "text_version": SPIELER_TEXT_VERSION, "today": today, "at": at}
 
 
 def pupils_registrierung_document(
@@ -797,9 +809,7 @@ def pupils_registrierung_document(
         position="Mittelfeld",
         nummer="17",
         stufe="Q1",
-        confirmed=registrierung_confirmed(
-            birth_date="2009-05-04", today="2026-01-03", at="2026-01-03T08:00:00+00:00", scope="internal", media=False
-        )
+        confirmed=registrierung_confirmed(birth_date="2009-05-04", today="2026-01-03", at="2026-01-03T08:00:00+00:00", website_name=False)
         if confirmed
         else None,
         **fields,

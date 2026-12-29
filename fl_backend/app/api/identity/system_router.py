@@ -6,7 +6,7 @@ from pymongo.asynchronous.client_session import AsyncClientSession
 
 from app.api.ban_list.crud import address_is_barred
 from app.api.grants.crud import read_admin_tier_of
-from app.api.identity.crud import erase_if_still_due, erasure_due_page, find_sign_in, find_subject, saison_statuses, unreferenced_of
+from app.api.identity.crud import erase_if_still_due, erasure_due_page, find_sign_in, find_subject, unreferenced_of
 from app.api.identity.lookup import ErasureHandles, SubjectLookup
 from app.api.identity.schemas import (
     FLErasure,
@@ -16,7 +16,7 @@ from app.api.identity.schemas import (
     FLSignInResponse,
     FLSubjectResponse,
 )
-from app.api.identity.services import completed_saison_id
+from app.core.clock import german_day
 from app.core.concurrency import concurrently
 from app.core.dependencies import (
     AddressChangeReadCollection,
@@ -24,7 +24,6 @@ from app.core.dependencies import (
     DBClient,
     GermanyNow,
     GrantsReadCollection,
-    SaisonsCollection,
 )
 from app.core.middlewares import PASS
 from app.core.recording import ACT_BY_SYSTEM, record_act
@@ -126,25 +125,22 @@ async def get_references(
 # System-tier: the rule deletes whichever caller triggers it, and no person's session stands behind the hourly pass.
 @router.post(
     "/erasure/sweep",
-    summary="Delete the pupils the season-after rule makes due",
+    summary="Delete the pupils whose last squad season and the year after it are over",
     openapi_extra=PASS,
 )
 async def sweep_erasure(
-    saisons_collection: SaisonsCollection,
     collections: ErasureHandles,
     db: DBClient,
     germany_now: GermanyNow,
 ) -> FLErasureSweepResponse:
-    """Delete the pupils whose last squad season is over by a whole season, one at a time, and answer what went.
+    """Delete each pupil once the year after their last squad season has ended, one at a time, and answer what went.
 
     A pupil whose erasure fails is counted in `failed` and stays due, and those the call's deadline leaves are the next pass's.
     """
 
-    statuses = await saison_statuses(saisons_collection=saisons_collection)
-    saison_id = completed_saison_id(statuses)
     # One read's worth: the deadline cuts the call long before the read's last pupil, and the rest are the next pass's.
     page = await erasure_due_page(
-        statuses,
+        today=german_day(germany_now),
         size=LIST_LIMIT_DEFAULT,
         spieler_collection=collections.spieler_collection,
         registrierungen_collection=collections.registrierungen_collection,
@@ -153,7 +149,6 @@ async def sweep_erasure(
     async def erase_the_pupil_if_still_due(session: AsyncClientSession, row: Mapping[str, Any]) -> FLErasure | None:
         erased = await erase_if_still_due(
             row["_id"],
-            saisons_collection=saisons_collection,
             collections=collections,
             now=germany_now,
             session=session,
@@ -164,20 +159,18 @@ async def sweep_erasure(
                 collection=collections.spieler_collection,
                 action="retention.spieler",
                 by=ACT_BY_SYSTEM,
-                saison_id=saison_id,
                 count=erased.spieler,
                 session=session,
             )
 
         return erased
 
-    saved = await save_each(db=db, rows=page, save=erase_the_pupil_if_still_due, what="Spieler", clock="season after")
+    saved = await save_each(db=db, rows=page, save=erase_the_pupil_if_still_due, what="Spieler", clock="year after")
     # A `None` is a pupil no longer due, another call's erasure among them; no journal line, since the rule deletes them again
     # after a restore where a replay by hand would erase the whole address.
     erased = [answer for answer in saved.answers if answer is not None]
 
     return FLErasureSweepResponse(
-        completed_saison_id=saison_id,
         spieler=sum(answer.spieler for answer in erased),
         saison_spieler=sum(answer.saison_spieler for answer in erased),
         registrierungen=sum(answer.registrierungen for answer in erased),

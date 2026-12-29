@@ -17,7 +17,7 @@ export async function spielTroubleOf(seat?: Pick<TeamSeat, "team_id" | "saison_i
   const inGroup =
     seat !== undefined &&
     (await getAccountEinwilligungen()).seats.some(
-      (held) => held.team_id === seat.team_id && held.saison_id === seat.saison_id && held.scope === "kontakt_data_whatsapp",
+      (held) => held.team_id === seat.team_id && held.saison_id === seat.saison_id && held.einwilligung.whatsapp,
     );
   return { tone: "info", title: WORDS.title, text: inGroup ? [WORDS.inGroup] : WORDS.byMail(KONTAKT_LINK) };
 }

@@ -98,10 +98,10 @@ async def strip_the_saisons_pictures(
     *,
     pictures_collection: AsyncCollection,
     saison_id: str,
-    # The caller has judged the season after ended, outside this session: a past season never reopens, so that still holds.
+    # The caller has judged the season due by the date, which no later write takes back.
     session: AsyncClientSession,
 ) -> None:
-    """Once the season after `saison_id` has ended, every picture of its matches, their open reports going with them."""
+    """Every picture of the season's matches, their open reports going with them."""
 
     removed = await delete_many_from_db(collection=pictures_collection, db_filter={"saison_id": saison_id}, session=session)
     if removed.deleted_count:

@@ -2,25 +2,27 @@ from typing import Annotated, Final
 
 from pydantic import BaseModel, Field, StringConstraints
 
-from app.shared.schemas.bounds import SAISON_ID_LENGTH
 from app.shared.schemas.custom import SINGLE_LINE_PATTERN, CustomDateString, CustomNonEmptyString, CustomObjectId
 from app.shared.schemas.kontakt import CustomEmail, CustomStoredAddress
 from app.shared.schemas.responses import BasePayload, BaseReadModel
 
 
-class FLBanListRow(BaseModel):
-    """One ban as the list serves it."""
-
+class _Ban(BaseModel):
     id: CustomObjectId = Field(validation_alias="_id", serialization_alias="id")
     # Folded as every address payload is, so a check is an equality.
     address: CustomNonEmptyString
     ban_reason: CustomNonEmptyString
     created_at: CustomDateString
-    # The last season the ban covers, inclusive, served so an administrator can tell a lapsing ban from a standing one.
-    barred_until_saison_id: str = Field(min_length=SAISON_ID_LENGTH, max_length=SAISON_ID_LENGTH)
 
 
-class FLBanListRecord(FLBanListRow):
+class FLBanListRow(_Ban):
+    """One ban as the list serves it."""
+
+    # Inclusive, and worked out from the day it was entered, so the page and the pass that deletes it name one day.
+    last_day: CustomDateString
+
+
+class FLBanListRecord(_Ban):
     """One ban as the collection stores it, its address folded as the sign-in folds it, for the record models alone."""
 
     address: CustomStoredAddress

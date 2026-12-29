@@ -17,7 +17,7 @@ from tests.app_client import app_client, app_under_test
 from tests.config import SYSTEM_AUTH, build_test_config
 from tests.database import a_clean_database, refuse_writes_breaking
 from tests.documents import (
-    SPIELER_TEXT_VERSIONS,
+    SPIELER_TEXT_VERSION,
     own_einwilligung_document,
     rules_document,
     saison_document,
@@ -53,7 +53,7 @@ TEAM_NAME = "Adler"
 
 
 def einwilligung(*, confirmed_at: str = MAILED_ON_THE_MARK) -> dict[str, Any]:
-    stored = own_einwilligung_document(text_versions=SPIELER_TEXT_VERSIONS, confirmed_at=MAILED_ON_THE_MARK)
+    stored = own_einwilligung_document(text_version=SPIELER_TEXT_VERSION, confirmed_at=MAILED_ON_THE_MARK)
 
     return {**stored, "confirmed_at": confirmed_at}
 

@@ -17,7 +17,7 @@ from app.core.collections import Collection
 from app.shared.folding import name_of
 from app.shared.tokens import hash_token
 from tests.database import a_clean_database
-from tests.documents import SCHIEDSRICHTER_TEXT_VERSIONS, own_einwilligung_document, saison_document, schiedsrichter_document, spiel_document
+from tests.documents import SCHIEDSRICHTER_TEXT_VERSION, own_einwilligung_document, saison_document, schiedsrichter_document, spiel_document
 from tests.erasure import erased
 from tests.worker import worker_database
 
@@ -84,7 +84,7 @@ def seeded_schiedsrichter(schiedsrichter_id: ObjectId) -> dict[str, Any]:
         email=KONTAKT[schiedsrichter_id]["email"],
         name=SCHIEDSRICHTER_NAMES[schiedsrichter_id],
         default_payment=DEFAULT_PAYMENT,
-        einwilligung=own_einwilligung_document(text_versions=SCHIEDSRICHTER_TEXT_VERSIONS, confirmed_at=MINTED_ON, media=True),
+        einwilligung=own_einwilligung_document(text_version=SCHIEDSRICHTER_TEXT_VERSION, confirmed_at=MINTED_ON, website_media=True),
         kontakt=dict(KONTAKT[schiedsrichter_id]),
         # Seeded because the erasure adds no `$set` for any of the three: a row carrying none of
         # them would let a nulling write pass every case below.

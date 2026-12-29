@@ -24,7 +24,7 @@ def consent(**fields: Any) -> dict[str, Any]:
     """A pupil's record publishing their name and granting the media consent, unless `fields` says otherwise."""
 
     return documents.own_einwilligung_document(
-        text_versions=documents.SPIELER_TEXT_VERSIONS, confirmed_at="2026-01-20", **{"media": True, **fields}
+        text_version=documents.SPIELER_TEXT_VERSION, confirmed_at="2026-01-20", **{"website_media": True, **fields}
     )
 
 
@@ -35,9 +35,9 @@ class PhotoCase(NamedTuple):
 
 
 SHOWN: Final = PhotoCase("both consents", consent(), True)
-WITHHELD: Final = PhotoCase("the name withheld", consent(scope="internal"), False)
+WITHHELD: Final = PhotoCase("the name withheld", consent(website_name=False), False)
 
-CASES: Final = (SHOWN, WITHHELD, PhotoCase("media false", consent(media=False), False))
+CASES: Final = (SHOWN, WITHHELD, PhotoCase("media false", consent(website_media=False), False))
 
 
 def photo_id_of(case: PhotoCase) -> ObjectId:

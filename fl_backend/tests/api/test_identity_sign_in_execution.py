@@ -87,7 +87,7 @@ async def _seed(database: AsyncDatabase) -> None:
             REGISTRIERUNG_OID, REGISTERED, saison_id=ACTIVE_SAISON, team_id=TEAM_OIDS[0], token=str(REGISTRIERUNG_OID), confirmed=True
         )
     )
-    await database[Collection.BAN_LIST].insert_one(ban_document(BARRED, until=ACTIVE_SAISON))
+    await database[Collection.BAN_LIST].insert_one(ban_document(BARRED))
     await database[Collection.GRANTS].insert_one(
         {
             "_id": GRANT_OID,

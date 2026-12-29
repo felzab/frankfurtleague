@@ -24,7 +24,7 @@ from app.shared.schemas.custom import (
     CustomVersion,
     parse_empty_string_to_none,
 )
-from app.shared.schemas.einwilligung import FLSeatTextVersions
+from app.shared.schemas.einwilligung import FLSeatChoices, FLSeatTextVersion
 from app.shared.schemas.literals import (
     FLGruppenNames,
     FLKontaktRow,
@@ -520,18 +520,15 @@ FLBewerbungEinwilligungViewResponse = Annotated[
 ]
 
 
-class FLBewerbungEinwilligungGiven(BasePayload):
-    """One person's consent for one seat: their own birthdate, their two choices and the wording they saw."""
+# Its choices required: a page that forgot one is refused rather than read as a no.
+class FLBewerbungEinwilligungGiven(FLSeatChoices, BasePayload):
+    """One person's answer for one seat: their own birthdate, their choices and the wording they saw."""
 
     answer: Literal["given"]
     token: CustomToken
     # Unbounded here: the age is refused under a code of its own, never `payload_refused`.
     birth_date: CustomDateString
-    whatsapp: bool
-    # Required as `whatsapp` is: a page that forgot the switch is refused rather than read as a no.
-    media: bool
-    # The wordings the confirming person saw beside the two switches, which their evidence cites.
-    text_versions: FLSeatTextVersions
+    text_version: FLSeatTextVersion
 
 
 class FLBewerbungEinwilligungDeclined(BasePayload):

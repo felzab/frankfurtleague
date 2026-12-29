@@ -41,7 +41,7 @@ BEFORE_THE_CLOCK_FALLS_BACK = datetime(2026, 10, 25, 2, 59, 30, tzinfo=clock.GER
 MAIL = OwedMail(
     key="ban/1",
     to="nora.neu@beispielschule.example.org",
-    data=FLBanData(kind="ban", ban_reason="Falsches Geburtsdatum", barred_until_saison_id="2027"),
+    data=FLBanData(kind="ban", ban_reason="Falsches Geburtsdatum", last_day="2131-12-31"),
     reference=None,
     link=None,
 )

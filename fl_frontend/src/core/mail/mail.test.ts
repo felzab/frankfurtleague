@@ -55,7 +55,7 @@ const { drainOutbox, takeDrainCounts } = await import("./mail");
 const handed = (n: number, attempt = 1): FLOutboxHandout => ({
   id: String(n).padStart(24, "a"),
   to: `person${String(n)}@example.org`,
-  data: { kind: "ban", ban_reason: "Grund", barred_until_saison_id: "2627" },
+  data: { kind: "ban", ban_reason: "Grund", last_day: "2032-12-31" },
   token: null,
   secret: null,
   attempt,

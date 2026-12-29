@@ -66,7 +66,7 @@ from app.shared.schemas.bounds import (
     SESSION_BOUNDS,
     FLActionLogPageSize,
     FLAufstellungStartersMax,
-    FLBanDurationSaisons,
+    FLBanDurationYears,
     FLKontaktEmailMaxLength,
     FLTeamShorthandLength,
 )
@@ -154,7 +154,7 @@ MIRRORED_CONSTANTS: Final = (
     FLActorRole,
     FLAufstellungStartersMax,
     FLAuthFactor,
-    FLBanDurationSaisons,
+    FLBanDurationYears,
     FLEinwilligungTextVersion,
     FLErasedActorMarker,
     FLFetchTimeoutMs,

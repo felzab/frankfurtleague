@@ -227,7 +227,7 @@ async def seed(database: AsyncDatabase) -> None:
                 position="Abwehr",
                 stufe="Q2",
                 confirmed=documents.registrierung_confirmed(
-                    birth_date="2009-05-04", today="2026-03-29", at="2026-03-29T08:00:00+00:00", scope="internal", media=False
+                    birth_date="2009-05-04", today="2026-03-29", at="2026-03-29T08:00:00+00:00", website_name=False, website_media=False
                 ),
             ),
             documents.registrierung_document(

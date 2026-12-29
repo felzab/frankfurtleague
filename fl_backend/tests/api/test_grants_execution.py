@@ -441,7 +441,7 @@ class TestAHandover:
 
     async def test_the_owners_own_row_and_a_banned_address_are_refused(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url) as (database, client):
-            await database[Collection.BAN_LIST].insert_one(ban_document(BERND, until="2999"))
+            await database[Collection.BAN_LIST].insert_one(ban_document(BERND))
 
             found = [await refused_code(hand_over(database, client, OWNER_ID)), await refused_code(hand_over(database, client, BERND_ID))]
 

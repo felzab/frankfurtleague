@@ -163,6 +163,9 @@ const SPIELORDNUNG_TITLE = "Wettbewerbs- und Fußballordnung";
 // The day a legal page's words took effect, under its title.
 const legalAsOf = (day: CalendarDay) => `Stand: ${formatDateLong(day)}`;
 
+/** How long the privacy notice's table says a season's data of a person stands. */
+const YEAR_AFTER = "bis zum 31.\u00A0Dezember des Jahres nach der Saison";
+
 /**
  * The bounds the code holds that the privacy notice's retention table states, the frontend's and the ones the backend
  * publishes, passed by its page. An hour read „1 Stunde“ is typed as its one figure, the singular being the sentence's.
@@ -175,8 +178,8 @@ type RetentionBounds = {
   hashHours: 1;
   /** The days a session's row stands past its last use, which the library's sliding expiry and the TTL index keep. */
   sessionDays: number;
-  /** How many seasons after its own a ban runs, the backend's `BAN_DURATION_SAISONS`. */
-  banSaisons: number;
+  /** How many years past its own a ban runs, the backend's `BAN_DURATION_YEARS`. */
+  banYears: number;
   /** The years the Protokoll keeps a row, which the table states in months. */
   actionLogYears: number;
   /** The days a sent or given-up mail's row stands. */
@@ -235,8 +238,6 @@ export const SERVER_COPY = catalogue({
     admin_address: "Diese Adresse gehört zur Verwaltung.",
     /** An erasure, by an administrator who is not the owner, of the address a holder's pending change moves to. */
     foreign_address_change: `Ein ${GRANT} wechselt zu dieser Adresse, löschen kann nur die ${ownerTier}.`,
-    /** A ban entered while no season runs, which a page read again offers just the same. */
-    ban_list_no_saison: "Es läuft keine Saison.",
     /** An address change's start, for an address holding no record. */
     address_change_nothing: COPY.shared.nothingAtAddress,
     /** The new address another person stands at, a pupil, an entry or a grant, on the re-send, which holds no box. */
@@ -629,7 +630,7 @@ export const SERVER_COPY = catalogue({
       subject: "Deine E-Mail-Adresse ist gesperrt",
       lead: "Die Verwaltung hat deine E-Mail-Adresse gesperrt.",
       effect: "Mit ihr kannst du dich nicht anmelden und bekommst keine E-Mails der Liga.",
-      ends: (saison: string) => `Die Sperre endet nach der ${COPY.shared.saisonNameBound(saison)} von selbst.`,
+      ends: (day: string) => `Die Sperre endet am ${day} von selbst.`,
     },
 
     /** The notice to every holder and the person named, by what changed. */
@@ -689,16 +690,17 @@ export const SERVER_COPY = catalogue({
       factsTitle: ADMIN_COPY.spieler.person,
       lead: (name: string, withdrawn: readonly FLWithdrawalNoticeChoice[], seat: FLWithdrawalNoticeSeat | null) => {
         // By commas alone, since „Fotos und Videos“ holds an „und“ of its own.
-        const consents = withdrawn.map((choice) => ADMIN_COPY.withdrawal.choice[choice]).join(", ");
+        const consents = withdrawn.map((choice) => ADMIN_COPY.einwilligung.choice[choice]).join(", ");
         const where = seat === null ? "" : ` für ${seat.team} in der ${COPY.shared.saisonNameBound(seat.saison_id)}`;
 
         return [{ strong: name }, ` hat${where} widerrufen: ${consents}.`] as const;
       },
       /** What the holder does, one sentence per consent withdrawn. */
       act: {
-        name: "Entferne den Namen von Instagram.",
         whatsapp: "Schreib der Person nicht mehr über WhatsApp und entferne sie aus allen WhatsApp-Gruppen der Liga.",
-        media: "Entferne die Fotos, Videos und Interviews von der Website und von Instagram.",
+        website_media: "Entferne die Fotos, Videos und Interviews von der Website.",
+        instagram_name: "Entferne den Namen von Instagram.",
+        instagram_media: "Entferne die Fotos, Videos und Interviews von Instagram.",
       } satisfies Record<FLWithdrawalNoticeChoice, string>,
       /** The day the administrators commit to carrying it out by, one month on, around that day set semibold. */
       deadline: (day: string) => ["Erledige alles bis zum ", { strong: day }, "."] as const,
@@ -1025,18 +1027,18 @@ export const SERVER_COPY = catalogue({
       publishedName: {
         question: "Steht mein Name auf der Website?",
         answer:
-          "Wenn du bei deiner Registrierung eingewilligt hast, stehen dein Vorname und der Anfangsbuchstabe deines Nachnamens auf der Website und auf Instagram. Sonst steht dort „anonym“.",
+          "Nur mit deiner Einwilligung. Dann stehen dort dein Vorname und der Anfangsbuchstabe deines Nachnamens, sonst „anonym“. Für Instagram fragen wir dich einzeln.",
       },
       media: {
         question: "Gibt es Fotos von mir?",
         answer:
-          "Fotos, Videos und Interviews von dir zeigen wir nur mit deiner Einwilligung, hier und auf Instagram. Jedes Foto kannst du öffnen und melden.",
+          "Fotos, Videos und Interviews von dir zeigen wir nur mit deiner Einwilligung, die du für die Website und für Instagram einzeln gibst. Jedes Foto kannst du öffnen und melden.",
       },
       retention: {
         question: "Wie lange speichert die Liga meine Daten?",
         answer: (privacyNotice: TextLink) =>
           [
-            "Die Daten aller Spielerinnen und Spieler werden spätestens am Ende der Saison nach ihrer letzten im Kader gelöscht. Alles Weitere findest du unter „",
+            "Die Daten aller Spielerinnen und Spieler werden spätestens am 31.\u00A0Dezember des Jahres nach ihrer letzten Saison im Kader gelöscht. Alles Weitere findest du unter „",
             privacyNotice,
             "“.",
           ] as const,
@@ -1289,8 +1291,8 @@ export const SERVER_COPY = catalogue({
         record:
           "Auf der Website stehen Kader, Aufstellungen, Tore, Torschützenlisten, Karten, Name und Anschrift der Schulen, Beschreibungen von Teams und der Grund für einen Rückzug oder eine Disqualifikation.",
         names:
-          "Nur mit deiner Einwilligung zeigen wir deinen Vornamen und den Anfangsbuchstaben deines Nachnamens, auf der Website und auf Instagram. Sonst steht auf der Website „anonym“. Trikotnummer, Position und Rolle im Kader zeigen wir nur neben deinem Namen.",
-        media: "Fotos, Videos und Interviews von dir zeigen wir ebenfalls nur mit deiner Einwilligung, auf der Website und auf Instagram.",
+          "Nur mit deiner Einwilligung zeigen wir deinen Vornamen und den Anfangsbuchstaben deines Nachnamens. Du gibst sie für die Website und für Instagram einzeln. Ohne sie steht auf der Website „anonym“. Trikotnummer, Position und Rolle im Kader zeigen wir nur neben deinem Namen.",
+        media: "Auch Fotos, Videos und Interviews von dir zeigen wir nur mit deiner Einwilligung, für die Website und für Instagram einzeln.",
         organisers:
           "Mit ihrer Einwilligung nennen wir die Vornamen der Personen, die die Liga organisieren, auch in Quellcode und Programmpaketen, deren frühere Versionen sie auch nach einem Widerruf behalten.",
       },
@@ -1331,7 +1333,7 @@ export const SERVER_COPY = catalogue({
             name: "Bewerbung und Kontaktpersonen",
             content: "Schule, Team, Name, Kontaktdaten, Geburtsdatum, Bestätigung, Einwilligungen",
             period: (bound: RetentionBounds) =>
-              `${boundBy(formatNumber(bound.confirmationDays), "Tage")}, wenn unbestätigt oder abgelehnt; ohne Entscheidung bis zum Beginn der Saison; sonst bis zum Ende der Saison danach`,
+              `${boundBy(formatNumber(bound.confirmationDays), "Tage")}, wenn unbestätigt oder abgelehnt; ohne Entscheidung bis zum Beginn der Saison; sonst ${YEAR_AFTER}`,
           },
           { name: "WhatsApp-Gruppen", content: "Name, Telefonnummer", period: "bis dein Sitz endet oder du widerrufst" },
           {
@@ -1340,22 +1342,22 @@ export const SERVER_COPY = catalogue({
             period: (bound: RetentionBounds) =>
               `${boundBy(formatNumber(bound.confirmationDays), "Tage")}, wenn unbestätigt oder abgelehnt; sonst bis zur Aufnahme, längstens bis zum Ende der Saison`,
           },
-          // A returning pupil's earlier squad rows stand until the season after their last.
+          // A returning pupil's earlier squad rows stand until the year after their last.
           {
             name: "Kader und Aufstellungen",
             content: "Name, E-Mail-Adresse, Geburtsdatum, Trikotnummer, Position, Stufe, Rolle, Freigabe, Einwilligungen, Foto",
-            period: "bis zum Ende der Saison nach deiner letzten im Kader",
+            period: "bis zum 31.\u00A0Dezember des Jahres nach deiner letzten Saison im Kader",
           },
           {
             name: "Schiedsrichter",
             content: "Name, Kontaktdaten, Geburtsdatum, Team, Honorar, Schiedsrichterschein, Einwilligungen",
             period: (bound: RetentionBounds) =>
-              `${boundBy(formatNumber(bound.confirmationDays), "Tage")} ab dem letzten Link, wenn unbestätigt; sonst bis du oder wir den Eintrag beenden`,
+              `${boundBy(formatNumber(bound.confirmationDays), "Tage")} ab dem letzten Link, wenn unbestätigt; sonst bis zum 31.\u00A0Dezember des Jahres nach deiner letzten Saison`,
           },
           {
             name: "Veröffentlichtes mit Einwilligung",
             content: "Name auf Instagram, Namen der Organisatoren, Fotos, Videos, Interviews",
-            period: "bis du widerrufst; Fotos von Spielen auf der Website längstens bis zum Ende der Saison danach",
+            period: `bis du widerrufst; Fotos von Spielen auf der Website längstens ${YEAR_AFTER}`,
           },
           { name: "Gemeldete Bilder", content: "Grund, Notiz, E-Mail-Adresse", period: "bis zur Entscheidung" },
           {
@@ -1367,12 +1369,12 @@ export const SERVER_COPY = catalogue({
           {
             name: "Freie Texte zu Spielen",
             content: "Gründe beim Ablehnen eines Termins und beim Eintragen einer Antwort, Bemerkungen",
-            period: "bis zum Ende der Saison danach",
+            period: YEAR_AFTER,
           },
           {
             name: "Gesperrte Adresse",
             content: "Adresse, Grund, Datum",
-            period: (bound: RetentionBounds) => `bis zum Ende der ${boundBy(formatOrdinal(bound.banSaisons), "Saison")} danach`,
+            period: (bound: RetentionBounds) => `bis zum 31.\u00A0Dezember des ${boundBy(formatOrdinal(bound.banYears), "Jahres")} danach`,
           },
           // The tier by the words its chips show.
           {

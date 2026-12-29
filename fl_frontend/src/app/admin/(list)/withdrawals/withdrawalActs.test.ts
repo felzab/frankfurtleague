@@ -40,12 +40,17 @@ beforeEach(() => {
 describe("the withdrawal's question", () => {
   // The harm: a row per kind lists choices with „und“, which „Fotos und Videos“ holds too, so the list reads ambiguously.
   it("sends every ticked box to the dry run as its choice, and asks over each choice with the kinds it ends on", async () => {
-    held.report = { ...NOTHING, spieler: ["name", "media"], kontakt_seats: ["whatsapp", "media"] };
+    held.report = { ...NOTHING, spieler: ["website_name", "website_media"], kontakt_seats: ["website_media", "whatsapp"] };
 
-    const answer = await readWithdrawal(form("name", "whatsapp", "media"));
+    const answer = await readWithdrawal(form("website_name", "website_media", "whatsapp"));
 
     expect(backend.sent.map(({ method, path, search, body }) => ({ method, path, search: search.toString(), body }))).toStrictEqual([
-      { method: "POST", path: "/identity/withdrawal", search: "dry_run=true", body: { email: SENDER, choices: ["name", "whatsapp", "media"] } },
+      {
+        method: "POST",
+        path: "/identity/withdrawal",
+        search: "dry_run=true",
+        body: { email: SENDER, choices: ["website_name", "website_media", "whatsapp"] },
+      },
     ]);
     expect(answer).toStrictEqual({
       ok: true,
@@ -54,15 +59,15 @@ describe("the withdrawal's question", () => {
           subject: ADMIN_COPY.withdrawal.object,
           consequence: ADMIN_COPY.withdrawal.consequence,
           facts: [
-            { label: ADMIN_COPY.withdrawal.choice.name, value: ADMIN_COPY.withdrawal.ended([COPY.shared.spieler]) },
-            { label: ADMIN_COPY.withdrawal.choice.whatsapp, value: ADMIN_COPY.withdrawal.ended([ADMIN_COPY.erasure.count.teamSeats]) },
+            { label: ADMIN_COPY.einwilligung.choice.website_name, value: ADMIN_COPY.withdrawal.ended([COPY.shared.spieler]) },
             {
-              label: ADMIN_COPY.withdrawal.choice.media,
+              label: ADMIN_COPY.einwilligung.choice.website_media,
               value: ADMIN_COPY.withdrawal.ended([COPY.shared.spieler, ADMIN_COPY.erasure.count.teamSeats]),
             },
+            { label: ADMIN_COPY.einwilligung.choice.whatsapp, value: ADMIN_COPY.withdrawal.ended([ADMIN_COPY.erasure.count.teamSeats]) },
           ],
         },
-        input: { email: SENDER, choices: ["name", "whatsapp", "media"] },
+        input: { email: SENDER, choices: ["website_name", "website_media", "whatsapp"] },
       },
     });
   });
@@ -76,15 +81,15 @@ describe("the withdrawal's question", () => {
 
   // The harm: a question over nothing, whose press then records nothing and says it entered a withdrawal.
   it("refuses an address on which nothing ticked is granted", async () => {
-    expect(await readWithdrawal(form("media"))).toStrictEqual({ ok: false, reason: SERVER_COPY.actAnswer.withdrawal.nothingGranted });
+    expect(await readWithdrawal(form("instagram_media"))).toStrictEqual({ ok: false, reason: SERVER_COPY.actAnswer.withdrawal.nothingGranted });
   });
 });
 
 describe("the withdrawal's entry", () => {
   it("posts the entry once, with no dry run, and answers done", async () => {
-    expect(await enterWithdrawal({ email: SENDER, choices: ["name"] })).toStrictEqual({ ok: true, value: undefined });
+    expect(await enterWithdrawal({ email: SENDER, choices: ["website_name"] })).toStrictEqual({ ok: true, value: undefined });
     expect(backend.sent.map(({ method, path, search, body }) => ({ method, path, search: search.toString(), body }))).toStrictEqual([
-      { method: "POST", path: "/identity/withdrawal", search: "", body: { email: SENDER, choices: ["name"] } },
+      { method: "POST", path: "/identity/withdrawal", search: "", body: { email: SENDER, choices: ["website_name"] } },
     ]);
   });
 });

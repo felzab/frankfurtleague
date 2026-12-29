@@ -41,7 +41,7 @@ TODAY = "2126-04-01"
 # A pupil's answer to their link, as the confirmation writes it.
 ANSWERED = compose_confirmation_update(
     **documents.registrierung_confirmed(
-        birth_date="2009-05-04", today=TODAY, at=documents.confirmed_instant(TODAY), scope="kader_public", media=False
+        birth_date="2009-05-04", today=TODAY, at=documents.confirmed_instant(TODAY), website_name=True, website_media=False
     )
 )
 # Every season's start unless a case says so: after `TODAY`, so an entry made today is an ordinary one.

@@ -40,7 +40,7 @@ def spiel(spiel_nr: int, home: str, away: str, ergebnis: str | None = None) -> d
 
 
 def pupil(first_name: str) -> dict[str, Any]:
-    published = documents.own_einwilligung_document(text_versions=documents.SPIELER_TEXT_VERSIONS, confirmed_at="2026-01-20")
+    published = documents.own_einwilligung_document(text_version=documents.SPIELER_TEXT_VERSION, confirmed_at="2026-01-20")
     return documents.spieler_document(ObjectId(), first_name, "Müller", einwilligung=published)
 
 

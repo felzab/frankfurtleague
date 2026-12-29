@@ -85,7 +85,7 @@ const WITHDRAWAL: FLWithdrawalNoticeData = {
   name: NAME,
   seat: { team: TEAM, saison_id: SAISON },
   phone: COPY.shared.field.examplePhone,
-  withdrawn: ["whatsapp", "media"],
+  withdrawn: ["whatsapp", "website_media"],
   erased: false,
   withdrawn_on: "2030-03-01",
 };
@@ -449,14 +449,14 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
   ban: {
     group: "accessAndPrivacy",
     roles: EVERY_ROLE,
-    cases: [{ ...MAILED, key: "default", data: { kind: "ban", ban_reason: REASON, barred_until_saison_id: SAISON } }],
+    cases: [{ ...MAILED, key: "default", data: { kind: "ban", ban_reason: REASON, last_day: "2035-12-31" } }],
   },
   withdrawal_notice: {
     group: "accessAndPrivacy",
     roles: ["administration"],
     cases: [
       { ...MAILED, key: "withdrawn", data: WITHDRAWAL },
-      { ...MAILED, key: "withdrawn_pupil", data: { ...WITHDRAWAL, phone: null, withdrawn: ["name", "media"] } },
+      { ...MAILED, key: "withdrawn_pupil", data: { ...WITHDRAWAL, phone: null, withdrawn: ["instagram_name", "instagram_media"] } },
       { ...MAILED, key: "erased", data: { ...WITHDRAWAL, erased: true } },
     ],
   },

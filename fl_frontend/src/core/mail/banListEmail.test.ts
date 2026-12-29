@@ -8,7 +8,7 @@ describe("a ban's notice", () => {
   it("closes on the objection, as a paragraph of its own", () => {
     const mail = mailFor(
       "ban",
-      { kind: "ban", ban_reason: "Wiederholt gemeldet", barred_until_saison_id: "2627" },
+      { kind: "ban", ban_reason: "Wiederholt gemeldet", last_day: "2032-12-31" },
       { token: null, secret: null, origin: "http://localhost:3000" },
     );
 

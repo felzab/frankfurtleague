@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { SPIELER_TEXT_VERSIONS } from "@/core/einwilligungWordings";
+import { SPIELER_TEXT_VERSION } from "@/core/einwilligungWordings";
 import { ROUTES } from "@/core/routes";
 import { refusal, serveBackend } from "@/test-support/backend";
 import { doubleNextRequest, forgottenLinks } from "@/test-support/nextRequest";
@@ -23,23 +23,30 @@ const confirmation = (media?: "on") =>
     act: "primary",
     token: TOKEN,
     birth_date: "2008-03-14",
-    scope: "internal",
-    "text_versions.scope": SPIELER_TEXT_VERSIONS.scope,
-    "text_versions.media": SPIELER_TEXT_VERSIONS.media,
-    ...(media === undefined ? {} : { media }),
+    text_version: SPIELER_TEXT_VERSION,
+    instagram_name: "on",
+    ...(media === undefined ? {} : { website_media: media }),
   });
 
 describe("the pupil's answer", () => {
   // The harm: an answer the page refuses before it is sent, or a ticked media consent stored as refused, or an unticked
   // one as given, nothing on the page saying so.
-  it("confirms with the choice and the media tick under the payload's names and the wordings the page showed", async () => {
+  it("confirms with each box under its own name and the wording the page showed", async () => {
     expect(await ledTo(answerRegistrierung(confirmation("on")))).toBe(ROUTES.registrierungConfirmationDone.path());
     expect(await ledTo(answerRegistrierung(confirmation()))).toBe(ROUTES.registrierungConfirmationDone.path());
 
     expect(backend.sent.map(({ path, body }) => ({ path, body }))).toStrictEqual(
       [true, false].map((media) => ({
         path: "/registrierungen/confirmation",
-        body: { token: TOKEN, birth_date: "2008-03-14", scope: "internal", media, text_versions: SPIELER_TEXT_VERSIONS },
+        body: {
+          token: TOKEN,
+          birth_date: "2008-03-14",
+          website_name: false,
+          website_media: media,
+          instagram_name: true,
+          instagram_media: false,
+          text_version: SPIELER_TEXT_VERSION,
+        },
       })),
     );
     // The next person at a shared browser opening the plain address meets no earlier pupil's link.

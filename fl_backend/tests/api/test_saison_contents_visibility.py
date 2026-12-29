@@ -62,7 +62,7 @@ def opponent_row() -> dict[str, Any]:
 def spieler_document(spieler_id: ObjectId, first_name: str) -> dict[str, Any]:
     """A player of that club, holding a row in all three seasons, consent passed since only a published, confirmed one serves the forename."""
 
-    published = documents.own_einwilligung_document(text_versions=documents.SPIELER_TEXT_VERSIONS, confirmed_at="2026-01-20")
+    published = documents.own_einwilligung_document(text_version=documents.SPIELER_TEXT_VERSION, confirmed_at="2026-01-20")
 
     return documents.spieler_document(spieler_id, first_name, "Müller", einwilligung=published)
 

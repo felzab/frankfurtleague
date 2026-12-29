@@ -1,4 +1,4 @@
-"""The hourly pass's deletion of match pictures, which takes one season's and no other picture."""
+"""The hourly pass's deletion of match pictures and registration links, which takes one season's and no other."""
 
 import pytest
 from bson import ObjectId
@@ -16,8 +16,8 @@ pytestmark = pytest.mark.db
 DATABASE_NAME = worker_database("fl_photo_retention_test")
 
 
-async def test_a_saisons_match_pictures_go_once_the_saison_after_has_ended(mongo_replica_set_url: str):
-    """The last ended season keeps its own, as the season after it still runs, and a photo and a logo belong to no season."""
+async def test_a_saisons_match_pictures_and_registration_links_go_once_the_year_after_has_ended(mongo_replica_set_url: str):
+    """The season before this year's keeps its own, and a photo and a logo belong to no season."""
 
     due = [documents.picture_document("spiel", ObjectId(), saison_id="2025") for _ in range(2)]
     kept = [

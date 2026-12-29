@@ -72,16 +72,21 @@ function everyBoxTyped(names: readonly string[], typed: Readonly<Record<string, 
   assert(untyped.length === 0, `the case types nothing into ${untyped.join(", ")}: give each a value`);
 }
 
-/** What a confirmation page carries beside its boxes: the one-shot form's act and token, and the page's labels. */
-const CARRIED = ["act", "token", "text_versions.scope", "text_versions.media"] as const;
+/** What a confirmation page carries beside its boxes: the one-shot form's act and token, and the page's label. */
+const CARRIED = ["act", "token", "text_version"] as const;
 
-/** The carried values of a confirmation's main act, under the labels `versions` names. */
-const carriedBy = (versions: { readonly scope: string; readonly media: string }) => ({
+/** The carried values of a confirmation's main act, under the label `version` names. */
+const carriedBy = (version: string) => ({
   act: "primary",
   token: "link-token",
-  "text_versions.scope": versions.scope,
-  "text_versions.media": versions.media,
+  text_version: version,
 });
+
+const PERSON = ["website_name", "website_media", "instagram_name", "instagram_media"] as const;
+const SEAT = ["whatsapp", "website_media", "instagram_media"] as const;
+
+/** Every one of the boxes ticked, as a browser posts them. */
+const every = (boxes: readonly string[]) => Object.fromEntries(boxes.map((name) => [name, "on"]));
 
 const ID = "64b000000000000000000002";
 const TEAM = "64a000000000000000000001";
@@ -188,13 +193,12 @@ describe("each form's posted names meet its lane's keys", () => {
   it("loses no box of a referee's confirmation", async () => {
     const { ConfirmationFields } = await import("@/app/(classic)/confirm/ConfirmationFields");
     const { answerSchiedsrichter } = await import("@/app/(classic)/confirm/schiedsrichter/answerSchiedsrichter");
-    const { SCHIEDSRICHTER_TEXT_VERSIONS, SCHIEDSRICHTER_WORDINGS } = await import("@/core/einwilligungWordings");
+    const { SCHIEDSRICHTER_TEXT_VERSION } = await import("@/core/einwilligungWordings");
     const { SERVER_COPY } = await import("@/core/serverCopy");
     const words = SERVER_COPY.schiedsrichterConfirmation;
     const names = namesIn(
       <ConfirmationFields
-        einwilligung={{ name: "scope", wording: SCHIEDSRICHTER_WORDINGS.scope }}
-        media={SCHIEDSRICHTER_WORDINGS.media}
+        textVersion={SCHIEDSRICHTER_TEXT_VERSION}
         minimumAge={16}
         earliestBirth={"1900-01-01"}
         latestBirth={"2030-01-01"}
@@ -202,13 +206,13 @@ describe("each form's posted names meet its lane's keys", () => {
       />,
     );
     const person = { first_name: "Erika", last_name: "Muster", phone: "069 90009123" };
-    const typed = { ...person, birth_date: "1990-05-01", scope: "kader_public", media: "on", schein_held: "on" };
+    const typed = { ...person, birth_date: "1990-05-01", ...every(PERSON), schein_held: "on" };
     everyBoxTyped(names, typed);
     await arriveAs(null);
     takes(["POST", "/schiedsrichter/confirmation", new Response(null, { status: 204 })]);
 
     // Done, the press leads on to the done page, which Next's redirect thrown past the action names.
-    await thrownRedirect(answerSchiedsrichter(formOf([...names, ...CARRIED], { ...typed, ...carriedBy(SCHIEDSRICHTER_TEXT_VERSIONS) })));
+    await thrownRedirect(answerSchiedsrichter(formOf([...names, ...CARRIED], { ...typed, ...carriedBy(SCHIEDSRICHTER_TEXT_VERSION) })));
 
     expect(requestsSent()).toStrictEqual([
       [
@@ -217,9 +221,8 @@ describe("each form's posted names meet its lane's keys", () => {
           token: "link-token",
           ...person,
           birth_date: "1990-05-01",
-          scope: "kader_public",
-          media: true,
-          text_versions: SCHIEDSRICHTER_TEXT_VERSIONS,
+          ...Object.fromEntries(PERSON.map((name) => [name, true])),
+          text_version: SCHIEDSRICHTER_TEXT_VERSION,
         },
       ],
     ]);
@@ -229,28 +232,33 @@ describe("each form's posted names meet its lane's keys", () => {
   it("loses no box of a contact person's confirmation", async () => {
     const { ConfirmationFields } = await import("@/app/(classic)/confirm/ConfirmationFields");
     const { answerKontakt } = await import("@/app/(classic)/confirm/kontakt/answerKontakt");
-    const { SEAT_TEXT_VERSIONS, SEAT_WORDINGS } = await import("@/core/einwilligungWordings");
+    const { SEAT_TEXT_VERSION } = await import("@/core/einwilligungWordings");
     const names = namesIn(
       <ConfirmationFields
-        einwilligung={{ name: "whatsapp", wording: SEAT_WORDINGS.scope }}
-        media={SEAT_WORDINGS.media}
+        textVersion={SEAT_TEXT_VERSION}
         minimumAge={16}
         earliestBirth={"1900-01-01"}
         latestBirth={"2030-01-01"}
       />,
     );
-    const typed = { birth_date: "1985-09-12", whatsapp: "on", media: "on" };
+    const typed = { birth_date: "1985-09-12", ...every(SEAT) };
     everyBoxTyped(names, typed);
     await arriveAs(null);
     takes(["POST", "/bewerbungen/confirmation", new Response(null, { status: 204 })]);
 
     // Done, the press leads on to the done page, which Next's redirect thrown past the action names.
-    await thrownRedirect(answerKontakt(formOf([...names, ...CARRIED], { ...typed, ...carriedBy(SEAT_TEXT_VERSIONS) })));
+    await thrownRedirect(answerKontakt(formOf([...names, ...CARRIED], { ...typed, ...carriedBy(SEAT_TEXT_VERSION) })));
 
     expect(requestsSent()).toStrictEqual([
       [
         "POST /bewerbungen/confirmation",
-        { answer: "given", token: "link-token", birth_date: "1985-09-12", whatsapp: true, media: true, text_versions: SEAT_TEXT_VERSIONS },
+        {
+          answer: "given",
+          token: "link-token",
+          birth_date: "1985-09-12",
+          ...Object.fromEntries(SEAT.map((name) => [name, true])),
+          text_version: SEAT_TEXT_VERSION,
+        },
       ],
     ]);
   });
@@ -259,14 +267,13 @@ describe("each form's posted names meet its lane's keys", () => {
      person never saw, the record being the consent's only trace. */
   it("sends nothing for a confirmation posting a label no longer current, answering it as a stale page", async () => {
     const { answerKontakt } = await import("@/app/(classic)/confirm/kontakt/answerKontakt");
-    const { SEAT_TEXT_VERSIONS } = await import("@/core/einwilligungWordings");
     const { COPY } = await import("@/core/copy/shared");
-    const typed = { birth_date: "1985-09-12", whatsapp: "on", media: "on" };
+    const typed = { birth_date: "1985-09-12", ...every(SEAT) };
     await arriveAs(null);
     takes(["POST", "/bewerbungen/confirmation", new Response(null, { status: 204 })]);
 
-    // The media label a page drawn under an earlier wording carries.
-    const replaced = { ...carriedBy(SEAT_TEXT_VERSIONS), "text_versions.media": "2025-01-media-0" };
+    // The label a page drawn under an earlier wording carries.
+    const replaced = carriedBy("2025-01-kontakt-0");
     const answer = await answerKontakt(formOf([...Object.keys(typed), ...CARRIED], { ...typed, ...replaced }));
 
     expect(answer).toStrictEqual({ ok: false, reason: COPY.shared.failure.stale });

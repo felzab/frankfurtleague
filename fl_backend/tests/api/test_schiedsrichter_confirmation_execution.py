@@ -78,7 +78,6 @@ AN_ADULTS_BIRTHDATE = "2084-05-09"
 A_CHILDS_BIRTHDATE = "2118-01-01"
 
 # The labels the referee page names beside its two choices.
-TEXT_VERSIONS = documents.SCHIEDSRICHTER_TEXT_VERSIONS
 
 
 def saison_document() -> dict[str, Any]:
@@ -218,9 +217,8 @@ async def confirm(database: AsyncDatabase, client: AsyncMongoClient, token: str 
         "last_name": LAST_NAME,
         "phone": PHONE,
         "birth_date": AN_ADULTS_BIRTHDATE,
-        "scope": "kader_public",
-        "media": True,
-        "text_versions": dict(TEXT_VERSIONS),
+        **documents.person_choices(website_name=True, website_media=True),
+        "text_version": documents.SCHIEDSRICHTER_TEXT_VERSION,
         **overrides,
     }
 
@@ -523,29 +521,28 @@ class TestTheConfirmation:
         # Each choice evidenced by the confirmation, its instant in UTC: `NOW` is half past noon in
         # Frankfurt's summer time.
         assert row[EINWILLIGUNG_FIELD] == {
-            "scope": "kader_public",
+            **documents.person_choices(website_name=True, website_media=True),
             "confirmed_at": TODAY,
-            "media": True,
             "evidence": {
-                "scope": {"at": "2126-04-01T10:30:00+00:00", "text_version": TEXT_VERSIONS["scope"]},
-                "media": {"at": "2126-04-01T10:30:00+00:00", "text_version": TEXT_VERSIONS["media"]},
+                choice: {"at": "2126-04-01T10:30:00+00:00", "text_version": documents.SCHIEDSRICHTER_TEXT_VERSION}
+                for choice in documents.person_choices()
             },
         }
 
     async def test_a_second_press_is_refused(self, mongo_replica_set_url: str):
-        """A second press writing would replace the publication scope the person chose first."""
+        """A second press writing would replace what the person chose first."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
             minted = await resend(database, client)
             await confirm(database, client, minted.token)
 
             with pytest.raises(APIError) as refused:
-                await confirm(database, client, minted.token, scope="internal")
+                await confirm(database, client, minted.token, website_name=False)
 
             row = await stored(database)
 
         assert refused.value.error_code == Code.CONFIRMATION_EXISTS
-        assert row[EINWILLIGUNG_FIELD]["scope"] == "kader_public"
+        assert row[EINWILLIGUNG_FIELD]["website_name"] is True
 
     async def test_a_press_after_the_deadline_is_refused_and_writes_nothing(self, mongo_replica_set_url: str):
         """A lapsed link still answering takes a consent after the deadline the mail named, on an entry already due to go."""
@@ -694,3 +691,35 @@ class TestTheClock:
         # The premise: the pass read the entry as lapsed and reached its transaction.
         assert schiedsrichter.passes == 1
         assert ((answer.erased, answer.failed), standing) == ((0, 0), 1)
+
+
+async def test_a_referee_goes_once_the_year_after_their_last_match_has_ended(mongo_replica_set_url: str):
+    """Each arm keeps one: a booking in last year's season, and a confirmation given last year with no booking yet."""
+
+    booked, unbooked, fresh = ObjectId(), ObjectId(), ObjectId()
+    long_ago = documents.own_einwilligung_document(text_version=documents.SCHIEDSRICHTER_TEXT_VERSION, confirmed_at="2123-02-01")
+    last_year = documents.own_einwilligung_document(text_version=documents.SCHIEDSRICHTER_TEXT_VERSION, confirmed_at="2125-01-01")
+
+    def referee(schiedsrichter_id: ObjectId, einwilligung: dict[str, Any]) -> dict[str, Any]:
+        return documents.schiedsrichter_document(
+            schiedsrichter_id, email=f"{schiedsrichter_id}@example.org", name="Alrun Pfeifer", default_payment=20, einwilligung=einwilligung
+        )
+
+    def match(schiedsrichter_id: ObjectId, saison_id: str) -> dict[str, Any]:
+        return documents.spiel_document(
+            spiel_id=ObjectId(),
+            saison_id=saison_id,
+            spiel_nr=1,
+            spieltag_id=ObjectId(),
+            schiedsrichter={"schiedsrichter_id": schiedsrichter_id, "payment": 20},
+        )
+
+    async with a_clean_database(mongo_replica_set_url, DATABASE_NAME) as (client, database):
+        await database[Collection.SCHIEDSRICHTER].insert_many(
+            [referee(booked, long_ago), referee(unbooked, long_ago), referee(fresh, last_year)]
+        )
+        await database[Collection.SPIELE].insert_many([match(booked, "2125"), match(unbooked, "2124")])
+        answer = await sweep(database, client, now=NOW)
+        left = set(await database[Collection.SCHIEDSRICHTER].distinct("_id"))
+
+    assert (answer.erased, answer.failed, left) == (1, 0, {booked, fresh})

@@ -22,38 +22,35 @@ const HEAD: TableHead = {
   nameLabel: COPY.shared.emailAddress,
   columns: [
     { key: "reason", label: COPY.shared.reason, hideOnPhone: true, onLine: "value", width: "excerpt", cut: true },
-    { key: "until", label: ADMIN_COPY.banList.until, hideOnPhone: true, onLine: "labelled", width: "word" },
+    { key: "until", label: ADMIN_COPY.banList.until, hideOnPhone: true, onLine: "labelled", width: "date" },
     { key: "enteredOn", label: ADMIN_COPY.facts.enteredOn, hideOnPhone: true, onLine: "labelled", width: "date" },
   ],
 };
 
-const rowOf = (ban: FLBanListRow, holder: string): TableRow => {
-  const until = COPY.shared.saisonNameBound(ban.barred_until_saison_id);
-  return {
-    id: ban.id,
-    name: { record: ban.address, address: true },
-    words: `${ban.address} ${ban.ban_reason}`,
-    cells: {
-      reason: { record: ban.ban_reason },
-      until,
-      enteredOn: { record: formatDate(dayOf(ban.created_at)) },
-    },
-    acts: (
-      <RowAct
-        verb="remove"
-        subject={COPY.shared.ban}
-        consequence={WORDS.liftConsequence}
-        facts={[
-          { label: COPY.shared.emailAddress, value: { record: ban.address, address: true } },
-          { label: COPY.shared.reason, value: { record: ban.ban_reason } },
-        ]}
-        run={liftBan}
-        id={ban.id}
-        holder={holder}
-      />
-    ),
-  };
-};
+const rowOf = (ban: FLBanListRow, holder: string): TableRow => ({
+  id: ban.id,
+  name: { record: ban.address, address: true },
+  words: `${ban.address} ${ban.ban_reason}`,
+  cells: {
+    reason: { record: ban.ban_reason },
+    until: { record: formatDate(dayOf(ban.last_day)) },
+    enteredOn: { record: formatDate(dayOf(ban.created_at)) },
+  },
+  acts: (
+    <RowAct
+      verb="remove"
+      subject={COPY.shared.ban}
+      consequence={WORDS.liftConsequence}
+      facts={[
+        { label: COPY.shared.emailAddress, value: { record: ban.address, address: true } },
+        { label: COPY.shared.reason, value: { record: ban.ban_reason } },
+      ]}
+      run={liftBan}
+      id={ban.id}
+      holder={holder}
+    />
+  ),
+});
 
 async function readBans(holder: Promise<string>) {
   const [{ ban_list }, address] = await Promise.all([getBanList(), holder]);

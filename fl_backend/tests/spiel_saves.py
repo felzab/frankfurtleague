@@ -192,7 +192,7 @@ def schiedsrichter_documents() -> list[dict[str, Any]]:
             einwilligung=(
                 None
                 if schiedsrichter_id == SCHIEDSRICHTER_UNCONFIRMED
-                else documents.own_einwilligung_document(text_versions=documents.SCHIEDSRICHTER_TEXT_VERSIONS, confirmed_at="2026-01-20")
+                else documents.own_einwilligung_document(text_version=documents.SCHIEDSRICHTER_TEXT_VERSION, confirmed_at="2026-01-20")
             ),
             inactive_since=inactive_since,
             schein_expires_on=SCHEIN_VALID_UNTIL,

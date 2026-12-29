@@ -400,4 +400,7 @@ class TestTheEditorRead:
             kontakte = (await editor(database)).model_dump(mode="json", by_alias=True)["membership"]["kontakte"]
 
         assert set(kontakte["trainer"]) == {"first_name", "last_name", "email", "phone", "einwilligung"}
-        assert kontakte["trainer"]["einwilligung"] == {"scope": "kontakt_data", "confirmed_at": "2026-04-01", "media": False}
+        assert kontakte["trainer"]["einwilligung"] == {
+            "confirmed_at": "2026-04-01",
+            **dict.fromkeys(("whatsapp", "website_media", "instagram_media"), False),
+        }

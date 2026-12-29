@@ -29,12 +29,13 @@ from tests.app_client import app_client, app_under_test
 from tests.config import ADMIN_KEY, ADMINISTRATORS, grants_for_the_suite
 from tests.database import DOCUMENT_VALIDATION_FAILED, a_clean_database, refuse_writes_breaking
 from tests.documents import (
-    SPIELER_TEXT_VERSIONS,
+    SPIELER_TEXT_VERSION,
     aufstellung_document,
     bewerbung_document,
     kontakte_document,
     kontaktperson_document,
     new_schule_document,
+    person_choices,
     saison_document,
     saison_team_document,
     spiel_document,
@@ -194,7 +195,7 @@ async def erased_on_request(url: str, *, by: str) -> Any:
 
 
 async def erased_as_a_pupil(database: AsyncDatabase, client: AsyncMongoClient, *, identifier: str = IDENTIFIER) -> Any:
-    """The season-after rule's erasure of what `identifier` holds as a pupil, past its judgement, read by the erasure's selections."""
+    """The hourly pass's erasure of what `identifier` holds as a pupil, past its judgement, read by the erasure's selections."""
 
     collections = erasure_collections(database)
 
@@ -394,21 +395,19 @@ class TestTheMail:
 
 
 class TestTheHoldersNotice:
-    @pytest.mark.parametrize(
-        "unnamed", [(Collection.SCHIEDSRICHTER, SCHIEDSRICHTER_OID), (Collection.SPIELER, PUPIL_OID)], ids=["spieler", "schiedsrichter"]
-    )
+    @pytest.mark.parametrize("named", [(Collection.SPIELER, PUPIL_OID), (Collection.SCHIEDSRICHTER, SCHIEDSRICHTER_OID)])
     async def test_an_own_erasure_of_a_whatsapp_seat_a_name_and_media_tells_every_holder(
-        self, mongo_replica_set_url: str, unnamed: tuple[Collection, ObjectId]
+        self, mongo_replica_set_url: str, named: tuple[Collection, ObjectId]
     ):
         """Catches the erasure ending consents in silence: nothing in the code reaches the WhatsApp groups or Instagram."""
 
         async with on_a_league(mongo_replica_set_url) as (database, _):
             await database[Collection.SAISON_TEAMS].update_one(
                 {"saison_id": SAISON_ID, "team_id": HOME_TEAM_OID},
-                {"$set": {"kontakte.ansprechperson.einwilligung.scope": "kontakt_data_whatsapp"}},
+                {"$set": {"kontakte.ansprechperson.einwilligung.whatsapp": True}},
             )
-            await database[Collection.SPIELER].update_one({"_id": PUPIL_OID}, {"$set": {"einwilligung.media": True}})
-            await database[unnamed[0]].update_one({"_id": unnamed[1]}, {"$set": {"einwilligung.scope": "none"}})
+            await database[Collection.SPIELER].update_one({"_id": PUPIL_OID}, {"$set": {"einwilligung.website_media": True}})
+            await database[named[0]].update_one({"_id": named[1]}, {"$set": {"einwilligung.instagram_name": True}})
             response = await erased_over_http(mongo_replica_set_url)
 
             found = [(row["to"], row["data"]) async for row in database[Collection.OUTBOX].find({"kind": "withdrawal_notice"})]
@@ -423,7 +422,7 @@ class TestTheHoldersNotice:
                     "name": f"{FIRST_NAME} {LAST_NAME}",
                     "seat": {"team": "Heim-Schule", "saison_id": SAISON_ID},
                     "phone": PHONE,
-                    "withdrawn": ["name", "whatsapp", "media"],
+                    "withdrawn": ["website_media", "instagram_name", "whatsapp"],
                     "erased": True,
                     "withdrawn_on": "2126-04-01",
                 },
@@ -434,11 +433,11 @@ class TestTheHoldersNotice:
         """Read once the squad rows are gone, the club is missing in silence, and no page can say it any more."""
 
         async with on_a_league(mongo_replica_set_url) as (database, _):
-            await database[Collection.SCHIEDSRICHTER].update_one({"_id": SCHIEDSRICHTER_OID}, {"$set": {"einwilligung.scope": "none"}})
+            await database[Collection.SPIELER].update_one({"_id": PUPIL_OID}, {"$set": {"einwilligung.instagram_name": True}})
             await erased_over_http(mongo_replica_set_url)
             notice = await the_row(database, Collection.OUTBOX, {"kind": "withdrawal_notice"})
 
-        assert (notice["data"]["withdrawn"], notice["data"]["seat"]) == (["name"], {"team": "Heim-Schule", "saison_id": SAISON_ID})
+        assert (notice["data"]["withdrawn"], notice["data"]["seat"]) == (["instagram_name"], {"team": "Heim-Schule", "saison_id": SAISON_ID})
 
     async def test_an_own_erasure_names_the_running_season_s_club_and_number(self, mongo_replica_set_url: str):
         """The ended season's would leave the person in the running one's WhatsApp group, and nothing was shown of a planned one."""
@@ -452,7 +451,7 @@ class TestTheHoldersNotice:
                 )
             await database[Collection.SAISON_TEAMS].update_many(
                 {"kontakte.ansprechperson.email": IDENTIFIER},
-                {"$set": {"kontakte.ansprechperson.einwilligung.scope": "kontakt_data_whatsapp"}},
+                {"$set": {"kontakte.ansprechperson.einwilligung.whatsapp": True}},
             )
             await erased_over_http(mongo_replica_set_url)
             notice = await the_row(database, Collection.OUTBOX, {"kind": "withdrawal_notice"})
@@ -561,7 +560,7 @@ class TestTheOwner:
 
 
 class TestTheScope:
-    """The season-after rule's deletion takes a pupil's data alone, every other kind at the address standing."""
+    """The hourly pass's deletion takes a pupil's data alone, every other kind at the address standing."""
 
     async def test_the_pupil_scope_takes_what_the_address_holds_as_a_pupil_and_nothing_else(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url) as (database, client):
@@ -689,9 +688,8 @@ async def an_admittable_registrierung(database: AsyncDatabase) -> None:
             IDENTIFIER,
             confirmed={
                 "birth_date": BIRTH_DATE,
-                "scope": "internal",
-                "media": False,
-                "text_versions": SPIELER_TEXT_VERSIONS,
+                "chosen": person_choices(),
+                "text_version": SPIELER_TEXT_VERSION,
                 "today": YESTERDAY,
                 "at": "2126-03-31T08:00:00+00:00",
             },

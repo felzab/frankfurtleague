@@ -36,7 +36,7 @@ import { COPY } from "./shared";
 
 import type { Copy, Wait, Words } from "../copy";
 import type { CalendarDay } from "../format";
-import type { Code, FLAction, FLAddressChangeWaitsOn, FLKontaktSeat, FLWithdrawalChoice } from "../generated/client/types";
+import type { Code, FLAction, FLAddressChangeWaitsOn, FLEinwilligungChoice, FLKontaktSeat } from "../generated/client/types";
 
 const RETIREMENT = "Stilllegung";
 const CONFIRMATIONS = "Bestätigungen";
@@ -48,9 +48,6 @@ const WITHDRAWAL_ENTERED = "Widerruf eingetragen";
 const SEAT_CHANGED = "Sitz geändert";
 const PHOTO_REMOVED = "Foto entfernt";
 const LOGO_REMOVED = "Logo entfernt";
-const NAMING = "Namensnennung";
-const MEDIA = "Fotos und Videos";
-const WHATSAPP = "WhatsApp";
 // A state's day as a label, „Bestätigt am“, the day standing in the value beside it.
 const labelOnDay = (state: Copy) => `${state} am`;
 const LOG_ENTRIES = "Einträge";
@@ -224,7 +221,7 @@ export const ADMIN_COPY = catalogue({
 
     onto: (saison: string) => `Auf ${saisonNameBound(saison)}`,
     /** By the season the switch closes for good, after which a pupil whose last squad is older falls due for erasure. */
-    activateConsequence: (left: string) => `Die ${saisonNameBound(left)} ist dann abgeschlossen, und wer zuletzt davor spielte, wird gelöscht.`,
+    activateConsequence: (left: string) => `Die ${saisonNameBound(left)} ist dann abgeschlossen.`,
 
     /** Why a season's act is locked, as its tooltip says it, by the refusal its write would answer, which the read serves. */
     locks: {
@@ -268,6 +265,8 @@ export const ADMIN_COPY = catalogue({
     enteredByLeague: "Von der Verwaltung eingetragen",
     photosMax: (max: number) => `Ein Spiel hat höchstens ${boundBy(formatNumber(max), "Fotos")}.`,
     withoutEinwilligung: "Ohne Einwilligung",
+    /** Under a person who agreed to one of the two places alone. */
+    einwilligungOnly: { website: "Nur Website", instagram: "Nur Instagram" },
     /** Why a referee is not choosable: their own club plays the match. */
     ownTeamPlays: "Eigenes Team spielt",
     /** A club's share of rent and fee past the contract's cap, which the fixed Kostenbeitrag is no part of. */
@@ -339,11 +338,15 @@ export const ADMIN_COPY = catalogue({
     retireLocked: "Spielt noch in einer Saison",
   },
 
-  /** A person's consent answers as facts, the name's in the words of the option chosen and the others' as yes or no. */
+  /** A person's consents, each a fact answered by yes or no, and a withdrawal's boxes. */
   einwilligung: {
-    naming: NAMING,
-    whatsapp: WHATSAPP,
-    media: MEDIA,
+    choice: {
+      website_name: "Name auf der Website",
+      website_media: "Fotos und Videos auf der Website",
+      instagram_name: "Name auf Instagram",
+      instagram_media: "Fotos und Videos auf Instagram",
+      whatsapp: "WhatsApp",
+    } satisfies Record<FLEinwilligungChoice, string>,
     yes: "Ja",
     no: "Nein",
   },
@@ -354,6 +357,7 @@ export const ADMIN_COPY = catalogue({
     einwilligung: "Einwilligung",
     confirmedOn: labelOnDay(COPY.shared.state.confirmed),
     kaderEntry: "Kadereintrag",
+    unnamedOnInstagram: "Kein Name auf Instagram",
   },
 
   administrators: {
@@ -383,7 +387,7 @@ export const ADMIN_COPY = catalogue({
     seatOf: (teams: readonly Words[]) => `Kontaktperson von ${formatList(teams.map(textOf))}`,
     duration: "Dauer",
     until: VALID_UNTIL,
-    durationSaisons: (count: number) => (count === 1 ? "1\u00A0Saison" : boundBy(formatNumber(count), "Saisons")),
+    durationYears: (count: number) => `${boundBy(formatNumber(count), "Jahre")}, bis Jahresende`,
     liftConsequence: "Die Adresse kann sich wieder anmelden.",
   },
 
@@ -407,7 +411,6 @@ export const ADMIN_COPY = catalogue({
 
   withdrawal: {
     object: "Widerruf",
-    choice: { name: NAMING, whatsapp: WHATSAPP, media: MEDIA } satisfies Record<FLWithdrawalChoice, string>,
     ended: (kinds: readonly Copy[]) => formatList(kinds),
     /** What no press of the administration undoes: no administrative write grants a consent. */
     consequence: "Nur die Person kann wieder einwilligen.",

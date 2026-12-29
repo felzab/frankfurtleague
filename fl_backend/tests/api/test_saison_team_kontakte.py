@@ -69,7 +69,7 @@ def stored_person(first_name: str, *, email: str | None = None, confirmed_at: st
 def born(sent: dict[str, Any]) -> dict[str, Any]:
     """The record a person newly seated holds, spelled out rather than composed by the helper so a composer drifting fails."""
 
-    return {"scope": "kontakt_data", "date": TODAY, "confirmed_at": None, "media": False}
+    return {"date": TODAY, "confirmed_at": None, "whatsapp": False, "website_media": False, "instagram_media": False}
 
 
 def as_stored(kontakte: dict[str, Any]) -> dict[str, Any]:

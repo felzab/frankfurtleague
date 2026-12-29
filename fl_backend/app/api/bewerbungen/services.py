@@ -31,7 +31,7 @@ from app.core.crud import pull_whole_from_db
 from app.core.exceptions import APIError, DocumentNotFoundError, FieldFault, FieldPath, link_invalid
 from app.core.readonly import ReadCollection
 from app.shared.einwilligung import seat_is_confirmed
-from app.shared.einwilligung_evidence import TextVersions, compose_choices
+from app.shared.einwilligung_evidence import FLEinwilligungChoice, compose_choices
 from app.shared.folding import name_of, normalise_phone, sign_in_identifier
 from app.shared.links import confirmation_deadline_from, deadline_passed
 from app.shared.mailbox import OPEN_LINKS_PER_MAILBOX, mailbox_of, mailbox_pattern
@@ -40,7 +40,8 @@ from app.shared.schemas.bounds import (
     BIRTH_DATE_MAX_AGE_YEARS,
 )
 from app.shared.schemas.confirmation import FLConfirmationViewExpired
-from app.shared.schemas.literals import KONTAKT_SEATS, SIGNATORY_SEATS, FLKontaktKenntnisnahmeScope, FLKontaktSeat, FLTrikotFarbe
+from app.shared.schemas.einwilligung import FLSeatChoices
+from app.shared.schemas.literals import KONTAKT_SEATS, SIGNATORY_SEATS, FLKontaktSeat, FLTrikotFarbe
 
 
 def find_triage_refusal(*, status: str) -> APIError | None:
@@ -162,14 +163,8 @@ def find_already_entered_refusal(*, entered: bool) -> APIError | None:
 def compose_einwilligung(*, today: str) -> dict[str, Any]:
     """The contact seat's record as the server writes it at the seating, so no client can dress a transcription as a signature."""
 
-    # `media` written false rather than left off: nobody filling a seat for another person may give
-    # that person's media consent.
-    return {
-        "scope": "kontakt_data",
-        "date": today,
-        "confirmed_at": None,
-        "media": False,
-    }
+    # Each choice written false rather than left off: nobody filling a seat for another person may give that person's consent.
+    return {"date": today, "confirmed_at": None, **dict.fromkeys(FLSeatChoices.model_fields, False)}
 
 
 def compose_kontakte(*, kontakte: Mapping[str, Any], today: str) -> dict[str, Any]:
@@ -220,7 +215,7 @@ def _per_seat(block: str, *fields: str) -> dict[str, int]:
 
 
 # What an answer moves on each seat, read before it: a withdrawal keeps the grant it ended.
-KONTAKT_CHOICE_FIELDS: Final = ("einwilligung.scope", "einwilligung.media", "einwilligung.evidence")
+KONTAKT_CHOICE_FIELDS: Final = (*(f"einwilligung.{choice}" for choice in FLSeatChoices.model_fields), "einwilligung.evidence")
 
 
 # An inclusion, and never the exclusion above inverted: these two answer a closed handful, so the
@@ -588,14 +583,12 @@ def compose_confirmation_update(
     seats: Sequence[str],
     birth_date: str,
     today: str,
-    text_versions: TextVersions,
-    whatsapp: bool,
-    media: bool,
+    chosen: Mapping[FLEinwilligungChoice, bool],
+    text_version: str,
     at: str,
 ) -> Mapping[str, Any]:
     """The one update a confirmation is, on every seat the person holds, so the date and the stamp land together."""
 
-    scope: FLKontaktKenntnisnahmeScope = "kontakt_data_whatsapp" if whatsapp else "kontakt_data"
     written: dict[str, Any] = {}
     for seat in seats:
         path = f"kontakte.{seat}.einwilligung"
@@ -603,15 +596,7 @@ def compose_confirmation_update(
         # Field by field, never the block whole: `date` is the seating's, and what it tells stands
         # after the answer.
         written[f"{path}.confirmed_at"] = today
-        written.update(
-            compose_choices(
-                path=path,
-                saved=kontakte[seat]["einwilligung"],
-                set_fields={"scope": scope, "media": media},
-                at=at,
-                text_versions=text_versions,
-            )
-        )
+        written.update(compose_choices(path=path, saved=kontakte[seat]["einwilligung"], chosen=chosen, at=at, text_version=text_version))
 
     return {"$set": written}
 
@@ -769,13 +754,6 @@ def compose_kontakt_seat_update(*, seats: Sequence[str], person: Mapping[str, An
 
 
 # The retention clocks judge dates, never instants: an instant would move the boundary with the hour a pass runs.
-
-
-def build_ended_after_filter(saison_id: str) -> Mapping[str, Any]:
-    """Every season later than this one that has ended, any rather than the next year's, as a squad row's pupil goes."""
-
-    # An id is four ASCII digits, so its string order is its year order.
-    return {"_id": {"$gt": saison_id}, "status": "past"}
 
 
 # The age at which one seat's link is due its single reminder, counted from the mint and set more

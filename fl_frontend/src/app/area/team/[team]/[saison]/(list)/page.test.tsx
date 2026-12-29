@@ -33,7 +33,11 @@ const TEAM = "6af32ed4205642a3fd5ee7e1";
 const stored = { read: undefined as FLTeamOverviewResponse | undefined };
 
 // The person's seats as Konto serves them, each club season's WhatsApp choice alone.
-const account = { seats: [] as ReadonlyArray<Pick<FLAccountSeatEinwilligung, "team_id" | "saison_id" | "scope">> };
+const account = {
+  seats: [] as ReadonlyArray<
+    Pick<FLAccountSeatEinwilligung, "team_id" | "saison_id"> & { einwilligung: Pick<FLAccountSeatEinwilligung["einwilligung"], "whatsapp"> }
+  >,
+};
 
 // The league's calendar day the deadlines and the decline's proposal are judged by, set before the session is made so
 // its stamps share the clock.
@@ -113,11 +117,11 @@ describe("the pointer for trouble at a match", () => {
   };
 
   it("names the WhatsApp group to a contact who allowed it on this club's season, else the league's mailbox", async () => {
-    const allowed = await pointerOf([{ team_id: TEAM, saison_id: "2027", scope: "kontakt_data_whatsapp" }]);
+    const allowed = await pointerOf([{ team_id: TEAM, saison_id: "2027", einwilligung: { whatsapp: true } }]);
     const elsewhere = await pointerOf([
-      { team_id: TEAM, saison_id: "2027", scope: "kontakt_data" },
-      { team_id: OTHER_TEAM, saison_id: "2027", scope: "kontakt_data_whatsapp" },
-      { team_id: TEAM, saison_id: "2026", scope: "kontakt_data_whatsapp" },
+      { team_id: TEAM, saison_id: "2027", einwilligung: { whatsapp: false } },
+      { team_id: OTHER_TEAM, saison_id: "2027", einwilligung: { whatsapp: true } },
+      { team_id: TEAM, saison_id: "2026", einwilligung: { whatsapp: true } },
     ]);
 
     expect([allowed, elsewhere]).toStrictEqual([[AREA_COPY.spielTrouble.inGroup], AREA_COPY.spielTrouble.byMail(KONTAKT_LINK)]);

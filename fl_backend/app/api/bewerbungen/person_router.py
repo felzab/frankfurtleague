@@ -2,14 +2,13 @@ from fastapi import APIRouter, status
 from pymongo.asynchronous.client_session import AsyncClientSession
 
 from app.api.account.services import (
-    changed_seat_choices,
     club_named_with,
-    compose_seat_move,
+    compose_press,
+    ended_by_a_holder,
     find_own_entry_refusal,
     judge_press,
     tell_the_holders_of_the_withdrawal_in_session,
     withdrawal_line,
-    withdrawn_by_hand,
 )
 from app.api.identity.services import own_seats
 from app.core.clock import utc_stamp
@@ -20,10 +19,10 @@ from app.core.journal import Journal
 from app.core.routing import by_id
 from app.core.security import PERSON_TIER, PersonIdentifier
 from app.core.transactions import transact
-from app.shared.einwilligung_evidence import FLEinwilligungChoice, is_given
+from app.shared.einwilligung_evidence import is_given
 from app.shared.folding import name_of
 from app.shared.schemas.custom import CustomObjectId
-from app.shared.schemas.einwilligung import FLSeatEinwilligungPayload, by_choice
+from app.shared.schemas.einwilligung import FLSeatEinwilligungPayload, chosen_in
 from app.shared.schemas.literals import KONTAKT_SEATS
 
 # A person's route in place of `bind_actor`: a seat holder signs in by code and holds no grant, so the administrator's
@@ -34,7 +33,7 @@ router = APIRouter(prefix="/bewerbungen", dependencies=PERSON_TIER)
 @router.patch(
     f"{by_id('bewerbung_id')}/einwilligung",
     status_code=status.HTTP_204_NO_CONTENT,
-    summary="Withdraw a seat holder's own WhatsApp and media consent on a pending Bewerbung",
+    summary="Withdraw a seat holder's own consents on a pending Bewerbung",
 )
 async def patch_einwilligung(
     bewerbung_id: CustomObjectId,
@@ -44,9 +43,9 @@ async def patch_einwilligung(
     db: DBClient,
     germany_now: GermanyNow,
 ) -> None:
-    """Withdraw the signed-in person's WhatsApp and media consents on every seat they hold on this pending application; a grant is refused."""
+    """Withdraw the consents the signed-in person moved, on every seat they hold on this pending application; a grant is refused."""
 
-    pressed: dict[FLEinwilligungChoice, object] = {"scope": einwilligung_data.scope, "media": einwilligung_data.media}
+    chosen = chosen_in(einwilligung_data)
     # One instant for every attempt, so a retried transaction stamps the press as its first attempt did.
     at = utc_stamp(germany_now)
     journal = Journal()
@@ -73,37 +72,27 @@ async def patch_einwilligung(
         refuse(find_own_entry_refusal(held=bool(seats)))
         assert bewerbung is not None
         held = {seat: bewerbung["kontakte"][seat] for seat in seats}
-        chosen = changed_seat_choices(blocks=[person["einwilligung"] for person in held.values()], pressed=pressed)
+        blocks = {f"kontakte.{seat}.einwilligung": person["einwilligung"] for seat, person in held.items()}
 
         # Withdraw-only: nothing on an application grants a panel to answer a grant against.
-        await judge_press(
-            blocks=[person["einwilligung"] for person in held.values()],
-            chosen=chosen,
-            evidence_state=einwilligung_data.evidence_state.model_dump(),
-            may_give=None,
-        )
+        await judge_press(blocks=blocks.values(), chosen=chosen, may_give=None)
 
-        update = compose_seat_move(
-            seats={seat: person["einwilligung"] for seat, person in held.items()},
-            chosen=chosen,
-            at=at,
-            text_versions=by_choice(einwilligung_data.text_versions),
-        )
+        update = compose_press(blocks=blocks, chosen=chosen, at=at, text_version=einwilligung_data.text_version)
         if update is not None:
             # The person's own press, judged on the read above: an administrator's decision read before it still lands.
             await patch_past_the_version_in_db(
                 collection=bewerbungen_collection, db_filter={"_id": bewerbung["_id"]}, update=update, session=session
             )
-        if moved := withdrawal_line(blocks=[person["einwilligung"] for person in held.values()], chosen=chosen):
-            journal.note("withdrawal", [f"{Collection.BEWERBUNGEN}/{bewerbung['_id']}"], choices=list(moved), seats=seats)
+        if ended := withdrawal_line(blocks=blocks.values(), chosen=chosen):
+            journal.note("withdrawal", [f"{Collection.BEWERBUNGEN}/{bewerbung['_id']}"], choices=list(ended), seats=seats)
             await tell_the_holders_of_the_withdrawal_in_session(
                 collection=bewerbungen_collection,
                 about=f"{Collection.BEWERBUNGEN}/{bewerbung['_id']}",
                 name=name_of(held[seats[0]]),
                 seat=await club_named_with(Collection.BEWERBUNGEN, bewerbung, database=bewerbungen_collection.database, session=session),
                 # The number of the first seat granting WhatsApp, since a person's seats may store two.
-                phone=next((person["phone"] for person in held.values() if is_given("scope", person["einwilligung"]["scope"])), None),
-                withdrawn=withdrawn_by_hand(moved, scope="whatsapp"),
+                phone=next((person["phone"] for person in held.values() if is_given(person["einwilligung"], "whatsapp")), None),
+                withdrawn=ended_by_a_holder(ended),
                 erased=False,
                 now=germany_now,
                 session=session,

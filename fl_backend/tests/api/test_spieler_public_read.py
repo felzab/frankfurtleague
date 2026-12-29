@@ -10,7 +10,7 @@ from app.api.saisons.public_router import get_team
 from app.api.saisons.schemas import FLTeamPageResponse
 from tests.database import held_corpus, shared_client
 from tests.documents import (
-    SPIELER_TEXT_VERSIONS,
+    SPIELER_TEXT_VERSION,
     own_einwilligung_document,
     picture_document,
     saison_document,
@@ -53,16 +53,16 @@ SPIELER_OIDS = {
 STORED_SURNAMES = ("Müller", "Adler", "Öztürk", "Weber")
 
 
-def _einwilligung(scope: str, **fields: Any) -> dict[str, Any]:
-    """A record its person confirmed under `scope`, `fields` laid over it."""
+def _einwilligung(website_name: bool, **fields: Any) -> dict[str, Any]:
+    """A record its person confirmed with this answer on their name, `fields` laid over it."""
 
-    return {**own_einwilligung_document(text_versions=SPIELER_TEXT_VERSIONS, confirmed_at="2026-01-20", scope=scope), **fields}
+    return {**own_einwilligung_document(text_version=SPIELER_TEXT_VERSION, confirmed_at="2026-01-20", website_name=website_name), **fields}
 
 
 def _spieler(key: str, first_name: str, last_name: str | None) -> dict[str, Any]:
     """A person as their admission writes them, a published consent passed rather than defaulted, since the initials served are its arm."""
 
-    return spieler_document(SPIELER_OIDS[key], first_name, last_name, einwilligung=_einwilligung("kader_public"))
+    return spieler_document(SPIELER_OIDS[key], first_name, last_name, einwilligung=_einwilligung(True))
 
 
 def _kader_row(
@@ -156,7 +156,7 @@ async def seeded_url(mongo_replica_set_url: str) -> AsyncIterator[str]:
                 _spieler("Seidel", "Anton", "Seidel"),
                 _spieler("Winkler", "Bea", "Winkler"),
                 _spieler("Huber", "Nora", "Huber"),
-                spieler_document(SPIELER_OIDS["Pohl"], "Clara", "Pohl", einwilligung=_einwilligung("internal")),
+                spieler_document(SPIELER_OIDS["Pohl"], "Clara", "Pohl", einwilligung=_einwilligung(False)),
             ]
         )
         await database.saison_spieler.insert_many(
@@ -191,8 +191,8 @@ class MaskedRow(NamedTuple):
 
 # No forename holds a surname as a substring: one case greps the whole payload.
 MASKED_KADER = {
-    "Offen": MaskedRow(ObjectId("6890a1b2c3d4e5f607390031"), "Alina", "Falk", _einwilligung("kader_public", media=True)),
-    "Internal": MaskedRow(ObjectId("6890a1b2c3d4e5f607390032"), "Bruno", "Gerber", _einwilligung("internal", media=True)),
+    "Offen": MaskedRow(ObjectId("6890a1b2c3d4e5f607390031"), "Alina", "Falk", _einwilligung(True, website_media=True)),
+    "Internal": MaskedRow(ObjectId("6890a1b2c3d4e5f607390032"), "Bruno", "Gerber", _einwilligung(False, website_media=True)),
 }
 
 # Both hold a photo and the media consent, so the withheld name alone keeps the second photo's id back.
@@ -314,9 +314,9 @@ async def sort_oracle_url(mongo_replica_set_url: str) -> AsyncIterator[str]:
             await _enter_the_team(database, SAISON)
             await database.spieler.insert_many(
                 [
-                    spieler_document(SORT_ORACLE_OIDS["Zurueckgehalten"], withheld_forename, "Kessler", einwilligung=_einwilligung("internal")),
-                    spieler_document(SORT_ORACLE_OIDS["Berger"], "Bea", "Berger", einwilligung=_einwilligung("kader_public")),
-                    spieler_document(SORT_ORACLE_OIDS["Yilmaz"], "Yara", "Yilmaz", einwilligung=_einwilligung("kader_public")),
+                    spieler_document(SORT_ORACLE_OIDS["Zurueckgehalten"], withheld_forename, "Kessler", einwilligung=_einwilligung(False)),
+                    spieler_document(SORT_ORACLE_OIDS["Berger"], "Bea", "Berger", einwilligung=_einwilligung(True)),
+                    spieler_document(SORT_ORACLE_OIDS["Yilmaz"], "Yara", "Yilmaz", einwilligung=_einwilligung(True)),
                 ]
             )
             await database.saison_spieler.insert_many(

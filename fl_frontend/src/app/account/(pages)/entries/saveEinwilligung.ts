@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 
-import { action, PAGE_HOLDER, ticked, withPostedLabels } from "@/core/action";
+import { action, PAGE_HOLDER, PERSON_CONSENTS, SEAT_CONSENTS } from "@/core/action";
 import {
   bewerbungenPatchEinwilligung,
   registrierungenPatchEinwilligung,
@@ -22,48 +22,54 @@ import {
   TeamsPatchEinwilligungParams,
 } from "@/core/generated/zod/inputs";
 
-import type { FLKontaktKenntnisnahmeScope } from "@/core/generated/client/types";
+/** The choices the page showed as given, posted unseen, so a save sends the boxes the person moved and no other. */
+const DRAWN = {
+  drawn: z.string().transform((given): ReadonlySet<string> => new Set(given.split(","))),
+  ...PAGE_HOLDER,
+};
 
-// A consent box posts both choices with the labels and the evidence its page was served, so a press on an older page is
-// refused rather than stamped, and only Konto's page reaches it, so an administrator's mailbox changes none.
+const Einwilligung = z.discriminatedUnion("kind", [
+  SpielerPatchEinwilligungBody.extend({ kind: z.literal("spieler"), ...PERSON_CONSENTS, ...DRAWN }),
+  RegistrierungenPatchEinwilligungParams.extend({
+    text_version: RegistrierungenPatchEinwilligungBody.shape.text_version,
+    kind: z.literal("registrierung"),
+    ...PERSON_CONSENTS,
+    ...DRAWN,
+  }),
+  SchiedsrichterPatchEinwilligungParams.extend({
+    text_version: SchiedsrichterPatchEinwilligungBody.shape.text_version,
+    kind: z.literal("schiedsrichter"),
+    ...PERSON_CONSENTS,
+    ...DRAWN,
+  }),
+  TeamsPatchEinwilligungParams.extend({
+    text_version: TeamsPatchEinwilligungBody.shape.text_version,
+    kind: z.literal("seat"),
+    ...SEAT_CONSENTS,
+    ...DRAWN,
+  }),
+  BewerbungenPatchEinwilligungParams.extend({
+    text_version: BewerbungenPatchEinwilligungBody.shape.text_version,
+    kind: z.literal("bewerbung"),
+    ...SEAT_CONSENTS,
+    ...DRAWN,
+  }),
+]);
 
-function einwilligungOf(raw: unknown): unknown {
-  const labelled = withPostedLabels(raw);
-  if (typeof labelled !== "object" || labelled === null) return labelled;
-  const posted = labelled as Readonly<Record<string, unknown>>;
-  return { ...posted, evidence_state: { scope: posted["evidence_state.scope"] ?? null, media: posted["evidence_state.media"] ?? null } };
-}
-
-const BOX = { media: ticked, ...PAGE_HOLDER };
-
-const whatsapp = ticked.transform((given): FLKontaktKenntnisnahmeScope => (given ? "kontakt_data_whatsapp" : "kontakt_data"));
-
-const Einwilligung = z.preprocess(
-  einwilligungOf,
-  z.discriminatedUnion("kind", [
-    SpielerPatchEinwilligungBody.extend({ kind: z.literal("spieler"), ...BOX }),
-    RegistrierungenPatchEinwilligungParams.extend({ ...RegistrierungenPatchEinwilligungBody.shape, kind: z.literal("registrierung"), ...BOX }),
-    SchiedsrichterPatchEinwilligungParams.extend({ ...SchiedsrichterPatchEinwilligungBody.shape, kind: z.literal("schiedsrichter"), ...BOX }),
-    TeamsPatchEinwilligungParams.extend({ ...TeamsPatchEinwilligungBody.shape, kind: z.literal("seat"), scope: whatsapp, ...BOX }),
-    BewerbungenPatchEinwilligungParams.extend({
-      ...BewerbungenPatchEinwilligungBody.shape,
-      kind: z.literal("bewerbung"),
-      scope: whatsapp,
-      ...BOX,
-    }),
-  ]),
-);
-
-const choicesOf = <Press extends { scope: unknown; media: boolean; evidence_state: unknown; text_versions: unknown }>({
-  scope,
-  media,
-  evidence_state,
-  text_versions,
-}: Press): Pick<Press, "scope" | "media" | "evidence_state" | "text_versions"> => ({ scope, media, evidence_state, text_versions });
+/** `null` for a box left as the page drew it, so a page drawn before a withdrawal in another tab gives nothing back. */
+const movedIn = <Choice extends string, Label>(
+  boxes: Readonly<Record<Choice, unknown>>,
+  press: Readonly<Record<NoInfer<Choice>, boolean>> & { readonly drawn: ReadonlySet<string>; readonly text_version: Label },
+) => ({
+  ...(Object.fromEntries(
+    (Object.keys(boxes) as Choice[]).map((choice) => [choice, press[choice] === press.drawn.has(choice) ? null : press[choice]]),
+  ) as Record<Choice, boolean | null>),
+  text_version: press.text_version,
+});
 
 /**
- * The kind, the ids, the evidence and the labels the page carries unseen are trusted no further than the write checks
- * them again, the backend judging the record the session's own and the evidence current.
+ * The kind and the ids the page carries unseen are trusted no further than the write checks them again, the backend
+ * judging the record the session's own.
  */
 export const saveEinwilligung = action({
   lane: "person",
@@ -73,23 +79,23 @@ export const saveEinwilligung = action({
   run: async (press) => {
     switch (press.kind) {
       case "spieler":
-        await spielerPatchEinwilligung(choicesOf(press));
+        await spielerPatchEinwilligung(movedIn(PERSON_CONSENTS, press));
         break;
       // One address may hold several referee rows.
       case "schiedsrichter":
-        await schiedsrichterPatchEinwilligung(press.schiedsrichter_id, choicesOf(press));
+        await schiedsrichterPatchEinwilligung(press.schiedsrichter_id, movedIn(PERSON_CONSENTS, press));
         break;
-      // A seat holder's own two choices for every seat they hold on one team's season, a past season's to withdraw.
+      // A seat holder's own choices for every seat they hold on one team's season, a past season's to withdraw.
       case "seat":
-        await teamsPatchEinwilligung(press.team_id, press.saison_id, choicesOf(press));
+        await teamsPatchEinwilligung(press.team_id, press.saison_id, movedIn(SEAT_CONSENTS, press));
         break;
       // A pupil's withdrawal on their pending registration, whose grant waits on the team's admission.
       case "registrierung":
-        await registrierungenPatchEinwilligung(press.registrierung_id, choicesOf(press));
+        await registrierungenPatchEinwilligung(press.registrierung_id, movedIn(PERSON_CONSENTS, press));
         break;
       // A seat holder's withdrawal on a pending application, whose grant is its confirmation page's alone.
       case "bewerbung":
-        await bewerbungenPatchEinwilligung(press.bewerbung_id, choicesOf(press));
+        await bewerbungenPatchEinwilligung(press.bewerbung_id, movedIn(SEAT_CONSENTS, press));
         break;
     }
     return { ok: true, value: undefined };

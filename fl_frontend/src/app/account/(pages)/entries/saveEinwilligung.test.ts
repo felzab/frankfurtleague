@@ -1,6 +1,6 @@
 import { assert, beforeEach, describe, expect, it } from "vitest";
 
-import { SCHIEDSRICHTER_TEXT_VERSIONS, SEAT_TEXT_VERSIONS, SPIELER_TEXT_VERSIONS } from "@/core/einwilligungWordings";
+import { SCHIEDSRICHTER_TEXT_VERSION, SEAT_TEXT_VERSION, SPIELER_TEXT_VERSION } from "@/core/einwilligungWordings";
 import { madeByPasskey, memoryAdapterDouble, memoryStore, ORIGIN, registerAuthDoubles, sessionByCode } from "@/test-support/authDoubles";
 import { serveBackend } from "@/test-support/backend";
 import { arriveWith, doubleNextRequest } from "@/test-support/nextRequest";
@@ -55,16 +55,12 @@ function arriveAs(cookie: string): void {
 }
 
 const RECORD = "64b000000000000000000003";
-const EVIDENCE = "9f2c4b1e6a7d3f08c5e2b9a41d6f7c3e8b0a5d2f9c4e1b7a6d3f0c8e5b2a9d4f";
-
-const labelled = ({ scope, media }: { scope: string; media: string }) => ({ "text_versions.scope": scope, "text_versions.media": media });
-
 const BOXES: readonly Readonly<Record<string, string>>[] = [
-  { kind: "spieler", "evidence_state.scope": EVIDENCE, ...labelled(SPIELER_TEXT_VERSIONS), scope: "kader_public", media: "on" },
-  { kind: "registrierung", registrierung_id: RECORD, "evidence_state.media": EVIDENCE, ...labelled(SPIELER_TEXT_VERSIONS), scope: "internal" },
-  { kind: "schiedsrichter", schiedsrichter_id: RECORD, ...labelled(SCHIEDSRICHTER_TEXT_VERSIONS), scope: "internal", media: "on" },
-  { kind: "seat", team_id: RECORD, saison_id: "2026", "evidence_state.scope": EVIDENCE, ...labelled(SEAT_TEXT_VERSIONS), scope: "on" },
-  { kind: "bewerbung", bewerbung_id: RECORD, "evidence_state.scope": EVIDENCE, ...labelled(SEAT_TEXT_VERSIONS) },
+  { kind: "spieler", text_version: SPIELER_TEXT_VERSION, drawn: "website_name,website_media", website_name: "on", instagram_name: "on" },
+  { kind: "registrierung", registrierung_id: RECORD, text_version: SPIELER_TEXT_VERSION, drawn: "website_media" },
+  { kind: "schiedsrichter", schiedsrichter_id: RECORD, text_version: SCHIEDSRICHTER_TEXT_VERSION, drawn: "", website_media: "on" },
+  { kind: "seat", team_id: RECORD, saison_id: "2026", text_version: SEAT_TEXT_VERSION, drawn: "", whatsapp: "on" },
+  { kind: "bewerbung", bewerbung_id: RECORD, text_version: SEAT_TEXT_VERSION, drawn: "whatsapp" },
 ];
 
 function postedBy(box: Readonly<Record<string, string>>, holder: string): FormData {
@@ -103,22 +99,30 @@ describe("Deine Einträge's consent saves, behind the account's guard", () => {
     expect(einwilligungWrites, "the stale page saved the signed-in account's consents").toStrictEqual([]);
   });
 
-  /* A label is the page's own, drawn under the words it shows: one a deploy replaced since names words the person was
-     not shown, so it reaches no write. */
-  it("answers a box posting a replaced label as a stale page, sending nothing, and sends the current labels as posted", async () => {
+  /* The harm: a page drawn before a withdrawal in another tab gives the consent back, its box still ticked, though the
+     person moved another box. */
+  it("sends the boxes the person moved and leaves every other unanswered", async () => {
     const email = "eigene-einwilligung@example.org";
-    const { cookie } = await sessionByCode(auth, store, email);
-    arriveAs(cookie);
+    arriveAs((await sessionByCode(auth, store, email)).cookie);
     const [pupil] = BOXES;
     assert.ok(pupil !== undefined);
 
-    const replaced = postedBy({ ...pupil, "text_versions.scope": "2026-01-name-kader-0" }, email);
-    expect(await saveEinwilligung(replaced)).toStrictEqual({ ok: false, reason: COPY.shared.failure.stale });
-    expect(einwilligungWrites, "a replaced label reached the backend").toStrictEqual([]);
-
     expect(await saveEinwilligung(postedBy(pupil, email))).toStrictEqual({ ok: true, value: undefined });
     expect(einwilligungWrites.map(({ body }) => body)).toStrictEqual([
-      { scope: "kader_public", media: true, evidence_state: { scope: EVIDENCE, media: null }, text_versions: SPIELER_TEXT_VERSIONS },
+      { website_name: null, website_media: false, instagram_name: true, instagram_media: null, text_version: SPIELER_TEXT_VERSION },
     ]);
+  });
+
+  /* A label is the page's own, drawn under the words it shows: one a deploy replaced since names words the person was
+     not shown, so it reaches no write. */
+  it("answers a box posting a replaced label as a stale page, sending nothing", async () => {
+    const email = "alte-seite@example.org";
+    arriveAs((await sessionByCode(auth, store, email)).cookie);
+    const [pupil] = BOXES;
+    assert.ok(pupil !== undefined);
+
+    const replaced = postedBy({ ...pupil, text_version: "2026-01-name-kader-0" }, email);
+    expect(await saveEinwilligung(replaced)).toStrictEqual({ ok: false, reason: COPY.shared.failure.stale });
+    expect(einwilligungWrites, "a replaced label reached the backend").toStrictEqual([]);
   });
 });

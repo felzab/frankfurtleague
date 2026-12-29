@@ -69,7 +69,7 @@ from app.shared.schemas.bounds import (
     REGISTRIERUNG_MIN_AGE_YEARS,
 )
 from app.shared.schemas.confirmation import FLConfirmationViewExpired, FLTokenPayload
-from app.shared.schemas.einwilligung import by_choice
+from app.shared.schemas.einwilligung import chosen_in
 from app.shared.tokens import hash_token
 
 router = APIRouter(prefix="/registrierungen", dependencies=BASE_TIER)
@@ -319,7 +319,7 @@ async def get_confirmation_view(
     spieler_collection: SpielerReadCollection,
     today: GermanDay,
 ) -> FLRegistrierungConfirmationViewResponse:
-    """What a registration's confirmation link shows: what a yes publishes, the day already answered, whether the address holds a pupil.
+    """What the registration this confirmation link opens shows; of the pupil, the day they answered and whether their address holds one.
 
     A confirmed or expired link is served in that state, and a link whose club has left the season reads expired.
     """
@@ -330,7 +330,7 @@ async def get_confirmation_view(
         collection=registrierungen_collection,
         db_filter=build_confirmation_filter(token_hash=token_hash),
         # The address too, read for the stored pupil it resolves to and served nowhere, and the surname, served as its initial.
-        projection={**CONFIRMATION_FIELDS, "email": 1, "first_name": 1, "last_name": 1, "nummer": 1, "position": 1},
+        projection={**CONFIRMATION_FIELDS, "email": 1, "first_name": 1, "last_name": 1},
     )
 
     departed = await _team_departed(saison_teams_collection=saison_teams_collection, registrierung_raw=raw)
@@ -353,8 +353,6 @@ async def get_confirmation_view(
         schule=str(team_raw["full_name"]),
         saison_id=str(raw["saison_id"]),
         published_name=published_name(first_name=str(raw["first_name"]), last_name=str(raw["last_name"])),
-        nummer=raw["nummer"],
-        position=raw["position"],
         minimum_age=REGISTRIERUNG_MIN_AGE_YEARS,
         maximum_age=BIRTH_DATE_MAX_AGE_YEARS,
         # The token filter matched inside the block, so it stands, and its record model requires the day.
@@ -407,9 +405,8 @@ async def post_confirmation(
             db_filter={"_id": raw["_id"]},
             update=compose_confirmation_update(
                 birth_date=answer_data.birth_date,
-                scope=answer_data.scope,
-                media=answer_data.media,
-                text_versions=by_choice(answer_data.text_versions),
+                chosen=chosen_in(answer_data),
+                text_version=answer_data.text_version,
                 today=today,
                 at=utc_stamp(germany_now),
             ),

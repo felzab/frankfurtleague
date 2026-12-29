@@ -277,11 +277,11 @@ describe("the people no photo may show", () => {
     renderUnderNext(
       <Editor
         withoutEinwilligung={[
-          { side: "team2", nummer: "4", name: "Jonas Kuhn" },
-          { side: "team1", nummer: null, name: "Mia Adler" },
-          { side: "team1", nummer: "10", name: "Ben Busch" },
-          { side: "team1", nummer: "7", name: "Jonas Kuhn" },
-          { side: null, nummer: null, name: "Tarek Trainer" },
+          { side: "team2", nummer: "4", name: "Jonas Kuhn", website: false, instagram: false },
+          { side: "team1", nummer: null, name: "Mia Adler", website: false, instagram: false },
+          { side: "team1", nummer: "10", name: "Ben Busch", website: true, instagram: false },
+          { side: "team1", nummer: "7", name: "Jonas Kuhn", website: false, instagram: false },
+          { side: null, nummer: null, name: "Tarek Trainer", website: false, instagram: false },
         ]}
       />,
       AT_ADDRESS,
@@ -290,7 +290,7 @@ describe("the people no photo may show", () => {
     const fold = screen.getByRole("button", { name: new RegExp(WORDS.withoutEinwilligung) });
     await userEvent.click(fold);
     const panel = document.getElementById(fold.getAttribute("aria-controls") ?? "");
-    const names = ["AHO7 Jonas Kuhn", "AHO10 Ben Busch", "AHOMia Adler", "EIC4 Jonas Kuhn", "Tarek Trainer"];
+    const names = ["AHO7 Jonas Kuhn", `AHO10 Ben Busch${WORDS.einwilligungOnly.website}`, "AHOMia Adler", "EIC4 Jonas Kuhn", "Tarek Trainer"];
     expect([...(panel?.children ?? [])].map(({ textContent }) => textContent)).toStrictEqual(names);
   });
 });

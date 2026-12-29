@@ -2,7 +2,6 @@ from collections.abc import Mapping
 from typing import Annotated, Final, Literal
 
 from pydantic import (
-    AfterValidator,
     BaseModel,
     Field,
     StringConstraints,
@@ -28,15 +27,13 @@ from app.shared.schemas.custom import (
 )
 from app.shared.schemas.einwilligung import (
     FLEinwilligungEvidenceSet,
-    FLSeatTextVersions,
-    cite_their_kind,
+    FLSeatChoices,
 )
 from app.shared.schemas.kontakt import CustomEmail, CustomKontaktName, CustomStoredAddress
 from app.shared.schemas.literals import (
     GRUPPEN_NAMES,
     FLAustrittType,
     FLGruppenNames,
-    FLKontaktKenntnisnahmeScope,
     FLKontaktSeat,
     FLSaisonStatus,
     FLSchulform,
@@ -81,24 +78,19 @@ class FLAustrittPayload(FLAustritt, BasePayload):
     version: CustomVersion
 
 
-class FLKontaktKenntnisnahme(BaseReadModel):
-    """The scope this person's record is held on, the day they were seated, and what they answered.
+class FLKontaktKenntnisnahme(FLSeatChoices, BaseReadModel):
+    """The day this person was seated, and what they answered.
 
-    Kenntnisnahme and not Einwilligung: the published basis is Art. 6(1)(f), the optional WhatsApp scope and the media
-    answer alone being consents under Art. 6(1)(a).
+    Kenntnisnahme and not Einwilligung: the published basis is Art. 6(1)(f), the three choices alone being consents under
+    Art. 6(1)(a).
     """
 
-    scope: FLKontaktKenntnisnahmeScope
     date: CustomDateString
     # The day this person confirmed the seat themselves; null until they do.
     confirmed_at: CustomOptionalDateString
-    # The one consent on this record, to photographs, video and interviews.
-    media: bool
     # Each choice's evidence, empty until the seat's person answers and never null: a choice's evidence is set dotted,
-    # and MongoDB sets no field under a null. A seat's wordings alone.
-    evidence: Annotated[FLEinwilligungEvidenceSet, AfterValidator(lambda evidence_set: cite_their_kind(evidence_set, FLSeatTextVersions))] = (
-        Field(default_factory=FLEinwilligungEvidenceSet)
-    )
+    # and MongoDB sets no field under a null.
+    evidence: FLEinwilligungEvidenceSet = Field(default_factory=FLEinwilligungEvidenceSet)
 
 
 class FLKontaktperson(BaseModel):
@@ -383,13 +375,11 @@ class FLTeamPageTeam(_TeamWritable, BaseReadModel):
     logo_id: CustomObjectId | None
 
 
-class FLKontaktKenntnisnahmeAdmin(BaseReadModel):
-    """What a seat's person answered, as the team editor reads it: the day they confirmed and their two choices, never the evidence."""
+class FLKontaktKenntnisnahmeAdmin(FLSeatChoices, BaseReadModel):
+    """What a seat's person answered, as the team editor reads it: the day they confirmed and their choices, never the evidence."""
 
-    scope: FLKontaktKenntnisnahmeScope
     # Null until the person confirms the seat themselves.
     confirmed_at: CustomOptionalDateString
-    media: bool
 
 
 class FLKontaktpersonAdmin(BaseReadModel):

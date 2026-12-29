@@ -141,7 +141,7 @@ from app.core.dependencies import (
 from app.core.exceptions import APIError, DocumentNotFoundError, as_judged_on_stored_state
 from app.core.logging import fl_logger
 from app.core.readonly import ReadCollection
-from app.core.recording import ACT_BY_SYSTEM, record_act
+from app.core.recording import record_act
 from app.core.transactions import transact
 from app.shared.schemas.literals import SIDES
 from app.shared.schemas.responses import FLVersionResponse
@@ -738,23 +738,6 @@ async def activate_saison(
             await anchor_in_db(collection=spiele_collection, db_filter={"saison_id": {"$in": outgoing_ids}}, session=session)
 
         await record_act(collection=saisons_collection, action="saison.activated", saison_id=saison_id, session=session)
-
-        # `$lt` and not `$lte`: the season named on a row is the last one the ban covers, so the row
-        # lapses on the activation of the season after it.
-        lapsed = await delete_many_from_db(
-            collection=ban_list_collection,
-            db_filter={"barred_until_saison_id": {"$lt": saison_id}},
-            session=session,
-        )
-        if lapsed.deleted_count:
-            await record_act(
-                collection=ban_list_collection,
-                action="retention.bans",
-                by=ACT_BY_SYSTEM,
-                saison_id=saison_id,
-                count=lapsed.deleted_count,
-                session=session,
-            )
 
     # `transact`, not a bare `start_transaction`: a draw filling the outgoing season or an
     # undraw emptying the target writes a season this one writes too, so it conflicts and the

@@ -350,7 +350,7 @@ export const AufstellungenPutAufstellungBody = zod
 /**
  * Ban an address: it cannot sign in, and no mail leaves for it but the ban's own notice, sent where `notify` is set.
  *
- * The ban runs a fixed number of seasons past the running one, and it and its reason outlive the person's erasure.
+ * The ban runs a fixed number of years, to 31 December, and it and its reason outlive the person's erasure.
  * @summary Ban an email address
  */
 export const banListPostBanListEntryBodyBanReasonMin = 1;
@@ -666,21 +666,17 @@ export const BewerbungenPostConfirmationBody = zod.union([
     .object({
       answer: zod.literal("given").meta({ title: "Answer" }),
       birth_date: zod.string().regex(bewerbungenPostConfirmationBodyOneBirthDateRegExp),
-      media: zod.boolean(),
-      text_versions: zod
-        .object({
-          media: zod.literal("2026-11-media-1"),
-          scope: zod.literal("2026-12-whatsapp-2"),
-        })
-        .describe("A contact seat's two wordings: the WhatsApp switch and the media switch."),
+      instagram_media: zod.boolean(),
+      text_version: zod.literal("2027-01-kontakt-1"),
       token: zod
         .string()
         .min(bewerbungenPostConfirmationBodyOneTokenMin)
         .max(bewerbungenPostConfirmationBodyOneTokenMax)
         .regex(bewerbungenPostConfirmationBodyOneTokenRegExp),
+      website_media: zod.boolean(),
       whatsapp: zod.boolean(),
     })
-    .describe("One person's consent for one seat: their own birthdate, their two choices and the wording they saw."),
+    .describe("One person's answer for one seat: their own birthdate, their choices and the wording they saw."),
   zod
     .object({
       answer: zod.literal("declined").meta({ title: "Answer" }),
@@ -829,8 +825,8 @@ export const BewerbungenDeclineBewerbungBody = zod
   .describe("Why the application was declined.");
 
 /**
- * Withdraw the signed-in person's WhatsApp and media consents on every seat they hold on this pending application; a grant is refused.
- * @summary Withdraw a seat holder's own WhatsApp and media consent on a pending Bewerbung
+ * Withdraw the consents the signed-in person moved, on every seat they hold on this pending application; a grant is refused.
+ * @summary Withdraw a seat holder's own consents on a pending Bewerbung
  */
 export const bewerbungenPatchEinwilligungPathBewerbungIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
 
@@ -840,22 +836,12 @@ export const BewerbungenPatchEinwilligungParams = zod.object({
 
 export const BewerbungenPatchEinwilligungBody = zod
   .object({
-    evidence_state: zod.object({
-      media: zod.union([zod.string(), zod.null()]),
-      scope: zod.union([zod.string(), zod.null()]),
-    }),
-    media: zod.boolean(),
-    scope: zod.enum(["kontakt_data", "kontakt_data_whatsapp"]),
-    text_versions: zod
-      .object({
-        media: zod.literal("2026-11-media-1"),
-        scope: zod.literal("2026-12-whatsapp-2"),
-      })
-      .describe("A contact seat's two wordings: the WhatsApp switch and the media switch."),
+    instagram_media: zod.union([zod.boolean(), zod.null()]),
+    text_version: zod.literal("2027-01-kontakt-1"),
+    website_media: zod.union([zod.boolean(), zod.null()]),
+    whatsapp: zod.union([zod.boolean(), zod.null()]),
   })
-  .describe(
-    "A seat holder's own two choices for every seat they hold on one row.\n\nBoth choices on every press: a page that sent one alone would leave the other judged by nothing.",
-  );
+  .describe("A seat holder's press for every seat they hold on one row.");
 
 /**
  * Write a person into one seat, or both seats one person holds, and mail them a fresh link, the seat's deadline restarted.
@@ -1066,7 +1052,9 @@ export const identityPostWithdrawalBodyEmailRegExp = new RegExp("@");
 
 export const IdentityPostWithdrawalBody = zod
   .object({
-    choices: zod.array(zod.enum(["name", "whatsapp", "media"])).min(identityPostWithdrawalBodyChoicesMin),
+    choices: zod
+      .array(zod.enum(["website_name", "website_media", "instagram_name", "instagram_media", "whatsapp"]))
+      .min(identityPostWithdrawalBodyChoicesMin),
     email: zod
       .string()
       .max(identityPostWithdrawalBodyEmailMax)
@@ -1359,24 +1347,21 @@ export const registrierungenPostConfirmationBodyTokenRegExp = new RegExp("^[^\\x
 export const RegistrierungenPostConfirmationBody = zod
   .object({
     birth_date: zod.string().regex(registrierungenPostConfirmationBodyBirthDateRegExp),
-    media: zod.boolean(),
-    scope: zod.enum(["kader_public", "internal"]),
-    text_versions: zod
-      .object({
-        media: zod.literal("2026-11-media-1"),
-        scope: zod.literal("2027-01-name-kader-2"),
-      })
-      .describe("A pupil's two wordings: the name and the media switch."),
+    instagram_media: zod.boolean(),
+    instagram_name: zod.boolean(),
+    text_version: zod.literal("2027-01-spieler-1"),
     token: zod
       .string()
       .min(registrierungenPostConfirmationBodyTokenMin)
       .max(registrierungenPostConfirmationBodyTokenMax)
       .regex(registrierungenPostConfirmationBodyTokenRegExp),
+    website_media: zod.boolean(),
+    website_name: zod.boolean(),
   })
-  .describe("One pupil's own answer: their date of birth and the two consents.");
+  .describe("One pupil's own answer: their date of birth and their choices.");
 
 /**
- * What a registration's confirmation link shows: what a yes publishes, the day already answered, whether the address holds a pupil.
+ * What the registration this confirmation link opens shows; of the pupil, the day they answered and whether their address holds one.
  *
  * A confirmed or expired link is served in that state, and a link whose club has left the season reads expired.
  * @summary What one registration confirmation link opens
@@ -1475,10 +1460,10 @@ export const RegistrierungenDeclineBody = zod
   .describe("Why the team declines, from a closed set or not at all.");
 
 /**
- * Withdraw the publication scope or the media consent the signed-in pupil gave on their own pending registration.
+ * Withdraw the consents the signed-in pupil moved on their own pending registration.
  *
- * A grant is refused, and a request moving neither choice writes nothing.
- * @summary Withdraw a pupil's own publication and media consent on their pending registration
+ * A grant is refused, and a request moving no choice writes nothing.
+ * @summary Withdraw a pupil's own consents on their pending registration
  */
 export const registrierungenPatchEinwilligungPathRegistrierungIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
 
@@ -1488,20 +1473,13 @@ export const RegistrierungenPatchEinwilligungParams = zod.object({
 
 export const RegistrierungenPatchEinwilligungBody = zod
   .object({
-    evidence_state: zod.object({
-      media: zod.union([zod.string(), zod.null()]),
-      scope: zod.union([zod.string(), zod.null()]),
-    }),
-    media: zod.boolean(),
-    scope: zod.enum(["kader_public", "internal"]),
-    text_versions: zod
-      .object({
-        media: zod.literal("2026-11-media-1"),
-        scope: zod.literal("2027-01-name-kader-2"),
-      })
-      .describe("A pupil's two wordings: the name and the media switch."),
+    instagram_media: zod.union([zod.boolean(), zod.null()]),
+    instagram_name: zod.union([zod.boolean(), zod.null()]),
+    text_version: zod.literal("2027-01-spieler-1"),
+    website_media: zod.union([zod.boolean(), zod.null()]),
+    website_name: zod.union([zod.boolean(), zod.null()]),
   })
-  .describe("A pupil's or a registration's own two choices on their record.");
+  .describe("A pupil's press on their own record, or on their registration's.");
 
 /**
  * Create the next season, always `future`, from its two days.
@@ -1864,25 +1842,22 @@ export const SchiedsrichterPostConfirmationBody = zod.object({
     .min(schiedsrichterPostConfirmationBodyFirstNameMin)
     .max(schiedsrichterPostConfirmationBodyFirstNameMax)
     .regex(schiedsrichterPostConfirmationBodyFirstNameRegExp),
+  instagram_media: zod.boolean(),
+  instagram_name: zod.boolean(),
   last_name: zod
     .string()
     .min(schiedsrichterPostConfirmationBodyLastNameMin)
     .max(schiedsrichterPostConfirmationBodyLastNameMax)
     .regex(schiedsrichterPostConfirmationBodyLastNameRegExp),
-  media: zod.boolean(),
   phone: zod.string().regex(schiedsrichterPostConfirmationBodyPhoneRegExp),
-  scope: zod.enum(["kader_public", "internal"]),
-  text_versions: zod
-    .object({
-      media: zod.literal("2026-11-media-1"),
-      scope: zod.literal("2026-12-name-2"),
-    })
-    .describe("A referee's two wordings: the name and the media switch."),
+  text_version: zod.literal("2027-01-schiedsrichter-1"),
   token: zod
     .string()
     .min(schiedsrichterPostConfirmationBodyTokenMin)
     .max(schiedsrichterPostConfirmationBodyTokenMax)
     .regex(schiedsrichterPostConfirmationBodyTokenRegExp),
+  website_media: zod.boolean(),
+  website_name: zod.boolean(),
 });
 
 /**
@@ -2076,10 +2051,10 @@ export const SchiedsrichterResendConfirmationParams = zod.object({
 });
 
 /**
- * Set the two choices of one of the signed-in referee's own consent records: the publication scope and the media consent.
+ * Set the consents the signed-in referee moved on one of their own records.
  *
- * The public fixture list reads the scope off this row, so the caller drops its cached copy after a successful answer.
- * @summary Change a signed-in referee's own publication and media consent
+ * The public fixture list reads the name's consent off this row, so the caller drops its cached copy after a successful answer.
+ * @summary Change a signed-in referee's own consents
  */
 export const schiedsrichterPatchEinwilligungPathSchiedsrichterIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
 
@@ -2089,20 +2064,13 @@ export const SchiedsrichterPatchEinwilligungParams = zod.object({
 
 export const SchiedsrichterPatchEinwilligungBody = zod
   .object({
-    evidence_state: zod.object({
-      media: zod.union([zod.string(), zod.null()]),
-      scope: zod.union([zod.string(), zod.null()]),
-    }),
-    media: zod.boolean(),
-    scope: zod.enum(["kader_public", "internal"]),
-    text_versions: zod
-      .object({
-        media: zod.literal("2026-11-media-1"),
-        scope: zod.literal("2026-12-name-2"),
-      })
-      .describe("A referee's two wordings: the name and the media switch."),
+    instagram_media: zod.union([zod.boolean(), zod.null()]),
+    instagram_name: zod.union([zod.boolean(), zod.null()]),
+    text_version: zod.literal("2027-01-schiedsrichter-1"),
+    website_media: zod.union([zod.boolean(), zod.null()]),
+    website_name: zod.union([zod.boolean(), zod.null()]),
   })
-  .describe("A referee's own two choices on their record.");
+  .describe("A referee's press on their own record.");
 
 /**
  * Bring a retired referee back into the picker and every default read, answering where a fresh link goes.
@@ -2507,28 +2475,21 @@ export const SpielePatchSpielBody = zod.object({
 });
 
 /**
- * Set the two choices of the signed-in address's own pupil consent record: the publication scope and the media consent.
+ * Set the consents the signed-in pupil moved on their own record.
  *
  * Each moved choice is written with its evidence, and the caller drops its cached squad lists after a success, since
- * the scope decides whether a name is served.
- * @summary Change a signed-in pupil's own publication and media consent
+ * the name's consent decides whether it is served.
+ * @summary Change a signed-in pupil's own consents
  */
 export const SpielerPatchEinwilligungBody = zod
   .object({
-    evidence_state: zod.object({
-      media: zod.union([zod.string(), zod.null()]),
-      scope: zod.union([zod.string(), zod.null()]),
-    }),
-    media: zod.boolean(),
-    scope: zod.enum(["kader_public", "internal"]),
-    text_versions: zod
-      .object({
-        media: zod.literal("2026-11-media-1"),
-        scope: zod.literal("2027-01-name-kader-2"),
-      })
-      .describe("A pupil's two wordings: the name and the media switch."),
+    instagram_media: zod.union([zod.boolean(), zod.null()]),
+    instagram_name: zod.union([zod.boolean(), zod.null()]),
+    text_version: zod.literal("2027-01-spieler-1"),
+    website_media: zod.union([zod.boolean(), zod.null()]),
+    website_name: zod.union([zod.boolean(), zod.null()]),
   })
-  .describe("A pupil's or a registration's own two choices on their record.");
+  .describe("A pupil's press on their own record, or on their registration's.");
 
 /**
  * The signed-in pupil's squad row of one season with their goals, null where they hold none, and their matches in the draw's order.
@@ -3173,11 +3134,10 @@ export const TeamsPutAustrittBody = zod
   .describe("The exit as an administrator writes or corrects it, on the row's `version` the page read.");
 
 /**
- * Set the signed-in person's two consents on every seat they hold on this team's season row: WhatsApp and media.
+ * Set the consents the signed-in person moved, on every seat they hold on this team's season row.
  *
- * Each choice moves only where it differs from the row as the page served it, so seats answered apart keep their
- * answers to a choice not changed.
- * @summary Change a seat holder's own WhatsApp and media consent on one team's season
+ * A choice sent as null stays as each seat answered it, so seats answered apart keep their answers.
+ * @summary Change a seat holder's own consents on one team's season
  */
 export const teamsPatchEinwilligungPathTeamIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
 
@@ -3188,22 +3148,12 @@ export const TeamsPatchEinwilligungParams = zod.object({
 
 export const TeamsPatchEinwilligungBody = zod
   .object({
-    evidence_state: zod.object({
-      media: zod.union([zod.string(), zod.null()]),
-      scope: zod.union([zod.string(), zod.null()]),
-    }),
-    media: zod.boolean(),
-    scope: zod.enum(["kontakt_data", "kontakt_data_whatsapp"]),
-    text_versions: zod
-      .object({
-        media: zod.literal("2026-11-media-1"),
-        scope: zod.literal("2026-12-whatsapp-2"),
-      })
-      .describe("A contact seat's two wordings: the WhatsApp switch and the media switch."),
+    instagram_media: zod.union([zod.boolean(), zod.null()]),
+    text_version: zod.literal("2027-01-kontakt-1"),
+    website_media: zod.union([zod.boolean(), zod.null()]),
+    whatsapp: zod.union([zod.boolean(), zod.null()]),
   })
-  .describe(
-    "A seat holder's own two choices for every seat they hold on one row.\n\nBoth choices on every press: a page that sent one alone would leave the other judged by nothing.",
-  );
+  .describe("A seat holder's press for every seat they hold on one row.");
 
 /**
  * Stamp this team's live registration link revoked, so it opens nothing from here on.

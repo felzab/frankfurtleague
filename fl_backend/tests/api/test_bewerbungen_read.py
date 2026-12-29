@@ -133,9 +133,7 @@ class TestTheReviewPagesRead:
             "email": KONTAKTPERSON["email"],
             "phone": KONTAKTPERSON["phone"],
             "einwilligung": {
-                "scope": KONTAKTPERSON["einwilligung"]["scope"],
-                "confirmed_at": KONTAKTPERSON["einwilligung"]["confirmed_at"],
-                "media": KONTAKTPERSON["einwilligung"]["media"],
+                key: KONTAKTPERSON["einwilligung"][key] for key in ("confirmed_at", "whatsapp", "website_media", "instagram_media")
             },
         }
 

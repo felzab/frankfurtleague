@@ -87,8 +87,8 @@ async def test_a_logo_is_its_teams_contact_seats_to_change_alone(mongo_replica_s
 @pytest.mark.parametrize(
     ("choices", "answer", "stored"),
     [
-        pytest.param({"media": True}, (204, None), 1, id="both given"),
-        pytest.param({"media": True, "scope": "internal"}, (409, Code.CHOICES_STALE), 0, id="the name withheld"),
+        pytest.param({"website_media": True}, (204, None), 1, id="both given"),
+        pytest.param({"website_media": True, "website_name": False}, (409, Code.CHOICES_STALE), 0, id="the name withheld"),
     ],
 )
 async def test_an_own_photo_is_stored_on_both_consents_alone(
@@ -96,7 +96,7 @@ async def test_an_own_photo_is_stored_on_both_consents_alone(
 ):
     """A photo taken without one would be kept though nobody may be shown it."""
 
-    einwilligung = documents.own_einwilligung_document(text_versions=documents.SPIELER_TEXT_VERSIONS, confirmed_at="2126-01-10", **choices)
+    einwilligung = documents.own_einwilligung_document(text_version=documents.SPIELER_TEXT_VERSION, confirmed_at="2126-01-10", **choices)
 
     async with served(mongo_replica_set_url) as (database, http):
         await database[Collection.SPIELER].insert_one(

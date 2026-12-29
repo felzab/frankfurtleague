@@ -53,15 +53,15 @@ test("a pupil registers through their team's link, confirms, is admitted, and fi
   // The outcome in the form's place says what the pupil does next.
   await expect(main.getByRole("heading", { name: "Bestätige deine Registrierung per E-\u2060Mail" })).toBeVisible();
 
-  // The mailed link asks the birthdate and what of the name the site may show.
+  // The mailed link asks the birthdate and what the league may publish.
   await page.goto(await mailedLink(pupil.address, `Registrierung bestätigen: ${teamName}`, before));
   await expect(main.getByRole("heading", { name: "Registrierung bestätigen" })).toBeVisible();
   // React Aria makes a segment a text box where the browser says it is an iPhone, and a spin button everywhere else.
   const birthday = main.getByRole("group", { name: /^Geburtsdatum/ });
   await birthday.getByRole("spinbutton").or(birthday.getByRole("textbox")).first().click();
   await page.keyboard.type(birthDate());
-  // Pressed on its words, as a person presses it: React Aria clips the radio's own input to nothing.
-  await main.getByText("Vorname und Anfangsbuchstabe des Nachnamens", { exact: true }).check();
+  // Pressed on its words, as a person presses it: React Aria clips the box's own input to nothing.
+  await main.getByText("Meinen Namen", { exact: true }).first().check();
   await main.getByRole("button", { name: "Registrierung bestätigen" }).click();
   // On the done page the answer leads to, the link forgotten.
   await expect(page).toHaveURL((url) => url.pathname === "/confirm/spieler/done");

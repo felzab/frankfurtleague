@@ -87,10 +87,6 @@ SIGNATORY_SEATS: Final[tuple[FLKontaktSeat, ...]] = ("ansprechperson", "stellver
 # team having left it.
 type FLKontaktRow = Literal["open", "saison_past", "exited"]
 
-# Wider than the administrative payload's: the WhatsApp scope is the person's own, which an administrator's payload
-# offering it would transcribe.
-type FLKontaktKenntnisnahmeScope = Literal["kontakt_data", "kontakt_data_whatsapp"]
-
 # In the order a squad sheet lists them, which a club's public squad is served in.
 type FLSpielerPosition = Literal["Tor", "Abwehr", "Mittelfeld", "Angriff"]
 
@@ -101,9 +97,6 @@ type FLAufstellungFormation = Literal["3-4-3", "3-5-2", "4-3-3", "4-4-2", "4-5-1
 # The Hessen Oberstufe, both phases. E2 is offered although no row holds it: a set stopping at what a
 # season contains would refuse an entry as the year turns.
 type FLSpielerStufe = Literal["E1", "E2", "Q1", "Q2", "Q3", "Q4"]
-
-# What a pupil or a referee agreed may be published about them.
-type FLEinwilligungScope = Literal["kader_public", "internal"]
 
 # Two members and not three: an admission deletes the row, its content having become the person and the
 # squad row, so a state naming an admitted registration would be one no document is ever read in.

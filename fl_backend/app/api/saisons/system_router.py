@@ -5,16 +5,19 @@ from fastapi import APIRouter
 from pymongo import ASCENDING, ReturnDocument
 from pymongo.asynchronous.client_session import AsyncClientSession
 
-from app.api.bewerbungen.services import build_ended_after_filter, build_lapsed_seats_filter, compose_lapsed_seats_update, lapsed_seats
+from app.api.ban_list.services import build_lapsed_bans_filter
+from app.api.bewerbungen.services import build_lapsed_seats_filter, compose_lapsed_seats_update, lapsed_seats
 from app.api.kontakte.crud import remove_the_seats_reasons
 from app.api.photos.crud import strip_the_saisons_pictures
 from app.api.spielberichte.crud import strip_the_saisons_spielberichte
 from app.api.spielbestaetigungen.crud import strip_the_saisons_spielbestaetigungen
 from app.api.spielbestaetigungen.services import HeldSeats
-from app.core.crud import patch_many_in_db, patch_one_in_db, pull_many_from_db
+from app.core.crud import delete_many_from_db, patch_many_in_db, patch_one_in_db, pull_many_from_db
 from app.core.dependencies import (
+    BanListCollection,
     DBClient,
     GermanDay,
+    InvitationsCollection,
     PicturesCollection,
     SaisonsCollection,
     SaisonTeamsCollection,
@@ -25,6 +28,7 @@ from app.core.middlewares import PASS
 from app.core.recording import ACT_BY_SYSTEM, record_act
 from app.core.security import SYSTEM_TIER
 from app.core.transactions import Saved, pass_each, save_each
+from app.shared.retention import oldest_kept_saison_id
 from app.shared.schemas.bounds import LIST_LIMIT_DEFAULT
 from app.shared.schemas.responses import FLSaisonRetentionResponse
 
@@ -34,7 +38,7 @@ router = APIRouter(prefix="/saisons", dependencies=SYSTEM_TIER)
 
 @router.post(
     "/sweep",
-    summary="Run every season's retention clocks over its season rows, fixture answers, match reports and match pictures",
+    summary="Run the bans' clock and every season's over what it holds of people",
     openapi_extra=PASS,
 )
 async def sweep_saison_retention(
@@ -43,25 +47,28 @@ async def sweep_saison_retention(
     spielbestaetigungen_collection: SpielbestaetigungenCollection,
     spielberichte_collection: SpielberichteCollection,
     pictures_collection: PicturesCollection,
+    invitations_collection: InvitationsCollection,
+    ban_list_collection: BanListCollection,
     db: DBClient,
     today: GermanDay,
 ) -> FLSaisonRetentionResponse:
-    """Clear each season's contact blocks once a later season has ended, and each seat past its own day unconfirmed before.
+    """Delete each ban past its last day, each season's personal data once the year after it ends, and each seat past its own day unconfirmed.
 
-    Once a later season has ended, its fixture answers and match reports keep the league's record alone and its match
-    pictures are deleted. A row or a season that cannot be written is passed over, counted in `failed` and met again by
-    the next pass.
+    A season's contact blocks, registration links and match pictures go, and its fixture answers and match reports keep the
+    league's record alone. What cannot be written is counted in `failed` and met again by the next pass.
     """
+
+    oldest_kept = oldest_kept_saison_id(today)
+
+    async def lift_the_lapsed_bans(session: AsyncClientSession, _: Mapping[str, Any]) -> None:
+        lapsed = await delete_many_from_db(collection=ban_list_collection, db_filter=build_lapsed_bans_filter(today=today), session=session)
+        if lapsed.deleted_count:
+            await record_act(
+                collection=ban_list_collection, action="retention.bans", by=ACT_BY_SYSTEM, count=lapsed.deleted_count, session=session
+            )
 
     async def sweep_one(saison_raw: Mapping[str, Any]) -> Saved[None]:
         saison_id = str(saison_raw["_id"])
-        # Ahead of the guard below, so an id that is no year fails the running season's pass too.
-        ended_after = build_ended_after_filter(saison_id)
-        # Read once, here: no planned season stands below one that has ended, as no season is made while a planned one
-        # stands, so no activation can land between this read and the clocks it gates.
-        ended_raw = None if saison_raw.get("status") == "active" else await saisons_collection.find_one(ended_after, {"status": 1})
-        later_saison_status = ended_raw.get("status") if ended_raw is not None else None
-
         # The one row of a step the season takes whole, which a failure's line names.
         the_saison = [{"_id": saison_id}]
 
@@ -167,9 +174,15 @@ async def sweep_saison_retention(
 
             return await save_each(db=db, rows=the_saison, save=strip, what="Season", clock="picture strip")
 
+        async def delete_the_registration_links() -> Saved[None]:
+            async def delete_them(session: AsyncClientSession, _: Mapping[str, Any]) -> None:
+                await delete_many_from_db(collection=invitations_collection, db_filter={"saison_id": saison_id}, session=session)
+
+            return await save_each(db=db, rows=the_saison, save=delete_them, what="Season", clock="registration link")
+
         steps: list[Callable[[], Awaitable[Saved[Any]]]] = (
-            [clear_the_blocks, strip_the_spielbestaetigungen, strip_the_spielberichte, strip_the_pictures]
-            if later_saison_status == "past"
+            [clear_the_blocks, strip_the_spielbestaetigungen, strip_the_spielberichte, strip_the_pictures, delete_the_registration_links]
+            if saison_id < oldest_kept
             # Never beside the blocks, which take the seats with them.
             else [clear_the_lapsed_seats]
         )
@@ -185,10 +198,11 @@ async def sweep_saison_retention(
 
         return swept
 
+    bans = await save_each(db=db, rows=[{"_id": "ban_list"}], save=lift_the_lapsed_bans, what="Ban list", clock="last day")
     # Every status: a `future` season's rows have clocks too.
     saisons = await pull_many_from_db(
-        collection=saisons_collection, db_filter={}, projection=["status"], sort_by=[("_id", ASCENDING)], limit=LIST_LIMIT_DEFAULT
+        collection=saisons_collection, db_filter={}, projection=["_id"], sort_by=[("_id", ASCENDING)], limit=LIST_LIMIT_DEFAULT
     )
     walked = await pass_each(rows=saisons, run=sweep_one, what="Season", clock="retention")
 
-    return FLSaisonRetentionResponse(failed=walked.failed)
+    return FLSaisonRetentionResponse(failed=bans.failed + walked.failed)

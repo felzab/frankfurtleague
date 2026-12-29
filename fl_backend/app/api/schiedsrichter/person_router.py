@@ -46,7 +46,7 @@ from app.core.security import PERSON_TIER, PersonIdentifier
 from app.core.transactions import transact
 from app.shared.links import confirmation_deadline_from
 from app.shared.schemas.custom import CustomObjectId
-from app.shared.schemas.einwilligung import FLSchiedsrichterAccountEinwilligungPayload
+from app.shared.schemas.einwilligung import FLSchiedsrichterEinwilligungPayload
 
 router = APIRouter(
     prefix="/schiedsrichter",
@@ -57,20 +57,20 @@ router = APIRouter(
 @router.patch(
     f"{by_id('schiedsrichter_id')}/einwilligung",
     status_code=status.HTTP_204_NO_CONTENT,
-    summary="Change a signed-in referee's own publication and media consent",
+    summary="Change a signed-in referee's own consents",
 )
 async def patch_einwilligung(
     schiedsrichter_id: CustomObjectId,
-    einwilligung_data: FLSchiedsrichterAccountEinwilligungPayload,
+    einwilligung_data: FLSchiedsrichterEinwilligungPayload,
     identifier: PersonIdentifier,
     schiedsrichter_collection: SchiedsrichterCollection,
     records: SubjectLookup,
     db: DBClient,
     germany_now: GermanyNow,
 ) -> None:
-    """Set the two choices of one of the signed-in referee's own consent records: the publication scope and the media consent.
+    """Set the consents the signed-in referee moved on one of their own records.
 
-    The public fixture list reads the scope off this row, so the caller drops its cached copy after a successful answer.
+    The public fixture list reads the name's consent off this row, so the caller drops its cached copy after a successful answer.
     """
 
     async def may_give(session: AsyncClientSession) -> bool:

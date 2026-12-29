@@ -14,7 +14,7 @@ from tests.database import held_corpus, shared_client
 from tests.documents import (
     AUSTRITT,
     EINWILLIGUNG,
-    SCHIEDSRICHTER_TEXT_VERSIONS,
+    SCHIEDSRICHTER_TEXT_VERSION,
     kontaktperson_document,
     own_einwilligung_document,
     saison_team_document,
@@ -124,7 +124,7 @@ def _schiedsrichter(schiedsrichter_id: ObjectId, email: str, name: str, **fields
 
 
 # A referee's record as their own confirmation leaves it.
-CONFIRMED: dict[str, Any] = own_einwilligung_document(text_versions=SCHIEDSRICHTER_TEXT_VERSIONS, confirmed_at=STAMP)
+CONFIRMED: dict[str, Any] = own_einwilligung_document(text_version=SCHIEDSRICHTER_TEXT_VERSION, confirmed_at=STAMP)
 
 
 async def _seed(database: AsyncDatabase) -> None:

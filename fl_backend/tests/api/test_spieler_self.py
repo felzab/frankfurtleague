@@ -1,4 +1,4 @@
-from collections.abc import AsyncGenerator, Mapping
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Any
@@ -13,15 +13,16 @@ from app.api.spieler.admin_router import get_spieler_saison
 from app.api.spieler.schemas import FLPatchSpielerSaisonPayload
 from app.core.codes import Code
 from app.core.collections import Collection
-from app.shared.einwilligung_evidence import EVIDENCE, evidence_state_of
+from app.shared.einwilligung_evidence import EVIDENCE
 from tests.app_client import app_client, app_under_test
 from tests.config import ADMIN_KEY, grants_for_the_suite
 from tests.database import a_clean_database
 from tests.documents import (
-    SPIELER_TEXT_VERSIONS,
+    SPIELER_TEXT_VERSION,
     aufstellung_document,
     bericht_document,
     own_einwilligung_document,
+    person_press,
     picture_document,
     saison_document,
     saison_spieler_document,
@@ -85,11 +86,11 @@ SPIEL = spiel_document(
 # `NOW` in UTC, as evidence spells its instant.
 NOW_UTC = "2026-10-03T10:00:00+00:00"
 
-# The evidence the record already carries: the scope granted on the account page, the media answer
+# The evidence the record already carries: the name granted on the account page, the media answer
 # at the confirmation. Two acts, so a press is seen to restamp the choice it moves and no other.
 EARLIER_EVIDENCE = {
-    "scope": {"at": "2026-09-20T17:30:00+00:00", "text_version": SPIELER_TEXT_VERSIONS["scope"]},
-    "media": {"at": "2026-09-02T08:00:00+00:00", "text_version": SPIELER_TEXT_VERSIONS["media"]},
+    "website_name": {"at": "2026-09-20T17:30:00+00:00", "text_version": SPIELER_TEXT_VERSION},
+    "website_media": {"at": "2026-09-02T08:00:00+00:00", "text_version": SPIELER_TEXT_VERSION},
 }
 
 
@@ -98,11 +99,7 @@ CONFIRMED_AT = "2026-09-02T08:00:00+00:00"
 
 
 def _einwilligung(**fields: Any) -> dict[str, Any]:
-    return own_einwilligung_document(text_versions=SPIELER_TEXT_VERSIONS, confirmed_at="2026-09-02", at=CONFIRMED_AT, **fields)
-
-
-# What a page served that record echoes.
-EARLIER_STATE = evidence_state_of(blocks=[{**_einwilligung(), EVIDENCE: EARLIER_EVIDENCE}])
+    return own_einwilligung_document(text_version=SPIELER_TEXT_VERSION, confirmed_at="2026-09-02", at=CONFIRMED_AT, **fields)
 
 
 def _block(einwilligung: dict[str, Any]) -> dict[str, Any]:
@@ -111,15 +108,8 @@ def _block(einwilligung: dict[str, Any]) -> dict[str, Any]:
     return {key: value for key, value in einwilligung.items() if key != EVIDENCE}
 
 
-def _payload(*, scope: str = "kader_public", media: bool = False, state: Mapping[str, Any] | None = None) -> dict[str, Any]:
-    """A press from a page served the record as the suite seeds it, unless `state` says otherwise."""
-
-    return {
-        "scope": scope,
-        "media": media,
-        "text_versions": dict(SPIELER_TEXT_VERSIONS),
-        "evidence_state": dict(state) if state is not None else evidence_state_of(blocks=[_einwilligung()]),
-    }
+def _payload(**moved: bool) -> dict[str, Any]:
+    return person_press(SPIELER_TEXT_VERSION, **moved)
 
 
 def _person(email: str) -> StampedHeaders:
@@ -352,29 +342,29 @@ class TestAPupilWhoChangedClub:
 
 
 @pytest.mark.db
-class TestTheTwoChoices:
-    async def test_moving_the_scope_moves_this_record_alone_and_leaves_the_media_answer(self, mongo_replica_set_url: str):
+class TestTheChoices:
+    async def test_moving_the_name_moves_this_record_alone_and_leaves_the_media_answer(self, mongo_replica_set_url: str):
         """With the next case, the pair that goes red the day the handler writes the payload wholesale."""
 
         async with served(mongo_replica_set_url) as (http, database):
-            response, before, after, spiele = await _press(http, database, IDENTIFIER, _payload(scope="internal"))
+            response, before, after, spiele = await _press(http, database, IDENTIFIER, _payload(website_name=False))
 
         assert response.status_code == 204, response.text
-        assert _block(after[PUPIL_OID]["einwilligung"]) == {**_block(before[PUPIL_OID]["einwilligung"]), "scope": "internal"}
+        assert _block(after[PUPIL_OID]["einwilligung"]) == {**_block(before[PUPIL_OID]["einwilligung"]), "website_name": False}
         assert {key: value for key, value in after.items() if key != PUPIL_OID} == {
             key: value for key, value in before.items() if key != PUPIL_OID
         }
         # No copy of the verdict on any fixture, the seeded one held byte for byte.
         assert spiele == [SPIEL]
 
-    async def test_moving_the_media_answer_leaves_the_scope_and_the_confirmation(self, mongo_replica_set_url: str):
+    async def test_moving_the_media_answer_leaves_the_name_and_the_confirmation(self, mongo_replica_set_url: str):
         """The confirmation day is what the panel and the publication mask read."""
 
         async with served(mongo_replica_set_url) as (http, database):
-            response, before, after, _ = await _press(http, database, IDENTIFIER, _payload(media=True))
+            response, before, after, _ = await _press(http, database, IDENTIFIER, _payload(website_media=True))
 
         assert response.status_code == 204, response.text
-        assert _block(after[PUPIL_OID]["einwilligung"]) == {**_block(before[PUPIL_OID]["einwilligung"]), "media": True}
+        assert _block(after[PUPIL_OID]["einwilligung"]) == {**_block(before[PUPIL_OID]["einwilligung"]), "website_media": True}
 
 
 @pytest.mark.db
@@ -384,7 +374,7 @@ class TestAnEditorReadBeforeThePress:
 
         async with served(mongo_replica_set_url) as (http, database):
             read = await get_spieler_saison(spieler_id=PUPIL_OID, saison_id=ACTIVE_SAISON, **wired(get_spieler_saison, database))
-            pressed = await http.patch(PATCH_PATH, json=_payload(scope="internal"), headers=_person(IDENTIFIER))
+            pressed = await http.patch(PATCH_PATH, json=_payload(website_name=False), headers=_person(IDENTIFIER))
             # The editor's save as its page sends it, by an administrator the suite's grants hold, on the read's version.
             await database[Collection.GRANTS].insert_many(grants_for_the_suite())
             saved = await http.patch(
@@ -404,7 +394,7 @@ class TestAnEditorReadBeforeThePress:
             stored = await the_row(database, Collection.SPIELER, PUPIL_OID)
 
         assert (pressed.status_code, saved.status_code) == (204, 200), (pressed.text, saved.text)
-        assert (stored["first_name"], stored["einwilligung"]["scope"]) == ("Ortrun", "internal")
+        assert (stored["first_name"], stored["einwilligung"]["website_name"]) == ("Ortrun", False)
 
 
 @pytest.mark.db
@@ -420,12 +410,12 @@ class TestTheEvidence:
 
         async with served(mongo_replica_set_url) as (http, database):
             await self._earlier_evidence(database)
-            response, _, after, _ = await _press(http, database, IDENTIFIER, _payload(scope="internal", state=EARLIER_STATE))
+            response, _, after, _ = await _press(http, database, IDENTIFIER, _payload(website_name=False))
 
         assert response.status_code == 204, response.text
         assert after[PUPIL_OID]["einwilligung"][EVIDENCE] == {
-            "scope": {"at": NOW_UTC, "text_version": SPIELER_TEXT_VERSIONS["scope"], "given_before": EARLIER_EVIDENCE["scope"]},
-            "media": EARLIER_EVIDENCE["media"],
+            "website_name": {"at": NOW_UTC, "text_version": SPIELER_TEXT_VERSION, "given_before": EARLIER_EVIDENCE["website_name"]},
+            "website_media": EARLIER_EVIDENCE["website_media"],
         }
 
     async def test_a_grant_after_a_withdrawal_is_its_own_evidence(self, mongo_replica_set_url: str):
@@ -433,25 +423,24 @@ class TestTheEvidence:
 
         async with served(mongo_replica_set_url) as (http, database):
             await self._earlier_evidence(database)
-            withdrawn = await http.patch(PATCH_PATH, json=_payload(scope="internal", state=EARLIER_STATE), headers=_person(IDENTIFIER))
-            between = (await _records(database))[PUPIL_OID]["einwilligung"][EVIDENCE]["scope"]
-            served_state = (await http.get(ACCOUNT_PATH, headers=_person(IDENTIFIER))).json()["spieler"]["evidence_state"]
-            granted = await http.patch(PATCH_PATH, json=_payload(scope="kader_public", state=served_state), headers=_person(IDENTIFIER))
+            withdrawn = await http.patch(PATCH_PATH, json=_payload(website_name=False), headers=_person(IDENTIFIER))
+            between = (await _records(database))[PUPIL_OID]["einwilligung"][EVIDENCE]["website_name"]
+            granted = await http.patch(PATCH_PATH, json=_payload(website_name=True), headers=_person(IDENTIFIER))
             after = await _records(database)
 
         assert (withdrawn.status_code, granted.status_code) == (204, 204), granted.text
-        assert between["given_before"] == EARLIER_EVIDENCE["scope"], "the withdrawal named no earlier grant, so this case proves nothing"
+        assert between["given_before"] == EARLIER_EVIDENCE["website_name"], "the withdrawal named no earlier grant, so this case proves nothing"
         # Bounded at one act per choice: the grant standing drops the withdrawal's earlier grant.
         assert after[PUPIL_OID]["einwilligung"][EVIDENCE] == {
-            "scope": {"at": NOW_UTC, "text_version": SPIELER_TEXT_VERSIONS["scope"]},
-            "media": EARLIER_EVIDENCE["media"],
+            "website_name": {"at": NOW_UTC, "text_version": SPIELER_TEXT_VERSION},
+            "website_media": EARLIER_EVIDENCE["website_media"],
         }
         assert _block(after[PUPIL_OID]["einwilligung"]) == _block(_einwilligung())
 
     async def test_a_press_moving_nothing_restamps_nothing(self, mongo_replica_set_url: str):
         async with served(mongo_replica_set_url) as (http, database):
             await self._earlier_evidence(database)
-            response, _, after, _ = await _press(http, database, IDENTIFIER, _payload(state=EARLIER_STATE))
+            response, _, after, _ = await _press(http, database, IDENTIFIER, _payload(website_name=True))
 
         assert response.status_code == 204, response.text
         assert after[PUPIL_OID]["einwilligung"][EVIDENCE] == EARLIER_EVIDENCE
@@ -459,40 +448,28 @@ class TestTheEvidence:
 
 @pytest.mark.db
 class TestAStalePage:
-    """`choices_stale`: a press answers the evidence its page was served, or is refused and writes nothing."""
+    """A press names the choices its person moved alone, so what another tab did to the rest stands."""
 
-    async def test_a_page_served_before_a_withdrawal_elsewhere_cannot_re_grant_it(self, mongo_replica_set_url: str):
-        """Two tabs: the second withdraws the media consent, then the first, still showing it on, narrows the scope."""
+    async def test_a_page_served_before_a_withdrawal_elsewhere_leaves_it_standing(self, mongo_replica_set_url: str):
+        """Two tabs: the second withdraws the media consent, then the first, still showing it on, withdraws the name."""
 
         async with served(mongo_replica_set_url) as (http, database):
-            await database[Collection.SPIELER].update_one({"_id": PUPIL_OID}, {"$set": {"einwilligung.media": True}})
+            await database[Collection.SPIELER].update_one({"_id": PUPIL_OID}, {"$set": {"einwilligung.website_media": True}})
             await database[Collection.PICTURES].insert_one(picture_document("spieler", PUPIL_OID))
-            first_tab = (await http.get(ACCOUNT_PATH, headers=_person(IDENTIFIER))).json()["spieler"]
-            withdrawn = await http.patch(PATCH_PATH, json=_payload(media=False, state=first_tab["evidence_state"]), headers=_person(IDENTIFIER))
+            withdrawn = await http.patch(PATCH_PATH, json=_payload(website_media=False), headers=_person(IDENTIFIER))
             photos = await database[Collection.PICTURES].count_documents({})
-            before = await _records(database)
-            stale = await http.patch(
-                PATCH_PATH, json=_payload(scope="internal", media=True, state=first_tab["evidence_state"]), headers=_person(IDENTIFIER)
-            )
+            stale = await http.patch(PATCH_PATH, json=_payload(website_name=False), headers=_person(IDENTIFIER))
             after = await _records(database)
 
-        assert withdrawn.status_code == 204, withdrawn.text
-        assert (first_tab["photo_id"] is not None, photos) == (True, 0)
-        assert (stale.status_code, stale.json()["error_code"]) == (409, Code.CHOICES_STALE)
-        assert after == before
-        assert after[PUPIL_OID]["einwilligung"]["media"] is False
+        assert (withdrawn.status_code, stale.status_code, photos) == (204, 204, 0)
+        held = after[PUPIL_OID]["einwilligung"]
+        assert (held["website_name"], held["website_media"]) == (False, False)
 
-    async def test_two_acts_in_one_second_leave_no_state_a_stale_press_can_echo(self, mongo_replica_set_url: str):
-        """The clock is frozen, so both acts stamp one instant: a tab served between them undoes the second unseen, but for content."""
-
+    async def test_an_instagram_withdrawal_leaves_the_photo_on_the_website(self, mongo_replica_set_url: str):
         async with served(mongo_replica_set_url) as (http, database):
-            withdrawn = await http.patch(PATCH_PATH, json=_payload(scope="internal"), headers=_person(IDENTIFIER))
-            between = (await http.get(ACCOUNT_PATH, headers=_person(IDENTIFIER))).json()["spieler"]["evidence_state"]
-            granted = await http.patch(PATCH_PATH, json=_payload(scope="kader_public", state=between), headers=_person(IDENTIFIER))
-            before = await _records(database)
-            stale = await http.patch(PATCH_PATH, json=_payload(scope="internal", state=between), headers=_person(IDENTIFIER))
-            after = await _records(database)
+            await database[Collection.SPIELER].update_one({"_id": PUPIL_OID}, {"$set": {"einwilligung.instagram_media": True}})
+            await database[Collection.PICTURES].insert_one(picture_document("spieler", PUPIL_OID))
+            response = await http.patch(PATCH_PATH, json=_payload(instagram_media=False), headers=_person(IDENTIFIER))
+            photos = await database[Collection.PICTURES].count_documents({})
 
-        assert (withdrawn.status_code, granted.status_code) == (204, 204), granted.text
-        assert (stale.status_code, stale.json()["error_code"]) == (409, Code.CHOICES_STALE)
-        assert after == before
+        assert (response.status_code, photos) == (204, 1)

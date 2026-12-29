@@ -17,6 +17,7 @@ from app.core.middlewares import PASS
 from app.core.recording import ACT_BY_SYSTEM, record_act
 from app.core.security import SYSTEM_TIER
 from app.core.transactions import Saved, pass_each, save_each
+from app.shared.retention import saison_is_over
 from app.shared.schemas.bounds import LIST_LIMIT_DEFAULT
 from app.shared.schemas.responses import FLSaisonRetentionResponse
 
@@ -38,7 +39,7 @@ async def sweep_registrierungen(
     """Erase each season's due registrations, as of today in Europe/Berlin.
 
     A declined one goes once its wait after the decision has run out, an unconfirmed one past its deadline, and every one
-    still undecided once the season is `past`; a clock whose erasure fails is counted in `failed` and met again next pass.
+    still undecided once the season is `past` or its year over; a clock whose erasure fails is counted in `failed` and met again next pass.
     """
 
     async def sweep_one(saison_raw: Mapping[str, Any]) -> Saved[int]:
@@ -81,7 +82,7 @@ async def sweep_registrierungen(
         steps = [("decline", clock_of(build_decline_filter(saison_id=saison_id, today=today)))]
         # The season's end takes every row the deadline clock reads, whatever the pupil answered: no admission is taken for a
         # season that is over.
-        if saison_status == "past":
+        if saison_status == "past" or saison_is_over(saison_id, today):
             steps.append(("season's end", clock_of(build_undecided_filter(saison_id=saison_id))))
         else:
             steps.append(("deadline", clock_of(build_unconfirmed_filter(saison_id=saison_id, today=today))))

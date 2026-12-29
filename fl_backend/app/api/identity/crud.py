@@ -7,7 +7,7 @@ from bson import ObjectId
 from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
 
-from app.api.account.services import withdrawn_by_hand
+from app.api.account.services import ended_by_a_holder
 from app.api.action_log.crud import reattribute_administrator_in_session
 from app.api.address_change.crud import (
     build_erasure_address_change_pipeline,
@@ -46,7 +46,6 @@ from app.api.identity.services import (
     is_live,
     is_own_schiedsrichter,
     is_own_spieler,
-    kept_saison_ids,
     not_exited,
     open_addresses,
     own_entries,
@@ -55,7 +54,6 @@ from app.api.identity.services import (
     schiedsrichter_address,
     seat_saisons,
     seats_naming,
-    statuses_of,
     unreferenced,
 )
 from app.api.kontakte.crud import erase_kontaktperson_in_session
@@ -67,15 +65,16 @@ from app.api.saisons.services import SAISON_AS
 from app.api.schiedsrichter.crud import erase_schiedsrichter_in_session
 from app.api.spiele.schemas import is_played
 from app.api.spieler.crud import erase_person_in_session
+from app.core.clock import german_day
 from app.core.collections import Collection
 from app.core.concurrency import concurrently
 from app.core.crud import aggregate_many_from_db, delete_many_from_db, patch_many_in_db, patch_past_the_version_in_db, refuse
 from app.core.readonly import ReadCollection
 from app.core.recording import ERASED_ACTOR_MARKER
 from app.shared.einwilligung import is_confirmed, seat_is_confirmed
-from app.shared.einwilligung_evidence import CHOICES, FLEinwilligungChoice, is_given
+from app.shared.einwilligung_evidence import CHOICES, is_given
 from app.shared.folding import name_of, sign_in_identifier
-from app.shared.schemas.literals import FLSaisonStatus
+from app.shared.retention import oldest_kept_saison_id
 
 Rows = list[Mapping[str, Any]]
 
@@ -331,8 +330,8 @@ class EndedByHand:
     withdrawn: list[FLWithdrawalNoticeChoice]
 
 
-def _granted(block: Mapping[str, Any] | None) -> list[FLEinwilligungChoice]:
-    return [choice for choice in CHOICES if block is not None and is_given(choice, block.get(choice))]
+def _by_hand(block: Mapping[str, Any] | None) -> list[FLWithdrawalNoticeChoice]:
+    return ended_by_a_holder(choice for choice in CHOICES if is_given(block, choice))
 
 
 def ended_by_hand(subject: Subject) -> EndedByHand | None:
@@ -342,7 +341,7 @@ def ended_by_hand(subject: Subject) -> EndedByHand | None:
     for collection, rows in ((Collection.SAISON_TEAMS, subject.saison_teams), (Collection.BEWERBUNGEN, subject.bewerbungen)):
         for row, seat in seats_naming(rows, subject.identifier):
             person = person_of(row.get("kontakte"), seat) or {}
-            withdrawn = withdrawn_by_hand(_granted(person.get("einwilligung")), scope="whatsapp")
+            withdrawn = _by_hand(person.get("einwilligung"))
             granting.append((collection, row, name_of(person), person.get("phone"), withdrawn))
     pupil = [] if subject.spieler is None else [subject.spieler]
     for collection, rows in (
@@ -351,7 +350,7 @@ def ended_by_hand(subject: Subject) -> EndedByHand | None:
         (Collection.REGISTRIERUNGEN, subject.registrierungen),
     ):
         for row in rows:
-            withdrawn = withdrawn_by_hand(_granted(row.get("einwilligung")), scope="name")
+            withdrawn = _by_hand(row.get("einwilligung"))
             granting.append((collection, row, name_of(row), None, withdrawn))
 
     def shown(entry: tuple[Any, ...]) -> tuple[bool, bool, str]:
@@ -654,30 +653,22 @@ async def unreferenced_of(
     return unreferenced(identifiers, referenced=referenced)
 
 
-async def saison_statuses(*, saisons_collection: AsyncCollection, session: AsyncClientSession | None = None) -> dict[str, FLSaisonStatus]:
-    """Every season's status as stored now, never from a cache: in `session` where one is given, else outside any transaction."""
-
-    return statuses_of(await aggregate_many_from_db(collection=saisons_collection, pipeline=[{"$project": {"status": 1}}], session=session))
-
-
 async def _pending_addresses(registrierungen_collection: AsyncCollection) -> frozenset[str]:
     return open_addresses(await aggregate_many_from_db(collection=registrierungen_collection, pipeline=build_open_registrierungen_pipeline()))
 
 
 async def erasure_due_page(
-    statuses: Mapping[str, FLSaisonStatus],
     *,
+    today: str,
     size: int,
     spieler_collection: AsyncCollection,
     registrierungen_collection: AsyncCollection,
 ) -> list[Mapping[str, Any]]:
     """The first `size` due pupils with their id and address, read outside any transaction: each erasure judges its pupil again."""
 
-    kept = kept_saison_ids(statuses)
-    if kept is None:
-        return []
-
-    pipeline = build_erasure_due_page_pipeline(kept=kept, pending_addresses=await _pending_addresses(registrierungen_collection), size=size)
+    pipeline = build_erasure_due_page_pipeline(
+        oldest_kept=oldest_kept_saison_id(today), pending_addresses=await _pending_addresses(registrierungen_collection), size=size
+    )
 
     return await aggregate_many_from_db(collection=spieler_collection, pipeline=pipeline)
 
@@ -685,7 +676,6 @@ async def erasure_due_page(
 async def erase_if_still_due(
     spieler_id: Any,
     *,
-    saisons_collection: AsyncCollection,
     collections: ErasureCollections,
     now: datetime,
     # The judgement and the erasure commit together, so a squad row or a registration
@@ -693,10 +683,6 @@ async def erase_if_still_due(
     session: AsyncClientSession,
 ) -> FLErasure | None:
     """Erase one pupil's own data where the rule holds in this transaction, or answer `None` where it does not."""
-
-    kept = kept_saison_ids(await saison_statuses(saisons_collection=saisons_collection, session=session))
-    if kept is None:
-        return None
 
     # The address is read off the row here and never handed in: an address change moves it between two reads.
     pupils = await aggregate_many_from_db(
@@ -720,7 +706,7 @@ async def erase_if_still_due(
         email=email,
         kader_saison_ids=[row["saison_id"] for row in kader],
         pending_addresses=open_addresses(registrierungen),
-        kept=kept,
+        oldest_kept=oldest_kept_saison_id(german_day(now)),
     ):
         return None
 

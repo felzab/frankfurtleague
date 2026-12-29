@@ -362,13 +362,14 @@ export function SpielEditor({
               title={WORDS.withoutEinwilligung}
               level={3}
               count={notToShow.length}>
-              {notToShow.map(({ side, nummer, name }, index) => {
+              {notToShow.map(({ side, nummer, name, website, instagram }, index) => {
                 const plaque = side === null ? null : (sides[side]?.plaque ?? null);
                 return (
                   <CardActRow
                     key={index}
                     name={{ record: nummer === null ? name : `${nummer} ${name}` }}
                     {...(plaque === null ? {} : { plaque })}
+                    {...(website || instagram ? { line: WORDS.einwilligungOnly[website ? "website" : "instagram"] } : {})}
                   />
                 );
               })}

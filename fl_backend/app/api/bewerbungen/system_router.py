@@ -8,7 +8,6 @@ from pymongo.asynchronous.client_session import AsyncClientSession
 
 from app.api.bewerbungen.services import (
     build_deletion_filter,
-    build_ended_after_filter,
     build_lapsed_trainer_filter,
     build_reminder_filter,
     compose_lapsed_seats_update,
@@ -47,6 +46,7 @@ from app.core.middlewares import PASS
 from app.core.recording import ACT_BY_SYSTEM, record_act
 from app.core.security import SYSTEM_TIER
 from app.core.transactions import Saved, pass_each, save_each
+from app.shared.retention import oldest_kept_saison_id, saison_is_over
 from app.shared.schemas.bounds import CONFIRMATION_DEADLINE_DAYS, LIST_LIMIT_DEFAULT
 from app.shared.schemas.responses import FLSaisonRetentionResponse
 
@@ -79,11 +79,6 @@ async def sweep_saison(
         saison_id = str(saison_raw["_id"])
         # The walk's own read carries the status and the start: this season's own start is a clock too.
         saison_status = saison_raw.get("status")
-
-        # Read once, here: no planned season stands below one that has ended, as no season is made while a planned one
-        # stands, so no activation can land between this read and the clock it gates.
-        ended_raw = None if saison_status == "active" else await saisons_collection.find_one(build_ended_after_filter(saison_id), {"status": 1})
-        later_saison_status = ended_raw.get("status") if ended_raw is not None else None
 
         # The one row of a step the season takes whole, which a failure's line names.
         the_saison = [{"_id": saison_id}]
@@ -245,9 +240,11 @@ async def sweep_saison(
             return await save_each(db=db, rows=the_saison, save=erase_them, what="Season", clock=label)
 
         steps: list[Callable[[], Awaitable[Saved[Any]]]] = []
-        # An active season accepts no application from its start, where a planned one past that date still does; ahead of the
-        # deadline's clock and the reminder, since it leaves nobody to chase.
-        if saison_status == "past" or (saison_status == "active" and has_started(start_date=str(saison_raw["start_date"]), today=today)):
+        # An active season accepts no application from its start, where a planned one past that date still does, until its year
+        # is over; ahead of the deadline's clock and the reminder, since it leaves nobody to chase.
+        if saison_is_over(saison_id, today) or (
+            saison_status == "past" or (saison_status == "active" and has_started(start_date=str(saison_raw["start_date"]), today=today))
+        ):
             steps.append(partial(erase_due, {"saison_id": saison_id, "status": "submitted"}, "season's start"))
         # A declined application goes a confirmation deadline's days after the decision, that day included; the rule in the
         # query, as a read full of fresh decisions would hide a due one.
@@ -257,8 +254,8 @@ async def sweep_saison(
             "decision.made_at": {"$lte": days_after(day=today, days=-CONFIRMATION_DEADLINE_DAYS)},
         }
         steps.append(partial(erase_all, declined, "decline"))
-        # An accepted application goes once a later season has ended, as its season row's blocks do.
-        if later_saison_status == "past":
+        # An accepted application goes as its season row's blocks do.
+        if saison_id < oldest_kept_saison_id(today):
             steps.append(partial(erase_all, {"saison_id": saison_id, "status": "accepted"}, "acceptance"))
         # Every erasure before the reminder, which owes a mail only to an application still standing.
         steps += [

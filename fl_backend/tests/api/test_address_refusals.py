@@ -60,7 +60,7 @@ ACTS_ON_AN_ADDRESS: dict[tuple[str, str], Act] = {
         by_body("/api/identity/erasure", lambda address: {"email": address, "reason": "Mail vom 30.03.2126"}), "email"
     ),
     ("POST", "/api/identity/withdrawal"): Act(
-        by_body("/api/identity/withdrawal", lambda address: {"email": address, "choices": ["media"]}), "email"
+        by_body("/api/identity/withdrawal", lambda address: {"email": address, "choices": ["website_media"]}), "email"
     ),
     ("POST", "/api/address_change"): Act(by_body("/api/address_change", lambda address: {"address": address, "email": NEW_EMAIL}), "address"),
     ("POST", "/api/address_change/{address_change_id}/confirmation/resend"): Act(

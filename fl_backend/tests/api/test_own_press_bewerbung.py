@@ -10,7 +10,6 @@ from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.bewerbungen.person_router import patch_einwilligung
 from app.core.collections import Collection
-from app.shared.einwilligung_evidence import evidence_state_of
 from app.shared.schemas.einwilligung import FLSeatEinwilligungPayload
 from tests import documents
 from tests.bewerbung_routes import accepted, answered
@@ -31,7 +30,7 @@ BEWERBUNG_OID = ObjectId("6890a1b2c3d4e5f607840002")
 
 # The trainer's address, as the sign-in binds it, and the seat as their own confirmation left it, media granted.
 TRAINER = "wraxlington@example.com"
-TRAINER_SEAT = documents.kontaktperson_document("Wraxlington", confirmed_at="2026-02-10", einwilligung={"media": True})
+TRAINER_SEAT = documents.kontaktperson_document("Wraxlington", confirmed_at="2026-02-10", einwilligung={"website_media": True})
 
 # What the administrator's page was served before the press, which is no edit of the application: a decision on it lands,
 # and the press stands on the application and on the season row the acceptance copies the block to.
@@ -55,14 +54,7 @@ def bewerbung_document(*, ansprechperson_confirmed_at: str | None) -> dict[str, 
 async def withdraw_media(database: AsyncDatabase, client: AsyncMongoClient) -> None:
     await patch_einwilligung(
         bewerbung_id=BEWERBUNG_OID,
-        einwilligung_data=FLSeatEinwilligungPayload.model_validate(
-            {
-                "scope": TRAINER_SEAT["einwilligung"]["scope"],
-                "media": False,
-                "text_versions": dict(documents.SEAT_TEXT_VERSIONS),
-                "evidence_state": evidence_state_of(blocks=[TRAINER_SEAT["einwilligung"]]),
-            }
-        ),
+        einwilligung_data=FLSeatEinwilligungPayload.model_validate(documents.seat_press(website_media=False)),
         identifier=TRAINER,
         **wired(patch_einwilligung, database),
         db=client,
@@ -81,8 +73,9 @@ async def confirm_the_last_seat(database: AsyncDatabase, client: AsyncMongoClien
             "token": f"{BEWERBUNG_OID}-ansprechperson",
             "birth_date": "1984-05-09",
             "whatsapp": False,
-            "media": False,
-            "text_versions": dict(documents.SEAT_TEXT_VERSIONS),
+            "website_media": False,
+            "instagram_media": False,
+            "text_version": documents.SEAT_TEXT_VERSION,
         },
         today=TODAY,
         germany_now=MAIL_NOW,
@@ -122,7 +115,7 @@ class TestTheAcceptanceLandsOverThePress:
         bewerbung, row = await pressed_then_accepted(mongo_replica_set_url, withdraw_media, ansprechperson_confirmed_at="2026-02-10")
 
         assert bewerbung["status"] == "accepted"
-        assert (bewerbung["kontakte"]["trainer"], row["kontakte"]["trainer"]["einwilligung"]["media"]) == (None, False)
+        assert (bewerbung["kontakte"]["trainer"], row["kontakte"]["trainer"]["einwilligung"]["website_media"]) == (None, False)
 
     async def test_the_last_seats_confirmation_stands_and_lets_the_acceptance_in(self, mongo_replica_set_url: str):
         """The page was read while the seat was open; the acceptance judges the seat as the confirmation left it."""

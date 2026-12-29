@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
 import { COPY } from "@/core/copy/shared";
-import { SEAT_WORDINGS } from "@/core/einwilligungWordings";
+import { SEAT_TEXT_VERSION } from "@/core/einwilligungWordings";
 import { ROUTES } from "@/core/routes";
 import { HeldForm } from "@/kit/HeldForm";
 import { TO_HOME } from "@/kit/StatusCard";
@@ -101,8 +101,7 @@ describe("the birthdate box of a confirmation", () => {
         isBusy={false}
         onSend={() => undefined}>
         <ConfirmationFields
-          einwilligung={{ name: "whatsapp", wording: SEAT_WORDINGS.scope }}
-          media={SEAT_WORDINGS.media}
+          textVersion={SEAT_TEXT_VERSION}
           minimumAge={16}
           earliestBirth="1927-11-05"
           latestBirth="2010-11-04"

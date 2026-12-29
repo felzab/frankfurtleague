@@ -1,7 +1,7 @@
 """An administrator's entry of a withdrawal a person asked for by mail, on every record the address holds, and its dry run."""
 
 import logging
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import datetime
 from typing import Any, Final
 from zoneinfo import ZoneInfo
@@ -13,18 +13,19 @@ from pymongo.asynchronous.database import AsyncDatabase
 
 from app.core.clock import utc_stamp
 from app.core.collections import Collection
-from app.shared.einwilligung_evidence import compose_initial
+from app.shared.einwilligung_evidence import CHOICES, compose_initial
 from tests.acts import acts_of, journal_records
 from tests.app_client import app_client, app_under_test
 from tests.config import ADMIN_AUTH, grants_for_the_suite
 from tests.database import a_clean_database
 from tests.documents import (
-    SPIELER_TEXT_VERSIONS,
+    SPIELER_TEXT_VERSION,
     bewerbung_document,
     confirmed_instant,
     confirmed_schiedsrichter_document,
     kontakte_document,
     kontaktperson_document,
+    person_choices,
     picture_document,
     registrierung_confirmed,
     registrierung_document,
@@ -59,13 +60,13 @@ TYPED = "Kim.Kontakt@Example.com"
 OTHER = "lou.leitner@example.com"
 
 URL = "/api/identity/withdrawal"
-EVERY_CHOICE: Final = ["name", "whatsapp", "media"]
+EVERY_CHOICE: Final = list(CHOICES)
 
 
 def _seat(email: str) -> dict[str, Any]:
     """A seat its own person confirmed, granting WhatsApp and media."""
 
-    held = kontaktperson_document("Kim", confirmed_at="2026-02-10", einwilligung={"scope": "kontakt_data_whatsapp", "media": True})
+    held = kontaktperson_document("Kim", confirmed_at="2026-02-10", einwilligung={"whatsapp": True, "website_media": True})
 
     return {**held, "email": email}
 
@@ -74,11 +75,12 @@ KONTAKTE: Final = kontakte_document(
     trainer=_seat(PERSON), ansprechperson=_seat(PERSON), stellvertretung=_seat(OTHER), trainer_is_also="ansprechperson"
 )
 
-# The pupil's own confirmation, publishing the name and granting media.
+# The pupil's own confirmation, granting all but pictures on Instagram.
 PUPIL_EINWILLIGUNG: Final = compose_initial(
-    block={"scope": "kader_public", "confirmed_at": "2026-01-20", "media": True},
+    confirmed_at="2026-01-20",
+    chosen=person_choices(website_name=True, website_media=True, instagram_name=True),
     at=confirmed_instant("2026-01-20"),
-    text_versions=SPIELER_TEXT_VERSIONS,
+    text_version=SPIELER_TEXT_VERSION,
 )
 
 
@@ -110,7 +112,7 @@ async def seeded(database: AsyncDatabase) -> None:
             submitted_at="2026-01-02",
             deadline="2026-01-09",
             confirmed=registrierung_confirmed(
-                birth_date="2009-05-04", today="2026-01-03", at="2026-01-03T08:00:00+00:00", scope="kader_public", media=False
+                birth_date="2009-05-04", today="2026-01-03", at="2026-01-03T08:00:00+00:00", website_name=True, website_media=False
             ),
         )
     )
@@ -135,23 +137,14 @@ RECORDS: Final[dict[str, tuple[Collection, ObjectId, tuple[str, ...], list[str]]
     "registrierungen": (Collection.REGISTRIERUNGEN, REGISTRIERUNG_OID, ("einwilligung",), []),
 }
 
-# What the mail naming every choice ends on each kind: every grant the seed gives, the referee's and the registration's
-# media consent being withheld already.
+# What the mail naming every choice ends on each kind: every grant the seed gives, the others
+# being withheld already.
 EVERY_CHOICE_ENDS: Final = {
-    "spieler": ["name", "media"],
-    "schiedsrichter": ["name"],
-    "kontakt_seats": ["whatsapp", "media"],
-    "bewerbung_seats": ["whatsapp", "media"],
-    "registrierungen": ["name"],
-}
-
-# The same, as each record's own choices, which its blocks and its journal line name.
-EVERY_CHOICE_MOVES: Final = {
-    "spieler": ["scope", "media"],
-    "schiedsrichter": ["scope"],
-    "kontakt_seats": ["scope", "media"],
-    "bewerbung_seats": ["scope", "media"],
-    "registrierungen": ["scope"],
+    "spieler": ["website_name", "website_media", "instagram_name"],
+    "schiedsrichter": ["website_name"],
+    "kontakt_seats": ["website_media", "whatsapp"],
+    "bewerbung_seats": ["website_media", "whatsapp"],
+    "registrierungen": ["website_name"],
 }
 
 # The Protokoll's row of each kind, as `acts_of` reads it, and its label.
@@ -184,7 +177,7 @@ async def records_of(database: AsyncDatabase) -> dict[str, dict[str, Any]]:
 
 
 async def entered(
-    url: str, choices: list[str]
+    url: str, choices: Sequence[str]
 ) -> tuple[Response, dict[str, dict[str, Any]], dict[str, dict[str, Any]], list[Any], list[Any], int]:
     """The entry posted once, each kind's record before and after, the Protokoll's rows and their labels, and the photos left."""
 
@@ -210,9 +203,7 @@ def report(**ended: list[str]) -> dict[str, list[str]]:
 def withdrawn(was: Mapping[str, Any], choice: str) -> tuple[Any, Any]:
     """A choice and its evidence as the entry leaves a block that granted it: withheld, marked `via` `mail`, naming the grant."""
 
-    withheld = {"scope": "kontakt_data" if was["scope"].startswith("kontakt") else "internal", "media": False}[choice]
-
-    return withheld, {"at": utc_stamp(NOW), "via": "mail", "given_before": was["evidence"][choice]}
+    return False, {"at": utc_stamp(NOW), "via": "mail", "given_before": was["evidence"][choice]}
 
 
 def kept(was: Mapping[str, Any], choice: str) -> tuple[Any, Any]:
@@ -229,10 +220,10 @@ async def test_every_kind_at_the_address_ends_each_named_choice_it_grants(mongo_
     assert (response.status_code, response.json()) == (200, report(**EVERY_CHOICE_ENDS))
     assert len(acts) == len(RECORDS)
     for kind, (collection, record_id, paths, seats) in RECORDS.items():
-        moves = EVERY_CHOICE_MOVES[kind]
+        moves = EVERY_CHOICE_ENDS[kind]
         for path in paths:
             was, held = block(before[kind], path), block(after[kind], path)
-            for choice in ("scope", "media"):
+            for choice in was["evidence"]:
                 # A choice withheld already keeps its own evidence, so the record keeps who set it and when.
                 expected = withdrawn(was, choice) if choice in moves else kept(was, choice)
                 assert (held[choice], held["evidence"][choice]) == expected, (kind, path, choice)
@@ -247,11 +238,12 @@ async def test_every_kind_at_the_address_ends_each_named_choice_it_grants(mongo_
         assert [(line["act"], line["choices"], line["seats"]) for line in lines] == [("withdrawal", moves, seats)], kind
 
 
-# Each choice alone, on an address holding a pupil and seats: the kinds it ends and the record choice it moves there.
+# Each choice alone, on an address holding a pupil and seats: the kinds it ends one on.
 ONE_CHOICE: Final = {
-    "name": ({"spieler": ["name"], "schiedsrichter": ["name"], "registrierungen": ["name"]}, "scope"),
-    "whatsapp": ({"kontakt_seats": ["whatsapp"], "bewerbung_seats": ["whatsapp"]}, "scope"),
-    "media": ({"spieler": ["media"], "kontakt_seats": ["media"], "bewerbung_seats": ["media"]}, "media"),
+    "website_name": ("spieler", "schiedsrichter", "registrierungen"),
+    "instagram_name": ("spieler",),
+    "whatsapp": ("kontakt_seats", "bewerbung_seats"),
+    "website_media": ("spieler", "kontakt_seats", "bewerbung_seats"),
 }
 
 
@@ -259,7 +251,7 @@ ONE_CHOICE: Final = {
 async def test_each_choice_ends_its_own_einwilligung_and_leaves_the_others_granted(mongo_replica_set_url: str, choice: str):
     """The name off the website leaves a seat's WhatsApp consent granted, and WhatsApp leaves the pupil's name published."""
 
-    ends, record_choice = ONE_CHOICE[choice]
+    ends = {kind: [choice] for kind in ONE_CHOICE[choice]}
 
     response, before, after, acts, _, photos = await entered(mongo_replica_set_url, [choice])
 
@@ -267,12 +259,12 @@ async def test_each_choice_ends_its_own_einwilligung_and_leaves_the_others_grant
     for kind, (_collection, _record_id, paths, _seats) in RECORDS.items():
         for path in paths:
             was, held = block(before[kind], path), block(after[kind], path)
-            for each in ("scope", "media"):
-                expected = withdrawn(was, each) if kind in ends and each == record_choice else kept(was, each)
+            for each in was["evidence"]:
+                expected = withdrawn(was, each) if kind in ends and each == choice else kept(was, each)
                 assert (held[each], held["evidence"][each]) == expected, (kind, path, each)
     assert len(acts) == len(ends)
-    # The photo stands on the name and the media consent both.
-    assert photos == (1 if choice == "whatsapp" else 0)
+    # The photo stands on the two website consents.
+    assert photos == (0 if choice.startswith("website") else 1)
 
 
 async def test_the_dry_run_answers_the_entrys_report_and_writes_nothing(mongo_replica_set_url: str, caplog: pytest.LogCaptureFixture):

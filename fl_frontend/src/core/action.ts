@@ -24,7 +24,7 @@ import { fieldMessage } from "./zodGerman";
 import type { AdminRefusal, JudgedSession } from "./auth/guards";
 import type { Boxes, BoxRules } from "./boxRules";
 import type { Copy } from "./copy";
-import type { Code, FieldCode, FLRefusedField } from "./generated/client/types";
+import type { Code, FieldCode, FLPersonChoices, FLRefusedField, FLSeatChoices } from "./generated/client/types";
 import type { SubjectSession } from "./subject";
 
 /** What a server action answers its form: done with its value, or refused with each box's message and the status line's. */
@@ -154,6 +154,19 @@ export const blankIsNull = <Text extends z.ZodType>(rule: Text) => z.preprocess(
 
 /** A checkbox read as yes or no: a ticked box posts „on“, an unticked or unoffered one nothing. */
 export const ticked = z.preprocess((value) => value === "on", z.boolean());
+
+/** A pupil's or a referee's consents as a form posts them, and a contact seat's, each a box of its own name. */
+export const PERSON_CONSENTS = {
+  website_name: ticked,
+  website_media: ticked,
+  instagram_name: ticked,
+  instagram_media: ticked,
+} as const satisfies Record<keyof FLPersonChoices, typeof ticked>;
+export const SEAT_CONSENTS = {
+  whatsapp: ticked,
+  website_media: ticked,
+  instagram_media: ticked,
+} as const satisfies Record<keyof FLSeatChoices, typeof ticked>;
 
 /** Declarable only over an input carrying `PAGE_HOLDER`, so no such act is posted without it. */
 type Held<Schema extends z.ZodType> = z.output<Schema> extends { readonly holder: string } ? unknown : never;
@@ -307,17 +320,10 @@ function fieldOf(path: readonly PropertyKey[]): Box | undefined {
 }
 
 /**
- * The fields a page fills from the build that drew it, a consent press's labels: one refused means a deploy moved the
- * words since, so the press answers as a stale page, read again showing the words the labels now name.
+ * The field a page fills from the build that drew it, a consent press's label: one refused means a deploy moved the
+ * words since, so the press answers as a stale page, read again showing the words the label now names.
  */
-const BUILT_INTO_THE_PAGE: ReadonlySet<PropertyKey> = new Set(["text_versions"]);
-
-/** A posted form with its page's unseen labels, `text_versions.scope` and `.media`, nested as a consent's write names them. */
-export const withPostedLabels = (raw: unknown): unknown => {
-  if (typeof raw !== "object" || raw === null) return raw;
-  const form = raw as Readonly<Record<string, unknown>>;
-  return { ...form, text_versions: { scope: form["text_versions.scope"], media: form["text_versions.media"] } };
-};
+const BUILT_INTO_THE_PAGE: ReadonlySet<PropertyKey> = new Set(["text_version"]);
 
 /** A declared box as the one a refusal lands on: each `*` takes the row the refused path names at its place. */
 function inRows(box: string, rows: readonly number[]): string | undefined {

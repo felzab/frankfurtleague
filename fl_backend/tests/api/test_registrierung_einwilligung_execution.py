@@ -55,8 +55,6 @@ FOLDED_EMAIL = "quillhilde@example.com"
 # Against `TODAY`, `2010-04-01` is 16 to the day and `2010-04-02` is 15 years and 364 days.
 AT_THE_FLOOR = "2010-04-01"
 A_DAY_SHORT = "2010-04-02"
-# The labels the confirmation page names.
-THIS_SAISONS_LABELS = dict(documents.SPIELER_TEXT_VERSIONS)
 
 
 def team_document(team_id: ObjectId, name: str, full_name: str) -> dict[str, Any]:
@@ -120,9 +118,8 @@ async def answer(database: AsyncDatabase, client: AsyncMongoClient, token: str, 
     body = {
         "token": token,
         "birth_date": AT_THE_FLOOR,
-        "scope": "kader_public",
-        "media": False,
-        "text_versions": THIS_SAISONS_LABELS,
+        **documents.person_choices(website_name=True),
+        "text_version": documents.SPIELER_TEXT_VERSION,
         **overrides,
     }
 
@@ -151,7 +148,6 @@ class TestWhatALinkOpens:
         assert OTHER_TEAM_NAME not in rendered and OTHER_SCHOOL not in rendered
         assert view.state == "valid"
         assert view.published_name == f"{registrierung['first_name']} {registrierung['last_name'][0]}."
-        assert (view.nummer, view.position) == (registrierung["nummer"], registrierung["position"])
         assert registrierung["last_name"] not in rendered
         assert FOLDED_EMAIL not in rendered
         assert registrierung["stufe"] not in rendered
@@ -181,13 +177,9 @@ class TestWhatAConfirmationWrites:
 
         assert document["birth_date"] == AT_THE_FLOOR
         assert document["einwilligung"] == {
-            "scope": "kader_public",
+            **documents.person_choices(website_name=True),
             "confirmed_at": TODAY,
-            "media": False,
-            "evidence": {
-                "scope": {"at": AT, "text_version": THIS_SAISONS_LABELS["scope"]},
-                "media": {"at": AT, "text_version": THIS_SAISONS_LABELS["media"]},
-            },
+            "evidence": {choice: {"at": AT, "text_version": documents.SPIELER_TEXT_VERSION} for choice in documents.person_choices()},
         }
         # Not nulled on use: single use is the stamp's doing, so the reopened link can show its state.
         assert document["confirmation"]["token_hashes"] == [TOKEN_HASH]
@@ -195,17 +187,17 @@ class TestWhatAConfirmationWrites:
 
 class TestTheLinkIsSpentByTheStamp:
     async def test_a_second_press_is_refused_and_the_first_answer_stands(self, mongo_replica_set_url: str):
-        """The first answer carries `media`, so a refused press that overwrote either half of the pair turns this red."""
+        """The first answer grants the pictures, so a refused press that overwrote either half of the pair turns this red."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
-            await answer(database, client, RAW, media=True)
+            await answer(database, client, RAW, website_media=True)
 
-            code = await refused_code(answer(database, client, RAW, scope="internal", media=False))
+            code = await refused_code(answer(database, client, RAW, website_name=False, website_media=False))
             document = await stored(database)
             view = await read_view(database, RAW)
 
         assert code == Code.CONFIRMATION_EXISTS
-        assert (document["einwilligung"]["scope"], document["einwilligung"]["media"]) == ("kader_public", True)
+        assert (document["einwilligung"]["website_name"], document["einwilligung"]["website_media"]) == (True, True)
         assert (view.state, view.answered_at) == ("confirmed", TODAY)
 
     async def test_an_age_refusal_spends_nothing(self, mongo_replica_set_url: str):

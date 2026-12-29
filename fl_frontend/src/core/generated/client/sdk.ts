@@ -19,7 +19,6 @@ import type {
   FLAcceptBewerbungPayload,
   FLAccountAddressChangeResponse,
   FLAccountEinwilligungenResponse,
-  FLAccountEinwilligungPayload,
   FLAccountErasureViewResponse,
   FLActionLogByOptionsResponse,
   FLActionLogFilterPayload,
@@ -123,10 +122,10 @@ import type {
   FLSaisonsAdminListResponse,
   FLSaisonStagesResponse,
   FLSaisonTeamsResponse,
-  FLSchiedsrichterAccountEinwilligungPayload,
   FLSchiedsrichterConfirmationPayload,
   FLSchiedsrichterConfirmationViewConfirmed,
   FLSchiedsrichterConfirmationViewValid,
+  FLSchiedsrichterEinwilligungPayload,
   FLSchiedsrichterListResponse,
   FLSchiedsrichterReactivateResponse,
   FLSchiedsrichterSingleResponse,
@@ -142,6 +141,7 @@ import type {
   FLSpielbestaetigungTeamAnswerPayload,
   FLSpieleAdminSingleResponse,
   FLSpielerAdminListResponse,
+  FLSpielerEinwilligungPayload,
   FLSpielerSaisonAdminResponse,
   FLSpielerSaisonSelfResponse,
   FLSpieleSpielplanAdminResponse,
@@ -642,7 +642,7 @@ export const getBanListGetBanListEntriesUrl = () => {
 };
 
 /**
- * Every ban, newest first, with the address, why, on which day and the last season it covers.
+ * Every ban, newest first, with the address, why, since which day and until which.
  * @summary List the banned addresses
  */
 export const banListGetBanListEntries = async (options?: Parameters<typeof adminKeyTransport>[1]): Promise<FLBanListResponse> => {
@@ -661,7 +661,7 @@ export const getBanListPostBanListEntryUrl = (params?: BanListPostBanListEntryPa
 /**
  * Ban an address: it cannot sign in, and no mail leaves for it but the ban's own notice, sent where `notify` is set.
  *
- * The ban runs a fixed number of seasons past the running one, and it and its reason outlive the person's erasure.
+ * The ban runs a fixed number of years, to 31 December, and it and its reason outlive the person's erasure.
  * @summary Ban an email address
  */
 export const banListPostBanListEntry = async (
@@ -893,8 +893,8 @@ export const getBewerbungenPatchEinwilligungUrl = (bewerbungId: string) => {
 };
 
 /**
- * Withdraw the signed-in person's WhatsApp and media consents on every seat they hold on this pending application; a grant is refused.
- * @summary Withdraw a seat holder's own WhatsApp and media consent on a pending Bewerbung
+ * Withdraw the consents the signed-in person moved, on every seat they hold on this pending application; a grant is refused.
+ * @summary Withdraw a seat holder's own consents on a pending Bewerbung
  */
 export const bewerbungenPatchEinwilligung = async (
   bewerbungId: string,
@@ -1073,10 +1073,10 @@ export const getIdentitySweepErasureUrl = () => {
 };
 
 /**
- * Delete the pupils whose last squad season is over by a whole season, one at a time, and answer what went.
+ * Delete each pupil once the year after their last squad season has ended, one at a time, and answer what went.
  *
  * A pupil whose erasure fails is counted in `failed` and stays due, and those the call's deadline leaves are the next pass's.
- * @summary Delete the pupils the season-after rule makes due
+ * @summary Delete the pupils whose last squad season and the year after it are over
  */
 export const identitySweepErasure = async (options?: Parameters<typeof systemKeyPassTransport>[1]): Promise<FLErasureSweepResponse> => {
   return systemKeyPassTransport<FLErasureSweepResponse>(getIdentitySweepErasureUrl(), {
@@ -1586,7 +1586,7 @@ export const getRegistrierungenGetConfirmationViewUrl = () => {
 };
 
 /**
- * What a registration's confirmation link shows: what a yes publishes, the day already answered, whether the address holds a pupil.
+ * What the registration this confirmation link opens shows; of the pupil, the day they answered and whether their address holds one.
  *
  * A confirmed or expired link is served in that state, and a link whose club has left the season reads expired.
  * @summary What one registration confirmation link opens
@@ -1636,7 +1636,7 @@ export const getRegistrierungenSweepRegistrierungenUrl = () => {
  * Erase each season's due registrations, as of today in Europe/Berlin.
  *
  * A declined one goes once its wait after the decision has run out, an unconfirmed one past its deadline, and every one
- * still undecided once the season is `past`; a clock whose erasure fails is counted in `failed` and met again next pass.
+ * still undecided once the season is `past` or its year over; a clock whose erasure fails is counted in `failed` and met again next pass.
  * @summary Run every season's registration retention clocks
  */
 export const registrierungenSweepRegistrierungen = async (
@@ -1726,21 +1726,21 @@ export const getRegistrierungenPatchEinwilligungUrl = (registrierungId: string) 
 };
 
 /**
- * Withdraw the publication scope or the media consent the signed-in pupil gave on their own pending registration.
+ * Withdraw the consents the signed-in pupil moved on their own pending registration.
  *
- * A grant is refused, and a request moving neither choice writes nothing.
- * @summary Withdraw a pupil's own publication and media consent on their pending registration
+ * A grant is refused, and a request moving no choice writes nothing.
+ * @summary Withdraw a pupil's own consents on their pending registration
  */
 export const registrierungenPatchEinwilligung = async (
   registrierungId: string,
-  fLAccountEinwilligungPayload: FLAccountEinwilligungPayload,
+  fLSpielerEinwilligungPayload: FLSpielerEinwilligungPayload,
   options?: Parameters<typeof adminKeyTransport>[1],
 ): Promise<void> => {
   return adminKeyTransport<void>(getRegistrierungenPatchEinwilligungUrl(registrierungId), {
     ...options,
     method: "PATCH",
     headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
-    body: JSON.stringify(fLAccountEinwilligungPayload),
+    body: JSON.stringify(fLSpielerEinwilligungPayload),
   });
 };
 
@@ -1822,12 +1822,11 @@ export const getSaisonsSweepSaisonRetentionUrl = () => {
 };
 
 /**
- * Clear each season's contact blocks once a later season has ended, and each seat past its own day unconfirmed before.
+ * Delete each ban past its last day, each season's personal data once the year after it ends, and each seat past its own day unconfirmed.
  *
- * Once a later season has ended, its fixture answers and match reports keep the league's record alone and its match
- * pictures are deleted. A row or a season that cannot be written is passed over, counted in `failed` and met again by
- * the next pass.
- * @summary Run every season's retention clocks over its season rows, fixture answers, match reports and match pictures
+ * A season's contact blocks, registration links and match pictures go, and its fixture answers and match reports keep the
+ * league's record alone. What cannot be written is counted in `failed` and met again by the next pass.
+ * @summary Run the bans' clock and every season's over what it holds of people
  */
 export const saisonsSweepSaisonRetention = async (
   options?: Parameters<typeof systemKeyPassTransport>[1],
@@ -2305,11 +2304,11 @@ export const getSchiedsrichterSweepSchiedsrichterUrl = () => {
 };
 
 /**
- * Clear who looked at each licence past its last day, then erase each referee entry nobody confirmed once its link's last day is over.
+ * Clear who looked at each lapsed licence, then erase each entry nobody confirmed in time and each referee no kept season books.
  *
  * Each goes as a person's own erasure takes a referee entry, one at a time, and one whose erasure fails is counted in
  * `failed` and stays due for the next pass, as do those the call's deadline leaves.
- * @summary Erase the referee entries whose link lapsed unanswered, and who looked at a lapsed licence
+ * @summary Erase the referees due, and who looked at a lapsed licence
  */
 export const schiedsrichterSweepSchiedsrichter = async (
   options?: Parameters<typeof systemKeyPassTransport>[1],
@@ -2443,21 +2442,21 @@ export const getSchiedsrichterPatchEinwilligungUrl = (schiedsrichterId: string) 
 };
 
 /**
- * Set the two choices of one of the signed-in referee's own consent records: the publication scope and the media consent.
+ * Set the consents the signed-in referee moved on one of their own records.
  *
- * The public fixture list reads the scope off this row, so the caller drops its cached copy after a successful answer.
- * @summary Change a signed-in referee's own publication and media consent
+ * The public fixture list reads the name's consent off this row, so the caller drops its cached copy after a successful answer.
+ * @summary Change a signed-in referee's own consents
  */
 export const schiedsrichterPatchEinwilligung = async (
   schiedsrichterId: string,
-  fLSchiedsrichterAccountEinwilligungPayload: FLSchiedsrichterAccountEinwilligungPayload,
+  fLSchiedsrichterEinwilligungPayload: FLSchiedsrichterEinwilligungPayload,
   options?: Parameters<typeof adminKeyTransport>[1],
 ): Promise<void> => {
   return adminKeyTransport<void>(getSchiedsrichterPatchEinwilligungUrl(schiedsrichterId), {
     ...options,
     method: "PATCH",
     headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
-    body: JSON.stringify(fLSchiedsrichterAccountEinwilligungPayload),
+    body: JSON.stringify(fLSchiedsrichterEinwilligungPayload),
   });
 };
 
@@ -2757,21 +2756,21 @@ export const getSpielerPatchEinwilligungUrl = () => {
 };
 
 /**
- * Set the two choices of the signed-in address's own pupil consent record: the publication scope and the media consent.
+ * Set the consents the signed-in pupil moved on their own record.
  *
  * Each moved choice is written with its evidence, and the caller drops its cached squad lists after a success, since
- * the scope decides whether a name is served.
- * @summary Change a signed-in pupil's own publication and media consent
+ * the name's consent decides whether it is served.
+ * @summary Change a signed-in pupil's own consents
  */
 export const spielerPatchEinwilligung = async (
-  fLAccountEinwilligungPayload: FLAccountEinwilligungPayload,
+  fLSpielerEinwilligungPayload: FLSpielerEinwilligungPayload,
   options?: Parameters<typeof adminKeyTransport>[1],
 ): Promise<void> => {
   return adminKeyTransport<void>(getSpielerPatchEinwilligungUrl(), {
     ...options,
     method: "PATCH",
     headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
-    body: JSON.stringify(fLAccountEinwilligungPayload),
+    body: JSON.stringify(fLSpielerEinwilligungPayload),
   });
 };
 
@@ -3323,11 +3322,10 @@ export const getTeamsPatchEinwilligungUrl = (teamId: string, saisonId: string) =
 };
 
 /**
- * Set the signed-in person's two consents on every seat they hold on this team's season row: WhatsApp and media.
+ * Set the consents the signed-in person moved, on every seat they hold on this team's season row.
  *
- * Each choice moves only where it differs from the row as the page served it, so seats answered apart keep their
- * answers to a choice not changed.
- * @summary Change a seat holder's own WhatsApp and media consent on one team's season
+ * A choice sent as null stays as each seat answered it, so seats answered apart keep their answers.
+ * @summary Change a seat holder's own consents on one team's season
  */
 export const teamsPatchEinwilligung = async (
   teamId: string,

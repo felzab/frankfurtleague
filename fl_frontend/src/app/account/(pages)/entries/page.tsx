@@ -1,6 +1,6 @@
 import { ACCOUNT_COPY } from "@/core/copy/account";
 import { COPY } from "@/core/copy/shared";
-import { SCHIEDSRICHTER_TEXT_VERSIONS, SEAT_TEXT_VERSIONS, SPIELER_TEXT_VERSIONS } from "@/core/einwilligungWordings";
+import { SCHIEDSRICHTER_TEXT_VERSION, SEAT_TEXT_VERSION, SPIELER_TEXT_VERSION } from "@/core/einwilligungWordings";
 import { dayOf, formatDate, formatEuro } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { requireAccountSession } from "@/features/account/account";
@@ -13,7 +13,7 @@ import { pageMetadata } from "@/shared/utils/metadata";
 import { EntriesBoxes } from "./EntriesBoxes";
 
 import type { Copy } from "@/core/copy";
-import type { FLAccountEinwilligungenResponse, FLAccountSeatPerson, FLEinwilligungState, FLKontaktSeat } from "@/core/generated/client/types";
+import type { FLAccountEinwilligungenResponse, FLAccountSeatPerson, FLKontaktSeat } from "@/core/generated/client/types";
 import type { Fact } from "@/kit/Facts";
 import type { Entry } from "./EntriesBoxes";
 
@@ -48,23 +48,6 @@ function seatFacts(persons: readonly FLAccountSeatPerson[], saison: Fact | null,
   ]);
 }
 
-type Kind = "spieler" | "registrierung" | "schiedsrichter" | "seat" | "bewerbung";
-
-function saved(
-  record: { readonly kind: Kind } & Readonly<Record<string, string>>,
-  evidence: FLEinwilligungState,
-  labels: Entry["labels"],
-): Pick<Entry, "carry" | "labels"> {
-  return {
-    carry: {
-      ...record,
-      ...(evidence.scope === null ? {} : { "evidence_state.scope": evidence.scope }),
-      ...(evidence.media === null ? {} : { "evidence_state.media": evidence.media }),
-    },
-    labels,
-  };
-}
-
 /** In the order a person reads their own records: themselves, then their seats. */
 function entriesOf({ spieler, schiedsrichter, registrierungen, seats, bewerbungen }: FLAccountEinwilligungenResponse): Entry[] {
   const pupil: Entry[] =
@@ -77,11 +60,11 @@ function entriesOf({ spieler, schiedsrichter, registrierungen, seats, bewerbunge
             title: COPY.shared.spieler,
             description: WORDS.description.own,
             facts: [fact(COPY.shared.name, personName(spieler)), birthday(spieler.birth_date)],
-            ...saved({ kind: "spieler" }, spieler.evidence_state, SPIELER_TEXT_VERSIONS),
-            scope: spieler.einwilligung.scope,
-            media: spieler.einwilligung.media,
+            carry: { kind: "spieler" },
+            textVersion: SPIELER_TEXT_VERSION,
+            einwilligung: spieler.einwilligung,
             givable: true,
-            photo: spieler.photo_id,
+            photo: { id: spieler.photo_id, isLocked: !(spieler.einwilligung.website_name && spieler.einwilligung.website_media) },
           },
         ];
   const refereed = schiedsrichter.map((row): Entry => ({
@@ -104,9 +87,9 @@ function entriesOf({ spieler, schiedsrichter, registrierungen, seats, bewerbunge
       fact(COPY.shared.facts.phone, row.kontakt.phone),
       fact(COPY.shared.payment, row.default_payment === null ? null : formatEuro(row.default_payment)),
     ],
-    ...saved({ kind: "schiedsrichter", schiedsrichter_id: row.schiedsrichter_id }, row.evidence_state, SCHIEDSRICHTER_TEXT_VERSIONS),
-    scope: row.einwilligung.scope,
-    media: row.einwilligung.media,
+    carry: { kind: "schiedsrichter", schiedsrichter_id: row.schiedsrichter_id },
+    textVersion: SCHIEDSRICHTER_TEXT_VERSION,
+    einwilligung: row.einwilligung,
     givable: row.givable,
   }));
   const registered = registrierungen.map((row): Entry => ({
@@ -124,9 +107,9 @@ function entriesOf({ spieler, schiedsrichter, registrierungen, seats, bewerbunge
           : WORDS.teamSaison({ record: row.team_name }, COPY.shared.saisonName(row.saison_id)),
       ),
     ],
-    ...saved({ kind: "registrierung", registrierung_id: row.registrierung_id }, row.evidence_state, SPIELER_TEXT_VERSIONS),
-    scope: row.scope,
-    media: row.media,
+    carry: { kind: "registrierung", registrierung_id: row.registrierung_id },
+    textVersion: SPIELER_TEXT_VERSION,
+    einwilligung: row.einwilligung,
     // Withdraw-only: a grant on a pending registration waits on its team's admission.
     givable: false,
     opens: WORDS.afterAdmission,
@@ -137,9 +120,9 @@ function entriesOf({ spieler, schiedsrichter, registrierungen, seats, bewerbunge
     description: WORDS.description.seat,
     // The season alone, the title being the team: one team's seats in two seasons are two boxes told apart by it.
     facts: seatFacts(seat.persons, fact(COPY.shared.saison, seat.saison_id), seat.seats),
-    ...saved({ kind: "seat", team_id: seat.team_id, saison_id: seat.saison_id }, seat.evidence_state, SEAT_TEXT_VERSIONS),
-    scope: seat.scope,
-    media: seat.media,
+    carry: { kind: "seat", team_id: seat.team_id, saison_id: seat.saison_id },
+    textVersion: SEAT_TEXT_VERSION,
+    einwilligung: seat.einwilligung,
     givable: seat.givable,
   }));
   const applied = bewerbungen.map((bewerbung): Entry => ({
@@ -152,9 +135,9 @@ function entriesOf({ spieler, schiedsrichter, registrierungen, seats, bewerbunge
       ...seatFacts(bewerbung.persons, null, bewerbung.seats),
       { label: COPY.shared.state.confirmed, value: COPY.shared.ofTotal(bewerbung.seats_confirmed, bewerbung.seats_asked) },
     ],
-    ...saved({ kind: "bewerbung", bewerbung_id: bewerbung.bewerbung_id }, bewerbung.evidence_state, SEAT_TEXT_VERSIONS),
-    scope: bewerbung.scope,
-    media: bewerbung.media,
+    carry: { kind: "bewerbung", bewerbung_id: bewerbung.bewerbung_id },
+    textVersion: SEAT_TEXT_VERSION,
+    einwilligung: bewerbung.einwilligung,
     // Withdraw-only: a grant on a pending application is its confirmation page's alone.
     givable: false,
     opens: WORDS.afterZusage,

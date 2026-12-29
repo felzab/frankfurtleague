@@ -4,7 +4,7 @@ import { boxRulesOf } from "@/core/action";
 import { now } from "@/core/clock";
 import { COPY } from "@/core/copy/shared";
 import { bornAfter, bornBy } from "@/core/dayArithmetic";
-import { SPIELER_TEXT_VERSIONS, SPIELER_WORDINGS } from "@/core/einwilligungWordings";
+import { SPIELER_TEXT_VERSION } from "@/core/einwilligungWordings";
 import { dayIn, dayOf } from "@/core/format";
 import { registrierungenGetConfirmationView } from "@/core/generated/client/sdk";
 import { mailedLinkToken } from "@/core/mailedLink";
@@ -51,10 +51,8 @@ function question(view: FLRegistrierungConfirmationViewValid, token: string): Ma
       { label: COPY.shared.facts.team, value: { record: view.team } },
       { label: COPY.shared.facts.school, value: { record: view.schule } },
       { label: COPY.shared.saison, value: { record: view.saison_id } },
-      // As the public squad would show the row: another person may have filled the form in, and the consent is to these.
+      // As the public squad would show the row: another person may have filled the form in, and the consent is to this name.
       { label: COPY.shared.name, value: { record: view.published_name } },
-      ...(view.nummer === null ? [] : [{ label: COPY.kader.nummer, value: { record: view.nummer }, figures: true }]),
-      ...(view.position === null ? [] : [{ label: COPY.kader.position, value: { record: view.position } }]),
     ],
     sentence: WORDS.opening({ record: view.team }, view.saison_id),
     more: WORDS.more,
@@ -62,8 +60,8 @@ function question(view: FLRegistrierungConfirmationViewValid, token: string): Ma
     run: answerRegistrierung,
     rules: boxRulesOf(answerRegistrierung),
     acts: { primary: COPY.page.registrierungConfirmation },
-    // The labels of the wordings the page draws, so a press after a rewording is refused rather than stamped.
-    carry: { token, "text_versions.scope": SPIELER_TEXT_VERSIONS.scope, "text_versions.media": SPIELER_TEXT_VERSIONS.media },
+    // The label of the words the page draws, so a press after a rewording is refused rather than stamped.
+    carry: { token, text_version: SPIELER_TEXT_VERSION },
     ...(view.returning
       ? {
           note: (
@@ -77,8 +75,7 @@ function question(view: FLRegistrierungConfirmationViewValid, token: string): Ma
       : {}),
     children: (
       <ConfirmationFields
-        einwilligung={{ name: "scope", wording: SPIELER_WORDINGS.scope }}
-        media={SPIELER_WORDINGS.media}
+        textVersion={SPIELER_TEXT_VERSION}
         // The range the write judges, as the link's view serves it.
         minimumAge={view.minimum_age}
         earliestBirth={bornAfter(today, view.maximum_age)}

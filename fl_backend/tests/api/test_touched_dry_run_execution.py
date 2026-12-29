@@ -85,7 +85,7 @@ async def seeded_url(mongo_replica_set_url: str) -> AsyncIterator[str]:
     async def seed(database: AsyncDatabase) -> None:
         await database[Collection.GRANTS].insert_many(grants_for_the_suite())
         await database[Collection.SAISONS].insert_one(documents.saison_document(SAISON_ID, "active"))
-        await database[Collection.BAN_LIST].insert_one(documents.ban_document(BARRED, until=SAISON_ID))
+        await database[Collection.BAN_LIST].insert_one(documents.ban_document(BARRED))
         await database[Collection.TEAMS].insert_one(documents.team_document(TEAM_OID, "Adler", "ADX"))
         await database[Collection.SAISON_TEAMS].insert_one(
             documents.saison_team_document(

@@ -95,8 +95,8 @@ SYSTEM_WRITES = [
     ("/api/identity/subject", "post"),
     ("/api/identity/sign_in", "post"),
     ("/api/identity/references", "post"),
-    # The season-after rule, the lapsed address's clock and the unconfirmed referee's, whichever caller runs them: a
-    # timer holds no session, and an activation's press deletes nobody in the administrator's name.
+    # The pupils' deletion, the lapsed address's clock and the unconfirmed referee's, whichever caller runs them: a
+    # timer holds no session.
     ("/api/identity/erasure/sweep", "post"),
     ("/api/address_change/sweep", "post"),
     ("/api/schiedsrichter/sweep", "post"),

@@ -79,7 +79,7 @@ async def get_einwilligungen(
     withdrawal stays open wherever a consent stands.
     """
 
-    # No snapshot: each press is judged against the `evidence_state` its own entry served, which refuses a stale press.
+    # No snapshot: a press sends the choices its person moved alone, so a read a write tore grants nothing.
     pupils, schiedsrichter, seat_rows, bewerbung_rows, registrierung_rows = await concurrently(
         aggregate_many_from_db(collection=records.spieler_collection, pipeline=build_account_pupil_pipeline(identifier)),
         aggregate_many_from_db(collection=records.schiedsrichter_collection, pipeline=build_account_schiedsrichter_pipeline(identifier)),

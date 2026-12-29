@@ -1,7 +1,7 @@
 from datetime import datetime
-from typing import Annotated, Literal, Self
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field
 
 from app.api.outbox.schemas import FLOutboxStatus
 from app.api.saisons.schemas import FLTeamPageSpiel
@@ -19,9 +19,9 @@ from app.shared.schemas.custom import (
     CustomOptionalDateString,
     CustomVersion,
 )
-from app.shared.schemas.einwilligung import FLSchiedsrichterTextVersions, cite_their_kind
+from app.shared.schemas.einwilligung import FLPersonChoices, FLSchiedsrichterTextVersion
 from app.shared.schemas.kontakt import CustomEmail, CustomKontaktName, CustomStoredAddress, FLKontakt, FLKontaktPayload
-from app.shared.schemas.literals import FLConfirmationState, FLEinwilligungScope
+from app.shared.schemas.literals import FLConfirmationState
 from app.shared.schemas.responses import BasePayload, BaseReadModel
 
 
@@ -120,12 +120,6 @@ class FLSchiedsrichterRecord(FLSchiedsrichter, Anchored):
     kontakt: FLSchiedsrichterKontaktRecord
     confirmation: FLSchiedsrichterConfirmationRecord
 
-    @model_validator(mode="after")
-    def _cites_a_schiedsrichters_wordings(self) -> Self:
-        if self.einwilligung is not None:
-            cite_their_kind(self.einwilligung.evidence, FLSchiedsrichterTextVersions)
-        return self
-
 
 type FLScheinState = Literal["valid", "missing"]
 
@@ -151,12 +145,10 @@ class FLSchiedsrichterAdminRow(BaseReadModel):
     schein_state: FLScheinState
 
 
-class FLSchiedsrichterAnswer(BaseReadModel):
-    """What a referee answered through their link, as the administration reads it: the day and the two choices, never the evidence."""
+class FLSchiedsrichterAnswer(FLPersonChoices, BaseReadModel):
+    """What a referee answered through their link, as the administration reads it: the day and the choices, never the evidence."""
 
     confirmed_at: CustomDateString
-    scope: FLEinwilligungScope
-    media: bool
 
 
 class FLSchiedsrichterAdmin(FLSchiedsrichterAdminRow):
@@ -249,19 +241,15 @@ FLSchiedsrichterConfirmationViewResponse = Annotated[
 ]
 
 
-class FLSchiedsrichterConfirmationPayload(BasePayload):
+# Its choices required rather than defaulted: a page omitting one would store this model's answer in place of the person's.
+class FLSchiedsrichterConfirmationPayload(FLPersonChoices, BasePayload):
     token: CustomToken
     # The referee's own name and number, which nobody else typed: the entry holds only the address before this answer.
     first_name: CustomKontaktName
     last_name: CustomKontaktName
     phone: str = Field(pattern=PHONE_REGEX)
     birth_date: CustomDateString
-    scope: FLEinwilligungScope
-    # Required rather than defaulted: a page that omitted it would store the model's answer in place
-    # of the person's, and an off switch is an answer.
-    media: bool
-    # The wordings the page showed beside the two choices.
-    text_versions: FLSchiedsrichterTextVersions
+    text_version: FLSchiedsrichterTextVersion
 
 
 class FLSchiedsrichterSingleResponse(BaseReadModel):

@@ -2,7 +2,7 @@ import { boxRulesOf } from "@/core/action";
 import { getAdminHolder } from "@/core/auth/guards";
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
-import { FLWithdrawalChoice } from "@/core/generated/client/types";
+import { FLEinwilligungChoice } from "@/core/generated/client/types";
 import { ROUTES } from "@/core/routes";
 import { Checkbox } from "@/kit/Checkbox";
 import { FieldGroup } from "@/kit/FieldGroup";
@@ -37,11 +37,11 @@ export default function WithdrawalsPage() {
         kind="email"
       />
       <FieldGroup name={WORDS.object}>
-        {Object.values(FLWithdrawalChoice).map((choice) => (
+        {Object.values(FLEinwilligungChoice).map((choice) => (
           <Checkbox
             key={choice}
             name={choice}
-            label={WORDS.choice[choice]}
+            label={ADMIN_COPY.einwilligung.choice[choice]}
           />
         ))}
       </FieldGroup>

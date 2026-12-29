@@ -53,10 +53,9 @@ INCOMING = "neue.adresse@beispielschule.example.org"
 
 BAN_REASON = "Falsches Geburtsdatum bei der Anmeldung"
 
-# The running season a ban needs to exist at all, and the one every case here counts from.
 ACTIVE_SAISON_ID = "2026"
-# The fifth season after it, the last a ban entered then covers.
-BARRED_UNTIL = "2031"
+# The last day of a ban entered on `TODAY`.
+BARRED_UNTIL = "2131-12-31"
 
 SAISON_DOCUMENT: dict[str, Any] = saison_document(ACTIVE_SAISON_ID, "active", rules=rules_document(number_of_gruppen=2, allowed_stufen=["E1"]))
 
@@ -185,7 +184,7 @@ class TestTheList:
             listed = (await get_ban_list_entries(**wired(get_ban_list_entries, database))).ban_list
             first, second, rows = await id_of(database, BANNED_RETYPED), await id_of(database, OTHER), listed
 
-        assert sorted((row.id, row.address, row.ban_reason, row.created_at, row.barred_until_saison_id) for row in rows) == sorted(
+        assert sorted((row.id, row.address, row.ban_reason, row.created_at, row.last_day) for row in rows) == sorted(
             [(second, OTHER, "Bleibt stehen", TODAY, BARRED_UNTIL), (first, BANNED_RETYPED, BAN_REASON, TODAY, BARRED_UNTIL)]
         )
 
@@ -198,7 +197,7 @@ class TestTheBansOwnMail:
         async with on_a_clean_list(mongo_replica_set_url) as (database, client):
             await ban(database, client, notify=notify)
             rows = database[Collection.OUTBOX].find({"kind": "ban"})
-            found = [(row["to"], row["data"]["ban_reason"], row["data"]["barred_until_saison_id"]) async for row in rows]
+            found = [(row["to"], row["data"]["ban_reason"], row["data"]["last_day"]) async for row in rows]
 
         assert found == owed
 

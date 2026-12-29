@@ -77,7 +77,7 @@ def spielort_row(spielort_id: ObjectId, name: str, *, inactive_since: str | None
 def schiedsrichter_rows() -> list[dict[str, Any]]:
     """The booked referee, retired since and confirmed, and a live one who never answered: an objection leaves no entry."""
 
-    confirmed = documents.own_einwilligung_document(text_versions=documents.SCHIEDSRICHTER_TEXT_VERSIONS, confirmed_at="2026-01-10")
+    confirmed = documents.own_einwilligung_document(text_version=documents.SCHIEDSRICHTER_TEXT_VERSION, confirmed_at="2026-01-10")
     return [
         documents.schiedsrichter_document(
             SCHIEDSRICHTER_ID,

@@ -10,7 +10,7 @@ from bson import ObjectId
 from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.api.account.services import compose_person_move
+from app.api.account.services import compose_press
 from app.api.outbox.services import row_of
 from app.api.registrierungen import person_router
 from app.api.registrierungen.crud import OPEN_REGISTRIERUNGEN_CAP
@@ -29,15 +29,14 @@ from app.api.registrierungen.services import (
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.exceptions import APIError, DocumentNotFoundError
-from app.shared.einwilligung_evidence import evidence_state_of
-from app.shared.schemas.einwilligung import FLAccountEinwilligungPayload, FLSpielerTextVersions
+from app.shared.schemas.einwilligung import FLSpielerEinwilligungPayload
 from app.shared.tokens import hash_token
 from tests import documents
 from tests.acts import acts_of
 from tests.app_client import app_client, app_under_test
 from tests.config import ADMIN_KEY, grants_for_the_suite
 from tests.database import a_clean_database
-from tests.documents import SPIELER_TEXT_VERSIONS
+from tests.documents import SPIELER_TEXT_VERSION
 from tests.handles import wired
 from tests.isolation import COMMITTED, InterleavedCollection, outcome_of, refused_code
 from tests.outbox import MAIL_NOW, drained
@@ -78,7 +77,6 @@ NORA = "nora@example.com"
 FOLDED_EMAIL = "thessaly.okonkwo@beispielschule.example.org"
 BIRTH_DATE = "2009-05-04"
 # The label of the media wording a press withdrawing it is given under.
-MEDIA_LABEL = SPIELER_TEXT_VERSIONS["media"]
 TOKEN = "hwGqQ4kP6yJr3VnZbT8sXeM2dLuF9aCwR1oY5iN7pKg"
 
 RULES: Mapping[str, Any] = documents.rules_document(max_kader_size=3, allowed_stufen=["Q1", "Q2"])
@@ -171,9 +169,8 @@ def registrierung_document(
         if not confirmed
         else {
             "birth_date": birth_date,
-            "scope": "internal",
-            "media": False,
-            "text_versions": SPIELER_TEXT_VERSIONS,
+            "chosen": documents.person_choices(),
+            "text_version": SPIELER_TEXT_VERSION,
             "today": "2026-03-31",
             "at": "2026-03-31T08:00:00+00:00",
         },
@@ -278,12 +275,12 @@ def a_stored_person(spieler_id: ObjectId, *, email: str | None = FOLDED_EMAIL, *
 
 # A person's record as their own earlier confirmation left it, both choices granted, and the evidence each choice left.
 STORED_AT = "2026-01-20T11:00:00+00:00"
-STORED_GRANT = {choice: {"at": STORED_AT, "text_version": label} for choice, label in SPIELER_TEXT_VERSIONS.items()}
+STORED_GRANT = {"at": STORED_AT, "text_version": SPIELER_TEXT_VERSION}
 
 
 def granted_by_an_earlier_registrierung() -> dict[str, Any]:
     return documents.own_einwilligung_document(
-        text_versions=documents.SPIELER_TEXT_VERSIONS, confirmed_at="2026-01-20", at=STORED_AT, media=True
+        text_version=documents.SPIELER_TEXT_VERSION, confirmed_at="2026-01-20", at=STORED_AT, website_media=True
     )
 
 
@@ -306,7 +303,7 @@ class TestWhatAnAdmissionWrites:
             "Okonkwo-Brandt",
             BIRTH_DATE,
         )
-        assert person["einwilligung"]["confirmed_at"] == "2026-03-31" and person["einwilligung"]["scope"] == "internal"
+        assert person["einwilligung"]["confirmed_at"] == "2026-03-31" and person["einwilligung"]["website_name"] is False
         assert len(rows) == 1
         assert {key: rows[0][key] for key in ("team_id", "saison_id", "nummer", "position", "stufe", "rolle", "inactive_since")} == {
             "team_id": TEAM_OID,
@@ -324,12 +321,8 @@ class TestWhatAnAdmissionWrites:
         async with on_a_league(mongo_replica_set_url) as (database, client):
             registrierung_id = await seed(database, registrierung_document(confirmed=False))
             await post_confirmation(
-                answer_data=FLRegistrierungConfirmationPayload(
-                    token=TOKEN,
-                    birth_date=BIRTH_DATE,
-                    scope="internal",
-                    media=False,
-                    text_versions=FLSpielerTextVersions.model_validate(SPIELER_TEXT_VERSIONS),
+                answer_data=FLRegistrierungConfirmationPayload.model_validate(
+                    {"token": TOKEN, "birth_date": BIRTH_DATE, "text_version": SPIELER_TEXT_VERSION, **documents.person_choices()}
                 ),
                 **wired(post_confirmation, database),
                 db=client,
@@ -559,7 +552,7 @@ class TestThePersonAnAdmissionNames:
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
             await database[Collection.SPIELER].insert_one(
-                a_stored_person(stored_id, einwilligung={**granted_by_an_earlier_registrierung(), "media": False})
+                a_stored_person(stored_id, einwilligung={**granted_by_an_earlier_registrierung(), "website_media": False})
             )
             registrierung_id = await seed(database, registrierung_document())
             fresh = (await database[Collection.REGISTRIERUNGEN].find_one({"_id": registrierung_id}) or {})["einwilligung"]
@@ -568,13 +561,13 @@ class TestThePersonAnAdmissionNames:
             einwilligung = (await persons(database))[0]["einwilligung"]
 
         assert fresh["evidence"], "the registration carries no evidence, so nothing proves it was carried"
-        # The narrowed scope names the grant the stored record held, which its own confirmation evidenced.
-        assert fresh["scope"] == "internal", "the registration narrows nothing, so no grant ends here"
+        # The name withheld names the grant the stored record held, which its own confirmation evidenced.
+        assert fresh["website_name"] is False, "the registration narrows nothing, so no grant ends here"
         assert einwilligung == {
             **fresh,
             "evidence": {
                 **fresh["evidence"],
-                "scope": {**fresh["evidence"]["scope"], "given_before": STORED_GRANT["scope"]},
+                "website_name": {**fresh["evidence"]["website_name"], "given_before": STORED_GRANT},
             },
         }
 
@@ -584,9 +577,8 @@ class TestThePersonAnAdmissionNames:
         stored_id = ObjectId()
         confirmed = compose_confirmation_update(
             birth_date=BIRTH_DATE,
-            scope="internal",
-            media=True,
-            text_versions=SPIELER_TEXT_VERSIONS,
+            chosen=documents.person_choices(website_media=True),
+            text_version=SPIELER_TEXT_VERSION,
             today="2026-03-31",
             at="2026-03-31T08:00:00+00:00",
         )["$set"]["einwilligung"]
@@ -596,8 +588,11 @@ class TestThePersonAnAdmissionNames:
             registrierung_id = await seed(database, registrierung_document(einwilligung=confirmed))
             stored = (await database[Collection.SPIELER].find_one({"_id": stored_id}) or {})["einwilligung"]
             # The account page's own composer over the stored block, so the case drives what that write leaves.
-            press = compose_person_move(
-                saved=stored, chosen={"media": False}, at="2026-04-01T09:00:00+00:00", text_versions=SPIELER_TEXT_VERSIONS
+            press = compose_press(
+                blocks={"einwilligung": stored},
+                chosen={"website_media": False},
+                at="2026-04-01T09:00:00+00:00",
+                text_version=SPIELER_TEXT_VERSION,
             )
             assert press is not None, "the press moved nothing, so this case proves nothing"
             await database[Collection.SPIELER].update_one({"_id": stored_id}, press)
@@ -607,22 +602,22 @@ class TestThePersonAnAdmissionNames:
 
         # The withdrawal is newer than the registration's grant, so it stands with its own evidence,
         # naming the stored grant it ended.
-        assert (einwilligung["media"], einwilligung["evidence"]["media"]) == (
+        assert (einwilligung["website_media"], einwilligung["evidence"]["website_media"]) == (
             False,
             {
                 "at": "2026-04-01T09:00:00+00:00",
-                "text_version": MEDIA_LABEL,
-                "given_before": STORED_GRANT["media"],
+                "text_version": SPIELER_TEXT_VERSION,
+                "given_before": STORED_GRANT,
             },
         )
-        # The scope set at the registration is newer than the person's stored grant, so it is renewed,
+        # The name's answer at the registration is newer than the person's stored grant, so it is renewed,
         # naming that grant.
-        assert (einwilligung["scope"], einwilligung["evidence"]["scope"]) == (
-            "internal",
+        assert (einwilligung["website_name"], einwilligung["evidence"]["website_name"]) == (
+            False,
             {
                 "at": "2026-03-31T08:00:00+00:00",
-                "text_version": SPIELER_TEXT_VERSIONS["scope"],
-                "given_before": STORED_GRANT["scope"],
+                "text_version": SPIELER_TEXT_VERSION,
+                "given_before": STORED_GRANT,
             },
         )
         assert einwilligung["confirmed_at"] == "2026-03-31"
@@ -633,9 +628,8 @@ class TestThePersonAnAdmissionNames:
         stored_id = ObjectId()
         confirmed = compose_confirmation_update(
             birth_date=BIRTH_DATE,
-            scope="internal",
-            media=True,
-            text_versions=SPIELER_TEXT_VERSIONS,
+            chosen=documents.person_choices(website_media=True),
+            text_version=SPIELER_TEXT_VERSION,
             today="2026-03-31",
             at="2026-03-31T08:00:00+00:00",
         )["$set"]["einwilligung"]
@@ -645,13 +639,8 @@ class TestThePersonAnAdmissionNames:
             registrierung_id = await seed(database, registrierung_document(einwilligung=confirmed))
             await patch_registrierung_einwilligung(
                 registrierung_id=registrierung_id,
-                einwilligung_data=FLAccountEinwilligungPayload.model_validate(
-                    {
-                        "scope": "internal",
-                        "media": False,
-                        "text_versions": dict(SPIELER_TEXT_VERSIONS),
-                        "evidence_state": evidence_state_of(blocks=[confirmed]),
-                    }
+                einwilligung_data=FLSpielerEinwilligungPayload.model_validate(
+                    documents.person_press(SPIELER_TEXT_VERSION, website_media=False)
                 ),
                 identifier=FOLDED_EMAIL,
                 **wired(patch_registrierung_einwilligung, database),
@@ -664,12 +653,12 @@ class TestThePersonAnAdmissionNames:
 
         # Carried onto the person, the withdrawal ends the grant the person's record held, as the account
         # page's own press on it would.
-        assert (einwilligung["media"], einwilligung["evidence"]["media"]) == (
+        assert (einwilligung["website_media"], einwilligung["evidence"]["website_media"]) == (
             False,
             {
                 "at": "2026-04-01T07:00:00+00:00",
-                "text_version": MEDIA_LABEL,
-                "given_before": STORED_GRANT["media"],
+                "text_version": SPIELER_TEXT_VERSION,
+                "given_before": STORED_GRANT,
             },
         )
 
@@ -696,7 +685,7 @@ class TestThePersonAnAdmissionNames:
             "name": "Thessaly Okonkwo-Brandt",
             "seat": {"team": "Quillhilde", "saison_id": SAISON_ID},
             "phone": None,
-            "withdrawn": ["name", "media"],
+            "withdrawn": ["website_media"],
             "erased": False,
             "withdrawn_on": "2026-04-01",
         }
@@ -710,7 +699,7 @@ class TestThePersonAnAdmissionNames:
     async def test_a_returning_pupil_who_grants_both_again_keeps_the_photo(self, mongo_replica_set_url: str):
         stored_id = ObjectId()
         again = documents.own_einwilligung_document(
-            text_versions=documents.SPIELER_TEXT_VERSIONS, confirmed_at="2026-03-31", at="2026-03-31T08:00:00+00:00", media=True
+            text_version=documents.SPIELER_TEXT_VERSION, confirmed_at="2026-03-31", at="2026-03-31T08:00:00+00:00", website_media=True
         )
 
         async with on_a_league(mongo_replica_set_url) as (database, client):

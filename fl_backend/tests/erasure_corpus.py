@@ -15,8 +15,8 @@ from app.shared.tokens import hash_token
 from tests import documents
 from tests.config import ADMIN_KEY
 from tests.documents import (
-    SCHIEDSRICHTER_TEXT_VERSIONS,
-    SPIELER_TEXT_VERSIONS,
+    SCHIEDSRICHTER_TEXT_VERSION,
+    SPIELER_TEXT_VERSION,
     aufstellung_document,
     bericht_document,
     bewerbung_document,
@@ -136,7 +136,7 @@ def schiedsrichter(schiedsrichter_id: ObjectId, *, email: str, name: str, **fiel
         email=email,
         name=name,
         default_payment=PAYMENT,
-        einwilligung=own_einwilligung_document(text_versions=SCHIEDSRICHTER_TEXT_VERSIONS, confirmed_at="2126-03-01"),
+        einwilligung=own_einwilligung_document(text_version=SCHIEDSRICHTER_TEXT_VERSION, confirmed_at="2126-03-01"),
         **fields,
     )
 
@@ -266,7 +266,7 @@ async def a_person_holding_everything(database: AsyncDatabase) -> None:
             schule=new_schule_document("Alte"),
         )
     )
-    einwilligung = own_einwilligung_document(text_versions=SPIELER_TEXT_VERSIONS, confirmed_at="2126-03-02")
+    einwilligung = own_einwilligung_document(text_version=SPIELER_TEXT_VERSION, confirmed_at="2126-03-02")
     await database[Collection.SPIELER].insert_many(
         [
             spieler_document(READDRESSED_PUPIL_OID, "Hartwig", "Hartwig-Muster", email="hartwig@example.com", einwilligung=einwilligung),
@@ -429,7 +429,7 @@ async def a_mailbox_sharing_their_local_part(database: AsyncDatabase) -> None:
             "Ulla",
             "Ulla-Muster",
             email="ulla@example.com",
-            einwilligung=own_einwilligung_document(text_versions=SPIELER_TEXT_VERSIONS, confirmed_at="2126-03-02"),
+            einwilligung=own_einwilligung_document(text_version=SPIELER_TEXT_VERSION, confirmed_at="2126-03-02"),
         )
     )
     await pending_changes(

@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 
 import { z } from "zod";
 
-import { action, ticked, withPostedLabels } from "@/core/action";
+import { action, PERSON_CONSENTS } from "@/core/action";
 import { refusedAs } from "@/core/errors";
 import { registrierungenPostConfirmation } from "@/core/generated/client/sdk";
 import { RegistrierungenPostConfirmationBody } from "@/core/generated/zod/inputs";
@@ -19,16 +19,12 @@ import type { RegistrierungEnd } from "../ends";
 
 const { shape } = RegistrierungenPostConfirmationBody;
 
-const Answer = z.preprocess(
-  withPostedLabels,
-  z.object({
-    token: shape.token,
-    birth_date: shape.birth_date,
-    scope: shape.scope,
-    media: ticked,
-    text_versions: shape.text_versions,
-  }),
-);
+const Answer = z.object({
+  token: shape.token,
+  birth_date: shape.birth_date,
+  text_version: shape.text_version,
+  ...PERSON_CONSENTS,
+});
 
 export const answerRegistrierung = action({
   lane: "public",
@@ -37,10 +33,10 @@ export const answerRegistrierung = action({
   exempt: "mailedLink",
   // The write judges the age on its own day, which may no longer be the day the page was drawn.
   boxes: ["birth_date"],
-  run: async ({ token, birth_date: birthDate, scope, media, text_versions }): Promise<{ ok: true; value: EndState }> => {
+  run: async (confirmation): Promise<{ ok: true; value: EndState }> => {
     let end: RegistrierungEnd = "confirmed";
     try {
-      await registrierungenPostConfirmation({ token, birth_date: birthDate, scope, media, text_versions });
+      await registrierungenPostConfirmation(confirmation);
     } catch (error) {
       if (refusedAs(error, SPENT)) return { ok: true, value: REGISTRIERUNG_LINK_INVALID };
       if (!refusedAs(error, CONFIRMED)) throw error;

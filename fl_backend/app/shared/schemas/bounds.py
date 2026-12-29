@@ -61,10 +61,9 @@ ACTION_LOG_ENTRY_RETENTION_SECONDS: Final = ACTION_LOG_RETENTION_YEARS * 365 * 2
 type FLActionLogPageSize = Literal[50]
 ACTION_LOG_PAGE_SIZE: Final[FLActionLogPageSize] = 50
 
-# How many full seasons a ban outlives the one it was entered under. The season it is entered in
-# does not count, so the fifth one after it is the last the ban covers.
-type FLBanDurationSaisons = Literal[5]
-BAN_DURATION_SAISONS: Final[FLBanDurationSaisons] = 5
+# How many years a ban runs past the one it was entered in, to its last day, 31 December.
+type FLBanDurationYears = Literal[5]
+BAN_DURATION_YEARS: Final[FLBanDurationYears] = 5
 
 # How long a step of an address change waits from its asking, as NIST SP 800-63B-4 `#issuedrecovery` caps an emailed
 # recovery code at 24 hours.
