@@ -1514,6 +1514,10 @@ read 2026-12-29), and the one `docker-compose.yml` pins is the only way in.
 - **pnpm's own release moves by hand**, `fl_frontend/package.json :: packageManager` and
   `fl_frontend/Dockerfile :: PNPM_VERSION` together, on the monthly frontend pull request's branch
   where a newer one is out: the image's offline install fails where the two differ.
+- **Next and the sign-in library are watched by hand**: on GitHub, `vercel/next.js` and
+  `better-auth/better-auth` with Watch, Custom, Security alerts, whose mail comes on the day of a
+  release. Next is patched here, so no security update opens for it (`ERR_PNPM_UNUSED_PATCH` above),
+  and GitHub's own list named such a release up to two weeks late in November 2026.
 - **An alert on a package production runs** is fixed by its security update, merged and deployed as
   above, or by hand where Dependabot opens none.
 - **An alert on a development-only package whose fix the package pulling it in does not yet admit**

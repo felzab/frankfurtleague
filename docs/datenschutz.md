@@ -610,6 +610,25 @@ Beside the list:
 - **Copies of production's data.** No copy of production's data stands on any other machine (the
   owner, 2026-11-16).
 
+### Whether an impact assessment is needed
+
+**The project's own answer is no, and the board has yet to confirm it.** Art. 35 DSGVO asks for a
+data protection impact assessment where a processing is likely to carry a high risk, and the
+authorities ask that the answer is written down either way
+([DSK Kurzpapier 5](https://www.datenschutzkonferenz-online.de/media/kp/dsk_kpnr_5.pdf), read
+2026-12-29). None of Art. 35(3)'s three cases is met:
+
+- nobody is scored or judged by a program, and no decision about a person is taken by one;
+- no special category of data is asked for, and none is needed: no health data, and a photo is shown
+  and never evaluated;
+- no public place is watched.
+
+**What speaks for one is weighed**: some of the people are 16 or 17, and results stand on the
+internet for years. Against it stand about 720 pupils a season in one city, a name published by
+consent alone, photos by a consent of their own, a birthdate and an address published never, and an
+erasure that reaches every record. The answer is looked at again when the league asks for a new kind
+of data, publishes more about a person, or hands data to a new kind of recipient.
+
 ## 9. The deletion concept
 
 Every store of section 6 but a registration link's entry and a vulnerability report, which nothing
