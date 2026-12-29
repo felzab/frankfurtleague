@@ -43,6 +43,13 @@ describe("how a match went for one of its clubs", () => {
     expect([outcomeFor(spiel([0, 3]), GOETHE), outcomeFor(spiel([0, 3]), HELMHOLTZ)]).toStrictEqual(["lost", "won"]);
     expect(outcomeFor(spiel([1, 1]), HELMHOLTZ)).toBe("drawn");
   });
+
+  it("goes by the shoot-out in a knockout match alone", () => {
+    const shootOut = { ...spiel([1, 1]), elfmeterschiessen: { team1: 4, team2: 5 } };
+    expect(outcomeFor(shootOut, GOETHE)).toBe("drawn");
+    expect(outcomeFor({ ...shootOut, saison_phase: "viertelfinale" }, GOETHE)).toBe("lost");
+    expect(outcomeFor({ ...shootOut, saison_phase: "viertelfinale" }, HELMHOLTZ)).toBe("won");
+  });
 });
 
 describe("the outcome under a typed score", () => {

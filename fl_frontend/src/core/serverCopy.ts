@@ -322,6 +322,7 @@ export const SERVER_COPY = catalogue({
     card: {
       due: "Heute und überfällig",
       ergebnisse: "Ergebnisse",
+      teams: COPY.page.teams,
       dates: "Termine",
       bewerbungen: COPY.page.adminBewerbungen,
     } satisfies Record<FLOverviewCardName, string>,
@@ -352,7 +353,7 @@ export const SERVER_COPY = catalogue({
      */
     fault: {
       gruppe_too_small: (gruppe: string, platz: number) => `${gruppeName(gruppe)} hat keinen ${platzName(platz)}`,
-      tie_unresolved: (gruppe: string, platz: number) => `Gleichstand um den ${platzName(platz)} der ${gruppeName(gruppe)}`,
+      tie_unresolved: (gruppe: string, platz: number) => `Gleichstand um den ${platzName(platz)} der ${gruppeName(gruppe)}, trag das Team nach dem Los ein`,
       wiring: `${COPY.shared.kOBaum} fehlerhaft`,
       /** The club, and its exit as the club's exit note heads it. */
       departed_occupant: (team: Words, austritt: Copy) => lineOf([textOf(team), austritt]),
@@ -516,6 +517,8 @@ export const SERVER_COPY = catalogue({
       /** Under the opponents' list: the drawn matches stay, as the league may record a walkover by hand. */
       probablyNotPlayed: (count: number) =>
         count === 1 ? "Dieses Spiel findet voraussichtlich nicht statt." : "Diese Spiele finden voraussichtlich nicht statt.",
+      /** To the club's own seats and pupils, a pupil still waiting for their admission among them. */
+      registrierungenDeleted: "Offene Registrierungen für das Team sind damit gelöscht.",
     },
 
     /**
@@ -801,15 +804,12 @@ export const SERVER_COPY = catalogue({
       },
       lead: {
         kader_admitted: (team: string, saison: string) =>
-          [
-            "Du stehst jetzt im Kader von ",
-            { strong: team },
-            // Said of a pupil brought back too, though one released before may play at once.
-            ` in der ${COPY.shared.saisonNameBound(saison)}. Spielen darfst du erst mit der Freigabe der Liga.`,
-          ] as const,
+          ["Du stehst jetzt im Kader von ", { strong: team }, ` in der ${COPY.shared.saisonNameBound(saison)}.`] as const,
         kader_retired: (team: string, saison: string) =>
           ["Du stehst nicht mehr im Kader von ", { strong: team }, ` in der ${COPY.shared.saisonNameBound(saison)}.`] as const,
       },
+      /** After an admission the league has not released yet; the release itself is mailed to the team alone. */
+      awaitsRelease: "Spielen darfst du erst mit der Freigabe der Liga. Dein Team erfährt sie.",
     },
 
     /** The league's release of a squad's waiting pupils, to each confirmed seat of the team, by how many it took. */
@@ -1598,6 +1598,8 @@ export const SERVER_COPY = catalogue({
     end: {
       /** The outcome replacing the form, a replayed press alike: the title is what the pupil does next, its word joiner keeping „E-Mail“ whole where Anton has no non-breaking hyphen. */
       submitted: "Bestätige deine Registrierung per E-\u2060Mail",
+      /** What helps a pupil who mistyped their address, since the page cannot tell them that they did. */
+      nothingArrived: "Nichts angekommen? Schau im Spam nach oder registriere dich über den Link deines Teams neu.",
       /** A paused link; an ended season's reads `bewerbung.end.over`. */
       closed: REGISTRIERUNG_CLOSED,
       /** The form's address opened without a link, where the team's own link still works. */
@@ -1700,6 +1702,7 @@ export const SERVER_COPY = catalogue({
     replacesEarlier: "Nimmt dein Team dich auf, gilt deine Auswahl für alle Saisons, auch die früheren.",
     /** The done card's title; the link opened again titles it with the day (`COPY.shared.end.doneOn`). */
     confirmed: "Registrierung bestätigt",
+    teamDecides: "Dein Team entscheidet, du bekommst eine E-Mail.",
   },
 
   /**

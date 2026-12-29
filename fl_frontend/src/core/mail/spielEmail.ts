@@ -430,7 +430,7 @@ export function buildAustrittDepartedEmail({ team, saison_id: saison, austritt }
   return noticeEmail(
     words.subject(team),
     origin,
-    [words.lead(team, saison)],
+    [words.lead(team, saison), words.registrierungenDeleted],
     austritt === null
       ? undefined
       : {

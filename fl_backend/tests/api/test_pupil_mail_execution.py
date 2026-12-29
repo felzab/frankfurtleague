@@ -167,11 +167,12 @@ async def bring_back_as_the_league(database: AsyncDatabase, client: AsyncMongoCl
         )
 
 
-WRITES: Mapping[str, tuple[Write, str]] = {
-    "the admission": (admit_a_registrierung, "kader_admitted"),
-    "a seat's removal": (take_out_as_the_seat, "kader_retired"),
-    "the league's removal": (take_out_as_the_league, "kader_retired"),
-    "the league's return": (bring_back_as_the_league, "kader_admitted"),
+# The seeded row is released, which a return keeps, so its mail names no release to wait for.
+WRITES: Mapping[str, tuple[Write, str, bool]] = {
+    "the admission": (admit_a_registrierung, "kader_admitted", False),
+    "a seat's removal": (take_out_as_the_seat, "kader_retired", False),
+    "the league's removal": (take_out_as_the_league, "kader_retired", True),
+    "the league's return": (bring_back_as_the_league, "kader_admitted", True),
 }
 
 
@@ -179,14 +180,16 @@ WRITES: Mapping[str, tuple[Write, str]] = {
 async def test_each_write_owes_its_pupil_one_mail_inside_its_transaction(mongo_replica_set_url: str, write: str):
     """Owed outside the write, the mail would stand for a write that rolled back; read off another record, it tells a stranger."""
 
-    run, kind = WRITES[write]
+    run, kind, released = WRITES[write]
     async with on_a_league(mongo_replica_set_url) as (database, client):
         watched = Watched(database)
         await run(database, client, watched.collection)
         owed = await database[Collection.OUTBOX].find({}, {"_id": 0, "kind": 1, "to": 1, "data": 1}).to_list(length=None)
 
     assert watched.seen_outside == 0, "the mail was visible outside the write before it committed"
-    assert owed == [{"kind": kind, "to": PUPIL_ADDRESS, "data": {"kind": kind, "team": TEAM_NAME, "saison_id": SAISON_ID}}]
+    assert owed == [
+        {"kind": kind, "to": PUPIL_ADDRESS, "data": {"kind": kind, "team": TEAM_NAME, "saison_id": SAISON_ID, "released": released}}
+    ]
 
 
 async def test_a_pupil_taken_out_brought_back_and_taken_out_again_is_told_each_time(mongo_replica_set_url: str):

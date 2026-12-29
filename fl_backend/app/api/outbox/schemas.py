@@ -398,6 +398,8 @@ class FLKaderNoticeData(BaseReadModel):
     # The club's name in that season.
     team: str
     saison_id: str
+    # The league's release, which a pupil brought back keeps from before; false on a mail queued before the field stood.
+    released: bool = False
 
 
 class FLKaderReleaseData(BaseReadModel):

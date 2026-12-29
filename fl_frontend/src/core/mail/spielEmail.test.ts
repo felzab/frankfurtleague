@@ -430,7 +430,8 @@ describe("the departed club's own notice", () => {
   it("names neither for a replacement", () => {
     const mail = mailFor("austritt_departed", { ...data, austritt: null }, handout);
 
-    expect(mail.paragraphs).toStrictEqual([[SERVER_COPY.mail.austrittNotice.lead(data.team, data.saison_id)]]);
+    const { lead, registrierungenDeleted } = SERVER_COPY.mail.austrittNotice;
+    expect(mail.paragraphs).toStrictEqual([[lead(data.team, data.saison_id), registrierungenDeleted]]);
     expect(mail.block).toBeUndefined();
   });
 });

@@ -49,9 +49,9 @@ from app.shared.schemas.custom import CustomDateString, CustomNonEmptyString, Cu
 from app.shared.schemas.literals import KONTAKT_SEATS, SIDES, FLAustrittType, FLGruppenNames
 from app.shared.schemas.responses import BaseReadModel
 
-# The four cards, in the urgency order the page shows them: what is due by a deadline, the results, the fixtures'
+# The cards, in the urgency order the page shows them: what is due by a deadline, the results, the clubs, the fixtures'
 # slots and casts, then the applications.
-type FLOverviewCardName = Literal["due", "ergebnisse", "dates", "bewerbungen"]
+type FLOverviewCardName = Literal["due", "ergebnisse", "teams", "dates", "bewerbungen"]
 
 # A missing referee is one kind, since nobody booked and a decline ask the same act.
 type FLOverviewGapKind = Literal[
@@ -85,13 +85,12 @@ CARD_OF: Final[Mapping[FLOverviewKind, FLOverviewCardName]] = {
     # A report to adopt before a result missing: on a fixture played without one, the report is how the result comes.
     "spielbericht_open": "ergebnisse",
     "ergebnis_missing": "ergebnisse",
-    # A group short of clubs before the draw it holds up.
-    "gruppe_short": "dates",
+    # The clubs before the fixtures: a group short of clubs holds up the draw, nobody of a club without a confirmed seat
+    # may agree to a match or admit a pupil, and no line-up may name a pupil the league has not released.
+    "gruppe_short": "teams",
+    "kontakt_missing": "teams",
+    "kader_waiting": "teams",
     "spielplan_missing": "dates",
-    # Before a fixture's gaps: nobody of its club may agree to a match or admit a pupil.
-    "kontakt_missing": "dates",
-    # Before a fixture too: no line-up may name a waiting pupil until the league releases them.
-    "kader_waiting": "dates",
     "vorschlag_open": "dates",
     "appointment_missing": "dates",
     "spielort_missing": "dates",
@@ -313,7 +312,7 @@ class FLOverviewCard(BaseModel):
 
 
 class FLSaisonOverviewResponse(BaseReadModel):
-    # All four cards in `CARDS`' order, an empty one included, so the page keeps one shape every day.
+    # Every card in `CARDS`' order, an empty one included, so the page keeps one shape every day.
     cards: list[FLOverviewCard]
     # The season the applications card counts: the planned one wherever one stands, its applications being the open
     # ones, else this one.
@@ -544,7 +543,7 @@ def overview_of(
     faults: Sequence[FLBracketFault],
     now: datetime,
 ) -> FLSaisonOverviewResponse:
-    """The four cards from the season's one document, its fixtures validated, and their faults."""
+    """The cards from the season's one document, its fixtures validated, and their faults."""
 
     today = clock.german_day(now)
 

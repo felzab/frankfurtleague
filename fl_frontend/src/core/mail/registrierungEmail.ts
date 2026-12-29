@@ -56,14 +56,14 @@ export function buildRegistrierungAbsageEmail({ team, saison_id: saisonId, reaso
 }
 
 /** No button: the place itself is the news, and the pupil's own pages show it to them signed in. */
-export function buildKaderNoticeEmail({ kind, team, saison_id: saisonId }: FLKaderNoticeData, { origin }: MailOrigin): Mail {
+export function buildKaderNoticeEmail({ kind, team, saison_id: saisonId, released }: FLKaderNoticeData, { origin }: MailOrigin): Mail {
   const words = SERVER_COPY.mail.kader;
 
   return {
     audience: "notice",
     subjectLine: words.subject[kind](team),
     origin,
-    paragraphs: [[words.lead[kind](team, saisonId)]],
+    paragraphs: [[words.lead[kind](team, saisonId), ...(kind === "kader_admitted" && !released ? [words.awaitsRelease] : [])]],
   };
 }
 

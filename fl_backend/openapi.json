@@ -5464,6 +5464,11 @@
             "title": "Kind",
             "type": "string"
           },
+          "released": {
+            "default": false,
+            "title": "Released",
+            "type": "boolean"
+          },
           "saison_id": {
             "title": "Saison Id",
             "type": "string"
@@ -5476,7 +5481,8 @@
         "required": [
           "kind",
           "team",
-          "saison_id"
+          "saison_id",
+          "released"
         ],
         "title": "FLKaderNoticeData",
         "type": "object"
@@ -7191,6 +7197,7 @@
         "enum": [
           "due",
           "ergebnisse",
+          "teams",
           "dates",
           "bewerbungen"
         ],
@@ -21027,7 +21034,7 @@
     },
     "/api/outbox/result": {
       "post": {
-        "description": "Settle the named mail by its send's outcome where the named claim still holds it, answering `ignored` for a mail it does not hold.\n\n`held` reports a deployment that sends no mail, `abandon` a refusal every send would meet (any 4xx but a 429), and\n`retry` a 429, a 5xx or a send that never reached the provider, which hands the mail back unless it is a sign-in\ncode, a deletion link or past its deadline.",
+        "description": "Settle the named mail by its send's outcome where the named claim still holds it, answering `ignored` for a mail it does not hold.\n\n`held` reports a deployment that sends no mail, `abandon` a refusal this mail would meet on every send, and `retry` a\nfailure of the account or the way to the provider (a 401, a 403, a 429, a 5xx or no answer), which hands the mail back\nunless it is a sign-in code, a deletion link or past its deadline.",
         "operationId": "outbox_post_result",
         "requestBody": {
           "content": {

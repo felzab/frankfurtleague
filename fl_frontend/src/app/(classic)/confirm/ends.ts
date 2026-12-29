@@ -29,11 +29,12 @@ export const END = {
   objected: { tone: "danger", title: COPY.shared.state.objected, next: TO_HOME },
 } as const satisfies Readonly<Record<string, EndState>>;
 
-/** The team's admission or decline reaches the pupil in a mail of its own, so the card says nothing of what follows. */
+/** The start page rather than the sign-in: until the team admits them, a pupil's account holds nothing to do. */
 export const REGISTRIERUNG_CONFIRMED = {
   tone: "success",
   title: SERVER_COPY.registrierungConfirmation.confirmed,
-  next: TO_SIGN_IN,
+  sentence: SERVER_COPY.registrierungConfirmation.teamDecides,
+  next: TO_HOME,
 } as const satisfies EndState;
 
 export type EntryAnswer = keyof typeof END;

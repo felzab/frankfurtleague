@@ -361,12 +361,12 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
   kader_admitted: {
     group: "teams",
     roles: ["spieler"],
-    cases: [{ ...MAILED, key: "default", data: { kind: "kader_admitted", saison_id: SAISON, team: TEAM } }],
+    cases: [{ ...MAILED, key: "default", data: { kind: "kader_admitted", saison_id: SAISON, team: TEAM, released: false } }],
   },
   kader_retired: {
     group: "teams",
     roles: ["spieler"],
-    cases: [{ ...MAILED, key: "default", data: { kind: "kader_retired", saison_id: SAISON, team: TEAM } }],
+    cases: [{ ...MAILED, key: "default", data: { kind: "kader_retired", saison_id: SAISON, team: TEAM, released: false } }],
   },
   kader_released: {
     group: "teams",

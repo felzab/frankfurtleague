@@ -60,13 +60,14 @@ function toreOf(spiel: Played): Pair | null {
 }
 
 /**
- * How a match went for one of its clubs by its goals, drawn where a shoot-out decided it, as the Tabelle colours it, and
- * `none` without a result.
+ * How a match went for one of its clubs by its goals, and `none` without a result. A shoot-out leaves a group match
+ * drawn, as the Tabelle colours it, and decides a knockout match, which sends one of the two out.
  */
 export function outcomeFor(spiel: FLSpielJoined, teamId: string): Outcome {
   const tore = toreOf(spiel);
   if (tore === null) return "none";
-  const [own, other] = spiel.team1?.team_id === teamId ? [tore.team1, tore.team2] : [tore.team2, tore.team1];
+  const decisive = tore.team1 === tore.team2 && spiel.saison_phase !== "gruppenphase" ? (spiel.elfmeterschiessen ?? tore) : tore;
+  const [own, other] = spiel.team1?.team_id === teamId ? [decisive.team1, decisive.team2] : [decisive.team2, decisive.team1];
   return own > other ? "won" : own < other ? "lost" : "drawn";
 }
 

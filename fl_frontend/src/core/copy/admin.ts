@@ -332,7 +332,8 @@ export const ADMIN_COPY = catalogue({
     dangerBox: (austritt: boolean, retirement: boolean) =>
       austritt && retirement ? `Austritt und ${RETIREMENT}` : austritt ? "Austritt" : RETIREMENT,
     austrittAct: "Austritt eintragen",
-    austrittConsequence: "Das Team scheidet endgültig aus der Saison aus.",
+    /** Its open matches too, since nothing scores them by itself and an unscored one leaves its opponent short of points. */
+    austrittConsequence: "Das Team scheidet endgültig aus der Saison aus. Offene Gruppenspiele wertest du danach einzeln.",
     /** Why an exit is locked before the season's start, naming the settings' box that replaces the club instead. */
     austrittUntilStart: `Vor Saisonbeginn nur ${REPLACEMENT}`,
     /** The write calls no fixture off, so the line says only what it ends. */

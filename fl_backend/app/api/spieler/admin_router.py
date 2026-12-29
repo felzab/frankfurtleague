@@ -102,6 +102,7 @@ async def _owe_the_pupil(
         kind=kind,
         team=await seat_team_name(saison_teams_collection, team_id=row["team_id"], saison_id=row["saison_id"], session=session),
         saison_id=row["saison_id"],
+        released=row.get("released_on") is not None,
     )
     await owe_the_kader_notice(
         spieler_collection=spieler_collection,

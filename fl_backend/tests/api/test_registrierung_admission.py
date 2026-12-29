@@ -700,7 +700,7 @@ class TestThePersonAnAdmissionNames:
             "erased": False,
             "withdrawn_on": "2026-04-01",
         }
-        admitted = {"kind": "kader_admitted", "team": "Zorbanax", "saison_id": SAISON_ID}
+        admitted = {"kind": "kader_admitted", "team": "Zorbanax", "saison_id": SAISON_ID, "released": False}
         assert {mail["to"]: mail["data"] for mail in owed} == {
             **{grant["address"]: notice for grant in grants_for_the_suite()},
             FOLDED_EMAIL: admitted,

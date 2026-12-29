@@ -2356,6 +2356,7 @@ export const FLKaderNoticeDataKind = {
  */
 export interface FLKaderNoticeData {
   kind: FLKaderNoticeDataKind;
+  released: boolean;
   saison_id: string;
   team: string;
 }
@@ -3470,6 +3471,7 @@ export type FLOverviewCardName = (typeof FLOverviewCardName)[keyof typeof FLOver
 export const FLOverviewCardName = {
   due: "due",
   ergebnisse: "ergebnisse",
+  teams: "teams",
   dates: "dates",
   bewerbungen: "bewerbungen",
 } as const;
