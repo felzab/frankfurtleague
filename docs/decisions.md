@@ -20,8 +20,8 @@ commit that makes the change.
 - **spiele** — Denormalise season-scoped state into `spiele`. _A copy on each fixture goes stale
   when the season's row changes._
 - **spiele** — Store a shoot-out's winner. _A stored winner can contradict the counts._
-- **spiele** — Refuse a `sonderereignis` that would overwrite a stored result; keep it out of the
-  dry run's report. _A result a save destroys is named to the administrator before it is lost._
+- **spiele** — Refuse a `sonderereignis` that would overwrite its match's own result; delete another
+  match's result in a save. _A later result is removed on its own page, by a person who sees it._
 - **spiele** — Add a POST or a DELETE to `/spiele`. _The draw creates every fixture, and the bracket
   is wired to their numbers._
 - **spieler** — Widen a squad row's `position` or `stufe` past their `Literal`s. _A value outside
@@ -62,10 +62,8 @@ commit that makes the change.
   backend, and a prefetched shell would carry what a session decides._
 - **saisons** — Offer in the form wiring the write path refuses. _A choice the save refuses fails
   only after the form is filled._
-- **spiele** — Guess a voided result rather than dry-running it. _A guess can name the wrong
-  fixtures whose results a save would delete._
-- **spiele** — Write from the „Spiele“ list; save a match outside `saveSpiel`. _Only `saveSpiel`
-  asks the dry run before a save deletes a later result._
+- **spiele** — Write from the „Spiele“ list; save a match outside `saveSpiel`. _The write replaces
+  the whole match, and only `saveSpiel` fills in what a screen leaves out._
 - **structure** — Add a barrel file, an unrequired default export, a folder inside a slice. _A
   barrel pulls a slice into client bundles, a default import compiles misnamed, and deeper folders
   scatter one kind._

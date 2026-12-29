@@ -129,7 +129,7 @@ export const Code = {
   spielplan_berichte_submitted: "spielplan_berichte_submitted",
   spieltag_occupied: "spieltag_occupied",
   spieltag_occupied_by_the_resolution: "spieltag_occupied_by_the_resolution",
-  voided_results_stale: "voided_results_stale",
+  later_result_stands: "later_result_stands",
   kader_team_not_in_saison: "kader_team_not_in_saison",
   kader_full: "kader_full",
   kader_rolle_taken: "kader_rolle_taken",
@@ -3087,17 +3087,6 @@ export interface FLSpielAwardedData {
 }
 
 /**
- * A club's word that a save deleted its match's result, a change to an earlier match having changed who plays it.
- */
-export interface FLSpielErgebnisVoidedData {
-  caused_by_spiel_nr: number;
-  kind: "spiel_ergebnis_voided";
-  spiel: FLSpielMailEntry;
-  spiel_nr: number;
-  voided: FLSpielMailErgebnis | null;
-}
-
-/**
  * A pupil's confirmation link, owed by the submission or a corrected address.
  */
 export interface FLRegistrierungLinkData {
@@ -3198,7 +3187,6 @@ export interface FLOutboxHandout {
     | FLAufstellungReminderData
     | FLBerichtReminderData
     | FLSpielAwardedData
-    | FLSpielErgebnisVoidedData
     | FLAustrittNoticeData
     | FLAustrittDepartedData
     | FLRegistrierungLinkData
@@ -3343,11 +3331,12 @@ export interface FLOverviewFaultPlatz {
 export type FLOverviewFaultWiringReason = (typeof FLOverviewFaultWiringReason)[keyof typeof FLOverviewFaultWiringReason];
 
 export const FLOverviewFaultWiringReason = {
+  result_stands: "result_stands",
   wiring: "wiring",
 } as const;
 
 /**
- * Wiring of the bracket the season cannot hold, whatever its shape.
+ * Wiring of the bracket the season cannot hold, whatever its shape, or a result standing where the bracket names another club.
  */
 export interface FLOverviewFaultWiring {
   reason: FLOverviewFaultWiringReason;
@@ -3858,19 +3847,6 @@ export interface FLSpielTeamFieldPayload {
   tore: number | null;
 }
 
-/**
- * A later fixture's stored result that a save deletes: its ground score, its shoot-out and a forfeit, each null where it held none.
- */
-export interface FLSpielVoidedErgebnis {
-  /** @pattern ^[0-9a-fA-F]{24}$ */
-  spiel_id: string;
-  /** @exclusiveMinimum 0 */
-  spiel_nr: number;
-  voided_elfmeterschiessen: FLSpielElfmeterschiessen | null;
-  voided_ergebnis: string | null;
-  voided_sonderereignis: FLSonderereignis | null;
-}
-
 export interface FLPatchSpielDataPayload {
   date: string | null;
   elfmeterschiessen: FLSpielElfmeterschiessenPayload | null;
@@ -3884,14 +3860,13 @@ export interface FLPatchSpielDataPayload {
   time: string | null;
   /** @minimum 0 */
   version: number;
-  voided_ergebnisse?: FLSpielVoidedErgebnis[];
 }
 
 /**
- * The numbers of every fixture the save moved beyond its own edit, the results it destroyed, and the fixture's `version` after it.
+ * The numbers of every fixture the save moved beyond its own edit, and the fixture's `version` after it.
  *
  * `advanced_to` numbers the fixtures the bracket resolution rewrote and `released_sides` those that gave up a side for
- * this Spieltag; `voided_ergebnisse` is the set a save names back to delete those results.
+ * this Spieltag.
  */
 export interface FLPatchSpielDataResponse {
   /** @items.exclusiveMinimum 0 */
@@ -3899,7 +3874,6 @@ export interface FLPatchSpielDataResponse {
   /** @items.exclusiveMinimum 0 */
   released_sides: number[];
   version: number;
-  voided_ergebnisse: FLSpielVoidedErgebnis[];
 }
 
 /**
@@ -6387,8 +6361,6 @@ export type SpielePatchSpielParams = {
   adopts_bericht?: number | null;
   /** The `version` of the fixture's Spielbericht the editor showed, to set it aside where the result differs while it still stands at that version, so a correction sent since stays open */
   shows_bericht?: number | null;
-  /** Report what this payload would move and destroy, and write nothing */
-  dry_run?: boolean;
 };
 
 export type SpielerGetSpielerAdminParams = {

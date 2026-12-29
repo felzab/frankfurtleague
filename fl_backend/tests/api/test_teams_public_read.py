@@ -7,7 +7,7 @@ from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.saisons.public_router import get_teams as get_saison_teams
 from app.api.saisons.schemas import FLSaisonRules
-from app.api.spiele.crud import advance_bracket_winners
+from app.api.spiele.crud import resolve_the_bracket
 from app.api.teams.services import build_team_pipeline
 from app.core.collections import Collection
 from tests import documents
@@ -181,8 +181,8 @@ class TestTheBracketPlacesTheTeamsTheTabelleRanks:
             async with client.start_session() as session:
 
                 async def resolve(transaction: Any) -> Any:
-                    return await advance_bracket_winners(
-                        **wired(advance_bracket_winners, database),
+                    return await resolve_the_bracket(
+                        **wired(resolve_the_bracket, database),
                         saison_id=saison_id,
                         rules=rules,
                         session=transaction,

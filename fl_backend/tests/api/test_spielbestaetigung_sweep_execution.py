@@ -87,13 +87,9 @@ async def on_a_league(
 async def move(
     database: AsyncDatabase, client: AsyncMongoClient, spiel_id: ObjectId, *, spiele: Any = None, now: datetime = NOW, **overrides: Any
 ) -> FLPatchSpielDataResponse:
-    """Through the administrator's own save and its dry run, so the state the pass compares is the one a real edit leaves."""
+    """Through the administrator's own save, so the state the pass compares is the one a real edit leaves."""
 
-    payload = await payload_for(database, spiel_id, **overrides)
-    asked = await call_patch(database, client, spiel_id, payload, dry_run=True, now=now)
-    await call_patch(database, client, spiel_id, payload, confirming=asked.voided_ergebnisse, now=now, spiele=spiele)
-
-    return asked
+    return await call_patch(database, client, spiel_id, await payload_for(database, spiel_id, **overrides), now=now, spiele=spiele)
 
 
 async def press_answer(database: AsyncDatabase, client: AsyncMongoClient, row_id: Any, team_id: ObjectId) -> Any:

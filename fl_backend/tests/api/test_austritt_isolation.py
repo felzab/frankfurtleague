@@ -111,7 +111,7 @@ class TestAnAustrittLandingMidSaveIsJudgedAgain:
 
             # Just before the fixture's write, after every read the judgement makes.
             spiele = InterleavedCollection(database[Collection.SPIELE], the_austritt, before="find_one_and_update")
-            outcome = await outcome_of(call_patch(database, client, spiel_id, spiel_data, confirming=[], now=NOW, spiele=spiele))
+            outcome = await outcome_of(call_patch(database, client, spiel_id, spiel_data, now=NOW, spiele=spiele))
             row = await database[Collection.SAISON_TEAMS].find_one({"saison_id": SAISON_ID, "team_id": DEPARTED})
             assert row is not None
 

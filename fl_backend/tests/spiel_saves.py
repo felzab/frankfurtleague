@@ -12,7 +12,6 @@ from app.api.spiele.crud import SpielSaveCollections
 from app.api.spiele.schemas import (
     FLPatchSpielDataPayload,
     FLPatchSpielDataResponse,
-    FLSpielVoidedErgebnis,
 )
 from app.core import clock
 from app.core.collections import Collection
@@ -228,20 +227,15 @@ async def call_patch(
     spiel_id: ObjectId,
     spiel_data: FLPatchSpielDataPayload,
     *,
-    dry_run: bool = False,
     adopts_bericht: int | None = None,
     shows_bericht: int | None = None,
-    confirming: list[FLSpielVoidedErgebnis] | None = None,
     now: datetime | None = None,
     aufstellungen: Any = None,
     spiele: Any = None,
     saisons: Any = None,
     spielbestaetigungen: Any = None,
 ) -> FLPatchSpielDataResponse:
-    """The save as the editor sends it: confirming the later results its own dry run says it deletes, unless `confirming` names them."""
-
-    if not dry_run and confirming is None:
-        confirming = (await call_patch(database, client, spiel_id, spiel_data, dry_run=True, now=now)).voided_ergebnisse
+    """The save as the editor sends it."""
 
     replaced = {
         "spiele_collection": spiele,
@@ -250,20 +244,16 @@ async def call_patch(
         "spielbestaetigungen_collection": spielbestaetigungen,
     }
 
-    # The request's snapshot session, which the administrator's guard opens and the dry run reads in.
-    async with client.start_session(snapshot=True) as session:
-        return await patch_spiel(
-            spiel_id=spiel_id,
-            spiel_data=spiel_data if confirming is None else spiel_data.model_copy(update={"voided_ergebnisse": confirming}),
-            db=client,
-            collections=save_collections(database, **{name: handle for name, handle in replaced.items() if handle is not None}),
-            **wired(patch_spiel, database),
-            adopts_bericht=adopts_bericht,
-            shows_bericht=shows_bericht,
-            germany_now=ADOPTED_AT if now is None else now,
-            dry_run=dry_run,
-            session=session,
-        )
+    return await patch_spiel(
+        spiel_id=spiel_id,
+        spiel_data=spiel_data,
+        db=client,
+        collections=save_collections(database, **{name: handle for name, handle in replaced.items() if handle is not None}),
+        **wired(patch_spiel, database),
+        adopts_bericht=adopts_bericht,
+        shows_bericht=shows_bericht,
+        germany_now=ADOPTED_AT if now is None else now,
+    )
 
 
 async def payload_for(database: AsyncDatabase, spiel_id: ObjectId, **overrides: Any) -> FLPatchSpielDataPayload:
@@ -307,10 +297,17 @@ async def with_spielberichte(database: AsyncDatabase, spielberichte: list[dict[s
     return await spielberichte_now(database)
 
 
+def an_open_bracket(**overrides: Any) -> list[dict[str, Any]]:
+    """The quarter-final Beta won 3:1, and the semi-final it stands in, still to be played."""
+
+    quarter, semi = bracket_saison()
+
+    return [quarter, {**semi, "team1": side(BETA), "team2": side(GAMMA), "ergebnis": None, "elfmeterschiessen": None, **overrides}]
+
+
 def a_bracket_with_spielberichte(*, quarter_final_at: int) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    """The bracket season, its quarter-final's report at `quarter_final_at` and the semi-final's at the seeded version."""
+    """The bracket, its quarter-final's report at `quarter_final_at` and one on the semi-final at the seeded version, its result not entered."""
 
-    spiele = bracket_saison()
-    quarter, semi = spiele
+    quarter, semi = bracket_saison()
 
-    return spiele, [a_spielbericht_on(quarter, version=quarter_final_at), a_spielbericht_on(semi, version=SEEDED_VERSION)]
+    return an_open_bracket(), [a_spielbericht_on(quarter, version=quarter_final_at), a_spielbericht_on(semi, version=SEEDED_VERSION)]

@@ -492,7 +492,13 @@ def gruppe_faults(resolution: BracketResolution) -> list[tuple[int, str, int, st
 class TestSeedingTheSlot:
     def seeded(self, decided, quelle: dict[str, Any], spiel: PayloadFactory, stored: dict[str, Any] | None = None):
         knockout_spiel = spiel(
-            _id=SPIEL_ID.format(25), spiel_nr=25, saison_phase="viertelfinale", team1=stored, team2=None, team1_quelle=quelle
+            _id=SPIEL_ID.format(25),
+            spiel_nr=25,
+            saison_phase="viertelfinale",
+            team1=stored,
+            team2=None,
+            team1_quelle=quelle,
+            ergebnis=None,
         )
 
         return resolve_bracket(FLSpielListAdapter.validate_python([knockout_spiel]), {"A": decided})

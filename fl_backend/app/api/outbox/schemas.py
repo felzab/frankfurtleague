@@ -331,19 +331,6 @@ class FLSpielAwardedData(BaseReadModel):
     after: FLSpielMailErgebnis
 
 
-class FLSpielErgebnisVoidedData(BaseReadModel):
-    """A club's word that a save deleted its match's result, a change to an earlier match having changed who plays it."""
-
-    kind: Literal["spiel_ergebnis_voided"]
-    spiel_nr: int
-    # The pairing that played the result deleted.
-    spiel: FLSpielMailEntry
-    # Null where the match held an event alone and no goals.
-    voided: FLSpielMailErgebnis | None
-    # The match whose save deleted it.
-    caused_by_spiel_nr: int
-
-
 class FLAustrittNoticeData(BaseReadModel):
     """An opponent's word that a club left the season, owed at the exit's own write: the fixtures left open between them."""
 
@@ -535,7 +522,6 @@ FLOutboxData = Annotated[
     | FLAufstellungReminderData
     | FLBerichtReminderData
     | FLSpielAwardedData
-    | FLSpielErgebnisVoidedData
     | FLAustrittNoticeData
     | FLAustrittDepartedData
     | FLRegistrierungLinkData
@@ -581,7 +567,6 @@ type FLOutboxKind = Literal[
     "aufstellung_reminder",
     "bericht_reminder",
     "spiel_awarded",
-    "spiel_ergebnis_voided",
     "austritt_notice",
     "austritt_departed",
     "registrierung_confirmation",

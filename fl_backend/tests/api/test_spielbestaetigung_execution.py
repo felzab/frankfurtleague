@@ -27,7 +27,7 @@ from app.api.spielbestaetigungen.schemas import (
 from app.api.spielbestaetigungen.services import (
     build_holding_filter,
 )
-from app.api.spiele.crud import advance_bracket_winners
+from app.api.spiele.crud import resolve_the_bracket
 from app.core import clock
 from app.core.codes import Code
 from app.core.collections import Collection
@@ -442,7 +442,7 @@ MOVED_TO = "19:30:00"
 
 
 async def move_the_spiel(database: AsyncDatabase, client: AsyncMongoClient) -> None:
-    await call_patch(database, client, SPIEL, await payload_for(database, SPIEL, time=MOVED_TO), confirming=[], now=NOW)
+    await call_patch(database, client, SPIEL, await payload_for(database, SPIEL, time=MOVED_TO), now=NOW)
 
 
 class TestTheDiscard:
@@ -776,7 +776,7 @@ class TestASchiedsrichtersDeclineReturnsTheSpiel:
             # The premise: the resolution is due, so a decline that ran it would have filled the semi-final.
             async def resolve(session: Any) -> Any:
                 rules = FLSaisonRules.model_validate(documents.rules_document())
-                return await advance_bracket_winners(database[Collection.SPIELE], database[Collection.TEAMS], SAISON_ID, rules, session)
+                await resolve_the_bracket(**wired(resolve_the_bracket, database), saison_id=SAISON_ID, rules=rules, session=session)
 
             async with client.start_session() as session:
                 await session.with_transaction(resolve)
@@ -840,7 +840,7 @@ class TestASaveFromAnEditorOpenedBeforeTheDecline:
             # Built off the fixture as the editor loaded it, ahead of the decline.
             from_the_editor = await payload_for(database, SPIEL, spielort={"spielort_id": SPIELORT, "mietpreis": 45})
             await decline_as_schiedsrichter(database, client)
-            outcome = await outcome_of(call_patch(database, client, SPIEL, from_the_editor, confirming=[], now=NOW))
+            outcome = await outcome_of(call_patch(database, client, SPIEL, from_the_editor, now=NOW))
             stored = await spiel_now(database)
 
         assert (outcome, stored["schiedsrichter"], stored["spielort"]["mietpreis"]) == (Code.VERSION_STALE, None, 40)

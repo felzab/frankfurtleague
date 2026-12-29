@@ -298,7 +298,6 @@ function ActDialog({
                 <Callout
                   tone="warn"
                   title={held.subject}
-                  text={held.consequence}
                 />
               )}
             </div>

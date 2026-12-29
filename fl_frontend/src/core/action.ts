@@ -23,7 +23,7 @@ import { fieldMessage } from "./zodGerman";
 
 import type { AdminRefusal, JudgedSession } from "./auth/guards";
 import type { Boxes, BoxRules } from "./boxRules";
-import type { Words as CatalogueWords, Copy } from "./copy";
+import type { Copy } from "./copy";
 import type { Code, FieldCode, FLRefusedField } from "./generated/client/types";
 import type { SubjectSession } from "./subject";
 
@@ -56,11 +56,9 @@ type Said = {
   closed?: true;
 };
 
-/** A save the server holds back until the person confirms what it would set off beyond the record, such as later results. */
-export type SaveQuestion = {
+/** An act the server holds back until the person confirms what it would set off beyond the record, such as a ban of a seat's holder. */
+type SaveQuestion = {
   subject: Copy;
-  consequence?: Copy;
-  facts?: ReadonlyArray<{ readonly label: Copy; readonly value: CatalogueWords }>;
   /** Names what was confirmed, so a save that would now set off something else is asked about again. */
   confirm: string;
 };

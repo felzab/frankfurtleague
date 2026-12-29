@@ -163,7 +163,7 @@
           "spielplan_berichte_submitted",
           "spieltag_occupied",
           "spieltag_occupied_by_the_resolution",
-          "voided_results_stale",
+          "later_result_stands",
           "kader_team_not_in_saison",
           "kader_full",
           "kader_rolle_taken",
@@ -6702,7 +6702,6 @@
                 "spiel_cancelled": "#/components/schemas/FLSpielNoticeData",
                 "spiel_einteilung": "#/components/schemas/FLSpielEinteilungData",
                 "spiel_einteilung_lifted": "#/components/schemas/FLSpielEinteilungLiftedData",
-                "spiel_ergebnis_voided": "#/components/schemas/FLSpielErgebnisVoidedData",
                 "spiel_kostenbeitrag": "#/components/schemas/FLSpielKostenbeitragData",
                 "spiel_moved": "#/components/schemas/FLSpielMovedData",
                 "spiel_reinstated": "#/components/schemas/FLSpielReinstatedData",
@@ -6779,9 +6778,6 @@
               },
               {
                 "$ref": "#/components/schemas/FLSpielAwardedData"
-              },
-              {
-                "$ref": "#/components/schemas/FLSpielErgebnisVoidedData"
               },
               {
                 "$ref": "#/components/schemas/FLAustrittNoticeData"
@@ -7217,6 +7213,7 @@
             "double_booked": "#/components/schemas/FLOverviewFaultBooking",
             "fielded_twice": "#/components/schemas/FLOverviewFaultFieldedTwice",
             "gruppe_too_small": "#/components/schemas/FLOverviewFaultPlatz",
+            "result_stands": "#/components/schemas/FLOverviewFaultWiring",
             "retired_booking": "#/components/schemas/FLOverviewFaultBooking",
             "tie_unresolved": "#/components/schemas/FLOverviewFaultPlatz",
             "wiring": "#/components/schemas/FLOverviewFaultWiring"
@@ -7344,10 +7341,13 @@
         "type": "object"
       },
       "FLOverviewFaultWiring": {
-        "description": "Wiring of the bracket the season cannot hold, whatever its shape.",
+        "description": "Wiring of the bracket the season cannot hold, whatever its shape, or a result standing where the bracket names another club.",
         "properties": {
           "reason": {
-            "const": "wiring",
+            "enum": [
+              "wiring",
+              "result_stands"
+            ],
             "title": "Reason",
             "type": "string"
           }
@@ -8097,13 +8097,6 @@
             "minimum": 0.0,
             "title": "Version",
             "type": "integer"
-          },
-          "voided_ergebnisse": {
-            "items": {
-              "$ref": "#/components/schemas/FLSpielVoidedErgebnis"
-            },
-            "title": "Voided Ergebnisse",
-            "type": "array"
           }
         },
         "required": [
@@ -8123,7 +8116,7 @@
         "type": "object"
       },
       "FLPatchSpielDataResponse": {
-        "description": "The numbers of every fixture the save moved beyond its own edit, the results it destroyed, and the fixture's `version` after it.\n\n`advanced_to` numbers the fixtures the bracket resolution rewrote and `released_sides` those that gave up a side for\nthis Spieltag; `voided_ergebnisse` is the set a save names back to delete those results.",
+        "description": "The numbers of every fixture the save moved beyond its own edit, and the fixture's `version` after it.\n\n`advanced_to` numbers the fixtures the bracket resolution rewrote and `released_sides` those that gave up a side for\nthis Spieltag.",
         "properties": {
           "advanced_to": {
             "items": {
@@ -8144,19 +8137,11 @@
           "version": {
             "title": "Version",
             "type": "integer"
-          },
-          "voided_ergebnisse": {
-            "items": {
-              "$ref": "#/components/schemas/FLSpielVoidedErgebnis"
-            },
-            "title": "Voided Ergebnisse",
-            "type": "array"
           }
         },
         "required": [
           "advanced_to",
           "released_sides",
-          "voided_ergebnisse",
           "version"
         ],
         "title": "FLPatchSpielDataResponse",
@@ -12432,46 +12417,6 @@
         "title": "FLSpielElfmeterschiessenPayload",
         "type": "object"
       },
-      "FLSpielErgebnisVoidedData": {
-        "description": "A club's word that a save deleted its match's result, a change to an earlier match having changed who plays it.",
-        "properties": {
-          "caused_by_spiel_nr": {
-            "title": "Caused By Spiel Nr",
-            "type": "integer"
-          },
-          "kind": {
-            "const": "spiel_ergebnis_voided",
-            "title": "Kind",
-            "type": "string"
-          },
-          "spiel": {
-            "$ref": "#/components/schemas/FLSpielMailEntry"
-          },
-          "spiel_nr": {
-            "title": "Spiel Nr",
-            "type": "integer"
-          },
-          "voided": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/FLSpielMailErgebnis"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "kind",
-          "spiel_nr",
-          "spiel",
-          "voided",
-          "caused_by_spiel_nr"
-        ],
-        "title": "FLSpielErgebnisVoidedData",
-        "type": "object"
-      },
       "FLSpielJoined": {
         "description": "One fixture as the public reads serve it, each side with its club's standing in the season.\n\nThe referee is served only once they accepted the fixture as it stands, or where the booking names nobody.",
         "properties": {
@@ -13602,63 +13547,6 @@
           "tore"
         ],
         "title": "FLSpielTeamFieldPayload",
-        "type": "object"
-      },
-      "FLSpielVoidedErgebnis": {
-        "additionalProperties": false,
-        "description": "A later fixture's stored result that a save deletes: its ground score, its shoot-out and a forfeit, each null where it held none.",
-        "properties": {
-          "spiel_id": {
-            "pattern": "^[0-9a-fA-F]{24}$",
-            "title": "Spiel Id",
-            "type": "string"
-          },
-          "spiel_nr": {
-            "exclusiveMinimum": 0.0,
-            "title": "Spiel Nr",
-            "type": "integer"
-          },
-          "voided_elfmeterschiessen": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/FLSpielElfmeterschiessen"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "voided_ergebnis": {
-            "anyOf": [
-              {
-                "pattern": "^[0-9]+:[0-9]+$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Voided Ergebnis"
-          },
-          "voided_sonderereignis": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/FLSonderereignis"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "spiel_id",
-          "spiel_nr",
-          "voided_ergebnis",
-          "voided_elfmeterschiessen",
-          "voided_sonderereignis"
-        ],
-        "title": "FLSpielVoidedErgebnis",
         "type": "object"
       },
       "FLSpielVorschlagDiscardedData": {
@@ -23926,7 +23814,7 @@
         ]
       },
       "patch": {
-        "description": "Save one Spiel wholesale and resolve the season's bracket, answering every fixture the save moved beyond it.\n\nA `dry_run` writes nothing and answers the same report, with the later results it would delete, which the save's\n`voided_ergebnisse` must name back.",
+        "description": "Save one Spiel wholesale and resolve the season's bracket, answering every fixture the save moved beyond it.\n\nA change to who plays a later match is refused while that match's result stands.",
         "operationId": "spiele_patch_spiel",
         "parameters": [
           {
@@ -23976,18 +23864,6 @@
               "description": "The `version` of the fixture's Spielbericht the editor showed, to set it aside where the result differs while it still stands at that version, so a correction sent since stays open",
               "title": "Shows Bericht"
             }
-          },
-          {
-            "description": "Report what this payload would move and destroy, and write nothing",
-            "in": "query",
-            "name": "dry_run",
-            "required": false,
-            "schema": {
-              "default": false,
-              "description": "Report what this payload would move and destroy, and write nothing",
-              "title": "Dry Run",
-              "type": "boolean"
-            }
           }
         ],
         "requestBody": {
@@ -24024,8 +23900,7 @@
         "summary": "Update a Spiel",
         "tags": [
           "spiele"
-        ],
-        "x-safe-when": "dry_run"
+        ]
       }
     },
     "/api/spieler": {

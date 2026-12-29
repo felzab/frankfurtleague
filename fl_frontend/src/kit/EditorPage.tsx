@@ -180,7 +180,6 @@ export function EditorPage<Values extends Record<string, EditorValue>>({
             status={editor.status}
             text={barText}
             isPending={editor.isPending}
-            question={{ asked: editor.question, confirm: editor.confirm, decline: editor.decline }}
             onSave={() => form.current?.requestSubmit()}
           />
         ) : undefined

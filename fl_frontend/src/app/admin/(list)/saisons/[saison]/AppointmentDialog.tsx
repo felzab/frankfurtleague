@@ -1,6 +1,5 @@
 "use client";
 
-import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 import { saveSpiel } from "@/features/spiele/saveSpiel";
 import { DateField } from "@/kit/DateField";
@@ -53,9 +52,7 @@ export function AppointmentDialog({
     });
     // The note names the other fixtures the save moved, which the dialog's toast says as it closes.
     if (answer.ok) return { ok: true, value: undefined, ...(answer.note === undefined ? {} : { note: answer.note }) };
-    // A save held back for its question deletes a later result, which only a stale bracket's resolution sets off from a
-    // date alone: the match editor asks it, and this dialog says so rather than stand open with nothing written.
-    return answer.ask === undefined ? answer : { ok: false, reason: ADMIN_COPY.overview.voidsLater };
+    return answer;
   };
 
   return (

@@ -44,7 +44,8 @@ function faultLine(fault: FLOverviewFault): Copy {
     case "tie_unresolved":
       return words[fault.reason](fault.gruppe, fault.platz);
     case "wiring":
-      return words.wiring;
+    case "result_stands":
+      return words[fault.reason];
     case "departed_occupant":
       return words.departed_occupant(
         { record: fault.team_name },

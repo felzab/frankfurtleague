@@ -165,10 +165,8 @@ assigned to no fixture that does not already hold it, nor kept on one a save mak
 (`booking_unknown_resource`). A retired referee is also kept on no match to be played whose day or
 side a save moves. Both judge the reference being made rather than one merely stored, and reopening
 a fixture makes its references again. That is what lets a venue retire while played or called-off
-fixtures still name it. A bracket resolution, or a side emptied for a Spieltag clash, reopening such
-a fixture is no save and refuses nothing: the retired row stays booked and is reported.
-`retire_blocked`, `spielort_still_booked` and `schiedsrichter_still_assigned` are every refusal a
-retirement meets.
+fixtures still name it. `retire_blocked`, `spielort_still_booked` and
+`schiedsrichter_still_assigned` are every refusal a retirement meets.
 
 **Where a document really is removed, the removal is what the operation is for.** An undraw takes a
 season's matchdays and fixtures away and writes nothing back, and what it is for is
@@ -272,9 +270,12 @@ closed.
   protest it records `spielverlust_team1` or `spielverlust_team2`, and the save composes the goals
   from the season's award exactly as for a no-show, so the table and the bracket count them like any
   result and never read the event. The referee's report of such a match reads `awarded`, never
-  `adopted`, so its goals and cards count for nothing. The save mails both clubs of the match. Every
-  save that deletes a later result, a corrected score as much as a declared loss, mails both clubs
-  of each match whose result it deleted.
+  `adopted`, so its goals and cards count for nothing. The save mails both clubs of the match.
+- **A played match keeps the clubs that played it.** A save that would change who plays a later
+  match whose result stands is refused, naming that match (`later_result_stands`): its result is
+  removed first, on its own page, and the way back starts at the last round played. Changes
+  elsewhere fill every slot still to be played at once. An exit dated back behind a played match is
+  recorded all the same, and the overview names the match until the league has decided on it.
 - **A club leaves one season, never the league.** An `austritt` record says which of the two routes
   out it took, and the club's own document is untouched by it. It is taken from the draw on
   (`austritt_before_spielplan`): before it, another club takes the place. Its kind, day and reason
@@ -441,8 +442,8 @@ and never stored, so no later feature can come to depend on a flag.
   judges a side a request fields; a slot no request touched is reported as a fault, since only a
   person chooses between a forfeit and a replacement.
 - **A fixture still to be played booked onto a retired venue or referee.**
-  `booking_unknown_resource` judges what a save books, and a bracket resolution reopening a fixture
-  books nothing; refusing it would refuse the correction upstream. The booking is reported as a
+  `booking_unknown_resource` judges what a save books, and a retirement is refused while a fixture
+  to come names the row; the two landing in the same moment store the pair, which is reported as a
   fault.
 - **A referee booked onto a match their club now plays, or past their licence's last day.** The
   bracket filling a knockout side inside a result's save, and a change on the referee's own record,
@@ -451,8 +452,8 @@ and never stored, so no later feature can come to depend on a flag.
   matches to come are listed on the page the change is made on. The match editor names the booked
   referee's reason beside them.
 - **One venue or referee claimed by two fixtures under three hours apart.** `spiel_double_booked`
-  refuses only a claim a save newly makes. A lifted no-show reclaiming its slot is reported, because
-  which fixture moves is a competition call.
+  refuses only a claim a save newly makes. Two saves landing in the same moment store a clash, which
+  is reported, because which fixture moves is a competition call.
 - **A Spieltag on which a club already stands twice.** `spieltag_occupied` and
   `spieltag_occupied_by_the_resolution` refuse only a pair the write would create, since refusing
   over a standing fault would block its repair; each standing appearance is reported.

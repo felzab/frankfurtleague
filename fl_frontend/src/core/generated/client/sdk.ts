@@ -2749,17 +2749,16 @@ export const getSpielePatchSpielUrl = (spielId: string, params?: SpielePatchSpie
 /**
  * Save one Spiel wholesale and resolve the season's bracket, answering every fixture the save moved beyond it.
  *
- * A `dry_run` writes nothing and answers the same report, with the later results it would delete, which the save's
- * `voided_ergebnisse` must name back.
+ * A change to who plays a later match is refused while that match's result stands.
  * @summary Update a Spiel
  */
 export const spielePatchSpiel = async (
   spielId: string,
   fLPatchSpielDataPayload: FLPatchSpielDataPayload,
   params?: SpielePatchSpielParams,
-  options?: Parameters<typeof adminKeyDryRunTransport>[1],
+  options?: Parameters<typeof adminKeyTransport>[1],
 ): Promise<FLPatchSpielDataResponse> => {
-  return adminKeyDryRunTransport<FLPatchSpielDataResponse>(getSpielePatchSpielUrl(spielId, params), {
+  return adminKeyTransport<FLPatchSpielDataResponse>(getSpielePatchSpielUrl(spielId, params), {
     ...options,
     method: "PATCH",
     headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),

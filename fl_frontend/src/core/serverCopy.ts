@@ -123,7 +123,6 @@ const MAIL_NAME = {
   objection: "Widerspruch zum Eintrag",
   zusage: "Zusage",
   absage: "Absage",
-  voided: "Ergebnis gelöscht",
   passkeyAdded: "Passkey eingerichtet",
   passkeyErased: "Passkey gelöscht",
   addressChanged: "E-Mail-Adresse geändert",
@@ -277,11 +276,11 @@ export const SERVER_COPY = catalogue({
      * standing where the bracket's own wiring leads it too: the same save answers the same, the page being current.
      */
     spieltag_occupied_by_the_resolution: "Ein Team spielt dann zweimal an diesem Spieltag.",
-    /**
-     * A fixture's save, the match editor's or „Übernehmen“'s, that would delete a later result it was not confirmed
-     * to delete, one entered or changed since the question was asked among them: the match editor asks again.
-     */
-    voided_results_stale: ADMIN_COPY.overview.voidsLater,
+    /** A save changing who plays a later match that was played already, named by its number. */
+    later_result_stands: ({ spiel_nrs }: FLRefusedField["ctx"]) =>
+      Array.isArray(spiel_nrs) && spiel_nrs.length > 0
+        ? `Lösch erst ${spiel_nrs.length === 1 ? "das Ergebnis" : "die Ergebnisse"} von ${spieleNamed(spiel_nrs)}.`
+        : undefined,
     /** An upload the backend cannot read, which no browser running this page sends. */
     photo_unreadable: COPY.shared.failure.unexpected,
     spiel_photos_full: ({ max }: FLRefusedField["ctx"]) => (typeof max === "number" ? ADMIN_COPY.spiel.photosMax(max) : undefined),
@@ -355,6 +354,8 @@ export const SERVER_COPY = catalogue({
       tie_unresolved: (gruppe: string, platz: number) =>
         `Gleichstand um den ${platzName(platz)} der ${gruppeName(gruppe)}, trag das Team nach dem Los ein`,
       wiring: `${COPY.shared.kOBaum} fehlerhaft`,
+      /** A played match an earlier result or an exit, changed since, would give to another club. */
+      result_stands: `Laut ${COPY.shared.kOBaum} spielt hier ein anderes Team`,
       /** The club, and its exit as the club's exit note heads it. */
       departed_occupant: (team: Words, austritt: Copy) => lineOf([textOf(team), austritt]),
       fielded_twice: (team: Words) => `${textOf(team)} zweimal an diesem Spieltag`,
@@ -483,10 +484,6 @@ export const SERVER_COPY = catalogue({
        */
       awardedSubject: (spielNr: number, team: string) => `${spieleNamed([spielNr])} wird für ${team} gewertet`,
       awarded: (spiel: Words, team: string) => [`Die Liga hat ${textOf(spiel)} für `, { strong: team }, " gewertet."] as const,
-      /** A result a save deleted, to both clubs that played it, naming the match whose change caused it. */
-      voidedSubject: (spielNr: number) => `${MAIL_NAME.voided}: ${spieleNamed([spielNr])}`,
-      voided: (spiel: Words, cause: number) =>
-        `Nach einer Änderung an ${spieleNamed([cause])} hat die Liga das Ergebnis von ${textOf(spiel)} gelöscht.`,
       /** A match row's label, with its year as every other mail's date has it; undated, what is still to settle. */
       when: (day: CalendarDay | null, time: TimeOfDay | null) =>
         day === null ? COPY.spielplan.when(null, null) : time === null ? formatDateLong(day) : formatDayAndTime(day, time),
@@ -848,7 +845,6 @@ export const SERVER_COPY = catalogue({
       aufstellung_reminder: { name: "Erinnerung an die Aufstellung" },
       bericht_reminder: { name: "Erinnerung an den Spielbericht" },
       spiel_awarded: { name: COPY.spielplan.sonderereignis.spielverlust },
-      spiel_ergebnis_voided: { name: MAIL_NAME.voided },
       schiedsrichter_confirmation: { name: "Eintrag als Schiedsrichter" },
       bewerbung_confirmation: { name: "Eintrag in der Bewerbung" },
       bewerbung_reminder: { name: "Erinnerung an den Eintrag" },

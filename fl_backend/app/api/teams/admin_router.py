@@ -42,6 +42,7 @@ from app.api.spielbestaetigungen.crud import (
     owe_the_austritt_notices_in_session,
 )
 from app.api.spielbestaetigungen.services import departed_notices_of
+from app.api.spiele.crud import resolve_the_bracket
 from app.api.spieler.crud import release_the_kader
 from app.api.spieler.schemas import FLKaderWaitingRow
 from app.api.spieler.services import build_waiting_kader_pipeline
@@ -708,6 +709,7 @@ async def put_austritt(
     team_id: CustomObjectId,
     saison_id: str,
     austritt_data: FLAustrittPayload,
+    teams_collection: TeamsCollection,
     saison_teams_collection: SaisonTeamsCollection,
     saisons_collection: SaisonsCollection,
     spiele_collection: SpieleCollection,
@@ -742,7 +744,7 @@ async def put_austritt(
         # Anchored, so the status and the start belong to the write set: `activate_saison` and `PATCH /saisons/{saison_id}`
         # write this document, so either landing under the exit conflicts and the retry judges the season it left.
         saison_raw = await pull_and_anchor_one_in_db(
-            collection=saisons_collection, db_filter={"_id": saison_id}, projection=["status", "start_date"], session=session
+            collection=saisons_collection, db_filter={"_id": saison_id}, projection=["status", "start_date", "rules"], session=session
         )
         # A finished season's table and podium are read off these rows.
         refuse(find_saison_past_refusal(saison_status=str(saison_raw["status"])))
@@ -773,6 +775,14 @@ async def put_austritt(
             action="team.austritt_corrected" if corrects else "team.austritt_entered",
             record_id=team_id,
             label=str(stored["name"]),
+            session=session,
+        )
+        # The club's day decides which placing it still holds, so the club below it moves up in the bracket at once.
+        await resolve_the_bracket(
+            spiele_collection=spiele_collection,
+            teams_collection=teams_collection,
+            saison_id=saison_id,
+            rules=FLSaisonRules.model_validate(saison_raw["rules"]),
             session=session,
         )
         if corrects:

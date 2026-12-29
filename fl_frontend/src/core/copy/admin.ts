@@ -73,8 +73,6 @@ export const ADMIN_COPY = catalogue({
     zusage: "Zusage",
     /** Which of the row's open parties agreed: one segment each. */
     zusageFrom: "Zusage von",
-    /** A fixture's save that would delete a later match's result, a question only the match editor asks. */
-    voidsLater: "Das löscht ein späteres Ergebnis.",
   },
 
   spielort: {
@@ -268,8 +266,6 @@ export const ADMIN_COPY = catalogue({
     event: "Ereignis",
     /** An answer's line in a day's place, where an administrator entered it for its party. */
     enteredByLeague: "Von der Verwaltung eingetragen",
-    /** A save voiding later matches' results, which it asks before, its rows naming each match and the result it loses. */
-    voids: (count: number) => (count === 1 ? "Ein späteres Ergebnis wird gelöscht." : "Spätere Ergebnisse werden gelöscht."),
     photosMax: (max: number) => `Ein Spiel hat höchstens ${boundBy(formatNumber(max), "Fotos")}.`,
     withoutEinwilligung: "Ohne Einwilligung",
     /** Why a referee is not choosable: their own club plays the match. */

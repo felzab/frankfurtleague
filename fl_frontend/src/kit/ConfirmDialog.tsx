@@ -91,7 +91,7 @@ type Opening<T extends Tone> =
        * from the first render, with nothing yet to say.
        */
       question: ConfirmWords | null;
-      /** The open state, held by the control that asks, such as the save bar a held-back save answers on. */
+      /** The open state, held by the control that asks, such as a form whose press asks first. */
       open: HeldOpen;
       trigger?: never;
     } & HeldAct);

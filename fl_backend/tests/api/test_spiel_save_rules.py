@@ -10,7 +10,7 @@ from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
 
 from app.api.saisons.schemas import FLSaisonForfeitErgebnis, FLSaisonRules
-from app.api.spiele.crud import advance_bracket_winners, apply_release_to_spiel, bracket_faults_of
+from app.api.spiele.crud import bracket_faults_of, resolve_the_bracket
 from app.api.spiele.schemas import (
     SONDEREREIGNIS_KEEPING_ITS_SLOT,
     SONDEREREIGNIS_WITHOUT_AN_ERGEBNIS,
@@ -32,7 +32,6 @@ from app.api.spiele.services import (
     ResolvedReferences,
     SaisonMembership,
     SlotAdvancement,
-    SpieltagRelease,
     apply_payload_to_spiel,
     build_slot_holder_filter,
     days_a_clash_can_reach,
@@ -801,15 +800,25 @@ class TestSpieltagOccupancy:
     """A team plays at most one match per matchday, moved where it can be and refused where it cannot."""
 
     def test_a_manual_side_on_the_same_spieltag_is_released(self, saison):
-        verdict = occupancy_for(saison, 1, team1=team(CRONBERG, "Cronberg"))
+        unplayed = [
+            doc
+            if doc["spiel_nr"] != 2
+            else {**doc, "team1": team(CRONBERG, "Cronberg"), "team2": team(DORNBUSCH, "Dornbusch"), "ergebnis": None}
+            for doc in saison
+        ]
+        verdict = occupancy_for(unplayed, 1, team1=team(CRONBERG, "Cronberg"))
 
         assert verdict.refusal is None
         assert [(release.spiel_nr, release.side) for release in verdict.releases] == [(2, "team1")]
 
-    def test_a_release_names_the_ergebnis_it_destroys(self, saison):
-        (release,) = occupancy_for(saison, 1, team1=team(CRONBERG, "Cronberg")).releases
+    def test_a_side_of_a_played_spiel_is_refused_rather_than_released(self, saison):
+        """Spiel 2 ended 3:1: emptied for another match, its result would go unasked."""
 
-        assert release.voided_ergebnis == "3:1"
+        verdict = occupancy_for(saison, 1, team1=team(CRONBERG, "Cronberg"))
+
+        assert verdict.refusal is not None
+        assert verdict.refusal.error_code == Code.SPIELTAG_OCCUPIED
+        assert verdict.releases == []
 
     def test_a_maintained_side_is_refused_rather_than_released(self, saison):
         """Emptying a side that carries a `quelle` is undone by the next resolution, so it is refused instead."""
@@ -826,106 +835,6 @@ class TestSpieltagOccupancy:
 
         assert verdict.refusal is not None
         assert verdict.refusal.error_code == Code.SPIELTAG_OCCUPIED
-
-
-def released_spiel(saison_docs: list[dict[str, Any]], **overrides: Any) -> FLSpiel:
-    """Spiel 2 as the release leaves it, after Cronberg is fielded on Spiel 1; `overrides` re-seed Spiel 2 first."""
-
-    seeded = [{**doc, **overrides} if doc["spiel_nr"] == 2 else doc for doc in saison_docs]
-    (release,) = occupancy_for(seeded, 1, team1=team(CRONBERG, "Cronberg")).releases
-
-    return apply_release_to_spiel(FLSpiel.model_validate(stored_spiel(seeded, release.spiel_nr)), release)
-
-
-def doubly_released_spiel(saison_docs: list[dict[str, Any]]) -> tuple[list[SpieltagRelease], FLSpiel]:
-    """Spiel 2 after both its clubs are fielded on Spiel 1, the two releases folded in turn — the preview's answer to a repeated `spiel_id`."""
-
-    releases = occupancy_for(saison_docs, 1, team1=team(CRONBERG, "Cronberg"), team2=team(DORNBUSCH, "Dornbusch")).releases
-
-    released = FLSpiel.model_validate(stored_spiel(saison_docs, 2))
-    for release in releases:
-        released = apply_release_to_spiel(released, release)
-
-    return releases, released
-
-
-class TestApplyingARelease:
-    """The emptying the preview and the save share, so neither can model a release the other would not."""
-
-    def test_the_side_left_behind_loses_its_tore(self, saison):
-        """Those goals were scored against the team being removed, so the result they add up to cannot stand either."""
-
-        (release,) = occupancy_for(saison, 1, team1=team(CRONBERG, "Cronberg")).releases
-        released = apply_release_to_spiel(FLSpiel.model_validate(stored_spiel(saison, release.spiel_nr)), release)
-
-        assert released.team1 is None
-        assert released.team2 is not None and released.team2.tore is None
-        assert released.ergebnis is None and released.elfmeterschiessen is None
-
-    def test_an_elfmeterschiessen_goes_with_the_tore_it_settled(self, saison):
-        """It exists to break a level score, so nothing is left for it to decide once that score is gone."""
-
-        settled = [
-            doc
-            if doc["spiel_nr"] != 29
-            else {
-                **doc,
-                "team1": team(ADLER, "Adler", tore=2),
-                "team2": team(BIEBER, "Bieber", tore=2),
-                "ergebnis": "2:2",
-                "elfmeterschiessen": {"team1": 4, "team2": 3},
-            }
-            for doc in saison
-        ]
-
-        (release,) = occupancy_for(settled, 30, team1=team(ADLER, "Adler")).releases
-        released = apply_release_to_spiel(FLSpiel.model_validate(stored_spiel(settled, release.spiel_nr)), release)
-
-        assert release.voided_elfmeterschiessen is not None
-        assert released.elfmeterschiessen is None
-        assert released.team2 is not None and released.team2.tore is None
-
-    @pytest.mark.parametrize(
-        ("stored_sonderereignis", "after_the_release"),
-        [
-            ("nichtantreten_team1", None),
-            ("nichtantreten_team2", None),
-            ("spielverlust_team1", None),
-            ("spielverlust_team2", None),
-            ("abgebrochen", "abgebrochen"),
-            ("ausgefallen", "ausgefallen"),
-        ],
-        ids=[
-            "the-emptied-side-stayed-away",
-            "the-side-that-stays-stayed-away",
-            "the-emptied-side-lost-the-match",
-            "the-side-that-stays-lost-the-match",
-            "an-abandonment-survives",
-            "a-called-off-match-survives",
-        ],
-    )
-    def test_a_forfeit_goes_with_the_slot_it_needs(self, saison, stored_sonderereignis, after_the_release):
-        """A forfeit is refused beside an unresolved slot, so one the release left behind no save could repair."""
-
-        released = released_spiel(
-            saison,
-            sonderereignis=stored_sonderereignis,
-            team1=team(CRONBERG, "Cronberg"),
-            team2=team(DORNBUSCH, "Dornbusch"),
-            ergebnis=None,
-        )
-
-        assert released.sonderereignis == after_the_release
-
-    def test_a_spiel_giving_up_both_its_sides_is_left_empty(self, saison):
-        """Each release is computed against the stored document and sees a counterpart to strip, so the write merges the pair."""
-
-        releases, released = doubly_released_spiel(saison)
-
-        assert [(release.spiel_nr, release.side) for release in releases] == [(2, "team1"), (2, "team2")]
-        assert all(release.other_side_present for release in releases)
-        assert released.team1 is None and released.team2 is None
-        assert released.ergebnis is None and released.elfmeterschiessen is None
 
 
 def joined_side(team_id: str, name: str, disqualified_from: str | None = None, **fields: Any) -> dict[str, Any]:
@@ -1067,7 +976,7 @@ class TestTheTeamFieldedTwiceFault:
 def advancement(
     saison_docs: list[dict[str, Any]], nr: int, *, team1: dict[str, Any] | None = None, team2: dict[str, Any] | None = None
 ) -> SlotAdvancement:
-    """One fixture as the resolution would leave it, its voided fields the write path's, which no occupancy rule reads."""
+    """One fixture as the resolution would leave it, for the occupancy rule to judge."""
 
     stored = stored_spiel(saison_docs, nr)
 
@@ -1076,9 +985,6 @@ def advancement(
         spiel_nr=nr,
         team1=None if team1 is None else FLSpielTeamField.model_validate(team1),
         team2=None if team2 is None else FLSpielTeamField.model_validate(team2),
-        voided_ergebnis=None,
-        voided_elfmeterschiessen=None,
-        voided_sonderereignis=None,
     )
 
 
@@ -1200,12 +1106,12 @@ class TestTheResolutionNeverFieldsATeamTwice:
         assert refusal is not None
         assert refusal.error_code == Code.SPIELTAG_OCCUPIED_BY_THE_RESOLUTION
 
-    async def test_the_save_refuses_a_resolution_that_would_field_a_team_twice(self, a_decided_gruppe_seating_its_winner_twice, gruppe_a):
+    async def test_the_write_refuses_a_resolution_that_would_field_a_team_twice(self, a_decided_gruppe_seating_its_winner_twice, gruppe_a):
         """Driven through the write path, because a refusal computed and discarded reads the same at the call site as one raised."""
 
         assert (
             await refused_code(
-                advance_bracket_winners(
+                resolve_the_bracket(
                     spiele_collection=cast(AsyncCollection, _FixedRows(a_decided_gruppe_seating_its_winner_twice)),
                     teams_collection=cast(AsyncCollection, _TeamPipelineCollection(gruppe_a)),
                     saison_id=SAISON_ID,
@@ -1467,13 +1373,12 @@ def a_semi_final_played_at_a_retired_ground(spiel: PayloadFactory) -> list[dict[
 
 
 class TestARetiredBookingOnAReopenedSpiel:
-    """That a rewrite voiding a played result keeps a retired booking and reports it, while a save newly booking the row stays refused."""
+    """That a match back among those to be played keeps a retired booking and is reported, while a save newly booking the row stays refused."""
 
     def test_the_reopened_spiel_is_reported_and_the_played_one_is_not(self, a_semi_final_played_at_a_retired_ground):
         (played,) = JOINED_ADMIN_LIST.validate_python(
             [documents.joined_spiel_document(spiel) for spiel in a_semi_final_played_at_a_retired_ground]
         )
-        # What the bracket's advance writes over a slot whose occupant changed.
         reopened = played.model_copy(update={"team1": played.team2, "team2": None, "ergebnis": None})
         retired = {ObjectId(RETIRED_GROUND): GROUND_RETIRED_ON}
 

@@ -2373,8 +2373,7 @@ export const SpieleGetSpielAdminParams = zod.object({
 /**
  * Save one Spiel wholesale and resolve the season's bracket, answering every fixture the save moved beyond it.
  *
- * A `dry_run` writes nothing and answers the same report, with the later results it would delete, which the save's
- * `voided_ergebnisse` must name back.
+ * A change to who plays a later match is refused while that match's result stands.
  * @summary Update a Spiel
  */
 export const spielePatchSpielPathSpielIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
@@ -2412,15 +2411,6 @@ export const spielePatchSpielBodyTeam2QuelleOneTwoSpielNrExclusiveMin = 0;
 export const spielePatchSpielBodyTimeOneRegExp = new RegExp("^([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]$");
 export const spielePatchSpielBodyTimeThreeRegExp = new RegExp("^\\s*$");
 export const spielePatchSpielBodyVersionMin = 0;
-
-export const spielePatchSpielBodyVoidedErgebnisseItemSpielIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
-export const spielePatchSpielBodyVoidedErgebnisseItemSpielNrExclusiveMin = 0;
-
-export const spielePatchSpielBodyVoidedErgebnisseItemVoidedElfmeterschiessenOneTeam1Min = 0;
-
-export const spielePatchSpielBodyVoidedErgebnisseItemVoidedElfmeterschiessenOneTeam2Min = 0;
-
-export const spielePatchSpielBodyVoidedErgebnisseItemVoidedErgebnisOneRegExp = new RegExp("^[0-9]+:[0-9]+$");
 
 export const SpielePatchSpielBody = zod.object({
   date: zod.union([zod.string().regex(spielePatchSpielBodyDateOneRegExp), zod.null(), zod.string().regex(spielePatchSpielBodyDateThreeRegExp)]),
@@ -2525,40 +2515,6 @@ export const SpielePatchSpielBody = zod.object({
   ]),
   time: zod.union([zod.string().regex(spielePatchSpielBodyTimeOneRegExp), zod.null(), zod.string().regex(spielePatchSpielBodyTimeThreeRegExp)]),
   version: zod.int().min(spielePatchSpielBodyVersionMin),
-  voided_ergebnisse: zod
-    .array(
-      zod
-        .object({
-          spiel_id: zod.string().regex(spielePatchSpielBodyVoidedErgebnisseItemSpielIdRegExp),
-          spiel_nr: zod.int().gt(spielePatchSpielBodyVoidedErgebnisseItemSpielNrExclusiveMin),
-          voided_elfmeterschiessen: zod.union([
-            zod
-              .object({
-                team1: zod.int().min(spielePatchSpielBodyVoidedErgebnisseItemVoidedElfmeterschiessenOneTeam1Min),
-                team2: zod.int().min(spielePatchSpielBodyVoidedErgebnisseItemVoidedElfmeterschiessenOneTeam2Min),
-              })
-              .describe("The penalty shoot-out that settled a level fixture: the side with more goals in it won."),
-            zod.null(),
-          ]),
-          voided_ergebnis: zod.union([zod.string().regex(spielePatchSpielBodyVoidedErgebnisseItemVoidedErgebnisOneRegExp), zod.null()]),
-          voided_sonderereignis: zod.union([
-            zod.enum([
-              "ausgefallen",
-              "nichtantreten_team1",
-              "nichtantreten_team2",
-              "abgebrochen",
-              "annulliert",
-              "spielverlust_team1",
-              "spielverlust_team2",
-            ]),
-            zod.null(),
-          ]),
-        })
-        .describe(
-          "A later fixture's stored result that a save deletes: its ground score, its shoot-out and a forfeit, each null where it held none.",
-        ),
-    )
-    .optional(),
 });
 
 /**

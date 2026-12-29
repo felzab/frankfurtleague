@@ -339,31 +339,6 @@ describe("the notice of a match the league declared lost", () => {
   });
 });
 
-/* Without the match that caused it, a club whose result vanished cannot tell a correction from a fault, and without the
-   result it cannot tell which match is meant. */
-describe("the notice of a deleted result", () => {
-  it("names the deleted result and the match whose change deleted it", () => {
-    const spiel = { team1: "Ernst-Reuter-Schule", team2: "Goethe-Gymnasium", date: "2026-11-27", time: "14:30:00" };
-    const mail = mailFor(
-      "spiel_ergebnis_voided",
-      {
-        kind: "spiel_ergebnis_voided",
-        spiel_nr: 62,
-        spiel,
-        voided: { tore: { team1: 2, team2: 1 }, elfmeterschiessen: null },
-        caused_by_spiel_nr: 35,
-      },
-      { token: null, secret: null, origin: ORIGIN },
-    );
-    const block = mail.block;
-    const facts = block !== undefined && "facts" in block ? block.facts : [];
-
-    expect(mail.subjectLine).toBe(WORDS.voidedSubject(62));
-    expect(mail.paragraphs).toStrictEqual([[WORDS.voided(paarung(spiel), 35)]]);
-    expect(facts.at(-1)).toStrictEqual({ label: COPY.shared.facts.before, value: COPY.spielplan.score({ team1: 2, team2: 1 }, null) });
-  });
-});
-
 /* Told only the date, a party that heard the match is off reads a second match, or stays away; the notice alone asks
    nothing, since nobody is asked about a match on its own day. */
 describe("a call-off lifted", () => {

@@ -162,32 +162,3 @@ describe("an editor's list of records", () => {
     expect(result.current.count).toBe(0);
   });
 });
-
-// The harm: a confirmation reaching a draft it was not asked about, or a question nobody can answer.
-describe("an editor's save the server holds back for a question", () => {
-  const QUESTION = { subject: COPY.spielplan.ergebnis, consequence: COPY.spielplan.elfmeterschiessenMissing, confirm: "31" };
-
-  /** A server holding every save back for its question. */
-  const heldBack = () => editorOn(STORED, async () => ({ ok: false, ask: QUESTION }));
-
-  it("drops its question when declined, sending nothing", async () => {
-    const { result, save } = heldBack();
-
-    act(() => result.current.set("postcode", "60439"));
-    await press(result.current.submit);
-    act(() => result.current.decline());
-
-    expect(result.current.question).toBeNull();
-    expect(save).toHaveBeenCalledOnce();
-  });
-
-  it("drops its question at the next edit, which it was not asked about", async () => {
-    const { result } = heldBack();
-
-    act(() => result.current.set("postcode", "60439"));
-    await press(result.current.submit);
-    act(() => result.current.set("name", "SC Riedberg"));
-
-    expect(result.current.question).toBeNull();
-  });
-});

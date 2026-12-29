@@ -273,7 +273,7 @@ class TestARolloverLandingMidSaveIsJudgedAgain:
 
             # The no-op save: it writes the fixture all the same, which is what the anchor meets.
             no_op = FLPatchSpielDataPayload.model_validate(spiel_patch_body(spiel))
-            outcome = await outcome_of(call_patch(database, client, spiel["_id"], no_op, confirming=[], now=NOW, saisons=saisons))
+            outcome = await outcome_of(call_patch(database, client, spiel["_id"], no_op, now=NOW, saisons=saisons))
 
             statuses = await statuses_now(database)
 

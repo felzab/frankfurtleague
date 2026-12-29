@@ -7,7 +7,6 @@ from app.api.grants.guard import ADMIN_TIER
 from app.api.spielberichte.crud import set_aside_a_differing_bericht
 from app.api.spiele.crud import (
     SpielSaveHandles,
-    preview_spiel_save,
     save_spiel_in_session,
 )
 from app.api.spiele.editor import FLSpieleAdminSingleResponse, read_spiel_editor
@@ -31,7 +30,6 @@ from app.core.dependencies import (
     SaisonsReadCollection,
     SaisonTeamsReadCollection,
     SchiedsrichterReadCollection,
-    SnapshotSession,
     SpielberichteReadCollection,
     SpielbestaetigungenReadCollection,
     SpieleReadCollection,
@@ -39,7 +37,7 @@ from app.core.dependencies import (
     SpielorteReadCollection,
     SpieltageReadCollection,
 )
-from app.core.routing import SAFE_WHEN, by_id
+from app.core.routing import by_id
 from app.core.transactions import transact
 from app.shared.schemas.bounds import LIST_LIMIT_DEFAULT
 from app.shared.schemas.custom import CustomObjectId
@@ -123,14 +121,12 @@ async def get_spiel_admin(
 @router.patch(
     by_id("spiel_id"),
     summary="Update a Spiel",
-    openapi_extra=SAFE_WHEN,
 )
 async def patch_spiel(
     spiel_id: CustomObjectId,
     spiel_data: FLPatchSpielDataPayload,
     db: DBClient,
     collections: SpielSaveHandles,
-    session: SnapshotSession,
     germany_now: GermanyNow,
     adopts_bericht: Annotated[
         int | None,
@@ -146,16 +142,11 @@ async def patch_spiel(
             ),
         ),
     ] = None,
-    dry_run: Annotated[bool, Query(description="Report what this payload would move and destroy, and write nothing")] = False,
 ) -> FLPatchSpielDataResponse:
     """Save one Spiel wholesale and resolve the season's bracket, answering every fixture the save moved beyond it.
 
-    A `dry_run` writes nothing and answers the same report, with the later results it would delete, which the save's
-    `voided_ergebnisse` must name back.
+    A change to who plays a later match is refused while that match's result stands.
     """
-
-    if dry_run:
-        return await preview_spiel_save(spiel_id=spiel_id, payload=spiel_data, collections=collections, now=germany_now, session=session)
 
     async def write_and_resolve_the_bracket(session: AsyncClientSession) -> FLPatchSpielDataResponse:
         saved = await save_spiel_in_session(

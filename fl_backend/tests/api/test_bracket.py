@@ -112,30 +112,18 @@ class TestResolveBracket:
 
         assert resolved(spiele) == {29: ("Team 1", None), 30: (None, "Team 8")}
 
-    def test_a_corrected_ergebnis_reaches_the_final(self, spiel_at: SpielFactory, side: SideFactory):
-        """Correcting 25 voids the semi's result — a side no longer in it scored those goals — so the final empties too."""
+    def test_a_corrected_ergebnis_reaches_every_round_still_to_be_played(self, spiel_at: SpielFactory, side: SideFactory):
+        """The final's club came out of a semi-final somebody else now plays, so the final empties too."""
 
         spiele = [
             spiel_at(25, team1=side(1, 1), team2=side(2, 3), ergebnis="1:3"),
             spiel_at(27, team1=side(5, 4), team2=side(6, 0), ergebnis="4:0"),
-            spiel_at(29, team1=side(1, 2), team2=side(5, 0), quelle1=sieger(25), quelle2=sieger(27), ergebnis="2:0"),
+            spiel_at(29, team1=side(1), team2=side(5), quelle1=sieger(25), quelle2=sieger(27)),
             spiel_at(31, team1=side(1), quelle1=sieger(29)),
         ]
 
         assert resolved(spiele) == {29: ("Team 2", "Team 5"), 31: (None, None)}
-
-    def test_the_voided_spiel_keeps_neither_sides_tore(self, spiel_at: SpielFactory, side: SideFactory):
-        """Both sides lose their goals: goals with no result is a shape the write path refuses."""
-
-        spiele = [
-            spiel_at(25, team1=side(1, 1), team2=side(2, 3), ergebnis="1:3"),
-            spiel_at(27, team1=side(5, 4), team2=side(6, 0), ergebnis="4:0"),
-            spiel_at(29, team1=side(1, 2), team2=side(5, 0), quelle1=sieger(25), quelle2=sieger(27), ergebnis="2:0"),
-        ]
-        advancement = resolve_bracket(FLSpielListAdapter.validate_python(spiele), {}).advancements[0]
-
-        assert advancement.team1 is not None and advancement.team1.tore is None
-        assert advancement.team2 is not None and advancement.team2.tore is None
+        assert faults(spiele) == []
 
     def test_a_deleted_ergebnis_empties_the_slot_again(self, spiel_at: SpielFactory, side: SideFactory):
         spiele = [
@@ -162,8 +150,6 @@ class TestResolveBracket:
             document = by_nr[advancement.spiel_nr]
             for slot, team in (("team1", advancement.team1), ("team2", advancement.team2)):
                 document[slot] = None if team is None else team.model_dump(mode="json")
-            document["ergebnis"] = None
-            document["elfmeterschiessen"] = None
 
         assert resolved(list(by_nr.values())) == {}
 
@@ -278,71 +264,48 @@ class TestResolveBracket:
         assert resolved(spiele) == {}
 
 
-class TestNamingWhatWasVoided:
-    """Both fill the same fields, so a report naming only the fixtures cannot tell a deleted scoreline from a slot that filled."""
-
-    def test_a_corrected_ergebnis_names_the_scoreline_it_destroys(self, spiel_at: SpielFactory, side: SideFactory):
-        spiele = [
-            spiel_at(25, team1=side(1, 1), team2=side(2, 3), ergebnis="1:3"),
-            spiel_at(29, team1=side(1, 2), team2=side(3, 0), ergebnis="2:0", quelle1=sieger(25)),
-        ]
-        (advancement,) = resolve_bracket(FLSpielListAdapter.validate_python(spiele), {}).advancements
-
-        assert advancement.spiel_nr == 29
-        assert advancement.voided_ergebnis == "2:0"
-
-    def test_an_elfmeterschiessen_is_named_beside_the_tore_it_settled(self, spiel_at: SpielFactory, side: SideFactory):
-        """The shoot-out goes with the result, reported separately because it is stored separately."""
-
-        spiele = [
-            spiel_at(25, team1=side(1, 1), team2=side(2, 3), ergebnis="1:3"),
-            spiel_at(
-                29,
-                team1=side(1, 2),
-                team2=side(3, 2),
-                ergebnis="2:2",
-                elfmeterschiessen={"team1": 4, "team2": 3},
-                quelle1=sieger(25),
-            ),
-        ]
-        (advancement,) = resolve_bracket(FLSpielListAdapter.validate_python(spiele), {}).advancements
-
-        assert advancement.voided_ergebnis == "2:2"
-        assert advancement.voided_elfmeterschiessen is not None
-        assert (advancement.voided_elfmeterschiessen.team1, advancement.voided_elfmeterschiessen.team2) == (4, 3)
+class TestAPlayedSpielKeepsItsTeams:
+    """What a later result is worth once the match before it changes is the league's to decide, so no resolution takes one."""
 
     @pytest.mark.parametrize(
-        ("stored_sonderereignis", "voided"),
+        "played",
         [
-            ("nichtantreten_team1", "nichtantreten_team1"),
-            ("nichtantreten_team2", "nichtantreten_team2"),
-            ("abgebrochen", None),
-            ("ausgefallen", None),
-            (None, None),
+            pytest.param({"tore": (2, 0), "ergebnis": "2:0"}, id="goals"),
+            pytest.param({"tore": (2, 2), "ergebnis": "2:2", "elfmeterschiessen": {"team1": 4, "team2": 3}}, id="a shoot-out"),
+            pytest.param({"tore": (0, 3), "ergebnis": "0:3", "sonderereignis": "nichtantreten_team1"}, id="a no-show"),
+            pytest.param({"tore": (0, 3), "ergebnis": "0:3", "sonderereignis": "abgebrochen"}, id="an abandonment awarded"),
         ],
     )
-    def test_only_a_no_show_is_named_as_voided(
-        self, spiel_at: SpielFactory, side: SideFactory, stored_sonderereignis: str | None, voided: str | None
+    def test_the_spiel_and_the_rounds_after_it_stand_and_it_is_reported(
+        self, spiel_at: SpielFactory, side: SideFactory, played: dict[str, Any]
     ):
-        """A no-show names a side, so a replaced occupant leaves it describing nobody; an event naming no side survives."""
-
+        tore1, tore2 = played["tore"]
+        stored = {key: value for key, value in played.items() if key != "tore"}
         spiele = [
             spiel_at(25, team1=side(1, 1), team2=side(2, 3), ergebnis="1:3"),
-            spiel_at(29, team1=side(1, 0), team2=side(3, 3), ergebnis="0:3", quelle1=sieger(25), sonderereignis=stored_sonderereignis),
+            spiel_at(29, team1=side(1, tore1), team2=side(3, tore2), quelle1=sieger(25), **stored),
+            spiel_at(31, team1=side(1 if tore1 >= tore2 else 3), quelle1=sieger(29)),
         ]
-        (advancement,) = resolve_bracket(FLSpielListAdapter.validate_python(spiele), {}).advancements
 
-        assert advancement.voided_sonderereignis == voided
+        assert resolved(spiele) == {}
+        assert faults(spiele) == [(29, "result_stands")]
 
-    def test_an_emptied_slot_still_names_what_it_held(self, spiel_at: SpielFactory, side: SideFactory):
+    def test_one_whose_feeder_lost_its_ergebnis_stands_too(self, spiel_at: SpielFactory, side: SideFactory):
         spiele = [
             spiel_at(25, team1=side(1), team2=side(2)),
             spiel_at(29, team1=side(1, 2), team2=side(3, 0), ergebnis="2:0", quelle1=sieger(25)),
         ]
-        (advancement,) = resolve_bracket(FLSpielListAdapter.validate_python(spiele), {}).advancements
 
-        assert advancement.team1 is None
-        assert advancement.voided_ergebnis == "2:0"
+        assert resolved(spiele) == {}
+        assert faults(spiele) == [(29, "result_stands")]
+
+    def test_a_called_off_spiel_holds_no_ergebnis_and_takes_the_team(self, spiel_at: SpielFactory, side: SideFactory):
+        spiele = [
+            spiel_at(25, team1=side(1, 1), team2=side(2, 3), ergebnis="1:3"),
+            spiel_at(29, team1=side(1), team2=side(3), quelle1=sieger(25), sonderereignis="ausgefallen"),
+        ]
+
+        assert resolved(spiele) == {29: ("Team 2", "Team 3")}
 
 
 class TestReportingAFault:

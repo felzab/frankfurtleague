@@ -10,7 +10,6 @@ from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.aufstellungen.schemas import FLAufstellungSummary
 from app.api.saisons.overview import SPIELE_AS, FLOverviewVorschlagRow, build_overview_pipeline, overview_of
-from app.api.spiele.crud import preview_spiel_save
 from app.api.spiele.editor import FLSpielbestaetigungEditorRow, FLSpieleAdminSingleResponse, FLSpielEditorAufstellungen, read_spiel_editor
 from app.api.spiele.schemas import FLPatchSpielDataPayload, FLSpielJoinedInternalListAdapter
 from app.core import clock
@@ -22,7 +21,7 @@ from tests import documents
 from tests.database import a_clean_database
 from tests.handles import wired
 from tests.payloads import spiel_patch_body
-from tests.spiel_saves import save_collections
+from tests.spiel_saves import call_patch
 from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
@@ -404,12 +403,7 @@ async def test_the_picker_serves_the_reason_the_save_refuses_a_booking_for(
         editor = await _editor_read(database, spiel["_id"], now=JUDGED_AT)
         # The save moving the match a day keeps the referee and judges the booking again, as a fresh booking is judged.
         payload = FLPatchSpielDataPayload.model_validate(spiel_patch_body(spiel, date=MOVED_TO))
-        async with client.start_session(snapshot=True) as session:
-            refused = await _booking_refused(
-                preview_spiel_save(
-                    spiel_id=spiel["_id"], payload=payload, collections=save_collections(database), now=JUDGED_AT, session=session
-                )
-            )
+        refused = await _booking_refused(call_patch(database, client, spiel["_id"], payload, now=JUDGED_AT))
 
     (offered,) = editor.schiedsrichter
     assert (None if offered.refusal is None else offered.refusal.model_dump()) == served

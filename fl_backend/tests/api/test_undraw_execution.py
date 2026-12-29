@@ -208,7 +208,7 @@ class TestABracketSlotSeededByHandKeepsTheWholeSpielplan:
             entered = await database[Collection.SAISON_TEAMS].find_one({"saison_id": SAISON_ID}, sort=[("_id", 1)])
             assert entered is not None, "the season holds no club to seed the slot with"
 
-            await call_patch(database, client, slot["_id"], seeding_payload(slot, entered["team_id"]), confirming=[], now=NOW)
+            await call_patch(database, client, slot["_id"], seeding_payload(slot, entered["team_id"]), now=NOW)
 
             refused = await refused_code(call_undraw(database, client))
             stored = await database[Collection.SPIELE].find_one({"_id": slot["_id"]}) or {}

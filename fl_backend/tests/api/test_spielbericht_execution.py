@@ -357,7 +357,7 @@ class TestASpielberichtAndASpielSaveCrossing:
             payload = FLPatchSpielDataPayload.model_validate(
                 spiel_patch_body(loaded, spielort={"spielort_id": SPIELORT, "mietpreis": MOVED_MIETPREIS})
             )
-            outcome = await outcome_of(call_patch(database, client, SPIEL, payload, confirming=[], now=NOW, spiele=spiele))
+            outcome = await outcome_of(call_patch(database, client, SPIEL, payload, now=NOW, spiele=spiele))
             saved = await the_row(database, Collection.SPIELE, {"_id": SPIEL}, "the seed holds no fixture")
             documents_now = await stored(database)
 
@@ -608,7 +608,7 @@ class TestTheAdministratorReadsTheStateASpielberichtIsIn:
             payload = FLPatchSpielDataPayload.model_validate(
                 spiel_patch_body(read, team1={**side(TEAM1), "tore": 1}, team2={**side(TEAM2), "tore": 0})
             )
-            refused = await outcome_of(call_patch(database, client, SPIEL, payload, adopts_bericht=document["version"], confirming=[], now=NOW))
+            refused = await outcome_of(call_patch(database, client, SPIEL, payload, adopts_bericht=document["version"], now=NOW))
             states = await saison_states(database)
 
         assert (refused, states) == (Code.VERSION_STALE, ["proposed"])
@@ -697,7 +697,7 @@ async def correct_the_feeder(
     """The administrator's save of the round-of-16 result, whose winner the bracket resolves into the quarter-final's team 1."""
 
     payload = await payload_for(database, SPIEL, team1={**side(TEAM1), "tore": team1}, team2={**side(TEAM2), "tore": team2})
-    await call_patch(database, client, SPIEL, payload, adopts_bericht=adopts_bericht, shows_bericht=shows_bericht, confirming=[], now=NOW)
+    await call_patch(database, client, SPIEL, payload, adopts_bericht=adopts_bericht, shows_bericht=shows_bericht, now=NOW)
 
 
 async def a_reported_quarter_final(database: AsyncDatabase, client: AsyncMongoClient) -> None:

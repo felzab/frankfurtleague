@@ -26,7 +26,6 @@ import type {
   FLSpielAwardedData,
   FLSpielEinteilungData,
   FLSpielEinteilungLiftedData,
-  FLSpielErgebnisVoidedData,
   FLSpielKostenbeitragData,
   FLSpielMailAnsetzung,
   FLSpielMailAppointment,
@@ -391,17 +390,6 @@ export function buildSpielAwardedEmail(
       { label: COPY.shared.facts.before, value: ergebnisOf(before) },
       { label: COPY.shared.facts.after, value: ergebnisOf(after) },
     ],
-  });
-}
-
-/** The word to both clubs that played a match that a save deleted its result, naming the match whose change caused it. */
-export function buildSpielErgebnisVoidedEmail(
-  { spiel_nr: spielNr, spiel, voided, caused_by_spiel_nr: causedBy }: FLSpielErgebnisVoidedData,
-  { origin }: MailOrigin,
-): Mail {
-  return noticeEmail(WORDS.voidedSubject(spielNr), origin, [WORDS.voided(paarung(spiel), causedBy)], {
-    title: paarung(spiel),
-    facts: [...resultFacts(spiel), { label: COPY.shared.facts.before, value: ergebnisOf(voided) }],
   });
 }
 

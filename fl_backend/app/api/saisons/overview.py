@@ -184,9 +184,9 @@ class FLOverviewFaultPlatz(BaseModel):
 
 
 class FLOverviewFaultWiring(BaseModel):
-    """Wiring of the bracket the season cannot hold, whatever its shape."""
+    """Wiring of the bracket the season cannot hold, whatever its shape, or a result standing where the bracket names another club."""
 
-    reason: Literal["wiring"]
+    reason: Literal["wiring", "result_stands"]
 
 
 class FLOverviewFaultDeparted(BaseModel):
@@ -225,7 +225,7 @@ def fault_line(fault: FLBracketFault) -> FLOverviewFault:
     if isinstance(fault, FLBracketFaultGruppe):
         return FLOverviewFaultPlatz(reason=fault.reason, gruppe=fault.gruppe, platz=fault.platz)
     if isinstance(fault, FLBracketFaultWiring | FLBracketFaultSpiel):
-        return FLOverviewFaultWiring(reason="wiring")
+        return FLOverviewFaultWiring(reason="result_stands" if fault.reason == "result_stands" else "wiring")
     if isinstance(fault, FLBracketFaultOccupant):
         return FLOverviewFaultDeparted(
             reason=fault.reason, team_name=fault.team_name, austritt_type=fault.austritt_type, exited_since=fault.exited_since
