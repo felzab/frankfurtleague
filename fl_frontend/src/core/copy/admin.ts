@@ -322,7 +322,6 @@ export const ADMIN_COPY = catalogue({
     registrierungLink: "Registrierungslink",
     /** The link box's day from which an entry through the link is a Nachnominierung, the link opening on until the season ends. */
     nomineeFrom: NOMINEE_FROM,
-    linkOnce: "Der Link ist nur jetzt zu sehen.",
     linkVoidConsequence: COPY.team.linkVoidConsequence,
     dangerBox: (austritt: boolean, retirement: boolean) =>
       austritt && retirement ? `Austritt und ${RETIREMENT}` : austritt ? "Austritt" : RETIREMENT,

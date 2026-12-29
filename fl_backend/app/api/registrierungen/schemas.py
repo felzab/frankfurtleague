@@ -217,6 +217,8 @@ class FLOpenRegistrierungenResponse(BaseReadModel):
     team_id: CustomObjectId
     saison_id: str
     kader_room: FLKaderRoom
+    # The link the team hands its players, null while the season takes no registration or the league has made none.
+    invitation_token: CustomNonEmptyString | None
     registrierungen: list[FLOpenRegistrierung]
 
 

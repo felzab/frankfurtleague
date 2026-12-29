@@ -39,6 +39,7 @@ async function QuestionsSection() {
           { question: asked.retention.question, answer: asked.retention.answer(PRIVACY_NOTICE) },
           { question: asked.lostAddress.question, answer: asked.lostAddress.answer(CONTACT) },
           { question: asked.costs.question, answer: [asked.costs.answer(KOSTENBEITRAG_EUROS)] },
+          { question: asked.insurance.question, answer: [asked.insurance.answer] },
           { question: asked.tickets.question, answer: [asked.tickets.answer] },
           { question: asked.months.question, answer: [asked.months.answer] },
           { question: asked.kaderSize.question, answer: [asked.kaderSize.answer] },

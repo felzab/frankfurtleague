@@ -19,6 +19,7 @@ from app.api.account.services import (
 from app.api.identity.crud import refuse_without_a_seat, refuse_without_a_signatory_seat
 from app.api.identity.lookup import RecordCollections, SubjectLookup
 from app.api.identity.services import is_own_registrierung
+from app.api.invitations.services import build_live_team_filter
 from app.api.outbox.schemas import FLKaderNoticeData, FLRegistrierungAbsageData
 from app.api.outbox.services import OwedMail, enqueue_mails, final_update, reference_filter
 from app.api.registrierungen.crud import (
@@ -51,6 +52,7 @@ from app.api.registrierungen.services import (
     person_deviates,
     person_name,
     registrierung_reference,
+    saison_takes_registrierungen,
 )
 from app.api.saisons.schemas import FLSaisonRules
 from app.api.spieler.crud import owe_the_kader_notice, pull_kader_room, refuse_a_full_kader
@@ -68,6 +70,7 @@ from app.core.dependencies import (
     DBClient,
     GermanDay,
     GermanyNow,
+    InvitationsReadCollection,
     OutboxCollection,
     RegistrierungenCollection,
     RegistrierungenReadCollection,
@@ -108,6 +111,7 @@ async def get_open_registrierungen(
     saison_spieler_collection: SaisonSpielerReadCollection,
     saisons_collection: SaisonsReadCollection,
     spieler_collection: SpielerReadCollection,
+    invitations_collection: InvitationsReadCollection,
     records: SubjectLookup,
     session: SnapshotSession,
 ) -> FLOpenRegistrierungenResponse:
@@ -142,8 +146,11 @@ async def get_open_registrierungen(
     # What the admission judges the cap by, read as it reads them: the season's rules and window, the squad's count,
     # and each resolved person's row of the season for a stored Nachnominierung mark.
     saison_raw = await pull_one_from_db(
-        collection=saisons_collection, db_filter={"_id": saison_id}, projection=["rules", "registrierung"], session=session
+        collection=saisons_collection, db_filter={"_id": saison_id}, projection=["rules", "registrierung", "status"], session=session
     )
+    running = saison_takes_registrierungen(saison_status=saison_raw["status"], registrierung=saison_raw["registrierung"])
+    link = build_live_team_filter(saison_id=saison_id, team_id=team_id)
+    invitation_raw = await invitations_collection.find_one(link, session=session) if running else None
     # Nobody excluded: the one a row resolves to has no capped row here, or the admission refuses them as already in
     # a squad before it reaches the cap.
     room = await pull_kader_room(
@@ -203,6 +210,7 @@ async def get_open_registrierungen(
         team_id=team_id,
         saison_id=saison_id,
         kader_room=room,
+        invitation_token=None if invitation_raw is None else invitation_raw["token"],
         registrierungen=[as_served(row) for row in served],
     )
 

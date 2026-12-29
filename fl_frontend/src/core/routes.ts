@@ -489,3 +489,7 @@ export const TOKEN_PARAMETER = "token";
 export function mailedLinkTo(origin: string, route: MailedLinkRoute, token: string): string {
   return `${origin}${route.path()}?${TOKEN_PARAMETER}=${encodeURIComponent(token)}`;
 }
+
+/** A team's registration link, which its people pass on, so the token stays in the address and a pupil can open it twice. */
+export const registrierungLinkTo = (origin: string, token: string) =>
+  `${origin}${ROUTES.registrierung.path()}?${TOKEN_PARAMETER}=${encodeURIComponent(token)}`;

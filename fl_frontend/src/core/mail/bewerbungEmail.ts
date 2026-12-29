@@ -63,7 +63,7 @@ export function buildBewerbungZusageEmail(
   };
 }
 
-/** The decision and the reason it was given, unabridged and last: the one thing the mail exists to hand over. */
+/** The decision and the reason it was given, unabridged and last; the backend withholds it from an unconfirmed address. */
 export function buildBewerbungAbsageEmail({ team, saison_id, seats, reason }: FLBewerbungAbsageData, { origin }: MailOrigin): Mail {
   return {
     audience: "notice",
@@ -75,7 +75,7 @@ export function buildBewerbungAbsageEmail({ team, saison_id, seats, reason }: FL
       facts: [
         // Identification rather than a verdict: it says why the mail reached this reader.
         { label: WORDS.registeredAs, value: COPY.team.seatsHeld(seats) },
-        { label: COPY.shared.reason, value: reason },
+        ...(reason === null ? [] : [{ label: COPY.shared.reason, value: reason }]),
       ],
     },
   };

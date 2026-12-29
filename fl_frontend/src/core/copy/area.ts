@@ -37,6 +37,7 @@ export const AREA_COPY = catalogue({
 
     registrierung: {
       search: COPY.shared.search(COPY.page.registrierungen),
+      copyLink: "Registrierungslink kopieren",
       /** Around the league's address, which the page sets as its link. */
       linkFromLeague: (league: TextLink<Words>) => ["Den Registrierungslink schickt die Liga, erreichbar unter ", league, "."] as const,
       /** The registration's address is a stored person's, of the same name and birthdate. */

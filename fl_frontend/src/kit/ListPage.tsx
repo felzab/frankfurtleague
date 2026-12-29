@@ -1,6 +1,7 @@
 import { Callout } from "./Callout";
 import { Card, CardActRow } from "./Card";
 import { CardGrid } from "./CardGrid";
+import { CopyButton } from "./CopyButton";
 import { Dialog } from "./Dialog";
 import { actLabel } from "./dialogAct";
 import { ActScope } from "./DialogOverlay";
@@ -251,6 +252,14 @@ function ToolbarActs({ children }: { children: ReactNode }) {
  */
 type ListLink = { label: Copy; href: Promise<Route | null> };
 
+/** What the button puts on the clipboard, `null` where the read holds nothing to copy. */
+type ListCopy = ComponentProps<typeof CopyButton> | null;
+
+async function CopyOnceRead({ copy }: { copy: Promise<ListCopy> }) {
+  const read = await copy;
+  return read !== null && <CopyButton {...read} />;
+}
+
 async function LinkOnceRead({ link }: { link: ListLink }) {
   const href = await link.href;
   return (
@@ -356,6 +365,7 @@ export function ListPage({
   filters,
   create,
   side,
+  copy,
   link,
   count,
   callout,
@@ -373,6 +383,8 @@ export function ListPage({
    * stated or read as the create act is, and shown to every reader, locked with its reason for one it does not serve.
    */
   side?: ListCreate | Promise<ListCreate>;
+  /** A text of the list as a whole to hand on, such as a team's registration link. */
+  copy?: Promise<ListCopy>;
   link?: ListLink;
   /** A count the list is held to, stated or read with the list, at the toolbar row's start. */
   count?: Copy | Promise<Copy>;
@@ -380,7 +392,13 @@ export function ListPage({
 }) {
   const search = "search" in list ? list.search : undefined;
   const hasToolbar =
-    count !== undefined || search !== undefined || filters !== undefined || create !== undefined || side !== undefined || link !== undefined;
+    count !== undefined ||
+    search !== undefined ||
+    filters !== undefined ||
+    create !== undefined ||
+    side !== undefined ||
+    copy !== undefined ||
+    link !== undefined;
 
   return (
     <RailPage {...head}>
@@ -396,8 +414,9 @@ export function ListPage({
               {count !== undefined && <CountOnceRead count={count} />}
               {search !== undefined && <ListSearchField {...search} />}
               {filters !== undefined && <FiltersOnceRead filters={filters} />}
-              {(side !== undefined || create !== undefined) && (
+              {(copy !== undefined || side !== undefined || create !== undefined) && (
                 <ToolbarActs>
+                  {copy !== undefined && <CopyOnceRead copy={copy} />}
                   {side !== undefined && (
                     <ToolbarActOnceRead
                       act={side}

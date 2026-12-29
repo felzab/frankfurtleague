@@ -215,7 +215,7 @@ DUPLICATE_PAIRS: dict[str, tuple[dict[str, Any], dict[str, Any]]] = {
     # whose second row carried a revocation date would pass while the filter matched anything.
     "uniq_invitation_live": (
         valid_documents()[Collection.INVITATIONS],
-        valid_document(Collection.INVITATIONS, _id=TEAM_OID, token_hashes=["c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f80910000"]),
+        valid_document(Collection.INVITATIONS, _id=TEAM_OID, token="another link"),
     ),
     # Two live referees differing in their name and sharing an address: the index refuses on the address alone.
     "uniq_schiedsrichter_live_email": (

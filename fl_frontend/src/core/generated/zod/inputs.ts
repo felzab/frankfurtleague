@@ -796,7 +796,7 @@ export const BewerbungenAcceptBewerbungBody = zod
   .describe("How an accepted school enters the application's season, and a note to its people.");
 
 /**
- * Decline an application with the reason given, mailed verbatim to each person the application mailed.
+ * Decline an application, mailing each person it mailed, and the reason verbatim to those who confirmed their seat.
  *
  * What the school submitted stays as it was, the record the decision was taken against.
  * @summary Decline a Bewerbung
@@ -3171,8 +3171,7 @@ export const TeamsDeleteInvitationParams = zod.object({
 /**
  * Mint the link a team's players register through, revoking whatever link that team held for this season.
  *
- * The raw link is in this answer and in no other, the row storing only its hash, and it opens for as long as the season's
- * registration window does, judged afresh at each opening.
+ * It opens for as long as the season's registration window does, judged afresh at each opening.
  * @summary Mint this team's registration link for a season
  */
 export const teamsPostInvitationPathTeamIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
@@ -3185,8 +3184,7 @@ export const TeamsPostInvitationParams = zod.object({
 /**
  * Owe this team's live registration link to every seat whose own person has confirmed it, one mail each, `mailed` counting them.
  *
- * Each mail mints a link of its own at its hand-out, so a copied link stays valid beside them, and a second press on
- * one day owes nothing again.
+ * A second press on one day owes nothing again.
  * @summary Mail this team's live registration link to its confirmed contact seats
  */
 export const teamsPostInvitationMailPathTeamIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");

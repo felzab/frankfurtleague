@@ -126,7 +126,7 @@ SUPPORT_INDEXES: Sequence[tuple[Collection, IndexModel]] = (
         for seat in KONTAKT_SEATS
     ),
     # A club's registration link, which anybody holding it opens.
-    (Collection.INVITATIONS, IndexModel([("token_hashes", ASCENDING)], name="invitations_token_hashes")),
+    (Collection.INVITATIONS, IndexModel([("token", ASCENDING)], name="invitations_token")),
     # A referee's confirmation link, and the hourly pass's read of the unconfirmed entries past their deadline, which
     # leads with the confirmation: every confirmed referee's first deadline lies behind it.
     (Collection.SCHIEDSRICHTER, IndexModel([("confirmation.token_hashes", ASCENDING)], name="schiedsrichter_confirmation_token_hashes")),

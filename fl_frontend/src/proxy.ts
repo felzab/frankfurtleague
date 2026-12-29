@@ -112,7 +112,7 @@ export const config = {
     // `MAILED_LINK_PAGES` and `TOKEN_PARAMETER`, spelled as the matcher's literals; Next's `has` reads an empty query
     // value as absent, so an empty `token` runs no proxy.
     {
-      source: "/(erasure|registrierung|confirm/address|confirm/kontakt|confirm/schiedsrichter|confirm/spieler)",
+      source: "/(erasure|confirm/address|confirm/kontakt|confirm/schiedsrichter|confirm/spieler)",
       has: [{ type: "query", key: "token" }],
     },
     {

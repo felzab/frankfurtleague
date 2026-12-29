@@ -69,6 +69,7 @@ def test_every_mail_to_a_team_s_seats_names_the_team_it_goes_to():
         *team_mails(spielbestaetigung_raw=row, kontakte=SEATED, data=request, occasion="cancelled"),
         *owed_invitation_mails(
             invitation_id=ObjectId(),
+            token="Token",
             team_id=OWN,
             team_name="Adler",
             saison_id=SAISON_ID,

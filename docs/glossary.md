@@ -602,9 +602,10 @@ person's name and no address but an administrator's and a grant act's grantee's.
 
 **Is:** the link one team registers its players through: one minted registration link for one team's
 season, a row of `invitations` that names nobody. It is not a `Bestätigung`: it authorises
-submitting one `Registrierung`, which the team's Ansprechperson or Stellvertretung then decides. On
-screen it is the „Registrierungslink“. Sending it to the confirmed seats, one team's or every team's
-of a season, is `mail` in code and „senden“ on screen.\
+submitting one `Registrierung`, which the team's Ansprechperson or Stellvertretung then decides. It
+is stored readable and shown to the team's confirmed seats, since it opens nothing in anybody's
+name. On screen it is the „Registrierungslink“. Sending it to the confirmed seats, one team's or
+every team's of a season, is `mail` in code and „senden“ on screen.\
 **In code:** `fl_backend/app/api/invitations/schemas.py :: FLInvitationRecord`, minted by
 `fl_backend/app/api/teams/admin_router.py :: post_invitation` and mailed by its
 `post_invitation_mail` and `fl_backend/app/api/saisons/admin_router.py :: post_invitations_mail`.

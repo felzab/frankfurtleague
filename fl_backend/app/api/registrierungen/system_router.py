@@ -5,13 +5,17 @@ from fastapi import APIRouter
 from pymongo import ASCENDING
 from pymongo.asynchronous.client_session import AsyncClientSession
 
+from app.api.registrierungen.reminders import remind_the_teams
 from app.api.registrierungen.services import build_decline_filter, build_unconfirmed_filter, build_undecided_filter
 from app.core.crud import delete_many_from_db, pull_many_from_db
 from app.core.dependencies import (
     DBClient,
     GermanDay,
+    GermanyNow,
+    OutboxCollection,
     RegistrierungenCollection,
     SaisonsCollection,
+    SaisonTeamsCollection,
 )
 from app.core.middlewares import PASS
 from app.core.recording import ACT_BY_SYSTEM, record_act
@@ -27,16 +31,19 @@ router = APIRouter(prefix="/registrierungen", dependencies=SYSTEM_TIER)
 
 @router.post(
     "/sweep",
-    summary="Run every season's registration retention clocks",
+    summary="Run every season's registration clocks",
     openapi_extra=PASS,
 )
 async def sweep_registrierungen(
     registrierungen_collection: RegistrierungenCollection,
     saisons_collection: SaisonsCollection,
+    saison_teams_collection: SaisonTeamsCollection,
+    outbox_collection: OutboxCollection,
     db: DBClient,
     today: GermanDay,
+    germany_now: GermanyNow,
 ) -> FLSaisonRetentionResponse:
-    """Erase each season's due registrations, as of today in Europe/Berlin.
+    """Erase each season's due registrations, as of today in Europe/Berlin, and remind the teams a pupil waits on.
 
     A declined one goes once its wait after the decision has run out, an unconfirmed one past its deadline, and every one
     still undecided once the season is `past` or its year over; a clock whose erasure fails is counted in `failed` and met again next pass.
@@ -94,7 +101,20 @@ async def sweep_registrierungen(
             # The deadline cut it, and the next clock would meet the same deadline.
             if saved.cut:
                 swept.cut = True
-                break
+                return swept
+
+        # Only a running season's teams admit anybody.
+        if saison_status == "active":
+            reminded = await remind_the_teams(
+                db=db,
+                registrierungen_collection=registrierungen_collection,
+                saison_teams_collection=saison_teams_collection,
+                outbox_collection=outbox_collection,
+                saison_id=saison_id,
+                now=germany_now,
+            )
+            swept.failed += reminded.failed
+            swept.cut = reminded.cut
 
         return swept
 

@@ -418,7 +418,7 @@ def invitation_document(
         Collection.INVITATIONS,
         {
             "_id": invitation_id,
-            **compose_invitation(saison_id=saison_id, team_id=team_id, token_hashes=[hash_token(token)], sent_at=sent_at),
+            **compose_invitation(saison_id=saison_id, team_id=team_id, token=token, sent_at=sent_at),
             **fields,
         },
     )

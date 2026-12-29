@@ -637,11 +637,12 @@ of data, publishes more about a person, or hands data to a new kind of recipient
 
 ## 9. The deletion concept
 
-Every store of section 6 but a registration link's entry and a vulnerability report, which nothing
-here deletes, ends by one of four triggers:
+Every store of section 6 but a vulnerability report, which nothing here deletes, ends by one of four
+triggers:
 
 - **A clock from a stored day**, judged by a TTL index, an hourly pass or journald's age limit.
-- **A condition on the league's calendar**, a season's `status`, never a count of days.
+- **The league's calendar**, 31 December of a year counted from a season's or a ban's, or a season's
+  `status`.
 - **A person's request**, a withdrawal or the erasure of section 5.
 - **The purpose standing**, ended by a decision or, for a message, a WhatsApp group and what stands
   on Instagram, by hand.

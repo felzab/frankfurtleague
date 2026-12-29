@@ -101,7 +101,7 @@ async def _team_departed(
 async def _open_invitation(*, invitations_collection: ReadCollection, token: str, session: AsyncClientSession | None = None) -> Any:
     """The live invite a presented link opens, or one refusal for unknown and revoked alike, which tells a guess nothing."""
 
-    invitation_raw = await invitations_collection.find_one(find_live_invitation_filter(token_hash=hash_token(token)), session=session)
+    invitation_raw = await invitations_collection.find_one(find_live_invitation_filter(token=token), session=session)
     refuse(find_unknown_invitation_refusal(invitation_raw=invitation_raw))
 
     return invitation_raw

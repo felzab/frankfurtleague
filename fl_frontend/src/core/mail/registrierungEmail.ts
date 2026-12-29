@@ -5,7 +5,13 @@ import { dayOf, formatDateLong } from "../format";
 import { mailedLinkTo, ROUTES } from "../routes";
 import { SERVER_COPY } from "../serverCopy";
 
-import type { FLKaderNoticeData, FLKaderReleaseData, FLRegistrierungAbsageData, FLRegistrierungLinkData } from "../generated/client/types";
+import type {
+  FLKaderNoticeData,
+  FLKaderReleaseData,
+  FLRegistrierungAbsageData,
+  FLRegistrierungLinkData,
+  FLRegistrierungReminderData,
+} from "../generated/client/types";
 import type { Mail, Paragraph } from "./emailShell";
 import type { MailLink, MailOrigin } from "./mailKinds";
 
@@ -30,6 +36,20 @@ export function buildRegistrierungConfirmationEmail(
       [WORDS.confirmation.deadline(formatDateLong(dayOf(deadline)))],
     ],
     button: { label: COPY.page.registrierungConfirmation, href: mailedLinkTo(origin, ROUTES.registrierungConfirmation, token) },
+  };
+}
+
+/** To the two people who may answer; no token, since they answer on the team's own page, signed in. */
+export function buildRegistrierungReminderEmail(
+  { team, team_id: teamId, saison_id: saison, waiting }: FLRegistrierungReminderData,
+  { origin }: MailOrigin,
+): Mail {
+  return {
+    audience: "notice",
+    subjectLine: WORDS.reminder.subject(team),
+    origin,
+    paragraphs: [[WORDS.reminder.waiting(team, waiting), WORDS.reminder.act]],
+    button: { label: COPY.page.registrierungen, href: `${origin}${ROUTES.teamRegistrierungen.path(teamId, saison)}` },
   };
 }
 

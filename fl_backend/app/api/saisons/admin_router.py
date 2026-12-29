@@ -19,7 +19,6 @@ from app.api.invitations.schemas import (
 )
 from app.api.invitations.services import (
     LIVE_INVITATION,
-    WITHOUT_TOKEN_HASH,
     InvitationMailPlan,
     build_live_team_filter,
     build_replaced_mailed_filter,
@@ -145,6 +144,7 @@ from app.core.recording import record_act
 from app.core.transactions import transact
 from app.shared.schemas.literals import SIDES
 from app.shared.schemas.responses import FLVersionResponse
+from app.shared.tokens import mint_token
 
 router = APIRouter(
     prefix="/saisons",
@@ -1027,7 +1027,6 @@ async def _plan_the_mail(
         collection=invitations_collection,
         db_filter={"saison_id": saison_id, "team_id": {"$in": team_ids}, **LIVE_INVITATION},
         limit=len(team_ids) or 1,
-        projection=dict(WITHOUT_TOKEN_HASH),
     )
     by_team = {row["team_id"]: row for row in live}
 
@@ -1068,7 +1067,6 @@ async def _mail_one_team(
             collection=invitations_collection,
             db_filter=build_live_team_filter(saison_id=saison_id, team_id=team["team_id"]),
             limit=1,
-            projection=dict(WITHOUT_TOKEN_HASH),
             session=session,
         )
         # A link already sent is read off the day stored on it, never off the Postausgang, whose row is erased a retention
@@ -1091,8 +1089,8 @@ async def _mail_one_team(
         )
 
         if live:
-            # Its own row and never a new one, so a link copied off it and passed on by hand keeps opening beside the mailed ones.
-            invitation_id = live[0]["_id"]
+            # The team's own link and never a new one, which whoever was already given it opens.
+            invitation_id, token = live[0]["_id"], str(live[0]["token"])
             await patch_one_in_db(
                 collection=invitations_collection,
                 db_filter={"_id": invitation_id},
@@ -1102,10 +1100,10 @@ async def _mail_one_team(
                 return_document=ReturnDocument.BEFORE,
             )
         else:
+            token, _ = mint_token()
             post_operation = await post_one_to_db(
                 collection=invitations_collection,
-                # No link of its own: each mail below mints one at its hand-out.
-                document=compose_invitation(saison_id=saison_id, team_id=team["team_id"], token_hashes=[], sent_at=today),
+                document=compose_invitation(saison_id=saison_id, team_id=team["team_id"], token=token, sent_at=today),
                 session=session,
             )
             invitation_id = post_operation.inserted_id
@@ -1114,6 +1112,7 @@ async def _mail_one_team(
             session=session,
             mails=owed_invitation_mails(
                 invitation_id=invitation_id,
+                token=token,
                 team_id=team["team_id"],
                 team_name=team["name"],
                 saison_id=saison_id,

@@ -3129,7 +3129,7 @@
         "type": "object"
       },
       "FLBewerbungAbsageData": {
-        "description": "A decline, to one person of the application, with the administrator's reason verbatim.",
+        "description": "A decline, to one person of the application.",
         "properties": {
           "kind": {
             "const": "bewerbung_absage",
@@ -3137,8 +3137,15 @@
             "type": "string"
           },
           "reason": {
-            "title": "Reason",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
           },
           "saison_id": {
             "title": "Saison Id",
@@ -5050,7 +5057,7 @@
         "type": "string"
       },
       "FLInvitation": {
-        "description": "One team's live link as it is served: never its hash.",
+        "description": "One team's live link as the administration reads it.",
         "properties": {
           "id": {
             "pattern": "^[0-9a-fA-F]{24}$",
@@ -5068,10 +5075,16 @@
               }
             ],
             "title": "Sent At"
+          },
+          "token": {
+            "minLength": 1,
+            "title": "Token",
+            "type": "string"
           }
         },
         "required": [
           "id",
+          "token",
           "sent_at"
         ],
         "title": "FLInvitation",
@@ -5096,12 +5109,18 @@
           "team": {
             "title": "Team",
             "type": "string"
+          },
+          "token": {
+            "minLength": 1,
+            "title": "Token",
+            "type": "string"
           }
         },
         "required": [
           "kind",
           "team",
           "saison_id",
+          "token",
           "replaces_mailed_link"
         ],
         "title": "FLInvitationData",
@@ -5186,21 +5205,6 @@
           "mailed"
         ],
         "title": "FLInvitationMailResponse",
-        "type": "object"
-      },
-      "FLInvitationMintResponse": {
-        "description": "A freshly minted registration link, and the only answer that ever carries its raw value: no later read recovers it.",
-        "properties": {
-          "token": {
-            "minLength": 1,
-            "title": "Token",
-            "type": "string"
-          }
-        },
-        "required": [
-          "token"
-        ],
-        "title": "FLInvitationMintResponse",
         "type": "object"
       },
       "FLInvitationSkipReason": {
@@ -6398,6 +6402,18 @@
       "FLOpenRegistrierungenResponse": {
         "description": "One team's pending registrations for one season, newest first.",
         "properties": {
+          "invitation_token": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invitation Token"
+          },
           "kader_room": {
             "$ref": "#/components/schemas/FLKaderRoom"
           },
@@ -6422,6 +6438,7 @@
           "team_id",
           "saison_id",
           "kader_room",
+          "invitation_token",
           "registrierungen"
         ],
         "title": "FLOpenRegistrierungenResponse",
@@ -6521,6 +6538,7 @@
                 "picture_removed": "#/components/schemas/FLPictureRemovedData",
                 "registrierung_absage": "#/components/schemas/FLRegistrierungAbsageData",
                 "registrierung_confirmation": "#/components/schemas/FLRegistrierungLinkData",
+                "registrierung_reminder": "#/components/schemas/FLRegistrierungReminderData",
                 "report": "#/components/schemas/FLReportData",
                 "report_notice": "#/components/schemas/FLReportNoticeData",
                 "schiedsrichter_confirmation": "#/components/schemas/FLSchiedsrichterConfirmationData",
@@ -6614,6 +6632,9 @@
               },
               {
                 "$ref": "#/components/schemas/FLRegistrierungLinkData"
+              },
+              {
+                "$ref": "#/components/schemas/FLRegistrierungReminderData"
               },
               {
                 "$ref": "#/components/schemas/FLRegistrierungAbsageData"
@@ -9265,6 +9286,43 @@
           "deviates_from"
         ],
         "title": "FLRegistrierungPerson",
+        "type": "object"
+      },
+      "FLRegistrierungReminderData": {
+        "description": "The two signatories' weekly word that confirmed pupils wait for the team's answer, and where it is given, signed in.",
+        "properties": {
+          "kind": {
+            "const": "registrierung_reminder",
+            "title": "Kind",
+            "type": "string"
+          },
+          "saison_id": {
+            "title": "Saison Id",
+            "type": "string"
+          },
+          "team": {
+            "title": "Team",
+            "type": "string"
+          },
+          "team_id": {
+            "pattern": "^[0-9a-fA-F]{24}$",
+            "title": "Team Id",
+            "type": "string"
+          },
+          "waiting": {
+            "minimum": 1.0,
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "team",
+          "team_id",
+          "saison_id",
+          "waiting"
+        ],
+        "title": "FLRegistrierungReminderData",
         "type": "object"
       },
       "FLRemovePicturePayload": {
@@ -20045,7 +20103,7 @@
     },
     "/api/bewerbungen/{bewerbung_id}/decline": {
       "post": {
-        "description": "Decline an application with the reason given, mailed verbatim to each person the application mailed.\n\nWhat the school submitted stays as it was, the record the decision was taken against.",
+        "description": "Decline an application, mailing each person it mailed, and the reason verbatim to those who confirmed their seat.\n\nWhat the school submitted stays as it was, the record the decision was taken against.",
         "operationId": "bewerbungen_decline_bewerbung",
         "parameters": [
           {
@@ -21602,7 +21660,7 @@
     },
     "/api/registrierungen/sweep": {
       "post": {
-        "description": "Erase each season's due registrations, as of today in Europe/Berlin.\n\nA declined one goes once its wait after the decision has run out, an unconfirmed one past its deadline, and every one\nstill undecided once the season is `past` or its year over; a clock whose erasure fails is counted in `failed` and met again next pass.",
+        "description": "Erase each season's due registrations, as of today in Europe/Berlin, and remind the teams a pupil waits on.\n\nA declined one goes once its wait after the decision has run out, an unconfirmed one past its deadline, and every one\nstill undecided once the season is `past` or its year over; a clock whose erasure fails is counted in `failed` and met again next pass.",
         "operationId": "registrierungen_sweep_registrierungen",
         "responses": {
           "200": {
@@ -21625,7 +21683,7 @@
             "SystemKey": []
           }
         ],
-        "summary": "Run every season's registration retention clocks",
+        "summary": "Run every season's registration clocks",
         "tags": [
           "registrierungen"
         ],
@@ -25256,7 +25314,7 @@
         ]
       },
       "post": {
-        "description": "Mint the link a team's players register through, revoking whatever link that team held for this season.\n\nThe raw link is in this answer and in no other, the row storing only its hash, and it opens for as long as the season's\nregistration window does, judged afresh at each opening.",
+        "description": "Mint the link a team's players register through, revoking whatever link that team held for this season.\n\nIt opens for as long as the season's registration window does, judged afresh at each opening.",
         "operationId": "teams_post_invitation",
         "parameters": [
           {
@@ -25280,14 +25338,7 @@
           }
         ],
         "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FLInvitationMintResponse"
-                }
-              }
-            },
+          "204": {
             "description": "Successful Response"
           },
           "default": {
@@ -25308,7 +25359,7 @@
     },
     "/api/teams/{team_id}/saisons/{saison_id}/invitation/mail": {
       "post": {
-        "description": "Owe this team's live registration link to every seat whose own person has confirmed it, one mail each, `mailed` counting them.\n\nEach mail mints a link of its own at its hand-out, so a copied link stays valid beside them, and a second press on\none day owes nothing again.",
+        "description": "Owe this team's live registration link to every seat whose own person has confirmed it, one mail each, `mailed` counting them.\n\nA second press on one day owes nothing again.",
         "operationId": "teams_post_invitation_mail",
         "parameters": [
           {

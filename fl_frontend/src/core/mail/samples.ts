@@ -304,6 +304,11 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
         key: "default",
         data: { kind: "bewerbung_absage", reason: REASON, seats: ["ansprechperson"], saison_id: SAISON, team: TEAM },
       },
+      {
+        ...MAILED,
+        key: "unconfirmed",
+        data: { kind: "bewerbung_absage", reason: null, seats: ["ansprechperson"], saison_id: SAISON, team: TEAM },
+      },
     ],
   },
 
@@ -322,8 +327,8 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
     group: "teams",
     roles: ["kontakt"],
     cases: [
-      { ...LINKED, key: "default", data: { kind: "invitation", saison_id: SAISON, team: TEAM, replaces_mailed_link: false } },
-      { ...LINKED, key: "replaced", data: { kind: "invitation", saison_id: SAISON, team: TEAM, replaces_mailed_link: true } },
+      { ...MAILED, key: "default", data: { kind: "invitation", token: "Token", saison_id: SAISON, team: TEAM, replaces_mailed_link: false } },
+      { ...MAILED, key: "replaced", data: { kind: "invitation", token: "Token", saison_id: SAISON, team: TEAM, replaces_mailed_link: true } },
     ],
   },
   austritt_notice: {
@@ -347,6 +352,14 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
     group: "teams",
     roles: ["spieler"],
     cases: [{ ...LINKED, key: "default", data: { kind: "registrierung_confirmation", saison_id: SAISON, team: TEAM, deadline: DEADLINE } }],
+  },
+  registrierung_reminder: {
+    group: "teams",
+    roles: ["kontakt"],
+    cases: [
+      { ...MAILED, key: "one", data: { kind: "registrierung_reminder", waiting: 1, saison_id: SAISON, team: TEAM, team_id: TEAM_ID } },
+      { ...MAILED, key: "several", data: { kind: "registrierung_reminder", waiting: 4, saison_id: SAISON, team: TEAM, team_id: TEAM_ID } },
+    ],
   },
   registrierung_absage: {
     group: "teams",

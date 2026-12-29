@@ -370,6 +370,16 @@ class FLRegistrierungLinkData(BaseReadModel):
     deadline: CustomDateString
 
 
+class FLRegistrierungReminderData(BaseReadModel):
+    """The two signatories' weekly word that confirmed pupils wait for the team's answer, and where it is given, signed in."""
+
+    kind: Literal["registrierung_reminder"]
+    team: str
+    team_id: CustomObjectId
+    saison_id: str
+    waiting: int = Field(ge=1)
+
+
 class FLRegistrierungAbsageData(BaseReadModel):
     """A team's decline, to a pupil whose address was confirmed."""
 
@@ -408,6 +418,7 @@ class FLInvitationData(BaseReadModel):
     # The junction row's name: a seat holding two teams tells them apart by it.
     team: str
     saison_id: str
+    token: CustomNonEmptyString
     # Whether a link the team's seats were mailed earlier was revoked since, so the one they hold no longer opens.
     replaces_mailed_link: bool
 
@@ -445,13 +456,14 @@ class FLBewerbungZusageData(BaseReadModel):
 
 
 class FLBewerbungAbsageData(BaseReadModel):
-    """A decline, to one person of the application, with the administrator's reason verbatim."""
+    """A decline, to one person of the application."""
 
     kind: Literal["bewerbung_absage"]
     team: str
     saison_id: str
     seats: list[FLKontaktSeat] = Field(min_length=1)
-    reason: str
+    # The administrator's reason verbatim, null for a person who never proved the address is theirs.
+    reason: str | None
 
 
 class FLBewerbungObjectionData(BaseReadModel):
@@ -526,6 +538,7 @@ FLOutboxData = Annotated[
     | FLAustrittNoticeData
     | FLAustrittDepartedData
     | FLRegistrierungLinkData
+    | FLRegistrierungReminderData
     | FLRegistrierungAbsageData
     | FLKaderNoticeData
     | FLKaderReleaseData
@@ -571,6 +584,7 @@ type FLOutboxKind = Literal[
     "austritt_notice",
     "austritt_departed",
     "registrierung_confirmation",
+    "registrierung_reminder",
     "registrierung_absage",
     "kader_admitted",
     "kader_retired",
@@ -622,8 +636,8 @@ class FLOutboxLink(BaseModel):
     # being sent one link for both.
     paths: list[Annotated[str, StringConstraints(pattern=r"^([a-z_]+\.)*token_hashes$")]] = Field(min_length=1)
     # The paths of the recipient's address on the record, the link minting only while each still holds the row's `to` and
-    # the mail dropped otherwise; empty where the record holds none, as on a team's registration link.
-    addresses: list[Annotated[str, StringConstraints(pattern=r"^[a-z_]+(\.[a-z_]+)*$")]]
+    # the mail dropped otherwise.
+    addresses: list[Annotated[str, StringConstraints(pattern=r"^[a-z_]+(\.[a-z_]+)*$")]] = Field(min_length=1)
     # Set where the fresh link supersedes every link the arrays held; clear where the earlier ones stay valid beside it.
     replaced: bool
 

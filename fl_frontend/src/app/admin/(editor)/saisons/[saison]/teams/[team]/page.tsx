@@ -3,10 +3,11 @@ import { notFound } from "next/navigation";
 import { boxRulesOf } from "@/core/action";
 import { getAdminHolder } from "@/core/auth/guards";
 import { now } from "@/core/clock";
+import { frontend_config } from "@/core/config";
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 import { dayIn, dayOf, formatDate } from "@/core/format";
-import { ROUTES } from "@/core/routes";
+import { registrierungLinkTo, ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { removePicture } from "@/features/reports/removalActs";
 import { RemovalDialog } from "@/features/reports/RemovalDialog";
@@ -71,7 +72,10 @@ function rowOf(read: FLTeamSaisonAdminResponse, membership: FLTeamMembership, li
     seats: seatsOf(membership),
     invitation: {
       facts: linkFactsOf(link, saison),
-      live: link.invitation?.id ?? null,
+      live:
+        link.invitation === null
+          ? null
+          : { id: link.invitation.id, link: registrierungLinkTo(new URL(frontend_config.AUTH_URL).origin, link.invitation.token) },
       sendLocked: sendLockOf(link, saison),
     },
     waiting: read.kader_waiting.map((pupil) => ({

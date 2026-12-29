@@ -16,11 +16,9 @@ from app.api.invitations.schemas import (
     FLInvitation,
     FLInvitationMailPayload,
     FLInvitationMailResponse,
-    FLInvitationMintResponse,
     FLTeamLinkState,
 )
 from app.api.invitations.services import (
-    WITHOUT_TOKEN_HASH,
     build_live_team_filter,
     build_replaced_mailed_filter,
     compose_invitation,
@@ -355,7 +353,7 @@ async def get_team_saison_admin(
         pull_whole_from_db(collection=saisons_collection, db_filter={"_id": {"$in": held_saison_ids}}, projection=["status"]),
         spiele_collection.find_one(build_team_spiele_filter(saison_id=saison_id, team_id=team_id), {"_id": 1}),
         # `find_one` rather than `pull_one_from_db`: a team legitimately holds no live invitation, which is no 404.
-        invitations_collection.find_one(build_live_team_filter(saison_id=saison_id, team_id=team_id), WITHOUT_TOKEN_HASH),
+        invitations_collection.find_one(build_live_team_filter(saison_id=saison_id, team_id=team_id)),
         # The squad index's collation, without which the read walks every squad row of every kept season.
         aggregate_many_from_db(
             collection=saison_spieler_collection,
@@ -1187,7 +1185,7 @@ async def resend_kontakt_confirmation(
 
 @router.post(
     f"{by_id('team_id')}/saisons/{{saison_id}}/invitation",
-    status_code=201,
+    status_code=status.HTTP_204_NO_CONTENT,
     summary="Mint this team's registration link for a season",
 )
 async def post_invitation(
@@ -1198,16 +1196,11 @@ async def post_invitation(
     saisons_collection: SaisonsCollection,
     db: DBClient,
     today: GermanDay,
-) -> FLInvitationMintResponse:
+) -> None:
     """Mint the link a team's players register through, revoking whatever link that team held for this season.
 
-    The raw link is in this answer and in no other, the row storing only its hash, and it opens for as long as the season's
-    registration window does, judged afresh at each opening.
+    It opens for as long as the season's registration window does, judged afresh at each opening.
     """
-
-    # Outside the callback: `transact` may run it again, and a fresh value per attempt would
-    # answer a raw link whose hash is not the one the winning attempt stored.
-    raw_token, token_hash = mint_token()
 
     async def mint_the_link(session: AsyncClientSession) -> None:
         saison_raw = await pull_one_from_db(collection=saisons_collection, db_filter={"_id": saison_id}, projection=["status"], session=session)
@@ -1230,13 +1223,9 @@ async def post_invitation(
             session=session,
         )
 
-        document = compose_invitation(
-            saison_id=saison_id,
-            team_id=team_id,
-            token_hashes=[token_hash],
-            # Minted for copying: nothing is mailed until the team's own press owes it.
-            sent_at=None,
-        )
+        token, _ = mint_token()
+        # Nothing is mailed until the team's own press owes it.
+        document = compose_invitation(saison_id=saison_id, team_id=team_id, token=token, sent_at=None)
         await post_one_to_db(collection=invitations_collection, document=document, session=session)
         await record_act(
             collection=invitations_collection, action="team.invitation_created", record_id=team_id, label=str(row["name"]), session=session
@@ -1245,8 +1234,6 @@ async def post_invitation(
     # One transaction over the revoke and the mint: `uniq_invitation_live` refuses the second live row
     # outright, so the two landing apart would leave the mint failing against the team's own old link.
     await transact(db, mint_the_link)
-
-    return FLInvitationMintResponse(token=raw_token)
 
 
 @router.delete(
@@ -1305,8 +1292,7 @@ async def post_invitation_mail(
 ) -> FLInvitationMailResponse:
     """Owe this team's live registration link to every seat whose own person has confirmed it, one mail each, `mailed` counting them.
 
-    Each mail mints a link of its own at its hand-out, so a copied link stays valid beside them, and a second press on
-    one day owes nothing again.
+    A second press on one day owes nothing again.
     """
 
     async def owe_the_link(session: AsyncClientSession) -> FLInvitationMailResponse:
@@ -1322,7 +1308,7 @@ async def post_invitation_mail(
         live = await pull_one_from_db(
             collection=invitations_collection,
             db_filter={"_id": mail_data.invitation_id, **build_live_team_filter(saison_id=saison_id, team_id=team_id)},
-            projection=["sent_at"],
+            projection=["sent_at", "token"],
             session=session,
         )
         # Its first mail alone says a mailed link died: a later day's mail of the same link replaces nothing.
@@ -1355,6 +1341,7 @@ async def post_invitation_mail(
             session=session,
             mails=owed_invitation_mails(
                 invitation_id=mail_data.invitation_id,
+                token=str(live["token"]),
                 team_id=team_id,
                 team_name=str(row["name"]),
                 saison_id=saison_id,

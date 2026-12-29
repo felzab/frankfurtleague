@@ -770,6 +770,14 @@ export const SERVER_COPY = catalogue({
         /** The page's deadline, around its day. */
         deadline: (day: string) => registrierungDeadline(day),
       },
+      reminder: {
+        subject: (team: string) => `Offene Registrierungen: ${team}`,
+        waiting: (team: string, count: number) =>
+          count === 1
+            ? `Eine Person hat sich für ${team} registriert und wartet auf deine Antwort.`
+            : `${formatNumber(count)} Personen haben sich für ${team} registriert und warten auf deine Antwort.`,
+        act: "Nimm sie in den Kader auf oder lehne ab.",
+      },
       absage: {
         subject: (team: string) => `${ADMIN_COPY.actionLog.action["registrierung.declined"]}: ${team}`,
         /** The lead opens on the team's name, set semibold. */
@@ -848,6 +856,7 @@ export const SERVER_COPY = catalogue({
       austritt_notice: { name: "Austritt eines Gegners" },
       austritt_departed: { name: "Austritt des eigenen Teams", cases: { replaced: "Vor Saisonbeginn ersetzt" } },
       registrierung_confirmation: { name: COPY.page.registrierungConfirmation },
+      registrierung_reminder: { name: "Erinnerung an offene Registrierungen" },
       registrierung_absage: { name: ADMIN_COPY.actionLog.action["registrierung.declined"] },
       kader_admitted: {
         name: ADMIN_COPY.actionLog.action["registrierung.admitted"],
@@ -1056,6 +1065,11 @@ export const SERVER_COPY = catalogue({
       tickets: {
         question: "Wo gibt es Tickets im Vorverkauf?",
         answer: "Den Vorverkauf übernehmen die Teams selbst, meist in der Pause auf dem Schulhof. Danach gibt es Tickets nur noch am Spieltag.",
+      },
+      insurance: {
+        question: "Bin ich bei den Spielen versichert?",
+        answer:
+          "Die Spiele sind keine Schulveranstaltung. Die gesetzliche Schülerunfallversicherung gilt voraussichtlich nicht, und die Liga versichert dich nicht. Wir empfehlen eine eigene Unfall- und Haftpflichtversicherung.",
       },
       months: { question: "In welchen Monaten spielt die Liga?", answer: "Ungefähr von März bis September." },
       // The 30 is the league's usual limit, typed, since each season's own setting may differ.

@@ -472,6 +472,27 @@ class TestAcceptanceWaitsForEverySeat:
         assert {mail.data.note for mail in zusagen if isinstance(mail.data, FLBewerbungZusageData)} == {note}
 
 
+async def test_a_declines_reason_reaches_only_the_people_who_confirmed(mongo_replica_set_url: str):
+    """Whoever filled in the form may have typed a stranger's address, and the reason says something of the school."""
+
+    async with on_a_league(mongo_replica_set_url) as (database, client):
+        await database[Collection.BEWERBUNGEN].insert_one(
+            bewerbung_document(
+                UNCONFIRMED_BEWERBUNG,
+                team_id=EXISTING_OID,
+                kontakte=confirmed_kontakte(open_seat="ansprechperson"),
+                confirmations=CONFIRMATIONS,
+                confirmation_deadline="2126-02-15",
+            )
+        )
+        await decline(database, UNCONFIRMED_BEWERBUNG)
+        reasons = {
+            mail.data.seats[0]: mail.data.reason for mail in await drained(database, client) if isinstance(mail.data, FLBewerbungAbsageData)
+        }
+
+    assert reasons == {"trainer": DECISION_REASON, "ansprechperson": None, "stellvertretung": DECISION_REASON}
+
+
 async def seed_the_unusable_school(database: AsyncDatabase) -> Mapping[str, Any]:
     """One application whose school makes no club, stored and read back as it is, since nothing in the database judges the format."""
 

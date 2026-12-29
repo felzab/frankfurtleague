@@ -1473,11 +1473,11 @@ export interface FLBewerbung {
 }
 
 /**
- * A decline, to one person of the application, with the administrator's reason verbatim.
+ * A decline, to one person of the application.
  */
 export interface FLBewerbungAbsageData {
   kind: "bewerbung_absage";
-  reason: string;
+  reason: string | null;
   saison_id: string;
   /** @minItems 1 */
   seats: FLKontaktSeat[];
@@ -2187,12 +2187,14 @@ export interface FLGrantsListResponse {
 }
 
 /**
- * One team's live link as it is served: never its hash.
+ * One team's live link as the administration reads it.
  */
 export interface FLInvitation {
   /** @pattern ^[0-9a-fA-F]{24}$ */
   id: string;
   sent_at: string | null;
+  /** @minLength 1 */
+  token: string;
 }
 
 /**
@@ -2203,6 +2205,8 @@ export interface FLInvitationData {
   replaces_mailed_link: boolean;
   saison_id: string;
   team: string;
+  /** @minLength 1 */
+  token: string;
 }
 
 export type FLInvitationSkipReason = (typeof FLInvitationSkipReason)[keyof typeof FLInvitationSkipReason];
@@ -2241,14 +2245,6 @@ export interface FLInvitationMailPayload {
 export interface FLInvitationMailResponse {
   /** @minimum 0 */
   mailed: number;
-}
-
-/**
- * A freshly minted registration link, and the only answer that ever carries its raw value: no later read recovers it.
- */
-export interface FLInvitationMintResponse {
-  /** @minLength 1 */
-  token: string;
 }
 
 export type FLSpielerStufe = (typeof FLSpielerStufe)[keyof typeof FLSpielerStufe];
@@ -2789,6 +2785,7 @@ export interface FLOpenRegistrierung {
  * One team's pending registrations for one season, newest first.
  */
 export interface FLOpenRegistrierungenResponse {
+  invitation_token: string | null;
   kader_room: FLKaderRoom;
   registrierungen: FLOpenRegistrierung[];
   saison_id: string;
@@ -3041,6 +3038,19 @@ export interface FLRegistrierungLinkData {
   team: string;
 }
 
+/**
+ * The two signatories' weekly word that confirmed pupils wait for the team's answer, and where it is given, signed in.
+ */
+export interface FLRegistrierungReminderData {
+  kind: "registrierung_reminder";
+  saison_id: string;
+  team: string;
+  /** @pattern ^[0-9a-fA-F]{24}$ */
+  team_id: string;
+  /** @minimum 1 */
+  waiting: number;
+}
+
 export type FLRegistrierungDecisionReason = "other_person";
 
 /**
@@ -3134,6 +3144,7 @@ export interface FLOutboxHandout {
     | FLAustrittNoticeData
     | FLAustrittDepartedData
     | FLRegistrierungLinkData
+    | FLRegistrierungReminderData
     | FLRegistrierungAbsageData
     | FLKaderNoticeData
     | FLKaderReleaseData

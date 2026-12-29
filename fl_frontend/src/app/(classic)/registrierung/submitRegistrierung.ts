@@ -10,7 +10,6 @@ import { refusedAs } from "@/core/errors";
 import { registrierungenPostRegistrierung } from "@/core/generated/client/sdk";
 import { RegistrierungenPostRegistrierungBody } from "@/core/generated/zod/inputs";
 import { IDEMPOTENCY_KEY_FIELD, IDEMPOTENCY_KEY_HEADER } from "@/core/idempotencyKey";
-import { forgetMailedLink } from "@/core/mailedLink";
 import { ROUTES } from "@/core/routes";
 
 import { endOf, readInvitation, TEAM_LINK_INVALID } from "./invitation";
@@ -62,7 +61,6 @@ export const submitRegistrierung = action({
       const end = view === null ? TEAM_LINK_INVALID : endOf(view);
       return end === null ? { ok: false, reason: COPY.shared.failure.stale } : { ok: true, value: end };
     }
-    await forgetMailedLink(ROUTES.registrierung.path());
     redirect(ROUTES.registrierungDone.path());
   },
 });

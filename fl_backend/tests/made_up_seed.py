@@ -984,7 +984,7 @@ class MadeUpLeague:
         for project in PROJECTS:
             registering = project["registering"]
             invitation = self.invitations.get(registering["team"])
-            if invitation is None or invitation["token_hashes"] != [hash_token(registering["token"])]:
+            if invitation is None or invitation["token"] != registering["token"]:
                 raise ValueError(
                     f"the registration journey opens {registering['token']}, which is no link the seed mints for {registering['team']}"
                 )

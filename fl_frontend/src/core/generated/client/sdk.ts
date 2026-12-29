@@ -64,7 +64,6 @@ import type {
   FLGrantsListResponse,
   FLInvitationMailPayload,
   FLInvitationMailResponse,
-  FLInvitationMintResponse,
   FLInvitationsMailResponse,
   FLInvitationViewResponse,
   FLKaderResponse,
@@ -870,7 +869,7 @@ export const getBewerbungenDeclineBewerbungUrl = (bewerbungId: string) => {
 };
 
 /**
- * Decline an application with the reason given, mailed verbatim to each person the application mailed.
+ * Decline an application, mailing each person it mailed, and the reason verbatim to those who confirmed their seat.
  *
  * What the school submitted stays as it was, the record the decision was taken against.
  * @summary Decline a Bewerbung
@@ -1633,11 +1632,11 @@ export const getRegistrierungenSweepRegistrierungenUrl = () => {
 };
 
 /**
- * Erase each season's due registrations, as of today in Europe/Berlin.
+ * Erase each season's due registrations, as of today in Europe/Berlin, and remind the teams a pupil waits on.
  *
  * A declined one goes once its wait after the decision has run out, an unconfirmed one past its deadline, and every one
  * still undecided once the season is `past` or its year over; a clock whose erasure fails is counted in `failed` and met again next pass.
- * @summary Run every season's registration retention clocks
+ * @summary Run every season's registration clocks
  */
 export const registrierungenSweepRegistrierungen = async (
   options?: Parameters<typeof systemKeyPassTransport>[1],
@@ -3369,16 +3368,15 @@ export const getTeamsPostInvitationUrl = (teamId: string, saisonId: string) => {
 /**
  * Mint the link a team's players register through, revoking whatever link that team held for this season.
  *
- * The raw link is in this answer and in no other, the row storing only its hash, and it opens for as long as the season's
- * registration window does, judged afresh at each opening.
+ * It opens for as long as the season's registration window does, judged afresh at each opening.
  * @summary Mint this team's registration link for a season
  */
 export const teamsPostInvitation = async (
   teamId: string,
   saisonId: string,
   options?: Parameters<typeof adminKeyTransport>[1],
-): Promise<FLInvitationMintResponse> => {
-  return adminKeyTransport<FLInvitationMintResponse>(getTeamsPostInvitationUrl(teamId, saisonId), {
+): Promise<void> => {
+  return adminKeyTransport<void>(getTeamsPostInvitationUrl(teamId, saisonId), {
     ...options,
     method: "POST",
   });
@@ -3391,8 +3389,7 @@ export const getTeamsPostInvitationMailUrl = (teamId: string, saisonId: string) 
 /**
  * Owe this team's live registration link to every seat whose own person has confirmed it, one mail each, `mailed` counting them.
  *
- * Each mail mints a link of its own at its hand-out, so a copied link stays valid beside them, and a second press on
- * one day owes nothing again.
+ * A second press on one day owes nothing again.
  * @summary Mail this team's live registration link to its confirmed contact seats
  */
 export const teamsPostInvitationMail = async (

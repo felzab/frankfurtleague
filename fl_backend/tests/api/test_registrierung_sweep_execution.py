@@ -1,6 +1,6 @@
 from collections.abc import AsyncGenerator, Mapping
 from contextlib import asynccontextmanager
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -10,6 +10,7 @@ from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.registrierungen.system_router import sweep_registrierungen
+from app.core.clock import german_day
 from app.core.collections import Collection
 from app.shared.tokens import hash_token
 from tests.acts import deletions_of
@@ -18,6 +19,7 @@ from tests.config import SYSTEM_AUTH, build_test_config
 from tests.database import a_clean_database, refuse_writes_breaking
 from tests.documents import (
     SPIELER_TEXT_VERSION,
+    kontaktperson_document,
     own_einwilligung_document,
     rules_document,
     saison_document,
@@ -141,8 +143,8 @@ async def on_a_league(
         yield database, client
 
 
-async def sweep(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-    return await sweep_registrierungen(**wired(sweep_registrierungen, database), db=client, today=TODAY)
+async def sweep(database: AsyncDatabase, client: AsyncMongoClient, *, now: datetime = NOW) -> Any:
+    return await sweep_registrierungen(**wired(sweep_registrierungen, database), db=client, today=german_day(now), germany_now=now)
 
 
 async def stored(database: AsyncDatabase, registrierung_id: ObjectId) -> Mapping[str, Any] | None:
@@ -187,6 +189,30 @@ class TestTheSaisonsOwnEnd:
         assert [(saison, count) for _, saison, count, _ in erasures] == [(OTHER_SAISON_ID, 1), (SAISON_ID, 2), (SAISON_ID, 4)]
         # The two declined ones the decline clock leaves: the season's end takes no decided row.
         assert left == [DECIDED_INSIDE_OID, DECIDED_UNDATED_OID]
+
+
+class TestTheTeamsReminder:
+    async def test_the_two_signatories_are_told_after_three_days_and_then_once_a_week(self, mongo_replica_set_url: str):
+        """Sent every hour, or never, nothing else shows it: the pass runs unwatched and a pupil waiting says nothing."""
+
+        seats = {
+            seat: kontaktperson_document(
+                seat.capitalize(), email=f"{seat}@example.org", phone="+49 69 90009111", confirmed_at=MAILED_ON_THE_MARK
+            )
+            for seat in ("trainer", "ansprechperson", "stellvertretung")
+        }
+        async with on_a_league(mongo_replica_set_url) as (database, client):
+            await database[Collection.SAISON_TEAMS].update_one(
+                {"team_id": TEAM_OID}, {"$set": {"kontakte": {**seats, "trainer_is_also": None}}}
+            )
+            owed = []
+            for now in (NOW - timedelta(days=1), NOW, NOW + timedelta(hours=1), NOW + timedelta(days=6), NOW + timedelta(days=7)):
+                await sweep(database, client, now=now)
+                owed.append(await database[Collection.OUTBOX].count_documents({"kind": "registrierung_reminder"}))
+            told = await database[Collection.OUTBOX].distinct("to")
+
+        assert owed == [0, 2, 2, 2, 4]
+        assert told == ["ansprechperson@example.org", "stellvertretung@example.org"]
 
 
 class TestOneRowHoldsBackNoOther:

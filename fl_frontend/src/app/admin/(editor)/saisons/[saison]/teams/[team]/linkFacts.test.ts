@@ -7,7 +7,7 @@ import { linkFactsOf, sendLockOf } from "./linkFacts";
 import type { FLTeamLinkState } from "@/core/generated/client/types";
 
 const SENT: FLTeamLinkState = {
-  invitation: { id: "6890a1b2c3d4e5f607260011", sent_at: "2026-09-02" },
+  invitation: { id: "6890a1b2c3d4e5f607260011", token: "Token", sent_at: "2026-09-02" },
   running: true,
   paused: false,
   skipped: "already_sent",

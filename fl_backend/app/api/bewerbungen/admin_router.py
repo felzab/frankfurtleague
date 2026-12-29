@@ -96,6 +96,7 @@ from app.core.readonly import ReadCollection
 from app.core.recording import record_act
 from app.core.routing import DRY_RUN_PASSED, SAFE_WHEN, DryRun, by_id, dry_run_passed
 from app.core.transactions import transact
+from app.shared.einwilligung import seat_is_confirmed
 from app.shared.schemas.bounds import LIST_LIMIT_DEFAULT
 from app.shared.schemas.custom import CustomObjectId
 from app.shared.schemas.literals import FLKontaktSeat
@@ -326,7 +327,7 @@ async def decline_bewerbung(
     today: GermanDay,
     germany_now: GermanyNow,
 ) -> None:
-    """Decline an application with the reason given, mailed verbatim to each person the application mailed.
+    """Decline an application, mailing each person it mailed, and the reason verbatim to those who confirmed their seat.
 
     What the school submitted stays as it was, the record the decision was taken against.
     """
@@ -364,7 +365,9 @@ async def decline_bewerbung(
                         team=team,
                         saison_id=str(stored_raw["saison_id"]),
                         seats=seats,
-                        reason=decline_data.reason,
+                        reason=decline_data.reason
+                        if any(seat_is_confirmed((stored_raw["kontakte"] or {}).get(seat)) for seat in seats)
+                        else None,
                     ),
                 )
                 for email, seats in people_with_address(
