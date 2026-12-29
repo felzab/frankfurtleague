@@ -157,12 +157,10 @@ def valid_documents() -> dict[Collection, dict[str, Any]]:
         ),
         Collection.SPIELBERICHTE: spielbericht_document(spiel),
         Collection.AUFSTELLUNGEN: aufstellung_document(spiel, TEAM_OID, starters=[SPIELER_OID]),
-        # A live change as the start stores it, its instants dates, which every read takes; and the carry an earlier
-        # effect of the address left owed on it, which the record keeps beside its live fields as the model reads them.
+        # A live change as the start stores it, its instants dates, which every read takes.
         Collection.ADDRESS_CHANGES: {
             "_id": ADDRESS_CHANGE_OID,
             **address_change_document(address="alt@example.invalid", email="neu@example.invalid", token_hash="a" * 64, day="2026-03-16"),
-            "move": {"old": "vorher@example.invalid", "new": "alt@example.invalid"},
         },
     }
 

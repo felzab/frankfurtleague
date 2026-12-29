@@ -10,26 +10,15 @@ import { pageMetadata } from "@/shared/utils/metadata";
 import { startAddressChange } from "./signInActs";
 import { SignInBoxes } from "./SignInBoxes";
 
+import type { Copy } from "@/core/copy";
 import type { FLAccountAddressChangeOpen } from "@/core/generated/client/types";
-import type { Pending } from "./SignInBoxes";
 
 export const metadata = pageMetadata(ROUTES.accountSignIn);
 
 /** Worded on the server, where the deadline is written in the league's time zone. */
-function pendingOf(open: FLAccountAddressChangeOpen): Pending {
+function pendingOf({ email, valid_until, effective_from }: FLAccountAddressChangeOpen): Copy {
   const { pending } = ACCOUNT_COPY.address;
-  const address = { record: open.email };
-  // The person's own change asks the address on file's link first, then the new address's own; a holder's then waits.
-  const sentence = {
-    previous_address: pending.previous(address, open.valid_until),
-    new_address: pending.new(address, open.valid_until),
-    waiting_period: open.effective_from === null ? pending.new(address, null) : pending.waiting(address, open.effective_from),
-  }[open.waits_on];
-  return {
-    sentence,
-    lapsed: open.expired,
-    own: open.way === "account",
-  };
+  return effective_from === null ? pending.new(email, valid_until) : pending.waiting(email, effective_from);
 }
 
 async function SignInContent() {
@@ -41,7 +30,7 @@ async function SignInContent() {
       pending={change.open === null ? null : pendingOf(change.open)}
       touch={served.isAdmin}
       lastOwner={subject.records.admin_tier === "owner" ? COPY.shared.afterHandover : undefined}
-      addressRules={boxRulesOf(startAddressChange)}
+      rules={boxRulesOf(startAddressChange)}
     />
   );
 }

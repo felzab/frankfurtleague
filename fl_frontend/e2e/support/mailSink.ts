@@ -26,10 +26,10 @@ export async function filedMessages(): Promise<ReadonlySet<string>> {
 }
 
 /** The code a message filed after `before` carries to `address`, waited for as the send is. */
-export async function mailedCode(address: string, before: ReadonlySet<string>): Promise<string> {
+export async function mailedCode(address: string, before: ReadonlySet<string>, subject = CODE_SUBJECT): Promise<string> {
   // The code stands on a line of its own in the plain-text part.
-  const code = (await mailedMessage(address, CODE_SUBJECT, before)).find((line) => /^\d{6}$/.test(line));
-  if (code === undefined) throw new Error(`the sign-in mail to ${address} carries no code`);
+  const code = (await mailedMessage(address, subject, before)).find((line) => /^\d{6}$/.test(line));
+  if (code === undefined) throw new Error(`the mail „${subject}“ to ${address} carries no code`);
   return code;
 }
 

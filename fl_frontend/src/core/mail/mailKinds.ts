@@ -7,7 +7,7 @@ import {
   buildAddressChangeEmail,
   buildAddressChangeNoticeEmail,
 } from "./addressChangeEmail";
-import { buildCodeEmail } from "./authEmail";
+import { buildAddressCodeEmail, buildCodeEmail } from "./authEmail";
 import { buildBanEmail } from "./banListEmail";
 import {
   buildBewerbungAbsageEmail,
@@ -102,6 +102,7 @@ function minted({ token, origin }: Handout): MailLink {
  */
 const MAIL_KINDS: { [A in OutboxKind]: MailBuilder<A> } = {
   sign_in_code: (_data, { secret, origin }) => buildCodeEmail(secretOf(secret), origin),
+  address_code: (data, { secret, origin }) => buildAddressCodeEmail(data, secretOf(secret), origin),
   passkey_added: buildPasskeyEmail,
   passkey_erased: buildPasskeyEmail,
   account_erasure: (_data, { secret, origin }) => buildErasureEmail({ origin, token: secretOf(secret) }),
@@ -131,9 +132,8 @@ const MAIL_KINDS: { [A in OutboxKind]: MailBuilder<A> } = {
   ban: buildBanEmail,
   grant: buildGrantEmail,
   withdrawal_notice: buildWithdrawalNoticeEmail,
-  address_change_link: (data, handout) => buildAddressChangeEmail(data, minted(handout)),
-  // The stop link, minted into the change's `stop.token_hashes`.
-  address_change_notice: (data, handout) => buildAddressChangeNoticeEmail(data, minted(handout)),
+  address_change_link: (_data, handout) => buildAddressChangeEmail(minted(handout)),
+  address_change_notice: (_data, handout) => buildAddressChangeNoticeEmail(minted(handout)),
   address_change_effective: buildAddressChangeEffectiveEmail,
   address_change_discarded: buildAddressChangeDiscardedEmail,
   bewerbung_confirmation: (data, handout) => buildBewerbungConfirmationEmail(data, minted(handout)),

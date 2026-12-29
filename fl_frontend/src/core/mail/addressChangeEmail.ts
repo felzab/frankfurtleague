@@ -4,50 +4,28 @@ import { ADDRESS_CHANGE_VALID_HOURS, ADDRESS_CHANGE_WAITING_PERIOD } from "../ad
 import { ACCOUNT_COPY } from "../copy/account";
 import { COPY } from "../copy/shared";
 import { formatInstant } from "../format";
-import { GRANT_WAIT } from "../grant";
 import { mailedLinkTo, ROUTES } from "../routes";
 import { SERVER_COPY } from "../serverCopy";
 
-import type {
-  FLAddressChangeDiscardedData,
-  FLAddressChangeEffectiveData,
-  FLAddressChangeLinkData,
-  FLAddressChangeNoticeData,
-} from "../generated/client/types";
-import type { Mail, Paragraph } from "./emailShell";
+import type { FLAddressChangeDiscardedData, FLAddressChangeEffectiveData } from "../generated/client/types";
+import type { Mail } from "./emailShell";
 import type { MailLink, MailOrigin } from "./mailKinds";
 
 const WORDS = SERVER_COPY.addressChange;
 
-/** Both mails of the person's own change state the link's lifetime, which the backend refuses past. */
-const LINK_VALID: Paragraph = [SERVER_COPY.mail.linkValidFor(ADDRESS_CHANGE_VALID_HOURS)];
-
 /** The link to the new address, asking only whether the mailbox is theirs and naming no record, the change moving every one. */
-export function buildAddressChangeEmail({ way, holder }: FLAddressChangeLinkData, { origin, token }: MailLink): Mail {
+export function buildAddressChangeEmail({ origin, token }: MailLink): Mail {
   // One wording for the mail's subject, its button and the title of the page the button opens.
   const subjectLine = COPY.shared.withObject(COPY.shared.emailAddress, "confirm");
-  const button = { label: subjectLine, href: mailedLinkTo(origin, ROUTES.addressChangeConfirmation, token) };
-
-  // The person's own change, the address on file having confirmed it first: the page's question, its title the button.
-  if (way === "account") {
-    return {
-      audience: "security",
-      subjectLine,
-      origin,
-      paragraphs: [
-        holder === null ? [WORDS.new.question] : [WORDS.new.question, SERVER_COPY.mail.addressChange.holderWait(GRANT_WAIT)],
-        LINK_VALID,
-      ],
-      button,
-    };
-  }
-
   return {
     audience: "security",
     subjectLine,
     origin,
-    paragraphs: [[SERVER_COPY.mail.addressChange.administrator.lead, WORDS.new.waits(ADDRESS_CHANGE_WAITING_PERIOD)], LINK_VALID],
-    button,
+    paragraphs: [
+      [SERVER_COPY.mail.addressChange.administrator.lead, WORDS.new.waits(ADDRESS_CHANGE_WAITING_PERIOD)],
+      [SERVER_COPY.mail.linkValidFor(ADDRESS_CHANGE_VALID_HOURS)],
+    ],
+    button: { label: subjectLine, href: mailedLinkTo(origin, ROUTES.addressChangeConfirmation, token) },
   };
 }
 
@@ -55,26 +33,7 @@ export function buildAddressChangeEmail({ way, holder }: FLAddressChangeLinkData
  * The mail to the address on file, naming no new address, since the change may be somebody else's mistake or a pretext
  * and a mail travels further than the page it links.
  */
-export function buildAddressChangeNoticeEmail({ way, holder }: FLAddressChangeNoticeData, { origin, token: stopToken }: MailLink): Mail {
-  // The person's own change asks the address on file first: its link confirms or declines the change.
-  if (way === "account") {
-    // One wording for the mail's subject and its button, the act the mail asks for.
-    const confirm = COPY.shared.withObject(COPY.shared.addressChange.change, "confirm");
-    return {
-      audience: "security",
-      subjectLine: confirm,
-      origin,
-      paragraphs: [
-        [
-          WORDS.previous.question,
-          holder === null ? SERVER_COPY.mail.addressChange.previousEffect : SERVER_COPY.mail.addressChange.holderWait(GRANT_WAIT),
-        ],
-        LINK_VALID,
-      ],
-      button: { label: confirm, href: mailedLinkTo(origin, ROUTES.addressChangeConfirmation, stopToken) },
-    };
-  }
-
+export function buildAddressChangeNoticeEmail({ origin, token }: MailLink): Mail {
   const { noticeSubject, noticeLead, waits, noticeStop } = SERVER_COPY.mail.addressChange.administrator;
   return {
     audience: "security",
@@ -83,7 +42,7 @@ export function buildAddressChangeNoticeEmail({ way, holder }: FLAddressChangeNo
     origin,
     paragraphs: [[noticeLead, waits(ADDRESS_CHANGE_WAITING_PERIOD), noticeStop]],
     // The stop: no link approves anything.
-    button: { label: ACCOUNT_COPY.address.stop, href: mailedLinkTo(origin, ROUTES.addressChangeConfirmation, stopToken) },
+    button: { label: ACCOUNT_COPY.address.stop, href: mailedLinkTo(origin, ROUTES.addressChangeConfirmation, token) },
   };
 }
 

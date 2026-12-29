@@ -2,7 +2,7 @@ from fastapi import APIRouter, status
 from pymongo.asynchronous.client_session import AsyncClientSession
 
 from app.api.account.services import club_named_with, tell_the_holders_of_the_withdrawal_in_session
-from app.api.address_change.crud import known_to_the_new_mailbox, others_naming
+from app.api.address_change.crud import others_naming
 from app.api.grants.crud import read_grants
 from app.api.identity.crud import count_spiele_to_come, ended_by_hand, erase_everything, resolve_subject
 from app.api.identity.lookup import ErasureHandles, SubjectLookup
@@ -112,8 +112,7 @@ async def get_account_erasure_view(
 ) -> FLAccountErasureViewResponse:
     """What `POST /identity/self/erasure` would remove or empty for the signed-in address, by kind and by name, and nothing else.
 
-    Another address's pending change naming this one is counted and not named once its link has reached this mailbox,
-    since its records are not this address's until it takes effect.
+    Another address's pending change naming this one is counted and not named, since its records are not this address's until it takes effect.
     """
 
     subject = await resolve_subject(
@@ -146,8 +145,7 @@ async def get_account_erasure_view(
         pupil_row=subject.spieler,
         kader_rows=kader_rows,
         registrierung_rows=subject.registrierungen,
-        # The person's own preview counts only what reached their mailbox, which an administrator's request has not yet.
-        address_change_rows=known_to_the_new_mailbox(others_naming(subject.address_change, identifier)),
+        address_change_rows=others_naming(subject.address_change, identifier),
         registrierung_junctions=registrierung_junctions,
         spiele=await count_spiele_to_come(subject, spiele_collection=spiele_collection, now=germany_now, session=session),
     )

@@ -563,10 +563,8 @@ pages of their matches. Nothing stores who is in one.
 **Whatever the role, a pending change of their address and its owed notices are read apart.** The
 address tool, `/admin/address-changes`, lists every running change with its new address, a holder's
 to the owner alone; the editors show only that a change waits. A notice an ended change still owes
-either address sits in `outbox` (`to`), and an effect's owed account carry on the change itself
-(`address_changes.move.old`, `address_changes.move.new`); no page renders any of these, and a
-read-only query on those fields finds them, run with `mongosh --file`
-([section 23](#23-a-sitting-against-the-cluster)).
+either address sits in `outbox` (`to`); no page renders it, and a read-only query on that field
+finds it, run with `mongosh --file` ([section 23](#23-a-sitting-against-the-cluster)).
 
 **Anybody who has signed in is in the sign-in store too, and no erasure leaves their account
 behind.** A person's first sign-in writes their `user` row and a session in the `auth` database,
@@ -625,12 +623,11 @@ registration and grant the address holds, and an open report of a picture, so on
 whole.
 
 - **The person can still sign in.** Point them to Konto's „Anmeldung“ page, `/account/signin`, and
-  its box „E-Mail-Adresse“. They type the new address under „Neue E-Mail-Adresse“ and press „Link
-  senden“, an administrator touching a passkey first, confirm the change by the link mailed to the
-  address on file, and then by the link that confirmation mails the new address, each within
-  `fl_backend/app/shared/schemas/bounds.py :: ADDRESS_CHANGE_VALID_HOURS` hours; declining at either
-  link ends it. Never start a change for a person who can sign in: a request arriving by mail proves
-  nothing about who sent it.
+  its box „E-Mail-Adresse“. They type the new address, press „Code senden“, an administrator
+  touching a passkey first, and enter the code mailed to the address on file and then the one mailed
+  to the new address. The change takes effect at once, signs out every other device and is told to
+  every holder of access where the person holds one. Never start a change for a person who can sign
+  in: a request arriving by mail proves nothing about who sent it.
 - **The address on file is gone**: the school or the provider says the mailbox was deleted. This is
   the one route on which the league hands records to a new mailbox without the old one's consent, so
   establish who is asking through a channel the league already holds and the request did not arrive
@@ -643,21 +640,18 @@ whole.
   change in the address tool, which asks for the two addresses alone. The new address confirms by
   link within `fl_backend/app/shared/schemas/bounds.py :: ADDRESS_CHANGE_VALID_HOURS` hours, and the
   change takes effect `:: ADDRESS_CHANGE_WAITING_PERIOD_DAYS` days later, judged again then: nothing
-  left to move ends it, and so does any entry naming the new address, confirmed or not, a grant and
-  an account still owed its carry among them, a holder's change taking the next bullet's rule; until
-  then the address on file, should it still be read, stops it by the link in its mail. A stopped
-  change means the mailbox is not gone: talk to the person before starting again.
-- **The address holds a grant of access.** The change waits whole,
-  `fl_backend/app/shared/schemas/bounds.py :: GRANT_WAIT_HOURS` hours after the new mailbox
-  confirmed, the old address working until the hourly pass switches it, and every holder in effect
-  is mailed at each step. That pass judges it on less, an entry nobody confirmed joining no two
-  people: nothing left to move ends it, and so do another pupil signing in on the new address where
-  a pupil row moves, a grant of the new address, an entry a person confirmed and an account still
-  owed its carry. Where the holder keeps a live referee row and an unconfirmed referee entry stands
-  at the new address, every pass fails to move it and logs it as passed over
-  ([section 9](#9-checking-that-the-hourly-passes-have-run)), until that entry's link lapses or an
-  administrator retires the entry. The tool starts a holder's change for the owner alone; the owner
-  discards it there, and the old address's stop link ends it too.
+  left to move ends it, and so does any entry naming the new address, confirmed or not, a grant
+  among them, a holder's change taking the next bullet's rule; until then the address on file,
+  should it still be read, stops it by the link in its mail. A stopped change means the mailbox is
+  not gone: talk to the person before starting again.
+- **The address holds a grant of access.** The tool starts such a change for the owner alone, who
+  discards it there, and every holder in effect is mailed as it is confirmed, stopped or done. The
+  hourly pass judges it on less, an entry nobody confirmed joining no two people: nothing left to
+  move ends it, and so do another pupil signing in on the new address where a pupil row moves, a
+  grant of the new address and an entry a person confirmed. Where the holder keeps a live referee
+  row and an unconfirmed referee entry stands at the new address, every pass fails to move it and
+  logs it as passed over ([section 9](#9-checking-that-the-hourly-passes-have-run)), until that
+  entry's link lapses or an administrator retires the entry.
 - **The mailbox has passed to somebody else**, a school account given to a new pupil say. Whoever
   holds the address on file can sign in as the person, stop every change started here and start one
   of their own, and no administrator's route overrides them. The remedy is outside the site: settle
@@ -668,16 +662,15 @@ whole.
   where a pupil row moves, or any entry names, confirmed or not, which the confirmation would refuse
   too: where the two addresses are one person's, the league merges their records by hand. A banned
   new address is refused nothing: its link stops at the hand-out.
-- **The owner's own mailbox, lost or hijacked.** The address on file answers an owner's own change,
-  so whoever holds it can decline or stop every attempt, and this tool refuses it: the way out is
-  §3's recovery write.
+- **The owner's own mailbox, lost or hijacked.** An owner's own change asks a code of the address on
+  file, and this tool refuses it: the way out is §3's recovery write.
 - **Re-send** a link in the address tool only while the change waits on the new mailbox, and not
   once another entry has taken the new address since the start. **Discard** a change there that
   turns out to be wrong. A change whose step lapses ends within the hour
   ([`../datenschutz.md`](../datenschutz.md#6-retention-is-bounded-where-a-bound-was-chosen)).
-- **Once a change takes effect**, the person signs in anew on the new address. Where their account
-  did not move with it, the account sweep deletes the replaced address's account within the hour
-  once nothing else references it ([section 9](#9-checking-that-the-hourly-passes-have-run)).
+- **Once a change started here takes effect**, the person signs in anew on the new address, an
+  administrator setting up a passkey again, and the account sweep deletes the replaced address's
+  account within the hour ([section 9](#9-checking-that-the-hourly-passes-have-run)).
 - **A referee who has not confirmed.** Correct `kontakt.email` in the referee editor. The save
   itself kills the link that went to the old mailbox, mints a fresh one and mails the corrected
   address, so nothing further is owed and the old link opens nothing. An address change moves no
@@ -700,7 +693,7 @@ whole.
   a seat an erasure emptied and a decided application, and never reaches a season row.
 
 **A person asking to change their own address is pointed to their account page.** Every account's
-address changes there, confirmed by the address on file's link and then by the new mailbox's; an
+address changes there, by a code of the address on file and then one of the new mailbox; an
 administrator starts a change only for a lost mailbox, as above. A person holding only contact seats
 changes theirs there too. Where they cannot sign in, an administrator may instead seat them afresh
 in the contacts editor under the new address, on a row still in its season: the seat is then a new
@@ -993,26 +986,24 @@ that did anything writes one `scheduler.pass` line carrying every job's counts, 
 writes `scheduler.job_failed` naming it:
 
 ```bash
-docker compose logs --since 2h frontend | grep -E 'scheduler\.(pass|job_failed)|outbox\.given_up|address_change\.(account_not_moved|carry_failed)|account\.(references_failed|passkeys_failed|delete_failed)|grants\.passkeys_not_deleted'
+docker compose logs --since 2h frontend | grep -E 'scheduler\.(pass|job_failed)|outbox\.given_up|account\.(references_failed|passkeys_failed|delete_failed)|grants\.passkeys_not_deleted'
 docker compose logs --since 2h backend | grep -E 'transactions\.(row_passed_over|pass_cut)'
 ```
 
-| Line or count                                                      | What it means                                                                                 | What to do                                                                                                                                                                                                                                                      |
-| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| No ping                                                            | The timer or a drain is stuck                                                                 | Recreate the frontend: `docker compose up -d --wait --force-recreate frontend`                                                                                                                                                                                  |
-| `scheduler.job_failed`                                             | That job, or each of its calls that failed, one line apiece; every other job ran              | Read the backend's lines under the line's trace id                                                                                                                                                                                                              |
-| A `_failed` count above zero, or `<job> left <n>`                  | Rows passed over; the pass itself finished                                                    | Find each in `transactions.row_passed_over` and repair its record                                                                                                                                                                                               |
-| `transactions.row_passed_over`                                     | One row the pass could not write, or a season it passed over whole, named by id; it stays due | Repair the record its error names; the next pass takes it                                                                                                                                                                                                       |
-| `transactions.pass_cut`                                            | The pass reached its deadline; what it saved stands                                           | Nothing: the next pass goes on from that row                                                                                                                                                                                                                    |
-| `stored_data_invalid` naming pupils left out of the deletion       | A stored address no request matches, which only a hand edit leaves                            | Rewrite the address by hand, as below                                                                                                                                                                                                                           |
-| `address_change.carry_failed`                                      | A confirmed change's account was not carried                                                  | Nothing: the next pass carries it                                                                                                                                                                                                                               |
-| `address_change.account_not_moved` at `WARN`, `reason: "occupied"` | The new address held an account of its own                                                    | Nothing: the person signs in there anew                                                                                                                                                                                                                         |
-| `account.passkeys_failed`                                          | Passkeys at an address holding no grant were not deleted                                      | Nothing: the next pass asks again                                                                                                                                                                                                                               |
-| `account left <n>`                                                 | Accounts or passkey holders the pass could not judge or delete                                | Read the `account.` lines; `account.references_failed` carrying `no_owner` takes the row below, and recurs every pass until repaired                                                                                                                            |
-| `account.references_failed` carrying `no_owner`                    | The backend reads no live `owner` grant, so the account sweep deletes nothing                 | Repair `DB_BASE_NAME` in `docker-compose.yml`, or write the `owner` grant (section 3)                                                                                                                                                                           |
-| `outbox gave up <n>`                                               | The drain gave mails up                                                                       | Read each `outbox.given_up` line: its kind, status and the provider's name. A mail the hand-out finds past its deadline writes none: read its Postausgang row's state and last `delivery_reason`, kept until its `erase_at`                                     |
-| `outbox sent none`                                                 | The provider refuses every mail, or answers nothing                                           | In Resend, read the account's state: a spent quota, a suspended or replaced key, a domain no longer verified, an outage. Each waiting mail stays until its deadline, and the next pass sends it once the account sends again. No sign-in code arrives meanwhile |
-| `grants.passkeys_not_deleted`                                      | A removal's passkey deletion failed; the grant is gone                                        | Nothing: the account sweep's next pass deletes them                                                                                                                                                                                                             |
+| Line or count                                                | What it means                                                                                 | What to do                                                                                                                                                                                                                                                      |
+| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| No ping                                                      | The timer or a drain is stuck                                                                 | Recreate the frontend: `docker compose up -d --wait --force-recreate frontend`                                                                                                                                                                                  |
+| `scheduler.job_failed`                                       | That job, or each of its calls that failed, one line apiece; every other job ran              | Read the backend's lines under the line's trace id                                                                                                                                                                                                              |
+| A `_failed` count above zero, or `<job> left <n>`            | Rows passed over; the pass itself finished                                                    | Find each in `transactions.row_passed_over` and repair its record                                                                                                                                                                                               |
+| `transactions.row_passed_over`                               | One row the pass could not write, or a season it passed over whole, named by id; it stays due | Repair the record its error names; the next pass takes it                                                                                                                                                                                                       |
+| `transactions.pass_cut`                                      | The pass reached its deadline; what it saved stands                                           | Nothing: the next pass goes on from that row                                                                                                                                                                                                                    |
+| `stored_data_invalid` naming pupils left out of the deletion | A stored address no request matches, which only a hand edit leaves                            | Rewrite the address by hand, as below                                                                                                                                                                                                                           |
+| `account.passkeys_failed`                                    | Passkeys at an address holding no grant were not deleted                                      | Nothing: the next pass asks again                                                                                                                                                                                                                               |
+| `account left <n>`                                           | Accounts or passkey holders the pass could not judge or delete                                | Read the `account.` lines; `account.references_failed` carrying `no_owner` takes the row below, and recurs every pass until repaired                                                                                                                            |
+| `account.references_failed` carrying `no_owner`              | The backend reads no live `owner` grant, so the account sweep deletes nothing                 | Repair `DB_BASE_NAME` in `docker-compose.yml`, or write the `owner` grant (section 3)                                                                                                                                                                           |
+| `outbox gave up <n>`                                         | The drain gave mails up                                                                       | Read each `outbox.given_up` line: its kind, status and the provider's name. A mail the hand-out finds past its deadline writes none: read its Postausgang row's state and last `delivery_reason`, kept until its `erase_at`                                     |
+| `outbox sent none`                                           | The provider refuses every mail, or answers nothing                                           | In Resend, read the account's state: a spent quota, a suspended or replaced key, a domain no longer verified, an outage. Each waiting mail stays until its deadline, and the next pass sends it once the account sends again. No sign-in code arrives meanwhile |
+| `grants.passkeys_not_deleted`                                | A removal's passkey deletion failed; the grant is gone                                        | Nothing: the account sweep's next pass deletes them                                                                                                                                                                                                             |
 
 **A row passed over stays due, and every later pass names it again** until its record is repaired:
 `database_failed` is a write the database refused, `stored_data_invalid` a stored value the answer

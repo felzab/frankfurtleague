@@ -3,7 +3,7 @@ from typing import Annotated
 import pytest
 from pydantic import BaseModel, StringConstraints, TypeAdapter, ValidationError
 
-from app.api.address_change.schemas import FLAddressChangeMove, FLAddressChangeRecord
+from app.api.address_change.schemas import FLAddressChangeRecord
 from app.api.outbox.schemas import FLOutboxRow
 from app.api.registrierungen.schemas import FLRegistrierungRecord
 from app.api.schiedsrichter.schemas import FLSchiedsrichterKontaktRecord
@@ -121,8 +121,6 @@ STORED_ADDRESSES: list[tuple[type[BaseModel], str]] = [
     (FLKontaktpersonRecord, "email"),
     (FLAddressChangeRecord, "address"),
     (FLAddressChangeRecord, "email"),
-    (FLAddressChangeMove, "old"),
-    (FLAddressChangeMove, "new"),
     (FLOutboxRow, "to"),
 ]
 

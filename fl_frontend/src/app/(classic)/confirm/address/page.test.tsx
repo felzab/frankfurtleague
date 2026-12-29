@@ -35,58 +35,53 @@ async function stateFor(served: View): Promise<MailedState> {
   return page.props.page;
 }
 
-const live = { valid_until: "2026-11-05T10:00:00Z", effective_from: null, way: "account", email: null } as const;
-const ended = { state: "ended", ended_on: DAY, way: "account", released_on: null, confirmed_on: null } as const;
-
 // A link opened again after its answer offers no press the backend could refuse, so the end it shows is the only
 // account of what happened: a change that took effect shown as a dead link misleads in silence.
-describe("the person's own change, on a link opened again", () => {
-  it("says the address on file confirmed it, and when, once it has", async () => {
-    const state = await stateFor({ ...live, side: "previous", state: "open", released_on: DAY });
-    expect(state).toMatchObject({ state: "end", title: COPY.shared.end.doneOn(WORDS.previous.confirmed, DAY) });
-  });
+describe("the new mailbox's link, opened again", () => {
+  const ended = { side: "new", state: "ended", ended_on: DAY, confirmed_on: null } as const;
 
-  it("names each answer and its day once the change ended, and calls every other end void", async () => {
-    expect(await stateFor({ ...ended, side: "new", kind: "effective" })).toMatchObject({
-      title: COPY.shared.end.doneOn(WORDS.new.confirmed, DAY),
-    });
-    expect(await stateFor({ ...ended, side: "new", kind: "declined" })).toMatchObject({ tone: "danger" });
-    expect(await stateFor({ ...ended, side: "previous", kind: "declined" })).toMatchObject({ tone: "danger" });
-    // Confirmed first, then declined by the new mailbox: the address on file did confirm, on its own day.
-    expect(await stateFor({ ...ended, side: "previous", kind: "declined", released_on: "2026-11-03" })).toMatchObject({
-      title: COPY.shared.end.doneOn(WORDS.previous.confirmed, "2026-11-03"),
-    });
-    expect(await stateFor({ ...ended, side: "new", kind: "expired" })).toMatchObject({ state: "end", title: COPY.template.linkInvalid });
-  });
-});
-
-// `ended_on` is the effect's day, a wait after the answer: a link opened again would state a day nobody confirmed on.
-describe("a waited change, on a link opened again", () => {
-  it("names the wait's day until it took effect, and the day the new mailbox confirmed after", async () => {
+  it("names the wait's day until the change took effect, and the day it was confirmed on after", async () => {
     const CONFIRMED = "2026-10-28";
 
     expect(
-      await stateFor({ ...live, side: "new", state: "confirmed", confirmed_on: CONFIRMED, effective_from: "2026-11-04T10:00:00Z" }),
+      await stateFor({
+        side: "new",
+        state: "confirmed",
+        confirmed_on: CONFIRMED,
+        effective_from: "2026-11-04T10:00:00Z",
+        email: "neu@example.org",
+      }),
     ).toMatchObject({ state: "end", title: WORDS.new.confirmedFrom(DAY) });
-    expect(await stateFor({ ...ended, side: "new", kind: "effective", confirmed_on: CONFIRMED })).toMatchObject({
+    // `ended_on` is the effect's day, a wait after the answer: the page would state a day nobody confirmed on.
+    expect(await stateFor({ ...ended, kind: "effective", confirmed_on: CONFIRMED })).toMatchObject({
       state: "end",
       title: COPY.shared.end.doneOn(WORDS.new.confirmed, CONFIRMED),
     });
   });
+
+  it("names a decline and its day, and calls every other end void", async () => {
+    expect(await stateFor({ ...ended, kind: "declined" })).toMatchObject({
+      title: COPY.shared.end.doneOn(WORDS.declined, DAY),
+      tone: "danger",
+    });
+    expect(await stateFor({ ...ended, kind: "expired" })).toMatchObject({ state: "end", title: COPY.template.linkInvalid });
+  });
 });
 
-// The stop is the old address's one defence, on either way; shown as a dead link, nothing fails and the change goes through.
+// The stop is the old address's one defence; shown as a dead link, nothing fails and the change goes through.
 describe("the address on file's link", () => {
-  const stops = { ...live, side: "previous", released_on: null, email: "l***@example.org" } as const;
+  const open = { side: "previous", state: "open", email: "l***@example.org" } as const;
 
-  it("stops an administrator's change before the new mailbox confirmed", async () => {
-    const state = await stateFor({ ...stops, way: "waiting_period", state: "open" });
-
-    expect(state).toMatchObject({ state: "question", title: ACCOUNT_COPY.address.stop, acts: { primary: ACCOUNT_COPY.address.stop } });
+  it("stops the change before the new mailbox confirmed", async () => {
+    expect(await stateFor({ ...open, effective_from: null })).toMatchObject({
+      state: "question",
+      title: ACCOUNT_COPY.address.stop,
+      acts: { primary: ACCOUNT_COPY.address.stop },
+    });
   });
 
-  it("stops a holder's change while its wait runs, and says from when it holds", async () => {
-    const state = await stateFor({ ...stops, state: "waiting_period", effective_from: "2026-11-05T10:00:00Z" });
+  it("stops it while its wait runs, and says from when it holds", async () => {
+    const state = await stateFor({ ...open, effective_from: "2026-11-05T10:00:00Z" });
 
     expect(state).toMatchObject({ state: "question", title: ACCOUNT_COPY.address.stop });
     expect(state.state === "question" ? state.facts?.map(({ label }) => label) : []).toStrictEqual([
@@ -96,7 +91,7 @@ describe("the address on file's link", () => {
   });
 
   it("says a stop was made, and when, once opened again", async () => {
-    expect(await stateFor({ ...ended, side: "previous", kind: "stopped", way: "waiting_period" })).toMatchObject({
+    expect(await stateFor({ side: "previous", state: "ended", kind: "stopped", ended_on: DAY, confirmed_on: null })).toMatchObject({
       title: COPY.shared.end.doneOn(WORDS.previous.stopped, DAY),
       tone: "danger",
     });

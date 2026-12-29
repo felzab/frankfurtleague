@@ -17,7 +17,7 @@ from tests.session_headers import StampedHeaders
 from tests.whole_database import everything_in
 from tests.worker import worker_database
 
-from .address_change_harness import ADMIN, EMAIL, NEW_EMAIL, NOW, OWNER, administrator_starts, granted, on_a_person
+from .address_change_harness import ADMIN, EMAIL, NEW_EMAIL, NOW, OWNER, granted, on_a_person, start
 
 DATABASE_NAME = worker_database("fl_address_refusals_test")
 
@@ -39,7 +39,7 @@ def by_a_change(path: str) -> Builder:
     """An operation keyed by a change's id: the owner starts one at the address first, which only the owner may at a holder's."""
 
     async def build(database: AsyncDatabase, client: AsyncMongoClient, address: str) -> Request:
-        started = await administrator_starts(database, client, address=address, operator=OWNER)
+        started = await start(database, client, address=address, operator=OWNER)
         return path.format(address_change_id=started.id), None
 
     return build

@@ -15,7 +15,7 @@ from app.api.address_change.crud import (
     end_the_address_changes_in_session,
     others_naming,
 )
-from app.api.address_change.services import build_owed_carry_filter, masked_address
+from app.api.address_change.services import masked_address
 from app.api.bewerbungen.services import person_of
 from app.api.grants.crud import read_grants
 from app.api.grants.erasure import erase_grants_in_session
@@ -611,7 +611,6 @@ async def unreferenced_of(
     records: RecordCollections,
     *,
     grants_collection: ReadCollection,
-    address_changes_collection: ReadCollection,
 ) -> list[str]:
     """Which of these addresses no record references, each collection read once for the whole batch."""
 
@@ -621,7 +620,7 @@ async def unreferenced_of(
         return []
 
     # No ban read beside these: a ban keeps no account, a barred address's going once no record holds it.
-    (seat_rows, bewerbung_rows, schiedsrichter_rows, pupil_rows, registrierung_rows, grant_rows, carry_rows) = await concurrently(
+    (seat_rows, bewerbung_rows, schiedsrichter_rows, pupil_rows, registrierung_rows, grant_rows) = await concurrently(
         # The sign-in gate's selections, asked for the batch: an address the gate admits is one the sweep keeps.
         aggregate_many_from_db(collection=records.saison_teams_collection, pipeline=build_seat_pipeline(*folded)),
         aggregate_many_from_db(collection=records.bewerbungen_collection, pipeline=build_bewerbung_pipeline(*folded)),
@@ -630,10 +629,6 @@ async def unreferenced_of(
         aggregate_many_from_db(collection=records.registrierungen_collection, pipeline=build_registrierung_pipeline(*folded)),
         # Every row as stored, never `read_admin_tier_of`: a waiting grant's account stands too.
         read_grants(grants_collection=grants_collection),
-        aggregate_many_from_db(
-            collection=address_changes_collection,
-            pipeline=[{"$match": build_owed_carry_filter(folded)}, {"$project": {"move.old": 1}}],
-        ),
     )
 
     # Before any address is judged: the whole batch answers nothing rather than all of it unreferenced, which the account
@@ -647,7 +642,6 @@ async def unreferenced_of(
         pupil_rows=pupil_rows,
         registrierung_rows=registrierung_rows,
         grant_rows=grant_rows,
-        carry_rows=carry_rows,
     )
 
     return unreferenced(identifiers, referenced=referenced)

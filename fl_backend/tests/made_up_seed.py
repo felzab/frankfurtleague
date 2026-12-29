@@ -72,7 +72,6 @@ from app.shared.einwilligung_evidence import compose_initial
 from app.shared.folding import name_of
 from app.shared.schemas.addresses import FLAddress
 from app.shared.schemas.bounds import CONFIRMATION_DEADLINE_DAYS
-from app.shared.schemas.literals import FLAddressChangeWay
 from app.shared.tokens import hash_token
 from tests.documents import (
     SCHIEDSRICHTER_TEXT_VERSION,
@@ -1363,7 +1362,7 @@ class MadeUpLeague:
         # Long enough for a phone's row to have to wrap it.
         self.ban_list = [ban_document(access["ban"], ban_reason="Beleidigungen am Spielfeldrand", created_at=self.day(-30))]
 
-        def address_change(holder: str, way: FLAddressChangeWay, label: str, **step: Any) -> dict[str, Any]:
+        def address_change(holder: str, label: str, **step: Any) -> dict[str, Any]:
             """A running change as its start writes it, its links minted at their hand-outs, `step` the presses since."""
 
             started = datetime.fromisoformat(f"{self.day(-1)}T12:00:00").replace(tzinfo=clock.GERMANY)
@@ -1371,7 +1370,7 @@ class MadeUpLeague:
                 Collection.ADDRESS_CHANGES,
                 {
                     "_id": ObjectId(),
-                    **compose_record(address=holder, email=holder.replace("@", ".neu@"), way=way, now=started),
+                    **compose_record(address=holder, email=holder.replace("@", ".neu@"), now=started),
                     "token_hashes": [link_hash(f"{label}-new")],
                     "stop": {"token_hashes": [link_hash(f"{label}-stop")]},
                     **step,
@@ -1379,14 +1378,12 @@ class MadeUpLeague:
             )
 
         self.address_changes = [
-            address_change(access["changing"]["address"], "waiting_period", "noll", valid_until=self.waiting),
+            address_change(access["changing"]["address"], "noll", valid_until=self.waiting),
             # Its wait outlasts any run: the hourly pass switches an address whose date has passed.
             address_change(
                 PEOPLE["administrators"]["moving"],
-                "account",
                 "move",
                 valid_until=None,
-                released_at=self.in_effect,
                 confirmed_at=self.in_effect,
                 effective_from=self.waiting,
             ),

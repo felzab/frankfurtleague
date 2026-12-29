@@ -125,7 +125,7 @@ describe("the done page an answer leads to", () => {
     ["a contact's", KontaktDonePage, {}],
     ["a referee's", SchiedsrichterDonePage, {}],
     ["a pupil's", SpielerDonePage, {}],
-    ["an address change's", AddressDonePage, { end: "new" }],
+    ["an address change's", AddressDonePage, { end: "stopped" }],
   ] as const)("takes the focus to its title, %s", async (_, DonePage, query) => {
     renderUnderNext(await DonePage({ params: Promise.resolve({}), searchParams: Promise.resolve(query) }));
 

@@ -159,7 +159,6 @@ def a_registrierung(registrierung_id: ObjectId, email: str, **fields: Any) -> di
 # The reports a referee sent, theirs and another referee's.
 THEIR_SPIELBERICHT_OID = ObjectId("6890a1b2c3d4e5f607b000b1")
 OTHER_SPIELBERICHT_OID = ObjectId("6890a1b2c3d4e5f607b000b2")
-OWED_CARRY_OID = ObjectId("6890a1b2c3d4e5f607b000d1")
 THEIR_REMARKS = "Flutlicht fiel in der 70. Minute aus."
 
 
@@ -351,18 +350,6 @@ async def a_person_holding_everything(database: AsyncDatabase) -> None:
         (OTHER_SCHIEDSRICHTER_CHANGE_OID, "kraus.bernd@example.com", IDENTIFIER, "their-new-address", "2126-03-28"),
         (MOVING_PUPIL_CHANGE_OID, "gwendolyn@example.com", IDENTIFIER, "her-new-address", "2126-03-29"),
     )
-    # An account's carry still owed to them by an earlier change of theirs, ended, its record keeping the two addresses.
-    await database[Collection.ADDRESS_CHANGES].insert_one(
-        {
-            "_id": OWED_CARRY_OID,
-            **documents.address_change_document(address="vorher.zorbanax@example.org", email=IDENTIFIER, token_hash=None, day="2126-03-01"),
-            "address": None,
-            "email": None,
-            "ended": {"kind": "effective", "at": NOW},
-            "move": {"old": "vorher.zorbanax@example.org", "new": IDENTIFIER},
-        }
-    )
-
     await database[Collection.OUTBOX].insert_one(a_mail("spiel_request", to=IDENTIFIER))
     await their_spielbestaetigungen(database)
     await their_spielberichte(database)

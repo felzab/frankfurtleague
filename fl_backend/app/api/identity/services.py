@@ -508,7 +508,6 @@ def referenced_addresses(
     pupil_rows: Iterable[Mapping[str, Any]],
     registrierung_rows: Iterable[Mapping[str, Any]],
     grant_rows: Iterable[Mapping[str, Any]],
-    carry_rows: Iterable[Mapping[str, Any]],
 ) -> frozenset[str]:
     """Every address, on the sign-in fold, that one of these records names."""
 
@@ -523,8 +522,6 @@ def referenced_addresses(
         # own fold: the set holds every address a record names, so a row read for another mailbox adds its own.
         *(row.get("email") for row in registrierung_rows if is_own_registrierung(row, folded(row.get("email")) or "")),
         *(row.get("address") for row in grant_rows),
-        # An effect owing its account's carry: swept before it is carried, the account and its passkeys are gone.
-        *(row["move"]["old"] for row in carry_rows),
     )
 
     return frozenset(address for address in map(folded, stored) if address is not None)

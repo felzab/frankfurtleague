@@ -394,6 +394,14 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
     roles: EVERY_ROLE,
     cases: [{ ...MAILED, secret: "[Code]", key: "default", data: { kind: "sign_in_code" } }],
   },
+  address_code: {
+    group: "accessAndPrivacy",
+    roles: EVERY_ROLE,
+    cases: [
+      { ...MAILED, secret: "[Code]", key: "previous", data: { kind: "address_code", mailbox: "previous" } },
+      { ...MAILED, secret: "[Code]", key: "new", data: { kind: "address_code", mailbox: "new" } },
+    ],
+  },
   passkey_added: {
     group: "accessAndPrivacy",
     roles: ["administration"],
@@ -421,18 +429,12 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
   address_change_link: {
     group: "accessAndPrivacy",
     roles: EVERY_ROLE,
-    cases: [
-      { ...LINKED, key: "account", data: { kind: "address_change_link", way: "account", holder: null } },
-      { ...LINKED, key: "waiting_period", data: { kind: "address_change_link", way: "waiting_period", holder: null } },
-    ],
+    cases: [{ ...LINKED, key: "default", data: { kind: "address_change_link" } }],
   },
   address_change_notice: {
     group: "accessAndPrivacy",
     roles: EVERY_ROLE,
-    cases: [
-      { ...LINKED, key: "account", data: { kind: "address_change_notice", way: "account", holder: null } },
-      { ...LINKED, key: "waiting_period", data: { kind: "address_change_notice", way: "waiting_period", holder: null } },
-    ],
+    cases: [{ ...LINKED, key: "default", data: { kind: "address_change_notice" } }],
   },
   address_change_effective: {
     group: "accessAndPrivacy",

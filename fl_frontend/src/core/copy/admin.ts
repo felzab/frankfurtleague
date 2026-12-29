@@ -418,10 +418,7 @@ export const ADMIN_COPY = catalogue({
   },
 
   addressChange: {
-    waitsOn: { previous_address: "Bisherige offen", new_address: "Neue offen", waiting_period: "Wartezeit" } satisfies Record<
-      FLAddressChangeWaitsOn,
-      string
-    >,
+    waitsOn: { new_address: "Neue offen", waiting_period: "Wartezeit" } satisfies Record<FLAddressChangeWaitsOn, string>,
     until: (moment: string) => `bis ${formatInstantShort(moment)}`,
     from: (moment: string) => `ab ${formatInstantShort(moment)}`,
     /** The typed address matching a listed row. */

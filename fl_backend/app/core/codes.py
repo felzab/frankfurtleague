@@ -40,8 +40,6 @@ class Code(StrEnum):
     # The new address is a pupil's, an entry's or a grant's.
     ADDRESS_CHANGE_TAKEN = auto()
     ADDRESS_CHANGE_UNCHANGED = auto()
-    # A 429: a person's own start pressed again inside the interval its last mail stands for.
-    ADDRESS_CHANGE_STARTED_RECENTLY = auto()
     ADDRESS_CHANGE_NOTHING = auto()
     # A party's answer to a row that takes none, answered, closed, its Ansetzung left or decided, or its deadline gone by:
     # one code, the row as it stands saying which.

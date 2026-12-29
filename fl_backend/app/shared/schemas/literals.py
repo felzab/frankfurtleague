@@ -109,17 +109,12 @@ type FLConfirmationState = Literal["valid", "confirmed", "expired"]
 # `owner` holds every power `administration` does, and is reached only by a handover, never by a grant.
 type FLAdminTier = Literal["owner", "administration"]
 
-# How an address change takes effect: the person's own, or an administrator's for a person who lost the address on
-# file, waiting after its confirmation; whoever can still sign in there changes it themselves.
-type FLAddressChangeWay = Literal["account", "waiting_period"]
-
 # Why the address tool refuses this reader an address's change: `own_address` their own address, `admin_address`
 # a grant holder's without an owner's power.
 type FLAddressChangeViewableDenied = Literal["own_address", "admin_address"]
 
-# What the change waits on: the address on file's confirmation of the person's own change through the link it was
-# mailed, the new mailbox's link, or its waiting time.
-type FLAddressChangeWaitsOn = Literal["previous_address", "new_address", "waiting_period"]
+# What an administrator's address change waits on: the new mailbox's link, or the waiting period after it.
+type FLAddressChangeWaitsOn = Literal["new_address", "waiting_period"]
 
 # How a change ended. `discarded` is every discard: an administrator's, the pass's refusal when due,
 # nothing left to move, and an erasure's.

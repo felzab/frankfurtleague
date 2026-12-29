@@ -56,6 +56,8 @@ type AccountAct = (
   rules?: BoxRules;
   /** The toast's title once it is done, where its answer brings no note. */
   done: Copy;
+  /** What the box shows next once it is done, by what it posted. */
+  after?: (posted: FormData) => void;
   /** Why the act cannot run on the box's present state, the button saying why. */
   locked?: Copy;
 } & (
@@ -87,12 +89,15 @@ function carried({ run, carry, touch }: Pick<AccountAct, "run" | "carry" | "touc
 }
 
 /** A done act says itself in a toast, and a passing dry run says nothing, as the act has yet to run. */
-function runOf(act: Pick<AccountAct, "run" | "carry" | "touch" | "done">): Run {
+function runOf(act: Pick<AccountAct, "run" | "carry" | "touch" | "done" | "after">): Run {
   const run = carried(act);
   return async (formData, dryRun) => {
     const answered = await run(formData, dryRun);
     // A refusal stands in the box's line.
-    if (answered.ok && dryRun !== true) toastAnswer(answered, act.done);
+    if (answered.ok && dryRun !== true) {
+      toastAnswer(answered, act.done);
+      act.after?.(formData);
+    }
     return answered;
   };
 }

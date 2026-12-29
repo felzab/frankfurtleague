@@ -23,7 +23,6 @@ from app.core.recording import ERASED_ACTOR_MARKER
 from app.core.security import PASSKEY_FACTOR
 from app.core.transactions import transaction_session
 from app.readback import RECORD_MODELS
-from tests import documents
 from tests.acts import journal_records
 from tests.app_client import app_client, app_under_test
 from tests.config import ADMIN_KEY, ADMINISTRATORS, grants_for_the_suite
@@ -222,7 +221,6 @@ ADDRESSES_SEEDED_ELSEWHERE = frozenset(
         "saison_teams kontakte.trainer.email",
         "bewerbungen kontakte.stellvertretung.email",
         "address_changes address",
-        "address_changes move.old",
         "ban_list address",
     }
 )
@@ -792,22 +790,3 @@ class TestThePreview:
 
         # `ELSEWHERE` holds a referee row, a seat and a registration of its own, and no pupil row.
         assert pupils == [{"first_name": FIRST_NAME, "last_name": LAST_NAME}, None]
-
-    async def test_it_counts_no_change_whose_link_has_not_reached_this_mailbox(self, mongo_replica_set_url: str):
-        """A change still awaiting its address on file goes uncounted, or the preview would tell the person somebody typed their address."""
-
-        async with on_a_league(mongo_replica_set_url) as (database, client):
-            asked_first = documents.address_change_document(
-                address="noch.gefragt@example.com", email=IDENTIFIER, token_hash=None, day="2126-03-30", way="account"
-            )
-            await database[Collection.ADDRESS_CHANGES].insert_one(asked_first)
-            async with app_client(mongo_replica_set_url, app=app_under_test(DATABASE_NAME), now=NOW) as http:
-                preview = (await http.get(f"{PATH}/view", headers=as_person(TYPED))).json()["address_change"]
-
-            before = await everything_in(database)
-            await erased_by_the_handler(database, client)
-            ended = what_the_erasure_took(before, await everything_in(database))["address_change"]
-            kind = (await the_row(database, Collection.ADDRESS_CHANGES, {"_id": asked_first["_id"]}))["ended"]["kind"]
-
-        # The seed's two changes alone; the press still ends all three, nothing of the asked one being this address's.
-        assert (preview, ended, kind) == (2, 3, "discarded")

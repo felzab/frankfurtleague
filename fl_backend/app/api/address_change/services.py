@@ -1,4 +1,4 @@
-"""One address's pending change, keyed by the address: its shape, steps, filters and refusals, decided without a read or a write."""
+"""A lost mailbox's pending change, keyed by the address: its shape, steps, filters and refusals, decided without a read or a write."""
 
 from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
@@ -8,12 +8,8 @@ from typing import Any, Final, Literal
 from app.core.codes import Code
 from app.core.exceptions import APIError, FieldFault, link_invalid
 from app.shared.folding import sign_in_identifier
-from app.shared.schemas.bounds import ADDRESS_CHANGE_VALID_HOURS, ADDRESS_CHANGE_WAITING_PERIOD_DAYS, GRANT_WAIT_HOURS
-from app.shared.schemas.literals import FLAddressChangeEndKind, FLAddressChangeWaitsOn, FLAddressChangeWay
-
-# What the address on file's link shows, one state per step the change waits on, and `release_expired` once the person's own
-# change's question to it lapsed: the page never offers a confirmation the press refuses `link_expired`.
-type FLAddressChangePreviousState = Literal["release_open", "release_expired", "open", "waiting_period"]
+from app.shared.schemas.bounds import ADDRESS_CHANGE_VALID_HOURS, ADDRESS_CHANGE_WAITING_PERIOD_DAYS
+from app.shared.schemas.literals import FLAddressChangeEndKind, FLAddressChangeWaitsOn
 
 # What the new mailbox's link shows while the change stands.
 type FLAddressChangeNewState = Literal["valid", "expired", "not_confirmable", "confirmed"]
@@ -32,25 +28,15 @@ def stored_instant(moment: Any) -> datetime | None:
 
 
 def valid_until_from(now: datetime) -> datetime:
-    """When a link mailed at `now` lapses: the new mailbox's, or the address on file's question on the person's own change."""
+    """When the new mailbox's link, mailed at `now`, lapses."""
 
     return now.astimezone(UTC) + timedelta(hours=ADDRESS_CHANGE_VALID_HOURS)
-
-
-def wait_after_confirmation(*, way: FLAddressChangeWay, holds_a_grant: bool) -> timedelta | None:
-    """How long a change waits from the new mailbox's confirmation, `None` where it takes effect at that press."""
-
-    if way == "waiting_period":
-        return timedelta(days=ADDRESS_CHANGE_WAITING_PERIOD_DAYS)
-
-    return timedelta(hours=GRANT_WAIT_HOURS) if holds_a_grant else None
 
 
 def compose_record(
     *,
     address: str,
     email: str,
-    way: FLAddressChangeWay,
     now: datetime,
 ) -> dict[str, Any]:
     """The whole record a start inserts, both links' arrays empty: each mail's hand-out mints its link into them."""
@@ -58,39 +44,33 @@ def compose_record(
     return {
         "address": address,
         "email": email,
-        "way": way,
         "token_hashes": [],
         "stop": {"token_hashes": []},
         "valid_until": valid_until_from(now),
-        "released_at": None,
         "confirmed_at": None,
         "effective_from": None,
         "ended": None,
     }
 
 
-def compose_link_update(*, now: datetime, released: bool) -> dict[str, Any]:
-    """A fresh deadline for the new mailbox's link, at the address on file's confirmation or a re-send; its own link stays."""
+def compose_link_update(*, now: datetime) -> dict[str, Any]:
+    """A re-send's fresh deadline for the new mailbox's link; its own link stays until the hand-out replaces it."""
 
-    set_fields: dict[str, Any] = {"valid_until": valid_until_from(now)}
-    if released:
-        set_fields["released_at"] = now.astimezone(UTC)
-
-    return {"$set": set_fields}
+    return {"$set": {"valid_until": valid_until_from(now)}}
 
 
-def compose_confirmation_update(*, wait: timedelta, now: datetime) -> dict[str, Any]:
-    """The new mailbox's confirmation of a change that waits: its deadline goes, its token's hash stays, and the wait runs from here."""
+def compose_confirmation_update(*, now: datetime) -> dict[str, Any]:
+    """The new mailbox's confirmation: its deadline goes, its token's hash stays, and the waiting period runs from here."""
 
     confirmed_at = now.astimezone(UTC)
 
-    return {"$set": {"valid_until": None, "confirmed_at": confirmed_at, "effective_from": confirmed_at + wait}}
-
-
-def build_owed_carry_filter(addresses: list[str]) -> dict[str, Any]:
-    """The ended changes still owing a sign-in account's carry off one of these folded addresses, unindexed as a carry is owed for seconds."""
-
-    return {"move.old": {"$in": addresses}}
+    return {
+        "$set": {
+            "valid_until": None,
+            "confirmed_at": confirmed_at,
+            "effective_from": confirmed_at + timedelta(days=ADDRESS_CHANGE_WAITING_PERIOD_DAYS),
+        }
+    }
 
 
 def compose_end_update(*, kind: FLAddressChangeEndKind, now: datetime) -> dict[str, Any]:
@@ -123,14 +103,8 @@ def build_incoming_filter(*, email: str, holders: list[str]) -> dict[str, Any]:
     return {**build_addresses_filter(holders), "email": email}
 
 
-# A change waiting on the new mailbox: the person's own awaiting its address on file, or one confirmed, has no link to re-send.
-RESENDABLE_TERMS: Final[Mapping[str, Any]] = {"$nor": [{"way": "account", "released_at": None}], "confirmed_at": None}
-
-
-def asks_the_address_on_file(record: Mapping[str, Any]) -> bool:
-    """Whether the person's own change waits on its address on file's confirmation, its first step: the new mailbox is owed nothing yet."""
-
-    return record.get("way") == "account" and record.get("released_at") is None
+# A change waiting on the new mailbox: one confirmed has no link to re-send.
+RESENDABLE_TERMS: Final[Mapping[str, Any]] = {"confirmed_at": None}
 
 
 def build_either_link_filter(token_hash: str) -> dict[str, Any]:
@@ -143,12 +117,6 @@ def side_of(record: Mapping[str, Any], token_hash: str) -> Literal["new", "previ
     """Which link of `record` a token is, read with its `token_hashes`: the new mailbox's, or the one the address on file was mailed."""
 
     return "new" if token_hash in record.get("token_hashes", ()) else "previous"
-
-
-def build_previous_link_terms(stop_hash: str) -> dict[str, Any]:
-    """The person's own change while it waits on the link the address on file was mailed: answered once, it takes no second."""
-
-    return {"stop.token_hashes": stop_hash, "way": "account", "released_at": None, **LIVE_TERMS}
 
 
 def build_open_link_terms(token_hash: str) -> dict[str, Any]:
@@ -179,37 +147,7 @@ def is_expired(record: Mapping[str, Any], *, now: datetime) -> bool:
 
 
 def waits_on(record: Mapping[str, Any]) -> FLAddressChangeWaitsOn:
-    if record.get("confirmed_at") is not None:
-        return "waiting_period"
-
-    return "previous_address" if asks_the_address_on_file(record) else "new_address"
-
-
-_PREVIOUS: Final[Mapping[FLAddressChangeWaitsOn, FLAddressChangePreviousState]] = {
-    "previous_address": "release_open",
-    "new_address": "open",
-    "waiting_period": "waiting_period",
-}
-
-
-def previous_state(record: Mapping[str, Any], *, now: datetime) -> FLAddressChangePreviousState:
-    """What the address on file's link shows: the step the change waits on and its own lapse alone, never whether it could be confirmed."""
-
-    waits = waits_on(record)
-    if waits == "previous_address" and is_expired(record, now=now):
-        return "release_expired"
-
-    return _PREVIOUS[waits]
-
-
-def previous_side_email(record: Mapping[str, Any], *, state: FLAddressChangePreviousState) -> str | None:
-    """The new address the address on file's link names, whole on the person's own change and masked on an administrator's."""
-
-    if state == "release_expired":
-        return None
-
-    # An administrator's start may be a pretext, so the old mailbox's holder never learns the new address whole.
-    return str(record["email"]) if record["way"] == "account" else masked_address(str(record["email"]))
+    return "new_address" if record.get("confirmed_at") is None else "waiting_period"
 
 
 def new_state(record: Mapping[str, Any], *, now: datetime, not_confirmable: bool) -> FLAddressChangeNewState:
@@ -225,7 +163,7 @@ def new_state(record: Mapping[str, Any], *, now: datetime, not_confirmable: bool
 
 
 def masked_address(email: str) -> str:
-    """The pending address a league-started change shows its address on file."""
+    """The pending address a change shows its address on file: the start may be a pretext for learning a person's new mailbox."""
 
     # Folded, never judged by the address rule, whose tables move without us: a stored value it came to
     # refuse would answer the account page a 500.
@@ -252,31 +190,12 @@ def find_ended_refusal(*, is_open: bool) -> APIError | None:
 
 
 def find_taken_refusal(*, taken: bool) -> FieldFault | None:
-    """`address_change_taken`, one code whoever holds the new address, never asked at a person's own start, lest it show the address is held."""
+    """`address_change_taken`, one code whoever holds the new address."""
 
     if not taken:
         return None
 
     return FieldFault(path=("email",), code=Code.ADDRESS_CHANGE_TAKEN, status=HTTPStatus.CONFLICT)
-
-
-# One mail every thirty seconds for a person's start, held here rather than at the edge: a server action posts its
-# start from any page, so no location nginx meters by its path bounds it.
-ADDRESS_CHANGE_RESTART_SECONDS: Final = 30
-
-
-def find_restart_refusal(*, live_valid_until: Any, now: datetime) -> APIError | None:
-    """`address_change_started_recently`, a 429: the live change owed a mail too lately, as its `valid_until` reads back."""
-
-    valid_until = stored_instant(live_valid_until)
-    if valid_until is None:
-        return None
-
-    owed_at = valid_until - timedelta(hours=ADDRESS_CHANGE_VALID_HOURS)
-    if (now - owed_at).total_seconds() >= ADDRESS_CHANGE_RESTART_SECONDS:
-        return None
-
-    return APIError(HTTPStatus.TOO_MANY_REQUESTS, Code.ADDRESS_CHANGE_STARTED_RECENTLY)
 
 
 def find_unchanged_refusal(*, address: str, folded: str) -> FieldFault | None:

@@ -145,7 +145,8 @@ const barrier = new Barrier();
 // Imported here rather than at the top: `vi.doMock` reaches only the modules imported after it.
 const { toNextJsHandler } = await import("better-auth/next-js");
 const { auth, codeMailCapped } = await import("./auth/library");
-const { carryAccount, deleteAccountFor, deleteOwnAccount, requestAccountDeletion } = await import("./auth/accounts");
+const { deleteAccountFor, deleteOwnAccount, provePreviousAddress, requestAccountDeletion, sendPreviousAddressCode } =
+  await import("./auth/accounts");
 const { endOtherSessions, endSessionsOfAddress } = await import("./auth/accountSessions");
 const { getAccountSession } = await import("./auth/guards");
 const authIndexes = await import("./authIndexes");
@@ -316,102 +317,6 @@ describe("ending every other session, against a real database", () => {
   });
 });
 
-describe("an address change carrying the account, against a real database", () => {
-  /** An account at `email` holding two sessions and one passkey. */
-  async function accountAt(email: string): Promise<string> {
-    const { adapter } = await auth.$context;
-    const account = await adapter.create<Record<string, unknown>, { id: string }>({
-      model: "user",
-      data: { email, emailVerified: true, name: "", createdAt: new Date(), updatedAt: new Date() },
-    });
-    for (let index = 0; index < 2; index++) {
-      await adapter.create({
-        model: "session",
-        data: {
-          userId: account.id,
-          token: randomUUID(),
-          expiresAt: new Date(Date.now() + 60_000),
-          createdAt: new Date(),
-          updatedAt: new Date(),
-          authFactor: "code",
-        },
-      });
-    }
-    await adapter.create({
-      model: "passkey",
-      data: {
-        userId: account.id,
-        credentialID: `kept-${email}`,
-        publicKey: "k",
-        counter: 0,
-        deviceType: "singleDevice",
-        backedUp: false,
-        transports: "",
-        createdAt: new Date(),
-      },
-    });
-    return account.id;
-  }
-
-  const accounts = async (): Promise<[string, string][]> =>
-    (await authDb().collection("user").find({}).toArray()).map(({ _id, email }) => [String(_id), String(email)] as [string, string]).sort();
-
-  it("moves the account and its passkeys to the folded new address and deletes every session of it", async () => {
-    const person = await accountAt("alt@schule.example");
-    const other = await accountAt("unbeteiligt@example.org");
-
-    expect(await carryAccount("Alt@Schule.example", "Neu@XN--BCHER-KVA.example")).toBe("moved");
-
-    expect(await accounts()).toStrictEqual(
-      [
-        [person, "neu@xn--bcher-kva.example"],
-        [other, "unbeteiligt@example.org"],
-      ].sort(),
-    );
-    expect(
-      [...new Set((await sessionRows()).map(({ userId }) => String(userId)))],
-      "a session of the carried account survived, or another account's was ended",
-    ).toStrictEqual([other]);
-    expect((await passkeyRows()).filter(({ userId }) => String(userId) === person).length).toBe(1);
-  });
-
-  // The unique index refuses the move, and the stamp rides that refused write: nothing of either account changes.
-  it("answers taken and moves nothing where the new address holds an account of its own", async () => {
-    const person = await accountAt("alt@schule.example");
-    const holder = await accountAt("neu@schule.example");
-
-    expect(await carryAccount("alt@schule.example", "neu@schule.example")).toBe("taken");
-
-    expect(await accounts()).toStrictEqual(
-      [
-        [person, "alt@schule.example"],
-        [holder, "neu@schule.example"],
-      ].sort(),
-    );
-    expect((await sessionRows()).length, "a session was ended by a carry that moved nothing").toBe(4);
-    // Each account keeps exactly its own: a passkey handed to the holder's account would let one person sign in to the other's.
-    expect(
-      (await passkeyRows()).map(({ userId, credentialID }) => [String(userId), String(credentialID)]).sort(),
-      "a carry that moved nothing moved a passkey",
-    ).toStrictEqual(
-      [
-        [person, "kept-alt@schule.example"],
-        [holder, "kept-neu@schule.example"],
-      ].sort(),
-    );
-    // A stamp written apart from the refused move would end every session of a person whose address never changed.
-    expect(
-      (
-        await authDb()
-          .collection("user")
-          .find({ sessionsEndedAt: { $exists: true } })
-          .toArray()
-      ).length,
-      "a carry that moved nothing stamped an account's sessions ended",
-    ).toStrictEqual(0);
-  });
-});
-
 /* The Mongo adapter turns the holders' `in` and the deletion's `userId` into ObjectId queries the memory store never
    shows, so one matching nothing would leave every stray passkey signing in, the sweep's count saying it found none. */
 describe("the account sweep's passkey step, against a real database", () => {
@@ -574,6 +479,15 @@ async function seedAccount(email: string): Promise<{ cookie: string; userId: str
       createdAt: new Date(),
     },
   });
+  // Both codes of a change of address begun and left; the new mailbox's own count is no row of this person's.
+  await sendPreviousAddressCode(email, new Headers(ORIGIN));
+  const code = /^\d{6}$/m.exec(sent.findLast((message) => message.to === email)?.text ?? "")?.[0] ?? "";
+  const earlier = new Set((await authDb().collection("verification").find({}).toArray()).map((row) => String(row._id)));
+  expect(await provePreviousAddress(code, `neu-${email}`, new Headers({ ...ORIGIN, cookie }))).toBe("passed");
+  for (const row of await authDb().collection("verification").find({}).toArray()) {
+    if (!earlier.has(String(row._id)) && !String(row.identifier).includes(userId)) before.add(String(row._id));
+  }
+  await sendPreviousAddressCode(email, new Headers(ORIGIN));
   await requestAccountDeletion(new Headers({ ...ORIGIN, cookie }));
   const found = /\/erasure\?token=([0-9a-z]+)/.exec([...sent].reverse().find((message) => message.to === email)?.text ?? "");
   assert.ok(found?.[1] !== undefined, "the request mailed no link to the interstitial");
@@ -582,7 +496,7 @@ async function seedAccount(email: string): Promise<{ cookie: string; userId: str
   const pending = (await authDb().collection("verification").find({}).toArray())
     .filter((row) => !before.has(String(row._id)))
     .map((row) => String(row.identifier));
-  expect(pending.length, `the seeding left ${String(pending.length)} pending rows, so a case reads fewer than it means to`).toBe(6);
+  expect(pending.length, `the seeding left ${String(pending.length)} pending rows, so a case reads fewer than it means to`).toBe(8);
 
   return { cookie, userId, pending, token: found[1] };
 }
@@ -614,7 +528,7 @@ describe("an account deleted, against a real database", () => {
 
     expect([answer, erasuresAsked - erasuresBefore]).toStrictEqual(["deleted", 1]);
     expect(await heldOf(person)).toStrictEqual({ user: 0, sessions: 0, passkeys: 0, pending: 0 });
-    expect(await heldOf(bystander)).toStrictEqual({ user: 1, sessions: 1, passkeys: 1, pending: 6 });
+    expect(await heldOf(bystander)).toStrictEqual({ user: 1, sessions: 1, passkeys: 1, pending: 8 });
   });
 
   /* Both deletion paths find an account by its user row, so the helper goes first: a failure at that row
@@ -645,7 +559,7 @@ describe("an account deleted, against a real database", () => {
     expect(await deleteAccountFor("Konto-Weg-DB@Example.org")).toBe(true);
 
     expect(await heldOf(person)).toStrictEqual({ user: 0, sessions: 0, passkeys: 0, pending: 0 });
-    expect(await heldOf(bystander)).toStrictEqual({ user: 1, sessions: 1, passkeys: 1, pending: 6 });
+    expect(await heldOf(bystander)).toStrictEqual({ user: 1, sessions: 1, passkeys: 1, pending: 8 });
   });
 
   /* The user row goes last, after the sessions, the passkeys and the pending rows: a failure there must take
@@ -656,6 +570,6 @@ describe("an account deleted, against a real database", () => {
 
     await expect(deleteAccountFor("halb-geloescht-db@example.org")).rejects.toThrow("planted: the user row's delete fails");
 
-    expect(await heldOf(person)).toStrictEqual({ user: 1, sessions: 1, passkeys: 1, pending: 6 });
+    expect(await heldOf(person)).toStrictEqual({ user: 1, sessions: 1, passkeys: 1, pending: 8 });
   });
 });

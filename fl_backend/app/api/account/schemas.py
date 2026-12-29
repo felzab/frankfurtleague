@@ -8,7 +8,6 @@ from app.shared.schemas.custom import CustomObjectId, CustomOptionalDateString
 from app.shared.schemas.einwilligung import FLPersonChoices, FLSeatChoices
 from app.shared.schemas.literals import (
     FLAddressChangeWaitsOn,
-    FLAddressChangeWay,
     FLKontaktSeat,
 )
 from app.shared.schemas.responses import BaseReadModel
@@ -95,23 +94,16 @@ class FLAccountRegistrierungEinwilligung(BaseModel):
 
 
 class FLAccountAddressChangeOpen(BaseModel):
-    """The signed-in address's live change."""
+    """The change an administrator started for the signed-in address."""
 
-    id: CustomObjectId
-    # Whole where the person typed it on this page; masked where an administrator started the change, which may be a
-    # pretext whose target the holder of the address on file must not learn.
+    # Masked: the start may be a pretext whose target the holder of the address on file must not learn.
     email: str
-    way: FLAddressChangeWay
     waits_on: FLAddressChangeWaitsOn
     valid_until: datetime | None
     effective_from: datetime | None
-    # Judged as the hourly pass ends one, so the page closes a lapsed step's press without a clock of its own.
-    expired: bool
 
 
 class FLAccountAddressChangeResponse(BaseReadModel):
-    """The change pending on the signed-in address."""
-
     open: FLAccountAddressChangeOpen | None
 
 

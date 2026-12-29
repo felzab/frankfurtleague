@@ -14,13 +14,11 @@ from pymongo.asynchronous.collection import AsyncCollection
 from app.api.action_log.crud import reattribute_administrator_in_session
 from app.api.address_change.services import (
     LIVE_TERMS,
-    asks_the_address_on_file,
     build_address_filter,
-    build_owed_carry_filter,
     compose_end_update,
     masked_address,
 )
-from app.api.grants.crud import move_the_grant_in_session, owe_in_session, pull_the_list_to_judge
+from app.api.grants.crud import move_the_grant_in_session, owe_in_session
 from app.api.grants.schemas import FLGrantNoticeStage
 from app.api.grants.services import compose_notice
 from app.api.identity.lookup import MoveCollections, RecordCollections
@@ -57,15 +55,14 @@ from app.core.crud import (
     patch_many_in_db,
     patch_one_in_db,
     patch_past_the_version_in_db,
-    post_one_to_db,
 )
 from app.core.exceptions import APIError, link_expired
 from app.core.readonly import ReadCollection
-from app.core.recording import ACT_BY_SYSTEM, record_act
+from app.core.recording import record_act
 from app.shared.einwilligung import is_confirmed
 from app.shared.folding import sign_in_identifier
 from app.shared.links import confirmation_deadline_from
-from app.shared.schemas.literals import FLAddressChangeEndKind, FLAddressChangeWay, FLAdminTier
+from app.shared.schemas.literals import FLAddressChangeEndKind
 
 _SPIELER_FIELDS: Final[Mapping[str, int]] = {"email": 1, "einwilligung": 1}
 # The whole consent record: `is_own_schiedsrichter` judges its stamp.
@@ -153,15 +150,9 @@ async def read_the_holdings(
     )
 
 
-@dataclass(frozen=True, kw_only=True)
-class Occupancy:
-    """What `address_taken` reads beyond the records: the grants and the changes owing a carry."""
-
-    grants_collection: ReadCollection
-    address_changes_collection: ReadCollection
-
-
-async def address_taken(email: str, *, records: RecordCollections, occupancy: Occupancy, session: AsyncClientSession | None) -> bool:
+async def address_taken(
+    email: str, *, records: RecordCollections, grants_collection: ReadCollection, session: AsyncClientSession | None
+) -> bool:
     """Whether any entry names the new address, confirmed or not, which refuses the change."""
 
     folded = sign_in_identifier(email)
@@ -172,9 +163,7 @@ async def address_taken(email: str, *, records: RecordCollections, occupancy: Oc
         (records.bewerbungen_collection, rows_seating(folded)),
         (records.registrierungen_collection, build_erasure_registrierung_filter(folded)),
         # As stored, as the account sweep reads it: a row the comparison has not seen yet still keeps an account.
-        (occupancy.grants_collection, {"address": folded}),
-        # The account still standing there until its own carry moves it off.
-        (occupancy.address_changes_collection, build_owed_carry_filter([folded])),
+        (grants_collection, {"address": folded}),
     ]
     # One read at a time, as a session runs them: `$unionWith` would send one command, and no transaction takes it.
     for collection, db_filter in reads:
@@ -185,23 +174,19 @@ async def address_taken(email: str, *, records: RecordCollections, occupancy: Oc
 
 
 async def a_confirmed_person_stands_at(
-    email: str, *, records: RecordCollections, occupancy: Occupancy, session: AsyncClientSession | None
+    email: str, *, records: RecordCollections, grants_collection: ReadCollection, session: AsyncClientSession | None
 ) -> bool:
-    """Whether an entry a person confirmed names this address, or an account still standing there is owed its carry off."""
+    """Whether an entry a person confirmed names this address."""
 
-    held = await read_the_holdings(email, records=records, grants_collection=occupancy.grants_collection, session=session)
-    if (
+    held = await read_the_holdings(email, records=records, grants_collection=grants_collection, session=session)
+
+    return bool(
         (held.spieler is not None and is_own_spieler(held.spieler))
         or held.schiedsrichter
         or held.seats
         or held.bewerbung_seats
         or any(is_confirmed(row.get("einwilligung")) for row in held.registrierungen)
-    ):
-        return True
-
-    owed = await occupancy.address_changes_collection.find_one(build_owed_carry_filter([held.identifier]), {"_id": 1}, session=session)
-
-    return owed is not None
+    )
 
 
 async def end_the_change_in_session(
@@ -225,45 +210,35 @@ async def end_the_change_in_session(
     )
 
 
-async def start_the_change_in_session(
+async def replace_the_live_change_in_session(
+    address: str,
     *,
-    record: Mapping[str, Any],
     address_changes_collection: AsyncCollection,
     grants_collection: AsyncCollection,
     outbox_collection: AsyncCollection,
     now: datetime,
     session: AsyncClientSession,
-) -> ObjectId:
-    """End the address's live change as replaced, then insert the new one, answering its id."""
+) -> None:
+    """End the address's live change, if it has one, for the change taking its place, telling the holders of a holder's."""
 
-    # Anchored on the grants: with no row in common, a grant's addition and this start would both land, leaving a change at a
-    # grant nobody could start it on.
-    await pull_the_list_to_judge(grants_collection=grants_collection, session=session)
+    live = await address_changes_collection.find_one(build_address_filter(address), {"_id": 1}, session=session)
+    if live is None:
+        return
 
-    replaced = await address_changes_collection.find_one(build_address_filter(str(record["address"])), {"_id": 1}, session=session)
-    ended = None
-    if replaced is not None:
-        ended = await end_the_change_in_session(
-            address_changes_collection=address_changes_collection,
-            db_filter={"_id": replaced["_id"]},
-            kind="replaced",
-            now=now,
-            session=session,
-        )
-
-    # Two starts on one address meet at `uniq_address_change_address` as a write conflict, which the transaction retries.
-    created = await post_one_to_db(collection=address_changes_collection, document=record, session=session)
-
-    if ended is not None:
-        await tell_the_holders_of_the_end_in_session(
-            ended,
-            grants_collection=grants_collection,
-            outbox_collection=outbox_collection,
-            now=now,
-            session=session,
-        )
-
-    return created.inserted_id
+    ended = await end_the_change_in_session(
+        address_changes_collection=address_changes_collection,
+        db_filter={"_id": live["_id"]},
+        kind="replaced",
+        now=now,
+        session=session,
+    )
+    await tell_the_holders_of_the_end_in_session(
+        ended,
+        grants_collection=grants_collection,
+        outbox_collection=outbox_collection,
+        now=now,
+        session=session,
+    )
 
 
 # Why the effect is refused, in the order the link's view ranks its states.
@@ -296,9 +271,7 @@ async def owe_the_link_in_session(
     *,
     address_change_id: ObjectId,
     email: str,
-    way: FLAddressChangeWay,
     valid_until: datetime,
-    holder: FLAdminTier | None,
     outbox_collection: AsyncCollection,
     now: datetime,
     session: AsyncClientSession,
@@ -312,7 +285,7 @@ async def owe_the_link_in_session(
             OwedMail(
                 key=f"address_changes/{address_change_id}/link/{now.isoformat()}",
                 to=email,
-                data=FLAddressChangeLinkData(kind="address_change_link", way=way, holder=holder),
+                data=FLAddressChangeLinkData(kind="address_change_link"),
                 reference=_reference(address_change_id),
                 link=FLOutboxLink(paths=["token_hashes"], addresses=["email"], replaced=True),
                 valid_until=valid_until,
@@ -326,9 +299,6 @@ async def owe_the_notice_in_session(
     *,
     address_change_id: ObjectId,
     address: str,
-    way: FLAddressChangeWay,
-    valid_until: datetime,
-    holder: FLAdminTier | None,
     outbox_collection: AsyncCollection,
     now: datetime,
     session: AsyncClientSession,
@@ -342,11 +312,29 @@ async def owe_the_notice_in_session(
             OwedMail(
                 key=f"address_changes/{address_change_id}/notice",
                 to=address,
-                data=FLAddressChangeNoticeData(kind="address_change_notice", way=way, holder=holder),
+                data=FLAddressChangeNoticeData(kind="address_change_notice"),
                 reference=_reference(address_change_id),
+                # No deadline: the stop answers for as long as the change runs.
                 link=FLOutboxLink(paths=["stop.token_hashes"], addresses=["address"], replaced=False),
-                # The person's own change asks a question ending with its deadline; a lost-mailbox notice's stop answers past every deadline.
-                valid_until=valid_until if way == "account" else None,
+            )
+        ],
+        now=now,
+    )
+
+
+async def owe_the_effect_notice_in_session(
+    record: Mapping[str, Any], *, outbox_collection: AsyncCollection, now: datetime, session: AsyncClientSession
+) -> None:
+    """The replaced mailbox's notice that the change took effect, owed after the move, which takes the mail owed there along."""
+
+    await enqueue_mails(
+        outbox_collection=outbox_collection,
+        session=session,
+        mails=[
+            OwedMail(
+                key=f"address_changes/{record['_id']}/effective",
+                to=str(record["address"]),
+                data=FLAddressChangeEffectiveData(kind="address_change_effective", instant=now),
             )
         ],
         now=now,
@@ -438,7 +426,7 @@ async def judge_the_effect_in_session(
     record: Mapping[str, Any],
     holdings: Holdings,
     records: RecordCollections,
-    occupancy: Occupancy,
+    grants_collection: ReadCollection,
     # The link's own deadline, judged first.
     expired: bool,
     session: AsyncClientSession | None,
@@ -464,11 +452,11 @@ async def judge_the_effect_in_session(
                     spieler_collection=records.spieler_collection, identifier=folded, spieler_id=holdings.spieler["_id"], session=session
                 )
             )
-            or await live_grant_of(folded, grants_collection=occupancy.grants_collection, session=session) is not None
-            or await a_confirmed_person_stands_at(new_address, records=records, occupancy=occupancy, session=session)
+            or await live_grant_of(folded, grants_collection=grants_collection, session=session) is not None
+            or await a_confirmed_person_stands_at(new_address, records=records, grants_collection=grants_collection, session=session)
         )
     else:
-        taken = await address_taken(new_address, records=records, occupancy=occupancy, session=session)
+        taken = await address_taken(new_address, records=records, grants_collection=grants_collection, session=session)
 
     return Verdict(cause="taken" if taken else None, empty=False)
 
@@ -486,19 +474,19 @@ def refusal_of(cause: FLAddressChangeCause | None) -> APIError | None:
 
 
 async def move_the_address_in_session(
-    *,
-    record: Mapping[str, Any],
     holdings: Holdings,
+    *,
+    new_address: str,
+    # Who a holder's switch is logged under.
+    by: str,
     collections: MoveCollections,
     now: datetime,
     session: AsyncClientSession,
 ) -> None:
-    """Move everything `holdings` holds to the change's address in the caller's transaction, then end it as taken effect.
+    """Move everything `holdings` holds to the new address in the caller's transaction, telling every holder of a holder's.
 
     The person moves, not a record: nothing asks a consent, and nothing writes one.
     """
-
-    new_address = str(record["email"])
 
     if holdings.spieler is not None:
         # Folded as every start stores it, and again here: the sign-in seam joins on this field by equality.
@@ -562,14 +550,6 @@ async def move_the_address_in_session(
             session=session,
         )
 
-    await end_the_change_in_session(
-        address_changes_collection=collections.address_changes_collection,
-        db_filter={"_id": record["_id"]},
-        kind="effective",
-        now=now,
-        session=session,
-    )
-
     # A record the effect leaves naming the replaced address by address alone would outlive the person's erasure at the new one.
     old, new = holdings.identifier, sign_in_identifier(new_address)
     await reattribute_administrator_in_session(
@@ -589,47 +569,18 @@ async def move_the_address_in_session(
         array_filters=[{"report.email": old}],
         session=session,
     )
+    await _carry_the_mail(collections.outbox_collection, old, new, session=session)
     if holdings.grant is not None:
         await record_act(
-            collection=collections.address_changes_collection,
+            collection=collections.grants_collection,
             action="grant.address_switched",
-            by=ACT_BY_SYSTEM,
-            record_id=record["_id"],
+            by=by,
+            record_id=holdings.grant["_id"],
             label=new,
             session=session,
         )
-    # An earlier effect's carry still owed takes its account to where the person is now, and an erasure there finds it.
-    await patch_many_in_db(
-        collection=collections.address_changes_collection, db_filter={"move.new": old}, update={"$set": {"move.new": new}}, session=session
-    )
-    await _carry_the_mail(collections.outbox_collection, old, new, session=session)
-    # The lost-mailbox way carries no account: whatever its old mailbox's holder enrolled meanwhile would follow. The carry is
-    # owed on the ended record itself, in this transaction, so a commit whose answer was lost still owes it.
-    if record["way"] != "waiting_period":
-        await patch_many_in_db(
-            collection=collections.address_changes_collection,
-            db_filter={"_id": record["_id"]},
-            update={"$set": {"move": {"old": old, "new": new}}},
-            session=session,
-        )
-    # The person's own change, taking effect at the new mailbox's press, owes the replaced mailbox nothing, both having
-    # confirmed it; a holder's takes effect at the hourly pass and tells the replaced mailbox then.
-    if record["way"] != "account" or record.get("confirmed_at") is not None:
-        await enqueue_mails(
-            outbox_collection=collections.outbox_collection,
-            session=session,
-            mails=[
-                OwedMail(
-                    key=f"address_changes/{record['_id']}/effective",
-                    to=old,
-                    data=FLAddressChangeEffectiveData(kind="address_change_effective", instant=now),
-                )
-            ],
-            now=now,
-        )
-    if holdings.grant is not None:
         await tell_the_holders_in_session(
-            record,
+            {"_id": holdings.grant["_id"], "address": old, "email": new_address},
             stage="completed",
             effective_from=None,
             grants_collection=collections.grants_collection,
@@ -757,7 +708,7 @@ def build_erasure_address_change_pipeline(identifier: str) -> list[Mapping[str, 
     # scans every tombstone. The key's type stated so the planner reads the clause as the partial index's subset.
     return [
         {"$match": {"$or": [build_address_filter(folded), {"email": folded, **LIVE_TERMS}]}},
-        {"$project": {"address": 1, "email": 1, "way": 1, "released_at": 1, "confirmed_at": 1}},
+        {"$project": {"address": 1, "email": 1, "confirmed_at": 1}},
         {"$sort": {"_id": 1}},
     ]
 
@@ -766,12 +717,6 @@ def others_naming(rows: Sequence[Mapping[str, Any]], identifier: str) -> list[Ma
     """The changes of other addresses naming this one as their new address."""
 
     return [row for row in rows if row.get("address") != identifier]
-
-
-def known_to_the_new_mailbox(rows: Sequence[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
-    """The ones whose link was owed the new mailbox: one still awaiting the address on file has none."""
-
-    return [row for row in rows if not asks_the_address_on_file(row)]
 
 
 async def end_the_address_changes_in_session(
@@ -820,15 +765,6 @@ async def end_the_address_changes_in_session(
             session=session,
             names_the_new_address=False,
         )
-
-    # A carry still owed off or onto the erased address goes: the erasure takes the account it would move, or the address
-    # it would move one to.
-    await patch_many_in_db(
-        collection=address_changes_collection,
-        db_filter={"$or": [{"move.old": identifier}, {"move.new": identifier}]},
-        update={"$unset": {"move": ""}},
-        session=session,
-    )
 
 
 async def end_an_emptied_change_in_session(

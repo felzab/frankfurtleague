@@ -668,10 +668,11 @@ registration or a referee row). The link's second door, on a seat and a referee 
 
 ### `address_change`
 
-**Is:** a change of the address every record of one person is keyed on, waiting as a record of
-`address_changes` until it moves every record at that address at once. On screen it is the
-„Änderung“ of the „E-Mail-Adresse“, and „Adressänderung“ in the administration. The new mailbox
-confirms it by a link.\
+**Is:** a change of the address every record of one person is keyed on, which moves every record at
+that address at once. The person makes it on their account page with a code from either mailbox,
+stored nowhere. One an administrator starts for a lost mailbox waits as a record of
+`address_changes`: the new mailbox confirms it by a link, and seven days later it takes effect. On
+screen it is the „Änderung“ of the „E-Mail-Adresse“, and „Adressänderung“ in the administration.\
 **In code:** `fl_backend/app/api/address_change/services.py :: compose_record`, moved by
 `fl_backend/app/api/address_change/crud.py :: move_the_address_in_session`.
 

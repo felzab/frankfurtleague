@@ -52,7 +52,6 @@
           "link_expired",
           "address_change_taken",
           "address_change_unchanged",
-          "address_change_started_recently",
           "address_change_nothing",
           "ansetzung_unanswerable",
           "ansetzung_vorschlag_past",
@@ -246,7 +245,7 @@
         "type": "object"
       },
       "FLAccountAddressChangeOpen": {
-        "description": "The signed-in address's live change.",
+        "description": "The change an administrator started for the signed-in address.",
         "properties": {
           "effective_from": {
             "anyOf": [
@@ -264,15 +263,6 @@
             "title": "Email",
             "type": "string"
           },
-          "expired": {
-            "title": "Expired",
-            "type": "boolean"
-          },
-          "id": {
-            "pattern": "^[0-9a-fA-F]{24}$",
-            "title": "Id",
-            "type": "string"
-          },
           "valid_until": {
             "anyOf": [
               {
@@ -287,25 +277,18 @@
           },
           "waits_on": {
             "$ref": "#/components/schemas/FLAddressChangeWaitsOn"
-          },
-          "way": {
-            "$ref": "#/components/schemas/FLAddressChangeWay"
           }
         },
         "required": [
-          "id",
           "email",
-          "way",
           "waits_on",
           "valid_until",
-          "effective_from",
-          "expired"
+          "effective_from"
         ],
         "title": "FLAccountAddressChangeOpen",
         "type": "object"
       },
       "FLAccountAddressChangeResponse": {
-        "description": "The change pending on the signed-in address.",
         "properties": {
           "open": {
             "anyOf": [
@@ -1559,25 +1542,10 @@
         "type": "object"
       },
       "FLAddressChangeAnswerResponse": {
-        "description": "The answer recorded, and no new address: the notices an effect owes are queued, never answered.",
+        "description": "The answer recorded, and no new address.",
         "properties": {
-          "address": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Address"
-          },
           "answer": {
             "$ref": "#/components/schemas/FLAddressChangeAnswer"
-          },
-          "effective": {
-            "title": "Effective",
-            "type": "boolean"
           },
           "effective_from": {
             "anyOf": [
@@ -1594,9 +1562,7 @@
         },
         "required": [
           "answer",
-          "effective_from",
-          "effective",
-          "address"
+          "effective_from"
         ],
         "title": "FLAddressChangeAnswerResponse",
         "type": "object"
@@ -1651,68 +1617,16 @@
       "FLAddressChangeLinkData": {
         "description": "The new mailbox's link to confirm an address change, minted at the hand-out into the change's `token_hashes`.",
         "properties": {
-          "holder": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/FLAdminTier"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "kind": {
             "const": "address_change_link",
             "title": "Kind",
             "type": "string"
-          },
-          "way": {
-            "$ref": "#/components/schemas/FLAddressChangeWay"
           }
         },
         "required": [
-          "kind",
-          "way",
-          "holder"
+          "kind"
         ],
         "title": "FLAddressChangeLinkData",
-        "type": "object"
-      },
-      "FLAddressChangeMovesDonePayload": {
-        "additionalProperties": false,
-        "properties": {
-          "ids": {
-            "items": {
-              "pattern": "^[0-9a-fA-F]{24}$",
-              "type": "string"
-            },
-            "maxItems": 1024,
-            "minItems": 1,
-            "title": "Ids",
-            "type": "array"
-          }
-        },
-        "required": [
-          "ids"
-        ],
-        "title": "FLAddressChangeMovesDonePayload",
-        "type": "object"
-      },
-      "FLAddressChangeMovesResponse": {
-        "description": "The sign-in accounts the effects still owe to carry, server to server alone: each names two addresses.\n\nA page at a time; a full page means more wait.",
-        "properties": {
-          "moves": {
-            "items": {
-              "$ref": "#/components/schemas/FLAddressChangeOpenMove"
-            },
-            "title": "Moves",
-            "type": "array"
-          }
-        },
-        "required": [
-          "moves"
-        ],
-        "title": "FLAddressChangeMovesResponse",
         "type": "object"
       },
       "FLAddressChangeNewState": {
@@ -1725,87 +1639,18 @@
         "type": "string"
       },
       "FLAddressChangeNoticeData": {
-        "description": "The address on file's mail about an address change, its link minted at the hand-out into `stop.token_hashes`.\n\nOn the person's own `account` way the link confirms or declines the change before the new mailbox is asked, and once\nit confirmed, stops the change; on the lost-mailbox way it stops the change.",
+        "description": "The address on file's mail about an address change, its stop link minted at the hand-out into `stop.token_hashes`.",
         "properties": {
-          "holder": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/FLAdminTier"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "kind": {
             "const": "address_change_notice",
             "title": "Kind",
             "type": "string"
-          },
-          "way": {
-            "$ref": "#/components/schemas/FLAddressChangeWay"
           }
         },
         "required": [
-          "kind",
-          "way",
-          "holder"
+          "kind"
         ],
         "title": "FLAddressChangeNoticeData",
-        "type": "object"
-      },
-      "FLAddressChangeOpenMove": {
-        "properties": {
-          "id": {
-            "pattern": "^[0-9a-fA-F]{24}$",
-            "title": "Id",
-            "type": "string"
-          },
-          "new": {
-            "title": "New",
-            "type": "string"
-          },
-          "old": {
-            "title": "Old",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "old",
-          "new"
-        ],
-        "title": "FLAddressChangeOpenMove",
-        "type": "object"
-      },
-      "FLAddressChangePreviousState": {
-        "enum": [
-          "release_open",
-          "release_expired",
-          "open",
-          "waiting_period"
-        ],
-        "type": "string"
-      },
-      "FLAddressChangeStopResponse": {
-        "description": "The stop recorded, and no new address.",
-        "properties": {
-          "address": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Address"
-          }
-        },
-        "required": [
-          "address"
-        ],
-        "title": "FLAddressChangeStopResponse",
         "type": "object"
       },
       "FLAddressChangeSweepResponse": {
@@ -1867,18 +1712,6 @@
           "kind": {
             "$ref": "#/components/schemas/FLAddressChangeEndKind"
           },
-          "released_on": {
-            "anyOf": [
-              {
-                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Released On"
-          },
           "side": {
             "enum": [
               "new",
@@ -1891,9 +1724,6 @@
             "const": "ended",
             "title": "State",
             "type": "string"
-          },
-          "way": {
-            "$ref": "#/components/schemas/FLAddressChangeWay"
           }
         },
         "required": [
@@ -1901,8 +1731,6 @@
           "state",
           "kind",
           "ended_on",
-          "way",
-          "released_on",
           "confirmed_on"
         ],
         "title": "FLAddressChangeViewEnded",
@@ -1953,16 +1781,12 @@
           },
           "state": {
             "$ref": "#/components/schemas/FLAddressChangeNewState"
-          },
-          "way": {
-            "$ref": "#/components/schemas/FLAddressChangeWay"
           }
         },
         "required": [
           "side",
           "state",
           "effective_from",
-          "way",
           "email",
           "confirmed_on"
         ],
@@ -1970,7 +1794,7 @@
         "type": "object"
       },
       "FLAddressChangeViewPrevious": {
-        "description": "What the address on file's link opens: the step the change waits on, never whether the new mailbox could confirm it.",
+        "description": "What the address on file's link opens while the change stands: the stop.",
         "properties": {
           "effective_from": {
             "anyOf": [
@@ -1985,27 +1809,8 @@
             "title": "Effective From"
           },
           "email": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Email"
-          },
-          "released_on": {
-            "anyOf": [
-              {
-                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Released On"
+            "title": "Email",
+            "type": "string"
           },
           "side": {
             "const": "previous",
@@ -2013,19 +1818,16 @@
             "type": "string"
           },
           "state": {
-            "$ref": "#/components/schemas/FLAddressChangePreviousState"
-          },
-          "way": {
-            "$ref": "#/components/schemas/FLAddressChangeWay"
+            "const": "open",
+            "title": "State",
+            "type": "string"
           }
         },
         "required": [
           "side",
           "state",
           "effective_from",
-          "way",
-          "email",
-          "released_on"
+          "email"
         ],
         "title": "FLAddressChangeViewPrevious",
         "type": "object"
@@ -2036,18 +1838,34 @@
       },
       "FLAddressChangeWaitsOn": {
         "enum": [
-          "previous_address",
           "new_address",
           "waiting_period"
         ],
         "type": "string"
       },
-      "FLAddressChangeWay": {
-        "enum": [
-          "account",
-          "waiting_period"
+      "FLAddressCodeData": {
+        "description": "The code either mailbox of a person's own address change is mailed.",
+        "properties": {
+          "kind": {
+            "const": "address_code",
+            "title": "Kind",
+            "type": "string"
+          },
+          "mailbox": {
+            "enum": [
+              "previous",
+              "new"
+            ],
+            "title": "Mailbox",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "mailbox"
         ],
-        "type": "string"
+        "title": "FLAddressCodeData",
+        "type": "object"
       },
       "FLAddressPayload": {
         "additionalProperties": false,
@@ -6516,6 +6334,7 @@
                 "address_change_effective": "#/components/schemas/FLAddressChangeEffectiveData",
                 "address_change_link": "#/components/schemas/FLAddressChangeLinkData",
                 "address_change_notice": "#/components/schemas/FLAddressChangeNoticeData",
+                "address_code": "#/components/schemas/FLAddressCodeData",
                 "aufstellung_reminder": "#/components/schemas/FLAufstellungReminderData",
                 "austritt_departed": "#/components/schemas/FLAustrittDepartedData",
                 "austritt_notice": "#/components/schemas/FLAustrittNoticeData",
@@ -6560,6 +6379,9 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/FLSignInCodeData"
+              },
+              {
+                "$ref": "#/components/schemas/FLAddressCodeData"
               },
               {
                 "$ref": "#/components/schemas/FLPasskeyData"
@@ -6867,6 +6689,7 @@
             "discriminator": {
               "mapping": {
                 "account_erasure": "#/components/schemas/FLAccountErasureData",
+                "address_code": "#/components/schemas/FLAddressCodeData",
                 "deletion_notice": "#/components/schemas/FLDeletionNoticeData",
                 "passkey_added": "#/components/schemas/FLPasskeyData",
                 "passkey_erased": "#/components/schemas/FLPasskeyData",
@@ -6877,6 +6700,9 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/FLSignInCodeData"
+              },
+              {
+                "$ref": "#/components/schemas/FLAddressCodeData"
               },
               {
                 "$ref": "#/components/schemas/FLPasskeyData"
@@ -18833,30 +18659,8 @@
   "openapi": "3.1.0",
   "paths": {
     "/api/account/address_change": {
-      "delete": {
-        "description": "Stop the change pending on the signed-in address at any step, its new address going; a holder's change in its wait tells every holder.",
-        "operationId": "account_delete_address_change",
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "default": {
-            "$ref": "#/components/responses/Failure",
-            "description": "A refusal or a fault, its status naming which"
-          }
-        },
-        "security": [
-          {
-            "AdminKey": []
-          }
-        ],
-        "summary": "Stop the address change pending on the signed-in person",
-        "tags": [
-          "account"
-        ]
-      },
       "get": {
-        "description": "The change pending on the signed-in address, null where none is.\n\nThe pending address is served whole only where the person typed it, and masked where an administrator started the change.",
+        "description": "The change an administrator started for the signed-in address, its new address masked; null where none runs.",
         "operationId": "account_get_address_change",
         "responses": {
           "200": {
@@ -18879,13 +18683,13 @@
             "AdminKey": []
           }
         ],
-        "summary": "The address change pending on a signed-in person",
+        "summary": "The address change an administrator started for a signed-in person",
         "tags": [
           "account"
         ]
       },
       "post": {
-        "description": "Start a change of the address the person signs in on: the address on file is mailed a link, and its confirmation mails the new one.\n\nEverything the address holds moves once the new address confirms, after a wait where it holds a grant; declining\neither link ends the change, and a live change of the address is replaced. A `dry_run` is refused as the start would\nbe, and writes nothing where it would land.",
+        "description": "Move everything the signed-in address holds to a new one at once, ending any change an administrator started for it.\n\nThe caller has proved both mailboxes by a code sent to each. A `dry_run` writes nothing and leaves out whether the new\naddress is taken, which only its proven mailbox may learn.",
         "operationId": "account_post_address_change",
         "parameters": [
           {
@@ -18925,7 +18729,7 @@
             "AdminKey": []
           }
         ],
-        "summary": "Start a change of the signed-in person's address",
+        "summary": "Move a signed-in person to a new address",
         "tags": [
           "account"
         ],
@@ -19158,7 +18962,7 @@
     },
     "/api/address_change/confirmation": {
       "post": {
-        "description": "Record whether the mailbox this link was sent to is the person's: `confirmed` confirms it, `declined` ends the change.\n\nThe new mailbox's confirmation moves everything the address holds unless the change waits, as `effective` and\n`effective_from` say; the address on file's confirmation of the person's own change only mails the new mailbox its link.",
+        "description": "Record whether the mailbox this link was sent to is the person's: `confirmed` confirms it, `declined` ends the change.\n\nA confirmed change takes effect once its waiting period ends, at `effective_from`; the address on file's link only stops it.",
         "operationId": "address_change_post_address_change_answer",
         "requestBody": {
           "content": {
@@ -19199,7 +19003,7 @@
     },
     "/api/address_change/confirmation/stop": {
       "post": {
-        "description": "Stop the change the address on file was mailed about, its new address going, at any time until the change ends.\n\nThe person's own change offers this link no stop until its address on file confirmed it.",
+        "description": "Stop the change the address on file was mailed about, its new address going, at any time until the change ends.",
         "operationId": "address_change_post_address_change_stop",
         "requestBody": {
           "content": {
@@ -19212,14 +19016,7 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FLAddressChangeStopResponse"
-                }
-              }
-            },
+          "204": {
             "description": "Successful Response"
           },
           "default": {
@@ -19264,10 +19061,7 @@
                       "expired": "#/components/schemas/FLAddressChangeViewNew",
                       "not_confirmable": "#/components/schemas/FLAddressChangeViewNew",
                       "open": "#/components/schemas/FLAddressChangeViewPrevious",
-                      "release_expired": "#/components/schemas/FLAddressChangeViewPrevious",
-                      "release_open": "#/components/schemas/FLAddressChangeViewPrevious",
-                      "valid": "#/components/schemas/FLAddressChangeViewNew",
-                      "waiting_period": "#/components/schemas/FLAddressChangeViewPrevious"
+                      "valid": "#/components/schemas/FLAddressChangeViewNew"
                     },
                     "propertyName": "state"
                   },
@@ -19335,71 +19129,6 @@
           "address_change"
         ],
         "x-pass": true
-      }
-    },
-    "/api/address_change/sweep/moves": {
-      "get": {
-        "description": "The ended changes still owing to carry a sign-in account to their new address, oldest first and a page at a time.\n\nThe caller reports the ones it moved to `POST /address_change/sweep/moves/done`, and the next call lists the rest again.",
-        "operationId": "address_change_get_address_change_moves",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FLAddressChangeMovesResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "$ref": "#/components/responses/Failure",
-            "description": "A refusal or a fault, its status naming which"
-          }
-        },
-        "security": [
-          {
-            "SystemKey": []
-          }
-        ],
-        "summary": "List the sign-in accounts the effects still owe to carry",
-        "tags": [
-          "address_change"
-        ]
-      }
-    },
-    "/api/address_change/sweep/moves/done": {
-      "post": {
-        "description": "Take the owed carry off each named change; an id owing none is left alone.",
-        "operationId": "address_change_post_address_change_moves_done",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/FLAddressChangeMovesDonePayload"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "default": {
-            "$ref": "#/components/responses/Failure",
-            "description": "A refusal or a fault, its status naming which"
-          }
-        },
-        "security": [
-          {
-            "SystemKey": []
-          }
-        ],
-        "summary": "Take the carries done off their changes",
-        "tags": [
-          "address_change"
-        ]
       }
     },
     "/api/address_change/{address_change_id}": {
@@ -20748,7 +20477,7 @@
     },
     "/api/identity/self/erasure/view": {
       "get": {
-        "description": "What `POST /identity/self/erasure` would remove or empty for the signed-in address, by kind and by name, and nothing else.\n\nAnother address's pending change naming this one is counted and not named once its link has reached this mailbox,\nsince its records are not this address's until it takes effect.",
+        "description": "What `POST /identity/self/erasure` would remove or empty for the signed-in address, by kind and by name, and nothing else.\n\nAnother address's pending change naming this one is counted and not named, since its records are not this address's until it takes effect.",
         "operationId": "identity_get_account_erasure_view",
         "responses": {
           "200": {

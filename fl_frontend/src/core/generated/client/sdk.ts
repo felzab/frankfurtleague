@@ -29,9 +29,6 @@ import type {
   FLAddressChangeAdminPayload,
   FLAddressChangeAnswerPayload,
   FLAddressChangeAnswerResponse,
-  FLAddressChangeMovesDonePayload,
-  FLAddressChangeMovesResponse,
-  FLAddressChangeStopResponse,
   FLAddressChangeSweepResponse,
   FLAddressChangeViewEnded,
   FLAddressChangeViewNew,
@@ -196,30 +193,13 @@ const getHeaders = (
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit["headers"], Record<string, unknown>>;
 };
 
-export const getAccountDeleteAddressChangeUrl = () => {
-  return `/api/account/address_change`;
-};
-
-/**
- * Stop the change pending on the signed-in address at any step, its new address going; a holder's change in its wait tells every holder.
- * @summary Stop the address change pending on the signed-in person
- */
-export const accountDeleteAddressChange = async (options?: Parameters<typeof adminKeyTransport>[1]): Promise<void> => {
-  return adminKeyTransport<void>(getAccountDeleteAddressChangeUrl(), {
-    ...options,
-    method: "DELETE",
-  });
-};
-
 export const getAccountGetAddressChangeUrl = () => {
   return `/api/account/address_change`;
 };
 
 /**
- * The change pending on the signed-in address, null where none is.
- *
- * The pending address is served whole only where the person typed it, and masked where an administrator started the change.
- * @summary The address change pending on a signed-in person
+ * The change an administrator started for the signed-in address, its new address masked; null where none runs.
+ * @summary The address change an administrator started for a signed-in person
  */
 export const accountGetAddressChange = async (options?: Parameters<typeof adminKeyTransport>[1]): Promise<FLAccountAddressChangeResponse> => {
   return adminKeyTransport<FLAccountAddressChangeResponse>(getAccountGetAddressChangeUrl(), {
@@ -235,12 +215,11 @@ export const getAccountPostAddressChangeUrl = (params?: AccountPostAddressChange
 };
 
 /**
- * Start a change of the address the person signs in on: the address on file is mailed a link, and its confirmation mails the new one.
+ * Move everything the signed-in address holds to a new one at once, ending any change an administrator started for it.
  *
- * Everything the address holds moves once the new address confirms, after a wait where it holds a grant; declining
- * either link ends the change, and a live change of the address is replaced. A `dry_run` is refused as the start would
- * be, and writes nothing where it would land.
- * @summary Start a change of the signed-in person's address
+ * The caller has proved both mailboxes by a code sent to each. A `dry_run` writes nothing and leaves out whether the new
+ * address is taken, which only its proven mailbox may learn.
+ * @summary Move a signed-in person to a new address
  */
 export const accountPostAddressChange = async (
   fLEmailPayload: FLEmailPayload,
@@ -383,8 +362,7 @@ export const getAddressChangePostAddressChangeAnswerUrl = () => {
 /**
  * Record whether the mailbox this link was sent to is the person's: `confirmed` confirms it, `declined` ends the change.
  *
- * The new mailbox's confirmation moves everything the address holds unless the change waits, as `effective` and
- * `effective_from` say; the address on file's confirmation of the person's own change only mails the new mailbox its link.
+ * A confirmed change takes effect once its waiting period ends, at `effective_from`; the address on file's link only stops it.
  * @summary Confirm or decline a pending address
  */
 export const addressChangePostAddressChangeAnswer = async (
@@ -405,15 +383,13 @@ export const getAddressChangePostAddressChangeStopUrl = () => {
 
 /**
  * Stop the change the address on file was mailed about, its new address going, at any time until the change ends.
- *
- * The person's own change offers this link no stop until its address on file confirmed it.
  * @summary Stop a pending address change
  */
 export const addressChangePostAddressChangeStop = async (
   fLTokenPayload: FLTokenPayload,
   options?: Parameters<typeof baseKeyTransport>[1],
-): Promise<FLAddressChangeStopResponse> => {
-  return baseKeyTransport<FLAddressChangeStopResponse>(getAddressChangePostAddressChangeStopUrl(), {
+): Promise<void> => {
+  return baseKeyTransport<void>(getAddressChangePostAddressChangeStopUrl(), {
     ...options,
     method: "POST",
     headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
@@ -464,45 +440,6 @@ export const addressChangeSweepAddressChange = async (
   return systemKeyPassTransport<FLAddressChangeSweepResponse>(getAddressChangeSweepAddressChangeUrl(), {
     ...options,
     method: "POST",
-  });
-};
-
-export const getAddressChangeGetAddressChangeMovesUrl = () => {
-  return `/api/address_change/sweep/moves`;
-};
-
-/**
- * The ended changes still owing to carry a sign-in account to their new address, oldest first and a page at a time.
- *
- * The caller reports the ones it moved to `POST /address_change/sweep/moves/done`, and the next call lists the rest again.
- * @summary List the sign-in accounts the effects still owe to carry
- */
-export const addressChangeGetAddressChangeMoves = async (
-  options?: Parameters<typeof systemKeyTransport>[1],
-): Promise<FLAddressChangeMovesResponse> => {
-  return systemKeyTransport<FLAddressChangeMovesResponse>(getAddressChangeGetAddressChangeMovesUrl(), {
-    ...options,
-    method: "GET",
-  });
-};
-
-export const getAddressChangePostAddressChangeMovesDoneUrl = () => {
-  return `/api/address_change/sweep/moves/done`;
-};
-
-/**
- * Take the owed carry off each named change; an id owing none is left alone.
- * @summary Take the carries done off their changes
- */
-export const addressChangePostAddressChangeMovesDone = async (
-  fLAddressChangeMovesDonePayload: FLAddressChangeMovesDonePayload,
-  options?: Parameters<typeof systemKeyTransport>[1],
-): Promise<void> => {
-  return systemKeyTransport<void>(getAddressChangePostAddressChangeMovesDoneUrl(), {
-    ...options,
-    method: "POST",
-    headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
-    body: JSON.stringify(fLAddressChangeMovesDonePayload),
   });
 };
 
@@ -1151,8 +1088,7 @@ export const getIdentityGetAccountErasureViewUrl = () => {
 /**
  * What `POST /identity/self/erasure` would remove or empty for the signed-in address, by kind and by name, and nothing else.
  *
- * Another address's pending change naming this one is counted and not named once its link has reached this mailbox,
- * since its records are not this address's until it takes effect.
+ * Another address's pending change naming this one is counted and not named, since its records are not this address's until it takes effect.
  * @summary Show what an erasure of the signed-in address would remove
  */
 export const identityGetAccountErasureView = async (

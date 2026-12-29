@@ -3,24 +3,16 @@ import { describe, expect, it } from "vitest";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 
-import { doneAt, endOfDone, STOPPED_AT } from "./ends";
-
-import type { FLAddressChangeWay } from "@/core/generated/client/types";
+import { confirmedAt, DECLINED_AT, endOfDone, STOPPED_AT } from "./ends";
 
 const WORDS = SERVER_COPY.addressChange;
 
 const queryOf = (address: string) => Promise.resolve(Object.fromEntries(new URL(address, "http://localhost:3000").searchParams));
 
-const WAYS: FLAddressChangeWay[] = ["account", "waiting_period"];
-
-/** Only a change that waits carries its way in the address, so only that row is drawn for each way. */
 const ADDRESSES = [
-  { address: doneAt("previous", "confirmed", null, "account"), title: WORDS.previous.confirmed },
-  { address: doneAt("previous", "declined", null, "account"), title: WORDS.declined },
-  { address: doneAt("new", "confirmed", null, "account"), title: WORDS.new.confirmed },
-  { address: doneAt("new", "declined", null, "account"), title: WORDS.declined },
+  { address: DECLINED_AT, title: WORDS.declined },
   // Late in the evening in UTC, the next morning in Frankfurt: the day the address names is the league's.
-  ...WAYS.map((way) => ({ address: doneAt("new", "confirmed", "2027-03-01T23:30:00Z", way), title: WORDS.new.confirmedFrom("2027-03-02") })),
+  { address: confirmedAt("2027-03-01T23:30:00Z"), title: WORDS.new.confirmedFrom("2027-03-02") },
   { address: STOPPED_AT, title: WORDS.previous.stopped },
 ];
 

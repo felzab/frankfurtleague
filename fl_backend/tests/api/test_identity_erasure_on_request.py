@@ -195,10 +195,6 @@ class TestTheCounts:
 
         async with on_a_league(mongo_replica_set_url) as (database, _):
             await a_grant(database, THEIR_GRANT_OID, IDENTIFIER, "administration")
-            # A change still asking its address on file, which the person's own preview leaves uncounted and this one counts.
-            await database[Collection.ADDRESS_CHANGES].insert_one(
-                address_change_document(address="noch.gefragt@example.com", email=IDENTIFIER, token_hash=None, day="2126-03-30", way="account")
-            )
             # One still to come beside the seed's own, which was played and keeps its booking naming nobody: a count of
             # every booking would read two. Later on `NOW`'s own day, so a count judging by the day alone reads none.
             await database[Collection.SPIELE].insert_one(

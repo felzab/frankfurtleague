@@ -18,7 +18,6 @@ export const Code = {
   link_expired: "link_expired",
   address_change_taken: "address_change_taken",
   address_change_unchanged: "address_change_unchanged",
-  address_change_started_recently: "address_change_started_recently",
   address_change_nothing: "address_change_nothing",
   ansetzung_unanswerable: "ansetzung_unanswerable",
   ansetzung_vorschlag_past: "ansetzung_vorschlag_past",
@@ -215,35 +214,20 @@ export interface FLAcceptBewerbungPayload {
 export type FLAddressChangeWaitsOn = (typeof FLAddressChangeWaitsOn)[keyof typeof FLAddressChangeWaitsOn];
 
 export const FLAddressChangeWaitsOn = {
-  previous_address: "previous_address",
   new_address: "new_address",
   waiting_period: "waiting_period",
 } as const;
 
-export type FLAddressChangeWay = (typeof FLAddressChangeWay)[keyof typeof FLAddressChangeWay];
-
-export const FLAddressChangeWay = {
-  account: "account",
-  waiting_period: "waiting_period",
-} as const;
-
 /**
- * The signed-in address's live change.
+ * The change an administrator started for the signed-in address.
  */
 export interface FLAccountAddressChangeOpen {
   effective_from: string | null;
   email: string;
-  expired: boolean;
-  /** @pattern ^[0-9a-fA-F]{24}$ */
-  id: string;
   valid_until: string | null;
   waits_on: FLAddressChangeWaitsOn;
-  way: FLAddressChangeWay;
 }
 
-/**
- * The change pending on the signed-in address.
- */
 export interface FLAccountAddressChangeResponse {
   open: FLAccountAddressChangeOpen | null;
 }
@@ -734,12 +718,10 @@ export interface FLAddressChangeAnswerPayload {
 }
 
 /**
- * The answer recorded, and no new address: the notices an effect owes are queued, never answered.
+ * The answer recorded, and no new address.
  */
 export interface FLAddressChangeAnswerResponse {
-  address: string | null;
   answer: FLAddressChangeAnswer;
-  effective: boolean;
   effective_from: string | null;
 }
 
@@ -773,36 +755,10 @@ export const FLAddressChangeEndKind = {
 /**
  * The new mailbox's link to confirm an address change, minted at the hand-out into the change's `token_hashes`.
  */
-export interface FLAddressChangeLinkData {
-  holder: FLAdminTier | null;
-  kind: "address_change_link";
-  way: FLAddressChangeWay;
-}
-
-export interface FLAddressChangeMovesDonePayload {
-  /**
-   * @minItems 1
-   * @maxItems 1024
-   * @items.pattern ^[0-9a-fA-F]{24}$
-   */
-  ids: string[];
-}
-
-export interface FLAddressChangeOpenMove {
-  /** @pattern ^[0-9a-fA-F]{24}$ */
-  id: string;
-  new: string;
-  old: string;
-}
-
-/**
- * The sign-in accounts the effects still owe to carry, server to server alone: each names two addresses.
- *
- * A page at a time; a full page means more wait.
- */
-export interface FLAddressChangeMovesResponse {
-  moves: FLAddressChangeOpenMove[];
-}
+export const FLAddressChangeLinkDataValue = {
+  kind: "address_change_link",
+} as const;
+export type FLAddressChangeLinkData = typeof FLAddressChangeLinkDataValue;
 
 export type FLAddressChangeNewState = (typeof FLAddressChangeNewState)[keyof typeof FLAddressChangeNewState];
 
@@ -814,32 +770,12 @@ export const FLAddressChangeNewState = {
 } as const;
 
 /**
- * The address on file's mail about an address change, its link minted at the hand-out into `stop.token_hashes`.
- *
- * On the person's own `account` way the link confirms or declines the change before the new mailbox is asked, and once
- * it confirmed, stops the change; on the lost-mailbox way it stops the change.
+ * The address on file's mail about an address change, its stop link minted at the hand-out into `stop.token_hashes`.
  */
-export interface FLAddressChangeNoticeData {
-  holder: FLAdminTier | null;
-  kind: "address_change_notice";
-  way: FLAddressChangeWay;
-}
-
-export type FLAddressChangePreviousState = (typeof FLAddressChangePreviousState)[keyof typeof FLAddressChangePreviousState];
-
-export const FLAddressChangePreviousState = {
-  release_open: "release_open",
-  release_expired: "release_expired",
-  open: "open",
-  waiting_period: "waiting_period",
+export const FLAddressChangeNoticeDataValue = {
+  kind: "address_change_notice",
 } as const;
-
-/**
- * The stop recorded, and no new address.
- */
-export interface FLAddressChangeStopResponse {
-  address: string | null;
-}
+export type FLAddressChangeNoticeData = typeof FLAddressChangeNoticeDataValue;
 
 /**
  * One pass over the live changes whose step lapsed or whose waiting time ended; a pass the deadline cut leaves the rest due.
@@ -871,10 +807,8 @@ export interface FLAddressChangeViewEnded {
   /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
   ended_on: string;
   kind: FLAddressChangeEndKind;
-  released_on: string | null;
   side: FLAddressChangeViewEndedSide;
   state: "ended";
-  way: FLAddressChangeWay;
 }
 
 /**
@@ -886,22 +820,34 @@ export interface FLAddressChangeViewNew {
   email: string | null;
   side: "new";
   state: FLAddressChangeNewState;
-  way: FLAddressChangeWay;
 }
 
 /**
- * What the address on file's link opens: the step the change waits on, never whether the new mailbox could confirm it.
+ * What the address on file's link opens while the change stands: the stop.
  */
 export interface FLAddressChangeViewPrevious {
   effective_from: string | null;
-  email: string | null;
-  released_on: string | null;
+  email: string;
   side: "previous";
-  state: FLAddressChangePreviousState;
-  way: FLAddressChangeWay;
+  state: "open";
 }
 
 export type FLAddressChangeWaitingPeriodDays = 7;
+
+export type FLAddressCodeDataMailbox = (typeof FLAddressCodeDataMailbox)[keyof typeof FLAddressCodeDataMailbox];
+
+export const FLAddressCodeDataMailbox = {
+  previous: "previous",
+  new: "new",
+} as const;
+
+/**
+ * The code either mailbox of a person's own address change is mailed.
+ */
+export interface FLAddressCodeData {
+  kind: "address_code";
+  mailbox: FLAddressCodeDataMailbox;
+}
 
 export interface FLAddressPayload {
   /**
@@ -3122,6 +3068,7 @@ export interface FLOutboxHandout {
   attempt: number;
   data:
     | FLSignInCodeData
+    | FLAddressCodeData
     | FLPasskeyData
     | FLAccountErasureData
     | FLBanData
@@ -3228,7 +3175,7 @@ export type FLOutboxRetentionDays = 30;
  * One mail of the sign-in library, owed to the address it names.
  */
 export interface FLOutboxSignInPayload {
-  data: FLSignInCodeData | FLPasskeyData | FLAccountErasureData | FLDeletionNoticeData;
+  data: FLSignInCodeData | FLAddressCodeData | FLPasskeyData | FLAccountErasureData | FLDeletionNoticeData;
   secret: string | null;
   /**
    * @minLength 1

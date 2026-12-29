@@ -1,5 +1,4 @@
 from collections.abc import Mapping
-from datetime import datetime
 from typing import Any
 
 from fastapi import APIRouter, status
@@ -24,18 +23,15 @@ from app.api.account.services import (
 )
 from app.api.address_change.crud import (
     Holdings,
-    end_the_change_in_session,
-    owe_the_notice_in_session,
-    owe_the_refusal_notice_in_session,
+    address_taken,
+    move_the_address_in_session,
     read_the_holdings,
-    start_the_change_in_session,
-    tell_the_holders_of_the_end_in_session,
+    replace_the_live_change_in_session,
 )
 from app.api.address_change.services import (
     build_address_filter,
-    compose_record,
     find_nothing_refusal,
-    find_restart_refusal,
+    find_taken_refusal,
     find_unchanged_refusal,
     is_expired,
     masked_address,
@@ -43,20 +39,15 @@ from app.api.address_change.services import (
     waits_on,
 )
 from app.api.identity.crud import roles_from
-from app.api.identity.lookup import SubjectLookup
+from app.api.identity.lookup import MoveHandles, SubjectLookup
 from app.api.identity.services import is_own_schiedsrichter, is_own_spieler, may_grant_on_schiedsrichter
 from app.core.concurrency import concurrently
 from app.core.crud import aggregate_many_from_db, refuse, refuse_faults
 from app.core.dependencies import (
-    AddressChangeCollection,
     AddressChangeReadCollection,
     DBClient,
     GermanyNow,
-    GrantsCollection,
-    OutboxCollection,
 )
-from app.core.exceptions import DocumentNotFoundError
-from app.core.recording import ACT_BY_PERSON, record_act
 from app.core.routing import SAFE_WHEN, DryRun
 from app.core.security import PERSON_TIER, PersonIdentifier
 from app.core.transactions import transact
@@ -109,68 +100,55 @@ async def get_einwilligungen(
     )
 
 
-def _open_change(record: Mapping[str, Any], *, now: datetime) -> FLAccountAddressChangeOpen:
-    return FLAccountAddressChangeOpen(
-        id=record["_id"],
-        # The address the person typed here is theirs to see; one an administrator typed is shown recognisable alone.
-        email=record["email"] if record["way"] == "account" else masked_address(str(record["email"])),
-        way=record["way"],
-        waits_on=waits_on(record),
-        valid_until=stored_instant(record.get("valid_until")),
-        effective_from=stored_instant(record.get("effective_from")),
-        expired=is_expired(record, now=now),
-    )
-
-
-@router.get("/address_change", summary="The address change pending on a signed-in person")
+@router.get("/address_change", summary="The address change an administrator started for a signed-in person")
 async def get_address_change(
     identifier: PersonIdentifier,
     address_changes_collection: AddressChangeReadCollection,
     germany_now: GermanyNow,
 ) -> FLAccountAddressChangeResponse:
-    """The change pending on the signed-in address, null where none is.
+    """The change an administrator started for the signed-in address, its new address masked; null where none runs."""
 
-    The pending address is served whole only where the person typed it, and masked where an administrator started the change.
-    """
+    record: Mapping[str, Any] | None = await address_changes_collection.find_one(build_address_filter(identifier))
+    # A lapsed one is over for its person before the hourly pass ends it.
+    if record is None or is_expired(record, now=germany_now):
+        return FLAccountAddressChangeResponse(open=None)
 
-    record = await address_changes_collection.find_one(build_address_filter(identifier))
-
-    return FLAccountAddressChangeResponse(open=None if record is None else _open_change(record, now=germany_now))
+    return FLAccountAddressChangeResponse(
+        open=FLAccountAddressChangeOpen(
+            email=masked_address(str(record["email"])),
+            waits_on=waits_on(record),
+            valid_until=stored_instant(record.get("valid_until")),
+            effective_from=stored_instant(record.get("effective_from")),
+        )
+    )
 
 
 @router.post(
     "/address_change",
     status_code=status.HTTP_204_NO_CONTENT,
-    summary="Start a change of the signed-in person's address",
+    summary="Move a signed-in person to a new address",
     openapi_extra=SAFE_WHEN,
 )
 async def post_address_change(
     identifier: PersonIdentifier,
     address_change_data: FLEmailPayload,
-    records: SubjectLookup,
-    address_changes_collection: AddressChangeCollection,
-    grants_collection: GrantsCollection,
-    outbox_collection: OutboxCollection,
+    collections: MoveHandles,
     db: DBClient,
     germany_now: GermanyNow,
     dry_run: DryRun = False,
 ) -> None:
-    """Start a change of the address the person signs in on: the address on file is mailed a link, and its confirmation mails the new one.
+    """Move everything the signed-in address holds to a new one at once, ending any change an administrator started for it.
 
-    Everything the address holds moves once the new address confirms, after a wait where it holds a grant; declining
-    either link ends the change, and a live change of the address is replaced. A `dry_run` is refused as the start would
-    be, and writes nothing where it would land.
+    The caller has proved both mailboxes by a code sent to each. A `dry_run` writes nothing and leaves out whether the new
+    address is taken, which only its proven mailbox may learn.
     """
 
     email = address_change_data.email
+    records, grants_collection = collections.records, collections.grants_collection
 
     async def judge(session: AsyncClientSession) -> Holdings:
-        # First, so a press repeated inside the interval asks nothing of the records.
-        live = await address_changes_collection.find_one(build_address_filter(identifier), {"valid_until": 1}, session=session)
-        refuse(find_restart_refusal(live_valid_until=None if live is None else live["valid_until"], now=germany_now))
         holdings = await read_the_holdings(identifier, records=records, grants_collection=grants_collection, session=session)
         refuse(find_nothing_refusal(empty=holdings.empty))
-        # What the new address holds, another pupil or a grant, is never judged, so the start answers alike whatever it holds.
         refuse_faults(find_unchanged_refusal(address=identifier, folded=email))
         return holdings
 
@@ -181,79 +159,20 @@ async def post_address_change(
             await judge(session)
         return
 
-    async def start_the_change(session: AsyncClientSession) -> None:
+    async def move(session: AsyncClientSession) -> None:
         holdings = await judge(session)
-
-        record = compose_record(address=identifier, email=email, way="account", now=germany_now)
-        # Replaces the address's live change, an administrator's too: a sign-in at the address on file proves the mailbox
-        # is not lost.
-        address_change_id = await start_the_change_in_session(
-            record=record,
-            address_changes_collection=address_changes_collection,
+        refuse_faults(
+            find_taken_refusal(taken=await address_taken(email, records=records, grants_collection=grants_collection, session=session))
+        )
+        # A sign-in at the address on file proves that mailbox is not lost.
+        await replace_the_live_change_in_session(
+            identifier,
+            address_changes_collection=collections.address_changes_collection,
             grants_collection=grants_collection,
-            outbox_collection=outbox_collection,
+            outbox_collection=collections.outbox_collection,
             now=germany_now,
             session=session,
         )
-        # The address on file's link alone: the new mailbox is asked once the address on file confirmed.
-        await owe_the_notice_in_session(
-            address_change_id=address_change_id,
-            address=identifier,
-            way="account",
-            valid_until=record["valid_until"],
-            holder=None if holdings.grant is None else holdings.grant["admin_tier"],
-            outbox_collection=outbox_collection,
-            now=germany_now,
-            session=session,
-        )
+        await move_the_address_in_session(holdings, new_address=email, by=email, collections=collections, now=germany_now, session=session)
 
-    await transact(db, start_the_change)
-
-
-@router.delete(
-    "/address_change",
-    status_code=status.HTTP_204_NO_CONTENT,
-    summary="Stop the address change pending on the signed-in person",
-)
-async def delete_address_change(
-    identifier: PersonIdentifier,
-    address_changes_collection: AddressChangeCollection,
-    grants_collection: GrantsCollection,
-    outbox_collection: OutboxCollection,
-    db: DBClient,
-    germany_now: GermanyNow,
-) -> None:
-    """Stop the change pending on the signed-in address at any step, its new address going; a holder's change in its wait tells every holder."""
-
-    # Asks no fresh confirmation: a stop hands nothing over.
-    async def stop_the_change(session: AsyncClientSession) -> None:
-        live = await address_changes_collection.find_one(build_address_filter(identifier), {"_id": 1}, session=session)
-        if live is None:
-            raise DocumentNotFoundError()
-
-        stopped = await end_the_change_in_session(
-            address_changes_collection=address_changes_collection,
-            db_filter={"_id": live["_id"]},
-            kind="stopped",
-            now=germany_now,
-            session=session,
-        )
-        # An address still unproven may be a stranger's, and waits for nothing.
-        if stopped.get("confirmed_at") is not None:
-            await owe_the_refusal_notice_in_session(stopped, outbox_collection=outbox_collection, now=germany_now, session=session)
-        await tell_the_holders_of_the_end_in_session(
-            stopped,
-            grants_collection=grants_collection,
-            outbox_collection=outbox_collection,
-            now=germany_now,
-            session=session,
-        )
-        await record_act(
-            collection=address_changes_collection,
-            action="address_change.stopped",
-            by=ACT_BY_PERSON,
-            record_id=live["_id"],
-            session=session,
-        )
-
-    await transact(db, stop_the_change)
+    await transact(db, move)

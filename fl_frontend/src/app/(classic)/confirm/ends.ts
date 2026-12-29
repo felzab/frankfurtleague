@@ -14,7 +14,7 @@ import type { EndState, MailedState } from "@/kit/MailedPage";
 
 const WORDS = SERVER_COPY.entryConfirmation;
 
-export const TO_SIGN_IN = { label: COPY.shared.verb.signIn, href: ROUTES.signIn.path() };
+const TO_SIGN_IN = { label: COPY.shared.verb.signIn, href: ROUTES.signIn.path() };
 
 /** A contact person's or a referee's dead link: one who confirmed by it signs in, and nobody else can renew it but the league. */
 export const LINK_INVALID: EndState = linkInvalid(TO_SIGN_IN, WORDS.linkInvalid);

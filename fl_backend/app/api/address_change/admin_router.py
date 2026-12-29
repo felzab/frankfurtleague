@@ -7,13 +7,12 @@ from pymongo import ReturnDocument
 from pymongo.asynchronous.client_session import AsyncClientSession
 
 from app.api.address_change.crud import (
-    Occupancy,
     address_taken,
     end_the_change_in_session,
     owe_the_link_in_session,
     owe_the_notice_in_session,
     read_the_holdings,
-    start_the_change_in_session,
+    replace_the_live_change_in_session,
     state_of_the_link,
     tell_the_holders_of_the_end_in_session,
 )
@@ -36,12 +35,12 @@ from app.api.address_change.services import (
     stored_instant,
     waits_on,
 )
-from app.api.grants.crud import read_grants
+from app.api.grants.crud import pull_the_list_to_judge, read_grants
 from app.api.grants.guard import ADMIN_TIER
 from app.api.identity.lookup import SubjectLookup
 from app.api.identity.services import address_change_viewable_denied, find_off_limits_refusal
 from app.api.outbox.schemas import FLOutboxStatus
-from app.core.crud import aggregate_many_from_db, patch_one_in_db, refuse, refuse_faults
+from app.core.crud import aggregate_many_from_db, patch_one_in_db, post_one_to_db, refuse, refuse_faults
 from app.core.dependencies import (
     AddressChangeCollection,
     AddressChangeReadCollection,
@@ -60,7 +59,7 @@ from app.core.routing import SAFE_WHEN, DryRun, by_id
 from app.core.security import ActorEmail
 from app.core.transactions import transact
 from app.shared.schemas.custom import CustomObjectId
-from app.shared.schemas.literals import FLAddressChangeWay, FLAdminTier
+from app.shared.schemas.literals import FLAdminTier
 
 router = APIRouter(
     prefix="/address_change",
@@ -168,7 +167,6 @@ async def post_address_change_admin(
     """
 
     identifier, email = str(address_change_data.address), str(address_change_data.email)
-    way: FLAddressChangeWay = "waiting_period"
 
     async def judge(session: AsyncClientSession) -> None:
         # First, as a gate though a box holds the address: no phrase words an address holding nothing, so its sentence
@@ -183,7 +181,7 @@ async def post_address_change_admin(
         taken = unchanged is None and await address_taken(
             email,
             records=records,
-            occupancy=Occupancy(grants_collection=grants_collection, address_changes_collection=address_changes_collection),
+            grants_collection=grants_collection,
             session=session,
         )
         refuse_faults(
@@ -198,22 +196,24 @@ async def post_address_change_admin(
 
     async def judge_and_start_the_change(session: AsyncClientSession) -> None:
         await judge(session)
-        record = compose_record(address=identifier, email=email, way=way, now=germany_now)
-        address_change_id = await start_the_change_in_session(
-            record=record,
+        # Anchored on the grants: with no row in common, a grant's addition and this start would both land, leaving a change at
+        # a grant nobody could start it on.
+        await pull_the_list_to_judge(grants_collection=grants_collection, session=session)
+        await replace_the_live_change_in_session(
+            identifier,
             address_changes_collection=address_changes_collection,
             grants_collection=grants_collection,
             outbox_collection=outbox_collection,
             now=germany_now,
             session=session,
         )
+        record = compose_record(address=identifier, email=email, now=germany_now)
+        # Two starts on one address meet at `uniq_address_change_address` as a write conflict, which the transaction retries.
+        address_change_id = (await post_one_to_db(collection=address_changes_collection, document=record, session=session)).inserted_id
         # The notice first and the link after, as the address on file is told before the new mailbox can answer.
         await owe_the_notice_in_session(
             address_change_id=address_change_id,
             address=identifier,
-            way=way,
-            valid_until=record["valid_until"],
-            holder=None,
             outbox_collection=outbox_collection,
             now=germany_now,
             session=session,
@@ -221,9 +221,7 @@ async def post_address_change_admin(
         await owe_the_link_in_session(
             address_change_id=address_change_id,
             email=email,
-            way=way,
             valid_until=record["valid_until"],
-            holder=None,
             outbox_collection=outbox_collection,
             now=germany_now,
             session=session,
@@ -268,11 +266,10 @@ async def resend_confirmation(
         # Gates, both: the re-send sends no address, so the stored change's two name no box.
         await _refuse_an_address_off_limits(identifier, actor=operator, grants_collection=grants_collection, session=session)
         email = str(record["email"])
-        holdings = await read_the_holdings(identifier, records=records, grants_collection=grants_collection, session=session)
         taken = await address_taken(
             email,
             records=records,
-            occupancy=Occupancy(grants_collection=grants_collection, address_changes_collection=address_changes_collection),
+            grants_collection=grants_collection,
             session=session,
         )
         refuse(as_judged_on_stored_state(find_taken_refusal(taken=taken)))
@@ -281,7 +278,7 @@ async def resend_confirmation(
         updated = await patch_one_in_db(
             collection=address_changes_collection,
             db_filter={"_id": address_change_id, **LIVE_TERMS, **RESENDABLE_TERMS},
-            update=compose_link_update(now=germany_now, released=False),
+            update=compose_link_update(now=germany_now),
             session=session,
             expected_version=None,
             return_document=ReturnDocument.AFTER,
@@ -292,9 +289,7 @@ async def resend_confirmation(
         await owe_the_link_in_session(
             address_change_id=address_change_id,
             email=email,
-            way=updated["way"],
             valid_until=valid_until,
-            holder=holdings.grant["admin_tier"] if holdings.grant is not None and updated["way"] == "account" else None,
             outbox_collection=outbox_collection,
             now=germany_now,
             session=session,

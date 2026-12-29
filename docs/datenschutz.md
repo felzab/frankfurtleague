@@ -181,7 +181,7 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     - an administrator's passkeys, no other account holding one, with their public key and the
       details the device reports, when each was set up and any name the holder gives one;
     - the per-address count of mails asked, under a keyed hash;
-    - an address change's two addresses, until it ends and its sign-in account has moved.
+    - the two addresses of a change an administrator started, until it ends.
   - Recipients: the person; administrators, of a non-holder's running change, both addresses; the
     owner alone, of a holder's; every holder by mail, its old address and its new one masked.
 - **Administration access and the ban list** (`grants`, `ban_list`).
@@ -443,9 +443,9 @@ bound's conditions follow the table.
   referee's Widerspruch erases the entry in its own write, as a contact seat's empties the seat.
 - **An administrator's address beside a licence** goes with the referees' first hourly pass after
   the licence's last day, and the day of the look stays.
-- **An address change**'s links each last 24 hours, and a lapsed change is ended within the hour. An
-  ended change keeps its two addresses only until its sign-in account has moved to the new one, at
-  the confirming press or by the next hourly pass. It then keeps no address.
+- **An address change** a person makes for themselves is stored nowhere but in the action log. One
+  an administrator starts has a link lasting 24 hours, is ended within the hour once it lapses, and
+  keeps no address once ended.
 - **A sign-in account** counts a league record or a grant as holding the address, and never a ban.
 - **An administrator's passkeys** take the sessions they made with them, and a waiting addition's
   withdrawal deletes them as a removal does. The hourly account sweep takes those an address keeps

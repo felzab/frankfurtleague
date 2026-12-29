@@ -48,7 +48,6 @@ const IDLE: Readonly<Record<Call, Answer>> = {
   "POST /saisons/sweep": () => ({ failed: 0 }),
   "POST /spielbestaetigungen/sweep": () => ({ closed: 0, asked: 0, reminded: 0, mails: 0, failed: 0 }),
   "POST /address_change/sweep": () => ({ removed: 0, effective: 0, discarded: 0, failed: 0 }),
-  "GET /address_change/sweep/moves": () => ({ moves: [] }),
   "POST /schiedsrichter/sweep": () => ({ erased: 0, failed: 0 }),
   // The one account the store holds, which a record references.
   "POST /identity/references": () => ({ unreferenced: [] }),
@@ -139,7 +138,6 @@ const EVERY_JOB: readonly Call[] = [
   "POST /registrierungen/sweep",
   "POST /saisons/sweep",
   "POST /address_change/sweep",
-  "GET /address_change/sweep/moves",
   "POST /schiedsrichter/sweep",
   "POST /identity/references",
   "POST /identity/erasure/sweep",
@@ -247,7 +245,7 @@ describe("the one scheduler", () => {
 
     const [seen] = await bootAndStep([MINUTE_MS]);
 
-    expect(seen).toStrictEqual(EVERY_JOB.filter((call) => call !== "GET /address_change/sweep/moves"));
+    expect(seen).toStrictEqual(EVERY_JOB);
     // The job's name and the error's alone: a failure on any job's path can carry an address.
     expect(
       log

@@ -3,16 +3,15 @@ from collections.abc import Mapping
 from datetime import datetime
 from typing import Any, Literal
 
-from fastapi import APIRouter, status
-from pymongo import ASCENDING
+from fastapi import APIRouter
 from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
 
 from app.api.address_change.crud import (
-    Occupancy,
     end_the_change_in_session,
     judge_the_effect_in_session,
     move_the_address_in_session,
+    owe_the_effect_notice_in_session,
     owe_the_refusal_notice_in_session,
     read_the_holdings,
     tell_the_holders_of_the_end_in_session,
@@ -20,16 +19,12 @@ from app.api.address_change.crud import (
 from app.api.address_change.schemas import (
     FLAddressChangeAddressPayload,
     FLAddressChangeAddressResponse,
-    FLAddressChangeMovesDonePayload,
-    FLAddressChangeMovesResponse,
-    FLAddressChangeOpenMove,
     FLAddressChangeSweepResponse,
 )
 from app.api.address_change.services import LIVE_TERMS, build_due_terms, build_lapsed_terms, compose_end_update, is_expired
 from app.api.identity.lookup import MoveCollections, MoveHandles
-from app.core.crud import aggregate_many_from_db, patch_many_in_db, pull_many_from_db
+from app.core.crud import aggregate_many_from_db, patch_many_in_db
 from app.core.dependencies import (
-    AddressChangeCollection,
     AddressChangeReadCollection,
     DBClient,
     GermanyNow,
@@ -91,28 +86,28 @@ async def _make_the_due_change_take_effect(
         record=record,
         holdings=holdings,
         records=collections.records,
-        occupancy=Occupancy(grants_collection=collections.grants_collection, address_changes_collection=collections.address_changes_collection),
+        grants_collection=collections.grants_collection,
         expired=False,
         session=session,
         at_the_pass=True,
     )
-    if verdict.cause is None and not verdict.empty:
+    takes_effect = verdict.cause is None and not verdict.empty
+    if takes_effect:
         await move_the_address_in_session(
-            record=record,
-            holdings=holdings,
-            collections=collections,
-            now=now,
-            session=session,
+            holdings, new_address=str(record["email"]), by=ACT_BY_SYSTEM, collections=collections, now=now, session=session
         )
-        return "effective"
 
     await end_the_change_in_session(
         address_changes_collection=collections.address_changes_collection,
         db_filter={"_id": record["_id"]},
-        kind="discarded",
+        kind="effective" if takes_effect else "discarded",
         now=now,
         session=session,
     )
+    if takes_effect:
+        await owe_the_effect_notice_in_session(record, outbox_collection=collections.outbox_collection, now=now, session=session)
+        return "effective"
+
     await owe_the_refusal_notice_in_session(record, outbox_collection=collections.outbox_collection, now=now, session=session)
     await tell_the_holders_of_the_end_in_session(
         record,
@@ -180,46 +175,6 @@ async def sweep_address_change(
         effective=counted["effective"],
         # Every lapsed change stays due where their one write failed.
         failed=(len(lapsed) if ended.failed else 0) + effects.failed,
-    )
-
-
-# Server to server alone: the answer names addresses. No claim holds a row, as moving an account twice finds none left.
-@router.get("/sweep/moves", summary="List the sign-in accounts the effects still owe to carry")
-async def get_address_change_moves(address_changes_collection: AddressChangeReadCollection) -> FLAddressChangeMovesResponse:
-    """The ended changes still owing to carry a sign-in account to their new address, oldest first and a page at a time.
-
-    The caller reports the ones it moved to `POST /address_change/sweep/moves/done`, and the next call lists the rest again.
-    """
-
-    owed = await pull_many_from_db(
-        collection=address_changes_collection,
-        db_filter={"move": {"$type": "object"}},
-        sort_by=[("_id", ASCENDING)],
-        limit=LIST_LIMIT_DEFAULT,
-        projection=["move"],
-    )
-
-    return FLAddressChangeMovesResponse(
-        moves=[FLAddressChangeOpenMove(id=row["_id"], old=row["move"]["old"], new=row["move"]["new"]) for row in owed]
-    )
-
-
-@router.post(
-    "/sweep/moves/done",
-    status_code=status.HTTP_204_NO_CONTENT,
-    summary="Take the carries done off their changes",
-)
-async def post_address_change_moves_done(
-    done_data: FLAddressChangeMovesDonePayload,
-    address_changes_collection: AddressChangeCollection,
-) -> None:
-    """Take the owed carry off each named change; an id owing none is left alone."""
-
-    await patch_many_in_db(
-        collection=address_changes_collection,
-        db_filter={"_id": {"$in": sorted(set(done_data.ids))}, "move": {"$type": "object"}},
-        update={"$unset": {"move": ""}},
-        session=None,
     )
 
 

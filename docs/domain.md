@@ -43,7 +43,7 @@ chose for itself.
   - one fixture's report by its referee (`spielberichte`);
   - one club's line-up for one fixture (`aufstellungen`);
   - one picture, a pupil's photo, a club's logo or one of a match (`pictures`);
-  - one change of the address a person signs in on (`address_changes`);
+  - one change of a lost mailbox's address, started by an administrator (`address_changes`);
   - one barred address (`ban_list`);
   - one address's access to the administration (`grants`);
   - one mail the league owes one recipient (`outbox`);

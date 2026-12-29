@@ -65,7 +65,7 @@ ACTION_LOG_PAGE_SIZE: Final[FLActionLogPageSize] = 50
 type FLBanDurationYears = Literal[5]
 BAN_DURATION_YEARS: Final[FLBanDurationYears] = 5
 
-# How long a step of an address change waits from its asking, as NIST SP 800-63B-4 `#issuedrecovery` caps an emailed
+# How long the new mailbox's link of an address change stands, as NIST SP 800-63B-4 `#issuedrecovery` caps an emailed
 # recovery code at 24 hours.
 type FLAddressChangeValidHours = Literal[24]
 ADDRESS_CHANGE_VALID_HOURS: Final[FLAddressChangeValidHours] = 24
@@ -82,8 +82,8 @@ ADDRESS_CHANGE_BOUNDS: Final = (FLAddressChangeValidHours, FLAddressChangeWaitin
 # The largest squad a season's `max_kader_size` may set.
 KADER_SIZE_MAX: Final = 50
 
-# How long an addition, or a holder's own address change, waits: each may name a mistyped mailbox, so every holder has a
-# day to read of it and reach the owner before it opens the league's personal data.
+# How long an addition waits: it may name a mistyped mailbox, so every holder has a day to read of it and reach the owner
+# before it opens the league's personal data.
 type FLGrantWaitHours = Literal[24]
 GRANT_WAIT_HOURS: Final[FLGrantWaitHours] = 24
 

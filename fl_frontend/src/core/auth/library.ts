@@ -17,7 +17,7 @@ import { authSecret, frontend_config } from "../config";
 import { COPY } from "../copy/shared";
 import { signInStore } from "../db";
 import { asSignInIdentifier } from "../emailAddress";
-import { identityPostAccountErasure } from "../generated/client/sdk";
+import { accountPostAddressChange, identityPostAccountErasure } from "../generated/client/sdk";
 import { logger } from "../logging";
 import { ERASURE_LINK_VALID_HOURS } from "../mail/erasureEmail";
 import { getRequestActor } from "../requestScope";
@@ -52,6 +52,7 @@ import { CODE_ROW_PREFIX, deleteSignInRowsOf, mailCapped, nextCodeStamp } from "
 
 import type { BetterAuthOptions, GenericEndpointContext } from "better-auth";
 import type { MongoClient } from "mongodb";
+import type { FLOutboxSignInPayload } from "../generated/client/types";
 import type { EnrolmentRead } from "./enrolment";
 import type { AuthFactor } from "./sessionStamps";
 
@@ -303,6 +304,25 @@ async function eraseBeforeTheAccount(user: { id: string; email: string }): Promi
   await deleteSignInRowsOf(adapter, secret, user.email, user.id);
 }
 
+class AddressChangedOutsideItsPress extends Error {
+  override name = "AddressChangedOutsideItsPress";
+}
+
+/** The press `changeOwnAddress` runs the library's change of address under, naming the new address to the hook below. */
+export const ownAddressChange = new AsyncLocalStorage<{ readonly email: string }>();
+
+/**
+ * Runs once the new mailbox's code has passed and before the library writes the account, which would otherwise sign in
+ * at an address none of the league's records name.
+ */
+async function moveTheRecordsBeforeTheAccount(user: { email: string }): Promise<void> {
+  const press = ownAddressChange.getStore();
+  const actor = getRequestActor();
+  if (press === undefined || actor?.lane !== "person" || actor.email !== asSignInIdentifier(user.email))
+    throw new AddressChangedOutsideItsPress();
+  await accountPostAddressChange({ email: press.email });
+}
+
 /**
  * Host-bound over https, through the prefix: the library puts `__Secure-` ahead of any name while `useSecureCookies` is
  * on, and a `__Secure-__Host-` cookie is bound to no host.
@@ -325,6 +345,15 @@ export function sessionCookieOf(requestHeaders: Headers): string | null {
   return getSessionCookie(new Headers({ cookie: ownCookies }), { cookiePrefix: cookieNaming(new URL(frontend_config.AUTH_URL)).cookiePrefix });
 }
 
+/** Logged and never thrown: the library swallows a throw from its sender. */
+async function oweCode(email: string, data: FLOutboxSignInPayload["data"], otp: string): Promise<void> {
+  try {
+    await oweSignInMail(email, data, { value: otp, validMs: CODE_VALIDITY_SECONDS * 1000 });
+  } catch (failed) {
+    logger.error("auth.code_send_failed", { failed });
+  }
+}
+
 // `origin` gives both halves of the WebAuthn binding.
 const authOptions = (origin: URL, client: MongoClient) =>
   ({
@@ -338,6 +367,7 @@ const authOptions = (origin: URL, client: MongoClient) =>
 
     session: sessionOptions,
     user: userOptions,
+    emailVerification: { beforeEmailVerification: moveTheRecordsBeforeTheAccount },
 
     advanced: {
       // The session and its user in one `$lookup` rather than a second query: every guard reads the
@@ -580,9 +610,18 @@ const authOptions = (origin: URL, client: MongoClient) =>
         // Not "reuse", which moves a live code's expiry on every send, so a code asked for again every few minutes
         // never lapses.
         resendStrategy: "rotate",
+        // A person's own change of address proves the mailbox on file before the new one: a phone left unlocked holds the
+        // session, and the old mailbox alone tells its owner from whoever picked it up.
+        changeEmail: { enabled: true, verifyCurrentEmail: true },
         async sendVerificationOTP({ email, otp, type }) {
-          // The one type this application asks for: every endpoint minting another is refused over
-          // HTTP and never called in process.
+          if (type === "email-verification" || type === "change-email") {
+            // The library asks the mailbox on file under the one type and the new one under the other. The new one's cap is
+            // judged here, past the first code's check, so a mistyped first code spends nothing of it.
+            const mailbox = type === "change-email" ? "new" : "previous";
+            if (mailbox === "new" && (await codeMailCapped(email))) return;
+            await oweCode(email, { kind: "address_code", mailbox }, otp);
+            return;
+          }
           if (type !== "sign-in") return;
 
           // The refusal, whole: an address the gate refuses, for whatever reason, is mailed nothing
@@ -591,11 +630,7 @@ const authOptions = (origin: URL, client: MongoClient) =>
 
           // Awaited: the sign-in action, the one caller a stranger reaches, runs this whole send behind its
           // response, and the library's own send route is closed.
-          try {
-            await oweSignInMail(email, { kind: "sign_in_code" }, { value: otp, validMs: CODE_VALIDITY_SECONDS * 1000 });
-          } catch (failed) {
-            logger.error("auth.code_send_failed", { failed });
-          }
+          await oweCode(email, { kind: "sign_in_code" }, otp);
         },
       }),
 

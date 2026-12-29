@@ -75,7 +75,7 @@ export async function endSessionsOfAddress(address: string): Promise<boolean> {
 }
 
 /** The rows of sessions an account's stamp has already ended. Never thrown from: the stamp is what ends them. */
-export async function deleteEndedSessions(adapter: Pick<DBTransactionAdapter, "deleteMany">, userId: string): Promise<void> {
+async function deleteEndedSessions(adapter: Pick<DBTransactionAdapter, "deleteMany">, userId: string): Promise<void> {
   try {
     // By the account, never by a token: no session's cookie value leaves the store for this.
     await adapter.deleteMany({ model: "session", where: [{ field: "userId", value: userId }] });

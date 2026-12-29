@@ -35,7 +35,6 @@ async function readChanges() {
 }
 
 const WAITS_ON_TONE: Readonly<Record<FLAddressChangeWaitsOn, ChipProps["tone"]>> = {
-  previous_address: "warn",
   new_address: "warn",
   waiting_period: "info",
 };

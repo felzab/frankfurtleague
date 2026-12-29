@@ -19,7 +19,6 @@ from app.api.identity.schemas import (
 from app.core.clock import german_day
 from app.core.concurrency import concurrently
 from app.core.dependencies import (
-    AddressChangeReadCollection,
     BanListReadCollection,
     DBClient,
     GermanyNow,
@@ -108,7 +107,6 @@ async def get_references(
     references_data: FLReferencesPayload,
     records: SubjectLookup,
     grants_collection: GrantsReadCollection,
-    address_changes_collection: AddressChangeReadCollection,
 ) -> FLReferencesResponse:
     """Answer which of these sign-in addresses no league record references, each once and in the spelling it was asked in."""
 
@@ -117,7 +115,6 @@ async def get_references(
             references_data.identifiers,
             records,
             grants_collection=grants_collection,
-            address_changes_collection=address_changes_collection,
         )
     )
 

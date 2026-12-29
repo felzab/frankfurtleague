@@ -243,7 +243,6 @@ export const SERVER_COPY = catalogue({
     /** The new address another person stands at, a pupil, an entry or a grant, on the re-send, which holds no box. */
     address_change_taken: "Die neue Adresse ist schon vergeben.",
     /** A person's own start pressed again too soon after the last mail its change owed: the edge's own rate refusal. */
-    address_change_started_recently: COPY.shared.failure.tooManyAttempts,
     /** A venue retired while matches still to come are booked there, named by their numbers so they can be moved first. */
     spielort_still_booked: ({ spiel_nrs }: FLRefusedField["ctx"]) =>
       Array.isArray(spiel_nrs) && spiel_nrs.length > 0 ? `Der Spielort ist noch für ${spieleNamed(spiel_nrs)} gebucht.` : undefined,
@@ -584,6 +583,18 @@ export const SERVER_COPY = catalogue({
       onlyHere: (host: string) => ["Gib ihn nur auf ", { strong: host }, " ein."] as const,
     },
 
+    /** The code of a person's own address change, to the address on file and then to the new one. */
+    addressCode: {
+      previous: {
+        subject: "Code zum Ändern deiner Adresse",
+        lead: "Für dein Konto soll eine neue E-Mail-Adresse gelten. Mit diesem Code stimmst du zu:",
+      },
+      new: {
+        subject: "Code für deine neue Adresse",
+        lead: "Mit diesem Code gilt diese Adresse künftig für dein Konto:",
+      },
+    },
+
     /** A passkey set up or deleted, around the moment, set semibold. */
     passkeyAdded: {
       subject: MAIL_NAME.passkeyAdded,
@@ -599,15 +610,8 @@ export const SERVER_COPY = catalogue({
       lead: "Du hast angefordert, dein Konto zu löschen.",
     },
 
-    /**
-     * An address change: the address on file's request, then the new address's, and the two notices of its end, sent on
-     * every way a change takes.
-     */
+    /** An administrator's address change for a lost mailbox: the two mails of its start and the two notices of its end. */
     addressChange: {
-      /** The address on file's request opens on the page's question; the subject is its button's act. */
-      previousEffect: "Sie gilt, sobald beide Adressen sie bestätigt haben.",
-      /** A holder's own change, which waits whole, in both of its mails. */
-      holderWait: (wait: Wait) => `Die neue Adresse gilt erst ${waitWords(wait).span}, nachdem beide Adressen sie bestätigt haben.`,
       /** To the replaced address, around the moment, set semibold. */
       effective: {
         subject: MAIL_NAME.addressChanged,
@@ -870,6 +874,7 @@ export const SERVER_COPY = catalogue({
       passkey_erased: { name: MAIL_NAME.passkeyErased, recipients: PERSON_ONLY },
       account_erasure: { name: COPY.page.accountErasure },
       deletion_notice: { name: ERASURE },
+      address_code: { name: "Code zur Adressänderung", cases: { previous: "An die bisherige Adresse", new: "An die neue Adresse" } },
       address_change_link: { name: COPY.shared.withObject(COPY.shared.emailAddress, "confirm") },
       address_change_notice: { name: "E-Mail-Adresse soll sich ändern" },
       address_change_effective: { name: MAIL_NAME.addressChanged },
@@ -890,7 +895,6 @@ export const SERVER_COPY = catalogue({
   addressChange: {
     previous: {
       question: "Für dein Konto soll eine neue E-Mail-Adresse gelten.",
-      confirmed: "Änderung bestätigt",
       stopped: "Änderung gestoppt",
     },
     new: {

@@ -3,12 +3,11 @@ import "server-only";
 import * as zod from "zod";
 
 /**
- * Start a change of the address the person signs in on: the address on file is mailed a link, and its confirmation mails the new one.
+ * Move everything the signed-in address holds to a new one at once, ending any change an administrator started for it.
  *
- * Everything the address holds moves once the new address confirms, after a wait where it holds a grant; declining
- * either link ends the change, and a live change of the address is replaced. A `dry_run` is refused as the start would
- * be, and writes nothing where it would land.
- * @summary Start a change of the signed-in person's address
+ * The caller has proved both mailboxes by a code sent to each. A `dry_run` writes nothing and leaves out whether the new
+ * address is taken, which only its proven mailbox may learn.
+ * @summary Move a signed-in person to a new address
  */
 export const accountPostAddressChangeBodyEmailMin = 1;
 export const accountPostAddressChangeBodyEmailMax = 254;
@@ -126,8 +125,7 @@ export const AddressChangeGetAddressChangeAddressBody = zod
 /**
  * Record whether the mailbox this link was sent to is the person's: `confirmed` confirms it, `declined` ends the change.
  *
- * The new mailbox's confirmation moves everything the address holds unless the change waits, as `effective` and
- * `effective_from` say; the address on file's confirmation of the person's own change only mails the new mailbox its link.
+ * A confirmed change takes effect once its waiting period ends, at `effective_from`; the address on file's link only stops it.
  * @summary Confirm or decline a pending address
  */
 export const addressChangePostAddressChangeAnswerBodyTokenMin = 1;
@@ -146,8 +144,6 @@ export const AddressChangePostAddressChangeAnswerBody = zod.object({
 
 /**
  * Stop the change the address on file was mailed about, its new address going, at any time until the change ends.
- *
- * The person's own change offers this link no stop until its address on file confirmed it.
  * @summary Stop a pending address change
  */
 export const addressChangePostAddressChangeStopBodyTokenMin = 1;
@@ -186,21 +182,6 @@ export const AddressChangeGetAddressChangeViewBody = zod
       .regex(addressChangeGetAddressChangeViewBodyTokenRegExp),
   })
   .describe("The token of the link a person opened, in the body: a token in a URL reaches the edge's access line.");
-
-/**
- * Take the owed carry off each named change; an id owing none is left alone.
- * @summary Take the carries done off their changes
- */
-export const addressChangePostAddressChangeMovesDoneBodyIdsItemRegExp = new RegExp("^[0-9a-fA-F]{24}$");
-export const addressChangePostAddressChangeMovesDoneBodyIdsMin = 1;
-export const addressChangePostAddressChangeMovesDoneBodyIdsMax = 1024;
-
-export const AddressChangePostAddressChangeMovesDoneBody = zod.object({
-  ids: zod
-    .array(zod.string().regex(addressChangePostAddressChangeMovesDoneBodyIdsItemRegExp))
-    .min(addressChangePostAddressChangeMovesDoneBodyIdsMin)
-    .max(addressChangePostAddressChangeMovesDoneBodyIdsMax),
-});
 
 /**
  * Discard the change this id names, the address on file staying.
@@ -1136,6 +1117,12 @@ export const OutboxPostSignInBody = zod
       zod.object({
         kind: zod.literal("sign_in_code").meta({ title: "Kind" }),
       }),
+      zod
+        .object({
+          kind: zod.literal("address_code").meta({ title: "Kind" }),
+          mailbox: zod.enum(["previous", "new"]),
+        })
+        .describe("The code either mailbox of a person's own address change is mailed."),
       zod.object({
         instant: zod.iso.datetime({ offset: true }),
         kind: zod.enum(["passkey_added", "passkey_erased"]),

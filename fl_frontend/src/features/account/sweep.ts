@@ -2,8 +2,7 @@ import "server-only";
 
 import { deleteAccountFor, listAccounts } from "@/core/auth/accounts";
 import { deletePasskeysAt, passkeyHolders } from "@/core/auth/passkeys";
-import { asSignInIdentifier } from "@/core/emailAddress";
-import { addressChangeGetAddressChangeMoves, identityGetReferences } from "@/core/generated/client/sdk";
+import { identityGetReferences } from "@/core/generated/client/sdk";
 import { identityGetReferencesBodyIdentifiersMax } from "@/core/generated/zod/inputs";
 import { logger } from "@/core/logging";
 import { lookUpSignIn } from "@/core/signInGate";
@@ -16,7 +15,7 @@ type AccountSweepCount = {
   failed: number;
   /** The addresses holding no grant whose passkeys, and the sessions they made, the pass deleted. */
   passkeys_deleted: number;
-  /** Passkey holders whose grant or owed carries went unread, or whose passkeys the pass could not delete. */
+  /** Passkey holders whose grant went unread, or whose passkeys the pass could not delete. */
   passkeys_failed: number;
 };
 
@@ -58,54 +57,21 @@ export async function runAccountSweep(): Promise<{ count: AccountSweepCount; ope
     // The accounts' counts stand: the scheduler records them beside the failure.
     return { count, open: count.failed, error };
   }
-  const ungranted: string[] = [];
-  for (const address of holders) {
-    if (await holdsNoGrant(address, count)) ungranted.push(address);
-  }
-  if (ungranted.length > 0) await deletePasskeysWithoutGrant(ungranted, count);
+  for (const address of holders) await deletePasskeysWithoutGrant(address, count);
 
   return { count, open: count.failed + count.passkeys_failed };
 }
 
-async function holdsNoGrant(address: string, count: AccountSweepCount): Promise<boolean> {
+async function deletePasskeysWithoutGrant(address: string, count: AccountSweepCount): Promise<void> {
   try {
     // Kept on a read that fails: an unread grant says nothing about the address.
-    const { admin_tier: grant } = await lookUpSignIn(address);
-    return grant === null;
+    if ((await lookUpSignIn(address)).admin_tier !== null) return;
+
+    await deletePasskeysAt(address);
+    count.passkeys_deleted += 1;
   } catch (error) {
     count.passkeys_failed += 1;
     logAccountFailure("account.passkeys_failed", error);
-    return false;
-  }
-}
-
-/**
- * An address a carry still owes to leave keeps its passkeys, since the effect moved its grant to the new address first,
- * and the passkeys go there with the account.
- */
-async function deletePasskeysWithoutGrant(ungranted: readonly string[], count: AccountSweepCount): Promise<void> {
-  let owed: ReadonlySet<string>;
-  try {
-    // After the grant reads, since the effect moves the grant and owes the carry in one transaction, and the first page
-    // alone, since it holds over a thousand and a carry is owed for seconds as a rule.
-    const { moves } = await addressChangeGetAddressChangeMoves();
-    owed = new Set(moves.map(({ old }) => asSignInIdentifier(old)));
-  } catch (error) {
-    // Kept, every one: an unread list says nothing about which address a carry has yet to leave.
-    count.passkeys_failed += ungranted.length;
-    logAccountFailure("account.passkeys_failed", error, ungranted.length);
-    return;
-  }
-
-  for (const address of ungranted) {
-    if (owed.has(address)) continue;
-    try {
-      await deletePasskeysAt(address);
-      count.passkeys_deleted += 1;
-    } catch (error) {
-      count.passkeys_failed += 1;
-      logAccountFailure("account.passkeys_failed", error);
-    }
   }
 }
 

@@ -10,8 +10,6 @@ from app.core.collections import Collection
 from app.shared.schemas.custom import SINGLE_LINE_PATTERN, CustomDateString, CustomNonEmptyString, CustomObjectId, CustomTimeString
 from app.shared.schemas.kontakt import CustomEmail, CustomStoredAddress
 from app.shared.schemas.literals import (
-    FLAddressChangeWay,
-    FLAdminTier,
     FLAustrittType,
     FLGruppenNames,
     FLKontaktSeat,
@@ -28,6 +26,13 @@ from app.shared.schemas.responses import BasePayload, BaseReadModel
 
 class FLSignInCodeData(BaseModel):
     kind: Literal["sign_in_code"]
+
+
+class FLAddressCodeData(BaseModel):
+    """The code either mailbox of a person's own address change is mailed."""
+
+    kind: Literal["address_code"]
+    mailbox: Literal["previous", "new"]
 
 
 class FLPasskeyData(BaseModel):
@@ -47,7 +52,9 @@ class FLDeletionNoticeData(BaseModel):
     saison_id: str | None
 
 
-FLOutboxSignInData = Annotated[FLSignInCodeData | FLPasskeyData | FLAccountErasureData | FLDeletionNoticeData, Field(discriminator="kind")]
+FLOutboxSignInData = Annotated[
+    FLSignInCodeData | FLAddressCodeData | FLPasskeyData | FLAccountErasureData | FLDeletionNoticeData, Field(discriminator="kind")
+]
 
 
 class FLBanData(BaseReadModel):
@@ -108,22 +115,12 @@ class FLAddressChangeLinkData(BaseReadModel):
     """The new mailbox's link to confirm an address change, minted at the hand-out into the change's `token_hashes`."""
 
     kind: Literal["address_change_link"]
-    way: FLAddressChangeWay
-    # The tier of a holder's own change, whose wait the mail states; null otherwise.
-    holder: FLAdminTier | None
 
 
 class FLAddressChangeNoticeData(BaseReadModel):
-    """The address on file's mail about an address change, its link minted at the hand-out into `stop.token_hashes`.
-
-    On the person's own `account` way the link confirms or declines the change before the new mailbox is asked, and once
-    it confirmed, stops the change; on the lost-mailbox way it stops the change.
-    """
+    """The address on file's mail about an address change, its stop link minted at the hand-out into `stop.token_hashes`."""
 
     kind: Literal["address_change_notice"]
-    way: FLAddressChangeWay
-    # The tier of a holder's own change, whose wait the mail states; null otherwise.
-    holder: FLAdminTier | None
 
 
 class FLAddressChangeEffectiveData(BaseReadModel):
@@ -516,6 +513,7 @@ class FLPictureRemovedData(BaseReadModel):
 
 FLOutboxData = Annotated[
     FLSignInCodeData
+    | FLAddressCodeData
     | FLPasskeyData
     | FLAccountErasureData
     | FLBanData
@@ -560,6 +558,7 @@ FLOutboxData = Annotated[
 # Every member's `kind`, spelled again as one closed set for the row's own field, which outlives its data.
 type FLOutboxKind = Literal[
     "sign_in_code",
+    "address_code",
     "passkey_added",
     "passkey_erased",
     "account_erasure",

@@ -12,12 +12,7 @@ from bson import ObjectId
 from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.api.address_change.schemas import FLAddressChangeMovesDonePayload
-from app.api.address_change.system_router import (
-    get_address_change_moves,
-    post_address_change_moves_done,
-    sweep_address_change,
-)
+from app.api.address_change.system_router import sweep_address_change
 from app.api.identity.lookup import MoveCollections
 from app.core.codes import Code
 from app.core.collections import Collection
@@ -76,11 +71,10 @@ def a_change(position: int, *, minted: str, **fields: Any) -> dict[str, Any]:
 
 
 def confirmed_on(change: dict[str, Any], confirmed_at: datetime) -> dict[str, Any]:
-    """`change` on the lost-mailbox way and confirmed at `confirmed_at`, as the new mailbox's press leaves it."""
+    """`change` confirmed at `confirmed_at`, as the new mailbox's press leaves it."""
 
     return {
         **change,
-        "way": "waiting_period",
         "valid_until": None,
         "confirmed_at": confirmed_at,
         "effective_from": confirmed_at + timedelta(days=ADDRESS_CHANGE_WAITING_PERIOD_DAYS),
@@ -290,37 +284,3 @@ class TestOneChangeHoldsBackNoOther:
         assert [getattr(record, "clock", None) for record in caplog.records if record.getMessage() == "transactions.row_passed_over"] == [
             "lapse"
         ]
-
-
-class TestTheOwedCarries:
-    """Owed by an effect on its ended record, listed until the frontend reports each carried."""
-
-    async def test_each_is_listed_until_it_is_reported_carried_and_a_repeat_takes_nothing(self, mongo_replica_set_url: str):
-        async def moves(database: AsyncDatabase) -> list[tuple[ObjectId, bool]]:
-            """Each change and whether it still owes its carry, as stored."""
-
-            return [(row["_id"], "move" in row) async for row in database[Collection.ADDRESS_CHANGES].find({}, sort=[("_id", 1)])]
-
-        async with on_a_league(mongo_replica_set_url) as (database, _):
-            await database[Collection.ADDRESS_CHANGES].insert_many(
-                [
-                    {**a_change(position, minted="2126-04-01"), "move": {"old": on_file(position), "new": pending(position)}}
-                    for position in (1, 2)
-                ]
-            )
-            listed = (await get_address_change_moves(**wired(get_address_change_moves, database))).moves
-            payload = FLAddressChangeMovesDonePayload(ids=[numbered(1)])
-            await post_address_change_moves_done(done_data=payload, **wired(post_address_change_moves_done, database))
-            first = await moves(database)
-            await post_address_change_moves_done(done_data=payload, **wired(post_address_change_moves_done, database))
-            again = await moves(database)
-            left = (await get_address_change_moves(**wired(get_address_change_moves, database))).moves
-
-            found = [(row.id, row.old, row.new) for row in listed], first, again, [row.id for row in left]
-
-        assert found == (
-            [(numbered(1), on_file(1), pending(1)), (numbered(2), on_file(2), pending(2))],
-            [(numbered(1), False), (numbered(2), True)],
-            [(numbered(1), False), (numbered(2), True)],
-            [numbered(2)],
-        )

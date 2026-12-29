@@ -6,7 +6,7 @@ import { networkFailure, refusal, serveBackend } from "@/test-support/backend";
 import { captureLog } from "@/test-support/stdoutCapture";
 import { NO_RECORDS } from "@/test-support/subjectFixtures";
 
-import type { FLAddressChangeMovesResponse, FLReferencesPayload, FLReferencesResponse } from "@/core/generated/client/types";
+import type { FLReferencesPayload, FLReferencesResponse } from "@/core/generated/client/types";
 import type { LookupFixture } from "@/test-support/subjectFixtures";
 import type { MemoryDB } from "better-auth/adapters/memory";
 
@@ -27,11 +27,7 @@ const ADAPTER = {
 /** Which of `identifiers` the backend answers unreferenced, handed the batch alone or an address re-asked alone. */
 let references: (identifiers: readonly string[]) => readonly string[] | Response = () => [];
 
-let carries: FLAddressChangeMovesResponse["moves"] | Response = [];
-
 const backend = serveBackend(({ method, path, body }) => {
-  if (method === "GET" && path === "/address_change/sweep/moves")
-    return carries instanceof Response ? carries : ({ moves: carries } satisfies FLAddressChangeMovesResponse);
   if (method !== "POST" || path !== "/identity/references") return undefined;
   const answer = references((body as FLReferencesPayload).identifiers);
   return answer instanceof Response ? answer : ({ unreferenced: [...answer] } satisfies FLReferencesResponse);
@@ -87,7 +83,6 @@ beforeEach(() => {
   for (const rows of Object.values(store)) rows.length = 0;
   failing = undefined;
   references = () => [];
-  carries = [];
   grants = () => ({ ...NO_RECORDS, account: true });
 });
 
@@ -279,7 +274,7 @@ const heldBy = () => {
 };
 
 /* The harm: a passkey left at an address holding no grant -- a removal whose deletion failed, a grant removed by hand,
-   a carry that failed between its two writes -- signs a person in as an administrator's factor, and no page lists it. */
+   an address changed for a lost mailbox -- signs a person in as an administrator's factor, and no page lists it. */
 describe("the passkeys a pass deletes", () => {
   it("deletes the passkeys of an address holding no grant and the sessions they made, its code session kept", async () => {
     await seed(["ehemalig@schule.example.org"]);
@@ -319,34 +314,6 @@ describe("the passkeys a pass deletes", () => {
     expect(heldBy().passkeys).toStrictEqual(["ungelesen@schule.example.org"]);
     expect(errorFields()).toStrictEqual([{ message: "account.passkeys_failed", fields: { name: "APINetworkError" } }]);
     for (const { raw } of log.lines()) assert.ok(!raw.includes("@") && !raw.includes("[address]"), `a line carries an address: ${raw}`);
-  });
-
-  /* The effect moves the grant to the new address before the frontend carries the account there: until the carry, an
-     administrator's passkeys stand at the old address, which reads no grant, and are theirs. */
-  it("keeps the passkeys of an address whose account an address change still owes to carry, and deletes the rest", async () => {
-    await seed(["alt@schule.example.org", "ehemalig@schule.example.org"]);
-    await holdsPasskey("alt@schule.example.org");
-    await holdsPasskey("ehemalig@schule.example.org");
-    carries = [{ id: "6890a1b2c3d4e5f607260001", old: "alt@schule.example.org", new: "neu@schule.example.org" }];
-    grants = (address) => (address === "neu@schule.example.org" ? { ...GRANTED, account: true } : { ...NO_RECORDS, account: true });
-
-    const { count, open } = await runAccountSweep();
-
-    expect([count.passkeys_deleted, count.passkeys_failed, open]).toStrictEqual([1, 0, 0]);
-    expect(heldBy().passkeys).toStrictEqual(["alt@schule.example.org"]);
-  });
-
-  /* An owed carry's list that never came says nothing of whose passkeys stand at an address the carry has yet to leave. */
-  it("deletes no passkey where the owed carries cannot be listed, and leaves each open on one line naming no address", async () => {
-    await seed(["ehemalig@schule.example.org"]);
-    await holdsPasskey("ehemalig@schule.example.org");
-    carries = networkFailure();
-
-    const { count, open } = await runAccountSweep();
-
-    expect([count.passkeys_deleted, count.passkeys_failed, open]).toStrictEqual([0, 1, 1]);
-    expect(heldBy().passkeys).toStrictEqual(["ehemalig@schule.example.org"]);
-    expect(errorFields()).toStrictEqual([{ message: "account.passkeys_failed", fields: { name: "APINetworkError", count: 1 } }]);
   });
 });
 

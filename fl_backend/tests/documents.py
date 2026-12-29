@@ -32,7 +32,7 @@ from app.shared.schemas.einwilligung import (
     FLSeatTextVersion,
     FLSpielerTextVersion,
 )
-from app.shared.schemas.literals import KONTAKT_SEATS, FLAddressChangeWay
+from app.shared.schemas.literals import KONTAKT_SEATS
 from app.shared.tokens import hash_token
 
 # A value default here is one no test reads, so a case asserting on a value passes it at the call; a null, `False` or
@@ -823,21 +823,16 @@ def address_change_document(
     email: str,
     token_hash: str | None,
     day: str,
-    way: FLAddressChangeWay = "account",
 ) -> dict[str, Any]:
-    """A live change's record as a start inserts it at noon of `day` in Germany, `token_hash` the new mailbox's link or none owed yet."""
+    """A live change's record as a start inserts it at noon of `day` in Germany, `token_hash` the new mailbox's link or none handed out yet."""
 
     started = datetime.fromisoformat(f"{day}T12:00:00").replace(tzinfo=ZoneInfo("Europe/Berlin"))
-    asked_first = way == "account"
 
     return read_back_document(
         Collection.ADDRESS_CHANGES,
         {
-            **compose_record(address=address, email=email, way=way, now=started),
+            **compose_record(address=address, email=email, now=started),
             "token_hashes": [] if token_hash is None else [token_hash],
             "stop": {"token_hashes": [hash_token(f"stop-{token_hash}")]},
-            # The person's own way owes the new mailbox its link only once the address on file confirmed, so a `token_hash`
-            # there stands for an approval at the start.
-            "released_at": started.astimezone(UTC) if asked_first and token_hash is not None else None,
         },
     )
