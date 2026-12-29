@@ -6,11 +6,13 @@ from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.saisons.public_router import get_landing, get_stages
 from app.api.saisons.schemas import FLLandingBeforeStart, FLLandingDecided, FLLandingRunning
+from app.api.saisons.services import decided_podium
 from app.api.spiele.schemas import FLSpielElfmeterschiessen, FLSpielJoinedInternal, FLSpielTeamFieldJoinedInternal
 from app.api.spiele.services import podium_of
 from app.api.teams.schemas import FLAustritt
 from app.core import clock
 from app.core.collections import Collection
+from app.shared.schemas.literals import FLSonderereignis
 from tests import documents
 from tests.database import a_clean_database
 from tests.handles import wired
@@ -281,6 +283,7 @@ def finale_spiel(
     third: bool,
     elfmeterschiessen: tuple[int, int] | None = None,
     left: dict[str, str] | None = None,
+    sonderereignis: FLSonderereignis | None = None,
 ) -> FLSpielJoinedInternal:
     """`third` is the read's mark; `left` names a club by name and the day it left the season; every match is played on `SPIEL_DAY`."""
 
@@ -296,6 +299,8 @@ def finale_spiel(
         for_third_place=third,
         team1=joined(*team1),
         team2=joined(*team2),
+        ergebnis=None if team1[1] is None or team2[1] is None else f"{team1[1]}:{team2[1]}",
+        sonderereignis=sonderereignis,
         elfmeterschiessen=None
         if elfmeterschiessen is None
         else FLSpielElfmeterschiessen(team1=elfmeterschiessen[0], team2=elfmeterschiessen[1]),
@@ -344,3 +349,23 @@ def finale_spiel(
 )
 def test_the_podium_places_each_pair_its_spiel_has_decided(finale: list[FLSpielJoinedInternal], plaetze: list[tuple[int, str | None]]):
     assert [(platz, side and side.name) for platz, side in podium_of(finale)] == plaetze
+
+
+@pytest.mark.parametrize(
+    ("third", "names"),
+    [
+        pytest.param(
+            finale_spiel(("Cara", None), ("Dora", None), third=True, sonderereignis="ausgefallen"),
+            ["Alpha", "Beta", None, None],
+            id="called off",
+        ),
+        pytest.param(finale_spiel(("Cara", 1), ("Dora", 1), third=True), ["Alpha", "Beta", None, None], id="left level"),
+        pytest.param(finale_spiel(("Cara", None), ("Dora", None), third=True), None, id="still to play"),
+    ],
+)
+def test_the_final_decides_the_saison_once_the_match_for_third_place_is_over(third: FLSpielJoinedInternal, names: list[str | None] | None):
+    """Waiting for four clubs instead, a match for third place nobody plays leaves the champion unnamed for good."""
+
+    podium = decided_podium([third, finale_spiel(("Alpha", 2), ("Beta", 1), third=False)])
+
+    assert (podium and [side and side.name for side in podium]) == names

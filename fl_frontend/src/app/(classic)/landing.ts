@@ -24,7 +24,7 @@ export async function readLanding(): Promise<FLLandingResponse> {
   return saisonsGetLanding();
 }
 
-/** A podium place is `null` where its club has left the season. */
+/** A podium place is `null` where nobody took it. */
 const teamOf = (side: FLLandingSide | null): Platz =>
   side === null ? null : { name: { record: side.name }, plaque: { record: side.shorthand } };
 

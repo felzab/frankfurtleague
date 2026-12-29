@@ -6109,7 +6109,7 @@
         "type": "object"
       },
       "FLLandingDecided": {
-        "description": "Once all four places are in: places one to four in their order.",
+        "description": "Once the final has its winner and nothing of the Finale is left to play: places one to four in their order.",
         "properties": {
           "forfeit_ergebnis": {
             "$ref": "#/components/schemas/FLSaisonForfeitErgebnis"
@@ -10469,7 +10469,7 @@
         "type": "object"
       },
       "FLSaisonStagesResponse": {
-        "description": "One season as its stages, with no match but its opening one, and until its activation with none of its draw.\n\n`opening_spiel` is the one the landing serves, null while no group match is dated and until the activation, as\n`drawn_on` and every matchday are; `now` is null once nothing is left to play, and `podium` until all four places\nare in.",
+        "description": "One season as its stages, with no match but its opening one, and until its activation with none of its draw.\n\n`opening_spiel` is the one the landing serves, null while no group match is dated and until the activation, as\n`drawn_on` and every matchday are; `now` is null once nothing is left to play, and `podium` until the season is\ndecided.",
         "properties": {
           "bewerbung": {
             "anyOf": [

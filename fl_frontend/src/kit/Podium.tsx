@@ -11,7 +11,7 @@ import type { RecordText } from "@/core/copy";
 /** A placed club: its name and its Kürzel, its record's own data. */
 type Placed = { name: RecordText; plaque: RecordText };
 
-/** A decided place: its club, or `null` where the place is vacant, its club having left the season by then. */
+/** A place of a decided season: its club, or `null` where nobody took it. */
 export type Platz = Placed | null;
 
 const podium = tv({

@@ -22,7 +22,7 @@ from app.api.saisons.schemas import (
     FLStagesSpieltag,
     saison_start,
 )
-from app.api.spiele.schemas import KNOCKOUT_PHASES, FLSpielCommon, FLSpielJoinedInternal, FLSpielTeamFieldJoinedInternal
+from app.api.spiele.schemas import KNOCKOUT_PHASES, FLSpielCommon, FLSpielJoinedInternal, FLSpielTeamFieldJoinedInternal, is_unplayed
 from app.api.spiele.services import podium_of, winner_and_loser
 from app.api.spieltage.schemas import FLSpieltag
 from app.api.spieltage.services import find_next_spieltag, order_spieltage
@@ -128,13 +128,14 @@ type DecidedPodium = tuple[
 
 
 def decided_podium(finale: Sequence[FLSpielJoinedInternal]) -> DecidedPodium | None:
-    """A season's four places once all four are in, else `None`, a place decided after its club left holding a `None` side."""
+    """A season's four places once the final has its winner and nothing of the Finale is left to play, a vacant place holding `None`."""
 
-    match [side for _, side in podium_of(finale)]:
-        case [first_place, second_place, third_place, fourth_place]:
-            return (first_place, second_place, third_place, fourth_place)
-        case _:
-            return None
+    places = dict(podium_of(finale))
+    # The final alone names the champion, so a match for third place called off or left level leaves its two places vacant.
+    if 1 not in places or any(is_unplayed(ergebnis=spiel.ergebnis, sonderereignis=spiel.sonderereignis) for spiel in finale):
+        return None
+
+    return (places[1], places[2], places.get(3), places.get(4))
 
 
 def public_podium(finale: Sequence[FLSpielJoinedInternal]) -> FLPodium | None:

@@ -1105,7 +1105,7 @@ export const SERVER_COPY = catalogue({
       last: "Zuletzt",
       next: "Als Nächstes",
       platz: platzName,
-      /** A place left vacant, its club having left the season before it was decided, beside the dashed open plaque. */
+      /** A place left vacant, its club gone before it was decided or its match naming nobody, beside the dashed open plaque. */
       vacant: "Nicht vergeben",
     },
   },

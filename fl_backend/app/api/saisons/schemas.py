@@ -492,8 +492,8 @@ def saison_start(start_date: str) -> datetime:
     return datetime.combine(date.fromisoformat(start_date), time(), tzinfo=clock.GERMANY)
 
 
-# Places one to four by position, each its club, or null where the place is vacant, its club having left the season by
-# then. A vacancy is still a decided place, so a season with one has all four in.
+# Places one to four by position, each its club, or null where the place is vacant: its club had left the season by then,
+# or the match for third place named nobody.
 FLPodium = tuple[FLLandingSide | None, FLLandingSide | None, FLLandingSide | None, FLLandingSide | None]
 
 
@@ -547,8 +547,8 @@ class FLSaisonStagesResponse(BaseReadModel):
     """One season as its stages, with no match but its opening one, and until its activation with none of its draw.
 
     `opening_spiel` is the one the landing serves, null while no group match is dated and until the activation, as
-    `drawn_on` and every matchday are; `now` is null once nothing is left to play, and `podium` until all four places
-    are in.
+    `drawn_on` and every matchday are; `now` is null once nothing is left to play, and `podium` until the season is
+    decided.
     """
 
     bewerbung: FLStagesBewerbung | None
@@ -596,7 +596,7 @@ class FLLandingRunning(_FLLandingSaisonFacts):
 
 
 class FLLandingDecided(_FLLandingSaisonFacts):
-    """Once all four places are in: places one to four in their order."""
+    """Once the final has its winner and nothing of the Finale is left to play: places one to four in their order."""
 
     state: Literal["decided"]
     podium: FLPodium
