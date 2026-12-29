@@ -16,7 +16,7 @@ import { SERVER_COPY } from "@/core/serverCopy";
 import { getSubjectSession } from "@/core/subject";
 import { getErasureView } from "@/features/account/queries";
 import { personName } from "@/features/spieler/spielerName";
-import { linkInvalid } from "@/kit/mailedLinkState";
+import { linkInvalid, linkMissing } from "@/kit/mailedLinkState";
 import { mailedMetadata } from "@/kit/mailedMetadata";
 import { MailedPage } from "@/kit/MailedPage";
 import { TO_ACCOUNT } from "@/kit/StatusCard";
@@ -44,7 +44,8 @@ export default function AccountErasurePage() {
 const readState = cache(async (): Promise<MailedState> => {
   const token = await mailedLinkToken();
   // Judged before the session: a spent, lapsed or unknown link is a dead end a sign-in cannot repair.
-  if (token === null || !(await erasureLinkStands(token))) return { state: "end", ...linkInvalid(TO_ACCOUNT) };
+  if (token === null) return linkMissing(TO_ACCOUNT);
+  if (!(await erasureLinkStands(token))) return { state: "end", ...linkInvalid(TO_ACCOUNT) };
 
   // A signed-out browser signs in and returns to this page, whose cookie holds the token past the sign-in.
   const link = ROUTES.accountErasure.path();

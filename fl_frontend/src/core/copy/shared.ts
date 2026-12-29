@@ -320,7 +320,7 @@ export const COPY = catalogue({
     /** Between a pairing's two sides where no score stands between them: a glyph, not a word. */
     versus: "–",
     overview: "Übersicht",
-    switchRole: "Funktion wechseln",
+    switchRole: "Ansicht wechseln",
     loadMore: `Weitere ${50 satisfies FLActionLogPageSize} laden`,
     kORunde: K_O_RUNDE,
     kOBaum: "K.-o.-Baum",
@@ -393,6 +393,8 @@ export const COPY = catalogue({
     },
 
     help: "Hilfe",
+    /** The ⓘ beside a card's title, which tells one card's from the next to a screen reader. */
+    helpOn: (subject: Words) => `Hilfe zu ${textOf(subject)}`,
     /** A combo box's button opening its list, whether or not the box takes free text. */
     showSuggestions: "Vorschläge anzeigen",
     filter: FILTER,
@@ -515,7 +517,7 @@ export const COPY = catalogue({
     stufengroesse: "Größe der Stufe",
     trikotSet: "Vorhandene Trikotsätze",
     expectedKader: "Voraussichtliche Kadergröße",
-    goodSpieler: "Davon im Verein",
+    goodSpieler: "Davon ab Verbandsliga",
     wunschgegner: "Wunschgegner",
     /** The select in the Trainer's box, whose two other entries are `seatName`'s. */
     trainerAlso: {
@@ -530,6 +532,8 @@ export const COPY = catalogue({
     spieltage: "Spieltage",
     /** The referee's remarks in a match's report. */
     remarks: "Bemerkungen",
+    /** A match without a day that something befell, which no day will come for. */
+    neverDated: "Ohne Termin",
     when: (day: CalendarDay | null, time: TimeOfDay | null) =>
       day === null ? DATE_OPEN : time === null ? formatDateWithWeekday(day) : lineOf([formatDateWithWeekday(day), formatTime(time)]),
 
@@ -697,6 +701,8 @@ export const COPY = catalogue({
 
     /** A page a mail opened whose link no longer holds: one title for an expired, mistyped or tampered link alike. */
     linkInvalid: "Link nicht mehr gültig",
+    /** The page opened without the link its mail holds, which still works. */
+    linkMissing: "Öffne den Link in deiner E-\u2060Mail",
   },
 
   brand: {

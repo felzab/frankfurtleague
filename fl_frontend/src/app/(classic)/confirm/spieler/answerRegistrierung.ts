@@ -11,7 +11,7 @@ import { RegistrierungenPostConfirmationBody } from "@/core/generated/zod/inputs
 import { forgetMailedLink } from "@/core/mailedLink";
 import { ROUTES } from "@/core/routes";
 
-import { entryDoneAt, LINK_INVALID } from "../ends";
+import { entryDoneAt, REGISTRIERUNG_LINK_INVALID } from "../ends";
 import { CONFIRMED, SPENT } from "../linkView";
 
 import type { EndState } from "@/kit/MailedPage";
@@ -42,7 +42,7 @@ export const answerRegistrierung = action({
     try {
       await registrierungenPostConfirmation({ token, birth_date: birthDate, scope, media, text_versions });
     } catch (error) {
-      if (refusedAs(error, SPENT)) return { ok: true, value: LINK_INVALID };
+      if (refusedAs(error, SPENT)) return { ok: true, value: REGISTRIERUNG_LINK_INVALID };
       if (!refusedAs(error, CONFIRMED)) throw error;
       // The earlier confirmation's choices stand, not the ones this press carried.
       end = "kept";

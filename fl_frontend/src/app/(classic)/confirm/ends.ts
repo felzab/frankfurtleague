@@ -14,11 +14,15 @@ import type { EndState, MailedState } from "@/kit/MailedPage";
 
 const WORDS = SERVER_COPY.entryConfirmation;
 
-export const LINK_INVALID: EndState = linkInvalid(TO_HOME);
+export const TO_SIGN_IN = { label: COPY.shared.verb.signIn, href: ROUTES.signIn.path() };
+
+/** A contact person's or a referee's dead link: one who confirmed by it signs in, and nobody else can renew it but the league. */
+export const LINK_INVALID: EndState = linkInvalid(TO_SIGN_IN, WORDS.linkInvalid);
 
 export const LINK_INVALID_PAGE: MailedState = { state: "end", ...LINK_INVALID };
 
-export const TO_SIGN_IN = { label: COPY.shared.verb.signIn, href: ROUTES.signIn.path() };
+/** A pupil's dead link, an admitted pupil's among them, whose registration the admission deleted. */
+export const REGISTRIERUNG_LINK_INVALID: EndState = linkInvalid(TO_SIGN_IN, SERVER_COPY.registrierungConfirmation.linkInvalid);
 
 export const END = {
   confirmed: { tone: "success", title: WORDS.confirmed, next: TO_SIGN_IN },

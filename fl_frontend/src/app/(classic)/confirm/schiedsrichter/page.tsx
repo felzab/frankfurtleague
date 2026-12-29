@@ -11,8 +11,10 @@ import { mailedLinkToken } from "@/core/mailedLink";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { runWithIncomingTrace } from "@/core/traceScope";
+import { linkMissing } from "@/kit/mailedLinkState";
 import { mailedMetadata } from "@/kit/mailedMetadata";
 import { MailedPage } from "@/kit/MailedPage";
+import { TO_HOME } from "@/kit/StatusCard";
 
 import { ConfirmationFields } from "../ConfirmationFields";
 import { END, LINK_INVALID_PAGE } from "../ends";
@@ -34,7 +36,7 @@ export default function SchiedsrichterConfirmationPage() {
 
 const readState = cache(async (): Promise<MailedState> => {
   const token = await mailedLinkToken();
-  if (token === null) return LINK_INVALID_PAGE;
+  if (token === null) return linkMissing(TO_HOME);
 
   const view = await runWithIncomingTrace(() => linkViewOf(schiedsrichterGetConfirmationView({ token })));
   if (view === null) return LINK_INVALID_PAGE;

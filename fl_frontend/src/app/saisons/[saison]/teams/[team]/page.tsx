@@ -8,7 +8,7 @@ import { SERVER_COPY } from "@/core/serverCopy";
 import { calendarAddress } from "@/features/calendar/address";
 import { PictureView } from "@/features/reports/PictureView";
 import { getTeamPage } from "@/features/saisons/queries";
-import { isPastPublicSaison, listedSaisonOf } from "@/features/saisons/resolvers";
+import { isDecidedSaison, listedSaisonOf } from "@/features/saisons/resolvers";
 import { headedSpielOf, outcomeFor } from "@/features/spiele/blocks";
 import { publicPupilHead, publicPupilRow, spielerName } from "@/features/spieler/spielerName";
 import { austrittChip, austrittState } from "@/features/teams/team";
@@ -97,7 +97,7 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
   const { column } = SERVER_COPY.saison;
   const { saison } = await params;
   // A finished season's club takes nothing more, so what it lacks was never recorded rather than still to come.
-  const isPast = await isPastPublicSaison(saison);
+  const isPast = await isDecidedSaison(saison);
   const empty = isPast ? "unrecorded" : "none";
   const { addressLine, streetWithHouseNumber } = COPY.shared.address;
   const address = addressLine(streetWithHouseNumber(team.address.street, team.address.house_number), team.address.postcode, team.address.city);

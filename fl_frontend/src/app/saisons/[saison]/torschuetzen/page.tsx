@@ -3,7 +3,7 @@ import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { PictureView } from "@/features/reports/PictureView";
 import { getTorschuetzen } from "@/features/saisons/queries";
-import { isPastPublicSaison, listedSaisonOf, resolveListedSaisonParam } from "@/features/saisons/resolvers";
+import { isDecidedSaison, listedSaisonOf, resolveListedSaisonParam } from "@/features/saisons/resolvers";
 import { spielerName } from "@/features/spieler/spielerName";
 import { EmptyBox } from "@/kit/EmptyState";
 import { ListPage } from "@/kit/ListPage";
@@ -57,7 +57,7 @@ async function readTorschuetzen(params: Props["params"]) {
   return (
     <EmptyBox
       // A finished season takes no report any more, so its goals were never recorded rather than still to come.
-      kind={(await isPastPublicSaison(saison)) ? "unrecorded" : "none"}
+      kind={(await isDecidedSaison(saison)) ? "unrecorded" : "none"}
       plural={COPY.spielplan.scorers}
       glyph="torschuetzen"
     />

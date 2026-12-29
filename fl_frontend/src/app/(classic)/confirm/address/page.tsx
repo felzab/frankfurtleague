@@ -12,8 +12,10 @@ import { SERVER_COPY } from "@/core/serverCopy";
 import { runWithIncomingTrace } from "@/core/traceScope";
 import { accountAtNewAddress } from "@/features/address-change/account";
 import { readsAsDeadLink } from "@/features/address-change/refusals";
+import { linkMissing } from "@/kit/mailedLinkState";
 import { mailedMetadata } from "@/kit/mailedMetadata";
 import { MailedPage } from "@/kit/MailedPage";
+import { TO_ACCOUNT } from "@/kit/StatusCard";
 
 import { answerAddressChange, stopAddressChange } from "./answers";
 import { confirmedAgain, doneOnEnd, LINK_INVALID_PAGE, stoppedOn } from "./ends";
@@ -42,7 +44,7 @@ export default function AddressChangeConfirmationPage() {
 
 const readState = cache(async (): Promise<MailedState> => {
   const token = await mailedLinkToken();
-  if (token === null) return LINK_INVALID_PAGE;
+  if (token === null) return linkMissing(TO_ACCOUNT);
 
   const view = await runWithIncomingTrace(() =>
     addressChangeGetAddressChangeView({ token }).catch((error: unknown) => {

@@ -90,7 +90,7 @@ export function Card({ title, count, chip, href, body = "rows", children, line, 
                 lines={help}>
                 <Button
                   icon="info"
-                  label={COPY.shared.help}
+                  label={COPY.shared.helpOn(title)}
                 />
               </HelpPopover>
             </span>

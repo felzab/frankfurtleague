@@ -15,8 +15,7 @@ import { mailedMetadata } from "@/kit/mailedMetadata";
 import { MailedPage } from "@/kit/MailedPage";
 import { TO_HOME } from "@/kit/StatusCard";
 
-import { LINK_INVALID_PAGE } from "../confirm/ends";
-import { endOf, readInvitation } from "./invitation";
+import { endOf, readInvitation, TEAM_LINK_INVALID } from "./invitation";
 import { RegistrierungFields } from "./RegistrierungFields";
 import { submitRegistrierung } from "./submitRegistrierung";
 
@@ -46,7 +45,7 @@ const readState = cache(async (): Promise<MailedState> => {
   if (token === null) return { state: "end", tone: "info", title: WORDS.end.linkMissing, next: TO_HOME };
 
   const view = await runWithIncomingTrace(() => readInvitation(token));
-  if (view === null) return LINK_INVALID_PAGE;
+  if (view === null) return { state: "end", ...TEAM_LINK_INVALID };
 
   const end = endOf(view);
   if (end !== null) return { state: "end", ...end };

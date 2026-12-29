@@ -12,11 +12,13 @@ import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { runWithIncomingTrace } from "@/core/traceScope";
 import { EinwilligungLine } from "@/kit/EinwilligungLine";
+import { linkMissing } from "@/kit/mailedLinkState";
 import { mailedMetadata } from "@/kit/mailedMetadata";
 import { MailedPage } from "@/kit/MailedPage";
+import { TO_HOME } from "@/kit/StatusCard";
 
 import { ConfirmationFields } from "../ConfirmationFields";
-import { LINK_INVALID_PAGE, REGISTRIERUNG_CONFIRMED } from "../ends";
+import { REGISTRIERUNG_CONFIRMED, REGISTRIERUNG_LINK_INVALID } from "../ends";
 import { alreadyDone, linkViewOf } from "../linkView";
 import { answerRegistrierung } from "./answerRegistrierung";
 
@@ -88,15 +90,15 @@ function question(view: FLRegistrierungConfirmationViewValid, token: string): Ma
 
 const readState = cache(async (): Promise<MailedState> => {
   const token = await mailedLinkToken();
-  if (token === null) return LINK_INVALID_PAGE;
+  if (token === null) return linkMissing(TO_HOME);
 
   const view = await runWithIncomingTrace(() => linkViewOf(registrierungenGetConfirmationView({ token })));
-  if (view === null) return LINK_INVALID_PAGE;
+  if (view === null) return { state: "end", ...REGISTRIERUNG_LINK_INVALID };
 
   switch (view.state) {
     // The view reads a lapsed link and one whose club left the season alike.
     case "expired":
-      return LINK_INVALID_PAGE;
+      return { state: "end", ...REGISTRIERUNG_LINK_INVALID };
     case "confirmed":
       return alreadyDone(view.answered_at, "confirmed", REGISTRIERUNG_CONFIRMED);
     case "valid":

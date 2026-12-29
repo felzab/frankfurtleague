@@ -20,7 +20,7 @@ export const PUBLIC_COPY = catalogue({
     /** A promise the form makes, which the privacy record states. */
     addressPublic: "Steht nach der Zusage öffentlich auf der Teamseite",
     trikotSetDescription: "Anzahl und Farbe",
-    goodSpielerDescription: "Aktiv, mindestens Verbandsliga",
+    goodSpielerDescription: "Aktive Vereinsspielerinnen und -spieler",
     wunschgegnerDescription: `Für den ${spieltagName(1)}`,
     /** The sentence above the submit, around the privacy notice's link. */
     notice: (link: TextLink) => ["Jede Kontaktperson bestätigt ihren Eintrag per E-Mail, mehr unter ", link, "."] as const,

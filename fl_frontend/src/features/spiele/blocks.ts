@@ -130,7 +130,9 @@ function ergebnisOf(spiel: Played): Pick<SpielRowProps, "result"> {
   return { result: { tore, ...(spiel.elfmeterschiessen === null ? {} : { elfmeterschiessen: spiel.elfmeterschiessen }) } };
 }
 
-export const whenOf = (spiel: Pick<FLSpielJoined, "date" | "time">): Copy => COPY.spielplan.when(dayOf(spiel.date), timeOf(spiel.time));
+/** When a match is played, a day still to come promised for one alone that nothing befell. */
+export const whenOf = (spiel: Pick<FLSpielJoined, "date" | "time"> & Partial<Pick<FLSpielJoined, "sonderereignis">>): Copy =>
+  spiel.date === null && spiel.sonderereignis != null ? COPY.spielplan.neverDated : COPY.spielplan.when(dayOf(spiel.date), timeOf(spiel.time));
 
 /**
  * The match editor's Vorschau: the match as it is stored, its pairing, when it is played and its result, else that none

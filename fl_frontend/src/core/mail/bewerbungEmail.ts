@@ -90,7 +90,11 @@ export function buildBewerbungConfirmationEmail(data: FLBewerbungLinkData, { ori
     audience: "firstContact",
     subjectLine: WORDS.link.subject(data.saison_id),
     origin,
-    paragraphs: [[openingOf(data), SERVER_COPY.entryConfirmation.confirmOrOppose], [deadlineSentence(data.deadline)]],
+    paragraphs: [
+      [openingOf(data), SERVER_COPY.entryConfirmation.confirmOrOppose],
+      [SERVER_COPY.kontaktConfirmation.duty(data.seats)],
+      [deadlineSentence(data.deadline)],
+    ],
     button: { label: COPY.page.entryConfirmation, href: mailedLinkTo(origin, ROUTES.kontaktConfirmation, token) },
   };
 }
@@ -100,7 +104,11 @@ export function buildBewerbungReminderEmail(data: FLBewerbungLinkData, { origin,
     audience: "firstContact",
     subjectLine: WORDS.reminder.subject(data.saison_id),
     origin,
-    paragraphs: [[openingOf(data), SERVER_COPY.entryConfirmation.confirmOrOppose], [deadlineSentence(data.deadline)]],
+    paragraphs: [
+      [openingOf(data), SERVER_COPY.entryConfirmation.confirmOrOppose],
+      [SERVER_COPY.kontaktConfirmation.duty(data.seats)],
+      [deadlineSentence(data.deadline)],
+    ],
     // A fresh link, minted beside the first one rather than in place of it: a reminder that voided
     // the link somebody is still looking at would punish the reader it is chasing.
     button: { label: COPY.page.entryConfirmation, href: mailedLinkTo(origin, ROUTES.kontaktConfirmation, token) },

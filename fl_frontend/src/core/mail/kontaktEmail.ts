@@ -26,6 +26,7 @@ export function buildKontaktConfirmationEmail(
     subjectLine: SERVER_COPY.mail.kontakt.subject(schule),
     paragraphs: [
       [PAGE.opening.saisonRow({ record: schule }, saison, COPY.team.seatsHeld(seats), { record: name }), ENTRY.confirmOrOppose],
+      [PAGE.duty(seats)],
       [ENTRY.mailDeadline(formatDateLong(dayOf(deadline)))],
     ],
     button: { label: COPY.page.entryConfirmation, href: mailedLinkTo(origin, ROUTES.kontaktConfirmation, token) },

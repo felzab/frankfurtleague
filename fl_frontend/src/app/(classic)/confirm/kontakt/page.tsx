@@ -11,8 +11,10 @@ import { mailedLinkToken } from "@/core/mailedLink";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { runWithIncomingTrace } from "@/core/traceScope";
+import { linkMissing } from "@/kit/mailedLinkState";
 import { mailedMetadata } from "@/kit/mailedMetadata";
 import { MailedPage } from "@/kit/MailedPage";
+import { TO_HOME } from "@/kit/StatusCard";
 
 import { ConfirmationFields } from "../ConfirmationFields";
 import { END, LINK_INVALID_PAGE } from "../ends";
@@ -79,7 +81,10 @@ function question(view: FLBewerbungEinwilligungViewValid, token: string, until: 
     state: "question",
     title: COPY.page.entryConfirmation,
     facts: standsFor(view),
-    sentence: onSaisonRow ? WORDS.opening.saisonRow(team, view.saison_id, seats, holder) : WORDS.opening.named(view.saison_id, seats, holder),
+    sentence: SERVER_COPY.paragraph(
+      onSaisonRow ? WORDS.opening.saisonRow(team, view.saison_id, seats, holder) : WORDS.opening.named(view.saison_id, seats, holder),
+      WORDS.duty(seatsOf(view)),
+    ),
     more: WORDS.more,
     // Last, as on every confirmation: the day the answer waits for.
     sentenceAfter: onSaisonRow ? SERVER_COPY.entryConfirmation.deadline(until) : WORDS.bewerbungDeadline(until),
@@ -106,7 +111,7 @@ function question(view: FLBewerbungEinwilligungViewValid, token: string, until: 
 
 const readState = cache(async (): Promise<MailedState> => {
   const token = await mailedLinkToken();
-  if (token === null) return LINK_INVALID_PAGE;
+  if (token === null) return linkMissing(TO_HOME);
 
   const view = await runWithIncomingTrace(() => linkViewOf(bewerbungenGetConfirmationView({ token })));
   if (view === null) return LINK_INVALID_PAGE;

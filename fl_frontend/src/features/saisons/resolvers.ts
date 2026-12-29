@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 
-import { getSaisonFrame } from "./queries";
+import { getSaisonFrame, getStages } from "./queries";
 
 import type { FLSaisonStatus } from "@/core/generated/client/types";
 
@@ -20,6 +20,11 @@ export async function isPublicSaison(saisonId: string): Promise<boolean> {
 /** Whether a season is over, so its lists hold all they will. */
 export async function isPastPublicSaison(saisonId: string): Promise<boolean> {
   return (await getSaisonFrame()).saisons.some((saison) => saison.id === saisonId && saison.status === "past");
+}
+
+/** Whether a season's record is complete, from its decided final on: its row stays the current one until the next is activated. */
+export async function isDecidedSaison(saisonId: string): Promise<boolean> {
+  return ((await getStages(saisonId))?.podium ?? null) !== null;
 }
 
 /**

@@ -40,6 +40,7 @@ import type {
   FLCardColour,
   FLGrantChange,
   FLGrantNoticeStage,
+  FLKontaktSeat,
   FLOutboxHandout,
   FLOverviewCardName,
   FLPictureRemovedData,
@@ -761,7 +762,8 @@ export const SERVER_COPY = catalogue({
       passOn: (saison: string, team: string) =>
         `Gib diesen Link an alle weiter, die in der ${COPY.shared.saisonNameBound(saison)} für ${team} spielen.`,
       /** The two seats that admit, by name, since every seat reads it: named as the team, each would wait for another. */
-      admission: "In den Kader kommt nur, wen die Ansprechperson oder die Stellvertretung nach dem Anmelden aufnimmt.",
+      admission:
+        "Hat sich jemand registriert, nimmt die Ansprechperson oder die Stellvertretung die Person in den Kader auf: auf der Website anmelden und „Registrierungen“ öffnen.",
       /** A link replacing one the seat was mailed, which opens nothing since. */
       replaced: COPY.team.linkVoidConsequence,
     },
@@ -1121,7 +1123,7 @@ export const SERVER_COPY = catalogue({
   area: {
     /** Konto's callout for a signed-in person no entry admits to a page, by what stands in the way. */
     noRole: {
-      none: "Du hast gerade keine Funktion.",
+      none: "Du bist gerade in keinem Team der Liga eingetragen.",
       /** A contact person or a referee whose own link is unanswered. */
       unconfirmed: "Dein Eintrag ist noch nicht bestätigt.",
       /** A pupil whose confirmed registration waits on the team. */
@@ -1623,6 +1625,16 @@ export const SERVER_COPY = catalogue({
       saisonRow: (team: Words, saison: string, seats: Words, holder: Words) =>
         `Die Liga hat dich, ${textOf(holder)}, für ${textOf(team)} in der ${COPY.shared.saisonNameBound(saison)} als ${textOf(seats)} eingetragen.`,
     },
+    /**
+     * What the league is and what the seats take on, which the first mail to a person somebody else named has to say: a
+     * Trainer binds the team to nothing, so one who holds a second seat reads that seat's.
+     */
+    duty: (seats: readonly FLKontaktSeat[]) =>
+      `Die Frankfurt League ist die Fußballliga der Frankfurter Oberstufen. ${
+        seats.some((seat) => seat !== "trainer")
+          ? "Du unterschreibst den Vertrag für dein Team, sagst Spiele zu und nimmst Spielerinnen und Spieler in den Kader auf."
+          : "Du bekommst die E-Mails des Teams und kannst seine Aufstellungen eintragen."
+      }`,
     /** The application's last day as it stands: it goes whole when one of its seats lapses. */
     bewerbungDeadline: (until: CalendarDay) => runsText(bewerbungDeadline(formatDateLong(until))),
     /** The objection's question's sentence, by the record the seat stands on. */
@@ -1642,6 +1654,8 @@ export const SERVER_COPY = catalogue({
    */
   entryConfirmation: {
     confirmed: "Eintrag bestätigt",
+    /** A dead link's line: one who confirmed by it signs in, and the league alone sends another. */
+    linkInvalid: `Schon bestätigt? Dann melde dich an. Sonst schreib an ${KONTAKT_EMAIL}.`,
     /**
      * The confirmed end's line where the press met a confirmation already standing: the choices this press carried are
      * dropped, and the person may believe them stored.
@@ -1680,6 +1694,8 @@ export const SERVER_COPY = catalogue({
       `Du hast dich über den Link von ${textOf(team)} für den Kader in der ${COPY.shared.saisonNameBound(saison)} registriert.`,
     deadline: (until: CalendarDay) => runsText(registrierungDeadline(formatDateLong(until))),
     more,
+    /** A dead link's line, which an admitted pupil meets too. */
+    linkInvalid: "Schon bestätigt? Dann melde dich an. Sonst registriere dich über den Link deines Teams neu.",
     /** Beside the act, to a pupil the league holds already: the admission carries this answer onto their one record. */
     replacesEarlier: "Nimmt dein Team dich auf, gilt deine Auswahl für alle Saisons, auch die früheren.",
     /** The done card's title; the link opened again titles it with the day (`COPY.shared.end.doneOn`). */
