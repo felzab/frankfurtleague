@@ -400,6 +400,19 @@ class TestTheOutgoingTeamHearsOfItsReplacement:
         expected = FLAustrittDepartedData(kind="austritt_departed", team=PLAYED_AS[WITHDRAWN][0], saison_id=SAISON_ID, austritt=None)
         assert [mail.data for mail in told] == [expected] * len(told)
 
+    async def test_a_club_whose_exit_told_them_is_not_told_twice_and_its_place_is_open_again(self, mongo_replica_set_url: str):
+        """An exit left on the row would show the arriving club as gone, its matches with it."""
+
+        async with on_a_seeded_saison(mongo_replica_set_url) as database:
+            austritt = {"type": "rueckzug", "reason": "Zu wenige Spieler", "date": "2026-02-01"}
+            await database[Collection.SAISON_TEAMS].update_one({"team_id": WITHDRAWN}, {"$set": {"austritt": austritt}})
+            await call_replace(database)
+            told = [mail for mail in await drained(database, database.client) if isinstance(mail.data, FLAustrittDepartedData)]
+            arrived = await row_of(database, INCOMING)
+
+        assert told == []
+        assert arrived is not None and arrived["austritt"] is None
+
     async def test_a_club_brought_back_and_replaced_again_is_told_again(self, mongo_replica_set_url: str):
         """Its place handed back to it by a second replacement, whose seats it then filled again, before a third hands it over once more."""
 

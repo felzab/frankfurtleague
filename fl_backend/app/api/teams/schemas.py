@@ -74,10 +74,11 @@ class FLAustritt(BaseModel):
 
 
 class FLAustrittPayload(FLAustritt, BasePayload):
-    """The exit as an administrator writes it, the reason bounded once the whitespace at its edges is stripped."""
+    """The exit as an administrator writes or corrects it, on the row's `version` the page read."""
 
     # Bounded on the write side alone, so a read takes a stored blank or a longer reason as it stands.
     reason: Annotated[str, StringConstraints(min_length=1, max_length=AUSTRITT_REASON_MAX_LENGTH, pattern=PARAGRAPH_PATTERN)]
+    version: CustomVersion
 
 
 class FLKontaktKenntnisnahme(BaseReadModel):

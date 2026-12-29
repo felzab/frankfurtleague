@@ -397,6 +397,7 @@ describe("each form's posted names meet its lane's keys", () => {
     it("loses no box of „Sitz bearbeiten“", async () => {
       const { TeamEditor } = await import("@/app/admin/(editor)/saisons/[saison]/teams/[team]/TeamEditor");
       const { COPY } = await import("@/core/copy/shared");
+      const { dayOf } = await import("@/core/format");
       const person = { first_name: "Jana", last_name: "Schmidt", email: "jana@example.org", phone: "069 90009765" };
       const dialog = await openedDialog(
         <TeamEditor
@@ -429,7 +430,7 @@ describe("each form's posted names meet its lane's keys", () => {
             ],
             invitation: { facts: [], live: null },
             waiting: [],
-            austrittSetup: null,
+            austrittSetup: { stands: null, today: dayOf("2026-03-01") },
           }}
         />,
         COPY.shared.withObject(COPY.team.seat, "edit"),

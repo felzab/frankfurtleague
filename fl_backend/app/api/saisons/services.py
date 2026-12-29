@@ -265,22 +265,6 @@ def find_saison_start_refusal(*, stored_start_date: str, proposed_start_date: st
     return FieldFault(path=("start_date",), code=Code.SAISON_START_TAKEN_PLACE, status=HTTPStatus.CONFLICT, bounds=bounds)
 
 
-def find_saison_start_austritt_refusal(*, stored_start_date: str, proposed_start_date: str, austritt_stored: bool) -> FieldFault | None:
-    """Why moving this season's start later must be refused, or `None`: a club's exit is stored.
-
-    An exit is recorded only from the start date (`austritt_before_saison_start`); a start moved later would make the
-    season read as unstarted again and reopen the group swap, which would then field a club that has left. An earlier
-    start, or the stored one resubmitted, passes. `latest` is the latest start the save may set: the stored one.
-    """
-
-    if not austritt_stored or proposed_start_date <= stored_start_date:
-        return None
-
-    return FieldFault(
-        path=("start_date",), code=Code.SAISON_START_AUSTRITT_STORED, status=HTTPStatus.CONFLICT, bounds={"latest": stored_start_date}
-    )
-
-
 def find_saison_past_refusal(*, saison_status: str) -> APIError | None:
     """`saison_past` for a write a finished season's record no longer takes: a fixture, a matchday's dates, a club's row, a report."""
 
@@ -701,12 +685,12 @@ def find_gruppe_swap_refusal(
     # way a fixture is a record of who played it. Before the start the save refuses a result
     # (`ergebnis_before_saison_start`), which keeps records out of what the rewrite moves.
     started: bool,
+    departed: bool,
 ) -> APIError | None:
     """Why exchanging these two clubs' groups must be refused, or `None`.
 
-    **The order is the argument**: it narrows from "not a swap" through the season. The season's start is the one lock,
-    an exit is recorded only from it (`austritt_before_saison_start`) and the start never moves later past a stored one
-    (`saison_start_austritt_stored`), so the fixtures an exchange rewrites never field a club that has left.
+    **The order is the argument**: it narrows from "not a swap" through the season to its clubs. One that has left keeps
+    its group, or the matches the exchange rewrites would field it against clubs its exit never told.
     """
 
     # A side in no group is no swap, and nor is one club named on both sides, which reads its one group twice.
@@ -718,5 +702,8 @@ def find_gruppe_swap_refusal(
 
     if started:
         return APIError(HTTPStatus.CONFLICT, Code.SWAP_SAISON_STARTED)
+
+    if departed:
+        return APIError(HTTPStatus.CONFLICT, Code.SWAP_TEAM_DEPARTED)
 
     return None

@@ -31,7 +31,7 @@ from app.api.teams.schemas import (
 )
 from app.core import clock
 from app.core.collections import Collection
-from app.core.crud import pull_one_from_db
+from app.core.crud import VERSION_FIELD, pull_one_from_db
 from app.core.transactions import transaction_session
 from app.shared.schemas.literals import FLKontaktSeat
 from tests.handles import wired
@@ -174,13 +174,18 @@ async def record_the_austritt(
     saison_id: str,
     today: str,
     germany_now: datetime,
+    version: int | None = None,
 ) -> None:
-    """`PUT .../austritt` recording `austritt` as the exit dialog sends it."""
+    """`PUT .../austritt` recording `austritt` as the exit dialog sends it, on the row's own count unless `version` names a page's."""
+
+    if version is None:
+        row = await database[Collection.SAISON_TEAMS].find_one({"team_id": team_id, "saison_id": saison_id}) or {}
+        version = row.get(VERSION_FIELD, 0)
 
     await put_austritt(
         team_id=team_id,
         saison_id=saison_id,
-        austritt_data=FLAustrittPayload.model_validate(dict(austritt)),
+        austritt_data=FLAustrittPayload.model_validate({**austritt, "version": version}),
         **wired(put_austritt, database),
         db=database.client,
         today=today,

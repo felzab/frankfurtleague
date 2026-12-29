@@ -8,7 +8,6 @@ from pymongo.asynchronous.database import AsyncDatabase
 
 from app.core.codes import Code
 from app.core.collections import Collection
-from app.core.exceptions import APIError
 from tests.database import a_clean_database
 from tests.documents import confirmed_kenntnisnahme, rules_document, saison_document, saison_team_document, spiel_document, team_document
 from tests.isolation import refused_code
@@ -38,7 +37,7 @@ AUSTRITT = {"type": "rueckzug", "reason": "Zu wenige Spieler", "date": "2026-04-
 
 # The German day every write here is judged on, past the season's start, which `saison_document` sets to 2026-01-01.
 TODAY = "2026-04-15"
-# The day before that start, when no exit may be recorded.
+# The day before that start.
 BEFORE_THE_START = "2025-12-31"
 
 SPIELTAG_OID = ObjectId("6890a1b2c3d4e5f6072500f1")
@@ -84,8 +83,8 @@ async def on_a_saison(
         yield database
 
 
-async def call_put(database: AsyncDatabase, austritt: dict[str, Any], *, today: str = TODAY) -> None:
-    await record_the_austritt(database, austritt, team_id=ADLER, saison_id=SAISON_ID, today=today, germany_now=MAIL_NOW)
+async def call_put(database: AsyncDatabase, austritt: dict[str, Any], *, today: str = TODAY, version: int | None = None) -> None:
+    await record_the_austritt(database, austritt, team_id=ADLER, saison_id=SAISON_ID, today=today, germany_now=MAIL_NOW, version=version)
 
 
 async def stored_row(database: AsyncDatabase, team_id: ObjectId = ADLER) -> Mapping[str, Any]:
@@ -97,18 +96,23 @@ async def stored_row(database: AsyncDatabase, team_id: ObjectId = ADLER) -> Mapp
 class TestRecordingAnAustrittFromTheSaison:
     """An austritt is the only way out of a season -- there is no delete -- and it writes the record without moving anyone."""
 
-    async def test_a_write_on_a_row_whose_austritt_stands_is_a_stale_page_and_changes_nothing(self, mongo_replica_set_url: str):
-        """Told opponents and closed confirmations stay told and closed, so no later press may rewrite the record they answered."""
+    async def test_one_that_stands_is_corrected_telling_nobody_and_only_by_a_page_that_read_it(self, mongo_replica_set_url: str):
+        """A second round of mails would tell every opponent and pupil that the club has left again."""
 
-        another_austritt = {"type": "disqualifikation", "reason": "Nicht angetreten", "date": "2026-05-01"}
+        corrected = {"type": "disqualifikation", "reason": "Nicht angetreten", "date": "2026-05-01"}
 
-        async with on_a_saison(mongo_replica_set_url) as database:
+        async with on_a_saison(mongo_replica_set_url, seeded_kontakte=dict(KONTAKTE), spiele=[team_spiel_document(ADLER, "team1")]) as database:
             await call_put(database, dict(AUSTRITT))
-            before = await stored_row(database)
-            code, after = await refused_code(call_put(database, another_austritt)), await stored_row(database)
+            told = await database[Collection.OUTBOX].count_documents({})
+            code = await refused_code(call_put(database, corrected, version=0))
+            left_standing = (await stored_row(database))["austritt"]
+            await call_put(database, corrected)
 
-        assert code == Code.VERSION_STALE
-        assert after == before, "a refused write changed the row"
+            row, told_after = await stored_row(database), await database[Collection.OUTBOX].count_documents({})
+
+        assert (code, left_standing) == (Code.VERSION_STALE, AUSTRITT)
+        assert row["austritt"] == corrected
+        assert (told > 0, told_after) == (True, told)
 
     async def test_a_finished_saison_refuses_it_and_writes_nothing(self, mongo_replica_set_url: str):
         """`saison_past`: an exit recorded on a finished season would move its table and podium after the fact."""
@@ -120,25 +124,18 @@ class TestRecordingAnAustrittFromTheSaison:
         assert code == Code.SAISON_PAST
         assert after == before, "a refused write changed the row"
 
-    async def test_an_austritt_recorded_before_the_saison_starts_is_refused_and_writes_nothing(self, mongo_replica_set_url: str):
-        """Before the start a departed club is replaced: an exit standing then would leave it on fixtures the open group swap rewrites.
-
-        Refused whatever day the exit is dated, its start date the first day one may be recorded.
-        """
+    async def test_before_the_start_it_is_taken_from_the_draw_on(self, mongo_replica_set_url: str):
+        """Undrawn, another club takes the place, and an exit would leave the draw fielding one that has left."""
 
         async with on_a_saison(mongo_replica_set_url) as database:
-            before = await stored_row(database)
-            with pytest.raises(APIError) as refused:
-                await call_put(database, dict(AUSTRITT), today=BEFORE_THE_START)
+            code, undrawn = await refused_code(call_put(database, dict(AUSTRITT), today=BEFORE_THE_START)), await stored_row(database)
+            await database[Collection.SPIELE].insert_one(team_spiel_document(ADLER, "team2"))
+            await call_put(database, dict(AUSTRITT), today=BEFORE_THE_START)
 
-            refusal, after = refused.value, await stored_row(database)
+            drawn = await stored_row(database)
 
-        assert (refusal.error_code, tuple(fault.path for fault in refusal.faults), refusal.faults[0].bounds) == (
-            Code.AUSTRITT_BEFORE_SAISON_START,
-            (("date",),),
-            {"earliest": "2026-01-01"},
-        )
-        assert after == before, "a refused write changed the row"
+        assert (code, undrawn["austritt"]) == (Code.AUSTRITT_BEFORE_SPIELPLAN, None)
+        assert drawn["austritt"] == AUSTRITT
 
 
 class TestMovingATeamBetweenGruppen:

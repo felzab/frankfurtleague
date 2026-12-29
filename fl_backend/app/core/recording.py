@@ -50,6 +50,7 @@ type FLAction = Literal[
     "team.retired",
     "team.reactivated",
     "team.austritt_entered",
+    "team.austritt_corrected",
     "team.seat_changed",
     "team.seat_objected",
     "team.seat_einwilligung_withdrawn",

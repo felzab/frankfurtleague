@@ -103,7 +103,6 @@
           "saison_span_below_spielplan",
           "spieltag_start_out_of_order",
           "saison_start_taken_place",
-          "saison_start_austritt_stored",
           "registrierung_window_reaches_saison_start",
           "invitation_team_not_entered",
           "choices_stale",
@@ -176,7 +175,8 @@
           "state_forfeit_without_two_sides",
           "swap_not_a_swap",
           "swap_saison_started",
-          "austritt_before_saison_start",
+          "swap_team_departed",
+          "austritt_before_spielplan",
           "payload_refused",
           "body_unreadable",
           "wiring_unsupported",
@@ -1060,6 +1060,7 @@
           "team.retired",
           "team.reactivated",
           "team.austritt_entered",
+          "team.austritt_corrected",
           "team.seat_changed",
           "team.seat_objected",
           "team.seat_einwilligung_withdrawn",
@@ -2941,7 +2942,7 @@
       },
       "FLAustrittPayload": {
         "additionalProperties": false,
-        "description": "The exit as an administrator writes it, the reason bounded once the whitespace at its edges is stripped.",
+        "description": "The exit as an administrator writes or corrects it, on the row's `version` the page read.",
         "properties": {
           "date": {
             "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
@@ -2957,12 +2958,18 @@
           },
           "type": {
             "$ref": "#/components/schemas/FLAustrittType"
+          },
+          "version": {
+            "minimum": 0.0,
+            "title": "Version",
+            "type": "integer"
           }
         },
         "required": [
           "type",
           "reason",
-          "date"
+          "date",
+          "version"
         ],
         "title": "FLAustrittPayload",
         "type": "object"
@@ -18717,9 +18724,7 @@
           "rules_capacity_below_use",
           "rules_kader_below_use",
           "saison_span_below_spielplan",
-          "austritt_before_saison_start",
           "ansetzung_vorschlag_past",
-          "saison_start_austritt_stored",
           "registrierung_window_reaches_saison_start",
           "confirmation_age",
           "spiel_outside_spieltag",
@@ -22191,7 +22196,7 @@
         ]
       },
       "patch": {
-        "description": "Save a season's dates and rules on the `version` it was read at, answering the version stored.\n\nWhat a started or drawn season has fixed is refused, as is a rule narrowed below what it holds; the start date is\nfixed once a fixture has taken place, and moves later only while no club's exit is stored.",
+        "description": "Save a season's dates and rules on the `version` it was read at, answering the version stored.\n\nWhat a started or drawn season has fixed is refused, as is a rule narrowed below what it holds; the start date is\nfixed once a fixture has taken place.",
         "operationId": "saisons_patch_saison",
         "parameters": [
           {
@@ -25332,7 +25337,7 @@
     },
     "/api/teams/{team_id}/saisons/{saison_id}/austritt": {
       "put": {
-        "description": "Record how a team left the season, once: an exit is never lifted and never replaced.\n\nAn exit is taken from the season's start date on, before which the replacement takes a club out, and never on a\nfinished season. The club's open registrations end; its confirmed seats, the pupils of its live squad and those whose\nconfirmed registration ended are told, each opponent in a fixture it reaches is told, and each referee told of a match\nand not asked since is told the booking is lifted.",
+        "description": "Record how a team left the season, or correct the record that stands, which nothing lifts but a replacement.\n\nAn exit is taken from the draw on, before which the replacement takes a club out, and never on a finished season. The\nclub's open registrations end; its confirmed seats, the pupils of its live squad and those whose confirmed\nregistration ended are told, each opponent in a fixture it reaches is told, and each referee told of a match and not\nasked since is told the booking is lifted. A correction tells nobody.",
         "operationId": "teams_put_austritt",
         "parameters": [
           {
@@ -25379,7 +25384,7 @@
             "AdminKey": []
           }
         ],
-        "summary": "Record a team's exit from a season",
+        "summary": "Record a team's exit from a season, or correct it",
         "tags": [
           "teams"
         ]

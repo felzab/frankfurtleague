@@ -51,7 +51,7 @@ export const reactivateTeam = action({
 export const recordAustritt = action({
   lane: "admin",
   name: "recordAustritt",
-  input: TeamsPutAustrittBody.extend(TeamsPutAustrittParams.shape),
+  input: TeamsPutAustrittBody.extend({ ...TeamsPutAustrittParams.shape, version: numberBox(TeamsPutAustrittBody.shape.version) }),
   boxes: ["date"],
   run: async ({ team_id, saison_id, ...austritt }) => {
     await teamsPutAustritt(team_id, saison_id, austritt);

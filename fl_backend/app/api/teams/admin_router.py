@@ -43,13 +43,14 @@ from app.api.spielbestaetigungen.crud import (
     owe_the_told_notices_in_session,
     pull_told_spiele,
 )
-from app.api.spielbestaetigungen.services import changes_keyed_by_version, departed_notices_of
+from app.api.spielbestaetigungen.services import austritte_of, changes_keyed_by_version, departed_notices_of
 from app.api.spieler.crud import release_the_kader
 from app.api.spieler.schemas import FLKaderWaitingRow
 from app.api.spieler.services import build_waiting_kader_pipeline
 from app.api.teams.crud import (
     close_the_accepted_bewerbung,
     enter_a_team,
+    fields_the_team,
     find_open_bewerbung_refusal,
     find_taken_shorthand_refusal,
     find_taken_team_name_refusal,
@@ -705,7 +706,7 @@ async def _see_the_departed_off(
 @router.put(
     f"{by_id('team_id')}/saisons/{{saison_id}}/austritt",
     status_code=status.HTTP_204_NO_CONTENT,
-    summary="Record a team's exit from a season",
+    summary="Record a team's exit from a season, or correct it",
 )
 async def put_austritt(
     team_id: CustomObjectId,
@@ -724,23 +725,26 @@ async def put_austritt(
     today: GermanDay,
     germany_now: GermanyNow,
 ) -> None:
-    """Record how a team left the season, once: an exit is never lifted and never replaced.
+    """Record how a team left the season, or correct the record that stands, which nothing lifts but a replacement.
 
-    An exit is taken from the season's start date on, before which the replacement takes a club out, and never on a
-    finished season. The club's open registrations end; its confirmed seats, the pupils of its live squad and those whose
-    confirmed registration ended are told, each opponent in a fixture it reaches is told, and each referee told of a match
-    and not asked since is told the booking is lifted.
+    An exit is taken from the draw on, before which the replacement takes a club out, and never on a finished season. The
+    club's open registrations end; its confirmed seats, the pupils of its live squad and those whose confirmed
+    registration ended are told, each opponent in a fixture it reaches is told, and each referee told of a match and not
+    asked since is told the booking is lifted. A correction tells nobody.
     """
 
     row_filter = {"team_id": team_id, "saison_id": saison_id}
-    proposed = austritt_data.model_dump(mode="json")
+    proposed = austritt_data.model_dump(mode="json", exclude={"version"})
 
     async def record_the_austritt(session: AsyncClientSession) -> None:
         stored = await pull_one_from_db(
-            collection=saison_teams_collection, db_filter=row_filter, projection=["austritt", "name", "kontakte"], session=session
+            collection=saison_teams_collection,
+            db_filter=row_filter,
+            projection=["austritt", "name", "kontakte", VERSION_FIELD],
+            session=session,
         )
         # Two presses racing conflict on the row this writes, and the retry reads the exit the first left.
-        refuse(find_austritt_standing_refusal(stored=stored.get("austritt")))
+        refuse(find_stale_save_refusal(stored, version=austritt_data.version))
 
         # Anchored, so the status and the start belong to the write set: `activate_saison` and `PATCH /saisons/{saison_id}`
         # write this document, so either landing under the exit conflicts and the retry judges the season it left.
@@ -750,8 +754,14 @@ async def put_austritt(
         # A finished season's table and podium are read off these rows.
         refuse(find_saison_past_refusal(saison_status=str(saison_raw["status"])))
 
-        start_date = str(saison_raw["start_date"])
-        refuse_faults(find_austritt_refusal(start_date=start_date, started=has_started(start_date=start_date, today=today)))
+        corrects = stored.get("austritt") is not None
+        if not corrects:
+            refuse(
+                find_austritt_refusal(
+                    drawn=await fields_the_team(spiele_collection=spiele_collection, saison_id=saison_id, team_id=team_id, session=session),
+                    started=has_started(start_date=str(saison_raw["start_date"]), today=today),
+                )
+            )
 
         # Every fixture of the season, not only the club's: a save judges this exit on a read and writes the fixture it
         # saves, which may field the club only once it lands, so any save judging under the exit conflicts with it.
@@ -761,13 +771,20 @@ async def put_austritt(
             collection=saison_teams_collection,
             db_filter=row_filter,
             update={"$set": {"austritt": proposed}},
-            expected_version=None,
+            expected_version=austritt_data.version,
             session=session,
             return_document=ReturnDocument.BEFORE,
         )
         await record_act(
-            collection=saison_teams_collection, action="team.austritt_entered", record_id=team_id, label=str(stored["name"]), session=session
+            collection=saison_teams_collection,
+            action="team.austritt_corrected" if corrects else "team.austritt_entered",
+            record_id=team_id,
+            label=str(stored["name"]),
+            session=session,
         )
+        if corrects:
+            return
+
         await owe_the_austritt_notices_in_session(
             spiele_collection=spiele_collection,
             saison_teams_collection=saison_teams_collection,
@@ -923,7 +940,7 @@ async def replace_saison_team(
         outgoing_row = await pull_one_from_db(
             collection=saison_teams_collection,
             db_filter={"saison_id": saison_id, "team_id": team_id},
-            projection=["_id", "name", "kontakte", VERSION_FIELD],
+            projection=["_id", "name", "kontakte", "austritt", VERSION_FIELD],
             session=session,
         )
 
@@ -999,20 +1016,26 @@ async def replace_saison_team(
             )
             incoming_team_id = await found_a_team(teams_collection=teams_collection, team=new_team, session=session)
 
-        # Ahead of the hand-over, which clears the seats and retires the squad this reads.
-        await _see_the_departed_off(
-            saison_spieler_collection=saison_spieler_collection,
-            spieler_collection=spieler_collection,
-            registrierungen_collection=registrierungen_collection,
-            outbox_collection=outbox_collection,
-            saison_id=saison_id,
-            team_id=team_id,
-            departed=outgoing_row,
-            austritt=None,
-            now=germany_now,
-            session=session,
-        )
+        # Ahead of the hand-over, which clears the seats and retires the squad this reads; a club whose exit stands was
+        # told of leaving by that exit.
+        if outgoing_row.get("austritt") is None:
+            await _see_the_departed_off(
+                saison_spieler_collection=saison_spieler_collection,
+                spieler_collection=spieler_collection,
+                registrierungen_collection=registrierungen_collection,
+                outbox_collection=outbox_collection,
+                saison_id=saison_id,
+                team_id=team_id,
+                departed=outgoing_row,
+                austritt=None,
+                now=germany_now,
+                session=session,
+            )
 
+        # Read ahead of the hand-over, which clears the outgoing club's.
+        junctions = await pull_whole_from_db(
+            collection=saison_teams_collection, db_filter={"saison_id": saison_id}, projection=["team_id", "austritt"], session=session
+        )
         # Every phase, because the incoming club inherits the whole schedule, a bracket slot included; named and with each
         # version, as the notices to the parties told and not asked since read them.
         stored = await pull_told_spiele(
@@ -1041,14 +1064,15 @@ async def replace_saison_team(
         updated_raw = await patch_one_in_db(
             collection=saison_teams_collection,
             db_filter={"saison_id": saison_id, "team_id": team_id},
-            # The colour, the contacts and their links leave with the outgoing school, an application bringing its people and
-            # the colour picked. The row holds no exit to clear: one is recorded only from the season's start, which refuses a replacement.
+            # The colour, the contacts and their links leave with the outgoing school, as does its exit, an application
+            # bringing its people and the colour picked.
             update={
                 "$set": {
                     **incoming_side,
                     "trikot_farbe": None if bewerbung is None else bewerbung.trikot_farbe,
                     "kontakte": None if bewerbung_raw is None else bewerbung_raw["kontakte"],
                     "confirmations": None,
+                    "austritt": None,
                 }
             },
             session=session,
@@ -1089,11 +1113,10 @@ async def replace_saison_team(
                 session=session,
             )
 
-        # After the row is handed over, so each fixture is named as the incoming club; no club holds an exit before the
-        # season's start, which a replacement runs ahead of.
+        # After the row is handed over, so each fixture is named as the incoming club.
         changed = await pull_told_spiele(spiele_collection=spiele_collection, db_filter={"_id": {"$in": list(stored)}}, session=session)
         await owe_the_told_notices_in_session(
-            changes=changes_keyed_by_version(stored=stored, changed=changed, austritte={}),
+            changes=changes_keyed_by_version(stored=stored, changed=changed, austritte=austritte_of(junctions)),
             saison_id=saison_id,
             spielbestaetigungen_collection=spielbestaetigungen_collection,
             saison_teams_collection=saison_teams_collection,

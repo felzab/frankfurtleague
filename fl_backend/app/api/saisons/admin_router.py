@@ -70,7 +70,6 @@ from app.api.saisons.services import (
     find_saison_create_refusal,
     find_saison_past_refusal,
     find_saison_span_refusal,
-    find_saison_start_austritt_refusal,
     find_saison_start_refusal,
     find_shape_refusal,
     find_spielplan_refusal,
@@ -82,7 +81,7 @@ from app.api.saisons.services import (
 from app.api.saisons.spielplan import EnteredTeam, draw_spielplan
 from app.api.spielberichte.crud import count_submitted_berichte
 from app.api.spielbestaetigungen.crud import owe_the_told_notices_in_session, pull_told_spiele
-from app.api.spielbestaetigungen.services import changes_keyed_by_version
+from app.api.spielbestaetigungen.services import austritte_of, changes_keyed_by_version
 from app.api.spiele.crud import bracket_faults_of
 from app.api.spiele.schemas import (
     KNOCKOUT_PHASES,
@@ -503,7 +502,7 @@ async def patch_saison(
     """Save a season's dates and rules on the `version` it was read at, answering the version stored.
 
     What a started or drawn season has fixed is refused, as is a rule narrowed below what it holds; the start date is
-    fixed once a fixture has taken place, and moves later only while no club's exit is stored.
+    fixed once a fixture has taken place.
     """
 
     async def judge_and_write_the_rules(session: AsyncClientSession) -> FLVersionResponse:
@@ -512,13 +511,11 @@ async def patch_saison(
         # overwritten. A season id naming nothing raises the 404 here.
         stored_raw = await pull_one_from_db(collection=saisons_collection, db_filter={"_id": saison_id}, session=session)
 
-        # Disqualified rows included: a team never leaves a season. The same read says whether any club's exit is
-        # stored, which a start moved later must not leave on a season reading as unstarted.
+        # Disqualified rows included: a team never leaves a season.
         entered_rows = await pull_whole_from_db(
-            collection=saison_teams_collection, db_filter={"saison_id": saison_id}, projection={"gruppe": 1, "austritt": 1}, session=session
+            collection=saison_teams_collection, db_filter={"saison_id": saison_id}, projection={"gruppe": 1}, session=session
         )
         occupancy = Counter(row["gruppe"] for row in entered_rows)
-        austritt_stored = any(row.get("austritt") is not None for row in entered_rows)
 
         # In the transaction's session: what the shape rule freezes is the draw, and only a draw or an undraw moves
         # whether a fixture stands, and both write `saisons`, so one landing under this save conflicts.
@@ -572,9 +569,6 @@ async def patch_saison(
         refuse_faults(
             # Listed first, so a start that cannot move leads the answer's code.
             find_saison_start_refusal(stored_start_date=stored_start_date, proposed_start_date=saison_data.start_date, taken_place=taken_place),
-            find_saison_start_austritt_refusal(
-                stored_start_date=stored_start_date, proposed_start_date=saison_data.start_date, austritt_stored=austritt_stored
-            ),
             rules,
             # Behind the rules: the season's length is read off their schedule.
             find_saison_span_refusal(
@@ -798,15 +792,17 @@ async def swap_gruppen(
     async def exchange_the_two_gruppen(session: AsyncClientSession) -> None:
         both_ids = [swap_data.team1_id, swap_data.team2_id]
 
+        # The whole season's rows, whose exits the notices below read too.
         rows = await pull_whole_from_db(
             collection=saison_teams_collection,
-            db_filter={"saison_id": saison_id, "team_id": {"$in": both_ids}},
-            projection=["team_id", "gruppe", "name"],
+            db_filter={"saison_id": saison_id},
+            projection=["team_id", "gruppe", "name", "austritt"],
             session=session,
         )
+        austritte = austritte_of(rows)
         # Each stored group judged against the closed set before the first write: one outside it aborts the exchange
         # rather than being written onto the other club.
-        gruppe_of = {row["team_id"]: FLGruppenNamesAdapter.validate_python(row["gruppe"]) for row in rows}
+        gruppe_of = {row["team_id"]: FLGruppenNamesAdapter.validate_python(row["gruppe"]) for row in rows if row["team_id"] in both_ids}
         name_of = {row["team_id"]: str(row["name"]) for row in rows}
 
         # A season id naming nothing, an id of any other width among them, raises the 404 here, ahead of the refusal about
@@ -823,6 +819,7 @@ async def swap_gruppen(
                 team2_gruppe=gruppe_of.get(swap_data.team2_id),
                 saison_status=str(saison_raw["status"]),
                 started=has_started(start_date=str(saison_raw["start_date"]), today=today),
+                departed=any(team_id in austritte for team_id in both_ids),
             )
         )
 
@@ -843,10 +840,9 @@ async def swap_gruppen(
             spiele_collection=spiele_collection,
             session=session,
         )
-        # No club holds an exit before the season's start, which a swap runs ahead of.
         changed = await pull_told_spiele(spiele_collection=spiele_collection, db_filter={"_id": {"$in": list(stored)}}, session=session)
         await owe_the_told_notices_in_session(
-            changes=changes_keyed_by_version(stored=stored, changed=changed, austritte={}),
+            changes=changes_keyed_by_version(stored=stored, changed=changed, austritte=austritte),
             saison_id=saison_id,
             spielbestaetigungen_collection=spielbestaetigungen_collection,
             saison_teams_collection=saison_teams_collection,

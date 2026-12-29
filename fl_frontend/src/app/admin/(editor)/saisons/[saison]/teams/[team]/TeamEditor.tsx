@@ -12,6 +12,7 @@ import { AddressFields } from "@/kit/AddressFields";
 import { CardActRow } from "@/kit/Card";
 import { Segmented } from "@/kit/ChoiceButtons";
 import { DateField } from "@/kit/DateField";
+import { Dialog } from "@/kit/Dialog";
 import { EditorPage } from "@/kit/EditorPage";
 import { Facts } from "@/kit/Facts";
 import { MailRow } from "@/kit/MailRow";
@@ -60,10 +61,17 @@ export type TeamRow = {
   invitation: InvitationView;
   /** The squad's pupils who wait on the league's release, by their id, each leading to the pupil's own editor. */
   waiting: ReadonlyArray<CardActRowProps & { id: string }>;
-  /** The club left the season, which no write undoes. */
+  /** The club left the season, which only a replacement undoes. */
   departed?: true;
-  /** The exit's act, which a club already out of the season no longer offers. */
-  austrittSetup: { earliest: CalendarDay; today: CalendarDay; locked?: Copy } | null;
+  /** What the exit's dialog opens on, entering one or correcting the one that stands. */
+  austrittSetup: {
+    stands: { type: FLAustrittType; reason: string; date: CalendarDay } | null;
+    today: CalendarDay;
+    /** The first day an exit entered now may take effect, once the season has begun. */
+    earliest?: CalendarDay;
+    /** Why no exit is entered yet. */
+    locked?: Copy;
+  };
 };
 
 /** The record of one club in one season, whose club, address and row of the season save together on one version. */
@@ -102,9 +110,43 @@ export function TeamEditor({
 }) {
   const editor = useEditor(record, (change) => saveTeam({ ...change, saison_id: saison }));
   const { draft, set } = editor;
-  const [route, setRoute] = useState<string>(FLAustrittType.rueckzug);
+  const [route, setRoute] = useState<string>(row?.austrittSetup.stands?.type ?? FLAustrittType.rueckzug);
+  const [isCorrecting, setCorrecting] = useState(false);
   const isClosed = closed !== undefined;
   const departed = row?.departed === true;
+
+  const austrittForm = ({ version, austrittSetup: { stands, today, earliest } }: TeamRow) => ({
+    run: recordAustritt,
+    rules: austrittRules,
+    carry: { team_id: team, saison_id: saison, version: String(version) },
+    children: (
+      <>
+        <Segmented
+          label={ADMIN_COPY.kind}
+          name="type"
+          choices={[
+            { id: FLAustrittType.rueckzug, label: COPY.shared.austritt.rueckzug.label },
+            { id: FLAustrittType.disqualifikation, label: COPY.shared.austritt.disqualifikation.label },
+          ]}
+          value={route}
+          onChange={setRoute}
+        />
+        <TextField
+          label={COPY.shared.reason}
+          name="reason"
+          kind="paragraph"
+          description={COPY.shared.noNames}
+          defaultValue={stands?.reason}
+        />
+        <DateField
+          label={WORDS.austrittFrom}
+          name="date"
+          defaultValue={stands?.date ?? today}
+          {...(stands === null ? { minValue: earliest, consequence: WORDS.austrittLine } : {})}
+        />
+      </>
+    ),
+  });
 
   const teamBox: EditorSection = {
     id: "team",
@@ -192,10 +234,34 @@ export function TeamEditor({
                   value={draft.trikot_farbe}
                   onChange={(colour) => set("trikot_farbe", colour ?? "")}
                 />
-                {row.austritt !== null && <Facts facts={row.austritt} />}
               </>
             ),
           },
+          ...(row.austritt === null
+            ? []
+            : [
+                {
+                  id: "austritt",
+                  title: WORDS.austritt,
+                  fields: (
+                    <>
+                      <Facts facts={row.austritt} />
+                      {!isClosed && (
+                        <>
+                          <SectionAct acts={[{ label: COPY.shared.verb.edit, press: () => setCorrecting(true) }]} />
+                          <Dialog
+                            title={COPY.shared.withObject(WORDS.austritt, "edit")}
+                            act={{ verb: "save" }}
+                            open={{ isOpen: isCorrecting, onOpenChange: setCorrecting }}
+                            consequence={WORDS.austrittCorrectionTells}
+                            {...austrittForm(row)}
+                          />
+                        </>
+                      )}
+                    </>
+                  ),
+                },
+              ]),
           {
             id: "kontakte",
             title: COPY.team.kontakte,
@@ -288,49 +354,19 @@ export function TeamEditor({
               ]),
         ];
 
-  const austrittSetup = row?.austrittSetup ?? null;
   const austrittAct: DangerAct | null =
-    austrittSetup === null || isClosed
+    row === null || departed || isClosed
       ? null
       : {
           name: WORDS.austrittAct,
           consequence: WORDS.austrittConsequence,
-          ...(austrittSetup.locked === undefined ? {} : { locked: austrittSetup.locked }),
+          ...(row.austrittSetup.locked === undefined ? {} : { locked: row.austrittSetup.locked }),
           dialog: {
             title: WORDS.austrittAct,
             act: { verb: "enter" },
             tone: "danger",
-            run: recordAustritt,
-            rules: austrittRules,
-            carry: { team_id: team, saison_id: saison },
+            ...austrittForm(row),
             consequence: WORDS.austrittConsequence,
-            children: (
-              <>
-                <Segmented
-                  label={ADMIN_COPY.kind}
-                  name="type"
-                  choices={[
-                    { id: FLAustrittType.rueckzug, label: COPY.shared.austritt.rueckzug.label },
-                    { id: FLAustrittType.disqualifikation, label: COPY.shared.austritt.disqualifikation.label },
-                  ]}
-                  value={route}
-                  onChange={setRoute}
-                />
-                <TextField
-                  label={COPY.shared.reason}
-                  name="reason"
-                  kind="paragraph"
-                  description={COPY.shared.noNames}
-                />
-                <DateField
-                  label={WORDS.austrittFrom}
-                  name="date"
-                  defaultValue={austrittSetup.today}
-                  minValue={austrittSetup.earliest}
-                  consequence={WORDS.austrittLine}
-                />
-              </>
-            ),
             mail: (
               <MailRow
                 kind="austritt_notice"

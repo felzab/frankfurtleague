@@ -85,14 +85,12 @@ function rowOf(read: FLTeamSaisonAdminResponse, membership: FLTeamMembership, li
       ]),
     })),
     ...(austritt === null ? {} : { departed: true }),
-    austrittSetup:
-      austritt !== null
-        ? null
-        : {
-            earliest: dayOf(saison.start_date),
-            today: dayIn(now()),
-            ...(saison.begun ? {} : { locked: WORDS.austrittUntilStart }),
-          },
+    austrittSetup: {
+      stands: austritt === null ? null : { type: austritt.type, reason: austritt.reason, date: dayOf(austritt.date) },
+      today: dayIn(now()),
+      ...(saison.begun ? { earliest: dayOf(saison.start_date) } : {}),
+      ...(drawn || saison.begun ? {} : { locked: WORDS.austrittUntilSpielplan }),
+    },
   };
 }
 

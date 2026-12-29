@@ -1903,7 +1903,7 @@ export const getSaisonsPatchSaisonUrl = (saisonId: string) => {
  * Save a season's dates and rules on the `version` it was read at, answering the version stored.
  *
  * What a started or drawn season has fixed is refused, as is a rule narrowed below what it holds; the start date is
- * fixed once a fixture has taken place, and moves later only while no club's exit is stored.
+ * fixed once a fixture has taken place.
  * @summary Update a Saison's dates and rules
  */
 export const saisonsPatchSaison = async (
@@ -3357,13 +3357,13 @@ export const getTeamsPutAustrittUrl = (teamId: string, saisonId: string) => {
 };
 
 /**
- * Record how a team left the season, once: an exit is never lifted and never replaced.
+ * Record how a team left the season, or correct the record that stands, which nothing lifts but a replacement.
  *
- * An exit is taken from the season's start date on, before which the replacement takes a club out, and never on a
- * finished season. The club's open registrations end; its confirmed seats, the pupils of its live squad and those whose
- * confirmed registration ended are told, each opponent in a fixture it reaches is told, and each referee told of a match
- * and not asked since is told the booking is lifted.
- * @summary Record a team's exit from a season
+ * An exit is taken from the draw on, before which the replacement takes a club out, and never on a finished season. The
+ * club's open registrations end; its confirmed seats, the pupils of its live squad and those whose confirmed
+ * registration ended are told, each opponent in a fixture it reaches is told, and each referee told of a match and not
+ * asked since is told the booking is lifted. A correction tells nobody.
+ * @summary Record a team's exit from a season, or correct it
  */
 export const teamsPutAustritt = async (
   teamId: string,

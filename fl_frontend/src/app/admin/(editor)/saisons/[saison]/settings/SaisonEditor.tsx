@@ -62,7 +62,7 @@ type PointsBox =
   | "rules.points.elfmeterschiessen_loss_points"
   | "rules.points.loss_points";
 
-export type SaisonTeam = { id: string; name: string; gruppe: string; trikotFarbe: FLTrikotFarbe | null };
+export type SaisonTeam = { id: string; name: string; gruppe: string; trikotFarbe: FLTrikotFarbe | null; departed: boolean };
 
 export type SaisonFacts = {
   /** The season's start has passed, which fixes its scoring, its seeding and its clubs. */
@@ -626,7 +626,8 @@ export function SaisonEditor({
             fields: (
               <Swap
                 saison={saison}
-                teams={teams}
+                // A club that left keeps its group; the replacement takes it out.
+                teams={teams.filter((team) => !team.departed)}
                 begun={facts.begun}
               />
             ),

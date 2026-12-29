@@ -31,8 +31,8 @@ const WORDS = ADMIN_COPY.saison;
 const SAISON = "2027";
 const AT_ADDRESS: NextContexts = { pathname: `/admin/saisons/${SAISON}/settings`, params: { saison: SAISON } };
 
-const AHORN: SaisonTeam = { id: "64b000000000000000000001", name: "Ahorn", gruppe: "A", trikotFarbe: "rot" };
-const EICHE: SaisonTeam = { id: "64b000000000000000000002", name: "Eiche", gruppe: "B", trikotFarbe: "blau" };
+const AHORN: SaisonTeam = { id: "64b000000000000000000001", name: "Ahorn", gruppe: "A", trikotFarbe: "rot", departed: false };
+const EICHE: SaisonTeam = { id: "64b000000000000000000002", name: "Eiche", gruppe: "B", trikotFarbe: "blau", departed: false };
 const BEWERBUNG = "64b000000000000000000003";
 
 const VALUES: SaisonValues = {

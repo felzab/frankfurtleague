@@ -435,6 +435,13 @@ async def enter_a_team(
     return document
 
 
+async def fields_the_team(*, spiele_collection: ReadCollection, saison_id: str, team_id: Any, session: AsyncClientSession) -> bool:
+    """Whether a match of the season fields this club, as each one does from the draw on."""
+
+    spiel = await spiele_collection.find_one(build_team_spiele_filter(saison_id=saison_id, team_id=team_id), {"_id": 1}, session=session)
+    return spiel is not None
+
+
 async def refuse_a_gruppe_move(
     *,
     spiele_collection: AsyncCollection,
@@ -448,10 +455,7 @@ async def refuse_a_gruppe_move(
 ) -> None:
     """Refuse moving this club into `gruppe` while its fixtures are drawn or the group is full, the entry's status gate aside."""
 
-    drawn = (
-        await spiele_collection.find_one(build_team_spiele_filter(saison_id=saison_id, team_id=team_id), {"_id": 1}, session=session)
-        is not None
-    )
+    drawn = await fields_the_team(spiele_collection=spiele_collection, saison_id=saison_id, team_id=team_id, session=session)
     refuse(find_gruppe_move_refusal(drawn=drawn))
 
     await refuse_a_full_gruppe(

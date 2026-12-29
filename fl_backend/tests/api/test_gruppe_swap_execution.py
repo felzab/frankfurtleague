@@ -282,6 +282,18 @@ class TestTheRefusalsReadTheRealDocuments:
         assert stored[ALPHA] == "A" and stored[BETA] == "B", "a refused swap moved a junction row"
         assert sides == {1: (ALPHA, ALPHA_RIVAL), 2: (BETA_RIVAL, BETA)}, "a refused swap rewrote a fixture"
 
+    async def test_a_team_that_left_keeps_its_gruppe(self, mongo_replica_set_url: str):
+        """Swapped, it is drawn against clubs its exit never told, and each expects a match."""
+
+        async with on_a_seeded_saison(mongo_replica_set_url, spiele=list(DRAWN_ROUND_ROBIN)) as (database, client):
+            austritt = {"type": "rueckzug", "reason": "Zu wenige Spieler", "date": TODAY}
+            await database[Collection.SAISON_TEAMS].update_one({"team_id": BETA}, {"$set": {"austritt": austritt}})
+            code = await refused_code(call_swap(database, client, ALPHA, BETA))
+            sides = await sides_now(database)
+
+        assert code == Code.SWAP_TEAM_DEPARTED
+        assert sides == {1: (ALPHA, ALPHA_RIVAL), 2: (BETA_RIVAL, BETA)}, "a refused swap rewrote a fixture"
+
     async def test_a_spiel_dated_today_does_not_start_the_saison(self, mongo_replica_set_url: str):
         """The start is the season's date and never a match's: the day before it, the swap runs whatever is dated."""
 

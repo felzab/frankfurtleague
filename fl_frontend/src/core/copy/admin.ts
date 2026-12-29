@@ -334,8 +334,10 @@ export const ADMIN_COPY = catalogue({
     austrittAct: "Austritt eintragen",
     /** Its open matches too, since nothing scores them by itself and an unscored one leaves its opponent short of points. */
     austrittConsequence: "Das Team scheidet endgültig aus der Saison aus. Offene Gruppenspiele wertest du danach einzeln.",
-    /** Why an exit is locked before the season's start, naming the settings' box that replaces the club instead. */
-    austrittUntilStart: `Vor Saisonbeginn nur ${REPLACEMENT}`,
+    /** Why an exit is locked before the draw, naming the settings' box that replaces the club instead. */
+    austrittUntilSpielplan: `Vor dem Spielplan nur ${REPLACEMENT}`,
+    austritt: "Austritt",
+    austrittCorrectionTells: "Darüber geht keine E-Mail hinaus.",
     /** The write calls no fixture off, so the line says only what it ends. */
     austrittLine: "Offene Anfragen zu Spielen ab diesem Tag enden, Aufstellungen trägt die Liga ein.",
     retireLocked: "Spielt noch in einer Saison",
@@ -488,6 +490,7 @@ export const ADMIN_COPY = catalogue({
       "team.retired": "Team stillgelegt",
       "team.reactivated": "Team reaktiviert",
       "team.austritt_entered": "Austritt eingetragen",
+      "team.austritt_corrected": "Austritt korrigiert",
       "team.seat_changed": SEAT_CHANGED,
       "team.seat_objected": ENTRY_OBJECTED,
       "team.seat_einwilligung_withdrawn": WITHDRAWAL_ENTERED,

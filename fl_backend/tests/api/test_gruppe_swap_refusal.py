@@ -12,6 +12,7 @@ class TestWhatCountsAsASwap:
             team2_gruppe="A",
             saison_status="active",
             started=False,
+            departed=False,
         )
 
         assert refusal is not None

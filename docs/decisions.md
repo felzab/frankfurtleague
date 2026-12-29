@@ -35,9 +35,11 @@ commit that makes the change.
   matchday tabs. _The draw fixes each matchday's place, and a second order would disagree with it._
 - **swap** — Split the group swap into two writes; relax the move lock to serve it. _Half a swap, or
   a looser lock, leaves a group's clubs and its fixtures disagreeing._
-- **swap** — Refuse a swap for anything beyond its pair, a finished season and the season's start;
-  record an exit before the season's start date, or move the start past one. _The start is the
-  swap's one lock, and an exit before it would let a swap field a departed club._
+- **swap** — Refuse a swap for anything beyond its pair, a departed club in it, a finished season
+  and the season's start. _Whatever is still to be played moves with the clubs, so nothing else can
+  break._
+- **teams** — Lift an exit, or mail anybody of a correction to one. _Its mails are out and the
+  club's open registrations deleted, which no press brings back._
 - **table** — Score or sort on `sonderereignis`. _A forfeit carries an event and an awarded result,
   and that result counts._
 

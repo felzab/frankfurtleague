@@ -69,7 +69,6 @@ export const Code = {
   saison_span_below_spielplan: "saison_span_below_spielplan",
   spieltag_start_out_of_order: "spieltag_start_out_of_order",
   saison_start_taken_place: "saison_start_taken_place",
-  saison_start_austritt_stored: "saison_start_austritt_stored",
   registrierung_window_reaches_saison_start: "registrierung_window_reaches_saison_start",
   invitation_team_not_entered: "invitation_team_not_entered",
   choices_stale: "choices_stale",
@@ -142,7 +141,8 @@ export const Code = {
   state_forfeit_without_two_sides: "state_forfeit_without_two_sides",
   swap_not_a_swap: "swap_not_a_swap",
   swap_saison_started: "swap_saison_started",
-  austritt_before_saison_start: "austritt_before_saison_start",
+  swap_team_departed: "swap_team_departed",
+  austritt_before_spielplan: "austritt_before_spielplan",
   payload_refused: "payload_refused",
   body_unreadable: "body_unreadable",
   wiring_unsupported: "wiring_unsupported",
@@ -530,6 +530,7 @@ export const FLAction = {
   teamretired: "team.retired",
   teamreactivated: "team.reactivated",
   teamaustritt_entered: "team.austritt_entered",
+  teamaustritt_corrected: "team.austritt_corrected",
   teamseat_changed: "team.seat_changed",
   teamseat_objected: "team.seat_objected",
   teamseat_einwilligung_withdrawn: "team.seat_einwilligung_withdrawn",
@@ -1299,7 +1300,7 @@ export interface FLAustrittNoticeData {
 }
 
 /**
- * The exit as an administrator writes it, the reason bounded once the whitespace at its edges is stripped.
+ * The exit as an administrator writes or corrects it, on the row's `version` the page read.
  */
 export interface FLAustrittPayload {
   /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
@@ -1311,6 +1312,8 @@ export interface FLAustrittPayload {
    */
   reason: string;
   type: FLAustrittType;
+  /** @minimum 0 */
+  version: number;
 }
 
 export type FLAuthFactor = (typeof FLAuthFactor)[keyof typeof FLAuthFactor];
@@ -6272,9 +6275,7 @@ export const FieldCode = {
   rules_capacity_below_use: "rules_capacity_below_use",
   rules_kader_below_use: "rules_kader_below_use",
   saison_span_below_spielplan: "saison_span_below_spielplan",
-  austritt_before_saison_start: "austritt_before_saison_start",
   ansetzung_vorschlag_past: "ansetzung_vorschlag_past",
-  saison_start_austritt_stored: "saison_start_austritt_stored",
   registrierung_window_reaches_saison_start: "registrierung_window_reaches_saison_start",
   confirmation_age: "confirmation_age",
   spiel_outside_spieltag: "spiel_outside_spieltag",
