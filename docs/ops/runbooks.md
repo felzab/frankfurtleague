@@ -275,6 +275,38 @@ run again. Only where the stop says nothing was changed may the old release star
 containers as they were created, so the hold's line does not reach them. Delete the line before the
 next deploy, which would otherwise boot held.
 
+### Writing a migration file
+
+**Each change of a stored shape brings its own files, which the owner runs and nobody keeps in this
+repository.** Prove each on a throwaway database of production's version and shape first. A file:
+
+- names its database by `db = db.getSiblingDB("<name>")`;
+- counts what it will change, changes it, counts again, and stops with `exit(1)` where the second
+  count is not 0;
+- filters each write on the state that write moves a document out of, so a file that died halfway is
+  run again;
+- writes an integer as `Int32()` and an id as `ObjectId()`;
+- `print`s what it did, as counts and never as names, since `mongosh --file` prints nothing by
+  itself;
+- drops an index on a name that goes before its first write, asking first whether it is there: a
+  unique index reads every moved document as the same missing value and refuses the second;
+- renames a path through a block that can be null, such as a contact's seat, in an update of its
+  own, filtered on that path's `$exists`: `$rename` refuses the whole document otherwise;
+- comes with a second, read-only file where it computes a value from stored ones, which counts each
+  value the first would stop on and lists it by `_id`.
+
+A new field reaches every stored document:
+
+```js
+db = db.getSiblingDB("fl_main");
+const lacking = { hinweise: { $exists: false } };
+print(`before: ${db.spielorte.countDocuments(lacking)}`);
+db.spielorte.updateMany(lacking, { $set: { hinweise: null } });
+const left = db.spielorte.countDocuments(lacking);
+print(`after: ${left}`);
+if (left !== 0) exit(1);
+```
+
 ### What the hold stops
 
 **The frontend reads `RESTORE_HOLD` once, as it boots**, so the line takes effect at the frontend's
@@ -543,7 +575,8 @@ says. An erasure is no rectification: it deletes what the person asked to have c
 
 **An email address is not an ordinary rectification: it is who can sign in as the person.** A change
 of an address moves, in one step, every pupil row, confirmed referee row, confirmed contact seat,
-registration and grant the address holds, so one sign-in stays whole.
+registration and grant the address holds, and an open report of a picture, so one sign-in stays
+whole.
 
 - **The person can still sign in.** Point them to Konto's „Anmeldung“ page, `/account/signin`, and
   its box „E-Mail-Adresse“. They type the new address under „Neue E-Mail-Adresse“ and press „Link
@@ -712,37 +745,36 @@ to change back on „Deine Einträge“.
 person in writing: say what is held, on what basis, and what you have done. Where a restriction is
 agreed, the only reliable form it can take here is removing the data, which is the erasure route.
 
-**Four things belong in every answer that touches a deletion.** Backups outlive it by the snapshot
-window and the person is told so
-([`../datenschutz.md`](../datenschutz.md#5-erasure-reaches-everyone-who-asks)); every mail the
-league sent them outlives it at the mail provider, and in that provider's backups, for the period
-the notice states, no erasure reaching it
-([`../datenschutz.md`](../datenschutz.md#7-processors-and-third-parties)); every mail they sent the
-league is deleted on request from the league's mailbox and from the mailbox of the member of the
-association it was passed on to, while Google keeps it restorable for its own period and a private
-provider's backups stay beyond reach, every message they sent the league on Instagram or Threads,
-from the account they name, is deleted from the league's account there, while Meta keeps what it
-keeps as a controller of its own, and every message on WhatsApp is deleted from the league's chats,
-while WhatsApp and a group's other members keep what they keep; and an erasure is keyed on an email
-address, so it clears every record that address holds, in every season and every collection. **The
-erasure takes the address typed, and reaches a record only where that record's address folds to the
-same spelling** once its capitals are lowered. **On a request, erase only for the address it came
-from**, as a withdrawal is entered (above), or point the person to deleting their data on Konto
-after signing in with it. **Read the counts before the final press**: „Löschen“ on `/admin/erasures`
-asks over a count of each kind of record the address holds, the account and its passkeys among them,
-and names nobody; press it even where the page says that nothing stands there, since an open report
-of a picture may hold the address; „Eingeteilte Spiele“ above zero is the fixtures that need a new
-referee afterwards, and a note in the dialog that the account may stand means pressing „Löschen“
-again, which deletes an account left standing. **Type the request's date and channel into the
-required „Referenz der Anfrage“**, as „Mail vom 04.12.2026“, and no name: it labels the erasure's
-row on `/admin/log`, which outlives the person and is matched to the request by it later. **Then
-stop writing to the person on WhatsApp, delete the league's chats with them, take them out of the
-WhatsApp groups** ([section 28](#28-ending-the-leagues-whatsapp-contact-with-a-person)) **and take
-down their name on the league's Instagram, any photo, video or interview of them there and every
-match picture of them on the website.** The erasure itself deletes a pupil's own photo. **Where the
-person signed a team's contract or stands in it as the third contact, ask the owner about the paper
-copy**, which no erasure on the website reaches: how long the league may keep it is put to a
-Datenschutzexperte ([issue 240](https://github.com/felzab/frankfurtleague/issues/240)).
+**What to do for a deletion, in this order:**
+
+1. Erase only for the address the request came from, or point the person to deleting their data on
+   Konto after signing in with it. The erasure clears every record that address holds, in every
+   season and every collection, and reaches a record only where its address is spelled the same once
+   capitals are lowered.
+2. On `/admin/erasures`, type the request's date and channel into „Referenz der Anfrage“, as „Mail
+   vom 04.12.2026“, and no name: it labels the row on `/admin/log`, which outlives the person.
+3. Read the counts, then press „Löschen“, also where the page says that nothing stands there: an
+   open report of a picture may hold the address.
+4. Where the dialog notes that the account may stand, press „Löschen“ again.
+5. Where „Eingeteilte Spiele“ was above zero, find those matches a new referee.
+6. Stop writing to the person on WhatsApp, delete the league's chats with them and take them out of
+   the groups ([section 28](#28-ending-the-leagues-whatsapp-contact-with-a-person)).
+7. Take down their name on the league's Instagram, any photo, video or interview of them there, and
+   every match picture of them on the website. Their own photo is gone with the erasure.
+8. Delete every mail and message they sent the league: in the league's mailbox, in the mailbox of a
+   member it was passed on to, and on Instagram, Threads and WhatsApp.
+9. Where the person signed a team's contract or stands in it as the third contact, ask the owner
+   about the paper copy: how long the league may keep it is put to a Datenschutzexperte
+   ([issue 240](https://github.com/felzab/frankfurtleague/issues/240)).
+
+**What to write to the person:** that their data is deleted, and what outlives it for a time:
+
+- the database's backups, by the snapshot window
+  ([`../datenschutz.md`](../datenschutz.md#5-erasure-reaches-everyone-who-asks));
+- the mails the league sent, at the mail provider, for the period the notice states
+  ([`../datenschutz.md`](../datenschutz.md#7-processors-and-third-parties));
+- what Google, Meta, WhatsApp and a private mail provider keep of the messages by their own rules,
+  and what a group's other members keep.
 
 **The page refuses two kinds of address, and says so before anyone confirms**: the administrator's
 own, which goes through their account page or the owner; and any holding a grant, to anyone but the

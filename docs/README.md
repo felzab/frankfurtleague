@@ -14,6 +14,7 @@ rest up when a question needs them.
 
 | Document                                                          | Answers                                                                                                              |
 | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| [`changing.md`](changing.md)                                      | How to change a word, change something bigger, and add a stored field, up to the live site                           |
 | [`writing.md`](writing.md)                                        | How a document, a name, a comment, a commit and a pull request are written; read before writing any of them          |
 | [`domain.md`](domain.md)                                          | How the league's data fits together and what a write is refused; read before changing stored data or a write's rules |
 | [`glossary.md`](glossary.md)                                      | What a German term means, and its name in the code                                                                   |
