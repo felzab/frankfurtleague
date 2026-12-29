@@ -385,7 +385,8 @@ bound's conditions follow the table.
 
 | Store                                                          | Bound                                                                                     | Enforced by                                                                                                                                                                              |
 | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| An application not every seat confirmed                        | An unconfirmed seat's 14 days                                                             | `fl_backend/app/shared/schemas/bounds.py :: CONFIRMATION_DEADLINE_DAYS`, `fl_backend/app/api/bewerbungen/services.py :: build_deletion_filter`                                           |
+| An application a signatory left unconfirmed                    | That seat's 14 days                                                                       | `fl_backend/app/shared/schemas/bounds.py :: CONFIRMATION_DEADLINE_DAYS`, `fl_backend/app/api/bewerbungen/services.py :: build_deletion_filter`                                           |
+| An application's unconfirmed Trainer                           | The seat's own 14 days                                                                    | `fl_backend/app/api/bewerbungen/services.py :: build_lapsed_trainer_filter`                                                                                                              |
 | An application undecided at its season's start                 | Its season's start, once the season is active                                             | `fl_backend/app/api/bewerbungen/system_router.py :: sweep_saison`                                                                                                                        |
 | A declined application                                         | 14 days after the decision                                                                | `fl_backend/app/api/bewerbungen/system_router.py :: sweep_saison`                                                                                                                        |
 | An accepted application                                        | The end of a later season                                                                 | `fl_backend/app/api/bewerbungen/system_router.py :: sweep_saison`                                                                                                                        |
@@ -420,9 +421,10 @@ bound's conditions follow the table.
 | The action log                                                 | 12 months a row                                                                           | `fl_backend/app/shared/schemas/bounds.py :: ACTION_LOG_ENTRY_RETENTION_SECONDS`                                                                                                          |
 | The server's journal                                           | The journal's own age limit                                                               | `docker-compose.yml :: x-logging`, `scripts/ops/deploy.sh :: JOURNAL_SETTINGS`, [`ops/runbooks.md`](ops/runbooks.md#7-the-journals-age-limit)                                            |
 
-- **An application not every seat confirmed** goes whether or not the Ansprechperson's mail arrived.
-  Each person who confirmed a seat is owed the deletion notice in that same write, save one who
-  holds a confirmed seat in another open application of the season or a seat of a club in it.
+- **An application a signatory left unconfirmed** goes whether or not the Ansprechperson's mail
+  arrived. A Trainer's seat is emptied alone, and the application stands without it. Each person who
+  confirmed a seat is owed the deletion notice in that same write, save one who holds a confirmed
+  seat in another open application of the season or a seat of a club in it.
 - **An application undecided at its season's start** goes whatever was confirmed, by the first
   hourly pass that finds the season active on its start date or later. A planned season keeps its
   applications past that date, since it still accepts them. The notice is owed as above.

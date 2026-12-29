@@ -9,7 +9,7 @@ from bson import ObjectId
 from pymongo import AsyncMongoClient, ReturnDocument
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.api.bewerbungen.services import compose_confirmation_update
+from app.api.bewerbungen.services import compose_confirmation_update, find_unconfirmed_kontakte_refusal
 from app.api.bewerbungen.system_router import sweep_saison
 from app.api.outbox.schemas import FLOutboxEventPayload
 from app.api.outbox.system_router import post_event
@@ -624,6 +624,20 @@ class TestTheFourteenDayClocksTerms:
             gone = await stored(database, DELETE_OID) is None
 
         assert gone is outstanding
+
+    async def test_a_trainer_who_never_answered_leaves_alone_and_the_bewerbung_stands_complete(self, mongo_replica_set_url: str):
+        """The Trainer is optional in the agreement: their silence must not cost the school its place."""
+
+        async with on_a_league(mongo_replica_set_url) as (database, client):
+            await confirm_every_seat(database, DELETE_OID)
+            waiting = {"kontakte.trainer.einwilligung.confirmed_at": None, "kontakte.trainer_is_also": None}
+            await database[Collection.BEWERBUNGEN].update_one({"_id": DELETE_OID}, {"$set": waiting})
+            await sweep(database, client)
+            row = await stored(database, DELETE_OID)
+
+        assert row is not None
+        assert (row["kontakte"]["trainer"], row["confirmations"]["trainer"]) == (None, None)
+        assert find_unconfirmed_kontakte_refusal(kontakte=row["kontakte"]) is None
 
     async def test_a_bewerbung_on_its_deadlines_own_day_stands(self, mongo_replica_set_url: str):
         """Strictly past: the link still answers on its deadline's own day."""

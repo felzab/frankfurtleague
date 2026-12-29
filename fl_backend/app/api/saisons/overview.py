@@ -10,8 +10,8 @@ from app.api.aufstellungen.services import aufstellung_marks, aufstellung_stands
 from app.api.bewerbungen.services import (
     build_bewerbungen_sort,
     pending_seats,
+    seat_counts_of,
 )
-from app.api.identity.services import SIGNATORY_SEATS
 from app.api.saisons.services import entry_is_a_nominee, lacks_its_winner
 from app.api.schiedsrichter.services import LISTED_NAME
 from app.api.spielberichte.schemas import FLSpielberichtBericht
@@ -45,7 +45,7 @@ from app.api.teams.services import offered_gruppen
 from app.core import clock
 from app.core.collections import Collection
 from app.shared.schemas.custom import CustomDateString, CustomNonEmptyString, CustomObjectId, CustomOptionalDateString
-from app.shared.schemas.literals import KONTAKT_SEATS, SIDES, FLAustrittType, FLGruppenNames
+from app.shared.schemas.literals import KONTAKT_SEATS, SIDES, SIGNATORY_SEATS, FLAustrittType, FLGruppenNames
 from app.shared.schemas.responses import BaseReadModel
 
 # The cards, in the urgency order the page shows them: what is due by a deadline, the results, the clubs, the fixtures'
@@ -283,6 +283,8 @@ class FLOverviewBewerbungRow(BaseModel):
     # The club the applicant picked, or the new school it proposed.
     name: str
     seats_confirmed: int
+    # The seats it waits on or that have confirmed: every seat but an emptied Trainer's.
+    seats_asked: int
 
 
 type FLOverviewRow = Annotated[
@@ -612,7 +614,7 @@ def overview_of(
     rows.extend(
         FLOverviewKontaktRow(kind="kontakt_missing", team_id=team["team_id"], name=team["name"])
         for team in read[SAISON_TEAMS_AS]
-        if SIGNATORY_SEATS.issubset(pending_seats(kontakte=team.get("kontakte")))
+        if set(SIGNATORY_SEATS).issubset(pending_seats(kontakte=team.get("kontakte")))
     )
 
     # The league releases a squad whole once its registration has ended; a season with no window has no end to wait for.
@@ -632,7 +634,7 @@ def overview_of(
                 kind="bewerbung",
                 bewerbung_id=bewerbung["_id"],
                 name=picked[0]["name"] if picked else bewerbung["schule"]["team_name"],
-                seats_confirmed=len(KONTAKT_SEATS) - len(pending_seats(kontakte=bewerbung.get("kontakte"))),
+                **seat_counts_of(kontakte=bewerbung.get("kontakte"), confirmations=None),
             )
         )
 

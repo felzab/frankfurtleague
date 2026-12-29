@@ -79,6 +79,10 @@ type FLKontaktSeat = Literal["trainer", "ansprechperson", "stellvertretung"]
 # The one spelling of the seat set every module iterates, so a fourth seat is added in one place.
 KONTAKT_SEATS: Final[tuple[FLKontaktSeat, ...]] = get_args(FLKontaktSeat.__value__)
 
+# The two seats whose people sign the participation agreement for the team: only they confirm a fixture, which binds the
+# team to its costs, and admit a pupil, while the Trainer, who may be a minor and signed nothing, binds the team to nothing.
+SIGNATORY_SEATS: Final[tuple[FLKontaktSeat, ...]] = ("ansprechperson", "stellvertretung")
+
 # A season row as a link minted on it sees it: open, or closed by its season ending, which outranks its
 # team having left it.
 type FLKontaktRow = Literal["open", "saison_past", "exited"]

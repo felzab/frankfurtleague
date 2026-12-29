@@ -113,7 +113,10 @@ function schoolFacts({ team_name, full_name, schulform, address, website_url }: 
 function lockedReason({ bewerbung, saison }: FLBewerbungSingleResponse, standing: Standing): Copy | undefined {
   if (saison.status !== "future") return ADMIN_COPY.onlyPlanned;
   if (standing !== "complete") {
-    const waiting = seatsOf(bewerbung, false).filter(({ state }) => state !== "confirmed");
+    // An emptied Trainer's seat asks nobody any more, being optional.
+    const waiting = seatsOf(bewerbung, false).filter(
+      ({ seats, person, state }) => state !== "confirmed" && (person !== null || seats.some((seat) => seat !== "trainer")),
+    );
     return WORDS.unconfirmedSeats(waiting.flatMap(({ seats }) => seats));
   }
   return saison.gruppen.every(({ free }) => free === 0) ? WORDS.allGruppenFull : undefined;
@@ -209,9 +212,10 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
   const [read, holder] = await Promise.all([findBewerbung(params), getAdminHolder()]);
   if (read === null) notFound();
   const { bewerbung, name } = read;
-  const stands = { status: bewerbung.status, seats_confirmed: read.seats_confirmed };
+  const stands = { status: bewerbung.status, seats_confirmed: read.seats_confirmed, seats_asked: read.seats_asked };
   const standing = standingOf(stands);
-  const objected = bewerbung.status === "submitted" && KONTAKT_SEATS.some((seat) => bewerbung.confirmations[seat]?.state === "declined");
+  const objected =
+    bewerbung.status === "submitted" && KONTAKT_SEATS.some((seat) => seat !== "trainer" && bewerbung.confirmations[seat]?.state === "declined");
   return {
     title: { record: name },
     // A Dublette takes the flag beside the chip here, so the chip keeps what else the list's would say.

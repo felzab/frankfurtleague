@@ -11,7 +11,6 @@ import { vorschlagActs, zusageAct } from "@/features/spielbestaetigungen/answerA
 import { adminSpielName } from "@/features/spiele/blocks";
 import { saveSpiel } from "@/features/spiele/saveSpiel";
 import { releaseKader } from "@/features/teams/kaderActs";
-import { KONTAKT_SEATS } from "@/features/teams/team";
 import { ListPage } from "@/kit/ListPage";
 import { PressAct } from "@/kit/PressAct";
 import { DECLINED_CHIP, EXPIRED_CHIP } from "@/kit/stateChips";
@@ -129,7 +128,7 @@ function rowOf(row: FLOverviewRow, card: FLOverviewCardName, saison: string, bew
         id: row.bewerbung_id,
         href: ROUTES.adminBewerbung.path(bewerbungenSaison, row.bewerbung_id),
         name: { record: row.name },
-        line: WORDS.seatsConfirmed(row.seats_confirmed, KONTAKT_SEATS.length),
+        line: WORDS.seatsConfirmed(row.seats_confirmed, row.seats_asked),
       };
     // Its clubs, among which „Team eintragen“ stands.
     case "gruppe_short":

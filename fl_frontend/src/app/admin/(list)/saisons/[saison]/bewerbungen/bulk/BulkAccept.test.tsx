@@ -33,6 +33,7 @@ const row = (id: string, name: string, duplicate = false) =>
     wunschgegner: null,
     status: "submitted",
     seats_confirmed: 3,
+    seats_asked: 3,
   }) as FLBewerbungListRow;
 
 const run = (rows = [row("a", "Goethe-Gymnasium"), row("b", "Schiller-Schule")]) => (

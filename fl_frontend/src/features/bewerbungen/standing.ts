@@ -1,6 +1,5 @@
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
-import { KONTAKT_SEATS } from "@/features/teams/team";
 import { DECLINED_CHIP, OBJECTED_CHIP } from "@/kit/stateChips";
 
 import type { FLBewerbungStatus } from "@/core/generated/client/types";
@@ -27,12 +26,20 @@ export const TEAM_DOUBLE: ChipProps = { tone: "warn", label: WORDS.teamDouble };
 export const standingChipOf = (row: {
   status: FLBewerbungStatus;
   seats_confirmed: number;
+  seats_asked: number;
   duplicate: boolean;
   objected: boolean;
 }): ChipProps => (row.duplicate ? TEAM_DOUBLE : row.objected ? OBJECTED_CHIP : STANDING_CHIP[standingOf(row)]);
 
-export function standingOf({ status, seats_confirmed: confirmed }: { status: FLBewerbungStatus; seats_confirmed: number }): Standing {
+export function standingOf({
+  status,
+  seats_confirmed: confirmed,
+  seats_asked: asked,
+}: {
+  status: FLBewerbungStatus;
+  seats_confirmed: number;
+  seats_asked: number;
+}): Standing {
   if (status === "accepted" || status === "declined") return status;
-  // Every application holds every seat, so it is complete once each has confirmed.
-  return confirmed === KONTAKT_SEATS.length ? "complete" : "incomplete";
+  return confirmed === asked ? "complete" : "incomplete";
 }

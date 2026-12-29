@@ -3,13 +3,15 @@ from functools import partial
 from typing import Any
 
 from fastapi import APIRouter
-from pymongo import ASCENDING
+from pymongo import ASCENDING, ReturnDocument
 from pymongo.asynchronous.client_session import AsyncClientSession
 
 from app.api.bewerbungen.services import (
     build_deletion_filter,
     build_ended_after_filter,
+    build_lapsed_trainer_filter,
     build_reminder_filter,
+    compose_lapsed_seats_update,
     compose_reminder_update,
     outbox_key,
     owed_deletion_notices,
@@ -27,6 +29,7 @@ from app.core.clock import days_after
 from app.core.collections import Collection
 from app.core.crud import (
     delete_many_from_db,
+    patch_one_in_db,
     patch_past_the_version_in_db,
     pull_many_from_db,
 )
@@ -141,6 +144,37 @@ async def sweep_saison(
 
             return await save_each(db=db, rows=await due_rows(clock), save=erase_one, what="Application", clock=label)
 
+        async def clear_the_trainer() -> Saved[int]:
+            """Empty the seat of each Trainer who let their day pass, one application at a time, which then stands without one."""
+
+            clock = build_lapsed_trainer_filter(saison_id=saison_id, today=today)
+
+            async def clear_one(session: AsyncClientSession, row: Mapping[str, Any]) -> int:
+                stored = await bewerbungen_collection.find_one({"_id": row["_id"], **clock}, {"kontakte": 1}, session=session)
+                if stored is None:
+                    return 0
+
+                await patch_one_in_db(
+                    collection=bewerbungen_collection,
+                    db_filter={"_id": stored["_id"]},
+                    update=compose_lapsed_seats_update(kontakte=stored["kontakte"], seats=["trainer"]),
+                    session=session,
+                    expected_version=None,
+                    return_document=ReturnDocument.BEFORE,
+                )
+                await record_act(
+                    collection=bewerbungen_collection,
+                    action="retention.kontakte",
+                    by=ACT_BY_SYSTEM,
+                    saison_id=saison_id,
+                    count=1,
+                    session=session,
+                )
+
+                return 1
+
+            return await save_each(db=db, rows=await due_rows(clock), save=clear_one, what="Application", clock="lapsed Trainer")
+
         async def remind() -> Saved[int]:
             """Stamp each seat due its one reminder and owe its person the mail, one application at a time."""
 
@@ -227,7 +261,11 @@ async def sweep_saison(
         if later_saison_status == "past":
             steps.append(partial(erase_all, {"saison_id": saison_id, "status": "accepted"}, "acceptance"))
         # Every erasure before the reminder, which owes a mail only to an application still standing.
-        steps += [partial(erase_due, build_deletion_filter(saison_id=saison_id, today=today), "confirmation deadline"), remind]
+        steps += [
+            partial(erase_due, build_deletion_filter(saison_id=saison_id, today=today), "confirmation deadline"),
+            clear_the_trainer,
+            remind,
+        ]
 
         swept: Saved[Any] = Saved()
         for step in steps:

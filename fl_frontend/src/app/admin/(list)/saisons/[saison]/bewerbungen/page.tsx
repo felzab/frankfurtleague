@@ -7,7 +7,6 @@ import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { getBewerbungenOfSaison } from "@/features/bewerbungen/queries";
 import { STANDING_CHIP, standingChipOf, standingOf } from "@/features/bewerbungen/standing";
-import { KONTAKT_SEATS } from "@/features/teams/team";
 import { filterValue } from "@/kit/filterValue";
 import { ListPage } from "@/kit/ListPage";
 import { NOT_SENT_CHIP, outOfPlayChip } from "@/kit/stateChips";
@@ -70,7 +69,7 @@ function rowOf(row: FLBewerbungListRow, saison: string, past: boolean): TableRow
     chip: chipOf(row, past),
     cells: {
       received: { record: formatDate(dayOf(row.submitted_at)) },
-      seats: COPY.shared.ofTotal(row.seats_confirmed, KONTAKT_SEATS.length),
+      seats: COPY.shared.ofTotal(row.seats_confirmed, row.seats_asked),
     },
   };
 }

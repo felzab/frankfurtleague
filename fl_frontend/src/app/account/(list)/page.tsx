@@ -3,7 +3,6 @@ import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { requireAccountSession } from "@/features/account/account";
 import { getAccountEinwilligungen } from "@/features/account/queries";
-import { KONTAKT_SEATS } from "@/features/teams/team";
 import { AccountList, AccountPage } from "@/kit/AccountPage";
 import { Callout } from "@/kit/Callout";
 import { pageMetadata } from "@/shared/utils/metadata";
@@ -30,7 +29,7 @@ async function noRoleOf(subject: SubjectSession): Promise<Copy | null> {
   if (registrierungen.length > 0) return noRole.notAdmitted;
   if (bewerbungen.length === 0) return noRole.none;
   // The league decides once every seat has confirmed, and an application short of one lapses undecided.
-  return bewerbungen.some((row) => row.seats_confirmed < KONTAKT_SEATS.length) ? noRole.seatsUnconfirmed : noRole.bewerbung;
+  return bewerbungen.some((row) => row.seats_confirmed < row.seats_asked) ? noRole.seatsUnconfirmed : noRole.bewerbung;
 }
 
 async function AccountListContent() {

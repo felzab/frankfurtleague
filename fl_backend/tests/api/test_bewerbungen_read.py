@@ -7,7 +7,7 @@ from bson import ObjectId
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.bewerbungen.admin_router import get_bewerbung, get_bewerbungen_admin
-from app.api.bewerbungen.services import lapses_on, saison_state_of, schule_name, seats_confirmed_of, with_delivery
+from app.api.bewerbungen.services import lapses_on, saison_state_of, schule_name, seat_counts_of, with_delivery
 from app.api.outbox.schemas import FLOutboxStatus
 from app.core.collections import Collection
 from app.shared.schemas.bounds import LIST_LIMIT_DEFAULT
@@ -275,8 +275,8 @@ class TestTheDayTheApplicationLapses:
     def day(self, kontakte: dict[str, Any], confirmations: dict[str, Any], status: str = "submitted") -> str | None:
         return lapses_on(status=status, kontakte=kontakte, confirmations=confirmations)
 
-    def test_the_earliest_waiting_seat_ends_it_whatever_a_re_send_gave_another_or_a_confirmed_seat_held(self):
-        kontakte = {"trainer": self.CONFIRMED, "ansprechperson": self.WAITING, "stellvertretung": self.WAITING}
+    def test_the_earlier_waiting_signatory_ends_it_whatever_a_re_send_gave_the_other_and_never_the_trainer(self):
+        kontakte = {"trainer": self.WAITING, "ansprechperson": self.WAITING, "stellvertretung": self.WAITING}
         confirmations = {
             "trainer": {"deadline": "2026-04-01"},
             "ansprechperson": {"deadline": "2026-04-20"},
@@ -285,9 +285,9 @@ class TestTheDayTheApplicationLapses:
 
         assert self.day(kontakte, confirmations) == "2026-04-06"
 
-    def test_an_erased_seat_ends_it_on_the_last_day_another_seat_holds(self):
-        kontakte = {"trainer": None, "ansprechperson": self.CONFIRMED, "stellvertretung": self.CONFIRMED}
-        confirmations = {"trainer": None, "ansprechperson": {"deadline": "2026-04-06"}, "stellvertretung": {"deadline": "2026-04-13"}}
+    def test_an_erased_signatory_ends_it_on_the_day_the_other_holds(self):
+        kontakte = {"trainer": self.CONFIRMED, "ansprechperson": None, "stellvertretung": self.CONFIRMED}
+        confirmations = {"trainer": {"deadline": "2026-04-20"}, "ansprechperson": None, "stellvertretung": {"deadline": "2026-04-13"}}
 
         assert self.day(kontakte, confirmations) == "2026-04-13"
 
@@ -306,7 +306,22 @@ class TestTheSeatsConfirmed:
         confirmed, waiting = documents.kontaktperson_document("Anke", confirmed_at="2026-04-02"), documents.kontaktperson_document("Berta")
         kontakte = {"trainer": confirmed, "ansprechperson": waiting, "stellvertretung": confirmed, "trainer_is_also": None}
 
-        assert seats_confirmed_of(kontakte=kontakte, confirmations=None) == 2
+        assert seat_counts_of(kontakte=kontakte, confirmations=None) == {"seats_confirmed": 2, "seats_asked": 3}
+
+    def test_an_emptied_trainer_is_asked_no_more_and_an_acceptance_keeps_the_count(self):
+        """Counted as asked, the Trainer nobody can confirm would hold the application back for good."""
+
+        confirmed = documents.kontaktperson_document("Anke", confirmed_at="2026-04-02")
+        signed = {"confirmed_on": "2026-04-02"}
+
+        assert seat_counts_of(kontakte={"ansprechperson": confirmed, "stellvertretung": confirmed, "trainer": None}, confirmations=None) == {
+            "seats_confirmed": 2,
+            "seats_asked": 2,
+        }
+        assert seat_counts_of(
+            kontakte=dict.fromkeys(("trainer", "ansprechperson", "stellvertretung")),
+            confirmations={"trainer": None, "ansprechperson": signed, "stellvertretung": signed},
+        ) == {"seats_confirmed": 2, "seats_asked": 2}
 
 
 class TestTheSchoolEachReadNames:

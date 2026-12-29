@@ -86,8 +86,11 @@ function question(view: FLBewerbungEinwilligungViewValid, token: string, until: 
       WORDS.duty(seatsOf(view)),
     ),
     more: WORDS.more,
-    // Last, as on every confirmation: the day the answer waits for.
-    sentenceAfter: onSaisonRow ? SERVER_COPY.entryConfirmation.deadline(until) : WORDS.bewerbungDeadline(until),
+    // Last, as on every confirmation: the day the answer waits for, a Trainer's entry going alone in an application too.
+    sentenceAfter:
+      onSaisonRow || seatsOf(view).every((seat) => seat === "trainer")
+        ? SERVER_COPY.entryConfirmation.deadline(until)
+        : WORDS.bewerbungDeadline(until),
     run: answerKontakt,
     rules: boxRulesOf(answerKontakt),
     acts: {

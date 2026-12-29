@@ -109,6 +109,7 @@ from app.shared.mailbox import OPEN_LINKS_PER_MAILBOX, mailbox_anchor_ids, mailb
 from app.shared.schemas.bounds import BEWERBUNG_KONTAKT_MIN_AGE_YEARS
 from app.shared.schemas.confirmation import FLConfirmationViewExpired, FLTokenPayload
 from app.shared.schemas.einwilligung import by_choice
+from app.shared.schemas.literals import SIGNATORY_SEATS
 from app.shared.tokens import hash_token
 
 # Base-tier: a member of the public applies here, nothing served carries a person's details, and a confirmation link's
@@ -606,8 +607,9 @@ async def post_confirmation(
                             saison_id=saison_id,
                             seats=declined_seats,
                             declined=list(seats),
-                            # The declining seat is outstanding now, so a day is there to name.
-                            deadline=str(deletion_day(kontakte=updated_raw.get("kontakte"), confirmations=updated_raw.get("confirmations"))),
+                            deadline=deletion_day(kontakte=updated_raw.get("kontakte"), confirmations=updated_raw.get("confirmations"))
+                            if any(seat in SIGNATORY_SEATS for seat in seats)
+                            else None,
                         ),
                         reference=bewerbung_reference(bewerbung_raw["_id"], declined_seats),
                     )

@@ -20,7 +20,7 @@ from app.core.collections import Collection as DbCollection
 from app.core.exceptions import APIError, FieldFault, FieldPath
 from app.shared.einwilligung import is_confirmed, seat_is_confirmed
 from app.shared.folding import name_of, sign_in_identifier
-from app.shared.schemas.literals import KONTAKT_SEATS, FLAddressChangeViewableDenied, FLKontaktSeat, FLSaisonStatus
+from app.shared.schemas.literals import KONTAKT_SEATS, SIGNATORY_SEATS, FLAddressChangeViewableDenied, FLKontaktSeat, FLSaisonStatus
 
 
 def seat_saisons(rows: Iterable[Mapping[str, Any]]) -> dict[str, Mapping[str, Any]]:
@@ -412,11 +412,6 @@ def holds_a_seat(seats: Iterable[FLSubjectSeat], *, team_id: ObjectId, saison_id
     """Whether any of these seats, already narrowed to a season granting a panel, sits on this team in this season, each admitting alike."""
 
     return bool(seats_on(seats, team_id=team_id, saison_id=saison_id))
-
-
-# The two seats whose people sign the participation agreement for the team: only they confirm a fixture, which binds the
-# team to its costs, and admit a pupil, while the Trainer, who may be a minor and signed nothing, binds the team to nothing.
-SIGNATORY_SEATS: Final[frozenset[FLKontaktSeat]] = frozenset({"ansprechperson", "stellvertretung"})
 
 
 def signatory_seat(held: Iterable[FLKontaktSeat]) -> FLKontaktSeat | None:

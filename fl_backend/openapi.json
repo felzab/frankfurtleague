@@ -364,6 +364,10 @@
             "title": "Seats",
             "type": "array"
           },
+          "seats_asked": {
+            "title": "Seats Asked",
+            "type": "integer"
+          },
           "seats_confirmed": {
             "title": "Seats Confirmed",
             "type": "integer"
@@ -373,6 +377,7 @@
           "bewerbung_id",
           "saison_id",
           "seats_confirmed",
+          "seats_asked",
           "seats",
           "persons",
           "scope",
@@ -4003,6 +4008,10 @@
             "title": "Objected",
             "type": "boolean"
           },
+          "seats_asked": {
+            "title": "Seats Asked",
+            "type": "integer"
+          },
           "seats_confirmed": {
             "title": "Seats Confirmed",
             "type": "integer"
@@ -4070,6 +4079,7 @@
           "expected_kader",
           "wunschgegner",
           "seats_confirmed",
+          "seats_asked",
           "duplicate",
           "unmailed",
           "undeliverable",
@@ -4082,9 +4092,16 @@
         "description": "A contact's Widerspruch, to the Ansprechperson, naming the seats it emptied.",
         "properties": {
           "deadline": {
-            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
-            "title": "Deadline",
-            "type": "string"
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deadline"
           },
           "declined": {
             "items": {
@@ -4286,6 +4303,10 @@
           "saison": {
             "$ref": "#/components/schemas/FLBewerbungEntryOffer"
           },
+          "seats_asked": {
+            "title": "Seats Asked",
+            "type": "integer"
+          },
           "seats_confirmed": {
             "title": "Seats Confirmed",
             "type": "integer"
@@ -4308,6 +4329,7 @@
           "name",
           "shorthand",
           "seats_confirmed",
+          "seats_asked",
           "lapses_on",
           "duplicate",
           "saison"
@@ -7138,6 +7160,10 @@
             "title": "Name",
             "type": "string"
           },
+          "seats_asked": {
+            "title": "Seats Asked",
+            "type": "integer"
+          },
           "seats_confirmed": {
             "title": "Seats Confirmed",
             "type": "integer"
@@ -7147,7 +7173,8 @@
           "kind",
           "bewerbung_id",
           "name",
-          "seats_confirmed"
+          "seats_confirmed",
+          "seats_asked"
         ],
         "title": "FLOverviewBewerbungRow",
         "type": "object"

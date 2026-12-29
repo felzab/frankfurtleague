@@ -25,8 +25,9 @@ const toBewerbung = (origin: string) => ({
   href: `${origin}${ROUTES.bewerbungRoot.path()}`,
 });
 
-/** The application's last day as it stands, set semibold. */
-const deadlineSentence = (deadline: string): Sentence => WORDS.deadline(formatDateLong(dayOf(deadline)));
+/** The last day to confirm, set semibold, and what goes after it: the application, or a Trainer's own entry alone. */
+const deadlineSentence = ({ deadline, seats }: FLBewerbungLinkData): Sentence =>
+  (seats.every((seat) => seat === "trainer") ? SERVER_COPY.entryConfirmation.mailDeadline : WORDS.deadline)(formatDateLong(dayOf(deadline)));
 
 /** What an accepted application is told, each person naming the seats they were entered for. */
 export function buildBewerbungZusageEmail(
@@ -93,7 +94,7 @@ export function buildBewerbungConfirmationEmail(data: FLBewerbungLinkData, { ori
     paragraphs: [
       [openingOf(data), SERVER_COPY.entryConfirmation.confirmOrOppose],
       [SERVER_COPY.kontaktConfirmation.duty(data.seats)],
-      [deadlineSentence(data.deadline)],
+      [deadlineSentence(data)],
     ],
     button: { label: COPY.page.entryConfirmation, href: mailedLinkTo(origin, ROUTES.kontaktConfirmation, token) },
   };
@@ -107,7 +108,7 @@ export function buildBewerbungReminderEmail(data: FLBewerbungLinkData, { origin,
     paragraphs: [
       [openingOf(data), SERVER_COPY.entryConfirmation.confirmOrOppose],
       [SERVER_COPY.kontaktConfirmation.duty(data.seats)],
-      [deadlineSentence(data.deadline)],
+      [deadlineSentence(data)],
     ],
     // A fresh link, minted beside the first one rather than in place of it: a reminder that voided
     // the link somebody is still looking at would punish the reader it is chasing.
@@ -146,7 +147,7 @@ export function buildBewerbungObjectionEmail({ saison_id, seats, declined, deadl
     origin,
     paragraphs: [
       [WORDS.objection.lead(COPY.team.seatsHeld(declined))],
-      [WORDS.objection.replace, WORDS.objection.until(formatDateLong(dayOf(deadline)))],
+      [WORDS.objection.replace, deadline === null ? WORDS.objection.stands : WORDS.objection.until(formatDateLong(dayOf(deadline)))],
     ],
     block: { title: COPY.shared.saisonName(saison_id), facts: [{ label: WORDS.registeredAs, value: COPY.team.seatsHeld(seats) }] },
   };

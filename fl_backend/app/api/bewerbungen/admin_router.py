@@ -46,7 +46,7 @@ from app.api.bewerbungen.services import (
     people_with_address,
     pull_schule_name,
     schule_name,
-    seats_confirmed_of,
+    seat_counts_of,
     with_delivery,
 )
 from app.api.grants.guard import ADMIN_TIER
@@ -235,7 +235,7 @@ async def get_bewerbung(
         entry=entry,
         name=schule_name(bewerbung_raw=bewerbung_raw, team_names=team_names),
         shorthand=team_codes.get(team_id, held_codes.get(bewerbung_id)),
-        seats_confirmed=seats_confirmed_of(kontakte=bewerbung_raw.get("kontakte"), confirmations=bewerbung_raw.get("confirmations")),
+        **seat_counts_of(kontakte=bewerbung_raw.get("kontakte"), confirmations=bewerbung_raw.get("confirmations")),
         lapses_on=lapses_on(
             status=bewerbung_raw["status"], kontakte=bewerbung_raw.get("kontakte"), confirmations=bewerbung_raw.get("confirmations")
         ),

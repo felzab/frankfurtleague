@@ -23,6 +23,7 @@ const held = (): FLAccountEinwilligungenResponse => ({
       bewerbung_id: "6890a1b2c3d4e5f607190001",
       saison_id: "2027",
       seats_confirmed: seatsConfirmed,
+      seats_asked: 3,
       seats: ["ansprechperson"],
       persons: [{ seat: "ansprechperson", first_name: "Pia", last_name: "Probe", phone: "069 90009000", birth_date: "2009-03-14" }],
       scope: "kontakt_data",

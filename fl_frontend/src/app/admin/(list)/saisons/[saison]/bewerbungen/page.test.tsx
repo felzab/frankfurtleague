@@ -25,6 +25,7 @@ const row = (overrides: Partial<FLBewerbungListRow>) =>
     status: "submitted",
     submitted_at: "2026-11-01",
     seats_confirmed: 2,
+    seats_asked: 3,
     duplicate: false,
     unmailed: false,
     undeliverable: false,

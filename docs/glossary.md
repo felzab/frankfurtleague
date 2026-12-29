@@ -426,7 +426,7 @@ the team. It is never `rolle`, the captaincy.\
 **In code:** `fl_backend/app/shared/schemas/literals.py :: FLKontaktSeat`, every module iterating
 `:: KONTAKT_SEATS`; a signed-in person's seats
 `fl_backend/app/api/identity/schemas.py :: FLSubjectSeat`; the two binding the team
-`fl_backend/app/api/identity/services.py :: SIGNATORY_SEATS`.
+`fl_backend/app/shared/schemas/literals.py :: SIGNATORY_SEATS`.
 
 ### `Einwilligung` · `Kenntnisnahme`
 

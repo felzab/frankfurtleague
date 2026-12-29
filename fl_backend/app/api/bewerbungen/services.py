@@ -40,7 +40,7 @@ from app.shared.schemas.bounds import (
     BIRTH_DATE_MAX_AGE_YEARS,
 )
 from app.shared.schemas.confirmation import FLConfirmationViewExpired
-from app.shared.schemas.literals import KONTAKT_SEATS, FLKontaktKenntnisnahmeScope, FLKontaktSeat, FLTrikotFarbe
+from app.shared.schemas.literals import KONTAKT_SEATS, SIGNATORY_SEATS, FLKontaktKenntnisnahmeScope, FLKontaktSeat, FLTrikotFarbe
 
 
 def find_triage_refusal(*, status: str) -> APIError | None:
@@ -466,9 +466,13 @@ def saison_link_pair(
 
 
 def pending_seats(*, kontakte: Mapping[str, Any] | None) -> list[FLKontaktSeat]:
-    """Every seat without a stamp, in declaration order, an emptied seat included, since the application cannot complete without it."""
+    """Every seat the application waits on, in declaration order: an emptied signatory's too, an emptied Trainer's not, being optional."""
 
-    return [seat for seat in KONTAKT_SEATS if not seat_is_confirmed(person_of(kontakte, seat))]
+    return [
+        seat
+        for seat in KONTAKT_SEATS
+        if not seat_is_confirmed(person_of(kontakte, seat)) and (seat in SIGNATORY_SEATS or person_of(kontakte, seat) is not None)
+    ]
 
 
 def find_unconfirmed_kontakte_refusal(*, kontakte: Mapping[str, Any] | None) -> APIError | None:
@@ -524,8 +528,8 @@ def seat_view(
             also_seat=also,
             minimum_age=BEWERBUNG_KONTAKT_MIN_AGE_YEARS,
             maximum_age=BIRTH_DATE_MAX_AGE_YEARS,
-            # An application goes whole on its earliest open seat's day, a season row's seat alone on its own.
-            deadline=str(deletion_day(kontakte=kontakte, confirmations=confirmations))
+            # A signatory's application goes whole with either signatory's seat, a season row's seat alone on its own day.
+            deadline=link_day(kontakte=kontakte, confirmations=confirmations, seats=[seat] if also is None else [seat, also])
             if record == "bewerbung"
             else seat_deadline_of(confirmations=confirmations, seat=seat),
         )
@@ -824,11 +828,20 @@ def compose_reminder_update(*, seats: Sequence[str], today: str) -> Mapping[str,
 
 
 def deletion_day(*, kontakte: Mapping[str, Any] | None, confirmations: Mapping[str, Any] | None) -> str | None:
-    """The last day this application's seats leave it standing, which each mail and page names; its season's start may end it sooner."""
+    """The last day its signatories' seats leave this application standing, `None` with none waiting; its season's start may end it sooner."""
 
-    days = [seat_deadline_of(confirmations=confirmations, seat=seat) for seat in pending_seats(kontakte=kontakte)]
+    days = [seat_deadline_of(confirmations=confirmations, seat=seat) for seat in pending_seats(kontakte=kontakte) if seat in SIGNATORY_SEATS]
 
     return min((day for day in days if isinstance(day, str)), default=None)
+
+
+def link_day(*, kontakte: Mapping[str, Any] | None, confirmations: Mapping[str, Any] | None, seats: Sequence[FLKontaktSeat]) -> str:
+    """The day a person's mail and page name: the application's for a signatory, the seat's own for a Trainer, whose entry goes alone."""
+
+    if any(seat in SIGNATORY_SEATS for seat in seats):
+        return str(deletion_day(kontakte=kontakte, confirmations=confirmations))
+
+    return str(seat_deadline_of(confirmations=confirmations, seat=seats[0]))
 
 
 # The terms `seat_reminder_is_due` asks of one seat, as a query, so a reminded seat leaves the read. Not its last mail's
@@ -865,17 +878,28 @@ def build_deletion_filter(*, saison_id: str, today: str) -> Mapping[str, Any]:
     # `lapses_on` words this rule as the day the application page shows, so a change here changes it there too.
     # Each seat's own day, strictly past, however long another seat's fresh link runs: a re-send of one seat would
     # otherwise keep the others' details past their own.
-    passed = [_lapsed_seat_term(seat=seat, today=today) for seat in KONTAKT_SEATS]
-    # An erased seat holds no deadline, so its application goes once no other seat's link runs.
+    passed = [_lapsed_seat_term(seat=seat, today=today) for seat in SIGNATORY_SEATS]
+    # An erased seat holds no deadline, so its application goes once the other signatory's link no longer runs.
     erased = [
         {
             f"confirmations.{seat}": None,
-            **{f"confirmations.{other}.deadline": {"$not": {"$gte": today}} for other in KONTAKT_SEATS if other != seat},
+            **{f"confirmations.{other}.deadline": {"$not": {"$gte": today}} for other in SIGNATORY_SEATS if other != seat},
         }
-        for seat in KONTAKT_SEATS
+        for seat in SIGNATORY_SEATS
     ]
 
     return {"saison_id": saison_id, "status": "submitted", "$or": [*passed, *erased]}
+
+
+def build_lapsed_trainer_filter(*, saison_id: str, today: str) -> Mapping[str, Any]:
+    """Every open application whose Trainer let their own day pass; one also a signatory's goes with the application instead."""
+
+    return {
+        "saison_id": saison_id,
+        "status": "submitted",
+        "kontakte.trainer_is_also": None,
+        **_lapsed_seat_term(seat="trainer", today=today),
+    }
 
 
 def lapses_on(*, status: Any, kontakte: Mapping[str, Any] | None, confirmations: Mapping[str, Any] | None) -> str | None:
@@ -887,10 +911,10 @@ def lapses_on(*, status: Any, kontakte: Mapping[str, Any] | None, confirmations:
     if (day := deletion_day(kontakte=kontakte, confirmations=confirmations)) is not None:
         return day
 
-    # An erased seat holds no day of its own, and its application goes once no other seat's day runs.
-    days = [day for seat in KONTAKT_SEATS if isinstance(day := seat_deadline_of(confirmations=confirmations, seat=seat), str)]
+    # An erased seat holds no day of its own, and its application goes once the other signatory's day is over.
+    days = [day for seat in SIGNATORY_SEATS if isinstance(day := seat_deadline_of(confirmations=confirmations, seat=seat), str)]
 
-    return max(days) if days and any(_entry_of(confirmations, seat) is None for seat in KONTAKT_SEATS) else None
+    return max(days) if days and any(_entry_of(confirmations, seat) is None for seat in SIGNATORY_SEATS) else None
 
 
 def lapsed_seats(*, kontakte: Mapping[str, Any] | None, confirmations: Mapping[str, Any] | None, today: str) -> list[FLKontaktSeat]:
@@ -998,8 +1022,7 @@ def owed_link(
 ) -> OwedMail:
     """One person's confirmation link, or its one reminder, the address read off the seat the write left."""
 
-    # The application's own last day, which another seat's earlier deadline may set; a seat named here is outstanding, so there is one.
-    deadline = str(deletion_day(kontakte=kontakte, confirmations=confirmations))
+    deadline = link_day(kontakte=kontakte, confirmations=confirmations, seats=seats)
 
     return OwedMail(
         key=key,
@@ -1158,6 +1181,16 @@ def seats_confirmed_of(*, kontakte: Mapping[str, Any] | None, confirmations: Map
     return sum(_was_confirmed(kontakte, confirmations, seat) for seat in KONTAKT_SEATS)
 
 
+def seat_counts_of(*, kontakte: Mapping[str, Any] | None, confirmations: Mapping[str, Any] | None) -> dict[str, int]:
+    """How many seats confirmed, and of how many asked: an undecided application is complete where both are the same."""
+
+    confirmed = seats_confirmed_of(kontakte=kontakte, confirmations=confirmations)
+    # Not a seat an acceptance emptied, whose confirmation it kept beside the link.
+    waiting = [seat for seat in pending_seats(kontakte=kontakte) if not _was_confirmed(kontakte, confirmations, seat)]
+
+    return {"seats_confirmed": confirmed, "seats_asked": confirmed + len(waiting)}
+
+
 def holds_an_unmailed_seat(*, row: Mapping[str, Any]) -> bool:
     """Whether this open application holds a seat the submission owed no mail, an erased seat, which holds no entry, not among them."""
 
@@ -1169,11 +1202,11 @@ def holds_an_unmailed_seat(*, row: Mapping[str, Any]) -> bool:
 
 
 def holds_an_objection(*, row: Mapping[str, Any]) -> bool:
-    """Whether this open application holds a seat its person objected to (`Widerspruch`) that no later link has reopened."""
+    """Whether this open application waits on a signatory's seat its person objected to (`Widerspruch`), no later link having reopened it."""
 
     confirmations = row.get("confirmations")
 
-    return row["status"] == "submitted" and any(_declined_on(confirmations, seat) is not None for seat in KONTAKT_SEATS)
+    return row["status"] == "submitted" and any(_declined_on(confirmations, seat) is not None for seat in SIGNATORY_SEATS)
 
 
 def holds_an_unreachable_seat(*, row: Mapping[str, Any], states: Mapping[tuple[Any, str | None], FLOutboxStatus]) -> bool:
@@ -1218,7 +1251,7 @@ def bewerbung_list_row(
         "stufengroesse": row["stufengroesse"],
         "expected_kader": row["kader"]["expected_size"],
         "wunschgegner": row.get("wunschgegner"),
-        "seats_confirmed": seats_confirmed_of(kontakte=row.get("kontakte"), confirmations=row.get("confirmations")),
+        **seat_counts_of(kontakte=row.get("kontakte"), confirmations=row.get("confirmations")),
         "duplicate": is_duplicate(row=row, doubled=doubled),
         "unmailed": holds_an_unmailed_seat(row=row),
         "undeliverable": holds_an_unreachable_seat(row=row, states=states),

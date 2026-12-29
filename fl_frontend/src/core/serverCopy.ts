@@ -138,10 +138,14 @@ const ADMINISTRATION_ACCESS = "Zugang zur Verwaltung";
 
 // An entry's deadline, around its day, which a mail sets semibold and a page writes in the sentence's weight (`runsText`).
 const entryDeadline = (day: string) => ["Bestätigst du nicht bis zum ", { strong: day }, ", löschen wir deinen Eintrag."] as const;
-// The same in an application, its day the one the application ends on as it stands: the earliest of the people still
-// silent, since any one's lapse takes the whole application.
+// The same in an application to its two signatories, its day the one the application ends on as it stands: the earlier of
+// the two still silent, since either's lapse takes the whole application.
 const bewerbungDeadline = (day: string) =>
-  ["Bestätige bis zum ", { strong: day }, ". Bestätigt eine Kontaktperson nicht rechtzeitig, löschen wir die Bewerbung."] as const;
+  [
+    "Bestätige bis zum ",
+    { strong: day },
+    ". Bestätigt die Ansprechperson oder die Stellvertretung nicht rechtzeitig, löschen wir die Bewerbung.",
+  ] as const;
 // The same in a pupil's registration, which goes alone.
 const registrierungDeadline = (day: string) => ["Bestätigst du nicht bis zum ", { strong: day }, ", löschen wir deine Registrierung."] as const;
 // Around the league's address, which a mail sets as its link and the privacy notice as plain text.
@@ -561,6 +565,8 @@ export const SERVER_COPY = catalogue({
         replace: "Soll eine andere Person übernehmen, antworte auf diese E-Mail.",
         /** Around the last day it stands, the deletion coming once that day has passed. */
         until: (day: string) => ["Sonst löschen wir die Bewerbung nach dem ", { strong: day }, "."] as const,
+        /** In place of it where a Trainer alone declined. */
+        stands: "Sonst bleibt die Bewerbung ohne diesen Eintrag bestehen.",
       },
     },
 

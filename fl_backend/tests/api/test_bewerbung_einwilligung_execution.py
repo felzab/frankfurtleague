@@ -235,17 +235,17 @@ class TestTheMediaEinwilligung:
 class TestTheDaysTheViewNames:
     """The page states them, so a day the application does not reach, or an answer's day dropped, is a false sentence to its person."""
 
-    async def test_an_open_link_names_the_day_the_bewerbung_ends_and_its_own_once_the_others_confirmed(self, mongo_replica_set_url: str):
+    async def test_a_signatory_reads_the_day_the_bewerbung_ends_and_a_trainer_their_own(self, mongo_replica_set_url: str):
         fresher = bewerbung_document()
-        fresher["confirmations"]["trainer"] = {**fresher["confirmations"]["trainer"], "deadline": "2126-04-09"}
+        for seat, deadline in (("trainer", "2126-04-02"), ("stellvertretung", "2126-04-09")):
+            fresher["confirmations"][seat] = {**fresher["confirmations"][seat], "deadline": deadline}
 
         async with on_a_league(mongo_replica_set_url, documents=[fresher]) as (database, client):
-            waiting = await read_view(database, RAW["trainer"])
+            trainer, waiting = await read_view(database, RAW["trainer"]), await read_view(database, RAW["stellvertretung"])
             await answer(database, client, RAW["ansprechperson"])
-            await answer(database, client, RAW["stellvertretung"])
-            alone = await read_view(database, RAW["trainer"])
+            alone = await read_view(database, RAW["stellvertretung"])
 
-        assert (waiting.deadline, alone.deadline) == ("2126-04-03", "2126-04-09")
+        assert (trainer.deadline, waiting.deadline, alone.deadline) == ("2126-04-02", "2126-04-03", "2126-04-09")
         assert waiting.maximum_age == BIRTH_DATE_MAX_AGE_YEARS
 
     @pytest.mark.parametrize("given", [pytest.param({}, id="a confirmation"), pytest.param({"answer": "declined"}, id="an objection")])

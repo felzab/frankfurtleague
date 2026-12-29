@@ -461,7 +461,8 @@ class FLBewerbungObjectionData(BaseReadModel):
     saison_id: str
     seats: list[FLKontaktSeat] = Field(min_length=1)
     declined: list[FLKontaktSeat] = Field(min_length=1)
-    deadline: CustomDateString
+    # The application's last day; null where a Trainer alone declined, whose seat it stands without.
+    deadline: CustomDateString | None
 
 
 class FLKontaktLinkData(BaseReadModel):

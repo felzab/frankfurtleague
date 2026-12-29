@@ -8,7 +8,6 @@ from typing import Any, Literal
 from bson import ObjectId
 
 from app.api.bewerbungen.services import person_of
-from app.api.identity.services import SIGNATORY_SEATS
 from app.api.outbox.schemas import (
     FLOutboxData,
     FLSpielEinteilungData,
@@ -53,7 +52,7 @@ from app.core import clock
 from app.core.clock import days_after
 from app.shared.einwilligung import seat_is_confirmed
 from app.shared.schemas.bounds import SPIEL_REMINDER_DAYS
-from app.shared.schemas.literals import FLSpielSide
+from app.shared.schemas.literals import SIGNATORY_SEATS, FLSpielSide
 
 
 @dataclass(frozen=True)

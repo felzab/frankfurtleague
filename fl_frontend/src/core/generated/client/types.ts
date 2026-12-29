@@ -302,6 +302,7 @@ export interface FLAccountBewerbungSeatEinwilligung {
   scope: FLKontaktKenntnisnahmeScope;
   /** @minItems 1 */
   seats: FLKontaktSeat[];
+  seats_asked: number;
   seats_confirmed: number;
 }
 
@@ -1851,6 +1852,7 @@ export interface FLBewerbungListRow {
   name: string;
   new_school: boolean;
   objected: boolean;
+  seats_asked: number;
   seats_confirmed: number;
   shorthand: string | null;
   status: FLBewerbungStatus;
@@ -1868,8 +1870,7 @@ export interface FLBewerbungListRow {
  * A contact's Widerspruch, to the Ansprechperson, naming the seats it emptied.
  */
 export interface FLBewerbungObjectionData {
-  /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
-  deadline: string;
+  deadline: string | null;
   /** @minItems 1 */
   declined: FLKontaktSeat[];
   kind: "bewerbung_objection";
@@ -1909,6 +1910,7 @@ export interface FLBewerbungSingleResponse {
   lapses_on: string | null;
   name: string;
   saison: FLBewerbungEntryOffer;
+  seats_asked: number;
   seats_confirmed: number;
   shorthand: string | null;
 }
@@ -3302,6 +3304,7 @@ export interface FLOverviewBewerbungRow {
   bewerbung_id: string;
   kind: FLOverviewBewerbungRowKind;
   name: string;
+  seats_asked: number;
   seats_confirmed: number;
 }
 

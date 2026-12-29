@@ -254,6 +254,8 @@ class FLBewerbungListRow(BaseReadModel):
     expected_kader: int
     wunschgegner: str | None
     seats_confirmed: int
+    # The seats it waits on or that have confirmed: every seat but an emptied Trainer's.
+    seats_asked: int
     # Whether this open application and another one for the season name the same club (`Dublette`).
     duplicate: bool
     # Whether this open application holds a seat past its mailbox's bound, which the sweep erases with the application
@@ -261,7 +263,7 @@ class FLBewerbungListRow(BaseReadModel):
     unmailed: bool
     # Whether this open application waits on a seat whose last mail did not arrive, which is sent no reminder.
     undeliverable: bool
-    # Whether this open application holds a seat its person objected to (`Widerspruch`).
+    # Whether this open application waits on a signatory's seat its person objected to (`Widerspruch`).
     objected: bool
 
 
@@ -291,6 +293,8 @@ class FLBewerbungSingleResponse(BaseReadModel):
     # accepted.
     shorthand: str | None
     seats_confirmed: int
+    # The seats it waits on or that have confirmed: every seat but an emptied Trainer's.
+    seats_asked: int
     # The last day the application stands unless its waiting seats confirm, each seat's own day ending it; null once it
     # is decided or waits on no seat.
     lapses_on: CustomDateString | None
