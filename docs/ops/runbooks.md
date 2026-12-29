@@ -170,12 +170,9 @@ TAG=sha-1a2b3c4 docker compose ps --format '{{.Service}} {{.State}} {{.Health}}'
 sed -i 's/^TAG=.*/TAG=sha-1a2b3c4/' .env
 ```
 
-The first command lists the tags on the host, and the second starts the one named. **The wait's
-answer is no verdict**: it judges each service once, so a service can be starting or unhealthy when
-it answers. The third lists each running service. Pin only once it lists all four, each `running`
-and `healthy`. A service still `starting` is read again a minute later. The fourth command pins the
-build, changing the `TAG` line alone so a `RESTORE_HOLD` or `KOSTENBEITRAG_IBAN` line stays: every
-later Compose command reaches it, and a later failing deploy names it as the build before.
+The first command lists the tags on the host, the second starts the one named, and the third lists
+each running service. Pin with the fourth only once all four read `running` and `healthy`; one still
+`starting` is read again a minute later.
 
 **The registry is pruned by hand, if at all, and a prune keeps the build the server's `.env` pins
 and the one before it**, the builds a way back pulls.
@@ -312,18 +309,10 @@ deploy declares, or the boot raises on the difference that is left. Each bound o
 `fl_backend/app/core/constraints.py :: TTL_INDEXES`, on `action_log`, `address_changes` and
 `mailbox_anchors`.
 
-**A uniqueness rule narrowed or widened by a `partialFilterExpression`** is a different index rather
-than a changed one, so the live index is dropped by a `dropIndex` line, and the boot that follows
-builds the new one from `fl_backend/app/core/constraints.py :: UNIQUE_INDEXES`. Drop it just before
-the deploy, because the refusal above is what the new build's boot answers with while the old index
-stands; the running build serves without the rule until then, and a restart of it would build the
-old index again. A widening also lets rows the narrow rule excused fall inside the wide one, so the
-change's file moves any that would collide first.
-
-**Going back to an earlier build can put the narrow index back.** Where the build gone back to
-declares it, that build's own boot rebuilds it narrowed, and the retry's boot then meets the same
-refusal — dropping it again before the retry is what clears it. Where the earlier build declares no
-index of that name, nothing rebuilds it and the retry needs only the rows.
+**A uniqueness rule narrowed or widened by a `partialFilterExpression`** is a different index: the
+change's own instructions drop the live one just before the deploy, and the boot builds the new one.
+Going back to a build that declares the narrow one builds that again, so drop it again before the
+retry.
 
 ## 3. Granting or revoking admin access
 
@@ -364,11 +353,12 @@ so the administration is shut while it is down.
   where no grant is left and `grants.no_owner` where no owner is.
 - **A lost passkey is the administrator's own to replace while they hold another**, on Konto's
   „Sicherheit“ page, `/account/security`.
-- **An administrator who has lost every passkey is recovered in the Atlas console**, by deleting
-  their rows in the `passkey` collection of the `auth` database; their next sign-in by mailed code
-  enrols anew. **Until those rows are gone a code sign-in enrols nothing**, so a deletion against
-  the wrong database reads to them as the step never being offered. No control offers a removal to a
-  session a mailed code alone made: that would let a stolen mailbox swap the passkey.
+- **An administrator who has lost every passkey is removed and added again** by the `owner`, after a
+  call to the person: the removal deletes their passkeys, and once the addition holds, their next
+  sign-in by mailed code enrols a new one. For the `owner`, or where that wait is too long, delete
+  the person's rows in the `passkey` collection of the `auth` database in the Atlas console instead.
+  Until the rows are gone a code sign-in enrols nothing. No control offers a removal to a session a
+  mailed code alone made: that would let a stolen mailbox swap the passkey.
 - **A device that cannot enrol a passkey is no way in, and no setting here relaxes it.** The
   enrolment asks for a discoverable credential and a verified person (`authenticatorSelection` in
   `fl_frontend/src/core/auth/library.ts`), so an older desktop with no biometric and no PIN offers
@@ -1034,14 +1024,14 @@ are done, each explained below:
 2. **Hold the frontend**: add the line `RESTORE_HOLD=on` to the `.env` beside the compose file, then
    run `docker compose up -d --wait --force-recreate frontend` in the checkout.
    `docker compose logs frontend | grep scheduler.held` prints one line once the hold has taken.
-3. **Where the snapshot predates a deploy whose migration files changed stored data, stop the
-   application services too**: `docker compose stop frontend backend`.
+3. **Stop the application services too**: `docker compose stop frontend backend`. Atlas asks that
+   nothing reads or writes the cluster while it restores.
 4. **Restore the snapshot in the Atlas console**, onto the cluster it was taken from, and write down
    the moment the restore completed. Atlas deletes the cluster's data before it restores, and the
    cluster answers nothing meanwhile.
-5. **Where step 3 stopped them**, run the migration files of every deploy the snapshot predates, in
-   their order, as §2 runs them. Then start the services with `docker compose up -d --wait`, and run
-   §2's read-back: exit 0.
+5. **Run the migration files of every deploy the snapshot predates**, where there are any, in their
+   order, as §2 runs them. Then start the services with `docker compose up -d --wait`, whose boot
+   also builds each index the snapshot lacks, and run §2's read-back: exit 0.
 6. **List the `journal.act` lines between the two moments.**
 7. **Delete each removed picture again, set each withdrawal again, then run each erasure again**, a
    former owner's only after §3's recovery.
@@ -1061,7 +1051,7 @@ application services stay stopped until its files have run, as §2's order keeps
 are the ones the owner kept for that deploy, each written to be run again.
 
 **The hold keeps every hourly pass off the restored state until the steps are done.** The steps run
-on the admin pages, so the frontend serves throughout, and what the hold stops is §2's
+on the admin pages, so the frontend serves from step 5 on, and what the hold stops is §2's
 ([What the hold stops](#what-the-hold-stops)). Unheld, a pass would do harm nothing undoes:
 
 - **The pupils' deletion** would delete each pupil the season-after rule makes due, a returning
@@ -1269,16 +1259,16 @@ for today's list.** Each build waits at most the client's selection, checkout an
 three seconds each (`fl_frontend/src/core/db.ts`), and the entries are built one after another, so
 the boot's last line comes within that.
 
-| The line's `code` | What stands                                                                 | What to do                                                                                                                                                               |
-| ----------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `85`              | An index on the same key under another name, which keeps serving            | Give the list's entry the name the Atlas console shows, in a release                                                                                                     |
-| `11000`           | Rows sharing a value the index keeps unique; no index on that key           | Group the collection on the key in the Atlas console to find them. Which row stays is a judgement about those accounts, and the next boot builds the index once one does |
-| `13`              | Nothing: the sign-in store's database user may not build an index           | Grant that user `readWrite` on `auth` in the Atlas console, which carries `createIndex`, then restart the frontend (below)                                               |
-| Any other         | Nothing: the store refused it for a reason of its own, such as an election  | Restart the frontend (below), which builds it again                                                                                                                      |
-| none              | Nothing: the store did not answer, or answered slower than the client waits | Nothing: the frontend builds them again on the store's next heartbeat, and logs `auth.index_unbuilt` again for any still refused or still slow                           |
+**A line with no `code` needs nothing**: the frontend builds that index again on the store's next
+heartbeat. For any other, restart the frontend (below), which tries again. Where the line comes
+back:
 
-**A name in the list is the one production's index carries**, so a same-key index under another name
-is the code-85 line above.
+- `85`: an index on the same key stands and serves under another name, so give the list's entry the
+  name the Atlas console shows, in a release.
+- `11000`: rows share a value the index keeps unique. Group the collection on the key in the Atlas
+  console to find them; which row stays is a judgement about those accounts.
+- `13`: the sign-in store's database user lacks `readWrite` on `auth`, which the Atlas console
+  grants.
 
 **For a release changing an index's key or options, drop the old one in the Atlas console as it
 deploys, then restart the frontend**: `createIndex` refuses a name already held at other options and
@@ -1454,9 +1444,6 @@ carrying a keyed hash rather than the address, so no row can be picked out for o
 - **An administrator needs nothing**: a passkey sign-in never meets the cap.
 - **Otherwise it lifts by itself**, each row expiring an hour after it was written, removed by the
   `verification` index in §14.
-- **To lift it sooner, lift every address's at once**: in the Atlas console, delete from that
-  collection every row whose `identifier` starts with `sign-in-mail-`. Every address then has its
-  hour back, which is the price of an identifier nobody can compute by hand.
 
 A code typed in a browser that did not ask for it is refused as a wrong one and counted nowhere, the
 info line `auth.code_not_asked_here` naming its trace: a person who meets „Falsch oder nicht mehr
@@ -1467,6 +1454,12 @@ or in one that has asked since for another address.
 
 **Dependabot opens a pull request for each update `.github/dependabot.yml` schedules, and for each
 alert a security update can fix.** Each runs the whole of CI, and none merges by itself.
+
+**At the least twice a year, before the applications open and before the first match, merge what
+waits, deploy, and open the site.** The site runs for months without a hand, but Cloudflare supports
+a release of its connector for one year only
+([Cloudflare's page](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/),
+read 2026-12-29), and the one `docker-compose.yml` pins is the only way in.
 
 - **A green pull request is merged**, and deployed by
   [section 1](#1-deploying-a-build-and-going-back-to-an-earlier-one) once its `publish` job on
@@ -1644,7 +1637,18 @@ hours; closing them at its end returns the access list to the server alone at on
 ## 24. Setting up a server and its accounts
 
 **Each step is made once, on a new server or a rebuilt one**, in this order, and each section it
-links says how and why. The server runs Ubuntu 26.04 LTS, which `lsb_release -d` prints.
+links says how and why. The server runs Ubuntu 26.04 LTS, which `lsb_release -d` prints. **Where
+only the server is lost**, the accounts below stand, and every secret can be issued anew
+([section 16](#16-the-secret-files)). **Where an account is lost too**, it is made first:
+
+- **Atlas**: a Flex cluster in Frankfurt with termination protection on, and the two database users
+  [below](#the-host-and-the-accounts). It then holds a snapshot restored onto it
+  ([section 13](#13-after-a-restore-from-a-snapshot)), or starts empty: each boot builds the indexes
+  it lacks.
+- **Cloudflare**: the tunnel, whose token is a secret file, and the Turnstile widget, whose site key
+  stands in `docker-compose.yml`, so a new widget needs a commit too.
+- **Hetzner**: the firewall in front of the server and an SSH key, both as
+  [below](#the-host-and-the-accounts).
 
 1. **Docker Engine, from Docker's own `apt` repository**, as
    [Docker's page](https://docs.docker.com/engine/install/ubuntu/) gives it:
@@ -1678,25 +1682,27 @@ links says how and why. The server runs Ubuntu 26.04 LTS, which `lsb_release -d`
    `docker version --format '{{.Server.Version}}'`, `docker compose version --short` and
    `docker buildx version` each print a version, run without `sudo`.
 
-2. **The secret files**, each written as [section 16](#16-the-secret-files) says, the heartbeat's
+2. **The checkout**, `git clone https://github.com/felzab/frankfurtleague.git`, which every later
+   command runs in. The images come from the registry, so nothing is built here.
+3. **The secret files**, each written as [section 16](#16-the-secret-files) says, the heartbeat's
    address and the mail provider's signing secret among them, since the frontend refuses to boot
    without either: [section 9](#9-checking-that-the-hourly-passes-have-run)'s steps 1 to 4 and
    [section 10](#10-the-mail-providers-dashboard)'s steps 1 to 3 make them.
-3. **The journal's two drop-ins**, as [section 7](#7-the-journals-age-limit) says.
-4. **The host's and the accounts' checks** ([below](#the-host-and-the-accounts)), Atlas's access
+4. **The journal's two drop-ins**, as [section 7](#7-the-journals-age-limit) says.
+5. **The host's and the accounts' checks** ([below](#the-host-and-the-accounts)), Atlas's access
    list then naming this server's address and no other, since the backend's boot fails at its first
    reach of the cluster otherwise.
-5. **The league's account**, the line `KOSTENBEITRAG_IBAN=…` in the `.env` beside the compose file,
+6. **The league's account**, the line `KOSTENBEITRAG_IBAN=…` in the `.env` beside the compose file,
    as [section 1](#1-deploying-a-build-and-going-back-to-an-earlier-one) says.
-6. **The first deploy** ([section 1](#1-deploying-a-build-and-going-back-to-an-earlier-one)), then
+7. **The first deploy** ([section 1](#1-deploying-a-build-and-going-back-to-an-earlier-one)), then
    the tunnel's two routes naming `nginx:80`, read in the dashboard as section 1 says.
-7. **The first owner's grant**, written by hand once that deploy has booted
+8. **The first owner's grant**, written by hand once that deploy has booted
    ([section 3](#3-granting-or-revoking-admin-access)).
-8. **The mail provider's remaining steps** ([section 10](#10-the-mail-providers-dashboard), steps 4
+9. **The mail provider's remaining steps** ([section 10](#10-the-mail-providers-dashboard), steps 4
    to 6), **the monitors** ([`spec.md`](spec.md#19-the-monitors) §1.9) and **the storage alert**
    ([section 19](#19-the-databases-storage-alert)).
-9. **The repository's settings** ([section 21](#21-the-repositorys-settings)), and **the providers'
-   periods** read once with their day ([section 25](#25-the-providers-storage-periods)).
+10. **The repository's settings** ([section 21](#21-the-repositorys-settings)), and **the providers'
+    periods** read once with their day ([section 25](#25-the-providers-storage-periods)).
 
 ### The host and the accounts
 
@@ -1720,6 +1726,8 @@ there.
   name port 22 and nothing else.
 - **Atlas's access list names the server's address alone** outside a sitting against the cluster, in
   the Atlas console's IP Access List.
+- **The cluster's Termination Protection is on**, under its Edit Config, Additional Settings:
+  deleting a Flex cluster deletes its snapshots with it.
 - **The cluster holds two standing database users**, the backend's with `readWrite` on the
   application database alone and the sign-in store's with `readWrite` on `auth` alone, and outside a
   sitting no user holds an `*AnyDatabase` role: the Atlas console's Database Users list shows it.
@@ -1777,6 +1785,13 @@ that section's entries has its step.
    read 2026-11-28).
 
 ## 27. When the board or the organisers change
+
+**Take away the access of whoever leaves, the same day.** On the „Administratoren“ page the `owner`
+removes them, or hands the role over first where the `owner` is the one who leaves
+([section 3](#3-granting-or-revoking-admin-access)). Then read the open changes under
+`/admin/address-changes`: one the person started runs on after their removal, so stop any whose
+owner nobody knows. Last, take them out of every provider account they could sign in to
+([section 24](#the-host-and-the-accounts)).
 
 **The Vorstand and the organisers are written in the code and stored nowhere**, so a change of
 either is an edit merged into `main` through a pull request, then deployed:
