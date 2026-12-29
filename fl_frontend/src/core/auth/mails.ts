@@ -37,10 +37,7 @@ export async function notifyPasskey(kind: FLPasskeyDataKind, email: string): Pro
   try {
     await oweSignInMail(email, { kind, instant: now().toISOString() });
   } catch (failed) {
-    // Name only: a failure here routinely carries the address.
-    logger.error("auth.passkey_notice_failed", undefined, {
-      name: failed instanceof Error ? failed.name : "unknown",
-    });
+    logger.error("auth.passkey_notice_failed", { failed });
   }
 }
 
@@ -52,10 +49,7 @@ export async function notifyAccountDeleted(email: string): Promise<void> {
   try {
     await oweSignInMail(email, { kind: "deletion_notice", saison_id: null });
   } catch (failed) {
-    // Name only: a failure here routinely carries the address.
-    logger.error("auth.deletion_notice_failed", undefined, {
-      name: failed instanceof Error ? failed.name : "unknown",
-    });
+    logger.error("auth.deletion_notice_failed", { failed });
   }
 }
 

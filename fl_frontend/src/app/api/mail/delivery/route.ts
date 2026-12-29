@@ -4,7 +4,9 @@ import { Webhook } from "standardwebhooks";
 import { z } from "zod";
 
 import { resendWebhookSecret } from "@/core/config";
-import { APIBadStatusError } from "@/core/errors";
+
+import "@/core/errors";
+
 import { outboxPostEvent } from "@/core/generated/client/sdk";
 import { OutboxPostEventBody } from "@/core/generated/zod/inputs";
 import { logger } from "@/core/logging";
@@ -154,10 +156,7 @@ export async function POST(request: NextRequest) {
  */
 function unanswered(error: unknown): NextResponse {
   // Never the tag block, the address or the provider's prose.
-  logger.error("mail.delivery_unwritten", undefined, {
-    name: error instanceof Error ? error.name : undefined,
-    status: error instanceof APIBadStatusError ? error.statusCode : undefined,
-  });
+  logger.error("mail.delivery_unwritten", { failed: error });
 
   return NO_BACKEND();
 }

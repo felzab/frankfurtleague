@@ -81,8 +81,6 @@ export async function deleteEndedSessions(adapter: Pick<DBTransactionAdapter, "d
     await adapter.deleteMany({ model: "session", where: [{ field: "userId", value: userId }] });
   } catch (failed) {
     // Logged and left: the rows stand served by no lane, and the landing deletes each its browser brings back.
-    logger.error("auth.ended_sessions_not_deleted", undefined, {
-      name: failed instanceof Error ? failed.name : "unknown",
-    });
+    logger.error("auth.ended_sessions_not_deleted", { failed });
   }
 }

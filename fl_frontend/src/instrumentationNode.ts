@@ -50,7 +50,7 @@ export const onRequestError: Instrumentation.onRequestError = (err, request, con
   const fetchId = stringOf(failed?.traceId);
 
   // The name and the join keys, never the stack: Next prints the error itself beside this hook.
-  logger.error("system.request_crashed", undefined, {
+  logger.error("system.request_crashed", {
     name: failed?.name ?? "unknown",
     trace_id: requestId,
     fetch_trace_id: fetchId !== requestId ? fetchId : undefined,

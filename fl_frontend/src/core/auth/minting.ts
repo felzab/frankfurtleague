@@ -86,9 +86,7 @@ export async function endReplacedSession(
   } catch (failed) {
     // Logged and left: the new session is committed, and failing the sign-in now would strand it
     // without its cookie while the replaced one stayed alive anyway.
-    logger.error("auth.session_rotation_failed", undefined, {
-      name: failed instanceof Error ? failed.name : "unknown",
-    });
+    logger.error("auth.session_rotation_failed", { failed });
   }
 }
 

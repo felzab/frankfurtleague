@@ -65,38 +65,22 @@ export async function documentsWrittenByAsync(run: () => Promise<unknown>): Prom
 export type LoggedLine = {
   readonly level: "INFO" | "WARNING" | "ERROR" | "CRITICAL";
   readonly message: string;
-  /** The fields the call passed, without `trace_id` and `error`, which the document writes beside them. */
+  /** The fields the call passed, without `trace_id`, which the document writes beside them. */
   readonly fields: Record<string, unknown>;
-  /** The error's stack, scrubbed as written; its first line names the error and its message. */
-  readonly stack: string | undefined;
   /** The line's trace, `SYSTEM` outside every request. */
   readonly traceId: string;
-  /** The error as written, an `Error` as its name, message and stack and any other value as itself, scrubbed, or absent. */
-  readonly error?: unknown;
   /** The chunk as written: what a case proving that a value never reached the stream searches. */
   readonly raw: string;
 };
 
 /** The JSON document the logger writes, its `timestamp` and `service` set aside. */
 function readDocument(raw: string): LoggedLine {
-  const {
-    level,
-    message,
-    error,
-    trace_id: traceId,
-    timestamp: _timestamp,
-    service: _service,
-    ...fields
-  } = JSON.parse(raw) as Record<string, unknown>;
-  const stack = typeof error === "object" && error !== null && "stack" in error ? String(error.stack) : undefined;
-  // The document holds no `undefined`: an `error` the call left out is a key the line does not carry.
+  const { level, message, trace_id: traceId, timestamp: _timestamp, service: _service, ...fields } = JSON.parse(raw) as Record<string, unknown>;
   return {
     level: level as LoggedLine["level"],
     message: String(message),
     fields,
-    stack,
     traceId: String(traceId),
-    ...(error === undefined ? {} : { error }),
     raw,
   };
 }

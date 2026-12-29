@@ -461,7 +461,7 @@ const authOptions = (origin: URL, client: MongoClient) =>
           return;
         }
 
-        logger.error("auth.library_failed", undefined, { name: raised?.name ?? "unknown" });
+        logger.error("auth.library_failed", { name: raised?.name ?? "unknown" });
       },
     },
 
@@ -594,11 +594,7 @@ const authOptions = (origin: URL, client: MongoClient) =>
           try {
             await oweSignInMail(email, { kind: "sign_in_code" }, { value: otp, validMs: CODE_VALIDITY_SECONDS * 1000 });
           } catch (failed) {
-            // Name only: a failure on this path routinely carries the submitted address, and the logger
-            // writes its message and stack, scrubbing the address alone.
-            logger.error("auth.code_send_failed", undefined, {
-              name: failed instanceof Error ? failed.name : "unknown",
-            });
+            logger.error("auth.code_send_failed", { failed });
           }
         },
       }),

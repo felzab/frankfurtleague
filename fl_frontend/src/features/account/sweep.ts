@@ -3,7 +3,6 @@ import "server-only";
 import { deleteAccountFor, listAccounts } from "@/core/auth/accounts";
 import { deletePasskeysAt, passkeyHolders } from "@/core/auth/passkeys";
 import { asSignInIdentifier } from "@/core/emailAddress";
-import { requestOf } from "@/core/errors";
 import { addressChangeGetAddressChangeMoves, identityGetReferences } from "@/core/generated/client/sdk";
 import { identityGetReferencesBodyIdentifiersMax } from "@/core/generated/zod/inputs";
 import { logger } from "@/core/logging";
@@ -131,9 +130,8 @@ function logAccountFailure(
   error: unknown,
   batchSize?: number,
 ): void {
-  logger.error(event, undefined, {
-    name: error instanceof Error ? error.name : undefined,
-    ...requestOf(error),
+  logger.error(event, {
+    failed: error,
     count: batchSize,
   });
 }

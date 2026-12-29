@@ -19,9 +19,8 @@ const TEST_SECRET = "1x0000000000000000000000000000000AA";
 /** Every line the real logger writes, read off standard output. */
 const log = captureLog();
 
-/** Whether a line as the logger wrote it carries the token anywhere, or an `error` at all; no line does too. */
-const carriesTheToken = (line: LoggedLine | undefined): boolean =>
-  line === undefined || line.raw.includes(TEST_TOKEN) || line.error !== undefined;
+/** Whether a line as the logger wrote it carries the token anywhere; no line does too. */
+const carriesTheToken = (line: LoggedLine | undefined): boolean => line === undefined || line.raw.includes(TEST_TOKEN);
 
 const SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 

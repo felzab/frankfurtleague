@@ -196,14 +196,14 @@ const log = captureLog();
 
 /** Each line written at `level` since the last clear, its fields as `meta`. */
 const linesAt = (level: LoggedLine["level"]) =>
-  log.lines().flatMap(({ level: written, message, fields, stack, raw }) => (written === level ? [{ message, meta: fields, stack, raw }] : []));
+  log.lines().flatMap(({ level: written, message, fields, raw }) => (written === level ? [{ message, meta: fields, raw }] : []));
 
-/** Each line `message` names, by its fields and the error it carries, which a line logged by name alone carries none of. */
+/** The fields of each line `message` names. */
 const linesNamed = (message: string) =>
   log
     .lines()
     .filter((line) => line.message === message)
-    .map(({ fields, error }) => ({ fields, error }));
+    .map(({ fields }) => fields);
 
 const store = memoryStore("__flAuthStore");
 /**
@@ -1039,9 +1039,8 @@ describe("what the library's own log stream reaches this application as", () => 
     const lines = log.lines();
     assert.ok(lines.length > 0, "the library wrote nothing, so this case proves nothing");
 
-    for (const { level, message, fields, error, raw } of lines) {
+    for (const { level, message, fields, raw } of lines) {
       expect([level, message]).toStrictEqual(["ERROR", "auth.library_failed"]);
-      expect(error, "the library's message or error reached the line as its error").toBe(undefined);
       // Exactly these: the library hands its logger the rejected value among the arguments, and a
       // key added beside them is how one reaches the stream under a name nobody reads for it.
       expect(Object.keys(fields).sort()).toStrictEqual(["name"]);
@@ -1069,10 +1068,8 @@ describe("what the library's own log stream reaches this application as", () => 
     expect(answer.status).toBe(400);
     const lines = log.lines();
     expect(lines.map(({ message, fields }) => [message, fields.name])).toStrictEqual([["auth.library_failed", "Error"]]);
-    for (const { fields, error } of lines) {
-      // The error object itself, which the writer serialises with its message and its stack, or the library's message
-      // handed on in its place: this is the arm the library really hands one, so the drop is proven here or nowhere.
-      expect(error, "the library's own error or message reached the writer").toBe(undefined);
+    for (const { fields } of lines) {
+      // The arm where the library really hands its message on, so that dropping it is proven here or nowhere.
       expect(Object.keys(fields).sort()).toStrictEqual(["name"]);
     }
   });
@@ -1904,7 +1901,7 @@ describe("a sign-in mail the Postausgang never took", () => {
 
     await auth.api.sendVerificationOTP({ body: { email: ADMIN_EMAIL, type: "sign-in" }, headers: new Headers(ORIGIN) });
 
-    expect(linesNamed("auth.code_send_failed")).toStrictEqual([{ fields: { name: "APINetworkError" }, error: undefined }]);
+    expect(linesNamed("auth.code_send_failed")).toStrictEqual([{ name: "APINetworkError" }]);
   });
 });
 
@@ -1984,7 +1981,7 @@ describe("which addresses the send gate mails", () => {
     BACKENDS.set(PERSON_EMAIL, "throws");
 
     expect((await askFor(PERSON_EMAIL)).mailed).toStrictEqual([]);
-    expect(linesNamed("auth.sign_in_gate_failed")).toStrictEqual([{ fields: { name: "APINetworkError" }, error: undefined }]);
+    expect(linesNamed("auth.sign_in_gate_failed")).toStrictEqual([{ name: "APINetworkError" }]);
   });
 
   /* Asked directly, as a sender other than the plugin's callback asks it: a failed read is answered as a verdict of

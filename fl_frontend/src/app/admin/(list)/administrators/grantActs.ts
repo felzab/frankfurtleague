@@ -45,8 +45,7 @@ export const removeAdministrator = action({
     try {
       await deletePasskeysAt(address);
     } catch (failed) {
-      // The name alone: a failure in the sign-in store routinely carries the address.
-      logger.error("grants.passkeys_not_deleted", undefined, { name: failed instanceof Error ? failed.name : "unknown" });
+      logger.error("grants.passkeys_not_deleted", { failed });
     }
     return { ok: true, value: undefined };
   },

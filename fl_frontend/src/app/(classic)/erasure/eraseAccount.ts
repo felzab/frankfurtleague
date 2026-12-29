@@ -37,7 +37,7 @@ export const eraseAccount = action({
     } catch (failed) {
       if (!(failed instanceof DeletionOutcomeUnknown)) throw failed;
       // A fault past the spent link with its outcome unknown, so a press again is safe, the link being spent.
-      logger.error("account.deletion_outcome_unknown", undefined, { name: failed.cause instanceof Error ? failed.cause.name : "unknown" });
+      logger.error("account.deletion_outcome_unknown", { name: failed.cause instanceof Error ? failed.cause.name : "unknown" });
       return { ok: false, reason: COPY.shared.failure.unexpected };
     }
     // Refused by the library, or spent on a press the backend's erasure refused: nothing was erased.

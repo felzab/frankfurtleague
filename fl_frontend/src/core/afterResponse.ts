@@ -1,7 +1,6 @@
 import { after } from "next/server";
 
 import { frontend_config } from "./config";
-import { requestOf } from "./errors";
 import { logger } from "./logging";
 // A cycle, the drain sending through the client whose writes call `drainSoon`: each module reads the other's exports
 // only when called, never as it loads.
@@ -36,6 +35,6 @@ async function drain(): Promise<void> {
     await drainOutbox();
   } catch (error) {
     // The name and the call's facts, never a mail: the hourly pass drains what this one left.
-    logger.error("outbox.drain_failed", undefined, { name: error instanceof Error ? error.name : undefined, ...requestOf(error) });
+    logger.error("outbox.drain_failed", { failed: error });
   }
 }

@@ -131,7 +131,7 @@ async function writeToSink(message: OutboundMail, traceId: string): Promise<void
   } catch (error) {
     // The errno token, never the thrown message, which carries the path: the line says which failure
     // to fix without naming a directory the developer is about to be told to open anyway.
-    logger.error("mail.sink_failed", undefined, {
+    logger.error("mail.sink_failed", {
       error_name: errnoCode(error) ?? (error instanceof Error ? error.name : "unknown"),
       trace_id: traceId,
     });
@@ -245,7 +245,7 @@ async function sendHandedOut(mail: FLOutboxHandout): Promise<SendOutcome> {
   } catch (error) {
     // Given up rather than thrown: sealed under a key since replaced, the row would stop every drain until it lapses,
     // each claiming it first. The error's name alone, which quotes no value.
-    logger.error("outbox.secret_unreadable", undefined, { kind: mail.data.kind, name: error instanceof Error ? error.name : undefined });
+    logger.error("outbox.secret_unreadable", { kind: mail.data.kind, failed: error });
     return { id: mail.id, result: "abandon", delivery_reason: null };
   }
   const message = mailFor(mail.data.kind, mail.data, { token: mail.token, secret, origin: frontend_config.AUTH_URL });

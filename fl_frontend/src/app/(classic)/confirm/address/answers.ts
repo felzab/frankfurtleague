@@ -6,7 +6,6 @@ import { z } from "zod";
 
 import { action } from "@/core/action";
 import { endSessionsOfAddress } from "@/core/auth/accountSessions";
-import { requestOf } from "@/core/errors";
 import { addressChangePostAddressChangeAnswer, addressChangePostAddressChangeStop } from "@/core/generated/client/sdk";
 import { AddressChangePostAddressChangeAnswerBody } from "@/core/generated/zod/inputs";
 import { logger } from "@/core/logging";
@@ -84,7 +83,6 @@ async function carryTheAccount(): Promise<void> {
   try {
     await runAddressChangeMoves();
   } catch (failed) {
-    // The name alone: a failure in the sign-in store routinely carries the address.
-    logger.error("address_change.carry_failed", undefined, { name: failed instanceof Error ? failed.name : "unknown", ...requestOf(failed) });
+    logger.error("address_change.carry_failed", { failed });
   }
 }

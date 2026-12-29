@@ -10,8 +10,6 @@ import { documentsWrittenByAsync } from "@/test-support/stdoutCapture";
 import { logger } from "./logging";
 import { runWithRequestScope } from "./requestScope";
 
-// Looked for whole, never as any "@": a stack frame's path carries one wherever the package store
-// spells a version, as pnpm's `.pnpm/<name>@<version>/` does.
 const ADDRESS = "vorstand@example.org";
 
 const TRACE = "c".repeat(32);
@@ -26,30 +24,27 @@ const LOG_ADDRESSES = z
   );
 
 describe("logger", () => {
-  it("writes no address a store error or a field quoted, and keeps the error's frames", async () => {
+  it("writes of what was thrown its class alone, and no address a field quoted", async () => {
     const duplicate = new MongoServerError({
       message: `E11000 duplicate key error collection: auth.user index: user_email_uidx dup key: { email: "${ADDRESS}" }`,
       code: 11000,
       keyValue: { email: ADDRESS },
     });
 
-    const [line] = await documentsWrittenByAsync(() => Promise.resolve(logger.error("auth.crash", duplicate, { recipient: ADDRESS })));
+    const [line] = await documentsWrittenByAsync(() => Promise.resolve(logger.error("auth.crash", { failed: duplicate, recipient: ADDRESS })));
 
     expect(JSON.stringify(line)).not.toContain(ADDRESS);
-    expect(line).toHaveProperty("error.name", "MongoServerError");
-    expect(line).toHaveProperty("error.stack", expect.stringMatching(/^MongoServerError: E11000 .*\n {4}at /));
+    expect(line).toMatchObject({ name: "MongoServerError", recipient: "[address]" });
+    expect(JSON.stringify(line)).not.toContain("E11000");
   });
 
   for (const row of LOG_ADDRESSES) {
-    it(`scrubs ${row.case} as the table records, in the message, a field and the error`, async () => {
-      const [line] = await documentsWrittenByAsync(() =>
-        Promise.resolve(logger.error(row.text, new Error(row.text), { quoted: [{ text: row.text }] })),
-      );
+    it(`scrubs ${row.case} as the table records, in the message and a field`, async () => {
+      const [line] = await documentsWrittenByAsync(() => Promise.resolve(logger.error(row.text, { quoted: [{ text: row.text }] })));
 
       expect(line).toMatchObject({
         message: row.scrubbed,
         quoted: [{ text: row.scrubbed }],
-        error: { message: row.scrubbed, stack: expect.stringContaining(`Error: ${row.scrubbed}\n`) as unknown },
       });
     });
   }

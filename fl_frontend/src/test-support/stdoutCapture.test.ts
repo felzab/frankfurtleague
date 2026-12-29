@@ -1,5 +1,5 @@
 // The log capture's guarantees no suite reading the logger's lines would see fail: the logger's chunks alone, each case
-// from an empty record, each line's error as written, and a line outside every case on the stream.
+// from an empty record, and a line outside every case on the stream.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { captureLog } from "@/test-support/stdoutCapture";
@@ -23,16 +23,10 @@ const log = captureLog();
 const { logger } = await import("@/core/logging");
 
 describe("the capture", () => {
-  it("reads the error as written, a value that is no `Error` as itself, and none where the call passed none", () => {
-    logger.error("capture.thrown", new TypeError("no connection"));
-    logger.error("capture.string", "a string, which is no Error");
-    logger.error("capture.none", undefined, { name: "TypeError" });
+  it("reads each line's own fields", () => {
+    logger.error("capture.thrown", { failed: new TypeError("no connection"), count: 1 });
 
-    const [thrown, string, none] = log.lines();
-    expect(thrown?.error).toMatchObject({ name: "TypeError", message: "no connection" });
-    expect(string?.error).toBe("a string, which is no Error");
-    expect(none === undefined ? [] : Object.keys(none)).not.toContain("error");
-    expect(none?.fields).toStrictEqual({ name: "TypeError" });
+    expect(log.lines().map(({ message, fields }) => [message, fields])).toStrictEqual([["capture.thrown", { name: "TypeError", count: 1 }]]);
   });
 
   it("begins each case with no line, the last case's gone", () => {

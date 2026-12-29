@@ -9,7 +9,7 @@ import { getAccountSession, judgeAdminRequest, passesPasskeyTouch } from "./auth
 import { boxesOf, EVERY_ROW, rulesOf } from "./boxRules";
 import { COPY } from "./copy/shared";
 import { asSignInIdentifier, KONTAKT_EMAIL_MAX_LENGTH } from "./emailAddress";
-import { APIBadStatusError, loggedByBackend, requestOf } from "./errors";
+import { APIBadStatusError, loggedByBackend } from "./errors";
 import { logger } from "./logging";
 import { logRefused } from "./refused";
 import { getRequestActor, markDryRun, requestWriteMayStand } from "./requestScope";
@@ -500,7 +500,7 @@ function refused<Schema extends z.ZodType>(declared: Declared<Schema>, code: Cod
  */
 function logFailure(name: string, error: unknown): void {
   if (loggedByBackend(error)) return;
-  logger.error("action.failed", undefined, { action: name, name: error instanceof Error ? error.name : "unknown", ...requestOf(error) });
+  logger.error("action.failed", { action: name, failed: error });
 }
 
 /** A person with no session turned away, logged as a page's turn-away is. */

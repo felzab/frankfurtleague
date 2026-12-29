@@ -75,7 +75,7 @@ const failures = (): Record<string, unknown>[] =>
   log
     .lines()
     .filter(({ level }) => level === "ERROR")
-    .map((line) => ({ trace_id: line.traceId, message: line.message, ...line.fields, ...("error" in line ? { error: line.error } : {}) }));
+    .map((line) => ({ trace_id: line.traceId, message: line.message, ...line.fields }));
 
 /** A transaction's read of the account at `address` refused, as a failed transaction's driver error names it. */
 const readFailingAt =
@@ -194,7 +194,6 @@ describe("a pass meeting a failure", () => {
 
     // The account whose delete failed stands; the ones past it went.
     expect(standing()).toStrictEqual(["b@schule.example.org"]);
-    // No `error` on the line at all: the failure's message names the address.
     expect(failures()).toStrictEqual([{ trace_id: "SYSTEM", message: "account.delete_failed", name: "TypeError" }]);
   });
 
