@@ -22,14 +22,13 @@ const sectionGap = tv({ base: "grid gap-12 lg:gap-16" });
 
 const hero = tv({
   slots: {
-    // From `lg` the words' row takes what the card adds beyond the text, the lead at its top and the acts at its foot, so
-    // the lead stays under the title and the acts' foot meets the card's.
+    // From `lg` the words' row takes what the card adds beyond the text, so the lead and the acts stay under the title.
     root: "grid items-start gap-x-12 lg:grid-cols-[minmax(0,1fr)_25rem] lg:grid-rows-[auto_1fr]",
-    // A classic page's title at the page's rung.
-    title: classicTitle({ place: "page", class: "pb-6 lg:col-start-1 lg:row-start-1" }),
-    words: "grid content-start gap-6 pb-8 lg:col-start-1 lg:row-start-2 lg:content-between lg:self-stretch lg:pb-0",
-    lead: "grid gap-3 text-base text-fg-muted",
-    acts: "flex flex-wrap gap-3",
+    title: classicTitle({ place: "landing", class: "pb-6 lg:col-start-1 lg:row-start-1" }),
+    words: "grid content-start gap-6 pb-8 lg:col-start-1 lg:row-start-2 lg:pb-0",
+    lead: "max-w-measure text-base lg:text-xl",
+    // Two of one width on a phone, whose thumb meets both alike.
+    acts: "grid grid-cols-2 gap-3 sm:flex",
     // From `lg` the card spans both rows, the taller of the two setting the hero's height, in a grid of one it fills.
     aside: "min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:grid lg:self-stretch",
     sections: sectionGap({ class: "pt-12 lg:col-span-2 lg:pt-16" }),
@@ -78,7 +77,7 @@ export function LandingPage({
 }: {
   /** The tagline, the page's one heading. */
   title: Copy;
-  lead: ReadonlyArray<Copy>;
+  lead: Copy;
   content: Promise<LandingContent>;
   sections: ReactNode;
 }) {
@@ -88,11 +87,7 @@ export function LandingPage({
       <div className={slots.root()}>
         <h1 className={slots.title()}>{title}</h1>
         <div className={slots.words()}>
-          <div className={slots.lead()}>
-            {lead.map((paragraph) => (
-              <p key={paragraph}>{paragraph}</p>
-            ))}
-          </div>
+          <p className={slots.lead()}>{lead}</p>
           <Acts content={content} />
         </div>
         <div className={slots.aside()}>

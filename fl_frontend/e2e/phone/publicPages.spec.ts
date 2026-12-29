@@ -6,7 +6,7 @@ import { FINISHED, RUNNING } from "../support/madeUpLeague";
 
 /** Each public page of the seed's running season, and the title it is read by once drawn. */
 const PAGES = [
-  ["/", "Frankfurts Abi-Jahrgänge spielen um den Titel"],
+  ["/", "Die Fußballliga der Frankfurter Abi-\u2060Jahrgänge"],
   [`/saisons/${RUNNING}`, "Übersicht"],
   [`/saisons/${RUNNING}/spielplan`, "Spielplan"],
   [`/saisons/${RUNNING}/tabelle`, "Tabelle"],

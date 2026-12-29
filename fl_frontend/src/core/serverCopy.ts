@@ -901,17 +901,17 @@ export const SERVER_COPY = catalogue({
    * Component.
    */
   landing: {
-    tagline: "Frankfurts Abi-Jahrgänge spielen um den Titel",
-    /**
-     * The two paragraphs the league describes itself with, under the tagline and at the head of About: what the league
-     * is, then who stands behind a team and who runs it.
-     */
+    /** Its last word breaks at no line's end, the word joiner after its hyphen holding it. */
+    tagline: "Die Fußballliga der Frankfurter Abi-\u2060Jahrgänge",
+    lead: "Schulen aus ganz Frankfurt spielen 11\u00A0gegen\u00A011 um den Titel. Jedes Spiel bringt Geld für den Abiball.",
+    /** The two paragraphs at the head of About: what the league is, then who stands behind a team and who runs it. */
     paragraphs: [
       COPY.brand.description,
       "Hinter jedem Team steht eine ganze Schule, die zu den Spielen kommt und mitfiebert. Ehrenamtliche aus den Jahrgängen organisieren die Liga, von der Bewerbung bis zum Finale.",
     ],
     toBewerbung: "Zur Bewerbung",
-    toSaison: "Zur Saison",
+    toSpielplan: "Zum Spielplan",
+    toSaisons: "Zu den Saisons",
 
     /** The league's short facts, each written once. */
     about: {

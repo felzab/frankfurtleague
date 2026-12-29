@@ -40,6 +40,7 @@ export const classicTitle = tv({
   base: "font-heading tracking-display uppercase",
   variants: {
     place: {
+      landing: "text-4xl lg:text-5xl",
       page: "text-3xl",
       card: "text-2xl",
     },
