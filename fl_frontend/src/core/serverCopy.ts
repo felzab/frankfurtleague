@@ -72,9 +72,10 @@ const NIEDERLAGEN_SHORT = "N";
 const PUNKTE_SHORT = "Pkt.";
 // What parts clubs level on points, in the order the standing applies it, the season's choice in the words its editor
 // offers it by.
+const MEETING = `${COPY.shared.direkterVergleich} (nur bei zwei Teams)`;
 const TIEBREAK = {
-  tordifferenz: `${COPY.shared.tordifferenz}, ${COPY.shared.tore}, ${COPY.shared.direkterVergleich}`,
-  direkter_vergleich: `${COPY.shared.direkterVergleich}, ${COPY.shared.tordifferenz}, ${COPY.shared.tore}`,
+  tordifferenz: `${COPY.shared.tordifferenz}, ${COPY.shared.tore}, ${MEETING}`,
+  direkter_vergleich: `${MEETING}, ${COPY.shared.tordifferenz}, ${COPY.shared.tore}`,
 } satisfies Record<FLTabelleResponse["tiebreak_order"], string>;
 // Each result's mark with the points it scores, „S 3, U 1, N 0“.
 const pointsOf = (scored: ReadonlyArray<readonly [string, number]>) =>

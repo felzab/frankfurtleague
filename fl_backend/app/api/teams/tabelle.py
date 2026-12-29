@@ -2,7 +2,7 @@
 
 from collections.abc import Callable, Iterable, Mapping, Sequence, Set
 from dataclasses import dataclass
-from itertools import combinations, product
+from itertools import product
 
 from app.api.saisons.schemas import FLSaisonRules
 from app.api.spiele.schemas import SONDEREREIGNIS_WITHOUT_AN_ERGEBNIS, FLSpielCommon
@@ -29,59 +29,6 @@ def _goal_key(team: FLTeam) -> tuple[int, int]:
     return (team.statistik.tore_scored - team.statistik.tore_conceded, team.statistik.tore_scored)
 
 
-@dataclass(frozen=True)
-class _MiniTable:
-    """The mini-table over one set of teams, and whether it can rank the ones that can place."""
-
-    keys: Mapping[CustomObjectId, tuple[int, int, int]]
-    # Apart from the keys, where the vacuous (0, 0, 0) of a team that met none of the others reads as a real one.
-    every_pair_met: bool
-
-    def key_of(self, team: FLTeam) -> tuple[int, ...]:
-        return self.keys[team.id]
-
-
-def _head_to_head_table(
-    teams: Sequence[FLTeam],
-    spiele: Iterable[FLSpielCommon],
-    rules: FLSaisonRules,
-    placeable: Set[CustomObjectId],
-) -> _MiniTable:
-    """The mini-table over the matches `teams` played against each other, over the whole tied set since a pairwise rule is not transitive."""
-
-    ids = {team.id for team in teams}
-    punkte = dict.fromkeys(ids, 0)
-    scored = dict.fromkeys(ids, 0)
-    conceded = dict.fromkeys(ids, 0)
-    met: set[frozenset[CustomObjectId]] = set()
-
-    for spiel in spiele:
-        counted = counted_tore(spiel)
-        if counted is None:
-            continue
-
-        team1_id, tore1, team2_id, tore2 = counted
-        if team1_id not in ids or team2_id not in ids:
-            continue
-
-        met.add(frozenset((team1_id, team2_id)))
-        scored[team1_id] += tore1
-        conceded[team1_id] += tore2
-        scored[team2_id] += tore2
-        conceded[team2_id] += tore1
-
-        punkte[team1_id] += outcome_of(rules.points, spiel, "team1", (tore1, tore2))[1]
-        punkte[team2_id] += outcome_of(rules.points, spiel, "team2", (tore2, tore1))[1]
-
-    return _MiniTable(
-        keys={team_id: (punkte[team_id], scored[team_id] - conceded[team_id], scored[team_id]) for team_id in ids},
-        # Asked of the clubs that can hold a placing, pair by pair rather than counted: a club that
-        # has left the season is ranked here but can place nowhere, so the meetings it never played
-        # decide nothing for the ones that can.
-        every_pair_met=all(frozenset(pair) in met for pair in combinations(ids & placeable, 2)),
-    )
-
-
 def _grouped(band: Sequence[FLTeam], key_of: Callable[[FLTeam], tuple[int, ...]]) -> list[list[FLTeam]]:
     """`band` split into descending groups by one criterion; a group of one is decided."""
 
@@ -92,42 +39,53 @@ def _grouped(band: Sequence[FLTeam], key_of: Callable[[FLTeam], tuple[int, ...]]
     return [grouped[key] for key in sorted(grouped, reverse=True)]
 
 
+def _split_by_meeting(
+    band: Sequence[FLTeam], spiele: Iterable[FLSpielCommon], rules: FLSaisonRules, placeable: Set[CustomObjectId]
+) -> list[list[FLTeam]]:
+    """`band` split by the direkter Vergleich, which ranks exactly two teams, a departed one being neither and standing behind them.
+
+    Whole where the two never met or their meeting left them level.
+    """
+
+    pair = [team for team in band if team.id in placeable]
+    if len(pair) != 2:
+        return [list(band)]
+
+    punkte = {team.id: 0 for team in pair}
+    for spiel in spiele:
+        counted = counted_tore(spiel)
+        if counted is None:
+            continue
+        team1_id, tore1, team2_id, tore2 = counted
+        if {team1_id, team2_id} != punkte.keys():
+            continue
+        punkte[team1_id] += outcome_of(rules.points, spiel, "team1", (tore1, tore2))[1]
+        punkte[team2_id] += outcome_of(rules.points, spiel, "team2", (tore2, tore1))[1]
+
+    ahead, behind = sorted(pair, key=lambda team: punkte[team.id], reverse=True)
+    if punkte[ahead.id] == punkte[behind.id]:
+        return [list(band)]
+
+    return [[ahead], [behind], *([team] for team in band if team.id not in placeable)]
+
+
 def _break_tie(
     band: Sequence[FLTeam],
     spiele: Sequence[FLSpielCommon],
     rules: FLSaisonRules,
     placeable: Set[CustomObjectId],
 ) -> list[list[FLTeam]]:
-    """Teams level on points with final figures, which the caller checks, split by one criterion then the other as `tiebreak_order` leads."""
+    """Teams level on points with final figures, which the caller checks, split by the meeting and the goals as `tiebreak_order` leads.
 
-    lead_table = _head_to_head_table(band, spiele, rules, placeable) if rules.tiebreak_order == "direkter_vergleich" else None
-    if lead_table is not None and not lead_table.every_pair_met:
-        # A team that has met none of the others scores a vacuous 0:0, above everyone who lost, so a
-        # comparison missing a pair cannot rank the band: it takes the goal keys, and the mini-table
-        # follows as it does under `tordifferenz`.
-        lead_table = None
+    What stays level is a genuine tie, reported as one: the league plays a deciding match or draws lots.
+    """
 
-    tiers: list[list[FLTeam]] = []
-    outer = _grouped(band, lead_table.key_of) if lead_table is not None else _grouped(band, _goal_key)
+    if rules.tiebreak_order == "direkter_vergleich":
+        by_meeting = _split_by_meeting(band, spiele, rules, placeable)
+        # Never the meeting again after the goals: it counts only where two teams alone were level on points.
+        return by_meeting if len(by_meeting) > 1 else _grouped(band, _goal_key)
 
-    # One pass, never a recursion back up the chain: a set the second criterion cannot separate is a
-    # genuine tie, reported as one.
-    for still_level in outer:
-        if len(still_level) == 1:
-            tiers.append(still_level)
-            continue
-
-        if lead_table is not None:
-            tiers.extend(_grouped(still_level, _goal_key))
-            continue
-
-        # Recomputed over these teams and refused where they have not all met: a table that cannot
-        # rank them ranks nobody, wherever it sits in the chain, and the criterion that led is
-        # already level across them.
-        inner_table = _head_to_head_table(still_level, spiele, rules, placeable)
-        tiers.extend(_grouped(still_level, inner_table.key_of) if inner_table.every_pair_met else [still_level])
-
-    return tiers
+    return [tier for level in _grouped(band, _goal_key) for tier in _split_by_meeting(level, spiele, rules, placeable)]
 
 
 def _tiers(
@@ -305,9 +263,7 @@ def _decide_one_gruppe(
     if len(each_ending) ** len(open_pairs) > CERTAINTY_WALK_LIMIT:
         return DecidedTabelle(eligible=len(placeable), is_complete=is_complete, by_platz={})
 
-    # Every member, never `placeable` alone: filtering before the ranking drops a departed club's
-    # results from the mini-table the displayed table computes with them, so the two surfaces order
-    # one group differently.
+    # Every member, never `placeable` alone, so this and the displayed table rank one group alike.
     settled = frozenset(team.id for team in teams if still_to_play.get(team.id, 0) == 0)
 
     by_id = {team.id: team for team in teams}
