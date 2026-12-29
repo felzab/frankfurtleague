@@ -141,6 +141,14 @@ describe("the Tabelle's counts", () => {
     statistik: { ...STATISTIK, siege: 5, unentschieden: 4, siege_elfmeterschiessen: 3, niederlagen_elfmeterschiessen: 1, niederlagen: 2 },
   };
 
+  it("name the goals scored before those conceded, their difference and the points", async () => {
+    const figures = { ...row("a", 1), statistik: { ...STATISTIK, count_played_spiele: 3, tore_scored: 7, tore_conceded: 2, punkte: 6 } };
+    const page = await landed({ A: [figures] });
+    const cells = [...page.querySelectorAll("tbody td")].map((cell) => cell.textContent);
+    const after = [...page.querySelectorAll("thead th")].findIndex((head) => head.textContent === COPY.shared.tore);
+    expect(cells.slice(after, after + 3)).toStrictEqual(["7:2", "+5", "6"]);
+  });
+
   /** The row's figure under each head between the matches played and the goals. */
   async function countsOf(elfmeterschiessenInGruppenphase: boolean) {
     const page = await landed({ A: [counted] }, elfmeterschiessenInGruppenphase);

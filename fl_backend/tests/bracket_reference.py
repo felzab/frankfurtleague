@@ -48,4 +48,5 @@ BRACKET_SEEDING: Mapping[tuple[int, int], tuple[tuple[FLGruppenNames, int], ...]
         ("B", 2),
         ("A", 3),
     ),
+    (8, 1): (("A", 1), ("B", 1), ("C", 1), ("D", 1), ("E", 1), ("F", 1), ("G", 1), ("H", 1)),
 }

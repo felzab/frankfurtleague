@@ -1,12 +1,17 @@
 """Each collection holding a value anywhere in the database, so a value is looked for where nobody thought to put it."""
 
 from collections.abc import Iterator, Mapping, Sequence
-from typing import Any
+from typing import Annotated, Any, TypeAliasType, get_args, get_origin
 
+from pydantic import BaseModel
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.core.collections import Collection
 from app.shared.folding import sign_in_identifier
+from app.shared.schemas.kontakt import CustomStoredAddress
+
+# What marks a field as a stored address, by which `address_paths` finds each.
+_HELD_FOLDED = get_args(CustomStoredAddress)[-1]
 
 # The fields keeping an id by design, each saying what an act or a mail was about rather than whose it
 # was: a log row's record, and an owed mail's key and record, which a revoke leaves alike.
@@ -84,3 +89,35 @@ async def where_referenced(database: AsyncDatabase, *ids: Any) -> dict[Any, list
     return {
         record_id: sorted(name for name, leaves in by_collection.items() if any(names(leaf, record_id) for leaf in leaves)) for record_id in ids
     }
+
+
+def address_paths(model: type[BaseModel]) -> set[str]:
+    """The dotted path of each field of a record model storing an address, a list's members at the list's own path."""
+
+    def within(annotation: Any, metadata: Sequence[Any]) -> Iterator[str]:
+        """The rest of the path to each address under one annotation, empty where it is one itself."""
+
+        if _HELD_FOLDED in metadata:
+            yield ""
+        elif isinstance(annotation, TypeAliasType):
+            yield from within(annotation.__value__, ())
+        elif isinstance(annotation, type) and issubclass(annotation, BaseModel):
+            yield from (f".{path}" for path in address_paths(annotation))
+        elif get_origin(annotation) is Annotated:
+            yield from within(annotation.__origin__, annotation.__metadata__)
+        else:
+            for member in get_args(annotation):
+                yield from within(member, ())
+
+    return {f"{field.alias or name}{rest}" for name, field in model.model_fields.items() for rest in within(field.annotation, field.metadata)}
+
+
+def values_at(document: Any, path: str) -> list[Any]:
+    """Every value standing at a dotted path of a stored document, through the lists on the way."""
+
+    reached = [document]
+    for step in path.split("."):
+        members = [value[step] for value in reached if isinstance(value, Mapping) and value.get(step) is not None]
+        reached = [each for member in members for each in (member if isinstance(member, list) else [member])]
+
+    return reached

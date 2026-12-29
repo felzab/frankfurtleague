@@ -22,6 +22,7 @@ from app.core.logging import JSONFormatter
 from app.core.recording import ERASED_ACTOR_MARKER
 from app.core.security import PASSKEY_FACTOR
 from app.core.transactions import transaction_session
+from app.readback import RECORD_MODELS
 from tests import documents
 from tests.acts import journal_records
 from tests.app_client import app_client, app_under_test
@@ -99,7 +100,7 @@ from tests.isolation import InterleavedCollection, outcome_of
 from tests.records import record_collections
 from tests.session_headers import StampedHeaders, actor_headers
 from tests.stored import the_row
-from tests.whole_database import everything_in, where_folded_to, where_held, where_referenced
+from tests.whole_database import address_paths, everything_in, values_at, where_folded_to, where_held, where_referenced
 from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
@@ -210,6 +211,34 @@ async def erased_as_a_pupil(database: AsyncDatabase, client: AsyncMongoClient, *
 
     async with transaction_session(client) as session:
         return await session.with_transaction(erase)
+
+
+# What the seed leaves without their address: the seats of a row where they hold another, which one step empties alike,
+# the replaced side of a change of address, whose cases write it themselves, and a ban, which an erasure keeps.
+ADDRESSES_SEEDED_ELSEWHERE = frozenset(
+    {
+        "saison_teams kontakte.stellvertretung.email",
+        "saison_teams kontakte.trainer.email",
+        "bewerbungen kontakte.stellvertretung.email",
+        "address_changes address",
+        "address_changes move.old",
+        "ban_list address",
+    }
+)
+
+
+async def test_the_seed_holds_their_address_in_every_field_storing_one(mongo_replica_set_url: str):
+    """The scans below find only what the seed wrote, so a new field holding an address, forgotten by the erasure, would pass them."""
+
+    fields = {f"{collection} {path}" for collection, model in RECORD_MODELS.items() for path in address_paths(model)}
+    async with on_a_league(mongo_replica_set_url) as (database, _):
+        await a_grant(database, THEIR_GRANT_OID, IDENTIFIER, "administration")
+        stored = await everything_in(database)
+
+    held = {
+        field for field in fields for name, path in [field.split()] if any(IDENTIFIER in values_at(row, path) for row in stored.get(name, []))
+    }
+    assert fields - held == ADDRESSES_SEEDED_ELSEWHERE
 
 
 class TestNothingOfTheirsIsLeftAnywhere:

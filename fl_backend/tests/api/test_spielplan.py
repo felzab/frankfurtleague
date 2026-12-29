@@ -46,6 +46,8 @@ SHAPES: tuple[tuple[int, int, int], ...] = (
     (4, 2, 2),
     (4, 5, 1),
     (4, 4, 4),
+    # The 2027 agreement's form.
+    (8, 3, 1),
     (2, 8, 8),
 )
 

@@ -177,8 +177,9 @@ const fromFiles = {
   // behind a deploy nothing turned red.
   AUTH_SECRET: z.string().min(32),
   // Demanded below of production alone, since `APP_ENV` keeps a send off another deployment, never this being absent,
-  // and never empty, since the demand tests for absence alone.
-  AUTH_RESEND_KEY: z.string().min(1).optional(),
+  // and by the provider's prefix, since a mangled key is answered 400 as one bad mail is, which would give up every
+  // waiting mail in turn.
+  AUTH_RESEND_KEY: z.string().startsWith("re_", "a key Resend issues starts with re_").optional(),
 
   // Stricter than `standardwebhooks`, which takes the secret with or without its prefix, since a boot refusal beats a 400
   // the provider retries for more than a day; demanded of production alone, the one deployment it sends events to.

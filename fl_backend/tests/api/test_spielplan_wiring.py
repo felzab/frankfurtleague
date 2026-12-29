@@ -21,12 +21,13 @@ Shape = tuple[int, int, int]
 
 # `(number_of_gruppen, teams_per_gruppe, qualifiers_per_gruppe)`. The last is the largest season
 # `FLSaisonRules` admits, so the widest bracket and the longest round robin are both judged here.
-SHAPES: tuple[Shape, ...] = ((1, 4, 4), (2, 3, 2), (4, 5, 1), (4, 4, 4), (16, 8, 1))
+SHAPES: tuple[Shape, ...] = ((1, 4, 4), (2, 3, 2), (4, 5, 1), (4, 4, 4), (8, 3, 1), (16, 8, 1))
 SHAPE_IDS = (
     "one group of four into a semi-final",
     "two odd groups into a semi-final",
     "four odd groups into a semi-final",
     "four groups of four into a round of sixteen",
+    "the 2027 agreement's eight groups of three into a quarter-final",
     "the largest season the rules bounds allow",
 )
 
