@@ -294,7 +294,7 @@ async def resend_confirmation(
             email=email,
             way=updated["way"],
             valid_until=valid_until,
-            holder=holdings.waits_as if updated["way"] == "account" else None,
+            holder=holdings.grant["admin_tier"] if holdings.grant is not None and updated["way"] == "account" else None,
             outbox_collection=outbox_collection,
             now=germany_now,
             session=session,

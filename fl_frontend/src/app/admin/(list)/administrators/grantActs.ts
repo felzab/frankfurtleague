@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { action, PAGE_HOLDER } from "@/core/action";
 import { deletePasskeysAt } from "@/core/auth/passkeys";
-import { grantsDeleteGrant, grantsDeleteHandover, grantsPostGrant, grantsPostHandover } from "@/core/generated/client/sdk";
+import { grantsDeleteGrant, grantsPostGrant, grantsPostHandover } from "@/core/generated/client/sdk";
 import { GrantsPostHandoverParams } from "@/core/generated/zod/inputs";
 import { logger } from "@/core/logging";
 import { SignInAddressSchema } from "@/features/auth/schemas";
@@ -51,26 +51,15 @@ export const removeAdministrator = action({
   },
 });
 
-/** Starts handing the owner role to a current administrator, who holds it once the wait has passed. */
-export const startHandover = action({
+/** Hands the owner role to a current administrator at once, who signs in anew to use it. */
+export const handOver = action({
   lane: "admin",
-  name: "startHandover",
+  name: "handOver",
   passkey: true,
   dryRun: true,
   input: HandoverChoice,
   run: async ({ grant_id }, { dryRun }) => {
     await grantsPostHandover(grant_id, { dry_run: dryRun });
-    return { ok: true, value: undefined };
-  },
-});
-
-export const stopHandover = action({
-  lane: "admin",
-  name: "stopHandover",
-  passkey: true,
-  input: OfGrant,
-  run: async ({ id }) => {
-    await grantsDeleteHandover(id);
     return { ok: true, value: undefined };
   },
 });

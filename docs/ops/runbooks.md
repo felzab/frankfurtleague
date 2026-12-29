@@ -314,9 +314,9 @@ next start and not before: a deploy's, or the recreate step 7 runs. Without it, 
 hourly pass runs a minute after its boot (`fl_frontend/src/scheduler.ts :: FIRST_PASS_DELAY_MS`), on
 data no read-back has judged yet. While it holds:
 
-- **No hourly pass runs**: no sweep, no pupils' deletion, no fixture confirmation and no handover.
-  The frontend logs `scheduler.held` at its boot instead, so
-  `docker compose logs frontend | grep scheduler.held` printing that line is the hold taking.
+- **No hourly pass runs**: no sweep, no pupils' deletion and no fixture confirmation. The frontend
+  logs `scheduler.held` at its boot instead, so `docker compose logs frontend | grep scheduler.held`
+  printing that line is the hold taking.
 - **No mail leaves, a sign-in code included.** Every mail a write owes waits in the Postausgang for
   the first drain after the hold (`fl_frontend/src/core/afterResponse.ts :: drainSoon`). Sign in by
   passkey meanwhile.
@@ -355,10 +355,9 @@ so the administration is shut while it is down.
 
 - **Only the `owner` adds an administrator, removes one or hands the role over, on the
   „Administratoren“ page, each behind the passkey touch.** An addition holds
-  `fl_backend/app/shared/schemas/bounds.py :: GRANT_WAIT_HOURS` hours after it, a removal at once,
-  and a handover at the first hourly pass `:: OWNER_WAIT_DAYS` days after it; the page and the mails
-  every holder receives say each. Only the `owner` stops a wait. The new owner signs in once more
-  before acting, a session older than the handover holding nothing.
+  `fl_backend/app/shared/schemas/bounds.py :: GRANT_WAIT_HOURS` hours after it, a removal and a
+  handover at once; every holder is mailed each. Only the `owner` stops a wait. The new owner signs
+  in once more before acting, a session older than the handover holding nothing.
 - **Grant an address only where its mailbox is trusted as an administrator's.** A grant admits every
   passkey the address already holds, and the person's next sign-in by mailed code enrols the first
   one, so the mailbox is the authority either rests on. The grant page refuses an address the
@@ -374,8 +373,7 @@ so the administration is shut while it is down.
   holds three fields: `address`, in the form the sign-in stores it
   (`fl_backend/app/shared/folding.py :: sign_in_identifier`), trimmed and lower-case, ASCII
   throughout; `admin_tier`, `owner` or `administration`; and `effective_from`, `new Date()`. A
-  recovery first clears every waiting handover's `owner_from` and deletes every addition still
-  waiting, or a thief's handover stays armed; it then demotes any other `owner` row, which
+  recovery first deletes every addition still waiting; it then demotes any other `owner` row, which
   `uniq_grant_owner` otherwise refuses, and writes a new row rather than repointing the old one.
   Removing a row by its folded address removes the grant, and the next hourly pass deletes that
   address's passkeys and sessions ([section 9](#9-checking-that-the-hourly-passes-have-run)). A hand
@@ -603,13 +601,12 @@ whole.
   change means the mailbox is not gone: talk to the person before starting again.
 - **The address holds a grant of access.** The change waits whole,
   `fl_backend/app/shared/schemas/bounds.py :: GRANT_WAIT_HOURS` hours after the new mailbox
-  confirmed, `:: OWNER_WAIT_DAYS` days for the owner and for an administrator a handover names, the
-  old address working until the hourly pass switches it, and every holder in effect is mailed at
-  each step. That pass judges it on less, an entry nobody confirmed joining no two people: nothing
-  left to move ends it, and so do another pupil signing in on the new address where a pupil row
-  moves, a grant of the new address, an entry a person confirmed and an account still owed its
-  carry. Where the holder keeps a live referee row and an unconfirmed referee entry stands at the
-  new address, every pass fails to move it and logs it as passed over
+  confirmed, the old address working until the hourly pass switches it, and every holder in effect
+  is mailed at each step. That pass judges it on less, an entry nobody confirmed joining no two
+  people: nothing left to move ends it, and so do another pupil signing in on the new address where
+  a pupil row moves, a grant of the new address, an entry a person confirmed and an account still
+  owed its carry. Where the holder keeps a live referee row and an unconfirmed referee entry stands
+  at the new address, every pass fails to move it and logs it as passed over
   ([section 9](#9-checking-that-the-hourly-passes-have-run)), until that entry's link lapses or an
   administrator retires the entry. The tool starts a holder's change for the owner alone; the owner
   discards it there, and the old address's stop link ends it too.
@@ -714,9 +711,9 @@ seat's own link, not by the person's role; a seat on a team's season row is the 
   the address already holds still opens on its form. Once the school has named a replacement, seat
   them with „Sitz bearbeiten“ on that seat's row of the application's review page, which sends the
   new person their own link and restarts that seat's 14 days alone: the application goes once any
-  other unconfirmed seat's own day passes, so re-send those too where they need longer. It is
-  acceptable again once every seat has confirmed. An erased seat offers no such control: that
-  application takes only the Absage.
+  other signatory's own day passes unconfirmed, so re-send that one too where they need longer. It
+  is acceptable again once every seat still filled has confirmed. An erased seat offers no such
+  control: without a signatory the application takes only the Absage, without its Trainer it stands.
 - **The seat has already answered, or the link is over**, its deadline passed or its application
   decided. The link takes no answer, and the route is „Löschungen“ like any other.
 - **The application has been decided.** „Löschungen“, as above.
@@ -1200,8 +1197,8 @@ restore took away:
   nothing. Nobody who holds no owner's power can erase that address, and the row's holder is the
   erased person. So §3's recovery write runs first: it demotes that row and writes the true owner's,
   as §3's recovery says; only then does the owner run the erasure. The same applies to a handover
-  the restore undid with the old owner still present: that person is the owner again until it is
-  started afresh.
+  the restore undid with the old owner still present: that person is the owner again until they hand
+  over afresh.
 - **A record holding no address.** No erasure reaches one
   ([`../datenschutz.md`](../datenschutz.md#5-erasure-reaches-everyone-who-asks)), so no line names
   it.

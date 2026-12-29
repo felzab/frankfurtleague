@@ -30,21 +30,19 @@ const rendered = (fields: Partial<FLGrantData>) => renderMail(built(fields)).tex
 describe("a grant notice", () => {
   /* A started change whose subject says it took effect, or a holder's copy without its security line, still reads plausibly,
      and the holders let pass a change they could stop during its wait. */
-  it.each([
-    { change: "handover", subject: SERVER_COPY.mail.grant.subject.handover },
-    { change: "granted", subject: SERVER_COPY.mail.grant.subject.granted },
-  ] as const)("gives a holder's copy of a $change's start its subject and the security line", ({ change, subject }) => {
-    const mail = built({ change, effective_from: FROM });
+  it("gives a holder's copy of an addition's start its subject and the security line", () => {
+    const mail = built({ effective_from: FROM });
 
-    expect(mail.subjectLine).toBe(subject);
+    expect(mail.subjectLine).toBe(SERVER_COPY.mail.grant.subject.granted);
     expect(renderMail(mail).text).toContain(SERVER_COPY.mail.notYou.security);
   });
 
   /* A holder told of a change nobody meant has to learn whom to answer; on the owner's own copy the line doubts the
      reader's act. */
   it("leaves the security line off the owner's own copy, and on every other holder's", () => {
-    expect(rendered({ change: "handover", effective_from: FROM, owner: true })).not.toContain(SERVER_COPY.mail.notYou.security);
-    expect(rendered({ change: "handover", effective_from: FROM, concerned: true })).toContain(SERVER_COPY.mail.notYou.security);
+    expect(rendered({ effective_from: FROM, owner: true })).not.toContain(SERVER_COPY.mail.notYou.security);
+    // The one who handed the role over, or whose session did, is no owner any more.
+    expect(rendered({ change: "handover", stage: "completed" })).toContain(SERVER_COPY.mail.notYou.security);
   });
 
   /* The address came from the owner and may be mistyped, so this may be a stranger's first word from the league. A
@@ -58,6 +56,6 @@ describe("a grant notice", () => {
     expect(rendered({ effective_from: FROM })).not.toContain(objection);
     expect(rendered({ effective_from: FROM })).not.toContain(notYou);
     expect(rendered({ stage: "withdrawn", concerned: true })).not.toContain(objection);
-    expect(rendered({ change: "handover", effective_from: FROM, concerned: true })).not.toContain(notYou);
+    expect(rendered({ change: "handover", stage: "completed", concerned: true, owner: true })).not.toContain(notYou);
   });
 });

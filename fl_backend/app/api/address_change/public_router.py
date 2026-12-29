@@ -47,7 +47,6 @@ from app.api.address_change.services import (
     side_of,
     stored_instant,
     wait_after_confirmation,
-    wait_tier,
 )
 from app.api.identity.lookup import MoveHandles, SubjectLookup
 from app.core.clock import german_day
@@ -245,7 +244,7 @@ async def post_address_change_answer(
         # Refused rather than ended, so this 409 keeps its code's published promise: the hourly pass ends the change as its link lapses.
         refuse(find_nothing_refusal(empty=verdict.empty))
 
-        wait = wait_after_confirmation(way=record["way"], admin_tier=holdings.waits_as)
+        wait = wait_after_confirmation(way=record["way"], holds_a_grant=holdings.grant is not None)
         if wait is None:
             await move_the_address_in_session(
                 record=record,
@@ -335,7 +334,7 @@ async def _answer_for_the_address_on_file(
         email=str(released["email"]),
         way="account",
         valid_until=valid_until,
-        holder=wait_tier(grant),
+        holder=None if grant is None else grant["admin_tier"],
         outbox_collection=outbox_collection,
         now=germany_now,
         session=session,

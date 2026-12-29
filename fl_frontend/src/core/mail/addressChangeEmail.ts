@@ -1,9 +1,10 @@
 import "server-only";
 
-import { ADDRESS_CHANGE_VALID_HOURS, ADDRESS_CHANGE_WAITING_PERIOD, HOLDER_WAIT } from "../addressChange";
+import { ADDRESS_CHANGE_VALID_HOURS, ADDRESS_CHANGE_WAITING_PERIOD } from "../addressChange";
 import { ACCOUNT_COPY } from "../copy/account";
 import { COPY } from "../copy/shared";
 import { formatInstant } from "../format";
+import { GRANT_WAIT } from "../grant";
 import { mailedLinkTo, ROUTES } from "../routes";
 import { SERVER_COPY } from "../serverCopy";
 
@@ -34,7 +35,7 @@ export function buildAddressChangeEmail({ way, holder }: FLAddressChangeLinkData
       subjectLine,
       origin,
       paragraphs: [
-        holder === null ? [WORDS.new.question] : [WORDS.new.question, SERVER_COPY.mail.addressChange.holderWait(HOLDER_WAIT[holder])],
+        holder === null ? [WORDS.new.question] : [WORDS.new.question, SERVER_COPY.mail.addressChange.holderWait(GRANT_WAIT)],
         LINK_VALID,
       ],
       button,
@@ -66,7 +67,7 @@ export function buildAddressChangeNoticeEmail({ way, holder }: FLAddressChangeNo
       paragraphs: [
         [
           WORDS.previous.question,
-          holder === null ? SERVER_COPY.mail.addressChange.previousEffect : SERVER_COPY.mail.addressChange.holderWait(HOLDER_WAIT[holder]),
+          holder === null ? SERVER_COPY.mail.addressChange.previousEffect : SERVER_COPY.mail.addressChange.holderWait(GRANT_WAIT),
         ],
         LINK_VALID,
       ],

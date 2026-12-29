@@ -361,20 +361,16 @@ export const ADMIN_COPY = catalogue({
     tier: GRANT,
     pending: "Angekündigt",
     since: SINCE,
-    pendingKind: { addition: "Neuer Administrator", handover: `Übergabe der ${OWNER_TIER}` },
+    pendingAddition: "Neuer Administrator",
     pendingLine: (kind: Copy, address: string | null, moment: string) =>
       lineOf([kind, address, `${EFFECTIVE_FROM} ${formatInstantShort(moment)}`]),
     additionConsequence: (wait: Wait) => `Der Zugang gilt ${waitWords(wait).after}.`,
     removeConsequence: "Der Zugang endet sofort.",
-    handoverConsequence: (wait: Wait) => `Die ${OWNER_TIER} geht ${waitWords(wait).after} über, und du bleibst in der Verwaltung.`,
-    handoverRunning: "Übergabe läuft schon",
+    handoverConsequence: `Die ${OWNER_TIER} geht sofort über, und du bleibst in der Verwaltung.`,
     noAdministrator: "Noch kein Administrator",
     ownerOnly: `Nur für die ${OWNER_TIER}`,
-    /** A withdrawal's sentence, by what waited. */
-    withdrawConsequence: {
-      addition: "Die Adresse bekommt keinen Zugang.",
-      handover: `Die ${OWNER_TIER} bleibt bei dir.`,
-    },
+    /** A waiting addition's withdrawal. */
+    withdrawConsequence: "Die Adresse bekommt keinen Zugang.",
   },
 
   banList: {
@@ -521,9 +517,7 @@ export const ADMIN_COPY = catalogue({
       "grant.added": "Administrator eingetragen",
       "grant.removed": "Administrator entfernt",
       "grant.addition_withdrawn": "Eintragung zurückgezogen",
-      "grant.handover_started": "Übergabe gestartet",
-      "grant.handover_withdrawn": "Übergabe zurückgezogen",
-      "grant.handover_completed": "Übergabe abgeschlossen",
+      "grant.handover_completed": `${OWNER_TIER} übergeben`,
       // A holder's change once confirmed, as its wait begins: an administrator's start of one is `address_change.started`.
       "grant.address_change_started": "Adressänderung bestätigt",
       "grant.address_switched": "Adresse gewechselt",

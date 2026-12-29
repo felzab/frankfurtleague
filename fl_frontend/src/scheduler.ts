@@ -23,14 +23,13 @@ export async function loadJobs(): Promise<{
   drain: () => Promise<void>;
   takeDrainCounts: () => Readonly<Record<FLOutboxResultOutcome, number>>;
 }> {
-  const [saisons, addressChange, schiedsrichter, account, erasure, spielbestaetigungen, grants, mail] = await Promise.all([
+  const [saisons, addressChange, schiedsrichter, account, erasure, spielbestaetigungen, mail] = await Promise.all([
     import("./features/saisons/sweep"),
     import("./features/address-change/sweep"),
     import("./features/schiedsrichter/sweep"),
     import("./features/account/sweep"),
     import("./features/spieler/sweep"),
     import("./features/spielbestaetigungen/sweep"),
-    import("./features/grants/sweep"),
     import("./core/mail/mail"),
   ]);
 
@@ -42,7 +41,6 @@ export async function loadJobs(): Promise<{
       { name: "account", run: account.runAccountSweep },
       { name: "erasure", run: erasure.runErasureSweep },
       { name: "spielbestaetigungen", run: spielbestaetigungen.runSpielbestaetigungSweep },
-      { name: "grants", run: grants.runHandoverPass },
     ],
     drain: mail.drainOutbox,
     takeDrainCounts: mail.takeDrainCounts,

@@ -951,20 +951,9 @@ export const GrantsDeleteGrantParams = zod.object({
 });
 
 /**
- * Stop a waiting handover, the role staying with the owner; only the owner stops one, and every holder in effect is told.
- * @summary Stop a waiting handover
- */
-export const grantsDeleteHandoverPathGrantIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
-
-export const GrantsDeleteHandoverParams = zod.object({
-  grant_id: zod.string().regex(grantsDeleteHandoverPathGrantIdRegExp),
-});
-
-/**
- * Start handing the owner role to an administrator in effect, completing once its wait has passed; the owner stays the owner until then.
+ * Hand the owner role to an administrator in effect, at once, the old owner staying an administrator; every holder is told.
  *
- * Only the owner starts one, and every holder in effect is told the date it completes on. A `dry_run` is refused as
- * the handover would be, and writes nothing.
+ * Only the owner hands it over. A `dry_run` is refused as the handover would be, and writes nothing.
  * @summary Hand the owner role over to an administrator
  */
 export const grantsPostHandoverPathGrantIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");

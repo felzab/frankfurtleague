@@ -85,7 +85,7 @@ async def a_league_she_administered(database: AsyncDatabase) -> None:
     )
     await database[Collection.OUTBOX].insert_many(
         [
-            notice(NAMING_HER_GRANT, ERIKA_ID, "handover", ERIKA),
+            notice(NAMING_HER_GRANT, ERIKA_ID, "address", ERIKA),
             notice(NOT_HERS, CLARA_ID, "granted", CLARA),
             notice(ELSEWHERE, ELSEWHERE_GRANTED_ID, "granted", ERIKA_ELSEWHERE),
         ]
@@ -188,17 +188,3 @@ class TestTheNotices:
         assert left.isdisjoint({NAMING_HER_GRANT, granted, completed})
         assert left >= {NOT_HERS, ELSEWHERE, settled}
         assert sorted(lines) == sorted(f"{Collection.OUTBOX}/{row_id}/data.address" for row_id in (NAMING_HER_GRANT, granted))
-
-    async def test_a_handover_waiting_on_her_row_is_withdrawn_naming_nobody(self, mongo_replica_set_url: str):
-        """The holders hold a date for it, and the grant it waited on is gone."""
-
-        async with on_a_league(mongo_replica_set_url) as (database, client):
-            await database[Collection.GRANTS].update_one({"_id": ERIKA_ID}, {"$set": {"owner_from": NOW}})
-            await erase(database, client)
-
-            found = await queued_for(database, ERIKA_ID)
-
-        assert found == [
-            {"change": "revoked", "stage": "completed", "address": None},
-            {"change": "handover", "stage": "withdrawn", "address": None},
-        ]

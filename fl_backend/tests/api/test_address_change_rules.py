@@ -12,7 +12,7 @@ from app.api.address_change.schemas import (
     FLAddressChangeViewPrevious,
 )
 from app.api.address_change.services import compose_confirmation_update, masked_address
-from app.shared.schemas.bounds import OWNER_WAIT_DAYS
+from app.shared.schemas.bounds import ADDRESS_CHANGE_WAITING_PERIOD_DAYS
 
 
 class TestTheMask:
@@ -35,7 +35,7 @@ class TestAWaitCountsHours:
         """Added to a Berlin value the days would be the wall clock's, and this wait would run an hour long."""
 
         before_the_clock_falls_back = datetime(2026, 10, 24, 12, 30, tzinfo=ZoneInfo("Europe/Berlin"))
-        wait = timedelta(days=OWNER_WAIT_DAYS)
+        wait = timedelta(days=ADDRESS_CHANGE_WAITING_PERIOD_DAYS)
 
         update = compose_confirmation_update(wait=wait, now=before_the_clock_falls_back)
 

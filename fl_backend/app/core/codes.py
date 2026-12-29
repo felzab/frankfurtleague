@@ -66,9 +66,7 @@ class Code(StrEnum):
     ADDRESS_BARRED = auto()
     # 403 and not 409: the refusal is about who asks, and a handover to the asker is what lifts it.
     GRANT_ONLY_OWNER = auto()
-    # 409: stopping the waiting handover is what lifts it.
-    GRANT_HANDOVER_WAITING = auto()
-    # 409: the addition's wait running out is what lifts it, so a handover waits its own days after the addition's.
+    # 409: the addition's wait running out is what lifts it.
     GRANT_NOT_IN_EFFECT = auto()
     BERICHT_NOT_PLAYED = auto()
     BERICHT_NOT_OFFICIATED = auto()

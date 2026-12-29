@@ -85,8 +85,6 @@ type FLAction = Literal[
     "grant.added",
     "grant.removed",
     "grant.addition_withdrawn",
-    "grant.handover_started",
-    "grant.handover_withdrawn",
     "grant.handover_completed",
     "grant.address_change_started",
     "grant.address_switched",

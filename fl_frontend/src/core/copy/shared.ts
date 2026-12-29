@@ -242,8 +242,7 @@ export const COPY = catalogue({
         delete: DELETED,
         activate: "Umgestellt",
         enter: "Eingetragen",
-        // A handover only starts its wait, as its row under „Angekündigt“ says.
-        handOver: "Übergabe angekündigt",
+        handOver: "Übergeben",
         replace: "Ersetzt",
         upload: "Hochgeladen",
         report: "Gemeldet",

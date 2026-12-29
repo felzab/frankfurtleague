@@ -4,7 +4,7 @@ from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
 
 from app.api.grants.crud import owe_in_session, pull_the_list_to_judge
-from app.api.grants.services import compose_handover_end, compose_notice
+from app.api.grants.services import compose_notice
 from app.core.crud import delete_many_from_db
 
 
@@ -30,14 +30,7 @@ async def erase_grants_in_session(
     grant_ids = [grant["_id"] for grant in grants]
 
     # Naming no address: every holder hears that a grant ended, and nothing of whose.
-    notices = [
-        notice
-        for grant in grants
-        for notice in (
-            compose_notice(grant_id=grant["_id"], change="revoked", stage="completed", address=None),
-            *compose_handover_end(grant, address=None),
-        )
-    ]
+    notices = [compose_notice(grant_id=grant["_id"], change="revoked", stage="completed", address=None) for grant in grants]
 
     if grant_ids:
         await delete_many_from_db(collection=grants_collection, db_filter={"_id": {"$in": grant_ids}}, session=session)

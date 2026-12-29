@@ -95,9 +95,6 @@ SYSTEM_WRITES = [
     ("/api/identity/subject", "post"),
     ("/api/identity/sign_in", "post"),
     ("/api/identity/references", "post"),
-    # The grants' comparison: the hourly pass holds no session, and a change made in the database directly has no
-    # administrator to attribute it to.
-    ("/api/grants/handover", "post"),
     # The season-after rule, the lapsed address's clock and the unconfirmed referee's, whichever caller runs them: a
     # timer holds no session, and an activation's press deletes nobody in the administrator's name.
     ("/api/identity/erasure/sweep", "post"),

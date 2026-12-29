@@ -8,8 +8,8 @@ from typing import Any, Final, Literal
 from app.core.codes import Code
 from app.core.exceptions import APIError, FieldFault, link_invalid
 from app.shared.folding import sign_in_identifier
-from app.shared.schemas.bounds import ADDRESS_CHANGE_VALID_HOURS, ADDRESS_CHANGE_WAITING_PERIOD_DAYS, GRANT_WAIT_HOURS, OWNER_WAIT_DAYS
-from app.shared.schemas.literals import FLAddressChangeEndKind, FLAddressChangeWaitsOn, FLAddressChangeWay, FLAdminTier
+from app.shared.schemas.bounds import ADDRESS_CHANGE_VALID_HOURS, ADDRESS_CHANGE_WAITING_PERIOD_DAYS, GRANT_WAIT_HOURS
+from app.shared.schemas.literals import FLAddressChangeEndKind, FLAddressChangeWaitsOn, FLAddressChangeWay
 
 # What the address on file's link shows, one state per step the change waits on, and `release_expired` once the person's own
 # change's question to it lapsed: the page never offers a confirmation the press refuses `link_expired`.
@@ -37,24 +37,13 @@ def valid_until_from(now: datetime) -> datetime:
     return now.astimezone(UTC) + timedelta(hours=ADDRESS_CHANGE_VALID_HOURS)
 
 
-def wait_tier(grant: Mapping[str, Any] | None) -> FLAdminTier | None:
-    """The tier whose wait a change of this grant's address serves, a waiting row's included, and the owner's for a row a handover names."""
-
-    if grant is None:
-        return None
-
-    return "owner" if grant.get("owner_from") is not None else grant["admin_tier"]
-
-
-def wait_after_confirmation(*, way: FLAddressChangeWay, admin_tier: FLAdminTier | None) -> timedelta | None:
+def wait_after_confirmation(*, way: FLAddressChangeWay, holds_a_grant: bool) -> timedelta | None:
     """How long a change waits from the new mailbox's confirmation, `None` where it takes effect at that press."""
 
     if way == "waiting_period":
         return timedelta(days=ADDRESS_CHANGE_WAITING_PERIOD_DAYS)
-    if admin_tier == "owner":
-        return timedelta(days=OWNER_WAIT_DAYS)
 
-    return None if admin_tier is None else timedelta(hours=GRANT_WAIT_HOURS)
+    return timedelta(hours=GRANT_WAIT_HOURS) if holds_a_grant else None
 
 
 def compose_record(

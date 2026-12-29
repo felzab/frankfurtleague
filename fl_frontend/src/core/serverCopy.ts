@@ -39,7 +39,6 @@ import type {
   FLBookingResource,
   FLCardColour,
   FLGrantChange,
-  FLGrantNoticeStage,
   FLKontaktSeat,
   FLOutboxHandout,
   FLOverviewCardName,
@@ -637,49 +636,36 @@ export const SERVER_COPY = catalogue({
     grant: {
       subject: {
         granted: "Neuer Zugang zur Verwaltung",
-        handover: `Übergabe der ${ownerTier} angekündigt`,
+        handover: `Übergabe der ${ownerTier}`,
         address: "Neue Adresse in der Verwaltung",
         revoked: "Zugang zur Verwaltung beendet",
         withdrawn: "Angekündigte Änderung zurückgezogen",
-        /** No pass completes an addition and a removal names its own, so only these two complete what they announced. */
-        completed: {
-          handover: `Übergabe der ${ownerTier} gilt jetzt`,
-          address: "Neue Adresse in der Verwaltung gilt jetzt",
-        },
-      } satisfies Record<FLGrantChange | Exclude<FLGrantNoticeStage, "started" | "completed">, string> & {
-        completed: Record<Exclude<FLGrantChange, "granted" | "revoked">, string>;
-      },
+        /** An announced address change taking effect: a removal and a handover are complete at once, and an addition's wait ends unsaid. */
+        addressCompleted: "Neue Adresse in der Verwaltung gilt jetzt",
+      } satisfies Record<FLGrantChange | "withdrawn" | "addressCompleted", string>,
       lead: {
         granted: (address: string) => `${address} bekommt Zugang zur Verwaltung.`,
-        handover: (address: string) => `Die ${ownerTier} der Verwaltung geht an ${address}.`,
+        handover: (address: string) => `${address} leitet jetzt die Verwaltung.`,
         address: (previous: string, next: string) => `${previous} wechselt zu ${next}.`,
         revoked: (address: string) => `${address} hat keinen Zugang zur Verwaltung mehr.`,
         withdrawn: {
           granted: (address: string) => `${address} bekommt keinen Zugang zur Verwaltung.`,
-          handover: (address: string) => `Die ${ownerTier} geht nicht an ${address}.`,
           address: (previous: string, next: string) => `${previous} wechselt nicht zu ${next}.`,
           /** The same, where the new address is erased. */
           addressKept: (previous: string) => `${previous} bleibt unverändert.`,
         },
-        completed: {
-          handover: (address: string) => `${address} leitet jetzt die Verwaltung.`,
-          address: (previous: string, next: string) => `${previous} ist jetzt zu ${next} gewechselt.`,
-        },
+        addressCompleted: (previous: string, next: string) => `${previous} ist jetzt zu ${next} gewechselt.`,
         /** The same, to the person the notice is about. */
         concerned: {
           granted: "Du bekommst Zugang zur Verwaltung.",
-          handover: `Die ${ownerTier} der Verwaltung geht an dich.`,
+          handover: "Du leitest jetzt die Verwaltung.",
           address: (next: string) => `Deine Adresse wechselt zu ${next}.`,
           revoked: COPY.shared.failure.accessGone,
           withdrawn: {
             granted: "Du bekommst keinen Zugang zur Verwaltung.",
-            handover: `Die ${ownerTier} geht nicht an dich.`,
             address: COPY.shared.addressChange.previousStays,
           },
-          completed: {
-            handover: "Du leitest jetzt die Verwaltung.",
-            address: (next: string) => `Deine Adresse ist jetzt zu ${next} gewechselt.`,
-          },
+          addressCompleted: (next: string) => `Deine Adresse ist jetzt zu ${next} gewechselt.`,
         },
       },
       effectiveFrom: (moment: string) => `Die Änderung gilt ab ${formatInstant(moment)}.`,
@@ -688,8 +674,6 @@ export const SERVER_COPY = catalogue({
       button: "Zur Verwaltung",
       /** An erased person's address, in the subject's place. */
       unnamedAddress: "Eine nicht genannte Adresse",
-      /** The same, as a lead's object after „an“. */
-      unnamedTarget: "eine nicht genannte Adresse",
       /** An erased new address, after „zu“. */
       unnamedNewAddress: "einer nicht genannten Adresse",
     },
@@ -879,7 +863,7 @@ export const SERVER_COPY = catalogue({
       address_change_notice: { name: "E-Mail-Adresse soll sich ändern" },
       address_change_effective: { name: MAIL_NAME.addressChanged },
       address_change_discarded: { name: MAIL_NAME.addressUnchanged },
-      grant: { name: ADMINISTRATION_ACCESS, cases: { handover_owner: `An die ${ownerTier}` } },
+      grant: { name: ADMINISTRATION_ACCESS },
       ban: { name: COPY.shared.ban },
       withdrawal_notice: { name: ADMIN_COPY.withdrawal.object },
       report: { name: ADMIN_COPY.report.object },

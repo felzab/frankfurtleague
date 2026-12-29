@@ -68,7 +68,6 @@
           "grant_barred",
           "address_barred",
           "grant_only_owner",
-          "grant_handover_waiting",
           "grant_not_in_effect",
           "bericht_not_played",
           "bericht_not_officiated",
@@ -1100,8 +1099,6 @@
           "grant.added",
           "grant.removed",
           "grant.addition_withdrawn",
-          "grant.handover_started",
-          "grant.handover_withdrawn",
           "grant.handover_completed",
           "grant.address_change_started",
           "grant.address_switched",
@@ -5106,20 +5103,6 @@
         "title": "FLGrantData",
         "type": "object"
       },
-      "FLGrantHandoverPassResponse": {
-        "properties": {
-          "handed_over": {
-            "minimum": 0.0,
-            "title": "Handed Over",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "handed_over"
-        ],
-        "title": "FLGrantHandoverPassResponse",
-        "type": "object"
-      },
       "FLGrantNoticeStage": {
         "enum": [
           "started",
@@ -5161,26 +5144,13 @@
             "pattern": "^[0-9a-fA-F]{24}$",
             "title": "Id",
             "type": "string"
-          },
-          "owner_from": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Owner From"
           }
         },
         "required": [
           "id",
           "address",
           "admin_tier",
-          "effective_from",
-          "owner_from"
+          "effective_from"
         ],
         "title": "FLGrantRow",
         "type": "object"
@@ -7740,10 +7710,6 @@
         ],
         "title": "FLOwnSaisonsResponse",
         "type": "object"
-      },
-      "FLOwnerWaitDays": {
-        "const": 7,
-        "type": "integer"
       },
       "FLPassFetchTimeoutMs": {
         "const": 65000,
@@ -20303,7 +20269,7 @@
     },
     "/api/grants": {
       "get": {
-        "description": "Every grant by address: its tier, when it holds, and when a handover to it completes.\n\nA future `effective_from` is an addition still waiting, and `owner_from` a handover still waiting.",
+        "description": "Every grant by address: its tier and when it holds, a future `effective_from` being an addition still waiting.",
         "operationId": "grants_get_grants",
         "responses": {
           "200": {
@@ -20379,37 +20345,6 @@
         "x-safe-when": "dry_run"
       }
     },
-    "/api/grants/handover": {
-      "post": {
-        "description": "Move the owner role to the row whose `owner_from` has passed, the old owner staying an administrator, and tell every holder.\n\nLate rather than early where a pass is missed: nothing moves until one runs, and a quiet pass writes nothing.",
-        "operationId": "grants_post_handover_pass",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FLGrantHandoverPassResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "$ref": "#/components/responses/Failure",
-            "description": "A refusal or a fault, its status naming which"
-          }
-        },
-        "security": [
-          {
-            "SystemKey": []
-          }
-        ],
-        "summary": "Complete a handover whose wait has ended",
-        "tags": [
-          "grants"
-        ]
-      }
-    },
     "/api/grants/{grant_id}": {
       "delete": {
         "description": "Remove a grant for good, its address losing access on its next request, or withdraw an addition still waiting.\n\nOnly the owner removes one, the owner's own row leaving only by a handover; every holder in effect and the address named are told.",
@@ -20454,42 +20389,8 @@
       }
     },
     "/api/grants/{grant_id}/handover": {
-      "delete": {
-        "description": "Stop a waiting handover, the role staying with the owner; only the owner stops one, and every holder in effect is told.",
-        "operationId": "grants_delete_handover",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "grant_id",
-            "required": true,
-            "schema": {
-              "pattern": "^[0-9a-fA-F]{24}$",
-              "title": "Grant Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "default": {
-            "$ref": "#/components/responses/Failure",
-            "description": "A refusal or a fault, its status naming which"
-          }
-        },
-        "security": [
-          {
-            "AdminKey": []
-          }
-        ],
-        "summary": "Stop a waiting handover",
-        "tags": [
-          "grants"
-        ]
-      },
       "post": {
-        "description": "Start handing the owner role to an administrator in effect, completing once its wait has passed; the owner stays the owner until then.\n\nOnly the owner starts one, and every holder in effect is told the date it completes on. A `dry_run` is refused as\nthe handover would be, and writes nothing.",
+        "description": "Hand the owner role to an administrator in effect, at once, the old owner staying an administrator; every holder is told.\n\nOnly the owner hands it over. A `dry_run` is refused as the handover would be, and writes nothing.",
         "operationId": "grants_post_handover",
         "parameters": [
           {

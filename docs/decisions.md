@@ -115,9 +115,9 @@ commit that makes the change.
   markup out._
 - **db** — Add a second direct `MongoClient`. _League data reaches the database only through the
   backend, which validates every write._
-- **grants** — Hold a second `owner`; make an owner outside the handover; make a removal wait; send
-  a wait's notice only to the person who started it. _A wait started from a hijacked session must
-  reach people who can raise the alarm._
+- **grants** — Hold a second `owner`; make an owner outside the handover; make a removal or the
+  handover wait; send a wait's notice only to the person who started it. _A wait started from a
+  hijacked session must reach people who can raise the alarm._
 - **migrations** — Add a one-off database migration to the tree, to a test or to a runbook. _It runs
   once against one database, then stays as code nothing runs again._
 - **migrations** — Rehearse a migration on a copy of production. _A downloaded copy puts every

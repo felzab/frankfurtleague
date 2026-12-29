@@ -6,7 +6,7 @@ from pymongo import ASCENDING, ReturnDocument
 from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
 
-from app.api.grants.services import ADMINISTRATION, OWNER, Notice, compose_handover_end, compose_notice, in_effect
+from app.api.grants.services import ADMINISTRATION, OWNER, Notice, compose_notice, in_effect
 from app.api.outbox.schemas import FLGrantData
 from app.api.outbox.services import OwedMail, enqueue_mails
 from app.core.crud import (
@@ -18,8 +18,8 @@ from app.core.crud import (
     pull_whole_from_db,
 )
 from app.core.readonly import ReadCollection
-from app.core.recording import ACT_BY_SYSTEM, record_act
-from app.shared.schemas.bounds import GRANT_WAIT_HOURS, OWNER_WAIT_DAYS
+from app.core.recording import record_act
+from app.shared.schemas.bounds import GRANT_WAIT_HOURS
 from app.shared.schemas.literals import FLAdminTier
 
 
@@ -205,47 +205,6 @@ async def revoke_in_session(
                 change="revoked" if holds else "granted",
                 stage="completed" if holds else "withdrawn",
                 address=str(grant["address"]),
-            ),
-            # A handover waiting on the row ends with it, whose holders were told a date, so that ending is owed too.
-            *compose_handover_end(grant, address=str(grant["address"])),
-        ],
-        outbox_collection=outbox_collection,
-        grants_collection=grants_collection,
-        now=now,
-        session=session,
-    )
-
-
-async def start_the_handover_in_session(
-    grant: Mapping[str, Any],
-    *,
-    grants_collection: AsyncCollection,
-    outbox_collection: AsyncCollection,
-    now: datetime,
-    session: AsyncClientSession,
-) -> None:
-    """Date the named row's handover and owe its notice: the tier moves only at the pass, the owner staying the owner until then."""
-
-    owner_from = now.astimezone(UTC) + timedelta(days=OWNER_WAIT_DAYS)
-    await patch_one_in_db(
-        collection=grants_collection,
-        db_filter={"_id": grant["_id"]},
-        update={"$set": {"owner_from": owner_from}},
-        expected_version=None,
-        session=session,
-        return_document=ReturnDocument.BEFORE,
-    )
-    await record_act(
-        collection=grants_collection, action="grant.handover_started", record_id=grant["_id"], label=str(grant["address"]), session=session
-    )
-    await owe_in_session(
-        [
-            compose_notice(
-                grant_id=grant["_id"],
-                change="handover",
-                stage="started",
-                address=str(grant["address"]),
-                effective_from=owner_from,
             )
         ],
         outbox_collection=outbox_collection,
@@ -255,39 +214,7 @@ async def start_the_handover_in_session(
     )
 
 
-async def stop_the_handover_in_session(
-    grant: Mapping[str, Any],
-    *,
-    grants_collection: AsyncCollection,
-    outbox_collection: AsyncCollection,
-    now: datetime,
-    session: AsyncClientSession,
-) -> None:
-    """Take a waiting handover back: the field is stored only while one waits."""
-
-    await patch_one_in_db(
-        collection=grants_collection,
-        db_filter={"_id": grant["_id"]},
-        update={"$unset": {"owner_from": ""}},
-        expected_version=None,
-        session=session,
-        return_document=ReturnDocument.BEFORE,
-    )
-    await record_act(
-        collection=grants_collection, action="grant.handover_withdrawn", record_id=grant["_id"], label=str(grant["address"]), session=session
-    )
-    await owe_in_session(
-        [
-            compose_notice(grant_id=grant["_id"], change="handover", stage="withdrawn", address=str(grant["address"])),
-        ],
-        outbox_collection=outbox_collection,
-        grants_collection=grants_collection,
-        now=now,
-        session=session,
-    )
-
-
-async def complete_the_handover_in_session(
+async def hand_over_in_session(
     grant: Mapping[str, Any],
     *,
     grants_collection: AsyncCollection,
@@ -307,7 +234,7 @@ async def complete_the_handover_in_session(
     await patch_one_in_db(
         collection=grants_collection,
         db_filter={"_id": grant["_id"]},
-        update={"$set": {"admin_tier": OWNER, "effective_from": now}, "$unset": {"owner_from": ""}},
+        update={"$set": {"admin_tier": OWNER, "effective_from": now}},
         expected_version=None,
         session=session,
         return_document=ReturnDocument.BEFORE,
@@ -315,7 +242,6 @@ async def complete_the_handover_in_session(
     await record_act(
         collection=grants_collection,
         action="grant.handover_completed",
-        by=ACT_BY_SYSTEM,
         record_id=grant["_id"],
         label=str(grant["address"]),
         session=session,

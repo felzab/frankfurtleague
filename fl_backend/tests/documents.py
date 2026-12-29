@@ -639,7 +639,7 @@ def ban_document(address: str, *, until: str, **fields: Any) -> dict[str, Any]:
 
 
 def grant_document(address: str, admin_tier: str, *, effective_from: datetime, **fields: Any) -> dict[str, Any]:
-    """One grant as an addition writes it, `owner_from` stored only while a handover waits, which `fields` then names."""
+    """One grant as an addition writes it."""
 
     return read_back_document(
         Collection.GRANTS,

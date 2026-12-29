@@ -83,16 +83,12 @@ ADDRESS_CHANGE_BOUNDS: Final = (FLAddressChangeValidHours, FLAddressChangeWaitin
 # The largest squad a season's `max_kader_size` may set.
 KADER_SIZE_MAX: Final = 50
 
-# How long an addition, or an administrator's own address change, waits. Each hands out lasting power, so every holder has
-# a day to read of it and reach the owner.
+# How long an addition, or a holder's own address change, waits: each may name a mistyped mailbox, so every holder has a
+# day to read of it and reach the owner before it opens the league's personal data.
 type FLGrantWaitHours = Literal[24]
 GRANT_WAIT_HOURS: Final[FLGrantWaitHours] = 24
 
-# How long a handover, or the owner's own address change, waits: the owner role is the one nobody else can take back.
-type FLOwnerWaitDays = Literal[7]
-OWNER_WAIT_DAYS: Final[FLOwnerWaitDays] = 7
-
-GRANT_BOUNDS: Final = (FLGrantWaitHours, FLOwnerWaitDays)
+GRANT_BOUNDS: Final = (FLGrantWaitHours,)
 
 # How long an ended change's record is kept, holding no address, so each link answers what became of it.
 ADDRESS_CHANGE_RETENTION_DAYS: Final = 30

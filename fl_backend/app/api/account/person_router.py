@@ -201,7 +201,7 @@ async def post_address_change(
             address=identifier,
             way="account",
             valid_until=record["valid_until"],
-            holder=holdings.waits_as,
+            holder=None if holdings.grant is None else holdings.grant["admin_tier"],
             outbox_collection=outbox_collection,
             now=germany_now,
             session=session,

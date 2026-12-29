@@ -33,7 +33,7 @@ from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.db import CLIENT_OPTIONS
 from app.core.exceptions import APIError, DocumentNotFoundError
-from app.shared.schemas.bounds import ADDRESS_CHANGE_VALID_HOURS, ADDRESS_CHANGE_WAITING_PERIOD_DAYS, GRANT_WAIT_HOURS, OWNER_WAIT_DAYS
+from app.shared.schemas.bounds import ADDRESS_CHANGE_VALID_HOURS, ADDRESS_CHANGE_WAITING_PERIOD_DAYS, GRANT_WAIT_HOURS
 from app.shared.schemas.confirmation import FLTokenPayload
 from app.shared.schemas.kontakt import FLEmailPayload
 from app.shared.tokens import hash_token
@@ -786,18 +786,11 @@ async def told(database: AsyncDatabase) -> list[tuple[str, str, str | None, str 
 
 
 class TestAHoldersOwnChange:
-    @pytest.mark.parametrize(
-        ("holder", "wait"),
-        [
-            pytest.param(EMAIL, timedelta(hours=GRANT_WAIT_HOURS), id="an administrator's waits a day"),
-            pytest.param(OWNER, timedelta(days=OWNER_WAIT_DAYS), id="the owner's waits a week"),
-        ],
-    )
-    async def test_it_waits_whole_while_the_old_address_holds_the_grant_and_switches_at_its_date(
-        self, mongo_replica_set_url: str, holder: str, wait: timedelta
-    ):
-        """Switched at the press, a stolen mailbox carries the grant before any holder could read of it; early, the owner's week is gone."""
+    @pytest.mark.parametrize("holder", [pytest.param(EMAIL, id="an administrator's"), pytest.param(OWNER, id="the owner's")])
+    async def test_it_waits_whole_while_the_old_address_holds_the_grant_and_switches_at_its_date(self, mongo_replica_set_url: str, holder: str):
+        """Switched at the press, a stolen mailbox carries the grant before any holder could read of it."""
 
+        wait = timedelta(hours=GRANT_WAIT_HOURS)
         async with on_a_person(mongo_replica_set_url) as (database, client):
             if holder == EMAIL:
                 await granted(database)
@@ -958,19 +951,6 @@ class TestAHoldersOwnChange:
             found = [notice for notice in await told(database) if notice[0] == "withdrawn"]
 
         assert found == [("withdrawn", address, named, None, None) for address in sorted(recipients)]
-
-    async def test_a_row_a_handover_names_waits_the_owner_s_week_and_its_mails_say_so(self, mongo_replica_set_url: str):
-        """A day's wait would land after the role did, and the mailbox holding the owner's role would have moved in a day."""
-
-        async with on_a_person(mongo_replica_set_url) as (database, client):
-            grant = await granted(database)
-            await database[Collection.GRANTS].update_one({"_id": grant}, {"$set": {"owner_from": NOW + timedelta(days=1)}})
-            minted = await start(database, client)
-            answered = await answer(database, client, minted.token)
-            effective_from, holders = answered.effective_from, minted.holders
-
-        assert effective_from == (NOW + timedelta(days=OWNER_WAIT_DAYS)).astimezone(UTC)
-        assert holders == {"stop_token": "owner", "token": "owner"}
 
     async def test_a_lost_mailbox_start_landing_beside_an_addition_of_its_address_meets_the_grant(self, mongo_replica_set_url: str):
         """Unanchored, the two share no row and both commit: a change an administrator may not start stands at a grant."""
@@ -1301,13 +1281,12 @@ class TestTheTool:
 
         assert found is None
 
-    @pytest.mark.parametrize(("way", "holders"), [("account", ["owner", "owner"]), ("waiting_period", [None, None])])
+    @pytest.mark.parametrize(("way", "holders"), [("account", ["administration", "administration"]), ("waiting_period", [None, None])])
     async def test_a_re_send_words_the_wait_the_first_link_worded(self, mongo_replica_set_url: str, way: str, holders: list[str | None]):
         """The link's mail words the wait: a holder's own change serves their tier's, and a lost-mailbox change the league's."""
 
         async with on_a_person(mongo_replica_set_url) as (database, client):
-            grant = await granted(database)
-            await database[Collection.GRANTS].update_one({"_id": grant}, {"$set": {"owner_from": NOW + timedelta(days=1)}})
+            await granted(database)
             minted = await (start(database, client) if way == "account" else administrator_starts(database, client, operator=OWNER))
             sent = await resend(database, client, minted.id, operator=OWNER, germany_now=NOW + timedelta(hours=2))
             found = [minted.holders["token"], sent.holders["token"]]

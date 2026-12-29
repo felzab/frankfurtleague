@@ -9,11 +9,10 @@ from app.api.address_change.services import build_address_filter
 from app.api.ban_list.crud import address_is_barred
 from app.api.grants.crud import (
     grant_in_session,
+    hand_over_in_session,
     pull_the_list_to_judge,
     read_grants,
     revoke_in_session,
-    start_the_handover_in_session,
-    stop_the_handover_in_session,
 )
 from app.api.grants.guard import ADMIN_TIER
 from app.api.grants.schemas import FLGrantRemovedResponse, FLGrantRow, FLGrantsListResponse
@@ -50,10 +49,7 @@ router = APIRouter(
 
 @router.get("", summary="List who may enter the administration")
 async def get_grants(grants_collection: GrantsReadCollection) -> FLGrantsListResponse:
-    """Every grant by address: its tier, when it holds, and when a handover to it completes.
-
-    A future `effective_from` is an addition still waiting, and `owner_from` a handover still waiting.
-    """
+    """Every grant by address: its tier and when it holds, a future `effective_from` being an addition still waiting."""
 
     rows = await read_grants(grants_collection=grants_collection)
 
@@ -184,10 +180,9 @@ async def post_handover(
     germany_now: GermanyNow,
     dry_run: DryRun = False,
 ) -> None:
-    """Start handing the owner role to an administrator in effect, completing once its wait has passed; the owner stays the owner until then.
+    """Hand the owner role to an administrator in effect, at once, the old owner staying an administrator; every holder is told.
 
-    Only the owner starts one, and every holder in effect is told the date it completes on. A `dry_run` is refused as
-    the handover would be, and writes nothing.
+    Only the owner hands it over. A `dry_run` is refused as the handover would be, and writes nothing.
     """
 
     async def judge(grants: Sequence[Mapping[str, Any]], session: AsyncClientSession) -> Mapping[str, Any]:
@@ -198,7 +193,7 @@ async def post_handover(
             raise DocumentNotFoundError()
 
         refuse(find_owner_row_refusal(grant=grant))
-        refuse(find_handover_refusal(grant=grant, grants=grants, now=germany_now))
+        refuse(find_handover_refusal(grant=grant, now=germany_now))
         barred = await address_is_barred(ban_list_collection=ban_list_collection, address=str(grant["address"]), session=session)
         # A gate: the handover sends no address, so the stored grant's names no box.
         refuse(as_judged_on_stored_state(find_barred_refusal(barred=barred)))
@@ -208,10 +203,10 @@ async def post_handover(
         await judge(await read_grants(grants_collection=grants_collection, session=session), session)
         return
 
-    async def judge_and_start(session: AsyncClientSession) -> None:
+    async def judge_and_hand_over(session: AsyncClientSession) -> None:
         grants = await pull_the_list_to_judge(grants_collection=grants_collection, session=session)
         grant = await judge(grants, session)
-        await start_the_handover_in_session(
+        await hand_over_in_session(
             grant,
             grants_collection=grants_collection,
             outbox_collection=outbox_collection,
@@ -219,35 +214,4 @@ async def post_handover(
             session=session,
         )
 
-    await transact(db, judge_and_start)
-
-
-@router.delete(f"{by_id('grant_id')}/handover", status_code=status.HTTP_204_NO_CONTENT, summary="Stop a waiting handover")
-async def delete_handover(
-    grant_id: CustomObjectId,
-    grants_collection: GrantsCollection,
-    outbox_collection: OutboxCollection,
-    db: DBClient,
-    operator: ActorEmail,
-    signed_in: Annotated[SessionActor, Depends(verify_admin_actor)],
-    germany_now: GermanyNow,
-) -> None:
-    """Stop a waiting handover, the role staying with the owner; only the owner stops one, and every holder in effect is told."""
-
-    async def judge_and_stop(session: AsyncClientSession) -> None:
-        grants = await pull_the_list_to_judge(grants_collection=grants_collection, session=session)
-        refuse(find_only_owner_refusal(actor=operator, auth_time=signed_in.auth_time, grants=grants))
-
-        grant = next((row for row in grants if row["_id"] == grant_id and row.get("owner_from") is not None), None)
-        if grant is None:
-            raise DocumentNotFoundError()
-
-        await stop_the_handover_in_session(
-            grant,
-            grants_collection=grants_collection,
-            outbox_collection=outbox_collection,
-            now=germany_now,
-            session=session,
-        )
-
-    await transact(db, judge_and_stop)
+    await transact(db, judge_and_hand_over)

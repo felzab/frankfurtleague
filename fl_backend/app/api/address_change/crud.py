@@ -19,7 +19,6 @@ from app.api.address_change.services import (
     build_owed_carry_filter,
     compose_end_update,
     masked_address,
-    wait_tier,
 )
 from app.api.grants.crud import move_the_grant_in_session, owe_in_session, pull_the_list_to_judge
 from app.api.grants.schemas import FLGrantNoticeStage
@@ -87,12 +86,8 @@ class Holdings:
     # Every registration, its pupil's confirmation or not: an open one left here, an admission would make a second person,
     # and a declined one an erasure of the new address would miss until its days are out.
     registrierungen: Sequence[Mapping[str, Any]]
-    # The grant row, a waiting one too: it moves with the rest, and its tier sets how long the change waits.
+    # The grant row, a waiting one too: it moves with the rest, and the change waits for it.
     grant: Mapping[str, Any] | None
-
-    @property
-    def waits_as(self) -> FLAdminTier | None:
-        return wait_tier(self.grant)
 
     @property
     def empty(self) -> bool:

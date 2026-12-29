@@ -31,7 +31,6 @@ const grant = (address: string, overrides: Partial<FLGrantRow> = {}): FLGrantRow
   address,
   admin_tier: "administration",
   effective_from: PAST,
-  owner_from: null,
   ...overrides,
 });
 
@@ -106,15 +105,14 @@ describe("who holds access and what waits", () => {
 describe("the owner's acts", () => {
   /* An act left off tells an administrator nothing of who may run it, nor the owner why their own row holds none. */
   it("show an administrator every act, on the toolbar and on every row, locked as the owner's alone", async () => {
-    const handover = grant("anna@example.org", { owner_from: FUTURE });
+    const addition = grant("neu@example.org", { effective_from: FUTURE });
 
     await arriveAs({ email: "anna@example.org", admin: true });
-    const { create, side, active, waiting } = await read([THE_OWNER, handover]);
+    const { create, side, active, waiting } = await read([THE_OWNER, grant("anna@example.org"), addition]);
 
     const ownerOnly = ADMIN_COPY.administrators.ownerOnly;
     expect([create.locked, side.locked]).toStrictEqual([ownerOnly, ownerOnly]);
     expect(actsOf([...active, ...waiting])).toStrictEqual([ownerOnly, ownerOnly, ownerOnly]);
-    expect(addresses(waiting)).toStrictEqual(["anna@example.org"]);
   });
 
   /* The owner's address is folded on the grant and spelled as signed in on the session. */
@@ -130,17 +128,15 @@ describe("the owner's acts", () => {
     expect(actsOf(active)).toStrictEqual([COPY.shared.afterHandover, "runs"]);
   });
 
-  it("offer the handover from the administrators in effect, locked while one waits or none stands to take over", async () => {
+  it("offer the handover from the administrators in effect, locked while none stands to take over", async () => {
     const waitingAddition = grant("neu@example.org", { effective_from: FUTURE });
 
     const open = await read([THE_OWNER, grant("anna@example.org"), waitingAddition]);
-    const locked = await read([THE_OWNER, grant("anna@example.org", { owner_from: FUTURE })]);
     const alone = await read([THE_OWNER, waitingAddition]);
 
     const select = open.side.children as ReactElement<{ options: ReadonlyArray<{ id: string }> }>;
     expect(select.props.options.map(({ id }) => id)).toStrictEqual(["anna@example.org"]);
     expect(open.side.locked).toBeUndefined();
-    expect(locked.side.locked).toBe(ADMIN_COPY.administrators.handoverRunning);
     expect(alone.side.locked).toBe(ADMIN_COPY.administrators.noAdministrator);
   });
 });

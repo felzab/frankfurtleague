@@ -61,7 +61,6 @@ import type {
   FLErasurePayload,
   FLErasureSweepResponse,
   FLErasureViewResponse,
-  FLGrantHandoverPassResponse,
   FLGrantRemovedResponse,
   FLGrantsListResponse,
   FLInvitationMailPayload,
@@ -966,9 +965,7 @@ export const getGrantsGetGrantsUrl = () => {
 };
 
 /**
- * Every grant by address: its tier, when it holds, and when a handover to it completes.
- *
- * A future `effective_from` is an addition still waiting, and `owner_from` a handover still waiting.
+ * Every grant by address: its tier and when it holds, a future `effective_from` being an addition still waiting.
  * @summary List who may enter the administration
  */
 export const grantsGetGrants = async (options?: Parameters<typeof adminKeyTransport>[1]): Promise<FLGrantsListResponse> => {
@@ -1004,23 +1001,6 @@ export const grantsPostGrant = async (
   });
 };
 
-export const getGrantsPostHandoverPassUrl = () => {
-  return `/api/grants/handover`;
-};
-
-/**
- * Move the owner role to the row whose `owner_from` has passed, the old owner staying an administrator, and tell every holder.
- *
- * Late rather than early where a pass is missed: nothing moves until one runs, and a quiet pass writes nothing.
- * @summary Complete a handover whose wait has ended
- */
-export const grantsPostHandoverPass = async (options?: Parameters<typeof systemKeyTransport>[1]): Promise<FLGrantHandoverPassResponse> => {
-  return systemKeyTransport<FLGrantHandoverPassResponse>(getGrantsPostHandoverPassUrl(), {
-    ...options,
-    method: "POST",
-  });
-};
-
 export const getGrantsDeleteGrantUrl = (grantId: string) => {
   return `/api/grants/${encodeURIComponent(String(grantId))}`;
 };
@@ -1041,21 +1021,6 @@ export const grantsDeleteGrant = async (
   });
 };
 
-export const getGrantsDeleteHandoverUrl = (grantId: string) => {
-  return `/api/grants/${encodeURIComponent(String(grantId))}/handover`;
-};
-
-/**
- * Stop a waiting handover, the role staying with the owner; only the owner stops one, and every holder in effect is told.
- * @summary Stop a waiting handover
- */
-export const grantsDeleteHandover = async (grantId: string, options?: Parameters<typeof adminKeyTransport>[1]): Promise<void> => {
-  return adminKeyTransport<void>(getGrantsDeleteHandoverUrl(grantId), {
-    ...options,
-    method: "DELETE",
-  });
-};
-
 export const getGrantsPostHandoverUrl = (grantId: string, params?: GrantsPostHandoverParams) => {
   const stringifiedParams = serializeQuery(params);
 
@@ -1065,10 +1030,9 @@ export const getGrantsPostHandoverUrl = (grantId: string, params?: GrantsPostHan
 };
 
 /**
- * Start handing the owner role to an administrator in effect, completing once its wait has passed; the owner stays the owner until then.
+ * Hand the owner role to an administrator in effect, at once, the old owner staying an administrator; every holder is told.
  *
- * Only the owner starts one, and every holder in effect is told the date it completes on. A `dry_run` is refused as
- * the handover would be, and writes nothing.
+ * Only the owner hands it over. A `dry_run` is refused as the handover would be, and writes nothing.
  * @summary Hand the owner role over to an administrator
  */
 export const grantsPostHandover = async (

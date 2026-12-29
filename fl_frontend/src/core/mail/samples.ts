@@ -432,11 +432,8 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
       { ...MAILED, key: "granted_withdrawn", data: GRANT_ENDED },
       { ...MAILED, key: "revoked", data: { ...GRANT_ENDED, change: "revoked", stage: "completed" } },
       { ...MAILED, key: "revoked_own", data: { ...GRANT_ENDED, change: "revoked", stage: "completed", concerned: true } },
-      { ...MAILED, key: "handover", data: { ...HELD, change: "handover" } },
-      { ...MAILED, key: "handover_own", data: { ...HELD, change: "handover", concerned: true } },
-      { ...MAILED, key: "handover_owner", data: { ...HELD, change: "handover", owner: true } },
-      { ...MAILED, key: "handover_withdrawn", data: { ...GRANT_ENDED, change: "handover" } },
-      { ...MAILED, key: "handover_completed", data: { ...GRANT_ENDED, change: "handover", stage: "completed" } },
+      { ...MAILED, key: "handover", data: { ...GRANT_ENDED, change: "handover", stage: "completed" } },
+      { ...MAILED, key: "handover_own", data: { ...GRANT_ENDED, change: "handover", stage: "completed", concerned: true, owner: true } },
       { ...MAILED, key: "address", data: { ...HELD, change: "address", new_address: MASKED_ADDRESS } },
       { ...MAILED, key: "address_withdrawn", data: { ...GRANT_ENDED, change: "address", new_address: MASKED_ADDRESS } },
       // The new address is erased, so the notice names the standing one alone.

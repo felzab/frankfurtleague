@@ -453,11 +453,9 @@ class MadeUpLeague:
         ]
 
     def _grants(self) -> None:
-        # The owner and administrators in effect a day ago, so every session since holds its grant, an addition waiting, and a
-        # handover whose wait outlasts any run, or the first pass would take the owner's role from the owner's journey.
+        # The owner and administrators in effect a day ago, so every session since holds its grant, and an addition waiting.
         self.in_effect = self.now - timedelta(hours=24)
         self.waiting = self.now + timedelta(hours=12)
-        handover_waiting = self.now + timedelta(days=6)
         administrators = PEOPLE["administrators"]
         self.grants = [
             grant_document(PEOPLE["owner"], "owner", effective_from=self.in_effect),
@@ -465,7 +463,7 @@ class MadeUpLeague:
             grant_document(administrators["editor"], "administration", effective_from=self.in_effect),
             grant_document(administrators["setup"], "administration", effective_from=self.in_effect),
             grant_document(administrators["waiting"], "administration", effective_from=self.waiting),
-            grant_document(administrators["successor"], "administration", effective_from=self.in_effect, owner_from=handover_waiting),
+            grant_document(administrators["successor"], "administration", effective_from=self.in_effect),
             # The holder whose own address change waits (`holder_change`).
             grant_document(administrators["moving"], "administration", effective_from=self.in_effect),
             grant_document(administrators["banning"], "administration", effective_from=self.in_effect),
@@ -1387,7 +1385,7 @@ class MadeUpLeague:
 
         self.address_changes = [
             address_change(access["changing"]["address"], "waiting_period", "noll", valid_until=self.waiting),
-            # Its wait outlasts any run, as a handover's does: the hourly pass switches an address whose date has passed.
+            # Its wait outlasts any run: the hourly pass switches an address whose date has passed.
             address_change(
                 PEOPLE["administrators"]["moving"],
                 "account",

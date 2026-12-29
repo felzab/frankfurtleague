@@ -187,10 +187,10 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
 - **Administration access and the ban list** (`grants`, `ban_list`).
   - Purpose and basis: who may administer the league, and refusing an address the league declined;
     Art. 6(1)(f).
-  - People and data: a grant's address and tier, in plain, a waiting addition's or handover's date
-    among them; a ban's barred address, in plain, its free-text reason and the last season it
-    covers. An administrator's address also stands on each referee row whose licence they looked at,
-    until that licence has run out.
+  - People and data: a grant's address and tier, in plain, a waiting addition's date among them; a
+    ban's barred address, in plain, its free-text reason and the last season it covers. An
+    administrator's address also stands on each referee row whose licence they looked at, until that
+    licence has run out.
   - Recipients: administrators, of a grant's and a ban's rows. Every holder in effect and the person
     named, by mail, of each change of access. That mail names the address it concerns, save an
     erasure's, which names none, and it names nobody who acted.

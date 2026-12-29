@@ -34,7 +34,6 @@ export const Code = {
   grant_barred: "grant_barred",
   address_barred: "address_barred",
   grant_only_owner: "grant_only_owner",
-  grant_handover_waiting: "grant_handover_waiting",
   grant_not_in_effect: "grant_not_in_effect",
   bericht_not_played: "bericht_not_played",
   bericht_not_officiated: "bericht_not_officiated",
@@ -566,8 +565,6 @@ export const FLAction = {
   grantadded: "grant.added",
   grantremoved: "grant.removed",
   grantaddition_withdrawn: "grant.addition_withdrawn",
-  granthandover_started: "grant.handover_started",
-  granthandover_withdrawn: "grant.handover_withdrawn",
   granthandover_completed: "grant.handover_completed",
   grantaddress_change_started: "grant.address_change_started",
   grantaddress_switched: "grant.address_switched",
@@ -2212,11 +2209,6 @@ export interface FLGrantData {
   stage: FLGrantNoticeStage;
 }
 
-export interface FLGrantHandoverPassResponse {
-  /** @minimum 0 */
-  handed_over: number;
-}
-
 /**
  * The address a removal or a withdrawal took the grant from, as the sign-in folds it.
  */
@@ -2233,7 +2225,6 @@ export interface FLGrantRow {
   effective_from: string;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   id: string;
-  owner_from: string | null;
 }
 
 export type FLGrantWaitHours = 24;
@@ -3702,8 +3693,6 @@ export interface FLSaisonFrameEntry {
 export interface FLOwnSaisonsResponse {
   saisons: FLSaisonFrameEntry[];
 }
-
-export type FLOwnerWaitDays = 7;
 
 export type FLPassFetchTimeoutMs = 65000;
 
