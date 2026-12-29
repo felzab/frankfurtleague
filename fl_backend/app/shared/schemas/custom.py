@@ -148,11 +148,15 @@ CustomVersion = Annotated[int, Field(ge=0)]
 # carry the newlines and tabs they exclude.
 # The final digit sits outside the class, so no accepted value is punctuation and spaces alone: such
 # a value is stored and shown as a number, and nobody can ring it.
-PHONE_REGEX = r"^([+]?[ 0-9\-().]{2,19}[0-9])$"
+PHONE_REGEX = r"^([+]?[ 0-9\-()./]{2,19}[0-9])$"
 
-# Unicode letters and the separators a real name uses, because an ASCII rule would refuse `Körner`.
+# Unicode letters, the marks no composed letter holds, and the separators a real name uses, because an ASCII rule would
+# refuse `Körner`. It judges what `plain_name` leaves.
 # On the write payloads only: a read model refusing a stored name 500s the response for one bad row.
-PERSON_NAME_PATTERN = r"^\p{L}[\p{L}\-' ]*$"
+PERSON_NAME_PATTERN = r"^\p{L}[\p{L}\p{M}\-'. ]*$"
+
+# What `plain_name` turns into `PERSON_NAME_PATTERN`: the apostrophes, hyphens and spaces a phone or a copied text sets.
+PERSON_NAME_INPUT_PATTERN = r"^\s*\p{L}[\p{L}\p{M}\-\u2010\u2011\u2013'\u2019\u2018\u02bc\u00b4`.\s]*$"
 
 # On a payload the base's strip takes a line break at either edge first, so the pattern refuses one inside the text.
 SINGLE_LINE_PATTERN = r"^[^\x00\n\v\f\r\u0085\u2028\u2029]*$"

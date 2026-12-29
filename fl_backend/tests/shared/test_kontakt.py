@@ -1,5 +1,7 @@
+from typing import Annotated
+
 import pytest
-from pydantic import BaseModel, TypeAdapter, ValidationError
+from pydantic import BaseModel, StringConstraints, TypeAdapter, ValidationError
 
 from app.api.address_change.schemas import FLAddressChangeMove, FLAddressChangeRecord
 from app.api.outbox.schemas import FLOutboxRow
@@ -8,7 +10,8 @@ from app.api.schiedsrichter.schemas import FLSchiedsrichterKontaktRecord
 from app.api.spieler.schemas import FLSpielerRecord
 from app.api.teams.schemas import FLKontaktpersonRecord
 from app.shared.schemas.bounds import KONTAKT_EMAIL_MAX_LENGTH
-from app.shared.schemas.kontakt import FLKontakt, FLKontaktPayload
+from app.shared.schemas.custom import PERSON_NAME_INPUT_PATTERN
+from app.shared.schemas.kontakt import CustomKontaktName, FLKontakt, FLKontaktPayload
 
 
 # Every domain label stays under the 63-octet cap, so a boundary case can only fail on the total.
@@ -46,6 +49,33 @@ def test_accepts_an_international_phone_number_with_spaces(kontakt):
 def test_coerces_an_empty_telephone_to_none(kontakt):
     """An untouched telephone box must not fail validation: empty means not provided, never malformed."""
     assert FLKontaktPayload.model_validate(kontakt(phone="")).phone is None
+
+
+def test_accepts_a_phone_number_written_with_a_slash(kontakt):
+    assert FLKontaktPayload.model_validate(kontakt(phone="069/90009123")).phone == "069/90009123"
+
+
+@pytest.mark.parametrize(
+    ("typed", "stored"),
+    [
+        pytest.param("O\u2019Neill", "O'Neill", id="a phone's apostrophe"),
+        pytest.param("St. Clair", "St. Clair", id="a full stop"),
+        pytest.param("M\u00fcller\u2011L\u00fcdenscheidt", "M\u00fcller-L\u00fcdenscheidt", id="a copied hyphen"),
+        pytest.param("Anna\u00a0Lena ", "Anna Lena", id="a copied space"),
+        pytest.param("Ju\u0308rgen", "J\u00fcrgen", id="an umlaut in two characters"),
+    ],
+)
+def test_a_name_typed_on_another_keyboard_is_stored_plain(typed: str, stored: str):
+    """Refused, a pupil reads their own name marked wrong; the page judges by the published pattern, so it admits the same."""
+
+    assert TypeAdapter(CustomKontaktName).validate_python(typed) == stored
+    assert TypeAdapter(Annotated[str, StringConstraints(pattern=PERSON_NAME_INPUT_PATTERN)]).validate_python(typed) == typed
+
+
+@pytest.mark.parametrize("typed", ["4711", "Max <b>", "-", "", "Max_Weber"])
+def test_a_name_holding_anything_else_is_refused(typed: str):
+    with pytest.raises(ValidationError):
+        TypeAdapter(CustomKontaktName).validate_python(typed)
 
 
 class TestTheAddressIsRequired:

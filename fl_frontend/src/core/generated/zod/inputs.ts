@@ -398,36 +398,54 @@ export const bewerbungenPostBewerbungBodyKontakteAnsprechpersonEmailMax = 254;
 export const bewerbungenPostBewerbungBodyKontakteAnsprechpersonFirstNameMin = 1;
 export const bewerbungenPostBewerbungBodyKontakteAnsprechpersonFirstNameMax = 80;
 
-export const bewerbungenPostBewerbungBodyKontakteAnsprechpersonFirstNameRegExp = new RegExp("^\\p{L}[\\p{L}\\-' ]*$", "u");
+export const bewerbungenPostBewerbungBodyKontakteAnsprechpersonFirstNameRegExp = new RegExp(
+  "^\\s*\\p{L}[\\p{L}\\p{M}\\-\\u2010\\u2011\\u2013'\\u2019\\u2018\\u02bc\\u00b4`.\\s]*$",
+  "u",
+);
 export const bewerbungenPostBewerbungBodyKontakteAnsprechpersonLastNameMin = 1;
 export const bewerbungenPostBewerbungBodyKontakteAnsprechpersonLastNameMax = 80;
 
-export const bewerbungenPostBewerbungBodyKontakteAnsprechpersonLastNameRegExp = new RegExp("^\\p{L}[\\p{L}\\-' ]*$", "u");
-export const bewerbungenPostBewerbungBodyKontakteAnsprechpersonPhoneRegExp = new RegExp("^([+]?[ 0-9\\-().]{2,19}[0-9])$");
+export const bewerbungenPostBewerbungBodyKontakteAnsprechpersonLastNameRegExp = new RegExp(
+  "^\\s*\\p{L}[\\p{L}\\p{M}\\-\\u2010\\u2011\\u2013'\\u2019\\u2018\\u02bc\\u00b4`.\\s]*$",
+  "u",
+);
+export const bewerbungenPostBewerbungBodyKontakteAnsprechpersonPhoneRegExp = new RegExp("^([+]?[ 0-9\\-()./]{2,19}[0-9])$");
 export const bewerbungenPostBewerbungBodyKontakteStellvertretungEmailMin = 1;
 export const bewerbungenPostBewerbungBodyKontakteStellvertretungEmailMax = 254;
 
 export const bewerbungenPostBewerbungBodyKontakteStellvertretungFirstNameMin = 1;
 export const bewerbungenPostBewerbungBodyKontakteStellvertretungFirstNameMax = 80;
 
-export const bewerbungenPostBewerbungBodyKontakteStellvertretungFirstNameRegExp = new RegExp("^\\p{L}[\\p{L}\\-' ]*$", "u");
+export const bewerbungenPostBewerbungBodyKontakteStellvertretungFirstNameRegExp = new RegExp(
+  "^\\s*\\p{L}[\\p{L}\\p{M}\\-\\u2010\\u2011\\u2013'\\u2019\\u2018\\u02bc\\u00b4`.\\s]*$",
+  "u",
+);
 export const bewerbungenPostBewerbungBodyKontakteStellvertretungLastNameMin = 1;
 export const bewerbungenPostBewerbungBodyKontakteStellvertretungLastNameMax = 80;
 
-export const bewerbungenPostBewerbungBodyKontakteStellvertretungLastNameRegExp = new RegExp("^\\p{L}[\\p{L}\\-' ]*$", "u");
-export const bewerbungenPostBewerbungBodyKontakteStellvertretungPhoneRegExp = new RegExp("^([+]?[ 0-9\\-().]{2,19}[0-9])$");
+export const bewerbungenPostBewerbungBodyKontakteStellvertretungLastNameRegExp = new RegExp(
+  "^\\s*\\p{L}[\\p{L}\\p{M}\\-\\u2010\\u2011\\u2013'\\u2019\\u2018\\u02bc\\u00b4`.\\s]*$",
+  "u",
+);
+export const bewerbungenPostBewerbungBodyKontakteStellvertretungPhoneRegExp = new RegExp("^([+]?[ 0-9\\-()./]{2,19}[0-9])$");
 export const bewerbungenPostBewerbungBodyKontakteTrainerEmailMin = 1;
 export const bewerbungenPostBewerbungBodyKontakteTrainerEmailMax = 254;
 
 export const bewerbungenPostBewerbungBodyKontakteTrainerFirstNameMin = 1;
 export const bewerbungenPostBewerbungBodyKontakteTrainerFirstNameMax = 80;
 
-export const bewerbungenPostBewerbungBodyKontakteTrainerFirstNameRegExp = new RegExp("^\\p{L}[\\p{L}\\-' ]*$", "u");
+export const bewerbungenPostBewerbungBodyKontakteTrainerFirstNameRegExp = new RegExp(
+  "^\\s*\\p{L}[\\p{L}\\p{M}\\-\\u2010\\u2011\\u2013'\\u2019\\u2018\\u02bc\\u00b4`.\\s]*$",
+  "u",
+);
 export const bewerbungenPostBewerbungBodyKontakteTrainerLastNameMin = 1;
 export const bewerbungenPostBewerbungBodyKontakteTrainerLastNameMax = 80;
 
-export const bewerbungenPostBewerbungBodyKontakteTrainerLastNameRegExp = new RegExp("^\\p{L}[\\p{L}\\-' ]*$", "u");
-export const bewerbungenPostBewerbungBodyKontakteTrainerPhoneRegExp = new RegExp("^([+]?[ 0-9\\-().]{2,19}[0-9])$");
+export const bewerbungenPostBewerbungBodyKontakteTrainerLastNameRegExp = new RegExp(
+  "^\\s*\\p{L}[\\p{L}\\p{M}\\-\\u2010\\u2011\\u2013'\\u2019\\u2018\\u02bc\\u00b4`.\\s]*$",
+  "u",
+);
+export const bewerbungenPostBewerbungBodyKontakteTrainerPhoneRegExp = new RegExp("^([+]?[ 0-9\\-()./]{2,19}[0-9])$");
 export const bewerbungenPostBewerbungBodySaisonIdMin = 4;
 export const bewerbungenPostBewerbungBodySaisonIdMax = 4;
 
@@ -858,12 +876,18 @@ export const bewerbungenPostKontaktSeatBodyEmailMax = 254;
 export const bewerbungenPostKontaktSeatBodyFirstNameMin = 1;
 export const bewerbungenPostKontaktSeatBodyFirstNameMax = 80;
 
-export const bewerbungenPostKontaktSeatBodyFirstNameRegExp = new RegExp("^\\p{L}[\\p{L}\\-' ]*$", "u");
+export const bewerbungenPostKontaktSeatBodyFirstNameRegExp = new RegExp(
+  "^\\s*\\p{L}[\\p{L}\\p{M}\\-\\u2010\\u2011\\u2013'\\u2019\\u2018\\u02bc\\u00b4`.\\s]*$",
+  "u",
+);
 export const bewerbungenPostKontaktSeatBodyLastNameMin = 1;
 export const bewerbungenPostKontaktSeatBodyLastNameMax = 80;
 
-export const bewerbungenPostKontaktSeatBodyLastNameRegExp = new RegExp("^\\p{L}[\\p{L}\\-' ]*$", "u");
-export const bewerbungenPostKontaktSeatBodyPhoneRegExp = new RegExp("^([+]?[ 0-9\\-().]{2,19}[0-9])$");
+export const bewerbungenPostKontaktSeatBodyLastNameRegExp = new RegExp(
+  "^\\s*\\p{L}[\\p{L}\\p{M}\\-\\u2010\\u2011\\u2013'\\u2019\\u2018\\u02bc\\u00b4`.\\s]*$",
+  "u",
+);
+export const bewerbungenPostKontaktSeatBodyPhoneRegExp = new RegExp("^([+]?[ 0-9\\-()./]{2,19}[0-9])$");
 export const bewerbungenPostKontaktSeatBodyVersionMin = 0;
 
 export const BewerbungenPostKontaktSeatBody = zod
@@ -1285,11 +1309,17 @@ export const registrierungenPostRegistrierungBodyEmailMax = 254;
 export const registrierungenPostRegistrierungBodyFirstNameMin = 1;
 export const registrierungenPostRegistrierungBodyFirstNameMax = 80;
 
-export const registrierungenPostRegistrierungBodyFirstNameRegExp = new RegExp("^\\p{L}[\\p{L}\\-' ]*$", "u");
+export const registrierungenPostRegistrierungBodyFirstNameRegExp = new RegExp(
+  "^\\s*\\p{L}[\\p{L}\\p{M}\\-\\u2010\\u2011\\u2013'\\u2019\\u2018\\u02bc\\u00b4`.\\s]*$",
+  "u",
+);
 export const registrierungenPostRegistrierungBodyLastNameMin = 1;
 export const registrierungenPostRegistrierungBodyLastNameMax = 80;
 
-export const registrierungenPostRegistrierungBodyLastNameRegExp = new RegExp("^\\p{L}[\\p{L}\\-' ]*$", "u");
+export const registrierungenPostRegistrierungBodyLastNameRegExp = new RegExp(
+  "^\\s*\\p{L}[\\p{L}\\p{M}\\-\\u2010\\u2011\\u2013'\\u2019\\u2018\\u02bc\\u00b4`.\\s]*$",
+  "u",
+);
 export const registrierungenPostRegistrierungBodyNummerOneMax = 4;
 
 export const registrierungenPostRegistrierungBodyNummerOneRegExp = new RegExp("^[0-9]{1,4}$");
@@ -1821,12 +1851,18 @@ export const schiedsrichterPostConfirmationBodyBirthDateRegExp = new RegExp("^[0
 export const schiedsrichterPostConfirmationBodyFirstNameMin = 1;
 export const schiedsrichterPostConfirmationBodyFirstNameMax = 80;
 
-export const schiedsrichterPostConfirmationBodyFirstNameRegExp = new RegExp("^\\p{L}[\\p{L}\\-' ]*$", "u");
+export const schiedsrichterPostConfirmationBodyFirstNameRegExp = new RegExp(
+  "^\\s*\\p{L}[\\p{L}\\p{M}\\-\\u2010\\u2011\\u2013'\\u2019\\u2018\\u02bc\\u00b4`.\\s]*$",
+  "u",
+);
 export const schiedsrichterPostConfirmationBodyLastNameMin = 1;
 export const schiedsrichterPostConfirmationBodyLastNameMax = 80;
 
-export const schiedsrichterPostConfirmationBodyLastNameRegExp = new RegExp("^\\p{L}[\\p{L}\\-' ]*$", "u");
-export const schiedsrichterPostConfirmationBodyPhoneRegExp = new RegExp("^([+]?[ 0-9\\-().]{2,19}[0-9])$");
+export const schiedsrichterPostConfirmationBodyLastNameRegExp = new RegExp(
+  "^\\s*\\p{L}[\\p{L}\\p{M}\\-\\u2010\\u2011\\u2013'\\u2019\\u2018\\u02bc\\u00b4`.\\s]*$",
+  "u",
+);
+export const schiedsrichterPostConfirmationBodyPhoneRegExp = new RegExp("^([+]?[ 0-9\\-()./]{2,19}[0-9])$");
 export const schiedsrichterPostConfirmationBodyTokenMin = 1;
 export const schiedsrichterPostConfirmationBodyTokenMax = 128;
 
@@ -1981,16 +2017,22 @@ export const schiedsrichterPatchSchiedsrichterBodyDefaultPaymentOneMin = 0;
 export const schiedsrichterPatchSchiedsrichterBodyFirstNameOneMin = 1;
 export const schiedsrichterPatchSchiedsrichterBodyFirstNameOneMax = 80;
 
-export const schiedsrichterPatchSchiedsrichterBodyFirstNameOneRegExp = new RegExp("^\\p{L}[\\p{L}\\-' ]*$", "u");
+export const schiedsrichterPatchSchiedsrichterBodyFirstNameOneRegExp = new RegExp(
+  "^\\s*\\p{L}[\\p{L}\\p{M}\\-\\u2010\\u2011\\u2013'\\u2019\\u2018\\u02bc\\u00b4`.\\s]*$",
+  "u",
+);
 export const schiedsrichterPatchSchiedsrichterBodyKontaktEmailMin = 1;
 export const schiedsrichterPatchSchiedsrichterBodyKontaktEmailMax = 254;
 
-export const schiedsrichterPatchSchiedsrichterBodyKontaktPhoneOneRegExp = new RegExp("^([+]?[ 0-9\\-().]{2,19}[0-9])$");
+export const schiedsrichterPatchSchiedsrichterBodyKontaktPhoneOneRegExp = new RegExp("^([+]?[ 0-9\\-()./]{2,19}[0-9])$");
 export const schiedsrichterPatchSchiedsrichterBodyKontaktPhoneThreeRegExp = new RegExp("^\\s*$");
 export const schiedsrichterPatchSchiedsrichterBodyLastNameOneMin = 1;
 export const schiedsrichterPatchSchiedsrichterBodyLastNameOneMax = 80;
 
-export const schiedsrichterPatchSchiedsrichterBodyLastNameOneRegExp = new RegExp("^\\p{L}[\\p{L}\\-' ]*$", "u");
+export const schiedsrichterPatchSchiedsrichterBodyLastNameOneRegExp = new RegExp(
+  "^\\s*\\p{L}[\\p{L}\\p{M}\\-\\u2010\\u2011\\u2013'\\u2019\\u2018\\u02bc\\u00b4`.\\s]*$",
+  "u",
+);
 export const schiedsrichterPatchSchiedsrichterBodyScheinExpiresOnOneRegExp = new RegExp("^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$");
 export const schiedsrichterPatchSchiedsrichterBodyScheinExpiresOnThreeRegExp = new RegExp("^\\s*$");
 export const schiedsrichterPatchSchiedsrichterBodyTeamIdOneRegExp = new RegExp("^[0-9a-fA-F]{24}$");
@@ -2642,11 +2684,17 @@ export const spielerPatchSpielerSaisonBodyBirthDateRegExp = new RegExp("^[0-9]{4
 export const spielerPatchSpielerSaisonBodyFirstNameMin = 1;
 export const spielerPatchSpielerSaisonBodyFirstNameMax = 80;
 
-export const spielerPatchSpielerSaisonBodyFirstNameRegExp = new RegExp("^\\p{L}[\\p{L}\\-' ]*$", "u");
+export const spielerPatchSpielerSaisonBodyFirstNameRegExp = new RegExp(
+  "^\\s*\\p{L}[\\p{L}\\p{M}\\-\\u2010\\u2011\\u2013'\\u2019\\u2018\\u02bc\\u00b4`.\\s]*$",
+  "u",
+);
 export const spielerPatchSpielerSaisonBodyLastNameOneMin = 1;
 export const spielerPatchSpielerSaisonBodyLastNameOneMax = 80;
 
-export const spielerPatchSpielerSaisonBodyLastNameOneRegExp = new RegExp("^\\p{L}[\\p{L}\\-' ]*$", "u");
+export const spielerPatchSpielerSaisonBodyLastNameOneRegExp = new RegExp(
+  "^\\s*\\p{L}[\\p{L}\\p{M}\\-\\u2010\\u2011\\u2013'\\u2019\\u2018\\u02bc\\u00b4`.\\s]*$",
+  "u",
+);
 export const spielerPatchSpielerSaisonBodyNummerOneMax = 4;
 
 export const spielerPatchSpielerSaisonBodyNummerOneRegExp = new RegExp("^[0-9]{1,4}$");
@@ -3323,12 +3371,18 @@ export const teamsPutKontaktSeatBodyEmailMax = 254;
 export const teamsPutKontaktSeatBodyFirstNameMin = 1;
 export const teamsPutKontaktSeatBodyFirstNameMax = 80;
 
-export const teamsPutKontaktSeatBodyFirstNameRegExp = new RegExp("^\\p{L}[\\p{L}\\-' ]*$", "u");
+export const teamsPutKontaktSeatBodyFirstNameRegExp = new RegExp(
+  "^\\s*\\p{L}[\\p{L}\\p{M}\\-\\u2010\\u2011\\u2013'\\u2019\\u2018\\u02bc\\u00b4`.\\s]*$",
+  "u",
+);
 export const teamsPutKontaktSeatBodyLastNameMin = 1;
 export const teamsPutKontaktSeatBodyLastNameMax = 80;
 
-export const teamsPutKontaktSeatBodyLastNameRegExp = new RegExp("^\\p{L}[\\p{L}\\-' ]*$", "u");
-export const teamsPutKontaktSeatBodyPhoneRegExp = new RegExp("^([+]?[ 0-9\\-().]{2,19}[0-9])$");
+export const teamsPutKontaktSeatBodyLastNameRegExp = new RegExp(
+  "^\\s*\\p{L}[\\p{L}\\p{M}\\-\\u2010\\u2011\\u2013'\\u2019\\u2018\\u02bc\\u00b4`.\\s]*$",
+  "u",
+);
+export const teamsPutKontaktSeatBodyPhoneRegExp = new RegExp("^([+]?[ 0-9\\-()./]{2,19}[0-9])$");
 export const teamsPutKontaktSeatBodyVersionMin = 0;
 
 export const TeamsPutKontaktSeatBody = zod

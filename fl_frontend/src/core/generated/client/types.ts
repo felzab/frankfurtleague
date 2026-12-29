@@ -1758,16 +1758,16 @@ export interface FLBewerbungKontaktSeatPayload {
   /**
    * @minLength 1
    * @maxLength 80
-   * @pattern ^\p{L}[\p{L}\-' ]*$
+   * @pattern ^\s*\p{L}[\p{L}\p{M}\-\u2010\u2011\u2013'\u2019\u2018\u02bc\u00b4`.\s]*$
    */
   first_name: string;
   /**
    * @minLength 1
    * @maxLength 80
-   * @pattern ^\p{L}[\p{L}\-' ]*$
+   * @pattern ^\s*\p{L}[\p{L}\p{M}\-\u2010\u2011\u2013'\u2019\u2018\u02bc\u00b4`.\s]*$
    */
   last_name: string;
-  /** @pattern ^([+]?[ 0-9\-().]{2,19}[0-9])$ */
+  /** @pattern ^([+]?[ 0-9\-()./]{2,19}[0-9])$ */
   phone: string;
   /** @minimum 0 */
   version: number;
@@ -1792,16 +1792,16 @@ export interface FLBewerbungKontaktpersonPayload {
   /**
    * @minLength 1
    * @maxLength 80
-   * @pattern ^\p{L}[\p{L}\-' ]*$
+   * @pattern ^\s*\p{L}[\p{L}\p{M}\-\u2010\u2011\u2013'\u2019\u2018\u02bc\u00b4`.\s]*$
    */
   first_name: string;
   /**
    * @minLength 1
    * @maxLength 80
-   * @pattern ^\p{L}[\p{L}\-' ]*$
+   * @pattern ^\s*\p{L}[\p{L}\p{M}\-\u2010\u2011\u2013'\u2019\u2018\u02bc\u00b4`.\s]*$
    */
   last_name: string;
-  /** @pattern ^([+]?[ 0-9\-().]{2,19}[0-9])$ */
+  /** @pattern ^([+]?[ 0-9\-()./]{2,19}[0-9])$ */
   phone: string;
 }
 
@@ -2595,16 +2595,16 @@ export interface FLKontaktSeatPayload {
   /**
    * @minLength 1
    * @maxLength 80
-   * @pattern ^\p{L}[\p{L}\-' ]*$
+   * @pattern ^\s*\p{L}[\p{L}\p{M}\-\u2010\u2011\u2013'\u2019\u2018\u02bc\u00b4`.\s]*$
    */
   first_name: string;
   /**
    * @minLength 1
    * @maxLength 80
-   * @pattern ^\p{L}[\p{L}\-' ]*$
+   * @pattern ^\s*\p{L}[\p{L}\p{M}\-\u2010\u2011\u2013'\u2019\u2018\u02bc\u00b4`.\s]*$
    */
   last_name: string;
-  /** @pattern ^([+]?[ 0-9\-().]{2,19}[0-9])$ */
+  /** @pattern ^([+]?[ 0-9\-()./]{2,19}[0-9])$ */
   phone: string;
   trainer_is_also?: FLTrainerAlso | null;
   /** @minimum 0 */
@@ -3903,7 +3903,7 @@ export interface FLPatchSpielerSaisonPayload {
   /**
    * @minLength 1
    * @maxLength 80
-   * @pattern ^\p{L}[\p{L}\-' ]*$
+   * @pattern ^\s*\p{L}[\p{L}\p{M}\-\u2010\u2011\u2013'\u2019\u2018\u02bc\u00b4`.\s]*$
    */
   first_name: string;
   last_name: string | null;
@@ -4088,13 +4088,13 @@ export interface FLPostRegistrierungPayload {
   /**
    * @minLength 1
    * @maxLength 80
-   * @pattern ^\p{L}[\p{L}\-' ]*$
+   * @pattern ^\s*\p{L}[\p{L}\p{M}\-\u2010\u2011\u2013'\u2019\u2018\u02bc\u00b4`.\s]*$
    */
   first_name: string;
   /**
    * @minLength 1
    * @maxLength 80
-   * @pattern ^\p{L}[\p{L}\-' ]*$
+   * @pattern ^\s*\p{L}[\p{L}\p{M}\-\u2010\u2011\u2013'\u2019\u2018\u02bc\u00b4`.\s]*$
    */
   last_name: string;
   nummer: string | null;
@@ -4718,17 +4718,17 @@ export interface FLSchiedsrichterConfirmationPayload {
   /**
    * @minLength 1
    * @maxLength 80
-   * @pattern ^\p{L}[\p{L}\-' ]*$
+   * @pattern ^\s*\p{L}[\p{L}\p{M}\-\u2010\u2011\u2013'\u2019\u2018\u02bc\u00b4`.\s]*$
    */
   first_name: string;
   /**
    * @minLength 1
    * @maxLength 80
-   * @pattern ^\p{L}[\p{L}\-' ]*$
+   * @pattern ^\s*\p{L}[\p{L}\p{M}\-\u2010\u2011\u2013'\u2019\u2018\u02bc\u00b4`.\s]*$
    */
   last_name: string;
   media: boolean;
-  /** @pattern ^([+]?[ 0-9\-().]{2,19}[0-9])$ */
+  /** @pattern ^([+]?[ 0-9\-()./]{2,19}[0-9])$ */
   phone: string;
   scope: FLEinwilligungScope;
   text_versions: FLSchiedsrichterTextVersions;

@@ -92,6 +92,16 @@ def composed_name(value: Any) -> str:
     return " ".join(unicodedata.normalize("NFC", str(value or "")).split())
 
 
+# The apostrophes and hyphens a phone's keyboard or a copied text sets in place of the plain two.
+_PLAIN_SEPARATORS: Final = str.maketrans(dict.fromkeys("\u2019\u2018\u02bc\u00b4`", "'") | dict.fromkeys("\u2010\u2011\u2013", "-"))
+
+
+def plain_name(value: Any) -> Any:
+    """A typed name as the league stores it, `composed_name` with the plain apostrophe and hyphen in place of a keyboard's own."""
+
+    return composed_name(value).translate(_PLAIN_SEPARATORS) if isinstance(value, str) else value
+
+
 def name_of(person: Mapping[str, Any]) -> str:
     """A person as their record names them, its name fields joined."""
 

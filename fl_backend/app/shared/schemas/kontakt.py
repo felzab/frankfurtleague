@@ -1,10 +1,10 @@
 from typing import Annotated, Final
 
-from pydantic import AfterValidator, BaseModel, StringConstraints
+from pydantic import AfterValidator, BaseModel, BeforeValidator, StringConstraints, WithJsonSchema
 
-from app.shared.folding import league_address, sign_in_identifier
+from app.shared.folding import league_address, plain_name, sign_in_identifier
 from app.shared.schemas.bounds import KONTAKT_EMAIL_MAX_LENGTH
-from app.shared.schemas.custom import PERSON_NAME_PATTERN, CustomOptionalPhoneString
+from app.shared.schemas.custom import PERSON_NAME_INPUT_PATTERN, PERSON_NAME_PATTERN, CustomOptionalPhoneString
 from app.shared.schemas.responses import BasePayload
 
 # Never `EmailStr`, which never turns `allow_smtputf8` off and so stores a Unicode address, and no published `format`,
@@ -43,8 +43,16 @@ KONTAKT_NAME_MAX_LENGTH: Final = 80
 
 
 # A person's name, or one part of one: what the public application form takes, and every payload
-# held to refuse what that form refuses, a referee's two names among them.
-CustomKontaktName = Annotated[str, StringConstraints(min_length=1, max_length=KONTAKT_NAME_MAX_LENGTH, pattern=PERSON_NAME_PATTERN)]
+# held to refuse what that form refuses, a referee's two names among them. Plain before the pattern judges it, so the
+# request side publishes what the page may let through.
+CustomKontaktName = Annotated[
+    str,
+    StringConstraints(min_length=1, max_length=KONTAKT_NAME_MAX_LENGTH, pattern=PERSON_NAME_PATTERN),
+    BeforeValidator(plain_name),
+    WithJsonSchema(
+        {"type": "string", "minLength": 1, "maxLength": KONTAKT_NAME_MAX_LENGTH, "pattern": PERSON_NAME_INPUT_PATTERN}, mode="validation"
+    ),
+]
 
 
 # Neither member carries a rule: a read never refuses a stored value, since one number refused, such as a hand edit can

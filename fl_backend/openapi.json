@@ -3807,19 +3807,19 @@
           "first_name": {
             "maxLength": 80,
             "minLength": 1,
-            "pattern": "^\\p{L}[\\p{L}\\-' ]*$",
+            "pattern": "^\\s*\\p{L}[\\p{L}\\p{M}\\-\\u2010\\u2011\\u2013'\\u2019\\u2018\\u02bc\\u00b4`.\\s]*$",
             "title": "First Name",
             "type": "string"
           },
           "last_name": {
             "maxLength": 80,
             "minLength": 1,
-            "pattern": "^\\p{L}[\\p{L}\\-' ]*$",
+            "pattern": "^\\s*\\p{L}[\\p{L}\\p{M}\\-\\u2010\\u2011\\u2013'\\u2019\\u2018\\u02bc\\u00b4`.\\s]*$",
             "title": "Last Name",
             "type": "string"
           },
           "phone": {
-            "pattern": "^([+]?[ 0-9\\-().]{2,19}[0-9])$",
+            "pattern": "^([+]?[ 0-9\\-()./]{2,19}[0-9])$",
             "title": "Phone",
             "type": "string"
           },
@@ -3899,19 +3899,19 @@
           "first_name": {
             "maxLength": 80,
             "minLength": 1,
-            "pattern": "^\\p{L}[\\p{L}\\-' ]*$",
+            "pattern": "^\\s*\\p{L}[\\p{L}\\p{M}\\-\\u2010\\u2011\\u2013'\\u2019\\u2018\\u02bc\\u00b4`.\\s]*$",
             "title": "First Name",
             "type": "string"
           },
           "last_name": {
             "maxLength": 80,
             "minLength": 1,
-            "pattern": "^\\p{L}[\\p{L}\\-' ]*$",
+            "pattern": "^\\s*\\p{L}[\\p{L}\\p{M}\\-\\u2010\\u2011\\u2013'\\u2019\\u2018\\u02bc\\u00b4`.\\s]*$",
             "title": "Last Name",
             "type": "string"
           },
           "phone": {
-            "pattern": "^([+]?[ 0-9\\-().]{2,19}[0-9])$",
+            "pattern": "^([+]?[ 0-9\\-()./]{2,19}[0-9])$",
             "title": "Phone",
             "type": "string"
           }
@@ -5874,7 +5874,7 @@
           "phone": {
             "anyOf": [
               {
-                "pattern": "^([+]?[ 0-9\\-().]{2,19}[0-9])$",
+                "pattern": "^([+]?[ 0-9\\-()./]{2,19}[0-9])$",
                 "type": "string"
               },
               {
@@ -5924,19 +5924,19 @@
           "first_name": {
             "maxLength": 80,
             "minLength": 1,
-            "pattern": "^\\p{L}[\\p{L}\\-' ]*$",
+            "pattern": "^\\s*\\p{L}[\\p{L}\\p{M}\\-\\u2010\\u2011\\u2013'\\u2019\\u2018\\u02bc\\u00b4`.\\s]*$",
             "title": "First Name",
             "type": "string"
           },
           "last_name": {
             "maxLength": 80,
             "minLength": 1,
-            "pattern": "^\\p{L}[\\p{L}\\-' ]*$",
+            "pattern": "^\\s*\\p{L}[\\p{L}\\p{M}\\-\\u2010\\u2011\\u2013'\\u2019\\u2018\\u02bc\\u00b4`.\\s]*$",
             "title": "Last Name",
             "type": "string"
           },
           "phone": {
-            "pattern": "^([+]?[ 0-9\\-().]{2,19}[0-9])$",
+            "pattern": "^([+]?[ 0-9\\-()./]{2,19}[0-9])$",
             "title": "Phone",
             "type": "string"
           },
@@ -7860,7 +7860,7 @@
               {
                 "maxLength": 80,
                 "minLength": 1,
-                "pattern": "^\\p{L}[\\p{L}\\-' ]*$",
+                "pattern": "^\\s*\\p{L}[\\p{L}\\p{M}\\-\\u2010\\u2011\\u2013'\\u2019\\u2018\\u02bc\\u00b4`.\\s]*$",
                 "type": "string"
               },
               {
@@ -7877,7 +7877,7 @@
               {
                 "maxLength": 80,
                 "minLength": 1,
-                "pattern": "^\\p{L}[\\p{L}\\-' ]*$",
+                "pattern": "^\\s*\\p{L}[\\p{L}\\p{M}\\-\\u2010\\u2011\\u2013'\\u2019\\u2018\\u02bc\\u00b4`.\\s]*$",
                 "type": "string"
               },
               {
@@ -8153,7 +8153,7 @@
           "first_name": {
             "maxLength": 80,
             "minLength": 1,
-            "pattern": "^\\p{L}[\\p{L}\\-' ]*$",
+            "pattern": "^\\s*\\p{L}[\\p{L}\\p{M}\\-\\u2010\\u2011\\u2013'\\u2019\\u2018\\u02bc\\u00b4`.\\s]*$",
             "title": "First Name",
             "type": "string"
           },
@@ -8162,7 +8162,7 @@
               {
                 "maxLength": 80,
                 "minLength": 1,
-                "pattern": "^\\p{L}[\\p{L}\\-' ]*$",
+                "pattern": "^\\s*\\p{L}[\\p{L}\\p{M}\\-\\u2010\\u2011\\u2013'\\u2019\\u2018\\u02bc\\u00b4`.\\s]*$",
                 "type": "string"
               },
               {
@@ -8755,14 +8755,14 @@
           "first_name": {
             "maxLength": 80,
             "minLength": 1,
-            "pattern": "^\\p{L}[\\p{L}\\-' ]*$",
+            "pattern": "^\\s*\\p{L}[\\p{L}\\p{M}\\-\\u2010\\u2011\\u2013'\\u2019\\u2018\\u02bc\\u00b4`.\\s]*$",
             "title": "First Name",
             "type": "string"
           },
           "last_name": {
             "maxLength": 80,
             "minLength": 1,
-            "pattern": "^\\p{L}[\\p{L}\\-' ]*$",
+            "pattern": "^\\s*\\p{L}[\\p{L}\\p{M}\\-\\u2010\\u2011\\u2013'\\u2019\\u2018\\u02bc\\u00b4`.\\s]*$",
             "title": "Last Name",
             "type": "string"
           },
@@ -11179,14 +11179,14 @@
           "first_name": {
             "maxLength": 80,
             "minLength": 1,
-            "pattern": "^\\p{L}[\\p{L}\\-' ]*$",
+            "pattern": "^\\s*\\p{L}[\\p{L}\\p{M}\\-\\u2010\\u2011\\u2013'\\u2019\\u2018\\u02bc\\u00b4`.\\s]*$",
             "title": "First Name",
             "type": "string"
           },
           "last_name": {
             "maxLength": 80,
             "minLength": 1,
-            "pattern": "^\\p{L}[\\p{L}\\-' ]*$",
+            "pattern": "^\\s*\\p{L}[\\p{L}\\p{M}\\-\\u2010\\u2011\\u2013'\\u2019\\u2018\\u02bc\\u00b4`.\\s]*$",
             "title": "Last Name",
             "type": "string"
           },
@@ -11195,7 +11195,7 @@
             "type": "boolean"
           },
           "phone": {
-            "pattern": "^([+]?[ 0-9\\-().]{2,19}[0-9])$",
+            "pattern": "^([+]?[ 0-9\\-()./]{2,19}[0-9])$",
             "title": "Phone",
             "type": "string"
           },
