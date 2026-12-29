@@ -92,6 +92,7 @@ class MoveCollections:
     outbox_collection: OutboxCollection
     action_log_collection: ActionLogCollection
     mailbox_anchors_collection: MailboxAnchorsCollection
+    pictures_collection: PicturesCollection
 
     @property
     def records(self) -> RecordCollections:

@@ -1074,6 +1074,20 @@ class TestAHoldersOwnChange:
 
         assert (row["schein_seen_by"], row["version"]) == (NEW_EMAIL, 0)
 
+    async def test_an_open_report_of_a_picture_follows_its_reporter_and_no_other_persons_moves(self, mongo_replica_set_url: str):
+        """Left at the replaced address, the report would outlive the person's erasure at the new one, and its decision be mailed there."""
+
+        others = "somebody.else@example.org"
+        async with on_a_person(mongo_replica_set_url) as (database, client):
+            reports = [documents.report_document(email=address) for address in (others, EMAIL)]
+            await database[Collection.PICTURES].insert_one(documents.picture_document("team", ObjectId(), reports=reports))
+            minted = await start(database, client)
+            await answer(database, client, minted.token)
+            stored = await database[Collection.PICTURES].find_one({}, {"reports.email": 1})
+
+        assert stored is not None
+        assert [report["email"] for report in stored["reports"]] == [others, NEW_EMAIL]
+
     async def test_a_lost_mailbox_start_names_the_league_and_never_the_person_it_moves(self, mongo_replica_set_url: str):
         """That person may be the change's victim, and the row would name them as having asked for it for a year."""
 

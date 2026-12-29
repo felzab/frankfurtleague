@@ -586,6 +586,14 @@ async def move_the_address_in_session(
         update={"$set": {"schein_seen_by": new}},
         session=session,
     )
+    await patch_many_in_db(
+        collection=collections.pictures_collection,
+        # The date term is the open reports' index, without which the write walks every picture's bytes.
+        db_filter={"reports.received_at": {"$type": "date"}, "reports.email": old},
+        update={"$set": {"reports.$[report].email": new}},
+        array_filters=[{"report.email": old}],
+        session=session,
+    )
     if holdings.grant is not None:
         await record_act(
             collection=collections.address_changes_collection,
