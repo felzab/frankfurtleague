@@ -361,6 +361,27 @@ describe("the heartbeat after each pass", () => {
     ]);
   });
 
+  /* A spent quota or a suspended key gives no mail up until its deadline, two weeks on for a link, so without this line
+     every registration's mail waits unseen. */
+  it("names a pass whose every mail was handed back, and not one that sent the mail a write's drain could not", async () => {
+    heartbeat = HEARTBEAT;
+    await bootAndStep([MINUTE_MS]);
+
+    answers.set("POST /outbox/result", () => ({ outcome: "repeated" }));
+    handouts = [HANDING_OUT_ONE];
+    vi.advanceTimersByTime(HOUR_MS);
+    await backend.answered();
+
+    handouts = [HANDING_OUT_ONE];
+    await drainOutbox();
+    answers.set("POST /outbox/result", () => ({ outcome: "sent" }));
+    handouts = [HANDING_OUT_ONE];
+    vi.advanceTimersByTime(HOUR_MS);
+    await backend.answered();
+
+    expect(pinged.map(({ body }) => body)).toStrictEqual([undefined, "outbox sent none", undefined]);
+  });
+
   /* The ping is the report, never part of the pass: a monitor that does not answer stops no later pass. */
   it("writes a line where the monitor did not answer, and runs the next pass all the same", async () => {
     heartbeat = HEARTBEAT;

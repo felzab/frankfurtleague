@@ -4,6 +4,8 @@ import { runInBackground } from "./core/requestScope";
 import { HOUR_MS, MINUTE_MS, SECOND_MS } from "./core/timeUnits";
 import { mintTraceId } from "./core/trace";
 
+import type { FLOutboxResultOutcome } from "./core/generated/client/types";
+
 /**
  * What one job did in a pass, by count and never by person: `open` the owed deletions or erasures it left, and
  * `error` what ended a job part-way, after the work its counts record.
@@ -20,7 +22,7 @@ type Job = { readonly name: string; readonly run: () => Promise<JobRun> };
 export async function loadJobs(): Promise<{
   jobs: readonly Job[];
   drain: () => Promise<void>;
-  takeDrainCounts: () => Readonly<Record<string, number>> & { readonly abandoned: number };
+  takeDrainCounts: () => Readonly<Record<FLOutboxResultOutcome, number>>;
 }> {
   const [saisons, addressChange, schiedsrichter, account, erasure, spielbestaetigungen, grants, mail] = await Promise.all([
     import("./features/saisons/sweep"),
@@ -117,6 +119,9 @@ async function runPass({ jobs, drain, takeDrainCounts }: Awaited<ReturnType<type
   const outbox = takeDrainCounts();
   counts["outbox"] = outbox;
   if (outbox.abandoned > 0) failures.push(`outbox gave up ${String(outbox.abandoned)}`);
+  // Mails handed back and none sent: the provider takes nothing, and each waits until its deadline gives it up. One that
+  // failed on a hiccup went with this pass's own drain.
+  if (outbox.repeated > 0 && outbox.sent === 0) failures.push("outbox sent none");
 
   const happened = Object.values(counts).some((count) => Object.values(count).some((value) => typeof value === "number" && value > 0));
   if (failures.length > 0) logger.warn("scheduler.pass", { ...counts, failures });
