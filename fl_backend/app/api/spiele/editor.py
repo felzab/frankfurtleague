@@ -21,7 +21,6 @@ from app.api.spielberichte.services import bericht_state_of, sides_changed
 from app.api.spielbestaetigungen.crud import JUDGED_JUNCTION_FIELDS, pull_admin_rows
 from app.api.spielbestaetigungen.schemas import FLSpielbestaetigungAnswer, FLSpielbestaetigungAppointment, FLSpielbestaetigungState
 from app.api.spielbestaetigungen.services import (
-    REASONS_ANSWERING_THE_ANSETZUNG,
     REQUEST_DAYS_AHEAD,
     AnsetzungState,
     austritte_of,
@@ -471,9 +470,8 @@ def request_day_of(
         return None
 
     today = clock.german_day(now)
-    # A fixture holding a party's question is asked about a move at once, as the pass's `asked_ids` reads it.
-    asked_before = any(row["closed"] is None or row["closed"]["reason"] in REASONS_ANSWERING_THE_ANSETZUNG for row in rows)
-    day = today if asked_before else max(today, clock.days_after(day=date, days=-REQUEST_DAYS_AHEAD))
+    # A fixture asked about before is asked about a change at once, however far out it went.
+    day = today if rows else max(today, clock.days_after(day=date, days=-REQUEST_DAYS_AHEAD))
     austritte = {
         side["team_id"]: side["austritt"]["date"] for side in (spiel_raw.get("team1"), spiel_raw.get("team2")) if side and side["austritt"]
     }

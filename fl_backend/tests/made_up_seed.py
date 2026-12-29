@@ -54,7 +54,12 @@ from app.api.schiedsrichter.services import compose_confirmation as compose_schi
 from app.api.schiedsrichter.services import compose_confirmation_update as compose_schiedsrichter_confirmation_update
 from app.api.schiedsrichter.services import compose_mint_update
 from app.api.spielbestaetigungen.schemas import FLSpielbestaetigungAppointment
-from app.api.spielbestaetigungen.services import compose_answer_update, compose_schiedsrichter_answer_update, compose_spielbestaetigung
+from app.api.spielbestaetigungen.services import (
+    compose_answer_update,
+    compose_schiedsrichter_answer_update,
+    compose_spielbestaetigung,
+    compose_told,
+)
 from app.api.spielorte.services import compose_maps_query
 from app.api.teams.services import compose_kontakt_confirmation
 from app.core import clock
@@ -827,9 +832,9 @@ class MadeUpLeague:
         """A row about `spiel` for `party`, minted and asked by the pass `asked_on` days from today, laid under `fields`."""
 
         minted = compose_spielbestaetigung(
-            row_id=ObjectId(), saison_id=spiel["saison_id"], spiel=spiel, party=party, today=self.day(asked_on), asked=True
+            row_id=ObjectId(), spiel=spiel, party=party, today=self.day(asked_on), told=compose_told(spiel=spiel, party=party)
         )
-        return read_back_document(Collection.SPIELBESTAETIGUNGEN, {**minted, **fields})
+        return read_back_document(Collection.SPIELBESTAETIGUNGEN, {**minted, "asked_at": self.day(asked_on), **fields})
 
     def team_party(self, team_name: str) -> dict[str, Any]:
         return {"kind": "team", "team_id": self.team_by_name[team_name]["_id"]}

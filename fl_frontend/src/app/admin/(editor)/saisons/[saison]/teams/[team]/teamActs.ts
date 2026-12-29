@@ -22,6 +22,7 @@ import {
   TeamsReactivateTeamParams,
   TeamsResendKontaktConfirmationParams,
 } from "@/core/generated/zod/inputs";
+import { sweepBehindTheResponse } from "@/features/spielbestaetigungen/sweep";
 
 /**
  * The page closes the act while a running or planned season holds the club, so the backend's refusal meets only a page
@@ -55,6 +56,8 @@ export const recordAustritt = action({
   boxes: ["date"],
   run: async ({ team_id, saison_id, ...austritt }) => {
     await teamsPutAustritt(team_id, saison_id, austritt);
+    // A match the club leaves may be today's, whose referee must hear of it before the kick-off.
+    sweepBehindTheResponse();
     return { ok: true, value: undefined };
   },
 });

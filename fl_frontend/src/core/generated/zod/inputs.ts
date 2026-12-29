@@ -1669,7 +1669,7 @@ export const SaisonsActivateSaisonParams = zod.object({
  * Exchange the groups of two clubs entered in this season, as one write.
  *
  * Every group fixture fielding either club has that side rewritten with it, so each group stays a round robin; neither
- * `tore` nor `austritt` moves. Each party a lifted call-off told a fixture is on is told what the exchange means for it.
+ * `tore` nor `austritt` moves.
  * @summary Exchange two teams' groups
  */
 export const SaisonsSwapGruppenParams = zod.object({
@@ -3200,9 +3200,8 @@ export const TeamsPatchTeamSaisonBody = zod
  * Record how a team left the season, or correct the record that stands, which nothing lifts but a replacement.
  *
  * An exit is taken from the draw on, before which the replacement takes a club out, and never on a finished season. The
- * club's open registrations end; its confirmed seats, the pupils of its live squad and those whose confirmed
- * registration ended are told, each opponent in a fixture it reaches is told, and each referee told of a match and not
- * asked since is told the booking is lifted. A correction tells nobody.
+ * club's open registrations end; its confirmed seats, the pupils of its live squad, those whose confirmed registration
+ * ended and each opponent in a fixture it reaches are told. A correction tells nobody.
  * @summary Record a team's exit from a season, or correct it
  */
 export const teamsPutAustrittPathTeamIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
@@ -3411,8 +3410,7 @@ export const TeamsGetTeamOverviewParams = zod.object({
  *
  * The row's links are cleared, and its colour and contacts too except where the payload names an application, which
  * brings its people and a colour the payload picks. The outgoing club's live squad rows are retired and its open
- * registrations end, and its confirmed seats, those pupils and each party a lifted call-off told its match is on are
- * told what the change of club means for them.
+ * registrations end, and its confirmed seats and those pupils are told that the club is out.
  * @summary Replace a club in a season, keeping its schedule
  */
 export const teamsReplaceSaisonTeamPathTeamIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");

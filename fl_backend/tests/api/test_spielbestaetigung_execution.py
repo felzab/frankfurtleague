@@ -25,7 +25,7 @@ from app.api.spielbestaetigungen.schemas import (
     FLSpielbestaetigungTeamAnswerPayload,
 )
 from app.api.spielbestaetigungen.services import (
-    build_held_filter,
+    build_holding_filter,
 )
 from app.api.spiele.crud import advance_bracket_winners
 from app.core import clock
@@ -808,7 +808,7 @@ class TestASchiedsrichtersDeclineReturnsTheSpiel:
             )
 
             held = await database[Collection.SPIELBESTAETIGUNGEN].count_documents(
-                {**build_held_filter(saison_id=SAISON_ID, spiel_ids=[SPIEL]), "party.kind": "schiedsrichter"}
+                {"spiel_id": SPIEL, "party.kind": "schiedsrichter", **build_holding_filter()}
             )
 
         assert held == 0

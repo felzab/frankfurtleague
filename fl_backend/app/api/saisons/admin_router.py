@@ -80,8 +80,7 @@ from app.api.saisons.services import (
 )
 from app.api.saisons.spielplan import EnteredTeam, draw_spielplan
 from app.api.spielberichte.crud import count_submitted_berichte
-from app.api.spielbestaetigungen.crud import owe_the_told_notices_in_session, pull_told_spiele
-from app.api.spielbestaetigungen.services import austritte_of, changes_keyed_by_version
+from app.api.spielbestaetigungen.services import austritte_of
 from app.api.spiele.crud import bracket_faults_of
 from app.api.spiele.schemas import (
     KNOCKOUT_PHASES,
@@ -128,12 +127,10 @@ from app.core.dependencies import (
     SaisonsReadCollection,
     SaisonTeamsCollection,
     SaisonTeamsReadCollection,
-    SchiedsrichterCollection,
     SchiedsrichterReadCollection,
     SpielberichteCollection,
     SpielberichteReadCollection,
     SpielbestaetigungenCollection,
-    SpielbestaetigungenReadCollection,
     SpieleCollection,
     SpieleReadCollection,
     SpielorteReadCollection,
@@ -776,33 +773,27 @@ async def swap_gruppen(
     saisons_collection: SaisonsCollection,
     saison_teams_collection: SaisonTeamsCollection,
     spiele_collection: SpieleCollection,
-    spielbestaetigungen_collection: SpielbestaetigungenReadCollection,
-    schiedsrichter_collection: SchiedsrichterCollection,
-    outbox_collection: OutboxCollection,
     db: DBClient,
     today: GermanDay,
-    germany_now: GermanyNow,
 ) -> None:
     """Exchange the groups of two clubs entered in this season, as one write.
 
     Every group fixture fielding either club has that side rewritten with it, so each group stays a round robin; neither
-    `tore` nor `austritt` moves. Each party a lifted call-off told a fixture is on is told what the exchange means for it.
+    `tore` nor `austritt` moves.
     """
 
     async def exchange_the_two_gruppen(session: AsyncClientSession) -> None:
         both_ids = [swap_data.team1_id, swap_data.team2_id]
 
-        # The whole season's rows, whose exits the notices below read too.
         rows = await pull_whole_from_db(
             collection=saison_teams_collection,
-            db_filter={"saison_id": saison_id},
+            db_filter={"saison_id": saison_id, "team_id": {"$in": both_ids}},
             projection=["team_id", "gruppe", "name", "austritt"],
             session=session,
         )
-        austritte = austritte_of(rows)
         # Each stored group judged against the closed set before the first write: one outside it aborts the exchange
         # rather than being written onto the other club.
-        gruppe_of = {row["team_id"]: FLGruppenNamesAdapter.validate_python(row["gruppe"]) for row in rows if row["team_id"] in both_ids}
+        gruppe_of = {row["team_id"]: FLGruppenNamesAdapter.validate_python(row["gruppe"]) for row in rows}
         name_of = {row["team_id"]: str(row["name"]) for row in rows}
 
         # A season id naming nothing, an id of any other width among them, raises the 404 here, ahead of the refusal about
@@ -819,36 +810,25 @@ async def swap_gruppen(
                 team2_gruppe=gruppe_of.get(swap_data.team2_id),
                 saison_status=str(saison_raw["status"]),
                 started=has_started(start_date=str(saison_raw["start_date"]), today=today),
-                departed=any(team_id in austritte for team_id in both_ids),
+                departed=bool(austritte_of(rows)),
             )
         )
 
-        # Named and with each version, as the notices to the parties told and not asked since read them.
-        stored = await pull_told_spiele(
-            spiele_collection=spiele_collection,
+        spiele = await pull_whole_from_db(
+            collection=spiele_collection,
             db_filter={
                 "saison_id": saison_id,
                 "saison_phase": "gruppenphase",
                 "$or": [{"team1.team_id": {"$in": both_ids}}, {"team2.team_id": {"$in": both_ids}}],
             },
+            projection=["team1.team_id", "team2.team_id"],
             session=session,
         )
 
         await _rewrite_gruppenphase_sides(
-            spiele=list(stored.values()),
+            spiele=spiele,
             team_ids=both_ids,
             spiele_collection=spiele_collection,
-            session=session,
-        )
-        changed = await pull_told_spiele(spiele_collection=spiele_collection, db_filter={"_id": {"$in": list(stored)}}, session=session)
-        await owe_the_told_notices_in_session(
-            changes=changes_keyed_by_version(stored=stored, changed=changed, austritte=austritte),
-            saison_id=saison_id,
-            spielbestaetigungen_collection=spielbestaetigungen_collection,
-            saison_teams_collection=saison_teams_collection,
-            schiedsrichter_collection=schiedsrichter_collection,
-            outbox_collection=outbox_collection,
-            now=germany_now,
             session=session,
         )
 

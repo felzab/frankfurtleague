@@ -183,9 +183,10 @@ class FLSpielRequestData(BaseReadModel):
     kostenbeitrag_mietpreis: float
     kostenbeitrag_payment: float | None
     kostenbeitrag_due_on: CustomDateString
-    # The slot a move left, on the request asking about the slot it moved to, which is then the one mail telling the club
-    # of the move; null on every other request and on a reminder.
+    # The slot the club was last told, where it is another, so this is the one mail telling it of the move.
     moved_from: FLSpielMailAppointment | None
+    # Whether the club was last told the fixture is off, so this is the one mail telling it that it takes place after all.
+    reinstated: bool
     # An earlier request asked about this fixture, so the club may have paid; false on a reminder.
     asked_again: bool
 
@@ -211,9 +212,9 @@ class FLSpielEinteilungData(BaseReadModel):
     ansetzung: FLSpielMailAnsetzung
     # The whole fee agreed for this fixture, in euros.
     payment: int
-    # The slot a move left, on the Einteilung for the slot it moved to, which is then the one mail telling the referee of
-    # the move; null on every other Einteilung.
+    # Both as a club's request holds them.
     moved_from: FLSpielMailAppointment | None
+    reinstated: bool
 
 
 class FLSpielMovedData(BaseReadModel):

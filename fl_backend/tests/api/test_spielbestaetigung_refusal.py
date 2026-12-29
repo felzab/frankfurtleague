@@ -6,7 +6,6 @@ import pytest
 from bson import ObjectId
 from pydantic import BaseModel, ValidationError
 
-from app.api.outbox.schemas import FLSpielMailAppointment
 from app.api.spielbestaetigungen.crud import JUDGED_JUNCTION_FIELDS, JUDGED_SPIEL_FIELDS, OWN_ROW_FIELDS
 from app.api.spielbestaetigungen.schemas import (
     FLSpielbestaetigungAppointment,
@@ -22,10 +21,8 @@ from app.api.spielbestaetigungen.services import (
     find_unanswerable_refusal,
     holds_an_open_vorschlag,
     lapsed_on,
-    moved_notice_of,
     reason_of,
     schiedsrichter_state_of,
-    spiel_mail_ansetzung_from_spiel,
     state_of,
     view_ansetzung_of,
     vorschlag_payload,
@@ -466,13 +463,3 @@ class TestADiscardAndAnAdoptionActOnAnOpenVorschlagAlone:
     )
     def test_the_vorschlag_is_open(self, fields: dict[str, Any], situation: dict[str, Any], holds: bool):
         assert holds_an_open_vorschlag(spielbestaetigung_raw=row(**fields), ansetzung_state=ansetzung_state(**situation), now=NOW) is holds
-
-
-def test_a_move_off_its_ground_tells_the_parties_of_no_ground():
-    """A ground read off a fixture holding none raises inside the pass, which then tells nobody the fixture moved."""
-
-    appointment = FLSpielMailAppointment(team1="Adler", team2="Biber", date=DATE, time="18:30:00")
-
-    notice = moved_notice_of(appointment=appointment, moved_to=spiel_mail_ansetzung_from_spiel(spiel(spielort=None)), stays=True)
-
-    assert notice.moved_to is not None and notice.moved_to.spielort is None

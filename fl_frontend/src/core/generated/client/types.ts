@@ -2962,6 +2962,7 @@ export interface FLSpielRequestData {
   kostenbeitrag_mietpreis: number;
   kostenbeitrag_payment: number | null;
   moved_from: FLSpielMailAppointment | null;
+  reinstated: boolean;
   saison_id: string;
   spiel_nr: number;
   team: string;
@@ -2991,6 +2992,7 @@ export interface FLSpielEinteilungData {
   kind: "spiel_einteilung";
   moved_from: FLSpielMailAppointment | null;
   payment: number;
+  reinstated: boolean;
 }
 
 /**

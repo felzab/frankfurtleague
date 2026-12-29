@@ -507,8 +507,7 @@ name is a migration.\
 `:: KOSTENANTEIL_CAP_EUROS`; the Kostenanteil
 `fl_backend/app/api/spielbestaetigungen/services.py :: kostenanteil_of`, on
 `fl_backend/app/api/outbox/schemas.py :: FLSpielRequestData`; the mail
-`fl_backend/app/api/outbox/schemas.py :: FLSpielKostenbeitragData`, owed by
-`fl_backend/app/api/spiele/crud.py :: owe_the_kostenanteil_in_session` and built by
+`fl_backend/app/api/outbox/schemas.py :: FLSpielKostenbeitragData`, built by
 `fl_frontend/src/core/mail/spielEmail.ts :: buildSpielKostenbeitragEmail`; the account is
 `fl_frontend/src/core/config.ts :: environment`'s `KOSTENBEITRAG_IBAN`.\
 **See:** [`domain.md`](domain.md#the-competitions-own-rules);

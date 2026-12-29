@@ -12354,13 +12354,18 @@
           "payment": {
             "title": "Payment",
             "type": "integer"
+          },
+          "reinstated": {
+            "title": "Reinstated",
+            "type": "boolean"
           }
         },
         "required": [
           "kind",
           "ansetzung",
           "payment",
-          "moved_from"
+          "moved_from",
+          "reinstated"
         ],
         "title": "FLSpielEinteilungData",
         "type": "object"
@@ -13307,6 +13312,10 @@
               }
             ]
           },
+          "reinstated": {
+            "title": "Reinstated",
+            "type": "boolean"
+          },
           "saison_id": {
             "title": "Saison Id",
             "type": "string"
@@ -13337,6 +13346,7 @@
           "kostenbeitrag_payment",
           "kostenbeitrag_due_on",
           "moved_from",
+          "reinstated",
           "asked_again"
         ],
         "title": "FLSpielRequestData",
@@ -22291,7 +22301,7 @@
     },
     "/api/saisons/{saison_id}/gruppen/swap": {
       "post": {
-        "description": "Exchange the groups of two clubs entered in this season, as one write.\n\nEvery group fixture fielding either club has that side rewritten with it, so each group stays a round robin; neither\n`tore` nor `austritt` moves. Each party a lifted call-off told a fixture is on is told what the exchange means for it.",
+        "description": "Exchange the groups of two clubs entered in this season, as one write.\n\nEvery group fixture fielding either club has that side rewritten with it, so each group stays a round robin; neither\n`tore` nor `austritt` moves.",
         "operationId": "saisons_swap_gruppen",
         "parameters": [
           {
@@ -23589,7 +23599,7 @@
     },
     "/api/spielbestaetigungen/sweep": {
       "post": {
-        "description": "Close, mint and remind each running season's fixture confirmations as of today, owing each mail with its row, and count what it did.\n\nEach step saves one row or fixture at a time, one that fails passed over and counted in `failed`, and those the call's\ndeadline leaves stay due for the next pass; the `active` seasons alone are walked, each apart.",
+        "description": "Ask each running season's parties about their fixtures, tell each one what has changed since it was last told, and send the reminders.\n\nEach fixture is saved by itself, one that fails passed over and counted in `failed`, and those the call's deadline\nleaves stay due for the next pass.",
         "operationId": "spielbestaetigungen_sweep_spielbestaetigungen",
         "responses": {
           "200": {
@@ -25299,7 +25309,7 @@
     },
     "/api/teams/{team_id}/saisons/{saison_id}/austritt": {
       "put": {
-        "description": "Record how a team left the season, or correct the record that stands, which nothing lifts but a replacement.\n\nAn exit is taken from the draw on, before which the replacement takes a club out, and never on a finished season. The\nclub's open registrations end; its confirmed seats, the pupils of its live squad and those whose confirmed\nregistration ended are told, each opponent in a fixture it reaches is told, and each referee told of a match and not\nasked since is told the booking is lifted. A correction tells nobody.",
+        "description": "Record how a team left the season, or correct the record that stands, which nothing lifts but a replacement.\n\nAn exit is taken from the draw on, before which the replacement takes a club out, and never on a finished season. The\nclub's open registrations end; its confirmed seats, the pupils of its live squad, those whose confirmed registration\nended and each opponent in a fixture it reaches are told. A correction tells nobody.",
         "operationId": "teams_put_austritt",
         "parameters": [
           {
@@ -25804,7 +25814,7 @@
     },
     "/api/teams/{team_id}/saisons/{saison_id}/replace": {
       "post": {
-        "description": "Hand this season's row, and every fixture on it, to another club, keeping the schedule.\n\nThe row's links are cleared, and its colour and contacts too except where the payload names an application, which\nbrings its people and a colour the payload picks. The outgoing club's live squad rows are retired and its open\nregistrations end, and its confirmed seats, those pupils and each party a lifted call-off told its match is on are\ntold what the change of club means for them.",
+        "description": "Hand this season's row, and every fixture on it, to another club, keeping the schedule.\n\nThe row's links are cleared, and its colour and contacts too except where the payload names an application, which\nbrings its people and a colour the payload picks. The outgoing club's live squad rows are retired and its open\nregistrations end, and its confirmed seats and those pupils are told that the club is out.",
         "operationId": "teams_replace_saison_team",
         "parameters": [
           {

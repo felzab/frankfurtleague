@@ -38,7 +38,7 @@ import type {
   FLSpielRequestData,
   FLSpielVorschlagDiscardedData,
 } from "../generated/client/types";
-import type { Fact, Mail, Paragraph } from "./emailShell";
+import type { Fact, Mail, Paragraph, Sentence } from "./emailShell";
 import type { MailOrigin } from "./mailKinds";
 
 const WORDS = SERVER_COPY.mail.spiel;
@@ -88,6 +88,25 @@ const paarungOnly = (from: FLSpielMailAppointment, to: FLSpielMailAppointment): 
 function movedSubjectOf(from: FLSpielMailAppointment, to: FLSpielMailAppointment): Copy {
   if (from.date !== to.date) return WORDS.movedSubject(dayOf(to.date));
   return from.time === to.time ? WORDS.movedFromSubject(dayOf(to.date)) : WORDS.movedTimeSubject(dayOf(to.date), timeOf(to.time));
+}
+
+/**
+ * What a question about a fixture opens on where the reader was last told another slot, or that the match is off: that
+ * mail is then the one telling them, so its subject and its lead say so ahead of the question.
+ */
+function changeOf({
+  ansetzung,
+  moved_from: movedFrom,
+  reinstated,
+}: Pick<FLSpielEinteilungData, "ansetzung" | "moved_from" | "reinstated">): { subjectLine: Copy | null; lead: Sentence } | null {
+  if (reinstated) {
+    return { subjectLine: WORDS.reinstatedSubject(dayOf(ansetzung.date)), lead: WORDS.reinstated(paarung(ansetzung), moment(ansetzung)) };
+  }
+  if (movedFrom === null) return null;
+  // A new pairing at its slot moved nothing, so the question keeps its own subject.
+  return paarungOnly(movedFrom, ansetzung)
+    ? { subjectLine: null, lead: WORDS.newPaarung(paarung(ansetzung)) }
+    : { subjectLine: movedSubjectOf(movedFrom, ansetzung), lead: WORDS.moved(paarung(ansetzung)) };
 }
 
 function ansetzungBlock(
@@ -143,29 +162,21 @@ const onNoun = (mail: Mail): Mail => ({ ...mail, opensOnNoun: true });
 /** The deadline and the first-answer rule: either signatory answers, so a reader told nothing takes a date already answered for one lost. */
 const answerParagraph = (deadline: string): Paragraph => [WORDS.answerUntil(formatDateLong(dayOf(deadline))), WORDS.firstAnswerCounts];
 
-/**
- * A club's request to confirm a fixture, its reminder, or the request about the slot a move went to, which is then the
- * one mail telling the club of the move; no token, since the reader answers on the team's own pages, signed in.
- */
+/** A club's request to confirm a fixture, or its reminder; no token, since the reader answers on the team's own pages, signed in. */
 export function buildSpielRequestEmail(data: FLSpielRequestData, { origin }: MailOrigin): Mail {
   const { kind, team, team_id: teamId, saison_id: saison, ansetzung, deadline, moved_from: movedFrom, asked_again: askedAgain } = data;
   const day = dayOf(ansetzung.date);
   const ask = WORDS.confirmAsk({ record: team });
-  // A reminder carries no move: the move's own request is the one mail telling of it. A new pairing at its slot is asked
-  // as a request is, its lead naming the new pairing and its block the pairing left.
-  const moved = movedFrom !== null && !paarungOnly(movedFrom, ansetzung);
-  const [subjectLine, lead]: readonly [Copy, Paragraph] = moved
-    ? [movedSubjectOf(movedFrom, ansetzung), [WORDS.moved(paarung(ansetzung)), ask]]
-    : kind === "spiel_reminder"
-      ? [WORDS.reminderSubject(day), [WORDS.noAnswerYet, ask]]
-      : [WORDS.requestSubject(day), movedFrom === null ? [ask] : [WORDS.newPaarung(paarung(ansetzung)), ask]];
+  const change = changeOf(data);
+  const reminds = kind === "spiel_reminder";
+  const opening = change?.lead ?? (reminds ? WORDS.noAnswerYet : null);
 
   return {
     audience: "notice",
-    subjectLine,
+    subjectLine: change?.subjectLine ?? (reminds ? WORDS.reminderSubject(day) : WORDS.requestSubject(day)),
     origin,
-    paragraphs: [lead],
-    ...(moved ? { opensOnNoun: true } : {}),
+    paragraphs: [opening === null ? [ask] : [opening, ask]],
+    ...(change?.subjectLine ? { opensOnNoun: true } : {}),
     block: ansetzungBlock(ansetzung, movedFrom, costFacts(data)),
     afterBlock: askedAgain ? [[WORDS.costs.paidCounts], answerParagraph(deadline)] : [answerParagraph(deadline)],
     button: { label: COPY.shared.end.toOverview, href: `${origin}${ROUTES.teamOverview.path(teamId, saison)}` },
@@ -190,23 +201,17 @@ export function buildSpielKostenbeitragEmail(data: FLSpielKostenbeitragData, { o
   };
 }
 
-/**
- * The referee's word that they are booked, or of the slot a move went to while they stay booked, which is then the one
- * mail telling them of the move. No token: the referee answers on their own panel, signed in.
- */
-export function buildSpielEinteilungEmail({ ansetzung, payment, moved_from: movedFrom }: FLSpielEinteilungData, { origin }: MailOrigin): Mail {
-  const spiel = paarung(ansetzung);
-  // A new pairing at its slot books the referee under a first Einteilung's subject, its lead naming the new pairing and
-  // its block the pairing left.
-  const moved = movedFrom !== null && !paarungOnly(movedFrom, ansetzung);
-  const lead = moved ? WORDS.moved(spiel) : movedFrom === null ? WORDS.booked(spiel) : WORDS.newPaarung(spiel);
+/** The referee's word that they are booked; no token, since they answer on their own panel, signed in. */
+export function buildSpielEinteilungEmail(data: FLSpielEinteilungData, { origin }: MailOrigin): Mail {
+  const { ansetzung, payment, moved_from: movedFrom } = data;
+  const change = changeOf(data);
 
   return {
     audience: "notice",
-    subjectLine: moved ? movedSubjectOf(movedFrom, ansetzung) : WORDS.bookedSubject(dayOf(ansetzung.date)),
+    subjectLine: change?.subjectLine ?? WORDS.bookedSubject(dayOf(ansetzung.date)),
     origin,
-    paragraphs: [[lead, WORDS.sayYesOrNo]],
-    ...(moved ? { opensOnNoun: true } : {}),
+    paragraphs: [[change?.lead ?? WORDS.booked(paarung(ansetzung)), WORDS.sayYesOrNo]],
+    ...(change?.subjectLine ? { opensOnNoun: true } : {}),
     block: ansetzungBlock(ansetzung, movedFrom, [{ label: COPY.shared.payment, value: formatEuro(payment) }]),
     button: { label: COPY.shared.end.toOverview, href: `${origin}${SCHIEDSRICHTER_PANEL_PATH}` },
   };

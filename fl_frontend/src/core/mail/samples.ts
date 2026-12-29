@@ -4,6 +4,7 @@ import { COPY } from "../copy/shared";
 
 import type {
   FLGrantData,
+  FLSpielEinteilungData,
   FLSpielMailAnsetzung,
   FLSpielMailAppointment,
   FLSpielRequestData,
@@ -64,10 +65,19 @@ const REQUEST: Omit<FLSpielRequestData, "kind"> = {
   kostenbeitrag_mietpreis: 40,
   kostenbeitrag_payment: 25,
   moved_from: null,
+  reinstated: false,
   saison_id: SAISON,
   spiel_nr: 35,
   team: TEAM,
   team_id: TEAM_ID,
+};
+
+const EINTEILUNG: FLSpielEinteilungData = {
+  kind: "spiel_einteilung",
+  ansetzung: ANSETZUNG,
+  payment: 50,
+  moved_from: null,
+  reinstated: false,
 };
 
 const WITHDRAWAL: FLWithdrawalNoticeData = {
@@ -109,6 +119,7 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
         data: { ...REQUEST, kind: "spiel_request", kostenbeitrag_payment: null, moved_from: EARLIER_APPOINTMENT, asked_again: true },
       },
       { ...MAILED, key: "new_paarung", data: { ...REQUEST, kind: "spiel_request", moved_from: EARLIER_PAARUNG, asked_again: true } },
+      { ...MAILED, key: "reinstated", data: { ...REQUEST, kind: "spiel_request", reinstated: true, asked_again: true } },
     ],
   },
   spiel_reminder: {
@@ -139,9 +150,10 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
     group: "saisonsAndSpiele",
     roles: ["schiedsrichter"],
     cases: [
-      { ...MAILED, key: "first", data: { kind: "spiel_einteilung", ansetzung: ANSETZUNG, payment: 50, moved_from: null } },
-      { ...MAILED, key: "moved", data: { kind: "spiel_einteilung", ansetzung: ANSETZUNG, payment: 50, moved_from: EARLIER_APPOINTMENT } },
-      { ...MAILED, key: "new_paarung", data: { kind: "spiel_einteilung", ansetzung: ANSETZUNG, payment: 50, moved_from: EARLIER_PAARUNG } },
+      { ...MAILED, key: "first", data: EINTEILUNG },
+      { ...MAILED, key: "moved", data: { ...EINTEILUNG, moved_from: EARLIER_APPOINTMENT } },
+      { ...MAILED, key: "new_paarung", data: { ...EINTEILUNG, moved_from: EARLIER_PAARUNG } },
+      { ...MAILED, key: "reinstated", data: { ...EINTEILUNG, reinstated: true } },
     ],
   },
   spiel_moved: {

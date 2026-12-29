@@ -18,7 +18,6 @@ from app.api.spielberichte.schemas import FLSpielberichtBericht
 from app.api.spielberichte.services import FLSpielberichtOpenState, bericht_state_of, build_state_pipeline, is_open
 from app.api.spielbestaetigungen.schemas import FLSpielbestaetigungAppointment
 from app.api.spielbestaetigungen.services import (
-    CLOSE_FIELDS,
     build_triage_rows_filter,
     due_by_of,
     joined_decision_of,
@@ -367,7 +366,7 @@ def build_overview_pipeline(*, saison_id: str, today: str) -> list[Mapping[str, 
                     {"$match": build_triage_rows_filter(saison_id=saison_id, today=today)},
                     # An inclusion of what the close's judgement and the cards read, so nothing else a row stores reaches
                     # this handler.
-                    {"$project": dict.fromkeys([*CLOSE_FIELDS, ROW_ANSWER, "deadline"], 1)},
+                    {"$project": dict.fromkeys(["spiel_id", "party", "ansetzung", "asked_at", "closed", "deadline", ROW_ANSWER], 1)},
                     *build_party_name_stages(saison_id=saison_id),
                 ],
                 "as": QUEUE_ROWS_AS,

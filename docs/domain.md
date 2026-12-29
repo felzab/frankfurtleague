@@ -328,11 +328,16 @@ closed.
   (`fl_backend/app/api/spielbestaetigungen/services.py :: kostenanteil_of`).
 - **A club is told what it pays with the request, and its Kostenanteil again when it changes.** The
   request names the Kostenbeitrag, the Kostenanteil's two halves as they stand and their sum, the
-  fee's half open and no sum stated while no referee is booked. A save that changes the
-  Kostenanteil, a referee's first booking included, mails it to each club asked about the fixture as
-  it stands, whatever it answered. A rent changed before a referee is booked is told with the
-  booking. A move is asked about afresh, and that request names the costs. From the kick-off on no
-  Kostenanteil is mailed (`fl_backend/app/api/spiele/crud.py :: owe_the_kostenanteil_in_session`).
+  fee's half open and no sum stated while no referee is booked. A Kostenanteil changed since, by a
+  referee's first booking too, is mailed to each club asked, whatever it answered. A rent changed
+  before a referee is booked is told with the booking, and from the kick-off on nothing is.
+- **Whoever was told of a match hears once of what has changed since.** Each party's row holds the
+  match as a mail last told it. The hourly pass compares that with the match as it stands, and tells
+  a difference in one mail: a new day, hour, ground or pairing, a call-off, its lifting, a booking
+  lifted, a new Kostenanteil. Where the party is asked about the new slot, the question is that
+  mail. A change taken back before a pass tells nobody, and neither does one to a match nobody was
+  asked about. A save of a match on its own day runs the pass at once
+  (`fl_backend/app/api/spielbestaetigungen/plan.py :: plan_of`).
 
 ---
 

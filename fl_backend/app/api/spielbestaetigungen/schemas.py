@@ -110,6 +110,16 @@ class FLSpielbestaetigungClosedRecord(BaseModel):
     matched: bool | None = None
 
 
+class FLSpielbestaetigungTold(BaseModel):
+    """The fixture as the last mail told it to the party, which the pass compares with the fixture as it stands."""
+
+    ansetzung: FLSpielbestaetigungAnsetzung
+    # Why that mail said the match is off for the party, or its new slot open; null where the party expects it at `ansetzung`.
+    off: Literal["cancelled", "ansetzung_changed", "schiedsrichter_switched", "austritt"] | None
+    # A club's share as last stated, in euros; null for a referee, and until the fixture holds a ground and a referee.
+    share: float | None
+
+
 class FLSpielbestaetigungRecord(Anchored):
     """One confirmation as `spielbestaetigungen` stores it.
 
@@ -129,6 +139,8 @@ class FLSpielbestaetigungRecord(Anchored):
     reminded_at: CustomOptionalDateString
     answer: FLSpielbestaetigungAnswer | None
     closed: FLSpielbestaetigungClosedRecord | None
+    # Read off a party's newest row alone, each new row carrying it on; null where no mail ever named the fixture to them.
+    told: FLSpielbestaetigungTold | None = None
 
 
 class FLSpielbestaetigungEnterPayload(BasePayload):

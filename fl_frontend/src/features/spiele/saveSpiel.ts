@@ -238,13 +238,14 @@ export const saveSpiel = action({
       return question === null ? { ok: false, reason: COPY.shared.failure.stale } : { ok: false, ask: question };
     }
 
-    // On the day left or the day taken the kick-off may come before the hourly pass, which tells nobody of a slot gone by.
-    const today = dayIn(now());
-    if (read.spiel.date === today || payload.date === today) sweepBehindTheResponse();
-
     // The other fixtures the write changed: a later round's occupant or result, or a side it released on the same Spieltag.
     const value = written.version;
     const changed = numbersOf([...written.advanced_to, ...written.released_sides]);
+    // On the day left or the day taken the kick-off may come before the hourly pass, which tells nobody of a slot gone by;
+    // of the other fixtures the answer names no day.
+    const today = dayIn(now());
+    if (read.spiel.date === today || payload.date === today || changed.length > 0) sweepBehindTheResponse();
+
     return changed.length === 0 ? { ok: true, value } : { ok: true, value, note: ADMIN_COPY.spiel.alsoChanged(changed) };
   },
 });

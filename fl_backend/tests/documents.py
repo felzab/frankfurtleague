@@ -269,6 +269,7 @@ def spielbestaetigung_document(spiel: Mapping[str, Any], *, party: Mapping[str, 
             "reminded_at": None,
             "answer": None,
             "closed": None,
+            "told": None,
             **fields,
         },
     )

@@ -3,6 +3,7 @@ from pymongo import ReturnDocument
 from pymongo.asynchronous.client_session import AsyncClientSession
 
 from app.api.grants.guard import ADMIN_TIER
+from app.api.outbox.schemas import FLSpielVorschlagDiscardedData
 from app.api.outbox.services import enqueue_mails
 from app.api.spielbestaetigungen.crud import (
     JUDGED_JUNCTION_FIELDS,
@@ -23,9 +24,7 @@ from app.api.spielbestaetigungen.services import (
     find_enter_refusal,
     find_vorschlag_past_refusal,
     find_vorschlag_refusal,
-    junction_names_of,
-    notice_data_of,
-    spiel_mail_appointment_of,
+    slot_named,
     team_mails,
     vorschlag_payload,
 )
@@ -175,10 +174,8 @@ async def discard_spielbestaetigung(
         # Owed though no request was ever stamped, the decline being the club's own answer; an open proposal's club stands
         # on the fixture, whose every side holds a season row.
         junction = next(junction for junction in state.junctions if junction["team_id"] == row["party"]["team_id"])
-        names = junction_names_of(spielbestaetigung_raw=row, ansetzung_state=state)
-        data = notice_data_of(
-            reason="discarded", party_kind="team", appointment=spiel_mail_appointment_of(spielbestaetigung_raw=row, names=names)
-        )
+        appointment = slot_named(ansetzung=row["ansetzung"], spiel=state.spiel, junctions=junctions)
+        data = FLSpielVorschlagDiscardedData(kind="spiel_vorschlag_discarded", appointment=appointment)
         mails = team_mails(spielbestaetigung_raw=row, kontakte=junction.get("kontakte"), data=data, occasion="discarded")
         await enqueue_mails(outbox_collection=outbox_collection, session=session, mails=mails, now=germany_now)
 

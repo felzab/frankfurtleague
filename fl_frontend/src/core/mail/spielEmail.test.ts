@@ -30,6 +30,21 @@ const moment = ({ date, time }: Slot) => ({ strong: formatDayAndTime(dayOf(date)
 
 const ORIGIN = "http://localhost:3000";
 
+const REQUEST = {
+  kind: "spiel_request",
+  team: "Goethe-Gymnasium",
+  team_id: "6890a1b2c3d4e5f607000001",
+  saison_id: "2026",
+  spiel_nr: 35,
+  deadline: "2026-11-13",
+  kostenbeitrag_mietpreis: 40,
+  kostenbeitrag_payment: null,
+  kostenbeitrag_due_on: "2026-11-13",
+  moved_from: null,
+  reinstated: false,
+  asked_again: true,
+} as const;
+
 describe("the fixture request", () => {
   const data = {
     team: "Goethe-Gymnasium",
@@ -42,6 +57,7 @@ describe("the fixture request", () => {
     kostenbeitrag_payment: 10,
     kostenbeitrag_due_on: "2026-11-13",
     moved_from: null,
+    reinstated: false,
     asked_again: false,
   };
 
@@ -117,7 +133,7 @@ describe("the Einteilung", () => {
     const ansetzung = { team1: "Ernst-Reuter-Schule", team2: "Goethe-Gymnasium", date: "2026-11-20", time: "14:30:00", spielort: "Halle Nord" };
     const mail = mailFor(
       "spiel_einteilung",
-      { kind: "spiel_einteilung", ansetzung, payment: 50, moved_from: null },
+      { kind: "spiel_einteilung", ansetzung, payment: 50, moved_from: null, reinstated: false },
       { token: null, secret: null, origin: ORIGIN },
     );
 
@@ -139,19 +155,7 @@ describe("the Einteilung", () => {
 describe("the notice of a move", () => {
   const left = { team1: "Ernst-Reuter-Schule", team2: "Goethe-Gymnasium", date: "2026-11-20", time: "14:30:00" };
   const next = { ...left, date: "2026-11-27", spielort: "Halle Nord" };
-  const request = {
-    kind: "spiel_request",
-    team: "Goethe-Gymnasium",
-    team_id: "6890a1b2c3d4e5f607000001",
-    saison_id: "2026",
-    spiel_nr: 35,
-    deadline: "2026-11-13",
-    kostenbeitrag_mietpreis: 40,
-    kostenbeitrag_payment: null,
-    kostenbeitrag_due_on: "2026-11-13",
-    moved_from: left,
-    asked_again: true,
-  } as const;
+  const request = { ...REQUEST, moved_from: left };
 
   it("tells a staying party of the move, promising nothing, where the fixture holds no new slot", () => {
     const mail = mailFor(
@@ -209,7 +213,11 @@ describe("the notice of a move", () => {
       {
         subject: WORDS.bookedSubject(day),
         more: [COPY.shared.payment],
-        mail: mailFor("spiel_einteilung", { kind: "spiel_einteilung", ansetzung: replaced, payment: 50, moved_from: left }, origin),
+        mail: mailFor(
+          "spiel_einteilung",
+          { kind: "spiel_einteilung", ansetzung: replaced, payment: 50, moved_from: left, reinstated: false },
+          origin,
+        ),
       },
       {
         subject: WORDS.keptSubject(day),
@@ -259,7 +267,7 @@ describe("the notice of a move", () => {
     const origin = { token: null, secret: null, origin: ORIGIN };
     const mails = [
       mailFor("spiel_request", { ...request, ansetzung: replaced }, origin),
-      mailFor("spiel_einteilung", { kind: "spiel_einteilung", ansetzung: replaced, payment: 50, moved_from: left }, origin),
+      mailFor("spiel_einteilung", { kind: "spiel_einteilung", ansetzung: replaced, payment: 50, moved_from: left, reinstated: false }, origin),
       mailFor("spiel_moved", { kind: "spiel_moved", appointment: left, moved_to: replaced, stays: true }, origin),
     ];
 
@@ -356,18 +364,27 @@ describe("the notice of a deleted result", () => {
   });
 });
 
-/* A party told of a call-off and then that the match takes place is promised no request, which would be false on the
-   match's own day, when nobody is asked. */
-describe("the notice of a lifted call-off", () => {
-  it("says the match takes place at its slot, and promises nothing", () => {
+/* Told only the date, a party that heard the match is off reads a second match, or stays away; the notice alone asks
+   nothing, since nobody is asked about a match on its own day. */
+describe("a call-off lifted", () => {
+  it("opens on it in the notice, and ahead of the question in a request and an Einteilung", () => {
     const appointment = { team1: "Ernst-Reuter-Schule", team2: "Goethe-Gymnasium", date: "2026-11-20", time: "14:30:00" };
+    const ansetzung = { ...appointment, spielort: "Halle Nord" };
+    const handout = { token: null, secret: null, origin: ORIGIN };
+    const notice = mailFor("spiel_reinstated", { kind: "spiel_reinstated", appointment }, handout);
+    const request = mailFor("spiel_request", { ...REQUEST, ansetzung, reinstated: true }, handout);
+    const einteilung = mailFor(
+      "spiel_einteilung",
+      { kind: "spiel_einteilung", ansetzung, payment: 50, moved_from: null, reinstated: true },
+      handout,
+    );
+    const lead = WORDS.reinstated(paarung(appointment), moment(appointment).strong);
 
-    const mail = mailFor("spiel_reinstated", { kind: "spiel_reinstated", appointment }, { token: null, secret: null, origin: ORIGIN });
-
-    expect(mail.subjectLine).toBe(WORDS.reinstatedSubject(dayOf(appointment.date)));
-    expect(mail.paragraphs).toStrictEqual([[WORDS.reinstated(paarung(appointment), moment(appointment).strong)]]);
-    expect(mail.afterBlock).toBeUndefined();
-    expect(mail.button).toBeUndefined();
+    for (const mail of [notice, request, einteilung]) expect(mail.subjectLine).toBe(WORDS.reinstatedSubject(dayOf(appointment.date)));
+    expect(notice.paragraphs).toStrictEqual([[lead]]);
+    expect(notice.button).toBeUndefined();
+    expect(request.paragraphs).toStrictEqual([[lead, WORDS.confirmAsk({ record: REQUEST.team })]]);
+    expect(einteilung.paragraphs).toStrictEqual([[lead, WORDS.sayYesOrNo]]);
   });
 });
 

@@ -1944,7 +1944,7 @@ export const getSaisonsSwapGruppenUrl = (saisonId: string) => {
  * Exchange the groups of two clubs entered in this season, as one write.
  *
  * Every group fixture fielding either club has that side rewritten with it, so each group stays a round robin; neither
- * `tore` nor `austritt` moves. Each party a lifted call-off told a fixture is on is told what the exchange means for it.
+ * `tore` nor `austritt` moves.
  * @summary Exchange two teams' groups
  */
 export const saisonsSwapGruppen = async (
@@ -2567,10 +2567,10 @@ export const getSpielbestaetigungenSweepSpielbestaetigungenUrl = () => {
 };
 
 /**
- * Close, mint and remind each running season's fixture confirmations as of today, owing each mail with its row, and count what it did.
+ * Ask each running season's parties about their fixtures, tell each one what has changed since it was last told, and send the reminders.
  *
- * Each step saves one row or fixture at a time, one that fails passed over and counted in `failed`, and those the call's
- * deadline leaves stay due for the next pass; the `active` seasons alone are walked, each apart.
+ * Each fixture is saved by itself, one that fails passed over and counted in `failed`, and those the call's deadline
+ * leaves stay due for the next pass.
  * @summary Run every running season's fixture confirmation pass
  */
 export const spielbestaetigungenSweepSpielbestaetigungen = async (
@@ -3337,9 +3337,8 @@ export const getTeamsPutAustrittUrl = (teamId: string, saisonId: string) => {
  * Record how a team left the season, or correct the record that stands, which nothing lifts but a replacement.
  *
  * An exit is taken from the draw on, before which the replacement takes a club out, and never on a finished season. The
- * club's open registrations end; its confirmed seats, the pupils of its live squad and those whose confirmed
- * registration ended are told, each opponent in a fixture it reaches is told, and each referee told of a match and not
- * asked since is told the booking is lifted. A correction tells nobody.
+ * club's open registrations end; its confirmed seats, the pupils of its live squad, those whose confirmed registration
+ * ended and each opponent in a fixture it reaches are told. A correction tells nobody.
  * @summary Record a team's exit from a season, or correct it
  */
 export const teamsPutAustritt = async (
@@ -3555,8 +3554,7 @@ export const getTeamsReplaceSaisonTeamUrl = (teamId: string, saisonId: string) =
  *
  * The row's links are cleared, and its colour and contacts too except where the payload names an application, which
  * brings its people and a colour the payload picks. The outgoing club's live squad rows are retired and its open
- * registrations end, and its confirmed seats, those pupils and each party a lifted call-off told its match is on are
- * told what the change of club means for them.
+ * registrations end, and its confirmed seats and those pupils are told that the club is out.
  * @summary Replace a club in a season, keeping its schedule
  */
 export const teamsReplaceSaisonTeam = async (
