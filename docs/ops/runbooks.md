@@ -89,13 +89,16 @@ pull is what brings the compose file and `nginx/` up to date. A run does this, i
    gives it.
 7. **It warns of every sign-in index the frontend could not build**, each line's code answered in
    [section 14](#14-the-auth-databases-indexes).
-8. **It pins the tag as `TAG=` in the `.env` beside the compose file**, and names the build now live
+8. **It opens the start page and the season's page** at the public address, as a visitor does, and
+   warns where one does not come whole. The build stays live either way.
+9. **It pins the tag as `TAG=` in the `.env` beside the compose file**, and names the build now live
    and the build before it.
 
 **A healthy verdict is container health, never a page.** The frontend answers a static file, the
-backend its liveness probe, the connector holds a tunnel connection, and nginx answers itself. A
-site whose every page errors can pass. So once the run ends, **open the site**: where it answers 502
-or 1033 and the run said live, the tunnel routes somewhere else (below).
+backend its liveness probe, the connector holds a tunnel connection, and nginx answers itself. The
+two pages the run opens say whether the site draws the league's data. Where one is warned of, **open
+it in a browser**: an error page of the site's own is the build's, and a 502 or 1033 beside a run
+that said live means that the tunnel routes somewhere else (below).
 
 **The tunnel's two routes name `nginx:80`.** In the Cloudflare dashboard, the tunnel's published
 application routes for `frankfurtleague.de` and `www.frankfurtleague.de` each have the service type
@@ -234,7 +237,8 @@ checkout, the files of step 3 running from the owner's machine at a sitting
 1. **Hold the background jobs**: add the line `RESTORE_HOLD=on` to the `.env` beside the compose
    file. The new frontend reads it as it boots at step 5 ([below](#what-the-hold-stops)).
 2. **Stop the old release**, before pulling anything: `docker compose stop frontend backend`. Every
-   page answers an error from here until step 5 ends.
+   page answers an error from here until step 5 ends. Then **make the copy**
+   ([below](#the-copy-before-a-migration)), which step 3 waits for.
 3. **Run the change's migration files** with `mongosh --file`
    ([section 23](#23-a-sitting-against-the-cluster)), in their order, each ending on its own check.
 4. **The new build's read-back, from its published image**, `sha-1a2b3c4` standing for the tag of
@@ -274,6 +278,50 @@ run again. Only where the stop says nothing was changed may the old release star
 `docker compose start frontend backend`, nothing having been pulled yet. That starts the stopped
 containers as they were created, so the hold's line does not reach them. Delete the line before the
 next deploy, which would otherwise boot held.
+
+### The copy before a migration
+
+**The copy is the way back while the site stands still.** The daily snapshot can be a day old and
+comes back only onto a cluster ([section 13](#13-after-a-restore-from-a-snapshot)); the copy holds
+the minute before the migration and goes back in place. It stands on the server alone, readable by
+root alone, and the server deletes it by itself once it is two days old. **Neither command below has
+been tried yet**: the first real run is the trial, so step 3 waits until the copy has ended with
+exit 0.
+
+Once on each server, the folder and its rule, which systemd's daily clean-up keeps:
+
+```bash
+printf '%s\n' 'd /var/backups/frankfurtleague 0700 root root 2d' | sudo install -D -m 644 /dev/stdin /etc/tmpfiles.d/frankfurtleague.conf
+sudo systemd-tmpfiles --create /etc/tmpfiles.d/frankfurtleague.conf
+```
+
+Then, in the checkout, with both services stopped:
+
+```bash
+docker run --rm \
+  --mount "type=bind,src=$PWD/secrets/backend_mongodb_uri,dst=/run/secrets/uri,readonly" \
+  --mount "type=bind,src=/var/backups/frankfurtleague,dst=/copy" \
+  "$(sed -n 's/^    image: \(mongo:.*\)$/\1/p' docker-compose.local.yml)" \
+  bash -c 'umask 077; mongodump --config=<(printf "uri: \"%s\"\n" "$(cat /run/secrets/uri)") --db=fl_main --gzip --archive=/copy/before.gz'; echo "exit $?"
+```
+
+The tools come from the image the local stack pins. The database's login reaches the tool as a
+configuration file, the way [MongoDB's page](https://www.mongodb.com/docs/database-tools/mongodump/)
+recommends, so no list of processes shows it. A Flex cluster lets the tool read every database but
+`admin` (read 2026-12-30). **A migration of the sign-in store** needs a second run with
+`secrets/frontend_mongodb_uri`, `--db=auth` and a file name of its own.
+
+**To put it back**, before any service has started again: the same command, its last line replaced.
+It drops each collection the copy holds and writes it anew with its indexes. A collection the
+migration itself made stays, and is dropped by hand:
+
+```bash
+  bash -c 'mongorestore --config=<(printf "uri: \"%s\"\n" "$(cat /run/secrets/uri)") --nsInclude="fl_main.*" --drop --gzip --archive=/copy/before.gz'; echo "exit $?"
+```
+
+**Once the new build has served, the copy no longer goes back**: it would undo every registration,
+result and erasure since. From then on the way back is
+[section 13](#13-after-a-restore-from-a-snapshot)'s.
 
 ### Writing a migration file
 

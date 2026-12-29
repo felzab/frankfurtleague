@@ -40,6 +40,11 @@ TAG_RE='^sha-[0-9a-f]{7}$'
 # a service's own healthcheck judges it before the wait gives up on it.
 WAIT_S=180
 
+# The public address, and each page the run opens with what stands on it once it is drawn whole.
+SITE=https://frankfurtleague.de
+PAGES='/|<h1[ >]
+/saisons|aria-label="Saison [0-9]{4}"'
+
 tag=""
 for arg in "$@"; do
   case "$arg" in
@@ -203,7 +208,7 @@ read_failure() {
   fi
 }
 
-# The check below reports on a build already judged live, so it warns and never ends the run.
+# The checks below report on a build already judged live, so they warn and never end the run.
 
 # The frontend serves over an index of the sign-in store it could not build, logging an
 # `auth.index_unbuilt` line only a reader of its log sees.
@@ -219,6 +224,21 @@ docs/ops/runbooks.md section 14."
   warn "the frontend serves without an index of the sign-in store it could not build. Each line's code
 says what to do in docs/ops/runbooks.md section 14:
 ${unbuilt}"
+}
+
+# Two pages as a visitor meets them, through Cloudflare: container health says nothing of a page. Each is looked through
+# for what stands only on a page drawn whole, the season's from the league's data, since a page can fail after its 200.
+warn_unopened_pages() {
+  local path sign page
+  while IFS='|' read -r path sign; do
+    if page="$(curl --fail --silent --show-error --location --retry 3 --max-time 20 "${SITE}${path}" 2>&1)" \
+      && grep -qE -- "$sign" <<<"$page"; then
+      ok "${SITE}${path} opens"
+    else
+      warn "${SITE}${path} did not open whole. Open it in a browser: where it fails there too, docs/ops/runbooks.md
+section 1, When a run fails, says how to go on. The build stays live."
+    fi
+  done <<<"$PAGES"
 }
 
 step "Starting ${tag}"
@@ -265,6 +285,8 @@ loads and fails on."
         ok "every service is running and healthy"
         step "The frontend's index builds"
         warn_unbuilt_indexes
+        step "Two pages, as a visitor opens them"
+        warn_unopened_pages
         # Moved by a healthy verdict alone, so a run ending without one, an interrupt included,
         # leaves the pin on the last build that came up.
         step "Pinning ${tag}"

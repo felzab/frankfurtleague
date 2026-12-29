@@ -613,8 +613,9 @@ Beside the list:
 - **Integrity and recovery.** Daily snapshots; the privacy lines naming what a restore undid
   ([`ops/runbooks.md`](ops/runbooks.md#13-after-a-restore-from-a-snapshot)); the breach procedure in
   [`ops/runbooks.md`](ops/runbooks.md#6-when-personal-data-has-been-exposed).
-- **Copies of production's data.** No copy of production's data stands on any other machine (the
-  owner, 2026-11-16).
+- **Copies of production's data.** One copy is made on the server before a change of the stored
+  data, readable by root alone and deleted by the server itself within three days
+  ([`ops/runbooks.md`](ops/runbooks.md#the-copy-before-a-migration)). No other machine holds one.
 
 ### Whether an impact assessment is needed
 
