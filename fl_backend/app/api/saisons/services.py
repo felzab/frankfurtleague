@@ -155,6 +155,7 @@ def find_stage_now(
     # Finished, or its four places in.
     over: bool,
     bewerbung: FLStagesBewerbung | None,
+    drawn: bool,
     # `None` where no match is left to play.
     next_spieltag: FLSpieltag | None,
     today: str,
@@ -177,6 +178,10 @@ def find_stage_now(
     # A registration never opened is still ahead until the start, where the first matchday would read as it being over.
     if registrierung is None and not has_started(start_date=saison.start_date, today=today):
         return FLStageNow(stage="registrierung", running=False)
+
+    if not drawn:
+        # A draw taken back is still ahead, and no answer would read as a season played to its end.
+        return FLStageNow(stage="spieltag", running=False)
 
     if next_spieltag is None:
         return None
@@ -213,7 +218,7 @@ def compose_stages(
     over = saison.status == "past" or reached is not None
     open_ids = set() if over else {spieltag_id for spieltag_id, day in unplayed if day is None or today <= day}
     next_spieltag = find_next_spieltag(shown, unplayed=unplayed, today=today)
-    now = find_stage_now(saison=saison, over=over, bewerbung=bewerbung, next_spieltag=next_spieltag, today=today)
+    now = find_stage_now(saison=saison, over=over, bewerbung=bewerbung, drawn=bool(shown), next_spieltag=next_spieltag, today=today)
     now_id = next_spieltag.id if next_spieltag is not None and now is not None and now.stage == "spieltag" else None
 
     return FLSaisonStagesResponse(

@@ -85,7 +85,7 @@ export function stagesOf({
   };
   const nameOf = spieltagNamer(spieltage);
   // An active season whose draw was taken back is past the Spielplan's place in the line, and has none.
-  const undrawn = drawnOn === null && spieltage.length === 0;
+  const undrawn = spieltage.length === 0;
   const rounds = [
     { id: "gruppenphase", state: "coming", title: COPY.shared.phase.gruppenphase, detail: { record: formatDate(new Date(startsAt)) } },
     { id: "ko-runde", state: "coming", title: COPY.shared.kORunde },
