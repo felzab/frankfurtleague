@@ -98,9 +98,9 @@ pull is what brings the compose file and `nginx/` up to date. A run does this, i
    gives it.
 7. **It warns of every sign-in index the frontend could not build**, each line's code answered in
    [section 14](#14-the-auth-databases-indexes).
-8. **It opens the start page and the season's page** at the public address, as a visitor does, and
-   warns where one does not come whole. The build stays live either way.
-9. **It pins the tag as `TAG=` in the `.env` beside the compose file**, and names the build now live
+8. **It pins the tag as `TAG=` in the `.env` beside the compose file**.
+9. **It opens the start page and the season's page** at the public address, as a visitor does, and
+   warns where one does not come whole. The build stays live either way, and the last line names it
    and the build before it.
 
 **A healthy verdict is container health, never a page.** The frontend answers a static file, the

@@ -229,7 +229,7 @@ warn_unopened_pages() {
   missing="$(pages_not_whole "$SITE")"
   if [[ -z "$missing" ]]; then ok "the start page and the season's open"; return 0; fi
   while IFS= read -r page; do
-    warn "${page} did not open whole. Open it in a browser: where it fails there too, docs/ops/runbooks.md
+    warn "Did not open whole: ${page}. Open it in a browser: where it fails there too, docs/ops/runbooks.md
 section 1, When a run fails, says how to go on. The build stays live."
   done <<<"$missing"
 }
@@ -278,14 +278,16 @@ loads and fails on."
         ok "every service is running and healthy"
         step "The frontend's index builds"
         warn_unbuilt_indexes
-        step "Two pages, as a visitor opens them"
-        warn_unopened_pages
         # Moved by a healthy verdict alone, so a run ending without one, an interrupt included,
         # leaves the pin on the last build that came up.
         step "Pinning ${tag}"
         pin "$tag" || die "${tag} is live and healthy under this checkout's nginx configuration, but .env could not be
 written, its account above, so a later failing run would not name it as the way back. Once the cause is
 fixed, deploy it again to pin it:  ./scripts/ops/deploy.sh ${tag}"
+        # After the pin, since the look can take minutes and an interrupt in it must not leave the
+        # build before pinned under this one.
+        step "Two pages, as a visitor opens them"
+        warn_unopened_pages
         ok "${tag} is live.${prev:+ The build before it was ${prev}.}"
         exit 0
       fi

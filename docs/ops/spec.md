@@ -286,8 +286,9 @@ it, so a change made there is unseen until something breaks**, and this list is 
   `http://nginx:80`. The dashboard issues the tunnel's token (§1.2), and each hostname's DNS record
   is the tunnel's own.
 - **A firewall rule may challenge a page load and never a form or an `/api/*` address.** A form is
-  sent by the page's script, which cannot show the challenge, so the visitor meets the error page.
-  The rules live in the dashboard alone.
+  sent by the page's script, which cannot show the challenge, so the visitor meets the error page. A
+  deploy opens two pages by `curl`, which passes no challenge, so a rule that challenges it has each
+  deploy warn of a page that opens. The rules live in the dashboard alone.
 - **Plain HTTP is answered with a `301` to HTTPS** by Cloudflare itself (seen 2026-10-20), which is
   what brings a first visit typed as `http://` to HTTPS.
 - **No cache rule keeps a page or a picture.** A save clears the site's own cache and reaches no
