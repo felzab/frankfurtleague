@@ -4,6 +4,7 @@ import { useRef, useState, useTransition } from "react";
 
 import { COPY } from "@/core/copy/shared";
 
+import { AddressWords, addressWords } from "./AddressWords";
 import { Button } from "./Button";
 import { cardSurface, rowHeight, stacked } from "./cardStyles";
 import { ConfirmDialog } from "./ConfirmDialog";
@@ -222,12 +223,14 @@ function ActBox({
   );
 }
 
-/** A box's sentence around a record's own value, such as an address, which it sets semibold. */
+/** A box's sentence around an address, which it sets semibold. */
 export function AccountSentence({ sentence: [before, record, after] }: { sentence: readonly [Copy, RecordText, Copy] }) {
   return (
     <p className="text-sm text-fg">
       {before}
-      <strong className="font-semibold break-all">{record.record}</strong>
+      <strong className={addressWords({ class: "font-semibold" })}>
+        <AddressWords address={record.record} />
+      </strong>
       {after}
     </p>
   );
