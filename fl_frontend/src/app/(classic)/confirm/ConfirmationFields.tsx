@@ -1,5 +1,3 @@
-"use client";
-
 import { COPY } from "@/core/copy/shared";
 import { Checkbox } from "@/kit/Checkbox";
 import { DateField } from "@/kit/DateField";

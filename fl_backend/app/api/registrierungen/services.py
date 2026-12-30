@@ -381,7 +381,7 @@ def nummern_in_kader(rows: Iterable[Mapping[str, Any]]) -> frozenset[str]:
 def names_in_kader(rows: Iterable[Mapping[str, Any]]) -> frozenset[tuple[str, ...]]:
     """The live squad's persons by `person_name`, so a registration under an address no person holds still meets its namesake."""
 
-    return frozenset(name for row in rows for person in row["person"] if (name := person_name(person)) is not None)
+    return frozenset(name for row in rows if (name := person_name(row["person"])) is not None)
 
 
 def _person_fields(*, registrierung_raw: Mapping[str, Any], address: str) -> dict[str, Any]:

@@ -10,12 +10,12 @@ from app.api.bewerbungen.services import (
     compose_acceptance_seats,
     compose_new_team,
     find_acceptance_code_refusal,
-    find_already_entered_refusal,
     find_triage_refusal,
     find_unconfirmed_kontakte_refusal,
     outbox_key,
     parse_new_team,
     people_with_address,
+    team_already_entered,
 )
 from app.api.outbox.schemas import FLBewerbungZusageData, FLOutboxTeam
 from app.api.outbox.services import OwedMail, enqueue_mails
@@ -393,7 +393,8 @@ async def enter_a_team(
         # A club entered since the page offered it, by an entry or by another application naming it: by this code, ahead
         # of the junction's unique index, which answers only a race.
         entered = await saison_teams_collection.find_one({"saison_id": saison_id, "team_id": team_id}, projection={"_id": 1}, session=session)
-        refuse(find_already_entered_refusal(entered=entered is not None))
+        if entered is not None:
+            raise team_already_entered()
         name, shorthand = str(team_raw["name"]), str(team_raw["shorthand"])
     else:
         # A club being founded has neither left the league nor been entered.

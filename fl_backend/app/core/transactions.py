@@ -168,15 +168,29 @@ async def save_each[Row: Mapping[str, Any], T](
     return saved
 
 
+async def run_steps[T](steps: Iterable[Callable[[], Awaitable[Saved[T]]]]) -> Saved[T]:
+    """One season's steps in turn, ending at the first the deadline cut, since every later one would meet the same deadline."""
+
+    walked: Saved[T] = Saved()
+    for step in steps:
+        saved = await step()
+        walked.answers += saved.answers
+        walked.failed += saved.failed
+        if saved.cut:
+            walked.cut = True
+            break
+
+    return walked
+
+
 async def pass_each[Row: Mapping[str, Any], T](
     *,
     rows: Iterable[Row],
     # Saves what it writes through `save_each` or a transaction of its own: this walk opens none.
     run: Callable[[Row], Awaitable[Saved[T]]],
-    what: str,
     clock: str,
 ) -> Saved[T]:
-    """Each row's own pass in turn, one that raises logged and passed over, and the first failure raised once the walk ends."""
+    """Each season's own pass in turn, one that raises logged and passed over, and the first failure raised once the walk ends."""
 
     walked: Saved[T] = Saved()
     failures: list[Exception] = []
@@ -185,7 +199,7 @@ async def pass_each[Row: Mapping[str, Any], T](
         try:
             saved = await run(row)
         except Exception as failure:
-            if _cut_by_the_deadline(failure, what=what, row_id=row["_id"], clock=clock):
+            if _cut_by_the_deadline(failure, what="Season", row_id=row["_id"], clock=clock):
                 walked.cut = True
                 break
             failures.append(failure)

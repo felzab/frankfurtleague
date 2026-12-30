@@ -33,9 +33,9 @@ export function lineageOf(replaced: string, secret: string): Promise<string> {
  * Whether `row` was inserted before `minted`: by `updatedAt`, stamped at the insert where `createdAt` dates the gate
  * read, a tie going by id, since the Mongo adapter's `ObjectId`s rise with each insert this process makes.
  */
-function mintedBefore(row: { id: string; updatedAt: Date | string }, minted: { id: string; updatedAt: Date | string }): boolean {
-  const rowAt = new Date(row.updatedAt).getTime();
-  const mintedAt = new Date(minted.updatedAt).getTime();
+function mintedBefore(row: { id: string; updatedAt: Date }, minted: { id: string; updatedAt: Date }): boolean {
+  const rowAt = row.updatedAt.getTime();
+  const mintedAt = minted.updatedAt.getTime();
   return rowAt < mintedAt || (rowAt === mintedAt && row.id < minted.id);
 }
 
@@ -45,10 +45,10 @@ function mintedBefore(row: { id: string; updatedAt: Date | string }, minted: { i
  */
 async function endEarlierSiblings(
   context: Pick<AuthContext, "adapter">,
-  minted: { id: string; userId: string; updatedAt: Date | string },
+  minted: { id: string; userId: string; updatedAt: Date },
   lineage: string,
 ): Promise<void> {
-  const siblings = await context.adapter.findMany<{ id: string; updatedAt: Date | string }>({
+  const siblings = await context.adapter.findMany<{ id: string; updatedAt: Date }>({
     model: "session",
     where: [
       { field: "userId", value: minted.userId },
@@ -75,7 +75,7 @@ async function endEarlierSiblings(
  */
 export async function endReplacedSession(
   ctx: GenericEndpointContext,
-  minted: { id: string; token: string; userId: string; updatedAt: Date | string },
+  minted: { id: string; token: string; userId: string; updatedAt: Date },
 ): Promise<void> {
   const replaced = await replacedToken(ctx);
   if (replaced === null || replaced === minted.token) return;

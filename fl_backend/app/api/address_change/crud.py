@@ -255,7 +255,7 @@ def _reference(address_change_id: ObjectId) -> FLOutboxReference:
 
 
 async def state_of_the_link(
-    *, outbox_collection: ReadCollection, address_change_id: ObjectId, session: AsyncClientSession | None = None
+    *, outbox_collection: ReadCollection, address_change_id: ObjectId, session: AsyncClientSession | None
 ) -> FLOutboxStatus | None:
     """What became of the new mailbox's last link mail, never the address on file's notice owed about the same change."""
 

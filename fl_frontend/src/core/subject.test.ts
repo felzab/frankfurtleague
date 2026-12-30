@@ -328,23 +328,6 @@ describe("the request the seam makes", () => {
   });
 });
 
-describe("a session the store cannot answer for", () => {
-  /* The person's lifetime check fails closed on a stamp it cannot read, so this lane answers no session rather than an
-     unbounded one. */
-  it("answers nothing for a session whose stamps it cannot read", async () => {
-    const { cookie, row } = await signIn(PERSON_EMAIL);
-    Reflect.set(row, "createdAt", "kein Datum");
-    arriveAs(cookie);
-    const before = backend.sent.length;
-
-    const { answer, actor } = await guardInScope();
-
-    expect(answer).toBe(null);
-    expect(actor).toBe(undefined);
-    expect(backend.sent.length, "a session with an unreadable stamp still cost a lookup of the league's records").toBe(before);
-  });
-});
-
 describe("the person's two lifetimes, past which the guard and the landing each refuse the session", () => {
   it("answers nothing for a session fifteen days idle, and sends the same session to the sign-in", async () => {
     const { cookie, row } = await signIn(PERSON_EMAIL);

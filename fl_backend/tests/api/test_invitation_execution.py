@@ -11,7 +11,7 @@ from pymongo.errors import OperationFailure
 from app.api.invitations.schemas import FLInvitationMailPayload
 from app.api.invitations.services import (
     InvitationRecipient,
-    find_live_invitation_filter,
+    build_live_invitation_filter,
     owed_invitation_mails,
 )
 from app.api.outbox.services import enqueue_mails, final_update
@@ -264,7 +264,7 @@ class TestReissuingALink:
             first = await mint(database, TWO_SEATS)
             await mint(database, TWO_SEATS)
 
-            found = await database[Collection.INVITATIONS].find_one(dict(find_live_invitation_filter(token=first.token)))
+            found = await database[Collection.INVITATIONS].find_one(dict(build_live_invitation_filter(token=first.token)))
             by_token_alone = await database[Collection.INVITATIONS].count_documents({"token": first.token})
 
         assert found is None
@@ -360,7 +360,7 @@ class TestTheTeamsMailPress:
             minted = await mint(database, TWO_SEATS)
             first = await mail(database, TWO_SEATS, minted.invitation_id)
             await mail(database, TWO_SEATS, minted.invitation_id)
-            copied = await database[Collection.INVITATIONS].find_one(dict(find_live_invitation_filter(token=minted.token)))
+            copied = await database[Collection.INVITATIONS].find_one(dict(build_live_invitation_filter(token=minted.token)))
             mailed, owed, opens = first.mailed, await owed_for(database, TWO_SEATS), copied is not None
 
         assert mailed == 2
@@ -495,7 +495,7 @@ class TestTheSaisonWidePress:
         async with on_a_league(mongo_replica_set_url) as database:
             minted = await mint(database, TWO_SEATS)
             await press(database)
-            copied = await database[Collection.INVITATIONS].find_one(dict(find_live_invitation_filter(token=minted.token)))
+            copied = await database[Collection.INVITATIONS].find_one(dict(build_live_invitation_filter(token=minted.token)))
             owed, replaced = await owed_for(database, TWO_SEATS), await replacing(database, TWO_SEATS)
 
             assert copied is not None, "the copied link opens nothing"

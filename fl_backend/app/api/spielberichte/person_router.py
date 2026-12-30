@@ -1,7 +1,7 @@
 from fastapi import APIRouter
 from pymongo.asynchronous.client_session import AsyncClientSession
 
-from app.api.account.services import find_own_entry_refusal
+from app.api.account.services import role_not_held
 from app.api.identity.crud import roles_of
 from app.api.identity.lookup import SubjectLookup
 from app.api.saisons.services import find_saison_past_refusal
@@ -74,7 +74,8 @@ async def get_spielbericht_bericht(
     """
 
     subject = await roles_of(identifier, records, session=session)
-    refuse(find_own_entry_refusal(held=bool(subject.schiedsrichter)))
+    if not subject.schiedsrichter:
+        raise role_not_held()
 
     context = await pull_bericht_context(
         spiele_collection=spiele_collection,
@@ -131,7 +132,8 @@ async def put_spielbericht_bericht(
 
     async def write_the_spielbericht(session: AsyncClientSession) -> FLVersionResponse:
         subject = await roles_of(identifier, records, session=session)
-        refuse(find_own_entry_refusal(held=bool(subject.schiedsrichter)))
+        if not subject.schiedsrichter:
+            raise role_not_held()
         own = [record.schiedsrichter_id for record in subject.schiedsrichter]
 
         context = await pull_bericht_context(

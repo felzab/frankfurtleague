@@ -55,7 +55,7 @@ async def read_barred_addresses(
     addresses: Iterable[str],
     *,
     ban_list_collection: ReadCollection,
-    session: AsyncClientSession | None = None,
+    session: AsyncClientSession | None,
 ) -> set[str]:
     """Which of these addresses a ban holds, each answered in the spelling it was asked in, in one read.
 

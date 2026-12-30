@@ -232,7 +232,7 @@ async def pull_booked_slots(
     spiele_collection: ReadCollection,
     spiel_id: CustomObjectId,
     claims: Sequence[SlotClaim],
-    session: AsyncClientSession | None = None,
+    session: AsyncClientSession | None,
 ) -> list[BookedSlot]:
     """Every other fixture's booking one of `claims` meets, `claims` being the caller's choice."""
 
@@ -255,7 +255,7 @@ def membership_of(row: Mapping[str, Any]) -> SaisonMembership:
 async def pull_saison_membership(
     saison_teams_collection: ReadCollection,
     saison_id: str,
-    session: AsyncClientSession | None = None,
+    session: AsyncClientSession | None,
 ) -> dict[CustomObjectId, SaisonMembership]:
     """Which teams hold a row for this season, under which name and from which day each is out, a retired club's included."""
 
@@ -278,7 +278,7 @@ async def pull_spieltag_span(
     *,
     spieltage_collection: ReadCollection,
     spieltag_id: CustomObjectId,
-    session: AsyncClientSession | None = None,
+    session: AsyncClientSession | None,
 ) -> SpieltagSpan | None:
     """The matchday's own days, both null while it is undated, or `None`, never a 404, where the id names no matchday."""
 
@@ -294,7 +294,7 @@ async def pull_spieltag_span(
 async def pull_booked_spielort(
     spielorte_collection: ReadCollection,
     spielort_id: CustomObjectId | None,
-    session: AsyncClientSession | None = None,
+    session: AsyncClientSession | None,
 ) -> BookedSpielort | None:
     """The venue this payload's reference names, or `None`, never a 404, for no reference and for one naming no row."""
 
@@ -326,7 +326,7 @@ def booked_schiedsrichter_of(row: Mapping[str, Any]) -> BookedSchiedsrichter:
 async def pull_booked_schiedsrichter(
     schiedsrichter_collection: ReadCollection,
     schiedsrichter_id: CustomObjectId | None,
-    session: AsyncClientSession | None = None,
+    session: AsyncClientSession | None,
 ) -> BookedSchiedsrichter | None:
     """The referee this payload's reference names, or `None` for no reference and for one naming no row."""
 

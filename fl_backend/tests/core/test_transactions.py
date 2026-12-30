@@ -184,7 +184,7 @@ class TestAWalkPassesARowFailingWholeOver:
             return Saved(answers=[row["_id"]])
 
         with caplog.at_level(logging.ERROR, logger=fl_logger.name), pytest.raises(_FailedInTheCallback):
-            await pass_each(rows=ROWS, run=run, what="Season", clock="test")
+            await pass_each(rows=ROWS, run=run, clock="test")
 
         assert tried == [0, 1, 2]
         assert [(record.getMessage(), getattr(record, "row_id", None)) for record in caplog.records] == [("transactions.row_passed_over", "1")]

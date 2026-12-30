@@ -210,10 +210,6 @@ def _registrierung_entry(row: Mapping[str, Any], team_names: Mapping[tuple[Any, 
     }
 
 
-def _team_names(registrierung_junctions: Iterable[Mapping[str, Any]]) -> dict[tuple[Any, Any], Any]:
-    return {(row["saison_id"], row["team_id"]): row.get("name") for row in registrierung_junctions}
-
-
 def compose_account_erasure_view(
     identifier: str,
     *,
@@ -230,7 +226,7 @@ def compose_account_erasure_view(
 ) -> FLAccountErasureView:
     """The preview, from the rows the erasure's own subject read holds; no address and no birthdate reaches it."""
 
-    team_names = _team_names(registrierung_junctions)
+    team_names = {(row["saison_id"], row["team_id"]): row.get("name") for row in registrierung_junctions}
 
     return FLAccountErasureView.model_validate(
         {

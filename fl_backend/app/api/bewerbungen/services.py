@@ -28,7 +28,7 @@ from app.core.clock import days_after, end_of_day
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.crud import pull_whole_from_db
-from app.core.exceptions import APIError, DocumentNotFoundError, FieldFault, FieldPath, link_invalid
+from app.core.exceptions import APIError, DocumentNotFoundError, FieldFault, FieldPath
 from app.core.readonly import ReadCollection
 from app.shared.einwilligung import seat_is_confirmed
 from app.shared.einwilligung_evidence import FLEinwilligungChoice, compose_choices
@@ -151,13 +151,10 @@ def find_picked_team_refusal(*, team_raw: Mapping[str, Any] | None) -> APIError 
     return None
 
 
-def find_already_entered_refusal(*, entered: bool) -> APIError | None:
-    """Why this club may not apply for this season or be entered into it, or `None`: it already holds the season's row."""
+def team_already_entered() -> APIError:
+    """This club may not apply for this season or be entered into it: it already holds the season's row."""
 
-    if entered:
-        return APIError(HTTPStatus.CONFLICT, Code.BEWERBUNG_PICKED_TEAM_ALREADY_ENTERED)
-
-    return None
+    return APIError(HTTPStatus.CONFLICT, Code.BEWERBUNG_PICKED_TEAM_ALREADY_ENTERED)
 
 
 def compose_einwilligung(*, today: str) -> dict[str, Any]:
@@ -197,7 +194,7 @@ def compose_confirmation(*, today: str) -> dict[str, Any]:
     }
 
 
-def compose_confirmations(*, today: str, unmailed: Container[str] = ()) -> dict[str, Any]:
+def compose_confirmations(*, today: str, unmailed: Container[str]) -> dict[str, Any]:
     """Every seat's bookkeeping at the submission, an `unmailed` seat's `sent_at` null, which no reminder reaches."""
 
     return {seat: {**compose_confirmation(today=today), **({"sent_at": None} if seat in unmailed else {})} for seat in KONTAKT_SEATS}
@@ -299,12 +296,6 @@ def seat_holding(*, bewerbung_raw: Mapping[str, Any], token_hash: str) -> FLKont
             return seat
 
     return None
-
-
-def find_unknown_token_refusal(*, seat: FLKontaktSeat | None) -> APIError | None:
-    """Why this token opens nothing, or `None`: no seat holds it, whether never minted, voided by a re-send or deleted with the application."""
-
-    return link_invalid() if seat is None else None
 
 
 def seat_opens_nobody(*, person: Mapping[str, Any] | None, state: FLBewerbungEinwilligungState) -> bool:

@@ -4,7 +4,7 @@ from typing import Any
 from fastapi import APIRouter, status
 from pymongo.asynchronous.client_session import AsyncClientSession
 
-from app.api.account.services import find_own_entry_refusal, may_always_give, press_own_einwilligung
+from app.api.account.services import may_always_give, press_own_einwilligung, role_not_held
 from app.api.identity.crud import refuse_without_a_seat
 from app.api.identity.lookup import SubjectLookup
 from app.api.identity.services import is_own_spieler
@@ -274,11 +274,10 @@ async def delete_kader_row(
 def _own_pupil_row(rows: Sequence[Mapping[str, Any]]) -> Mapping[str, Any]:
     """The address's one pupil row an own read answered, refused `role_not_held` where it holds no confirmed one."""
 
-    row = rows[0] if rows else None
-    refuse(find_own_entry_refusal(held=row is not None and is_own_spieler(row)))
-    assert row is not None
+    if not rows or not is_own_spieler(rows[0]):
+        raise role_not_held()
 
-    return row
+    return rows[0]
 
 
 @router.patch(

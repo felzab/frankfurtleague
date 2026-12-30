@@ -612,29 +612,23 @@ async def _judge_the_activation(
     spiele_collection: ReadCollection,
     spieltage_collection: ReadCollection,
     session: AsyncClientSession | None,
-) -> tuple[list[Any], APIError | None]:
-    """The seasons activating this one would close, and why it must be refused, or `None`, judged alike by the write and the editor."""
+) -> tuple[str | None, APIError | None]:
+    """The season activating this one would close, and why it must be refused, or `None`, judged alike by the write and the editor."""
 
     # `$ne` on the target, so re-activating the current season is not blocked by its own fixtures.
-    outgoing = await pull_whole_from_db(
-        collection=saisons_collection,
-        db_filter={"status": "active", "_id": {"$ne": saison_id}},
-        projection={"_id": 1},
-        session=session,
-    )
-    outgoing_ids = [row["_id"] for row in outgoing]
+    outgoing = await saisons_collection.find_one({"status": "active", "_id": {"$ne": saison_id}}, {"_id": 1}, session=session)
+    outgoing_id = None if outgoing is None else str(outgoing["_id"])
 
     # None where nothing but the target holds `active` -- a fresh league, or a re-activation. One match owing a result is
     # the whole question, so the lookup stops at the first, and the knockout matches are read only where none does.
-    outgoing_unplayed = bool(outgoing_ids) and (
-        await spiele_collection.find_one({"saison_id": {"$in": outgoing_ids}, **unplayed_filter()}, projection={"_id": 1}, session=session)
-        is not None
+    outgoing_unplayed = outgoing_id is not None and (
+        await spiele_collection.find_one({"saison_id": outgoing_id, **unplayed_filter()}, projection={"_id": 1}, session=session) is not None
         or any(
             lacks_its_winner(spiel)
             for spiel in FLSpielListAdapter.validate_python(
                 await pull_whole_from_db(
                     collection=spiele_collection,
-                    db_filter={"saison_id": {"$in": outgoing_ids}, "saison_phase": {"$in": list(KNOCKOUT_PHASES)}},
+                    db_filter={"saison_id": outgoing_id, "saison_phase": {"$in": list(KNOCKOUT_PHASES)}},
                     session=session,
                 )
             )
@@ -649,7 +643,7 @@ async def _judge_the_activation(
     # `start` alone: `end` is dated with it, and a matchday half-dated is a shape no write here produces.
     spieltage_undated = await spieltage_collection.find_one({"saison_id": saison_id, "start": None}, {"_id": 1}, session=session) is not None
 
-    return outgoing_ids, find_activation_refusal(
+    return outgoing_id, find_activation_refusal(
         target_status=target_status,
         target_drawn=target_drawn,
         spieltage_undated=spieltage_undated,
@@ -699,7 +693,7 @@ async def activate_saison(
         target_raw = await pull_one_from_db(
             collection=saisons_collection, db_filter={"_id": saison_id}, projection={"status": 1}, session=session
         )
-        outgoing_ids, refusal = await _judge_the_activation(
+        outgoing_id, refusal = await _judge_the_activation(
             saison_id=saison_id,
             target_status=str(target_raw["status"]),
             saisons_collection=saisons_collection,
@@ -709,28 +703,25 @@ async def activate_saison(
         )
         refuse(refusal)
 
-        # Before the promotion: `uniq_saison_active` is checked at each write rather than at the
-        # commit, so promoting first meets the incumbent and aborts the rollover.
-        await patch_many_in_db(
-            collection=saisons_collection,
-            db_filter={"status": "active", "_id": {"$ne": saison_id}},
-            update={"$set": {"status": "past"}},
-            session=session,
-        )
+        if outgoing_id is not None:
+            # Before the promotion: `uniq_saison_active` is checked at each write rather than at the
+            # commit, so promoting first meets the incumbent and aborts the rollover.
+            await patch_one_in_db(
+                collection=saisons_collection, db_filter={"_id": outgoing_id}, update={"$set": {"status": "past"}}, session=session
+            )
+
+            # A fixture's save judges `saison_past` on a status it only reads, so the rollover writes what it writes:
+            # one judged before this commit then conflicts, and its retry reads `past`. The club rows stay unanchored,
+            # so a consent press committing across the rollover is not retried: the club move, the one row write
+            # judging `saison_past`, and the club rename, which rewrites the rows of every season it reads as open, anchor
+            # the season documents this demotion writes.
+            await anchor_in_db(collection=spiele_collection, db_filter={"saison_id": outgoing_id}, session=session)
 
         # Raises the target's version even where it is already `active`, so a rival demoting it under
         # this rollover conflicts with the write and the retry judges it `past`.
         await patch_one_in_db(
             collection=saisons_collection, db_filter={"_id": saison_id}, update={"$set": {"status": "active"}}, session=session
         )
-
-        # A fixture's save judges `saison_past` on a status it only reads, so the rollover writes what it writes:
-        # one judged before this commit then conflicts, and its retry reads `past`. The club rows stay unanchored,
-        # so a consent press committing across the rollover is not retried: the club move, the one row write
-        # judging `saison_past`, and the club rename, which rewrites the rows of every season it reads as open, anchor
-        # the season documents this demotion writes.
-        if outgoing_ids:
-            await anchor_in_db(collection=spiele_collection, db_filter={"saison_id": {"$in": outgoing_ids}}, session=session)
 
         await record_act(collection=saisons_collection, action="saison.activated", saison_id=saison_id, session=session)
 

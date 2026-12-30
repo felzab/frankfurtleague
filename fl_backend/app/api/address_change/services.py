@@ -6,7 +6,7 @@ from http import HTTPStatus
 from typing import Any, Final, Literal
 
 from app.core.codes import Code
-from app.core.exceptions import APIError, FieldFault, link_invalid
+from app.core.exceptions import APIError, FieldFault
 from app.shared.folding import sign_in_identifier
 from app.shared.schemas.bounds import ADDRESS_CHANGE_VALID_HOURS, ADDRESS_CHANGE_WAITING_PERIOD_DAYS
 from app.shared.schemas.literals import FLAddressChangeEndKind, FLAddressChangeWaitsOn
@@ -174,17 +174,8 @@ def masked_address(email: str) -> str:
     return f"{local[:1]}•••@{shortened}"
 
 
-def find_unknown_refusal(*, found: bool) -> APIError | None:
-    """`link_invalid`: the link matches no change, live or kept, and so answers nothing about one."""
-
-    return None if found else link_invalid()
-
-
-def find_ended_refusal(*, is_open: bool) -> APIError | None:
+def change_ended() -> APIError:
     """`address_change_ended`: the change this link or id names has ended, or this link was answered already."""
-
-    if is_open:
-        return None
 
     return APIError(HTTPStatus.CONFLICT, Code.ADDRESS_CHANGE_ENDED)
 
@@ -207,10 +198,7 @@ def find_unchanged_refusal(*, address: str, folded: str) -> FieldFault | None:
     return FieldFault(path=("email",), code=Code.ADDRESS_CHANGE_UNCHANGED, status=HTTPStatus.CONFLICT)
 
 
-def find_nothing_refusal(*, empty: bool) -> APIError | None:
-    """`address_change_nothing`: the address holds nothing a change moves, so there is nothing to change."""
-
-    if not empty:
-        return None
+def nothing_to_change() -> APIError:
+    """`address_change_nothing`: the address holds nothing a change moves."""
 
     return APIError(HTTPStatus.CONFLICT, Code.ADDRESS_CHANGE_NOTHING)

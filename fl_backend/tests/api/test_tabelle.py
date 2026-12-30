@@ -102,7 +102,7 @@ def platz_by_team_id(teams: list[FLTeam], documents: list[dict[str, Any]], rules
 def decided_tabelle(teams: list[FLTeam], documents: list[dict[str, Any]], rules: FLSaisonRules = RULES):
     """Group A's decided placings."""
 
-    return build_decided_tabellen(teams, FLSpielListAdapter.validate_python(documents), rules)["A"]
+    return build_decided_tabellen(teams, FLSpielListAdapter.validate_python(documents), rules, {"A"})["A"]
 
 
 def all_pairs(seeds: Sequence[int]) -> list[tuple[int, int]]:

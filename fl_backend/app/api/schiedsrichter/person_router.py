@@ -1,7 +1,7 @@
 from fastapi import APIRouter, status
 from pymongo.asynchronous.client_session import AsyncClientSession
 
-from app.api.account.services import find_own_entry_refusal, press_own_einwilligung
+from app.api.account.services import press_own_einwilligung, role_not_held
 from app.api.identity.crud import refuse_without_a_seat, roles_of
 from app.api.identity.lookup import SubjectLookup
 from app.api.identity.services import is_own_schiedsrichter, may_grant_on_schiedsrichter
@@ -28,7 +28,6 @@ from app.core.crud import (
     aggregate_many_from_db,
     insert_live,
     patch_past_the_version_in_db,
-    refuse,
     refuse_faults,
 )
 from app.core.dependencies import (
@@ -176,7 +175,8 @@ async def get_self_spiele(
     # A snapshot, so each fixture is judged against the records, rows and report of one moment; never a transaction,
     # which a read writing nothing has no conflict to retry.
     subject = await roles_of(identifier, records, session=session)
-    refuse(find_own_entry_refusal(held=bool(subject.schiedsrichter)))
+    if not subject.schiedsrichter:
+        raise role_not_held()
     spiele = await aggregate_many_from_db(
         collection=spiele_collection,
         pipeline=build_self_spiele_pipeline(
@@ -198,7 +198,8 @@ async def get_self_saisons(
     """Every season in which a fixture is booked to one of the signed-in address's live, confirmed referee records, the newest first."""
 
     subject = await roles_of(identifier, records, session=session)
-    refuse(find_own_entry_refusal(held=bool(subject.schiedsrichter)))
+    if not subject.schiedsrichter:
+        raise role_not_held()
     saisons = await aggregate_many_from_db(
         collection=spiele_collection,
         pipeline=build_self_saisons_pipeline([record.schiedsrichter_id for record in subject.schiedsrichter]),

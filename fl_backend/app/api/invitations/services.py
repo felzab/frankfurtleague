@@ -36,7 +36,7 @@ def build_replaced_mailed_filter(*, saison_id: str, team_id: Any) -> Mapping[str
     return {"saison_id": saison_id, "team_id": team_id, "revoked_at": {"$type": "string"}, "sent_at": {"$type": "string"}}
 
 
-def find_live_invitation_filter(*, token: str) -> Mapping[str, Any]:
+def build_live_invitation_filter(*, token: str) -> Mapping[str, Any]:
     """The live invite a presented link opens, or nothing: a token alone also finds the row a reissue replaced, whose link is spent."""
 
     return {"token": token, **LIVE_INVITATION}

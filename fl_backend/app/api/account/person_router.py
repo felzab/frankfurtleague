@@ -30,11 +30,11 @@ from app.api.address_change.crud import (
 )
 from app.api.address_change.services import (
     build_address_filter,
-    find_nothing_refusal,
     find_taken_refusal,
     find_unchanged_refusal,
     is_expired,
     masked_address,
+    nothing_to_change,
     stored_instant,
     waits_on,
 )
@@ -42,7 +42,7 @@ from app.api.identity.crud import roles_from
 from app.api.identity.lookup import MoveHandles, SubjectLookup
 from app.api.identity.services import is_own_schiedsrichter, is_own_spieler, may_grant_on_schiedsrichter
 from app.core.concurrency import concurrently
-from app.core.crud import aggregate_many_from_db, refuse, refuse_faults
+from app.core.crud import aggregate_many_from_db, refuse_faults
 from app.core.dependencies import (
     AddressChangeReadCollection,
     DBClient,
@@ -148,7 +148,8 @@ async def post_address_change(
 
     async def judge(session: AsyncClientSession) -> Holdings:
         holdings = await read_the_holdings(identifier, records=records, grants_collection=grants_collection, session=session)
-        refuse(find_nothing_refusal(empty=holdings.empty))
+        if holdings.empty:
+            raise nothing_to_change()
         refuse_faults(find_unchanged_refusal(address=identifier, folded=email))
         return holdings
 

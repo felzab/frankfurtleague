@@ -1,5 +1,3 @@
-"use client";
-
 import { Fragment } from "react";
 
 import { ACCOUNT_COPY } from "@/core/copy/account";

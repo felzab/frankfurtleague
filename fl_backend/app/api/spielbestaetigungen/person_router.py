@@ -5,11 +5,12 @@ from typing import Any
 from fastapi import APIRouter, status
 from pymongo.asynchronous.client_session import AsyncClientSession
 
-from app.api.account.services import find_own_entry_refusal
+from app.api.account.services import role_not_held
 from app.api.identity.crud import roles_of
 from app.api.identity.lookup import SubjectLookup
 from app.api.identity.schemas import FLSubjectSeat
 from app.api.identity.services import seats_on, signatory_seat
+from app.api.saisons.crud import pull_governing_saison_id
 from app.api.spielbestaetigungen.crud import (
     JUDGED_JUNCTION_FIELDS,
     JUNCTION_FIELDS,
@@ -37,7 +38,7 @@ from app.api.spiele.crud import pull_booked_slots, pull_saison_membership, pull_
 from app.api.spiele.schemas import FLSpiel
 from app.api.spiele.services import find_claims_made, find_clash_refusal, find_eligibility_refusal, find_spiel_date_refusal
 from app.core.codes import Code
-from app.core.crud import anchor_in_db, patch_one_in_db, pull_many_from_db, pull_one_from_db, refuse, refuse_faults
+from app.core.crud import anchor_in_db, patch_one_in_db, pull_one_from_db, refuse, refuse_faults
 from app.core.dependencies import (
     DBClient,
     GermanDay,
@@ -55,7 +56,6 @@ from app.core.recording import ACT_BY_KONTAKT, ACT_BY_SCHIEDSRICHTER, record_act
 from app.core.routing import by_id
 from app.core.security import PERSON_TIER, PersonIdentifier
 from app.core.transactions import transact
-from app.shared.schemas.bounds import LIST_LIMIT_DEFAULT
 from app.shared.schemas.custom import CustomObjectId
 from app.shared.schemas.literals import FLKontaktSeat
 
@@ -108,15 +108,14 @@ async def post_schiedsrichter_answer(
 
     async def answer(session: AsyncClientSession) -> None:
         subject = await roles_of(identifier, records, session=session)
-        refuse(find_own_entry_refusal(held=bool(subject.schiedsrichter)))
+        if not subject.schiedsrichter:
+            raise role_not_held()
 
-        # The active seasons alone: a row of a season ended since is no booking left to answer, its slot the archive's.
-        saisons = await pull_many_from_db(
-            collection=saisons_collection, db_filter={"status": "active"}, projection=["_id"], limit=LIST_LIMIT_DEFAULT, session=session
-        )
+        # The running season alone: a row of a season ended since is no booking left to answer, its slot the archive's.
+        saison_id = await pull_governing_saison_id(saisons_collection, session)
         # `find_one` rather than `pull_one_from_db`, whose 404 would tell the caller which ids exist.
         row = await spielbestaetigungen_collection.find_one(
-            {"_id": spielbestaetigung_id, "saison_id": {"$in": [str(saison["_id"]) for saison in saisons]}},
+            {"_id": spielbestaetigung_id, "saison_id": saison_id},
             projection=OWN_ROW_FIELDS,
             session=session,
         )

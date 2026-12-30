@@ -16,9 +16,8 @@ from app.api.registrierungen.services import (
     build_registrierungen_sort,
     build_unconfirmed_open_filter,
 )
-from app.api.spieler.services import build_self_pupil_filter
+from app.api.spieler.services import build_self_pupil_filter, joined_person
 from app.core.codes import Code
-from app.core.collections import Collection
 from app.core.crud import GERMAN_COLLATION, aggregate_many_from_db, anchor_mailboxes_in_db, delete_many_from_db
 from app.core.exceptions import APIError
 from app.core.readonly import ReadCollection
@@ -138,16 +137,7 @@ async def live_kader_rows(
         collection=saison_spieler_collection,
         pipeline=[
             {"$match": {"saison_id": saison_id, "team_id": team_id, "inactive_since": None}},
-            {
-                "$lookup": {
-                    "from": Collection.SPIELER,
-                    "localField": "spieler_id",
-                    "foreignField": "_id",
-                    # An inclusion inside the join: the person row holds an address.
-                    "pipeline": [{"$project": {"_id": 0, "first_name": 1, "last_name": 1}}],
-                    "as": "person",
-                }
-            },
+            *joined_person(),
             {"$project": {"nummer": 1, "person": 1}},
         ],
         session=session,

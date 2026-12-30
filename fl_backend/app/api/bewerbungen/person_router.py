@@ -5,15 +5,15 @@ from app.api.account.services import (
     club_named_with,
     compose_press,
     ended_by_a_holder,
-    find_own_entry_refusal,
     judge_press,
+    role_not_held,
     tell_the_holders_of_the_withdrawal_in_session,
     withdrawal_line,
 )
 from app.api.identity.services import own_seats
 from app.core.clock import utc_stamp
 from app.core.collections import Collection
-from app.core.crud import patch_past_the_version_in_db, refuse
+from app.core.crud import patch_past_the_version_in_db
 from app.core.dependencies import BewerbungenCollection, DBClient, GermanyNow
 from app.core.journal import Journal
 from app.core.routing import by_id
@@ -68,9 +68,8 @@ async def patch_einwilligung(
             },
             session=session,
         )
-        seats = [] if bewerbung is None else own_seats(bewerbung, identifier)
-        refuse(find_own_entry_refusal(held=bool(seats)))
-        assert bewerbung is not None
+        if bewerbung is None or not (seats := own_seats(bewerbung, identifier)):
+            raise role_not_held()
         held = {seat: bewerbung["kontakte"][seat] for seat in seats}
         blocks = {f"kontakte.{seat}.einwilligung": person["einwilligung"] for seat, person in held.items()}
 

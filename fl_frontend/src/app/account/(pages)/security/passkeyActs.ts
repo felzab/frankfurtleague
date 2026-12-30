@@ -12,8 +12,8 @@ import { notifyPasskey } from "@/core/auth/mails";
 import { passkeysOf, removePasskey as removeHeldPasskey, renamePasskey as renameHeldPasskey } from "@/core/auth/passkeys";
 import { COPY } from "@/core/copy/shared";
 
-/* `disabledPaths` closes the plugin's management endpoints to HTTP alone, so these actions, each calling in process,
-   are the whole of the surface. */
+/* The mounted route answers none of the plugin's management endpoints, so these actions, each calling in process, are the
+   whole of the surface. */
 
 const PasskeyId = z.string().min(1).max(64);
 

@@ -89,7 +89,7 @@ def _reads(identifier: str, records: RecordCollections) -> tuple[tuple[ReadColle
     )
 
 
-def _judged(identifier: str, seat_rows: Rows, schiedsrichter_rows: Rows, pupil_rows: Rows) -> FLSubject:
+def roles_from(identifier: str, seat_rows: Rows, schiedsrichter_rows: Rows, pupil_rows: Rows) -> FLSubject:
     """The subject the three reads give, each list the live part of the address's own records."""
 
     # Live rows alone, here and in the flag: a retired referee and a withdrawn team grant nothing, and
@@ -148,7 +148,7 @@ async def find_subject(identifier: str, records: RecordCollections) -> FLSubject
         *(aggregate_many_from_db(collection=collection, pipeline=pipeline) for collection, pipeline in _reads(identifier, records))
     )
 
-    return _judged(identifier, seat_rows, schiedsrichter_rows, pupil_rows)
+    return roles_from(identifier, seat_rows, schiedsrichter_rows, pupil_rows)
 
 
 async def find_own_entries(identifier: str, records: RecordCollections) -> tuple[FLSubject, frozenset[tuple[EntryKind, Any]]]:
@@ -160,7 +160,7 @@ async def find_own_entries(identifier: str, records: RecordCollections) -> tuple
         aggregate_many_from_db(collection=records.registrierungen_collection, pipeline=build_registrierung_pipeline(identifier)),
     )
 
-    subject = _judged(identifier, seat_rows, schiedsrichter_rows, pupil_rows)
+    subject = roles_from(identifier, seat_rows, schiedsrichter_rows, pupil_rows)
 
     return subject, own_entries(
         identifier,
@@ -200,14 +200,7 @@ async def roles_of(
         for collection, pipeline in _reads(folded, records)
     ]
 
-    return _judged(folded, seat_rows, schiedsrichter_rows, pupil_rows)
-
-
-def roles_from(identifier: str, *, seat_rows: Rows, schiedsrichter_rows: Rows, pupil_rows: Rows) -> FLSubject:
-    """`roles_of`'s answer over rows a caller already read through the subject's own selections."""
-
-    # Each seat row carries `austritt`, `name`, `shorthand`, its seats and its season, and each person row its stamp and retirement.
-    return _judged(identifier, seat_rows, schiedsrichter_rows, pupil_rows)
+    return roles_from(folded, seat_rows, schiedsrichter_rows, pupil_rows)
 
 
 async def refuse_without_a_seat(

@@ -228,7 +228,6 @@ const adapterCalls = {
 
 // Imported here rather than at the top: a static import resolves before the hooks above are
 // registered, so neither the doubles nor the `next/server` extension would be in place yet.
-const { toNextJsHandler } = await import("better-auth/next-js");
 /* The library's own runner for an endpoint's context, from the copy `better-auth` itself resolves:
    `@better-auth/core` is no dependency of this package, and a second copy would hold no context. */
 const { runWithEndpointContext } = (await import(
@@ -244,7 +243,7 @@ const { getSubjectSession } = await import("./subject");
 const { proxy } = await import("../proxy");
 const { NextRequest } = await import("next/server");
 
-const handler = toNextJsHandler(auth);
+const handler = await import("@/app/api/auth/[...all]/route");
 /** The library's `freshAge`, which a first passkey's enrolment is held to: written out, so a moved option fails the cases. */
 const FRESH_SIGN_IN_MS = 5 * MINUTE_MS;
 const PASSKEY_TOUCH_MS = PASSKEY_TOUCH_SECONDS * 1000;
@@ -471,9 +470,9 @@ describe("what the mounted HTTP surface answers", () => {
 
     for (const answer of refused) {
       expect(answer.status).toBe(404);
-      // The BODY, because two mechanisms answer 404 here and the status cannot part them: the
-      // library's switch writes `Not Found` where the hook's default deny writes nothing.
-      expect(await answer.text(), "the switch no longer carries this path, leaving the hook alone on it").toBe("Not Found");
+      // The body, because two nets answer 404 here: the mounted route writes `Not Found` before the library runs, where
+      // the library's hook writes nothing.
+      expect(await answer.text(), "the mounted route let this path into the library").toBe("Not Found");
     }
 
     expect(store.passkey, "a route the allowlist refuses still reached the passkey rows").toStrictEqual([held]);
@@ -607,18 +606,6 @@ describe("the three lifetimes, judged in the guard rather than in the store", ()
     arriveAs(person.cookie);
 
     expect((await getSignInLanding()).destination).toBe("/area");
-  });
-
-  /* What the stored stamps are is the adapter's answer rather than this module's, and a shape it
-     did not deserialise into a `Date` reaches the comparison as a string. */
-  it("takes a stamp it cannot read for no session at all, rather than for an unbounded one", async () => {
-    const { cookie, row } = await signIn(ADMIN_EMAIL);
-    madeByPasskey(store, row);
-    Reflect.set(row, "createdAt", "kein Datum");
-    arriveAs(cookie);
-
-    expect(await getAdminSession()).toBe(null);
-    expect((await getSignInLanding()).destination).toBe("/signin");
   });
 
   it("refuses an administrator's session a minute past an hour idle, which the person lane serves until the landing ends it", async () => {

@@ -9,7 +9,7 @@ from bson import ObjectId
 
 from app.api.aufstellungen.schemas import FLAufstellungenPublic, FLAufstellungEntry, FLAufstellungMarks, FLAufstellungPhase
 from app.api.spiele.schemas import team_id_of
-from app.api.spieler.services import PUBLIC_PICTURED_PERSON
+from app.api.spieler.services import PUBLIC_PICTURED_PERSON, joined_person
 from app.core import clock
 from app.core.codes import Code
 from app.core.collections import Collection
@@ -174,18 +174,7 @@ def build_aufstellung_kader_pipeline(*, saison_id: str, team_id: ObjectId) -> li
 
     return [
         {"$match": {"saison_id": saison_id, "team_id": team_id}},
-        {
-            "$lookup": {
-                "from": Collection.SPIELER,
-                "localField": "spieler_id",
-                "foreignField": "_id",
-                # An allow-list inside the join: the person row holds an address.
-                "pipeline": [{"$project": {"_id": 0, "first_name": 1, "last_name": 1}}],
-                "as": "person",
-            }
-        },
-        # Strict, as the squad's own read is: the erasure removes a person's squad rows before the person.
-        {"$unwind": "$person"},
+        *joined_person(),
         {
             "$project": {
                 "_id": 0,

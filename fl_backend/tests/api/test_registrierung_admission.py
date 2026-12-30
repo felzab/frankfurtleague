@@ -128,8 +128,12 @@ async def on_a_league(url: str, *, kader_size: int = 0, registrierung: Any = Non
         )
 
         if kader_size:
+            players = [ObjectId() for _ in range(kader_size)]
+            await database[Collection.SPIELER].insert_many(
+                [a_stored_person(player, email=f"kader{seat}@example.org", first_name=f"Kader{seat}") for seat, player in enumerate(players)]
+            )
             await database[Collection.SAISON_SPIELER].insert_many(
-                [documents.saison_spieler_document(ObjectId(), SAISON_ID, TEAM_OID, nummer=str(seat)) for seat in range(kader_size)]
+                [documents.saison_spieler_document(player, SAISON_ID, TEAM_OID, nummer=str(seat)) for seat, player in enumerate(players)]
             )
 
         yield database, client

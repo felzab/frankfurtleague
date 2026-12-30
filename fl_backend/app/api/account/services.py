@@ -30,7 +30,7 @@ from app.api.spieler.services import SELF_PUPIL_ORDER, build_self_pupil_filter
 from app.core.clock import german_day, utc_stamp
 from app.core.codes import Code
 from app.core.collections import Collection as DbCollection
-from app.core.crud import aggregate_many_from_db, patch_past_the_version_in_db, refuse
+from app.core.crud import aggregate_many_from_db, patch_past_the_version_in_db
 from app.core.dependencies import (
     BewerbungenCollection,
     RegistrierungenCollection,
@@ -183,11 +183,8 @@ async def end_the_photo_in_session(
     )
 
 
-def find_own_entry_refusal(*, held: bool) -> APIError | None:
+def role_not_held() -> APIError:
     """`role_not_held` on a person's own record: the address holds no record this operation may read or change."""
-
-    if held:
-        return None
 
     # One answer for another person's id, an unconfirmed record and none at all, so the refusal tells nobody which ids exist.
     return APIError(HTTPStatus.FORBIDDEN, Code.ROLE_NOT_HELD)
@@ -249,8 +246,8 @@ async def press_own_einwilligung(
         # With the name, and the club and the season where the record holds them, for the holders' notice.
         named = dict.fromkeys(("first_name", "last_name", "saison_id", "team_id"), 1)
         row = await collection.find_one(own_entry, projection={**projection, **named}, session=session)
-        refuse(find_own_entry_refusal(held=row is not None and owns(row)))
-        assert row is not None
+        if row is None or not owns(row):
+            raise role_not_held()
         saved = row["einwilligung"]
 
         await judge_press(

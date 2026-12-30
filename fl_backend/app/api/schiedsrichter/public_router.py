@@ -28,12 +28,13 @@ from app.core.dependencies import (
     SpieleCollection,
     TeamsReadCollection,
 )
+from app.core.exceptions import link_expired
 from app.core.journal import Journal
 from app.core.recording import ACT_BY_SCHIEDSRICHTER, record_act
 from app.core.routing import SAFE
 from app.core.security import BASE_TIER
 from app.core.transactions import transact
-from app.shared.links import deadline_passed, find_age_refusal, find_expired_token_refusal
+from app.shared.links import deadline_passed, find_age_refusal
 from app.shared.schemas.bounds import SCHIEDSRICHTER_MIN_AGE_YEARS
 from app.shared.schemas.confirmation import FLTokenPayload
 from app.shared.schemas.einwilligung import chosen_in
@@ -110,7 +111,8 @@ async def post_confirmation(
         # The stamp first: a person who answered on the last valid day and presses again is told their answer stands,
         # never that the link expired.
         refuse(find_already_answered_refusal(einwilligung=raw.get(EINWILLIGUNG_FIELD)))
-        refuse(find_expired_token_refusal(over=deadline_passed(deadline=raw[CONFIRMATION_FIELD]["deadline"], today=today)))
+        if deadline_passed(deadline=raw[CONFIRMATION_FIELD]["deadline"], today=today):
+            raise link_expired()
         refuse_faults(find_age_refusal(birth_date=answer_data.birth_date, today=today, minimum_age=SCHIEDSRICHTER_MIN_AGE_YEARS))
 
         # Counted: the press writes the names and the telephone number the referee editor saves, so an editor opened
@@ -169,7 +171,8 @@ async def post_decline(
         )
 
         refuse(find_already_answered_refusal(einwilligung=raw.get(EINWILLIGUNG_FIELD)))
-        refuse(find_expired_token_refusal(over=deadline_passed(deadline=raw[CONFIRMATION_FIELD]["deadline"], today=today)))
+        if deadline_passed(deadline=raw[CONFIRMATION_FIELD]["deadline"], today=today):
+            raise link_expired()
 
         await erase_schiedsrichter_in_session(
             schiedsrichter_collection=schiedsrichter_collection,

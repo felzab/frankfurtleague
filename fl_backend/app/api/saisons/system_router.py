@@ -27,7 +27,7 @@ from app.core.dependencies import (
 from app.core.middlewares import PASS
 from app.core.recording import ACT_BY_SYSTEM, record_act
 from app.core.security import SYSTEM_TIER
-from app.core.transactions import Saved, pass_each, save_each
+from app.core.transactions import Saved, pass_each, run_steps, save_each
 from app.shared.retention import oldest_kept_saison_id
 from app.shared.schemas.bounds import LIST_LIMIT_DEFAULT
 from app.shared.schemas.responses import FLSaisonRetentionResponse
@@ -185,22 +185,13 @@ async def sweep_saison_retention(
             else [clear_the_lapsed_seats]
         )
 
-        swept: Saved[None] = Saved()
-        for step in steps:
-            saved = await step()
-            swept.failed += saved.failed
-            # The deadline cut it, and every later step would meet the same deadline.
-            if saved.cut:
-                swept.cut = True
-                break
-
-        return swept
+        return await run_steps(steps)
 
     bans = await save_each(db=db, rows=[{"_id": "ban_list"}], save=lift_the_lapsed_bans, what="Ban list", clock="last day")
     # Every status: a `future` season's rows have clocks too.
     saisons = await pull_many_from_db(
         collection=saisons_collection, db_filter={}, projection=["_id"], sort_by=[("_id", ASCENDING)], limit=LIST_LIMIT_DEFAULT
     )
-    walked = await pass_each(rows=saisons, run=sweep_one, what="Season", clock="retention")
+    walked = await pass_each(rows=saisons, run=sweep_one, clock="retention")
 
     return FLSaisonRetentionResponse(failed=bans.failed + walked.failed)

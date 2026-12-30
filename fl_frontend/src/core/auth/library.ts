@@ -45,7 +45,6 @@ import {
   PASSKEY_FACTOR,
   REPLACED_SESSION_FIELD,
   SESSIONS_ENDED_FIELD,
-  stampsOf,
   withinLifetime,
 } from "./sessionStamps";
 import { CODE_ROW_PREFIX, deleteSignInRowsOf, mailCapped, nextCodeStamp } from "./signInRows";
@@ -68,8 +67,6 @@ const CODE_SIGN_IN_PATH = "/sign-in/email-otp";
 
 /** What the code check takes: the browser's client sends these two, and a name or an image is a hand-made request's. */
 const CODE_SIGN_IN_FIELDS: ReadonlySet<string> = new Set(["email", "otp"]);
-
-const CODE_SEND_PATH = "/email-otp/send-verification-otp";
 
 /** Mails a deletion link where called without a token; a press completes the link through `/delete-user/callback`. */
 const DELETE_USER_PATH = "/delete-user";
@@ -168,9 +165,9 @@ function refusedAtMint(returned: APIError): boolean {
   return code === SIGN_IN_REFUSED || returned.status === "SERVICE_UNAVAILABLE";
 }
 
-// The paths the default-deny hook lets a browser reach, spelled by the constants the guards compare, so a release
-// renaming one 404s the real call rather than letting it through unjudged.
-const BROWSER_PATHS: ReadonlySet<string> = new Set([
+// The paths a browser reaches, asked by the mounted route and by the hook below, spelled by the constants the guards
+// compare, so a release renaming one 404s the real call rather than letting it through unjudged.
+export const BROWSER_PATHS: ReadonlySet<string> = new Set([
   ...ENROLMENT_PATHS,
   PASSKEY_ASSERTION_OPTIONS_PATH,
   PASSKEY_ASSERTION_PATH,
@@ -179,49 +176,6 @@ const BROWSER_PATHS: ReadonlySet<string> = new Set([
   // and nothing more is at stake.
   "/sign-out",
 ]);
-
-// The library's own switch, refusing before a route is matched or a body read; it compares a path derived from the
-// URL, so the hook refuses the two parameterised routes, which cannot be named here.
-const DISABLED_PATHS: readonly string[] = [
-  "/account-info",
-  "/change-email",
-  "/change-password",
-  "/delete-user",
-  "/delete-user/callback",
-  "/email-otp/change-email",
-  "/email-otp/check-verification-otp",
-  "/email-otp/request-email-change",
-  "/email-otp/request-password-reset",
-  "/email-otp/reset-password",
-  CODE_SEND_PATH,
-  "/email-otp/verify-email",
-  "/error",
-  "/forget-password/email-otp",
-  "/get-access-token",
-  "/get-session",
-  "/link-social",
-  "/list-accounts",
-  "/list-sessions",
-  "/ok",
-  "/passkey/delete-passkey",
-  "/passkey/list-user-passkeys",
-  "/passkey/update-passkey",
-  "/refresh-token",
-  "/request-password-reset",
-  "/reset-password",
-  "/revoke-other-sessions",
-  "/revoke-session",
-  "/revoke-sessions",
-  "/send-verification-email",
-  "/sign-in/email",
-  "/sign-in/social",
-  "/sign-up/email",
-  "/unlink-account",
-  "/update-session",
-  "/update-user",
-  "/verify-email",
-  "/verify-password",
-];
 
 /** The passkey plugin's line for a registration that failed past its verifier, which its error names. */
 const REGISTRATION_FAILED = "Failed to verify registration";
@@ -460,7 +414,7 @@ const authOptions = (origin: URL, client: MongoClient) =>
             // Only a write moving `updatedAt` erases the gap; any other leaves the stamp to judge by.
             if (data.updatedAt === undefined) return;
             const prior = ctx?.context.session?.session;
-            // No row to judge is no window kept, as `withinLifetime` reads an unreadable stamp.
+            // No row to judge is no window kept.
             if (prior !== undefined && withinLifetime(prior, ADMIN_LIFETIME)) return;
             return { data: { ...data, adminLapsed: true } };
           },
@@ -471,8 +425,6 @@ const authOptions = (origin: URL, client: MongoClient) =>
     // Off: the edge meters these paths per network, and the library's rules key on an address it does not store and
     // reach no in-process call; `mailCapped` bounds each address instead.
     rateLimit: { enabled: false },
-
-    disabledPaths: [...DISABLED_PATHS],
 
     // Shaped rather than left to the library's default, which prints whole error objects and a
     // rejected `callbackURL` or `origin` value, both of them submitted.
@@ -497,7 +449,7 @@ const authOptions = (origin: URL, client: MongoClient) =>
 
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
-        // The default-deny net behind the denylist above, first so a refused arrival writes no row: it reads `ctx.path`,
+        // The net behind the mounted route's own question, first so a refused arrival writes no row: it reads `ctx.path`,
         // the endpoint's declared route, and spares in-process calls, which the library marks by an absent `ctx.request`.
         if (ctx.request !== undefined && !BROWSER_PATHS.has(ctx.path)) throw APIError.fromStatus("NOT_FOUND");
 
@@ -541,7 +493,7 @@ const authOptions = (origin: URL, client: MongoClient) =>
           if (Reflect.get(ctx.query ?? {}, field) !== undefined) throw APIError.fromStatus("BAD_REQUEST");
         }
 
-        const caller = await getSessionFromCtx(ctx);
+        const caller = await getSessionFromCtx<{ [SESSIONS_ENDED_FIELD]?: Date | null }, { authFactor?: string | null }>(ctx);
 
         // Refused rather than left to the plugin's `freshSessionMiddleware`, which is mounted only while
         // `registration.requireSession` keeps its default: this judges nothing about a session it cannot read.
@@ -559,7 +511,7 @@ const authOptions = (origin: URL, client: MongoClient) =>
         await refuseEnrolment(
           ctx.context.adapter,
           caller.user.id,
-          stampsOf(caller.session),
+          caller.session,
           verifying ? ((await challengeIssuedAt(ctx)) ?? undefined) : undefined,
         );
 

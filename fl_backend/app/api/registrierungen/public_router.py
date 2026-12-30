@@ -5,7 +5,7 @@ from fastapi import APIRouter, Header, status
 from pydantic import UUID4
 from pymongo.asynchronous.client_session import AsyncClientSession
 
-from app.api.invitations.services import find_live_invitation_filter, find_unknown_invitation_refusal
+from app.api.invitations.services import build_live_invitation_filter, find_unknown_invitation_refusal
 from app.api.outbox.services import enqueue_mails
 from app.api.registrierungen.crud import judge_the_mailbox_in_session, persons_at
 from app.api.registrierungen.schemas import (
@@ -58,11 +58,12 @@ from app.core.dependencies import (
     SpielerReadCollection,
     TeamsReadCollection,
 )
+from app.core.exceptions import link_expired
 from app.core.readonly import ReadCollection
 from app.core.routing import SAFE
 from app.core.security import BASE_TIER
 from app.core.transactions import transact
-from app.shared.links import confirmation_deadline_from, find_age_refusal, find_expired_token_refusal
+from app.shared.links import confirmation_deadline_from, find_age_refusal
 from app.shared.schemas.bounds import (
     BIRTH_DATE_MAX_AGE_YEARS,
     REGISTRIERUNG_MIN_AGE_YEARS,
@@ -100,7 +101,7 @@ async def _team_departed(
 async def _open_invitation(*, invitations_collection: ReadCollection, token: str, session: AsyncClientSession | None = None) -> Any:
     """The live invite a presented link opens, or one refusal for unknown and revoked alike, which tells a guess nothing."""
 
-    invitation_raw = await invitations_collection.find_one(find_live_invitation_filter(token=token), session=session)
+    invitation_raw = await invitations_collection.find_one(build_live_invitation_filter(token=token), session=session)
     refuse(find_unknown_invitation_refusal(invitation_raw=invitation_raw))
 
     return invitation_raw
@@ -391,11 +392,8 @@ async def post_confirmation(
         # or their club's departure is told their answer stands, never that the link expired.
         refuse(find_already_confirmed_refusal(einwilligung=raw.get("einwilligung")))
         departed = await _team_departed(saison_teams_collection=saison_teams_collection, registrierung_raw=raw, session=session)
-        refuse(
-            find_expired_token_refusal(
-                over=link_is_over(confirmation=raw["confirmation"], status=raw.get("status"), departed=departed, today=today)
-            )
-        )
+        if link_is_over(confirmation=raw["confirmation"], status=raw.get("status"), departed=departed, today=today):
+            raise link_expired()
         # The pupil's own floor and never a contact seat's, so raising one cannot silently raise the other.
         refuse_faults(find_age_refusal(birth_date=answer_data.birth_date, today=today, minimum_age=REGISTRIERUNG_MIN_AGE_YEARS))
 

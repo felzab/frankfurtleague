@@ -8,8 +8,8 @@ from pymongo.asynchronous.client_session import AsyncClientSession
 from app.api.account.services import (
     compose_press,
     ended_by_a_holder,
-    find_own_entry_refusal,
     judge_press,
+    role_not_held,
     tell_the_holders_of_the_withdrawal_in_session,
     withdrawal_line,
 )
@@ -150,9 +150,8 @@ async def patch_einwilligung(
             },
             session=session,
         )
-        seats = [] if row is None else own_seats(row, identifier)
-        refuse(find_own_entry_refusal(held=bool(seats)))
-        assert row is not None
+        if row is None or not (seats := own_seats(row, identifier)):
+            raise role_not_held()
         held = {seat: row["kontakte"][seat] for seat in seats}
         blocks = {f"kontakte.{seat}.einwilligung": person["einwilligung"] for seat, person in held.items()}
 

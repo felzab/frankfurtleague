@@ -25,13 +25,12 @@ from app.api.address_change.schemas import (
 from app.api.address_change.services import (
     build_either_link_filter,
     build_open_link_terms,
+    change_ended,
     compose_confirmation_update,
-    find_ended_refusal,
-    find_nothing_refusal,
-    find_unknown_refusal,
     is_expired,
     masked_address,
     new_state,
+    nothing_to_change,
     side_of,
     stored_instant,
 )
@@ -47,6 +46,7 @@ from app.core.dependencies import (
     GrantsReadCollection,
     OutboxCollection,
 )
+from app.core.exceptions import link_invalid
 from app.core.recording import ACT_BY_SYSTEM, record_act
 from app.core.routing import SAFE
 from app.core.security import BASE_TIER
@@ -99,8 +99,8 @@ async def get_address_change_view(
     token_hash = hash_token(view_data.token)
     # `find_one` rather than `pull_one_from_db`: a miss is this endpoint's own refusal, never a 404.
     record = await address_changes_collection.find_one(build_either_link_filter(token_hash), projection=dict(_FIELDS))
-    refuse(find_unknown_refusal(found=record is not None))
-    assert record is not None
+    if record is None:
+        raise link_invalid()
     side = side_of(record, token_hash)
     confirmed_at = stored_instant(record.get("confirmed_at"))
 
@@ -169,9 +169,10 @@ async def post_address_change_answer(
         """A second press meets the spent link and is refused rather than writing twice."""
 
         record = await collections.address_changes_collection.find_one({"token_hashes": token_hash}, session=session)
-        refuse(find_unknown_refusal(found=record is not None))
-        assert record is not None
-        refuse(find_ended_refusal(is_open=record.get("ended") is None and record.get("confirmed_at") is None))
+        if record is None:
+            raise link_invalid()
+        if record.get("ended") is not None or record.get("confirmed_at") is not None:
+            raise change_ended()
         db_filter = {"_id": record["_id"], **build_open_link_terms(token_hash)}
 
         # A decline is refused none of the judgements below: it removes an address nobody proved.
@@ -198,7 +199,8 @@ async def post_address_change_answer(
         )
         refuse(refusal_of(verdict.cause))
         # Refused rather than ended, so this 409 keeps its code's published promise: the hourly pass ends the change as its link lapses.
-        refuse(find_nothing_refusal(empty=verdict.empty))
+        if verdict.empty:
+            raise nothing_to_change()
 
         confirmed: Mapping[str, Any] = await patch_one_in_db(
             collection=collections.address_changes_collection,
@@ -250,9 +252,10 @@ async def post_address_change_stop(
 
     async def stop_the_change(session: AsyncClientSession) -> None:
         record = await address_changes_collection.find_one({"stop.token_hashes": stop_hash}, session=session)
-        refuse(find_unknown_refusal(found=record is not None))
-        assert record is not None
-        refuse(find_ended_refusal(is_open=record.get("ended") is None))
+        if record is None:
+            raise link_invalid()
+        if record.get("ended") is not None:
+            raise change_ended()
         # A stop hands nothing over, so no deadline refuses it.
         await end_the_change_in_session(
             address_changes_collection=address_changes_collection,

@@ -145,11 +145,11 @@ async def on_a_league(
 
 
 async def rollover_under(database: AsyncDatabase, client: AsyncMongoClient, hook: Callable[[], Awaitable[Any]]) -> str:
-    """`hook` lands between the rollover's judgement and its write, the demotion."""
+    """`hook` lands between the rollover's judgement and its first write."""
 
     return await outcome_of(
         call_activate(
-            database, client, TARGET, saisons_collection=InterleavedCollection(database[Collection.SAISONS], hook, before="update_many")
+            database, client, TARGET, saisons_collection=InterleavedCollection(database[Collection.SAISONS], hook, before="find_one_and_update")
         )
     )
 

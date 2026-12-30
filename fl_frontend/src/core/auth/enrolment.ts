@@ -51,16 +51,13 @@ export function carriedEnrolmentRead(ctx: object | undefined, userId: string): E
 export async function refuseEnrolment(
   adapter: DBTransactionAdapter,
   userId: string,
-  caller: SessionStamps | null,
+  caller: SessionStamps,
   touchAt: Date | undefined,
 ): Promise<void> {
-  // Every refusal below is the default-deny net's own answer, so an enrolment the page never offers
-  // names no surface either.
-  if (caller === null) throw APIError.fromStatus("NOT_FOUND");
-
   const held = await adapter.count({ model: "passkey", where: [{ field: "userId", value: userId }] });
 
   // An administrator's first passkey is added on a fresh sign-in by either factor, their mailed code among them; every
-  // later one by the passkey touch alone, or a stolen mailbox would put its own authenticator beside the holder's.
+  // later one by the passkey touch alone, or a stolen mailbox would put its own authenticator beside the holder's. The
+  // default-deny net's own answer, so an enrolment the page never offers names no surface either.
   if (held > 0 && !isPasskeyTouch(caller, touchAt)) throw APIError.fromStatus("NOT_FOUND");
 }

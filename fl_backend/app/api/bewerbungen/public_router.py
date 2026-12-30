@@ -35,12 +35,10 @@ from app.api.bewerbungen.services import (
     compose_kontakte,
     deletion_day,
     find_already_answered_refusal,
-    find_already_entered_refusal,
     find_picked_team_refusal,
     find_repeated_kontakt_refusal,
     find_saison_past_einwilligung_refusal,
     find_submission_subject_refusal,
-    find_unknown_token_refusal,
     find_window_refusal,
     form_window_state,
     link_is_over,
@@ -59,6 +57,7 @@ from app.api.bewerbungen.services import (
     seat_view,
     seats_past_the_bound,
     state_of,
+    team_already_entered,
 )
 from app.api.kontakte.crud import remove_the_seats_reasons
 from app.api.outbox.schemas import FLBewerbungObjectionData
@@ -96,14 +95,14 @@ from app.core.dependencies import (
     TeamsCollection,
     TeamsReadCollection,
 )
-from app.core.exceptions import DocumentNotFoundError
+from app.core.exceptions import DocumentNotFoundError, link_expired, link_invalid
 from app.core.journal import Journal
 from app.core.recording import ACT_BY_KONTAKT, record_act
 from app.core.routing import SAFE
 from app.core.security import BASE_TIER
 from app.core.transactions import transact
 from app.shared.folding import name_of
-from app.shared.links import deadline_passed, find_age_refusal, find_expired_token_refusal
+from app.shared.links import deadline_passed, find_age_refusal
 from app.shared.mailbox import OPEN_LINKS_PER_MAILBOX, mailbox_anchor_ids, mailbox_of
 from app.shared.schemas.bounds import BEWERBUNG_KONTAKT_MIN_AGE_YEARS
 from app.shared.schemas.confirmation import FLConfirmationViewExpired, FLTokenPayload
@@ -225,7 +224,8 @@ async def post_bewerbung(
             entered = await saison_teams_collection.find_one(
                 {"saison_id": bewerbung_data.saison_id, "team_id": bewerbung_data.team_id}, projection={"_id": 1}, session=session
             )
-            refuse(find_already_entered_refusal(entered=entered is not None))
+            if entered is not None:
+                raise team_already_entered()
 
         refuse_faults(
             find_submission_subject_refusal(team_id=bewerbung_data.team_id, schule=schule),
@@ -308,9 +308,8 @@ async def _saison_view(
     """The view of a link no application holds, read off the season row holding it, or the unknown-token refusal."""
 
     row = await saison_teams_collection.find_one(build_token_filter(token_hash=token_hash), projection=SAISON_EINWILLIGUNG_FIELDS)
-    seat = None if row is None else seat_holding(bewerbung_raw=row, token_hash=token_hash)
-    refuse(find_unknown_token_refusal(seat=seat))
-    assert row is not None and seat is not None
+    if row is None or (seat := seat_holding(bewerbung_raw=row, token_hash=token_hash)) is None:
+        raise link_invalid()
 
     person = person_of(row.get("kontakte"), seat)
 
@@ -321,7 +320,8 @@ async def _saison_view(
     assert saison_raw is not None
 
     state = saison_state_of(row=row, seat=seat, today=today, saison_status=saison_raw.get("status"))
-    refuse(find_unknown_token_refusal(seat=None if seat_opens_nobody(person=person, state=state) else seat))
+    if seat_opens_nobody(person=person, state=state):
+        raise link_invalid()
 
     if state == "saison_past":
         assert person is not None
@@ -382,8 +382,8 @@ async def get_confirmation_view(
         )
 
     seat = seat_holding(bewerbung_raw=bewerbung_raw, token_hash=token_hash)
-    refuse(find_unknown_token_refusal(seat=seat))
-    assert seat is not None
+    if seat is None:
+        raise link_invalid()
 
     person = person_of(bewerbung_raw.get("kontakte"), seat)
 
@@ -391,7 +391,8 @@ async def get_confirmation_view(
     also = paired_seat(kontakte=bewerbung_raw.get("kontakte"), confirmations=bewerbung_raw.get("confirmations"), seat=seat)
 
     state = state_of(bewerbung_raw=bewerbung_raw, seat=seat, today=today)
-    refuse(find_unknown_token_refusal(seat=None if seat_opens_nobody(person=person, state=state) else seat))
+    if seat_opens_nobody(person=person, state=state):
+        raise link_invalid()
 
     return seat_view(
         state=state,
@@ -439,16 +440,16 @@ async def post_confirmation(
         row = await saison_teams_collection.find_one(
             build_token_filter(token_hash=token_hash), projection=SAISON_EINWILLIGUNG_ANSWER_FIELDS, session=session
         )
-        seat = None if row is None else seat_holding(bewerbung_raw=row, token_hash=token_hash)
-        refuse(find_unknown_token_refusal(seat=seat))
-        assert row is not None and seat is not None
+        if row is None or (seat := seat_holding(bewerbung_raw=row, token_hash=token_hash)) is None:
+            raise link_invalid()
 
         kontakte, confirmations = row.get("kontakte"), row.get("confirmations")
         # The answer first, as `saison_state_of` ranks it: a person who answered and presses again after the deadline is
         # told their answer stands, never that the link expired.
         refuse(find_already_answered_refusal(kontakte=kontakte, confirmations=confirmations, seat=seat))
         # The deadline alone: a season row has no decision to end its link.
-        refuse(find_expired_token_refusal(over=deadline_passed(deadline=seat_deadline_of(confirmations=confirmations, seat=seat), today=today)))
+        if deadline_passed(deadline=seat_deadline_of(confirmations=confirmations, seat=seat), today=today):
+            raise link_expired()
 
         other = saison_link_pair(kontakte=kontakte, confirmations=confirmations, seat=seat, token_hash=token_hash)
         seats = (seat,) if other is None else (seat, other)
@@ -519,20 +520,15 @@ async def post_confirmation(
             return
 
         seat = seat_holding(bewerbung_raw=bewerbung_raw, token_hash=token_hash)
-        refuse(find_unknown_token_refusal(seat=seat))
-        assert seat is not None
+        if seat is None:
+            raise link_invalid()
 
         kontakte, confirmations = bewerbung_raw.get("kontakte"), bewerbung_raw.get("confirmations")
         # The answer first, as `state_of` ranks it: a person who answered and presses again after the deadline or the
         # decision is told their answer stands, never that the link expired.
         refuse(find_already_answered_refusal(kontakte=kontakte, confirmations=confirmations, seat=seat))
-        refuse(
-            find_expired_token_refusal(
-                over=link_is_over(
-                    deadline=seat_deadline_of(confirmations=confirmations, seat=seat), status=bewerbung_raw.get("status"), today=today
-                )
-            )
-        )
+        if link_is_over(deadline=seat_deadline_of(confirmations=confirmations, seat=seat), status=bewerbung_raw.get("status"), today=today):
+            raise link_expired()
 
         # Both seats one person holds, so one click answers for the person rather than for one of
         # their two seats, and the equality the submission asserted survives the write.

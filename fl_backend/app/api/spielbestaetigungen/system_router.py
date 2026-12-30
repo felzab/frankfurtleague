@@ -1,4 +1,5 @@
 from collections.abc import Mapping
+from functools import partial
 from typing import Any
 
 from fastapi import APIRouter
@@ -12,7 +13,7 @@ from app.core.crud import pull_many_from_db
 from app.core.dependencies import DBClient, GermanyNow, SaisonsCollection
 from app.core.middlewares import PASS
 from app.core.security import SYSTEM_TIER
-from app.core.transactions import Saved, pass_each
+from app.core.transactions import Saved, pass_each, run_steps
 from app.shared.schemas.bounds import LIST_LIMIT_DEFAULT
 
 # System tier: the timer holds no session.
@@ -37,17 +38,8 @@ async def sweep_spielbestaetigungen(
     """
 
     async def sweep_one(saison_raw: Mapping[str, Any]) -> Saved[PassCount]:
-        walked: Saved[PassCount] = Saved()
-        for step in (settle_spiele, remind_aufstellungen, remind_schiedsrichter):
-            saved = await step(db=db, collections=collections, saison_id=str(saison_raw["_id"]), now=germany_now)
-            walked.answers += saved.answers
-            walked.failed += saved.failed
-            # The deadline cut this step, and every later one would meet it too.
-            if saved.cut:
-                walked.cut = True
-                break
-
-        return walked
+        saison = {"db": db, "collections": collections, "saison_id": str(saison_raw["_id"]), "now": germany_now}
+        return await run_steps([partial(step, **saison) for step in (settle_spiele, remind_aufstellungen, remind_schiedsrichter)])
 
     saisons = await pull_many_from_db(
         collection=saisons_collection,
@@ -56,7 +48,7 @@ async def sweep_spielbestaetigungen(
         sort_by=[("_id", ASCENDING)],
         limit=LIST_LIMIT_DEFAULT,
     )
-    walked = await pass_each(rows=saisons, run=sweep_one, what="Season", clock="confirmation")
+    walked = await pass_each(rows=saisons, run=sweep_one, clock="confirmation")
 
     return FLSpielbestaetigungSweepResponse(
         closed=sum(count.closed for count in walked.answers),

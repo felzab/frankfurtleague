@@ -5,7 +5,7 @@ from fastapi import APIRouter, status
 from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
 
-from app.api.account.services import find_own_entry_refusal
+from app.api.account.services import role_not_held
 from app.api.identity.crud import refuse_without_a_seat, roles_of
 from app.api.identity.lookup import RecordCollections, SubjectLookup
 from app.api.identity.services import is_own_spieler
@@ -46,8 +46,8 @@ async def put_own_photo(
 
     async def replace_it(session: AsyncClientSession) -> None:
         pupil = await spieler_collection.find_one(build_self_pupil_filter(identifier), {"einwilligung": 1}, session=session)
-        refuse(find_own_entry_refusal(held=pupil is not None and is_own_spieler(pupil)))
-        assert pupil is not None
+        if pupil is None or not is_own_spieler(pupil):
+            raise role_not_held()
         refuse(find_photo_refusal(pupil["einwilligung"]))
 
         # So an erasure or a withdrawal committed since conflicts, rather than leaving a photo of a person who is gone.
@@ -73,8 +73,8 @@ async def delete_own_photo(
     @journal.attempted
     async def remove_it(session: AsyncClientSession) -> None:
         subject = await roles_of(identifier, records, session=session)
-        refuse(find_own_entry_refusal(held=subject.spieler is not None))
-        assert subject.spieler is not None
+        if subject.spieler is None:
+            raise role_not_held()
 
         removed = await remove_picture_in_session(
             pictures_collection=pictures_collection, db_filter={"owner_id": subject.spieler.spieler_id}, session=session

@@ -382,7 +382,7 @@ def build_decided_tabellen(
     spiele: Iterable[FLSpielCommon],
     rules: FLSaisonRules,
     # The groups worth deciding, since the walk is the expensive half of a save.
-    gruppen: Set[FLGruppenNames] | None = None,
+    gruppen: Set[FLGruppenNames],
 ) -> Mapping[FLGruppenNames, DecidedTabelle]:
     """Which placing in each group is beyond doubt and which is still anybody's, to be given the season's group-phase matches alone."""
 
@@ -405,5 +405,5 @@ def build_decided_tabellen(
             still_to_play=still_to_play,
         )
         for name in GRUPPEN_NAMES
-        if gruppen is None or name in gruppen
+        if name in gruppen
     }

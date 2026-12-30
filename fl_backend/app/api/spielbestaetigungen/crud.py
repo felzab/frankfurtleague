@@ -106,7 +106,7 @@ async def pull_ansetzung_state(
     saison_teams_collection: ReadCollection,
     spielbestaetigung_raw: Mapping[str, Any],
     junction_projection: Mapping[str, Any],
-    session: AsyncClientSession | None = None,
+    session: AsyncClientSession | None,
 ) -> AnsetzungState | None:
     """`None` where the fixture is gone: an undraw removes it with its rows, so a row read outside a transaction can outlive it."""
 

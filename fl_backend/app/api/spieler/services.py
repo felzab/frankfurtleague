@@ -201,6 +201,26 @@ def find_kader_rolle_refusal(*, rolle: FLSpielerRolle | None, taken: bool) -> Fi
     return FieldFault(path=("rolle",), code=Code.KADER_ROLLE_TAKEN, status=HTTPStatus.CONFLICT)
 
 
+def joined_person(*more: str) -> tuple[Mapping[str, Any], ...]:
+    """The stages joining a squad row to its pupil as `person`: both names, `more` of the record where asked, and never its address."""
+
+    return (
+        {
+            "$lookup": {
+                "from": Collection.SPIELER,
+                "localField": "spieler_id",
+                "foreignField": "_id",
+                # An allow-list inside the join as well as after it: what the join carries is one `$project` edit from the wire.
+                "pipeline": [{"$project": {"_id": 0, **{field: 1 for field in ("first_name", "last_name", *more)}}}],
+                "as": "person",
+            }
+        },
+        # Strict: the erasure removes a person's squad rows before the person, in one transaction,
+        # so a row with no person is a hand edit, left off the squad and answered 404 to a write naming it.
+        {"$unwind": "$person"},
+    )
+
+
 def build_kader_pipeline(*, saison_id: str, team_id: CustomObjectId | None, for_the_administration: bool = False) -> list[Mapping[str, Any]]:
     """Every squad row of one season, of one team or of all, live and ausgetragen alike, with its person's two names whole.
 
@@ -209,20 +229,7 @@ def build_kader_pipeline(*, saison_id: str, team_id: CustomObjectId | None, for_
 
     return [
         {"$match": {"saison_id": saison_id, **({} if team_id is None else {"team_id": team_id})}},
-        {
-            "$lookup": {
-                "from": Collection.SPIELER,
-                "localField": "spieler_id",
-                "foreignField": "_id",
-                # An allow-list inside the join as well as after it: what the join carries is one
-                # `$project` edit from the wire, and the person row holds an address.
-                "pipeline": [{"$project": {"_id": 0, "first_name": 1, "last_name": 1, "einwilligung.instagram_name": 1}}],
-                "as": "person",
-            }
-        },
-        # Strict: the erasure removes a person's squad rows before the person, in one transaction,
-        # so a row with no person is a hand edit, left off the squad and answered 404 to a write naming it.
-        {"$unwind": "$person"},
+        *joined_person("einwilligung.instagram_name"),
         {
             "$project": {
                 "_id": 0,

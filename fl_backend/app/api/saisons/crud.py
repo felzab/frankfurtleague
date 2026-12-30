@@ -31,7 +31,7 @@ def listed_create_state(saisons_raw: Iterable[Mapping[str, Any]]) -> tuple[str, 
     return next_saison_id(newest), any(raw["status"] == "future" for raw in saisons)
 
 
-async def pull_create_state(*, saisons_collection: ReadCollection, session: AsyncClientSession | None = None) -> CreateState:
+async def pull_create_state(*, saisons_collection: ReadCollection, session: AsyncClientSession | None) -> CreateState:
     """What the create judges and makes, carrying on the newest season's rules, or the league's first season's where none is stored."""
 
     newest = await saisons_collection.find_one({}, projection={"_id": 1, "rules": 1}, sort=[("_id", -1)], session=session)

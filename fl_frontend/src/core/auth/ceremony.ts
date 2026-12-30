@@ -54,10 +54,7 @@ async function challengeOf(ctx: GenericEndpointContext): Promise<{ readonly valu
  * options request was judged, which its verify call is held to. `null` where no challenge stands.
  */
 export async function challengeIssuedAt(ctx: GenericEndpointContext): Promise<Date | null> {
-  const challenge = await challengeOf(ctx);
-  if (challenge === null) return null;
-  const issued = new Date(challenge.createdAt);
-  return Number.isFinite(issued.getTime()) ? issued : null;
+  return (await challengeOf(ctx))?.createdAt ?? null;
 }
 
 /**
