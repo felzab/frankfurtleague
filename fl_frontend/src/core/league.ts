@@ -41,6 +41,6 @@ export const SPONSORS: readonly Sponsor[] = SPONSOR_ENTRIES.map(({ name, short, 
  */
 export const DATENSCHUTZ_AS_OF: CalendarDay = "2026-12-29";
 /** The day the terms' words took effect, set by hand as the notice's is. */
-export const TERMS_AS_OF: CalendarDay = "2026-12-08";
+export const TERMS_AS_OF: CalendarDay = "2026-12-30";
 /** The day the Spielordnung's words took effect, the date its agreement's version carries, set by hand as the notice's is. */
 export const SPIELORDNUNG_AS_OF: CalendarDay = "2026-12-20";

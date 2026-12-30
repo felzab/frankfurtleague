@@ -1512,7 +1512,7 @@ export const SERVER_COPY = catalogue({
       },
       licence: {
         heading: "Rechte am Bild",
-        text: `Du musst die Rechte daran haben. Der ${VEREIN_NAME} darf es unentgeltlich für die Liga nutzen, auch auf Instagram.`,
+        text: `Du musst die Rechte daran haben. Der ${VEREIN_NAME} darf es unentgeltlich für die Liga nutzen, ein Foto von dir auf Instagram nur, wenn du dem zugestimmt hast.`,
       },
       consequences: {
         heading: "Folgen",
@@ -1812,7 +1812,7 @@ export const SERVER_COPY = catalogue({
         decides:
           "Über deinen Vorschlag entscheidet die Liga. Bis dahin gilt der alte Termin. Wird das Spiel verlegt, müssen beide Teams neu zusagen.",
         facts: [
-          `Antworte spätestens ${daySpan(SPIELBESTAETIGUNG_DEADLINE_DAYS)} vor dem Spiel. ${daySpan(SPIEL_REMINDER_DAYS)} vor Ablauf der Frist erinnern wir dich.`,
+          `Antworte spätestens ${daySpan(SPIELBESTAETIGUNG_DEADLINE_DAYS)} vor dem Spiel. ${daySpan(SPIEL_REMINDER_DAYS)} vor Ablauf der Frist erinnern wir dich. Zusagen kannst du auch danach noch, bis zum Anpfiff.`,
           "Es zählt die erste Antwort aus deinem Team. Danach kann nur noch die Liga sie ändern.",
         ],
       },
