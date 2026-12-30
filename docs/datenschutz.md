@@ -63,8 +63,10 @@ notice and the procedures in [`ops/runbooks.md`](ops/runbooks.md) stand as they 
   ([`glossary.md`](glossary.md#einwilligung--kenntnisnahme)).
 - **The minimum age is 16 for every seat, squad place and referee.** Whether a person may sign a
   team's contract is contractual capacity, which the league checks at the signing and this site does
-  not judge. Whether a referee under 18 needs their parents' consent to be booked and paid is open,
-  and this site asks for none.
+  not judge. A referee under 18 needs their parents' consent, which this site tells them and never
+  asks for: the league settles it outside the site
+  ([`ops/runbooks.md`](ops/runbooks.md#32-before-a-referees-first-booking)). In which form, and how
+  long it is kept, waits for a lawyer.
 - **Administrators are adults, by the league's own rule.** A grant asks no birthdate, so whoever
   adds an administrator sees to it
   ([`ops/runbooks.md`](ops/runbooks.md#3-granting-or-revoking-admin-access)).

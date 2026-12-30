@@ -90,9 +90,11 @@ const EINTEILUNG: FLSpielEinteilungData = {
 const WITHDRAWAL: FLWithdrawalNoticeData = {
   kind: "withdrawal_notice",
   name: NAME,
+  as_schiedsrichter: false,
   seat: { team: TEAM, saison_id: SAISON },
   phone: COPY.shared.field.examplePhone,
   withdrawn: ["whatsapp", "website_media"],
+  whatsapp_elsewhere: false,
   erased: false,
   withdrawn_on: "2030-03-01",
 };
@@ -479,6 +481,11 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
     cases: [
       { ...MAILED, key: "withdrawn", data: WITHDRAWAL },
       { ...MAILED, key: "withdrawn_pupil", data: { ...WITHDRAWAL, phone: null, withdrawn: ["instagram_name", "instagram_media"] } },
+      {
+        ...MAILED,
+        key: "withdrawn_schiedsrichter",
+        data: { ...WITHDRAWAL, as_schiedsrichter: true, withdrawn: ["whatsapp"], whatsapp_elsewhere: true },
+      },
       { ...MAILED, key: "erased", data: { ...WITHDRAWAL, erased: true } },
     ],
   },

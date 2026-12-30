@@ -224,7 +224,7 @@ def seeding_payload(stored: dict[str, Any], team_id: ObjectId) -> FLPatchSpielDa
 
 
 class TestABracketSlotSeededByHandKeepsTheWholeSpielplan:
-    """Pre-season work a `future` season holds, the one status either destructive window opens on, so open while such work is likeliest."""
+    """Work done before the first day, while the undraw is open, so open while such work is likeliest."""
 
     async def test_the_undraw_is_refused(self, mongo_replica_set_url: str):
         """Drop the four side fields from `RECORDED_FACT_FIELDS` and this fails: the undraw answers 200 and the seeding is gone."""

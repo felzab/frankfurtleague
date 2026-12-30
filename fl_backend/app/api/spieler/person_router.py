@@ -242,6 +242,7 @@ async def patch_einwilligung(
         einwilligung_data=einwilligung_data,
         kind=Collection.SPIELER,
         own_entry=build_self_pupil_filter(identifier),
+        identifier=identifier,
         projection={"einwilligung": 1},
         owns=is_own_spieler,
         may_give=may_always_give,

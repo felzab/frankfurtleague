@@ -17,9 +17,10 @@ const WORDS = ADMIN_COPY.actionLog;
 const isPass = (action: FLAction) => ownKeyOf(WORDS.passNoun, action);
 
 /** The stored label may be the marker an erasure left in place of an address. */
-function aboutOf({ action, saison_id, spiel_nr, label, count }: FLActionLogEntry): Words | null {
+function aboutOf({ action, saison_id, spiel_nr, label, count, schiedsrichter }: FLActionLogEntry): Words | null {
   if (isPass(action) && label !== null) return WORDS.passRecord(WORDS.passNoun[action], { record: label });
   if (isPass(action) && count !== null) return WORDS.passCount(WORDS.passNoun[action], count);
+  if (schiedsrichter !== null) return { record: schiedsrichter };
   if (action === "registrierung.admitted" && count !== null && count > 0) return WORDS.admittedOthers(count);
   if (saison_id !== null) {
     const saison = COPY.shared.saisonName(saison_id);

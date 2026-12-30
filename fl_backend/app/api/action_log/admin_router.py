@@ -8,6 +8,7 @@ from app.core.collections import Collection
 from app.core.crud import pull_many_from_db
 from app.core.dependencies import ReadDb
 from app.core.routing import SAFE
+from app.shared.folding import name_of
 from app.shared.schemas.bounds import ACTION_LOG_PAGE_SIZE
 
 router = APIRouter(
@@ -30,9 +31,18 @@ async def get_action_log(db: ReadDb, filters: FLActionLogFilterPayload) -> FLAct
         sort_by=[("_id", DESCENDING)],
     )
     served = read[:ACTION_LOG_PAGE_SIZE]
+    looks = {row["_id"]: row["record_id"] for row in served if row["action"] == "schiedsrichter.schein_seen"}
+    seen = await pull_many_from_db(
+        collection=db[Collection.SCHIEDSRICHTER],
+        db_filter={"_id": {"$in": list(looks.values())}},
+        projection=["first_name", "last_name", "kontakt.email"],
+        limit=ACTION_LOG_PAGE_SIZE,
+    )
+    names = {row["_id"]: name_of(row) or row["kontakt"]["email"] for row in seen}
+    rows = [{**row, "schiedsrichter": names.get(looks.get(row["_id"]))} for row in served]
 
     return FLActionLogListResponse.model_validate(
-        {"action_log": served, "cursor": served[-1]["_id"] if len(read) > ACTION_LOG_PAGE_SIZE else None}
+        {"action_log": rows, "cursor": served[-1]["_id"] if len(read) > ACTION_LOG_PAGE_SIZE else None}
     )
 
 

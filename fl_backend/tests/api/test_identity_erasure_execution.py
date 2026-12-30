@@ -400,7 +400,10 @@ class TestTheHoldersNotice:
                     "name": f"{FIRST_NAME} {LAST_NAME}",
                     "seat": {"team": "Heim-Schule", "saison_id": SAISON_ID},
                     "phone": PHONE,
+                    "as_schiedsrichter": False,
                     "withdrawn": ["website_media", "instagram_name", "whatsapp"],
+                    # Every entry went with the account.
+                    "whatsapp_elsewhere": False,
                     "erased": True,
                     "withdrawn_on": "2126-04-01",
                 },

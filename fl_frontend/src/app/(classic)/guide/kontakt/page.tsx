@@ -20,6 +20,7 @@ export default function KontaktGuidePage() {
       title={ROUTES.guideKontakt.title}
       lead={[lead]}
       act={<PrintButton />}
+      boxed
       sections={[
         overviewSection(overview, paragraph(overview.signatories), paragraph(overview.contract)),
         {

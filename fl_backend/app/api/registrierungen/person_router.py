@@ -420,6 +420,7 @@ async def patch_einwilligung(
         kind=Collection.REGISTRIERUNGEN,
         # By the id alone: the predicate judges the status, the fold, the confirmation and the choices.
         own_entry={"_id": registrierung_id},
+        identifier=identifier,
         projection={"status": 1, "email": 1, "einwilligung": 1},
         owns=lambda row: is_own_registrierung(row, identifier),
         # Withdraw-only: a pending registration grants no panel to answer a grant against.

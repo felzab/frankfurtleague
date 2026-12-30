@@ -674,6 +674,8 @@ class TestThePersonAnAdmissionNames:
         notice = {
             "kind": "withdrawal_notice",
             "name": "Thessaly Okonkwo-Brandt",
+            "as_schiedsrichter": False,
+            "whatsapp_elsewhere": False,
             "seat": {"team": "Quillhilde", "saison_id": SAISON_ID},
             "phone": None,
             "withdrawn": ["website_media"],

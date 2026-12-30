@@ -2,6 +2,7 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { ROUTES } from "@/core/routes";
 import { filesUnder } from "@/test-support/treeWalk";
 
 import type { DataPerKind } from "./mailKinds";
@@ -60,5 +61,22 @@ describe("a mailed link's token", () => {
   // The case above passes on nothing where the walk finds no link, as it would over addresses held as a URL object.
   it("is carried by the mails that lead a person to a page", () => {
     expect(KINDS.filter((kind) => tokenLinksOf(kind).length > 0).length).toBeGreaterThan(0);
+  });
+});
+
+describe("the first mail a person gets", () => {
+  // The harm: the reader learns nowhere that their guide exists, and no screen shows the link missing.
+  it.each([
+    ["kontakt_confirmation", "guideKontakt"],
+    ["bewerbung_confirmation", "guideKontakt"],
+    ["invitation", "guideKontakt"],
+    ["registrierung_confirmation", "guideSpieler"],
+    ["schiedsrichter_confirmation", "guideSchiedsrichter"],
+  ] as const)("links the reader's guide in a %s mail", (kind, guide) => {
+    for (const { data } of MAIL_SAMPLES[kind].cases) {
+      expect(JSON.stringify(mailFor(kind, data, { token: TOKEN, secret: TOKEN, origin: ORIGIN }))).toContain(
+        `${ORIGIN}${ROUTES[guide].path()}`,
+      );
+    }
   });
 });

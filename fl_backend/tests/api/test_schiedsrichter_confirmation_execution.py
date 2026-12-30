@@ -12,6 +12,8 @@ from bson import ObjectId
 from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 
+from app.api.action_log.admin_router import get_action_log
+from app.api.action_log.schemas import FLActionLogFilterPayload
 from app.api.schiedsrichter.admin_router import (
     delete_schiedsrichter,
     patch_schiedsrichter,
@@ -599,8 +601,15 @@ class TestTheLicenceLook:
             await correct(database, client, email=EMAIL, schein_expires_on=A_LICENCES_LAST_DAY, default_payment=DEFAULT_PAYMENT + 5)
             await correct(database, client, email=EMAIL, schein_expires_on=None)
             looks = [act for act in await acts_of(database) if act[0] == "schiedsrichter.schein_seen"]
+            log = await get_action_log(db=database, filters=FLActionLogFilterPayload())
 
         assert looks == [("schiedsrichter.schein_seen", OPERATOR, None, SCHIEDSRICHTER_OID)]
+        # Named on the look alone, or the page lists looks and nobody can say at whose licence.
+        assert {(entry.action, entry.schiedsrichter) for entry in log.action_log} == {
+            ("schiedsrichter.changed", None),
+            # The address, since they have yet to confirm and so to give their name.
+            ("schiedsrichter.schein_seen", EMAIL),
+        }
 
 
 class TestTheObjection:

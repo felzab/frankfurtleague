@@ -100,11 +100,15 @@ class FLWithdrawalNoticeData(BaseReadModel):
     kind: Literal["withdrawal_notice"]
     # The person as their record names them, the name an administrator reads on its page.
     name: str
+    # Whether the consents stood on the person's entry as a referee, which the notice then names in place of a club.
+    as_schiedsrichter: bool
     # Null where the person's record leads to no club in any season, as a referee entered without one.
     seat: FLWithdrawalNoticeSeat | None
     # The number a WhatsApp group shows a member by; null unless WhatsApp is among `withdrawn`.
     phone: str | None
     withdrawn: list[FLWithdrawalNoticeChoice] = Field(min_length=1)
+    # Whether another entry of the person still allows WhatsApp, so they stay in the groups they are in by that one.
+    whatsapp_elsewhere: bool
     # Set where the person erased their account, which ended every consent of `withdrawn` with its records.
     erased: bool
     # The act's German day, which the deadline the notice names counts from, however late the outbox hands it out.

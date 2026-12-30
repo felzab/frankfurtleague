@@ -534,7 +534,15 @@ async def _owed_notices(database: AsyncDatabase) -> list[tuple[str, Any]]:
 def _told_every_holder(data: Mapping[str, Any]) -> list[tuple[str, Any]]:
     """One notice of a press's `data` per holder the suite's grants hold, each in effect."""
 
-    notice = {"kind": "withdrawal_notice", "phone": None, **data, "erased": False, "withdrawn_on": "2026-10-03"}
+    notice = {
+        "kind": "withdrawal_notice",
+        "as_schiedsrichter": False,
+        "phone": None,
+        "whatsapp_elsewhere": False,
+        "erased": False,
+        "withdrawn_on": "2026-10-03",
+        **data,
+    }
 
     return sorted((grant["address"], notice) for grant in grants_for_the_suite())
 
@@ -559,6 +567,8 @@ class TestTheHoldersNotice:
                 # What a WhatsApp group shows a member by.
                 "phone": "+49 69 90009101",
                 "withdrawn": ["whatsapp"],
+                # The other season's seats still allow it: taken out of every group, the person would miss that one's.
+                "whatsapp_elsewhere": True,
             }
         )
 
@@ -599,6 +609,7 @@ class TestTheHoldersNotice:
         assert owed == _told_every_holder(
             {
                 "name": "Rudolf Ruhestand",
+                "as_schiedsrichter": True,
                 "seat": {"team": ROW_NAME_A_ACTIVE, "saison_id": ACTIVE_SAISON},
                 # What a WhatsApp group shows a member by.
                 "phone": "+49 69 90009202",

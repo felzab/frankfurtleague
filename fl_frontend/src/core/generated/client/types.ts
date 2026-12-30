@@ -545,6 +545,7 @@ export interface FLActionLogEntry {
   id: string;
   label: string | null;
   saison_id: string | null;
+  schiedsrichter: string | null;
   spiel_nr: number | null;
   team: string | null;
 }
@@ -2814,11 +2815,13 @@ export const FLWithdrawalNoticeChoice = {
  * Every holder's word that a person ended a consent a holder carries out by hand.
  */
 export interface FLWithdrawalNoticeData {
+  as_schiedsrichter: boolean;
   erased: boolean;
   kind: "withdrawal_notice";
   name: string;
   phone: string | null;
   seat: FLWithdrawalNoticeSeat | null;
+  whatsapp_elsewhere: boolean;
   /** @minItems 1 */
   withdrawn: FLWithdrawalNoticeChoice[];
   /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */

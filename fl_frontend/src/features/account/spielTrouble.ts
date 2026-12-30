@@ -27,8 +27,8 @@ export async function seatSpielTrouble(seat: Pick<TeamSeat, "team_id" | "saison_
   return troubleIn(inGroup ? WORDS.inSeatGroup : null);
 }
 
-/** The same for a referee, whose consent stands on their own record and names no Gruppe. */
+/** The same for a referee, whose consent stands on their own record and names no Gruppe; one retired has left the group. */
 export async function schiedsrichterSpielTrouble(): Promise<Trouble> {
   const { schiedsrichter } = await getAccountEinwilligungen();
-  return troubleIn(schiedsrichter.some(({ einwilligung }) => einwilligung.whatsapp) ? WORDS.inSchiedsrichterGroup : null);
+  return troubleIn(schiedsrichter.some(({ einwilligung, givable }) => givable && einwilligung.whatsapp) ? WORDS.inSchiedsrichterGroup : null);
 }

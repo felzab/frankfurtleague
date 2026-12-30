@@ -140,7 +140,7 @@ class FLSpielbestaetigungRecord(Anchored):
     answer: FLSpielbestaetigungAnswer | None
     closed: FLSpielbestaetigungClosedRecord | None
     # Read off a party's newest row alone, each new row carrying it on; null where no mail ever named the fixture to them.
-    told: FLSpielbestaetigungTold | None = None
+    told: FLSpielbestaetigungTold | None
 
 
 class FLSpielbestaetigungEnterPayload(BasePayload):

@@ -22,10 +22,21 @@ const deadlineOf = (withdrawnOn: CalendarDay): string => formatDateLong(parseDat
 
 /** Every holder reads the same body, with no button: what the holder does happens outside the site. */
 export function buildWithdrawalNoticeEmail(
-  { name, seat, phone, withdrawn, erased, withdrawn_on: withdrawnOn }: FLWithdrawalNoticeData,
+  {
+    name,
+    as_schiedsrichter: asSchiedsrichter,
+    seat,
+    phone,
+    withdrawn,
+    whatsapp_elsewhere: whatsappElsewhere,
+    erased,
+    withdrawn_on: withdrawnOn,
+  }: FLWithdrawalNoticeData,
   { origin }: MailOrigin,
 ): Mail {
-  const [first, ...rest] = withdrawn.map((choice): Sentence => WORDS.act[choice]);
+  const [first, ...rest] = withdrawn.map((choice): Sentence =>
+    choice === "whatsapp" && whatsappElsewhere ? WORDS.whatsappElsewhere : WORDS.act[choice],
+  );
   if (first === undefined) throw new ContractBreakError("A withdrawal notice was handed out naming no consent.");
   const acts: [Sentence, ...Sentence[]] = [first, ...rest, WORDS.deadline(deadlineOf(dayOf(withdrawnOn)))];
 
@@ -49,7 +60,7 @@ export function buildWithdrawalNoticeEmail(
     subjectLine: WORDS.subject(name),
     origin,
     opensOnNoun: true,
-    paragraphs: [[WORDS.lead(name, withdrawn, seat)], acts],
+    paragraphs: [[WORDS.lead(name, withdrawn, seat, asSchiedsrichter)], acts],
     ...block,
   };
 }

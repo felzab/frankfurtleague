@@ -63,6 +63,7 @@ async def post_account_erasure(identifier: PersonIdentifier, db: WriteDb, german
                 name=ended.name,
                 seat=seat,
                 phone=ended.phone,
+                as_schiedsrichter=ended.collection == Collection.SCHIEDSRICHTER,
                 withdrawn=ended.withdrawn,
                 erased=True,
                 now=germany_now,

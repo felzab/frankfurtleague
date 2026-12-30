@@ -68,6 +68,7 @@ async def patch_einwilligung(
         einwilligung_data=einwilligung_data,
         kind=Collection.SCHIEDSRICHTER,
         own_entry=build_self_schiedsrichter_filter(identifier, schiedsrichter_id=schiedsrichter_id),
+        identifier=identifier,
         projection={"kontakt.email": 1, EINWILLIGUNG_FIELD: 1},
         # The fold decides: the filter's pattern is the wider rule.
         owns=lambda row: is_own_schiedsrichter(row, identifier),

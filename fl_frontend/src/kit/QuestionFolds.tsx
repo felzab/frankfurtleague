@@ -12,7 +12,7 @@ type Question = {
 /** A section's questions, each folding its answer on its own, so opening one never moves the one just pressed. */
 export function QuestionFolds({ items }: { items: ReadonlyArray<Question> }) {
   return (
-    <div className="grid gap-3">
+    <div className="grid gap-3 print:block print:*:mb-3">
       {items.map(({ question, answer }) => (
         <CardFold
           key={question}

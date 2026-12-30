@@ -30,8 +30,10 @@ export const overviewSection = (
   blocks: [
     {
       kind: "placed",
+      flush: true,
       part: (
         <Table
+          bare
           label={heading}
           nameLabel={when}
           columns={[{ key: "what", label: what }]}

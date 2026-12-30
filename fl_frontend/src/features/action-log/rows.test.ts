@@ -21,10 +21,18 @@ const entry = (overrides: Partial<FLActionLogEntry>): FLActionLogEntry => ({
   spiel_nr: null,
   label: null,
   count: null,
+  schiedsrichter: null,
   ...overrides,
 });
 
 describe("a row", () => {
+  /* Two looks on one day read alike, and nobody could say whose licence was seen. */
+  it("names whose licence was seen", () => {
+    expect(rowOf(entry({ action: "schiedsrichter.schein_seen", schiedsrichter: "Ben Brandt" })).name).toBe(
+      labelled(WORDS.action["schiedsrichter.schein_seen"], { record: "Ben Brandt" }),
+    );
+  });
+
   /* A pass stores its season, and what it took is the count: a row printing the season would hide how much went. */
   it("names what a pass took and how many, past its season", () => {
     expect(rowOf(entry({ by: "system", action: "retention.registrierungen", saison_id: "2026", count: 12 })).name).toBe(

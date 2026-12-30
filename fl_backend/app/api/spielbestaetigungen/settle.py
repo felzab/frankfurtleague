@@ -127,7 +127,7 @@ async def _pull_state(*, db: ReadDatabase, spiel_id: Any, now: datetime, session
         projection=ROW_FIELDS,
         session=session,
     )
-    slots = [row["ansetzung"] for row in rows] + [row["told"]["ansetzung"] for row in rows if row.get("told") is not None]
+    slots = [row["ansetzung"] for row in rows] + [row["told"]["ansetzung"] for row in rows if row["told"] is not None]
     junctions = await pull_junctions(
         db=db,
         saison_id=spiel["saison_id"],

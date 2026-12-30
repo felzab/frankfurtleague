@@ -64,6 +64,9 @@ class FLActionLogEntry(BaseModel):
     spiel_nr: CustomSpielNr | None
     label: str | None
     count: int | None
+    # Whose licence a look was at, by the name their record holds now, or its address until they gave one: read
+    # rather than stored, so an erasure leaves none.
+    schiedsrichter: str | None
 
 
 class FLActionLogListResponse(BaseReadModel):

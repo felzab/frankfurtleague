@@ -20,6 +20,7 @@ A section keeps its number for good, since scripts print some, so a few are miss
 - [28. Ending the league's WhatsApp contact with a person](#28-ending-the-leagues-whatsapp-contact-with-a-person)
 - [29. Match pictures, and taking a picture down](#29-match-pictures-and-taking-a-picture-down)
 - [30. Adding a person to the WhatsApp groups](#30-adding-a-person-to-the-whatsapp-groups)
+- [32. Before a referee's first booking](#32-before-a-referees-first-booking)
 - [3. Granting or revoking admin access](#3-granting-or-revoking-admin-access)
 - [27. When the board or the organisers change](#27-when-the-board-or-the-organisers-change)
 
@@ -1719,8 +1720,9 @@ either is an edit merged into `main` through a pull request, then deployed:
 **Nothing in the site reaches WhatsApp, so an organiser stops writing to the person on WhatsApp and
 removes them from every group of the league's WhatsApp community by hand** when:
 
-- a mail „Widerruf: …“ or „Konto gelöscht: …“ to every administrator names WhatsApp
-  ([section 5](#5-when-somebody-asks-for-their-data-or-asks-us-to-change-it));
+- a mail „Widerruf: …“ or „Konto gelöscht: …“ to every administrator names WhatsApp; where it says
+  that another entry of theirs still allows it, only from the groups they are in by the entry it
+  names ([section 5](#5-when-somebody-asks-for-their-data-or-asks-us-to-change-it));
 - „Widerrufe“ takes an entry with „WhatsApp“ ticked (section 5);
 - „Löschungen“ erases the person (section 5);
 - a referee who allowed WhatsApp is retired, unless a seat of theirs allows it;
@@ -1811,10 +1813,10 @@ a contact left out has nowhere to write. A row shows the answer only once its pe
 so a seat still „Unbestätigt“ is read again once it reads „Bestätigt“. Taking a person out of the
 groups is [section 28](#28-ending-the-leagues-whatsapp-contact-with-a-person)'s.
 
-**A referee who allowed it is added too**, before their first match: on their page,
-`/admin/schiedsrichter/{id}`, „WhatsApp“ reads „Ja“ once they confirmed. The referee's area tells
-them to write in the league's group when a match day goes wrong. Everyone in a group sees their name
-and number, and a referee may be 16.
+**A referee who allowed it is added too**, before their first match and again where one retired is
+brought back: on their page, `/admin/schiedsrichter/{id}`, „WhatsApp“ reads „Ja“ once they
+confirmed. The referee's area tells them to write in the league's group when a match day goes wrong.
+Everyone in a group sees their name and number, and a referee may be 16.
 
 ## 31. When the contract changes
 
@@ -1838,3 +1840,15 @@ acts on and the one place on the site acting on it, and no figure.
    below the map, as the costs answer's „Generalversammlung“ stands there.
 4. **Bring the map up to date in a pull request**, the site change's where there is one, a clause
    renumbered or a home moved included, so the next comparison starts from what is true.
+
+## 32. Before a referee's first booking
+
+**A referee can be 16 or 17, and no page of the administration shows it**, so whoever books one for
+the first time asks:
+
+1. **How old they are.** Under 18 they need their parents' consent, as the confirmation page and the
+   referee's guide tell them. Get it outside the site before the booking, and keep it with the
+   league's papers: the site has no place for it.
+2. **To see their `Schiedsrichterschein`** in the DFBnet app, never a picture of it. Then enter its
+   last day under „Gültig bis“ on their page, `/admin/schiedsrichter/{id}`: the site books nobody
+   without one, and the „Protokoll“ keeps who saw whose licence, and when.

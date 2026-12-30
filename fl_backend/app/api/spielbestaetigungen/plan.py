@@ -173,7 +173,7 @@ def _owed_on(state: SpielState, row: Mapping[str, Any], *, holds: bool) -> tuple
 def _told_of(row: Mapping[str, Any]) -> Mapping[str, Any] | None:
     """What the row's party was last told of the fixture, `None` where no mail ever named it."""
 
-    told = row.get("told")
+    told = row["told"]
     # A referee who declined knows it themselves, and no mail says so.
     if told is not None and (row["closed"] or {}).get("reason") == REASON_OWN_DECLINE:
         return {**told, "off": "schiedsrichter_switched"}
@@ -255,7 +255,7 @@ def _request(state: SpielState, row: Mapping[str, Any], kind: Literal["spiel_req
         moved_from=moved_from,
         reinstated=reinstated,
         # Told of the fixture before, the club may have paid.
-        asked_again=kind == "spiel_request" and row.get("told") is not None,
+        asked_again=kind == "spiel_request" and row["told"] is not None,
     )
 
 

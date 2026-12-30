@@ -134,6 +134,9 @@ async def tell_the_holders_of_the_withdrawal_in_session(
     session: AsyncClientSession,
     # A seat's or a referee's, the two kinds of record WhatsApp is granted on.
     phone: str | None = None,
+    as_schiedsrichter: bool = False,
+    # The address whose other entries may still allow WhatsApp; none where the act left it no entry.
+    identifier: str | None = None,
 ) -> None:
     """Owe every holder in effect, in the act's transaction, the word of what it ended that a holder carries out, if anything."""
 
@@ -144,9 +147,11 @@ async def tell_the_holders_of_the_withdrawal_in_session(
     data = FLWithdrawalNoticeData(
         kind="withdrawal_notice",
         name=name,
+        as_schiedsrichter=as_schiedsrichter,
         seat=seat,
         phone=phone if "whatsapp" in withdrawn else None,
         withdrawn=list(withdrawn),
+        whatsapp_elsewhere=identifier is not None and "whatsapp" in withdrawn and await _allows_whatsapp(identifier, db=db, session=session),
         erased=erased,
         withdrawn_on=german_day(now),
     )
@@ -230,6 +235,7 @@ async def press_own_einwilligung(
     own_entry: Mapping[str, Any],
     projection: Mapping[str, Any],
     owns: Callable[[Mapping[str, Any]], bool],
+    identifier: str,
     may_give: Callable[[AsyncClientSession], Awaitable[bool]] | None,
     write: OwnWrite,
     db: AsyncDatabase,
@@ -271,6 +277,8 @@ async def press_own_einwilligung(
                 name=name_of(row),
                 seat=await club_named_with(kind, row, db=db, session=session),
                 phone=(row.get("kontakt") or {}).get("phone"),
+                as_schiedsrichter=kind == DbCollection.SCHIEDSRICHTER,
+                identifier=identifier,
                 withdrawn=ended_by_a_holder(moved),
                 erased=False,
                 now=now,
@@ -333,6 +341,7 @@ async def press_own_seats(
                 seat=await club_named_with(kind, row, db=db, session=session),
                 # The number of the first seat granting WhatsApp, since a person's seats may store two.
                 phone=next((person["phone"] for person in held.values() if is_given(person["einwilligung"], "whatsapp")), None),
+                identifier=identifier,
                 withdrawn=ended_by_a_holder(ended),
                 erased=False,
                 now=now,
@@ -454,6 +463,31 @@ async def _withdrawals_at(
                 withdrawals.append(_Withdrawal(kind=kind, row=row, held=held, ended=ended))
 
     return withdrawals
+
+
+# The entries by which a person is in a WhatsApp group: a referee still active, a seat, and a seat on an application nobody has decided.
+_WHATSAPP_ENTRIES: Final[Mapping[WithdrawalKind, Mapping[str, Any]]] = {
+    "schiedsrichter": {"inactive_since": None},
+    "kontakt_seats": {},
+    "bewerbung_seats": {"status": "submitted"},
+}
+
+
+async def _allows_whatsapp(identifier: str, *, db: ReadDatabase, session: AsyncClientSession) -> bool:
+    """Whether any entry the address holds allows WhatsApp as `session` finds it, the act's own write included."""
+
+    for kind in _KINDS:
+        if (standing := _WHATSAPP_ENTRIES.get(kind.report)) is None:
+            continue
+        rows = await aggregate_many_from_db(
+            collection=db[kind.collection],
+            pipeline=[{"$match": {"$and": [kind.select(identifier), standing]}}, {"$project": kind.projection}],
+            session=session,
+        )
+        if any(is_given(block, "whatsapp") for row in rows for block in kind.held_of(row, identifier).blocks.values()):
+            return True
+
+    return False
 
 
 def _report_of(withdrawals: Sequence[_Withdrawal]) -> FLEinwilligungWithdrawalReport:

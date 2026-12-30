@@ -1093,6 +1093,17 @@
             ],
             "title": "Saison Id"
           },
+          "schiedsrichter": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Schiedsrichter"
+          },
           "spiel_nr": {
             "anyOf": [
               {
@@ -1126,7 +1137,8 @@
           "saison_id",
           "spiel_nr",
           "label",
-          "count"
+          "count",
+          "schiedsrichter"
         ],
         "title": "FLActionLogEntry",
         "type": "object"
@@ -3138,9 +3150,9 @@
           }
         },
         "required": [
-          "trainer",
           "ansprechperson",
-          "stellvertretung"
+          "stellvertretung",
+          "trainer"
         ],
         "title": "FLBewerbungConfirmations",
         "type": "object"
@@ -3645,9 +3657,9 @@
           }
         },
         "required": [
-          "trainer",
           "ansprechperson",
           "stellvertretung",
+          "trainer",
           "trainer_is_also"
         ],
         "title": "FLBewerbungKontaktePayload",
@@ -10501,9 +10513,9 @@
           }
         },
         "required": [
-          "trainer",
           "ansprechperson",
-          "stellvertretung"
+          "stellvertretung",
+          "trainer"
         ],
         "title": "FLSaisonTeamConfirmationsView",
         "type": "object"
@@ -10608,9 +10620,9 @@
           }
         },
         "required": [
-          "trainer",
           "ansprechperson",
           "stellvertretung",
+          "trainer",
           "trainer_is_also"
         ],
         "title": "FLSaisonTeamKontakteAdmin",
@@ -18534,6 +18546,10 @@
       "FLWithdrawalNoticeData": {
         "description": "Every holder's word that a person ended a consent a holder carries out by hand.",
         "properties": {
+          "as_schiedsrichter": {
+            "title": "As Schiedsrichter",
+            "type": "boolean"
+          },
           "erased": {
             "title": "Erased",
             "type": "boolean"
@@ -18568,6 +18584,10 @@
               }
             ]
           },
+          "whatsapp_elsewhere": {
+            "title": "Whatsapp Elsewhere",
+            "type": "boolean"
+          },
           "withdrawn": {
             "items": {
               "$ref": "#/components/schemas/FLWithdrawalNoticeChoice"
@@ -18585,9 +18605,11 @@
         "required": [
           "kind",
           "name",
+          "as_schiedsrichter",
           "seat",
           "phone",
           "withdrawn",
+          "whatsapp_elsewhere",
           "erased",
           "withdrawn_on"
         ],
