@@ -212,13 +212,16 @@ export function useEditor<Values extends Record<string, EditorValue>, Version ex
     /** How many changes the draft holds: the fields differing from the stored record, or what `countOf` counts. */
     count,
     status,
-    /** The server's message for each field it refused, by the field's `name`. */
-    fieldErrors,
-    /** Saves the whole record: its changed fields, on the version the draft was made on. */
-    submit,
-    /** The browser kept the save back for a field's own rule: the status line points at the fields. */
-    block: () => setHeld((state) => ({ ...state, blockedEditCount: state.editCount })),
-    isPending: form.isPending,
+    /**
+     * What the editor's `HeldForm` takes, whose press saves the whole record: its changed fields, on the version the draft
+     * was made on. A second save mid-flight would go on the version the first stores past, so none goes while one is.
+     */
+    form: {
+      fieldErrors,
+      onBlock: () => setHeld((state) => ({ ...state, blockedEditCount: state.editCount })),
+      isBusy: form.isPending,
+      onSend: submit,
+    },
   };
 }
 

@@ -32,9 +32,12 @@ function takes(...requests: readonly Takes[]): void {
 
 const requestsSent = () => backend.sent.map(({ method, path: endpoint, body }) => [`${method} ${endpoint}`, body]);
 
-/** Every box under `root` by its name: an unpicked radio group posts nothing though its name stands. */
+/**
+ * Every box under `root` by its name, what the form carries unseen left out: an unpicked radio group posts nothing though
+ * its name stands.
+ */
 const namesWithin = (root: Element): string[] => [
-  ...new Set([...root.querySelectorAll("[name]")].flatMap((box) => box.getAttribute("name") ?? [])),
+  ...new Set([...root.querySelectorAll("[name]")].flatMap((box) => (box.closest("[hidden]") === null ? (box.getAttribute("name") ?? []) : []))),
 ];
 
 /** Every box of a form's fields, mounted on their own. */

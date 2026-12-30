@@ -105,17 +105,22 @@ export function useFormAction<Payload, Value = undefined>(
     [resetOnLeave, dispatch],
   );
 
+  const refused = answer !== null && !answer.ok ? answer : null;
+  const submit = (payload: Payload) => {
+    setBlocked(false);
+    startTransition(() => dispatch({ kind: "send", payload }));
+  };
+
   return {
     /** The last answer, `null` before the first send and after a reset. */
     answer,
+    /** The last answer where it is a refusal. */
+    refused,
+    status: statusOf(refused, isBlocked, isPending),
+    /** What a `HeldForm` sending through this takes. */
+    form: { fieldErrors: refused?.fieldErrors, onBlock: () => setBlocked(true), isBusy: isPending, onSend: submit },
     /** Sends `payload`; the answer replaces the previous one once the action settles. */
-    submit: (payload: Payload) => {
-      setBlocked(false);
-      startTransition(() => dispatch({ kind: "send", payload }));
-    },
-    /** The browser kept the send back for a field's own rule, which the status line points at until the next send. */
-    block: () => setBlocked(true),
-    isBlocked,
+    submit,
     /** Clears the answer, as after a discard. */
     reset: () => startTransition(() => dispatch({ kind: "reset" })),
     isPending,

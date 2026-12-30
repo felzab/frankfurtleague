@@ -22,7 +22,7 @@ import { FormFooter } from "./FormFooter";
 import { HeldForm } from "./HeldForm";
 import { toastAnswer } from "./Toast";
 import { tv } from "./tv";
-import { answering, statusOf, useFormAction } from "./useFormAction";
+import { answering, useFormAction } from "./useFormAction";
 import { useOpenUntilHidden } from "./useOpenUntilHidden";
 import { usePasskeyTouch } from "./usePasskeyTouch";
 import { useNavigate } from "./WholePage";
@@ -156,12 +156,15 @@ function DangerRow({ danger, isClosed, onDone }: { danger: DialogDanger; isClose
 const sameEntries = (one: readonly FormDataEntryValue[], other: readonly FormDataEntryValue[]) =>
   one.length === other.length && one.every((value, index) => value === other[index]);
 
-/** How many of a form's fields hold other values than they did in `opened`, the form as it opened. */
-function changedSince(opened: FormData | null, form: HTMLFormElement | null) {
+/**
+ * How many of a form's fields hold other values than they did in `opened`, the form as it opened, what it carries
+ * unseen left out, since a fresh read under the dialog moves a record's version there and nobody typed it.
+ */
+function changedSince(opened: FormData | null, form: HTMLFormElement | null, carry: object) {
   if (opened === null || form === null) return 0;
   const now = new FormData(form);
   const names = new Set([...opened.keys(), ...now.keys()]);
-  return [...names].filter((name) => !sameEntries(opened.getAll(name), now.getAll(name))).length;
+  return [...names].filter((name) => !Object.hasOwn(carry, name) && !sameEntries(opened.getAll(name), now.getAll(name))).length;
 }
 
 /**
@@ -202,7 +205,13 @@ function ActDialog({
 }) {
   const navigate = useNavigate();
   const close = () => opened.onOpenChange(false);
-  const { answer, submit, block, isBlocked, isPending } = useFormAction(
+  const {
+    form: held,
+    refused,
+    status,
+    submit,
+    isPending,
+  } = useFormAction(
     async (formData: FormData) => {
       const answered = await run(formData);
       if (answered.ok && send !== null) send(formData);
@@ -218,12 +227,10 @@ function ActDialog({
     // The next opening draws this anew, which clears its answer.
     { resetOnLeave: false },
   );
-  const refused = answer !== null && !answer.ok ? answer : null;
-  const status = statusOf(refused, isBlocked, isPending);
   // The refusal standing as an input last changed, whose question was about the inputs as they were.
   const [outdated, setOutdated] = useState<typeof refused>(null);
   // What the server held the act back for, which stands until an input changes or the next answer, its press confirming it.
-  const held = refused === outdated ? undefined : refused?.ask;
+  const ask = refused === outdated ? undefined : refused?.ask;
 
   const form = useRef<HTMLFormElement>(null);
   // The inputs as the dialog opened, taken once its form stands, which a way out compares to count what it would lose.
@@ -231,17 +238,12 @@ function ActDialog({
   useLayoutEffect(() => {
     if (opening.current === null && form.current !== null) opening.current = new FormData(form.current);
   });
-  const [lost, setLost] = useState(0);
-  const [isAsking, setAsking] = useState(false);
+  const [lost, setLost] = useState<number | null>(null);
   // Asked as every way out of an editor is.
   const leave = () => {
-    const count = changedSince(opening.current, form.current);
-    if (count === 0) {
-      close();
-      return;
-    }
-    setLost(count);
-    setAsking(true);
+    const count = changedSince(opening.current, form.current, carry);
+    if (count === 0) close();
+    else setLost(count);
   };
 
   return (
@@ -261,14 +263,12 @@ function ActDialog({
           <HeldForm
             ref={form}
             className="grid gap-6"
-            fieldErrors={refused?.fieldErrors}
+            {...held}
             rules={rules}
-            onBlock={block}
+            carry={carry}
             onEdit={() => setOutdated(refused)}
-            isBusy={isPending}
             onSend={(formData) => {
-              for (const [name, value] of Object.entries(carry)) formData.set(name, value);
-              if (held !== undefined) formData.set("confirm", held.confirm);
+              if (ask !== undefined) formData.set("confirm", ask.confirm);
               submit(formData);
             }}>
             <Heading
@@ -294,10 +294,10 @@ function ActDialog({
             <div
               role="status"
               className="empty:sr-only">
-              {held !== undefined && (
+              {ask !== undefined && (
                 <Callout
                   tone="warn"
-                  title={held.subject}
+                  title={ask.subject}
                 />
               )}
             </div>
@@ -323,8 +323,12 @@ function ActDialog({
           </HeldForm>
         </FormContext>
         <ConfirmDialog
-          question={{ verb: "discard", subject: COPY.template.changes, consequence: COPY.template.changesLost(lost), tone: "danger" }}
-          open={{ isOpen: isAsking, onOpenChange: setAsking }}
+          question={
+            lost === null
+              ? null
+              : { verb: "discard", subject: COPY.template.changes, consequence: COPY.template.changesLost(lost), tone: "danger" }
+          }
+          onClose={() => setLost(null)}
           onConfirm={close}
         />
       </AriaDialog>
@@ -383,7 +387,7 @@ export function Dialog<T extends Tone = "primary">(props: DialogAct<T> & Opening
     <ActDialog
       key={opening}
       {...form}
-      carry={touch === undefined ? form.carry : { ...form.carry, holder: touch.holder }}
+      carry={{ ...form.carry, ...touch }}
       label={label}
       done={done}
       opened={{ isOpen, onOpenChange: setOpen }}

@@ -54,17 +54,21 @@ export function ChangeActs({
       acts={resends ? [send, end] : [end]}
       wide>
       <ConfirmDialog
-        question={{
-          verb,
-          subject: COPY.shared.addressChange.change,
-          consequence: COPY.shared.addressChange.previousStays,
-          facts,
-          mail,
-          tone: "danger",
-        }}
+        question={
+          isAsking
+            ? {
+                verb,
+                subject: COPY.shared.addressChange.change,
+                consequence: COPY.shared.addressChange.previousStays,
+                facts,
+                mail,
+                tone: "danger",
+              }
+            : null
+        }
         touch
         onConfirm={() => discardChange({ id, holder })}
-        open={{ isOpen: isAsking, onOpenChange: setAsking }}
+        onClose={() => setAsking(false)}
         transition={ending}
       />
     </SideActs>

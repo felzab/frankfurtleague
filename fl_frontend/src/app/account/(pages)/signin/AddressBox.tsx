@@ -13,7 +13,7 @@ import { Facts } from "@/kit/Facts";
 import { FormFooter } from "@/kit/FormFooter";
 import { TextField } from "@/kit/TextField";
 import { toastAnswer } from "@/kit/Toast";
-import { statusOf, useFormAction } from "@/kit/useFormAction";
+import { useFormAction } from "@/kit/useFormAction";
 
 import { changeAddress, provePrevious, startAddressChange } from "./signInActs";
 
@@ -86,7 +86,7 @@ export function AddressBox({ email, touch, rules, pending }: { email: string; to
 function CodeStep({ step, holder, onPassed, onLeft }: { step: Step; holder: string; onPassed: () => void; onLeft: () => void }) {
   const { mailbox, address } = step;
   const [attempt, setAttempt] = useState(0);
-  const { answer, submit, isPending } = useFormAction(
+  const { answer, status, submit, isPending } = useFormAction(
     async (code: string) => {
       const act = mailbox === "previous" ? provePrevious : changeAddress;
       const answered = await act({ holder, email: address, code });
@@ -116,7 +116,7 @@ function CodeStep({ step, holder, onPassed, onLeft }: { step: Step; holder: stri
       />
       <FormFooter
         place="section"
-        status={wrong ? null : statusOf(answer, false, isPending)}>
+        status={wrong ? null : status}>
         <Button
           variant="secondary"
           label={PUBLIC_COPY.signIn.otherAddress}

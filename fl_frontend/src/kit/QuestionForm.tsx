@@ -14,7 +14,7 @@ import { HeldForm } from "./HeldForm";
 import { formColumn } from "./RailFrame";
 import { boxHead } from "./Section";
 import { tv } from "./tv";
-import { statusOf, useFormAction } from "./useFormAction";
+import { useFormAction } from "./useFormAction";
 
 import type { ActionAnswer } from "@/core/action";
 import type { BoxRules } from "@/core/boxRules";
@@ -61,39 +61,29 @@ export function QuestionForm<Input>(
 ) {
   const { verb, tone, read, rules, children } = props;
   const [asked, setAsked] = useState<AskedInput<Input> | null>(null);
-  const [isAsking, setAsking] = useState(false);
   // A touched act runs after its question closed, so the form's press shows it running and sends nothing while it does.
   const acting = useTransition();
   const [isActing] = acting;
   // Raised to draw the boxes anew, as `HeldForm` refuses a form's reset.
   const [emptied, setEmptied] = useState(0);
 
-  const { answer, submit, block, isBlocked, isPending } = useFormAction(
+  const { form, status, isPending } = useFormAction(
     async (press: FormData): Promise<ActionAnswer> => {
       const answered = await read(press);
       if (!answered.ok) return answered;
       // A form's action runs in a transition, and an update after its `await` commits outside it.
-      startTransition(() => {
-        setAsked(answered.value);
-        setAsking(true);
-      });
+      startTransition(() => setAsked(answered.value));
       return { ok: true, value: undefined };
     },
     { resetOnLeave: true },
   );
-  const refused = answer !== null && !answer.ok ? answer : null;
-  // A read that opened the question says nothing here, being done: the question is its answer.
-  const status = statusOf(answer, isBlocked, isPending);
-  const open = { isOpen: isAsking, onOpenChange: setAsking };
 
   return (
     <>
       <HeldForm
-        fieldErrors={refused?.fieldErrors}
+        {...form}
         rules={rules}
-        onBlock={block}
         isBusy={isPending || isActing}
-        onSend={submit}
         className={questionBox()}>
         <div className={boxHead().content()}>
           <FieldStack key={emptied}>{children}</FieldStack>
@@ -110,8 +100,6 @@ export function QuestionForm<Input>(
           />
         </FormFooter>
       </HeldForm>
-      {/* Mounted closed from the first render, since one mounted only once asked would mount open, and a remount closes
-          the question it opens. */}
       <ConfirmDialog
         question={
           asked === null
@@ -121,10 +109,10 @@ export function QuestionForm<Input>(
                 tone,
                 subject: asked.question.subject,
                 consequence: asked.question.consequence,
-                ...(asked.question.facts === undefined ? {} : { facts: asked.question.facts }),
+                facts: asked.question.facts,
               }
         }
-        open={open}
+        onClose={() => setAsked(null)}
         transition={acting}
         {...(props.touch === undefined ? {} : { touch: true })}
         onConfirm={

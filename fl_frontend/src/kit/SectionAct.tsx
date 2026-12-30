@@ -11,7 +11,7 @@ import { actLabel } from "./dialogAct";
 import { useLocked } from "./draftUnsaved";
 import { FormFooter } from "./FormFooter";
 import { toastAnswer } from "./Toast";
-import { statusOf, useFormAction } from "./useFormAction";
+import { useFormAction } from "./useFormAction";
 
 import type { ActionAnswer } from "@/core/action";
 import type { Copy } from "@/core/copy";
@@ -115,7 +115,7 @@ export function SectionAct({
 }) {
   // One answer for every plain act, cleared as Next hides the page; a question's act runs inside its question, which
   // shows its refusal and says its done act in a toast, so its press only clears the line of the act before.
-  const { answer, submit, reset, isPending } = useFormAction(
+  const { status, submit, reset, isPending } = useFormAction(
     async ({ run, done }: Press) => {
       const answered = await run();
       if (answered.ok) toastAnswer(answered, done);
@@ -125,14 +125,13 @@ export function SectionAct({
   );
   // The inputs of the last press, whose refusal the line shows only while they still hold, and the act pressed.
   const [pressed, setPressed] = useState({ on: inputs, at: 0 });
-  const status = sameInputs(inputs, pressed.on) ? statusOf(answer, false, isPending) : null;
 
   return (
     <>
       {children}
       <FormFooter
         place="section"
-        status={status}>
+        status={sameInputs(inputs, pressed.on) ? status : null}>
         {acts.map((item, at) => (
           <ActButton
             key={at}

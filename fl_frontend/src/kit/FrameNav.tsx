@@ -757,17 +757,10 @@ export function BackControl({ href }: { href: Route }) {
 /** The one question every way out of an editor holding unsaved changes asks, drawn once by the frame. */
 export function LeaveQuestion() {
   const asked = useAsked();
-  const open = {
-    isOpen: asked?.isOpen ?? false,
-    onOpenChange: (isOpen: boolean) => {
-      if (!isOpen) asked?.close();
-    },
-  };
   const onConfirm = () => {
     asked?.guard.discard();
     asked?.leave();
   };
-  // Mounted closed from the first render, and the asked state outlives the close, so its words stay while it fades.
   return (
     <ConfirmDialog
       question={
@@ -775,7 +768,7 @@ export function LeaveQuestion() {
           ? null
           : { verb: "discard", subject: COPY.template.changes, consequence: COPY.template.changesLost(asked.guard.count), tone: "danger" }
       }
-      open={open}
+      onClose={() => asked?.close()}
       onConfirm={onConfirm}
     />
   );

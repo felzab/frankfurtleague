@@ -55,10 +55,10 @@ export function RowAct({
         },
       ]}>
       <ConfirmDialog
-        question={{ verb, subject, consequence, facts, mail, tone: "danger" }}
+        question={isAsking ? { verb, subject, consequence, facts, mail, tone: "danger" } : null}
         touch
         onConfirm={() => run({ id, holder })}
-        open={{ isOpen: isAsking, onOpenChange: setAsking }}
+        onClose={() => setAsking(false)}
         transition={acting}
       />
     </SideActs>

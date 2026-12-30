@@ -25,7 +25,6 @@ import type { DoneVerb } from "./dialogAct";
 import type { Fact } from "./Facts";
 import type { IconName } from "./Icon";
 import type { FormStatus } from "./useFormAction";
-import type { HeldOpen } from "./useOpenUntilHidden";
 
 /** What an act answering nothing reads as: handed to the control that asked, which answers it where it stands. */
 const HANDED: ActionAnswer<unknown> = { ok: true, value: undefined };
@@ -77,22 +76,19 @@ export function TriggerButton({ trigger, tone }: { trigger: Trigger; tone: Tone 
 
 type ActTransition = ReturnType<typeof useTransition>;
 
-/** What opens the question: its own trigger, or, for a form's own press that asks first, the open state it holds. */
+/** What opens the question: its own trigger, or a holder asking it, such as a form whose press asks first. */
 type Opening<T extends Tone> =
   | {
       question: ConfirmWords & { tone: T };
       trigger: Trigger<T>;
-      open?: never;
+      onClose?: never;
       transition?: never;
     }
   | ({
-      /**
-       * The question's words, or `null` for one its holder has not asked yet, since a held question is mounted closed
-       * from the first render, with nothing yet to say.
-       */
+      /** What the holder asks, `null` while it asks nothing: the question stands while this does, its words outliving it. */
       question: ConfirmWords | null;
-      /** The open state, held by the control that asks, such as a form whose press asks first. */
-      open: HeldOpen;
+      /** The question is left or its act done, so its holder asks nothing any more. */
+      onClose: () => void;
       trigger?: never;
     } & HeldAct);
 
@@ -138,9 +134,20 @@ type ConfirmDialogProps<T extends Tone> = Confirming & DoneWord & Touch & Openin
  * the page inert and a password manager draws its prompt in the page.
  */
 export function ConfirmDialog<T extends Tone>(props: ConfirmDialogProps<T>) {
-  const { trigger, open, onConfirm, touch, question: words } = props;
+  const { trigger, question, onClose, onConfirm, touch } = props;
   const router = useRouter();
-  const [isOpen, setOpen] = useOpenUntilHidden(open);
+  const [isOpen, setOpen] = useOpenUntilHidden(
+    onClose && {
+      isOpen: question !== null,
+      onOpenChange: (next) => {
+        if (!next) onClose();
+      },
+    },
+  );
+  // The last question asked, whose words stand while the closed dialog fades.
+  const [asked, setAsked] = useState(question);
+  if (question !== null && question !== asked) setAsked(question);
+  const words = question ?? asked;
   const ownAct = useTransition();
   const [isBusy, startAct] = props.transition ?? ownAct;
   const [refusal, setRefusal] = useState<FormStatus>(null);

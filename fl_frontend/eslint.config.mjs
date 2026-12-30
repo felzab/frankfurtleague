@@ -628,10 +628,12 @@ const DESIGN_BANS = [
       "react/forbid-elements",
       { element, message: "render the kit's control or block for it, built on React Aria." },
       KIT,
+      // The one form writes the hidden inputs it posts, which no control draws.
       // The table blocks write their own rows, which stay one line on a phone, and the kit's link writes the one
       // plain anchor, its full-document load, which Next's link never makes, beside the skip link's leap in the page.
       {
         a: { allow: ["src/kit/Link.tsx", "src/kit/SkipLink.tsx"] },
+        input: { allow: ["src/kit/HeldForm.tsx"] },
         table: TABLE_BLOCK,
         tr: TABLE_BLOCK,
         td: TABLE_BLOCK,
