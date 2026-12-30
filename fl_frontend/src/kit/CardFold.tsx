@@ -34,7 +34,7 @@ export function CardFold({
   return (
     <Disclosure
       key={String(open === true)}
-      className={s.root()}
+      className={s.root({ class: "break-inside-avoid" })}
       defaultExpanded={open === true}>
       <Heading level={level}>
         <Button
