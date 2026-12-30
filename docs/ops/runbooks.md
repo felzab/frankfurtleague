@@ -1381,10 +1381,10 @@ line on this path carries the address. Ask when they tried and read that window:
   minted or mailed and the press read as sent. A link they already hold stands for its day.
 
 **A refusal by the gate writes no line.** It refuses an address that is barred, or that holds no
-record of its own (`docs/glossary.md :: Konto`) and none awaiting its confirmation; an address whose
-records all await confirmation is mailed, to be told so once signed in, unless it is barred. So a
-quiet window means a refusal, or a message the provider accepted and the mailbox never showed, whose
-bounce the delivery webhook reports (§10). An administrator's grant is read on that same call
+record of its own and none awaiting its confirmation; an address whose records all await
+confirmation is mailed, to be told so once signed in, unless it is barred. So a quiet window means a
+refusal, or a message the provider accepted and the mailbox never showed, whose bounce the delivery
+webhook reports (§10). An administrator's grant is read on that same call
 (`fl_frontend/src/core/signInGate.ts :: mayReceiveSignIn`), so an administrator too is mailed
 nothing while the backend does not answer.
 
