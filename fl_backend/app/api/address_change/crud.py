@@ -53,7 +53,6 @@ from app.core.crud import (
     delete_many_from_db,
     patch_many_in_db,
     patch_one_in_db,
-    patch_past_the_version_in_db,
 )
 from app.core.exceptions import APIError, link_expired
 from app.core.readonly import ReadCollection
@@ -540,12 +539,6 @@ async def move_the_address_in_session(
     old, new = holdings.identifier, sign_in_identifier(new_address)
     await reattribute_administrator_in_session(
         action_log_collection=collections.action_log_collection, identifier=old, value=new, session=session
-    )
-    await patch_past_the_version_in_db(
-        collection=collections.schiedsrichter_collection,
-        db_filter={"schein_seen_by": old},
-        update={"$set": {"schein_seen_by": new}},
-        session=session,
     )
     await patch_many_in_db(
         collection=collections.pictures_collection,

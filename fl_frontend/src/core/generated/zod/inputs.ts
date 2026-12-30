@@ -1847,6 +1847,7 @@ export const SchiedsrichterPostConfirmationBody = zod.object({
     .regex(schiedsrichterPostConfirmationBodyTokenRegExp),
   website_media: zod.boolean(),
   website_name: zod.boolean(),
+  whatsapp: zod.boolean(),
 });
 
 /**
@@ -2059,6 +2060,7 @@ export const SchiedsrichterPatchEinwilligungBody = zod
     text_version: zod.literal("2027-01-schiedsrichter-1"),
     website_media: zod.union([zod.boolean(), zod.null()]),
     website_name: zod.union([zod.boolean(), zod.null()]),
+    whatsapp: zod.union([zod.boolean(), zod.null()]),
   })
   .describe("A referee's press on their own record.");
 

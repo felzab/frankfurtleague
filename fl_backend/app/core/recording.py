@@ -74,6 +74,7 @@ type FLAction = Literal[
     "spieler.einwilligung_withdrawn",
     "schiedsrichter.created",
     "schiedsrichter.changed",
+    "schiedsrichter.schein_seen",
     "schiedsrichter.retired",
     "schiedsrichter.reactivated",
     "schiedsrichter.objected",

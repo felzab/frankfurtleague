@@ -843,28 +843,6 @@ class TestAHoldersChange:
             ("grant.address_switched", "system", NEW_EMAIL),
         ]
 
-    async def test_a_licence_the_holder_looked_at_names_them_at_the_new_address(self, mongo_replica_set_url: str):
-        """Left at the replaced address, who looked would outlive the holder's erasure at the new one, and no save is refused over it."""
-
-        looked_at = ObjectId()
-        async with on_a_person(mongo_replica_set_url) as (database, client):
-            await granted(database)
-            await database[Collection.SCHIEDSRICHTER].insert_one(
-                documents.confirmed_schiedsrichter_document(
-                    looked_at,
-                    "vera.zwirnbach@example.org",
-                    "Vera Zwirnbach",
-                    confirmed_at="2126-03-02",
-                    schein_expires_on="2127-03-31",
-                    schein_seen_by=EMAIL,
-                    schein_seen_at=NOW,
-                )
-            )
-            await move(database, client)
-            row = await the_row(database, Collection.SCHIEDSRICHTER, looked_at)
-
-        assert (row["schein_seen_by"], row["version"]) == (NEW_EMAIL, 0)
-
     async def test_an_open_report_of_a_picture_follows_its_reporter_and_no_other_persons_moves(self, mongo_replica_set_url: str):
         """Left at the replaced address, the report would outlive the person's erasure at the new one, and its decision be mailed there."""
 

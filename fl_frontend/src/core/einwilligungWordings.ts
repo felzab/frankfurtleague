@@ -44,6 +44,13 @@ const NAME_AND_MEDIA = [
   },
 ] as const;
 
+const WHATSAPP = {
+  boxes: [{ choice: "whatsapp", label: "Die Liga darf mich auch über WhatsApp erreichen und in ihre WhatsApp-Gruppen aufnehmen." }],
+  line: [
+    "Dafür erhält WhatsApp deine Telefonnummer und unsere Nachrichten. In den Gruppen sehen die anderen Mitglieder deinen Namen und deine Telefonnummer.",
+  ],
+} as const;
+
 const WITHDRAWABLE = [
   "Du kannst jede Einwilligung jederzeit in deinem Konto oder per E-Mail an kontakt@frankfurtleague.de widerrufen. Mehr unter ",
   { href: PRIVACY_NOTICE, label: "Datenschutz" },
@@ -63,17 +70,15 @@ export const EINWILLIGUNG_WORDINGS = {
     ],
   },
   "2027-01-schiedsrichter-1": {
-    groups: NAME_AND_MEDIA,
-    line: ["Vom Nachnamen zeigen wir nur den Anfangsbuchstaben. ", ...WITHDRAWABLE],
+    groups: [WHATSAPP, ...NAME_AND_MEDIA],
+    line: [
+      "Vom Nachnamen zeigen wir nur den Anfangsbuchstaben. Auf der Website steht dein Name ab deiner Zusage beim Spiel, neben Datum, Uhrzeit und Spielort. Ohne ihn steht dort „anonym“. ",
+      ...WITHDRAWABLE,
+    ],
   },
   "2027-01-kontakt-1": {
     groups: [
-      {
-        boxes: [{ choice: "whatsapp", label: "Die Liga darf mich auch über WhatsApp erreichen und in ihre WhatsApp-Gruppen aufnehmen." }],
-        line: [
-          "Dafür erhält WhatsApp deine Telefonnummer und unsere Nachrichten. In den Gruppen sehen die anderen Mitglieder deinen Namen und deine Telefonnummer.",
-        ],
-      },
+      WHATSAPP,
       {
         question: "Die Liga darf Fotos, Videos und Interviews von mir veröffentlichen:",
         boxes: [

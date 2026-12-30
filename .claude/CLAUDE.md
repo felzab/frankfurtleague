@@ -5,10 +5,11 @@ The website of a football league of Frankfurt's schools: Next.js (`fl_frontend`)
 [`docs/README.md`](../docs/README.md) says which page answers what.
 
 Players are pupils of about 16 to 19, mostly on a phone, and a team's contacts are pupils too, never
-teachers. Whether referees and administrators are adults nobody has said: ask. One mail address is
-one person: no shared mailbox is ever built. The volunteers who run a season change every year and
-are no technicians. The pupils' data weighs most, then that a volunteer who sees the site for the
-first time can run a season with it, then that results, tables and dates are right.
+teachers. Referees come from the same year groups, so one can be 16 or 17, and each needs a valid
+`Schiedsrichterschein` before a match. The administrators are all adults. One mail address is one
+person: no shared mailbox is ever built. The volunteers who run a season change every year and are
+no technicians. The pupils' data weighs most, then that a volunteer who sees the site for the first
+time can run a season with it, then that results, tables and dates are right.
 
 ## What must not happen
 

@@ -124,7 +124,7 @@ describe("the pointer for trouble at a match", () => {
       { team_id: TEAM, saison_id: "2026", einwilligung: { whatsapp: true } },
     ]);
 
-    expect([allowed, elsewhere]).toStrictEqual([[AREA_COPY.spielTrouble.inGroup], AREA_COPY.spielTrouble.byMail(KONTAKT_LINK)]);
+    expect([allowed, elsewhere]).toStrictEqual([[AREA_COPY.spielTrouble.inSeatGroup], AREA_COPY.spielTrouble.byMail(KONTAKT_LINK)]);
   });
 });
 

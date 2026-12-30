@@ -85,7 +85,7 @@ const carriedBy = (version: string) => ({
   text_version: version,
 });
 
-const PERSON = ["website_name", "website_media", "instagram_name", "instagram_media"] as const;
+const PERSON = ["website_name", "website_media", "instagram_name", "instagram_media", "whatsapp"] as const;
 const SEAT = ["whatsapp", "website_media", "instagram_media"] as const;
 
 /** Every one of the boxes ticked, as a browser posts them. */

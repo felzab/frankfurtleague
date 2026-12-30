@@ -75,7 +75,7 @@ function entriesOf({ spieler, schiedsrichter, registrierungen, seats, bewerbunge
       fact(COPY.shared.name, row.name),
       birthday(row.birth_date),
       row.team_name === null ? { label: COPY.shared.facts.team, value: WORDS.noTeam } : fact(COPY.shared.facts.team, row.team_name),
-      // The last valid day alone: who looked at the licence is the league's.
+      // The last valid day alone: who saw the licence is the league's log's.
       {
         label: WORDS.schein,
         value: row.schein_expires_on === null ? COPY.shared.noValue : COPY.shared.validUntil(dayOf(row.schein_expires_on)),

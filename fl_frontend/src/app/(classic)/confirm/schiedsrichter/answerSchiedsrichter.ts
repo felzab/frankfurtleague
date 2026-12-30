@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 
 import { z } from "zod";
 
-import { action, PERSON_CONSENTS } from "@/core/action";
+import { action, SCHIEDSRICHTER_CONSENTS } from "@/core/action";
 import { refusedAs } from "@/core/errors";
 import { schiedsrichterGetConfirmationView, schiedsrichterPostConfirmation, schiedsrichterPostDecline } from "@/core/generated/client/sdk";
 import { SchiedsrichterPostConfirmationBody } from "@/core/generated/zod/inputs";
@@ -29,7 +29,7 @@ const Answer = z.discriminatedUnion("act", [
     phone: shape.phone,
     birth_date: shape.birth_date,
     text_version: shape.text_version,
-    ...PERSON_CONSENTS,
+    ...SCHIEDSRICHTER_CONSENTS,
     // A declaration nothing stores, so the press needs it ticked and the write is sent nothing of it.
     schein_held: z.literal("on"),
   }),

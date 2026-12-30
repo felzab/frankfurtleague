@@ -147,8 +147,6 @@ export const ADMIN_COPY = catalogue({
     scheinValidUntil: VALID_UNTIL,
     /** Why the day is typed rather than a picture uploaded: only the app's live view proves the licence. */
     scheinSeenLive: "Live in der DFBnet-App gesehen, kein Screenshot",
-    /** The look's day and the administrator who looked, the value beside it. */
-    scheinSeen: "Gesehen",
   },
 
   saison: {
@@ -511,6 +509,7 @@ export const ADMIN_COPY = catalogue({
       "registrierung.einwilligung_withdrawn": WITHDRAWAL_ENTERED,
       "schiedsrichter.created": "Schiedsrichter angelegt",
       "schiedsrichter.changed": "Schiedsrichter geändert",
+      "schiedsrichter.schein_seen": `${SCHIEDSRICHTERSCHEIN} gesehen`,
       "schiedsrichter.retired": "Schiedsrichter stillgelegt",
       "schiedsrichter.reactivated": "Schiedsrichter reaktiviert",
       "schiedsrichter.objected": ENTRY_OBJECTED,

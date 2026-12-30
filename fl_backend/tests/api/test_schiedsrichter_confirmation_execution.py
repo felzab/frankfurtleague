@@ -37,7 +37,7 @@ from app.shared.links import confirmation_deadline_from
 from app.shared.schemas.confirmation import FLTokenPayload
 from app.shared.tokens import hash_token
 from tests import documents
-from tests.acts import deletions_of
+from tests.acts import acting_as, acts_of, deletions_of
 from tests.database import a_clean_database
 from tests.handles import wired
 from tests.isolation import InterleavedCollection
@@ -185,7 +185,6 @@ async def correct(
             db=client,
             today=today,
             germany_now=now,
-            operator=OPERATOR,
             session=session,
         )
 
@@ -213,7 +212,7 @@ async def confirm(database: AsyncDatabase, client: AsyncMongoClient, token: str 
         "last_name": LAST_NAME,
         "phone": PHONE,
         "birth_date": AN_ADULTS_BIRTHDATE,
-        **documents.person_choices(website_name=True, website_media=True),
+        **documents.schiedsrichter_choices(website_name=True, website_media=True),
         "text_version": documents.SCHIEDSRICHTER_TEXT_VERSION,
         **overrides,
     }
@@ -517,11 +516,11 @@ class TestTheConfirmation:
         # Each choice evidenced by the confirmation, its instant in UTC: `NOW` is half past noon in
         # Frankfurt's summer time.
         assert row[EINWILLIGUNG_FIELD] == {
-            **documents.person_choices(website_name=True, website_media=True),
+            **documents.schiedsrichter_choices(website_name=True, website_media=True),
             "confirmed_at": TODAY,
             "evidence": {
                 choice: {"at": "2126-04-01T10:30:00+00:00", "text_version": documents.SCHIEDSRICHTER_TEXT_VERSION}
-                for choice in documents.person_choices()
+                for choice in documents.schiedsrichter_choices()
             },
         }
 
@@ -592,33 +591,22 @@ class TestTheConfirmation:
 
 
 A_LICENCES_LAST_DAY = "2127-03-31"
-# A later save's instant, so a stamp it moved reads apart from the first look's.
-LATER = MAIL_NOW + timedelta(days=3)
 
 
 class TestTheLicenceLook:
-    """Who saw a licence and when: the save's log row says only that the referee changed, and keeps it a year."""
+    """Who saw a licence, and when: the referee's row holds its last day alone, so the log is the league's one trace of the look."""
 
-    async def test_a_save_moving_the_day_stamps_who_looked_and_one_leaving_it_stamps_nothing(self, mongo_replica_set_url: str):
-        """A licence's day stamped on every save, or on none, is a day nobody can trace to the look that set it."""
+    async def test_a_save_entering_a_day_logs_the_look_and_one_leaving_or_clearing_it_logs_none(self, mongo_replica_set_url: str):
+        """A look logged on every save, or on none, leaves nobody to ask who saw the licence that let a referee be booked."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
-            await correct(database, client, email=EMAIL, schein_expires_on=A_LICENCES_LAST_DAY)
-            looked = await stored(database)
-            # A save of the fee alone, days later.
-            await correct(database, client, email=EMAIL, now=LATER, schein_expires_on=A_LICENCES_LAST_DAY, default_payment=DEFAULT_PAYMENT + 5)
-            kept = await stored(database)
+            with acting_as(OPERATOR):
+                await correct(database, client, email=EMAIL, schein_expires_on=A_LICENCES_LAST_DAY)
+            await correct(database, client, email=EMAIL, schein_expires_on=A_LICENCES_LAST_DAY, default_payment=DEFAULT_PAYMENT + 5)
+            await correct(database, client, email=EMAIL, schein_expires_on=None)
+            looks = [act for act in await acts_of(database) if act[0] == "schiedsrichter.schein_seen"]
 
-        assert (looked["schein_expires_on"], looked["schein_seen_by"], looked["schein_seen_at"]) == (
-            A_LICENCES_LAST_DAY,
-            OPERATOR,
-            MAIL_NOW,
-        )
-        assert (kept["default_payment"], kept["schein_seen_by"], kept["schein_seen_at"]) == (
-            DEFAULT_PAYMENT + 5,
-            OPERATOR,
-            MAIL_NOW,
-        )
+        assert looks == [("schiedsrichter.schein_seen", OPERATOR, None, SCHIEDSRICHTER_OID)]
 
 
 class TestTheObjection:

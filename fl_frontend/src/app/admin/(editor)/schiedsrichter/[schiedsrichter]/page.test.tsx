@@ -22,8 +22,6 @@ const unanswered = (delivery: FLOutboxStatus | null): FLSchiedsrichterSingleResp
     last_name: null,
     team_id: null,
     schein_expires_on: null,
-    schein_seen_by: null,
-    schein_seen_at: null,
     schein_state: "missing",
     default_payment: 20,
     kontakt: { email: "mia@example.org", phone: null },
@@ -49,8 +47,6 @@ const confirmed = (delivery: FLOutboxStatus | null): FLSchiedsrichterSingleRespo
       first_name: "Mia",
       last_name: "Muster",
       schein_expires_on: "2027-06-30",
-      schein_seen_by: "admin@example.org",
-      schein_seen_at: "2026-11-04T10:00:00+00:00",
       schein_state: "valid",
       state: "confirmed",
       einwilligung: {
@@ -59,6 +55,7 @@ const confirmed = (delivery: FLOutboxStatus | null): FLSchiedsrichterSingleRespo
         website_media: false,
         instagram_name: false,
         instagram_media: false,
+        whatsapp: false,
       },
     },
   };

@@ -68,7 +68,7 @@ from app.api.spieler.crud import erase_person_in_session
 from app.core.clock import german_day
 from app.core.collections import Collection
 from app.core.concurrency import concurrently
-from app.core.crud import aggregate_many_from_db, delete_many_from_db, patch_many_in_db, patch_past_the_version_in_db, refuse
+from app.core.crud import aggregate_many_from_db, delete_many_from_db, patch_many_in_db, refuse
 from app.core.readonly import ReadCollection
 from app.core.recording import ERASED_ACTOR_MARKER
 from app.shared.einwilligung import is_confirmed, seat_is_confirmed
@@ -344,7 +344,7 @@ def ended_by_hand(subject: Subject) -> EndedByHand | None:
     ):
         for row in rows:
             withdrawn = _by_hand(row.get("einwilligung"))
-            granting.append((collection, row, name_of(row), None, withdrawn))
+            granting.append((collection, row, name_of(row), (row.get("kontakt") or {}).get("phone"), withdrawn))
 
     def shown(entry: tuple[Any, ...]) -> tuple[bool, bool, str]:
         collection, row, *_ = entry
@@ -426,28 +426,6 @@ async def take_the_address_off_reports_in_session(
 
     # By its place, since the picture's other reports hold other people's addresses.
     return [f"{Collection.PICTURES}/{row['_id']}/reports.{row['place']}.email" for row in rows]
-
-
-async def take_the_address_off_licence_looks_in_session(
-    *, schiedsrichter_collection: AsyncCollection, identifier: str, session: AsyncClientSession
-) -> list[str]:
-    """Put the marker where this folded address stands as who looked at a referee's licence, answering each path it stood at."""
-
-    rows = await aggregate_many_from_db(
-        collection=schiedsrichter_collection,
-        pipeline=[{"$match": {"schein_seen_by": identifier}}, {"$project": {"_id": 1}}],
-        session=session,
-    )
-    if rows:
-        # Past the count: no form saves the field, and an editor open on the referee must still save.
-        await patch_past_the_version_in_db(
-            collection=schiedsrichter_collection,
-            db_filter={"_id": {"$in": [row["_id"] for row in rows]}},
-            update={"$set": {"schein_seen_by": ERASED_ACTOR_MARKER}},
-            session=session,
-        )
-
-    return [f"{Collection.SCHIEDSRICHTER}/{row['_id']}/schein_seen_by" for row in rows]
 
 
 async def log_rows_naming(*, action_log_collection: ReadCollection, identifier: str, session: AsyncClientSession) -> list[str]:
@@ -584,11 +562,6 @@ async def erase_everything(
     # After the grants' step, which owes this erasure's notices to the administrators who remain: a mail to the address
     # is owed it whatever it holds.
     named += await erase_the_mails_in_session(outbox_collection=collections.outbox_collection, identifier=identifier, session=session)
-
-    # An administrator's look at a licence names them as the log does, and outlives the log's year on the referee's row.
-    named += await take_the_address_off_licence_looks_in_session(
-        schiedsrichter_collection=collections.schiedsrichter_collection, identifier=identifier, session=session
-    )
 
     # Last, for every erased address, a grantee stopped before it took effect included: a grant act's label holds that address.
     named += await log_rows_naming(action_log_collection=collections.action_log_collection, identifier=identifier, session=session)

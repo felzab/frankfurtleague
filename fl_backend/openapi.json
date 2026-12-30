@@ -727,7 +727,7 @@
             "title": "Default Payment"
           },
           "einwilligung": {
-            "$ref": "#/components/schemas/FLPersonChoices"
+            "$ref": "#/components/schemas/FLSchiedsrichterChoices"
           },
           "givable": {
             "title": "Givable",
@@ -985,6 +985,7 @@
           "spieler.einwilligung_withdrawn",
           "schiedsrichter.created",
           "schiedsrichter.changed",
+          "schiedsrichter.schein_seen",
           "schiedsrichter.retired",
           "schiedsrichter.reactivated",
           "schiedsrichter.objected",
@@ -8080,7 +8081,7 @@
         "type": "object"
       },
       "FLPersonChoices": {
-        "description": "What a pupil or a referee lets the league publish, and where: four answers, each given and withdrawn alone.",
+        "description": "What a pupil lets the league publish, and where: four answers, each given and withdrawn alone.",
         "properties": {
           "instagram_media": {
             "title": "Instagram Media",
@@ -10759,29 +10760,6 @@
             ],
             "title": "Schein Expires On"
           },
-          "schein_seen_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Schein Seen At"
-          },
-          "schein_seen_by": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Schein Seen By"
-          },
           "schein_state": {
             "$ref": "#/components/schemas/FLScheinState"
           },
@@ -10816,8 +10794,6 @@
           "last_name",
           "team_id",
           "schein_expires_on",
-          "schein_seen_by",
-          "schein_seen_at",
           "default_payment",
           "version",
           "confirmation",
@@ -10895,6 +10871,10 @@
           "website_name": {
             "title": "Website Name",
             "type": "boolean"
+          },
+          "whatsapp": {
+            "title": "Whatsapp",
+            "type": "boolean"
           }
         },
         "required": [
@@ -10902,9 +10882,44 @@
           "website_media",
           "instagram_name",
           "instagram_media",
+          "whatsapp",
           "confirmed_at"
         ],
         "title": "FLSchiedsrichterAnswer",
+        "type": "object"
+      },
+      "FLSchiedsrichterChoices": {
+        "description": "A referee's five answers: a pupil's four, and WhatsApp, on which the league reaches a referee on a match's day.",
+        "properties": {
+          "instagram_media": {
+            "title": "Instagram Media",
+            "type": "boolean"
+          },
+          "instagram_name": {
+            "title": "Instagram Name",
+            "type": "boolean"
+          },
+          "website_media": {
+            "title": "Website Media",
+            "type": "boolean"
+          },
+          "website_name": {
+            "title": "Website Name",
+            "type": "boolean"
+          },
+          "whatsapp": {
+            "title": "Whatsapp",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "website_name",
+          "website_media",
+          "instagram_name",
+          "instagram_media",
+          "whatsapp"
+        ],
+        "title": "FLSchiedsrichterChoices",
         "type": "object"
       },
       "FLSchiedsrichterConfirmationData": {
@@ -10992,6 +11007,10 @@
           "website_name": {
             "title": "Website Name",
             "type": "boolean"
+          },
+          "whatsapp": {
+            "title": "Whatsapp",
+            "type": "boolean"
           }
         },
         "required": [
@@ -10999,6 +11018,7 @@
           "website_media",
           "instagram_name",
           "instagram_media",
+          "whatsapp",
           "token",
           "first_name",
           "last_name",
@@ -11131,6 +11151,17 @@
               }
             ],
             "title": "Website Name"
+          },
+          "whatsapp": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whatsapp"
           }
         },
         "required": [
@@ -11139,6 +11170,7 @@
           "website_media",
           "instagram_name",
           "instagram_media",
+          "whatsapp",
           "text_version"
         ],
         "title": "FLSchiedsrichterEinwilligungPayload",
@@ -22853,7 +22885,7 @@
     },
     "/api/schiedsrichter/sweep": {
       "post": {
-        "description": "Clear who looked at each lapsed licence, then erase each entry nobody confirmed in time and each referee no kept season books.\n\nEach goes as a person's own erasure takes a referee entry, one at a time, and one whose erasure fails is counted in\n`failed` and stays due for the next pass, as do those the call's deadline leaves.",
+        "description": "Erase each entry nobody confirmed in time and each referee no kept season books.\n\nEach goes as a person's own erasure takes a referee entry, one at a time, and one whose erasure fails is counted in\n`failed` and stays due for the next pass, as do those the call's deadline leaves.",
         "operationId": "schiedsrichter_sweep_schiedsrichter",
         "responses": {
           "200": {
@@ -22876,7 +22908,7 @@
             "SystemKey": []
           }
         ],
-        "summary": "Erase the referees due, and who looked at a lapsed licence",
+        "summary": "Erase the referees due",
         "tags": [
           "schiedsrichter"
         ],

@@ -31,7 +31,6 @@ from app.api.schiedsrichter.services import (
     compose_correction_update,
     compose_entry,
     compose_listed,
-    compose_look_update,
     compose_mint_update,
     find_already_answered_refusal,
     find_confirmed_address_refusal,
@@ -77,7 +76,6 @@ from app.core.dependencies import (
 from app.core.exceptions import DocumentNotFoundError
 from app.core.recording import record_act
 from app.core.routing import DRY_RUN_PASSED, SAFE_WHEN, DryRun, by_id, dry_run_passed
-from app.core.security import ActorEmail
 from app.core.transactions import transact
 from app.shared.links import confirmation_deadline_from
 from app.shared.schemas.custom import CustomObjectId
@@ -248,7 +246,6 @@ async def patch_schiedsrichter(
     session: SnapshotSession,
     today: GermanDay,
     germany_now: GermanyNow,
-    operator: ActorEmail,
     dry_run: DryRun = False,
 ) -> FLPatchSchiedsrichterResponse | Response:
     """Update a referee on the `version` the editor was served, answering the version stored.
@@ -292,8 +289,7 @@ async def patch_schiedsrichter(
         # A fixture names the referee by id and reads the name at its own read, so nothing else is written; each
         # fixture keeps the `payment` agreed for it.
         stored = await judge(session)
-        looked = compose_look_update(stored=stored, schein_expires_on=schiedsrichter_data.schein_expires_on, by=operator, now=germany_now)
-        update, minted = compose_correction_update(stored=stored, payload={**payload, **looked}, payload_email=email, today=today)
+        update, minted = compose_correction_update(stored=stored, payload=payload, payload_email=email, today=today)
 
         updated_document_raw = await save_one_in_db(
             collection=schiedsrichter_collection,
@@ -304,6 +300,11 @@ async def patch_schiedsrichter(
         )
         version = updated_document_raw[VERSION_FIELD]
         await record_act(collection=schiedsrichter_collection, action="schiedsrichter.changed", record_id=schiedsrichter_id, session=session)
+        # A day entered is a licence somebody saw, and the log alone says who and when; a cleared one stands on no look.
+        if schiedsrichter_data.schein_expires_on not in (None, stored["schein_expires_on"]):
+            await record_act(
+                collection=schiedsrichter_collection, action="schiedsrichter.schein_seen", record_id=schiedsrichter_id, session=session
+            )
         if minted:
             # The corrected address this transaction wrote, never the stored one it replaced: mailing the link to the
             # address the save moved away from is the defect the fresh link exists to end.

@@ -1,8 +1,7 @@
 """One person holding a record of every kind an erasure takes, another mailbox at their local part, and the league around them."""
 
-from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
-from typing import Any, Final
+from typing import Any
 from zoneinfo import ZoneInfo
 
 from bson import ObjectId
@@ -118,12 +117,6 @@ OTHER_REASON = "Dienstreise nach Hamburg"
 
 SCHIEDSRICHTER_NAME = f"{FIRST_NAME} {LAST_NAME}"
 PAYMENT = 25
-
-# The licence of the other referee they looked at, beside the address their look stored.
-LOOKED_AT_LICENCE: Final[Mapping[str, Any]] = {
-    "schein_expires_on": "2127-03-31",
-    "schein_seen_at": datetime(2126, 3, 2, 16, 0, tzinfo=UTC),
-}
 
 
 def their_seat() -> dict[str, Any]:
@@ -299,15 +292,7 @@ async def a_person_holding_everything(database: AsyncDatabase) -> None:
                 birth_date=SCHIEDSRICHTER_BIRTH_DATE,
                 kontakt={"phone": PHONE, "email": IDENTIFIER},
             ),
-            # Another referee whose licence they looked at, as an administrator: the look names them on that row.
-            schiedsrichter(
-                OTHER_SCHIEDSRICHTER_OID,
-                email="kraus.bernd@example.com",
-                name="Bernd Kraus",
-                schein_expires_on=LOOKED_AT_LICENCE["schein_expires_on"],
-                schein_seen_by=IDENTIFIER,
-                schein_seen_at=LOOKED_AT_LICENCE["schein_seen_at"],
-            ),
+            schiedsrichter(OTHER_SCHIEDSRICHTER_OID, email="kraus.bernd@example.com", name="Bernd Kraus"),
         ]
     )
     await database[Collection.SPIELE].insert_many(

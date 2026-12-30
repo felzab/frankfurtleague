@@ -7,7 +7,7 @@ import { ContractBreakError, refusedAs } from "@/core/errors";
 import { dayIn, dayOf, timeOf } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
-import { spielTroubleOf } from "@/features/account/spielTrouble";
+import { seatSpielTrouble } from "@/features/account/spielTrouble";
 import { AufstellungEditor } from "@/features/aufstellungen/AufstellungEditor";
 import { AUFSTELLUNG_CHIP } from "@/features/aufstellungen/constants";
 import { getAufstellungSelf } from "@/features/aufstellungen/queries";
@@ -89,7 +89,7 @@ function chipOf({ spiel, marks }: FLAufstellungResponse): ChipProps | undefined 
 /** A match with no day or hour takes no line-up and an empty squad gives none, so the page says what is still missing. */
 export default async function AufstellungPage({ params }: Props) {
   const [seat] = await requireTeamSeats(params, address);
-  const [found, callout] = await Promise.all([aufstellungAt(params, seat.team_id, seat.saison_id), spielTroubleOf(seat)]);
+  const [found, callout] = await Promise.all([aufstellungAt(params, seat.team_id, seat.saison_id), seatSpielTrouble(seat)]);
   if (found === null) notFound();
 
   const title = titleOf(found);

@@ -71,17 +71,6 @@ def find_name_refusals(*, stored: Mapping[str, Any], first_name: str | None, las
     )
 
 
-def compose_look_update(*, stored: Mapping[str, Any], schein_expires_on: str | None, by: str, now: datetime) -> dict[str, Any]:
-    """Who looked at the licence and when, on a save moving its day; nothing on a save leaving it, and both cleared with it."""
-
-    if schein_expires_on == stored.get("schein_expires_on"):
-        return {}
-
-    # A cleared day stands on no look, so it names nobody who saw one.
-    looked = schein_expires_on is not None
-    return {"schein_seen_by": by if looked else None, "schein_seen_at": now if looked else None}
-
-
 def find_schiedsrichter_retire_refusal(*, upcoming_spiel_nrs: Sequence[int]) -> APIError | None:
     """Why retiring this referee must be refused, or `None`: the fixtures still to be played that book them, named with their count."""
 
@@ -138,13 +127,6 @@ def build_unbooked_due_pipeline(*, today: str, size: int, schiedsrichter_id: Any
     ]
 
 
-def build_lapsed_look_filter(*, today: str) -> Mapping[str, Any]:
-    """Every row still naming who looked at a licence whose last day is behind `today`: the look vouches for nothing now."""
-
-    # A null day is no licence, and `$lt` on a string matches no null.
-    return {"schein_expires_on": {"$lt": today}, "schein_seen_by": {"$ne": None}}
-
-
 def compose_confirmation(*, today: str) -> dict[str, Any]:
     """The bookkeeping every owed link writes: no hash until the hand-out mints one, owed today."""
 
@@ -159,8 +141,6 @@ def compose_entry(*, email: str, today: str) -> dict[str, Any]:
         "first_name": None,
         "last_name": None,
         "schein_expires_on": None,
-        "schein_seen_by": None,
-        "schein_seen_at": None,
         EINWILLIGUNG_FIELD: None,
         "birth_date": None,
         **compose_mint_update(today=today),

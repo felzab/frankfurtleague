@@ -95,6 +95,7 @@ from tests.documents import (
     saison_document,
     saison_spieler_document,
     saison_team_document,
+    schiedsrichter_choices,
     schiedsrichter_document,
     spiel_document,
     spielbericht_document,
@@ -391,7 +392,7 @@ class MadeUpLeague:
                     last_name=last_name,
                     phone=SCHIEDSRICHTER_PHONE,
                     birth_date=self.day(-20 * 365),
-                    chosen=person_choices(),
+                    chosen=schiedsrichter_choices(),
                     text_version=SCHIEDSRICHTER_TEXT_VERSION,
                     today=self.day(self.consented),
                     at=self.stamp(self.consented),
@@ -405,11 +406,9 @@ class MadeUpLeague:
                 name=name,
                 default_payment=payment,
                 kontakt={"phone": phone, "email": email},
-                # A licence the owner saw a month ago that runs past every seeded day, so each confirmed referee is one a
+                # A licence that runs past every seeded day, so each confirmed referee is one a
                 # booking takes, as the league's referees are once it has looked at their licences.
                 schein_expires_on=self.day(300),
-                schein_seen_by=PEOPLE["owner"],
-                schein_seen_at=datetime.fromisoformat(f"{self.day(-30)}T10:00:00").replace(tzinfo=UTC),
                 inactive_since=inactive_since,
                 confirmation=compose_schiedsrichter_confirmation(today=self.day(-62)),
                 **answer,

@@ -27,6 +27,7 @@ from app.shared.links import confirmation_deadline_from
 from app.shared.mailbox import mailbox_anchor_ids
 from app.shared.schemas.einwilligung import (
     FLPersonChoices,
+    FLSchiedsrichterChoices,
     FLSchiedsrichterTextVersion,
     FLSeatChoices,
     FLSeatTextVersion,
@@ -74,15 +75,23 @@ SCHIEDSRICHTER_TEXT_VERSION: Final = label_of(FLSchiedsrichterTextVersion)
 
 
 def person_choices(**given: bool) -> dict[Any, bool]:
-    """A pupil's or a referee's four answers, no but where `given` says otherwise."""
+    """A pupil's four answers, no but where `given` says otherwise."""
 
     return {**dict.fromkeys(FLPersonChoices.model_fields, False), **given}
+
+
+def schiedsrichter_choices(**given: bool) -> dict[Any, bool]:
+    """A referee's five answers, no but where `given` says otherwise."""
+
+    return {**dict.fromkeys(FLSchiedsrichterChoices.model_fields, False), **given}
 
 
 def person_press(text_version: str, *, shown: Iterable[str] = ("website_name",), **moved: bool) -> dict[str, Any]:
     """A press on a pupil's or a referee's record as the page sends one, drawn over `shown` and what the press takes back."""
 
-    return {**dict.fromkeys(FLPersonChoices.model_fields), **moved, "shown": _shown(shown, moved), "text_version": text_version}
+    asked = FLSchiedsrichterChoices if text_version == SCHIEDSRICHTER_TEXT_VERSION else FLPersonChoices
+
+    return {**dict.fromkeys(asked.model_fields), **moved, "shown": _shown(shown, moved), "text_version": text_version}
 
 
 def seat_press(*, shown: Iterable[str] = (), **moved: bool) -> dict[str, Any]:
@@ -722,9 +731,10 @@ def saison_spieler_document(spieler_id: Any, saison_id: str, team_id: Any, **fie
 def own_einwilligung_document(*, text_version: str, confirmed_at: str, at: str | None = None, **fields: Any) -> dict[str, Any]:
     """A pupil's or a referee's consent as their own confirmation left it, giving the name on the website alone, evidenced at `at`."""
 
+    choices = schiedsrichter_choices if text_version == SCHIEDSRICHTER_TEXT_VERSION else person_choices
     born = compose_initial(
         confirmed_at=confirmed_at,
-        chosen=person_choices(website_name=True),
+        chosen=choices(website_name=True),
         at=at if at is not None else confirmed_instant(confirmed_at),
         text_version=text_version,
     )
@@ -758,8 +768,6 @@ def schiedsrichter_document(
             "default_payment": default_payment,
             "kontakt": {"phone": "+49 69 90009202", "email": email},
             "schein_expires_on": None,
-            "schein_seen_by": None,
-            "schein_seen_at": None,
             "entered_by_team_id": None,
             "inactive_since": None,
             # The create's link block, owed so far ahead that no clock runs, unless `fields` names another.

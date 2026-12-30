@@ -28,12 +28,12 @@ from tests.documents import (
     kontaktperson_document,
     new_schule_document,
     own_einwilligung_document,
-    person_choices,
     person_press,
     registrierung_confirmed,
     registrierung_document,
     saison_document,
     saison_team_document,
+    schiedsrichter_choices,
     schiedsrichter_document,
     seat_press,
     spiel_document,
@@ -277,7 +277,7 @@ class TestTheChoices:
         }
         # The moved choice alone, under the account control's label, naming the grant its confirmation gave.
         assert after[SCHIEDSRICHTER_OID]["einwilligung"][EVIDENCE] == {
-            **dict.fromkeys(person_choices(), CONFIRMED_RECEIPT),
+            **dict.fromkeys(schiedsrichter_choices(), CONFIRMED_RECEIPT),
             "website_name": {"at": AT, "text_version": SCHIEDSRICHTER_TEXT_VERSION, "given_before": CONFIRMED_RECEIPT},
         }
         assert {key: value for key, value in after.items() if key != SCHIEDSRICHTER_OID} == {
@@ -586,10 +586,12 @@ class TestTheHoldersNotice:
 
         async with served(mongo_replica_set_url) as (http, database):
             await database[Collection.GRANTS].insert_many(grants_for_the_suite())
-            await database[Collection.SCHIEDSRICHTER].update_one({"_id": RETIRED_OID}, {"$set": {"team_id": TEAM_A_OID}})
+            await database[Collection.SCHIEDSRICHTER].update_one(
+                {"_id": RETIRED_OID}, {"$set": {"team_id": TEAM_A_OID, "einwilligung.whatsapp": True}}
+            )
             await database[Collection.SAISONS].insert_one(saison_document("2027", "future"))
             await database[Collection.SAISON_TEAMS].insert_one(saison_team_document("2027", TEAM_A_OID, "Helmholtz-Schule", "HEX"))
-            body = _payload(website_name=False, website_media=False, instagram_name=False)
+            body = _payload(website_name=False, website_media=False, instagram_name=False, whatsapp=False)
             response = await http.patch(_schiedsrichter_path(RETIRED_OID), json=body, headers=_person(RETIRED))
             owed = await _owed_notices(database)
 
@@ -598,7 +600,9 @@ class TestTheHoldersNotice:
             {
                 "name": "Rudolf Ruhestand",
                 "seat": {"team": ROW_NAME_A_ACTIVE, "saison_id": ACTIVE_SAISON},
-                "withdrawn": ["website_media", "instagram_name"],
+                # What a WhatsApp group shows a member by.
+                "phone": "+49 69 90009202",
+                "withdrawn": ["website_media", "instagram_name", "whatsapp"],
             }
         )
 

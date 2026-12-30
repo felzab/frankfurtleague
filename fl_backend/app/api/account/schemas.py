@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 from app.api.schiedsrichter.schemas import FLSchiedsrichterSelfPerson
 from app.api.spieler.schemas import FLSpielerSelfPerson
 from app.shared.schemas.custom import CustomObjectId, CustomOptionalDateString
-from app.shared.schemas.einwilligung import FLPersonChoices, FLSeatChoices
+from app.shared.schemas.einwilligung import FLPersonChoices, FLSchiedsrichterChoices, FLSeatChoices
 from app.shared.schemas.literals import (
     FLKontaktSeat,
 )
@@ -27,7 +27,7 @@ class FLAccountSchiedsrichterEinwilligung(FLSchiedsrichterSelfPerson):
     default_payment: int | None
     # The club's own name, today; null for a referee of no club.
     team_name: str | None
-    einwilligung: FLPersonChoices
+    einwilligung: FLSchiedsrichterChoices
     # Whether the record admits a grant.
     givable: bool
 

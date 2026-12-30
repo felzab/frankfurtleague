@@ -6,14 +6,14 @@ from pymongo.asynchronous.client_session import AsyncClientSession
 
 from app.api.schiedsrichter.crud import erase_schiedsrichter_in_session
 from app.api.schiedsrichter.schemas import FLSchiedsrichterSweepResponse
-from app.api.schiedsrichter.services import build_erasure_due_filter, build_lapsed_look_filter, build_unbooked_due_pipeline
+from app.api.schiedsrichter.services import build_erasure_due_filter, build_unbooked_due_pipeline
 from app.core.clock import german_day
-from app.core.crud import aggregate_many_from_db, patch_past_the_version_in_db, pull_many_from_db
+from app.core.crud import aggregate_many_from_db, pull_many_from_db
 from app.core.dependencies import DBClient, GermanyNow, SchiedsrichterCollection, SpielbestaetigungenCollection, SpieleCollection
 from app.core.middlewares import PASS
 from app.core.recording import ACT_BY_SYSTEM, record_act
 from app.core.security import SYSTEM_TIER
-from app.core.transactions import save_each, transact
+from app.core.transactions import save_each
 from app.shared.schemas.bounds import LIST_LIMIT_DEFAULT
 
 # System tier: the clock erases, and no administrator pressed anything.
@@ -25,7 +25,7 @@ router = APIRouter(
 
 @router.post(
     "",
-    summary="Erase the referees due, and who looked at a lapsed licence",
+    summary="Erase the referees due",
     openapi_extra=PASS,
 )
 async def sweep_schiedsrichter(
@@ -35,24 +35,13 @@ async def sweep_schiedsrichter(
     db: DBClient,
     germany_now: GermanyNow,
 ) -> FLSchiedsrichterSweepResponse:
-    """Clear who looked at each lapsed licence, then erase each entry nobody confirmed in time and each referee no kept season books.
+    """Erase each entry nobody confirmed in time and each referee no kept season books.
 
     Each goes as a person's own erasure takes a referee entry, one at a time, and one whose erasure fails is counted in
     `failed` and stays due for the next pass, as do those the call's deadline leaves.
     """
 
     today = german_day(germany_now)
-
-    async def forget_the_lookers(session: AsyncClientSession) -> None:
-        # Past the count: no form saves the field, and an editor open on the referee must still save.
-        await patch_past_the_version_in_db(
-            collection=schiedsrichter_collection,
-            db_filter=build_lapsed_look_filter(today=today),
-            update={"$set": {"schein_seen_by": None}},
-            session=session,
-        )
-
-    await transact(db, forget_the_lookers)
 
     unanswered = build_erasure_due_filter(now=germany_now)
 

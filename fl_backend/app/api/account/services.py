@@ -141,7 +141,7 @@ async def tell_the_holders_of_the_withdrawal_in_session(
     erased: bool,
     now: datetime,
     session: AsyncClientSession,
-    # A seat's alone, the one kind of record WhatsApp is granted on.
+    # A seat's or a referee's, the two kinds of record WhatsApp is granted on.
     phone: str | None = None,
 ) -> None:
     """Owe every holder in effect, in the act's transaction, the word of what it ended that a holder carries out, if anything."""
@@ -257,8 +257,8 @@ async def press_own_einwilligung(
 
     @journal.attempted
     async def write_the_press(session: AsyncClientSession) -> None:
-        # With the name, and the club and the season where the record holds them, for the holders' notice.
-        named = dict.fromkeys(("first_name", "last_name", "saison_id", "team_id"), 1)
+        # With the name, and the club, the season and the telephone number where the record holds them, for the holders' notice.
+        named = dict.fromkeys(("first_name", "last_name", "saison_id", "team_id", "kontakt.phone"), 1)
         row = await collection.find_one(own_entry, projection={**projection, **named}, session=session)
         if row is None or not owns(row):
             raise role_not_held()
@@ -283,6 +283,7 @@ async def press_own_einwilligung(
                 about=f"{kind}/{row['_id']}",
                 name=name_of(row),
                 seat=await club_named_with(kind, row, database=collection.database, session=session),
+                phone=row["kontakt"]["phone"] if "whatsapp" in moved else None,
                 withdrawn=ended_by_a_holder(moved),
                 erased=False,
                 now=now,
@@ -646,7 +647,6 @@ def build_account_schiedsrichter_pipeline(identifier: str) -> list[Mapping[str, 
     return [
         {"$match": build_self_schiedsrichter_filter(identifier)},
         {
-            # Never who looked at the licence: the referee reads its last day, and the looking is the league's.
             "$project": {
                 "first_name": 1,
                 "last_name": 1,

@@ -28,7 +28,7 @@ const DONE = ROUTES.schiedsrichterConfirmationDone.path();
 
 const ledTo = async (press: Promise<unknown>) => (await thrownRedirect(press)).address;
 
-const confirmation = (media?: "on", { schein = true } = {}) =>
+const confirmation = (given?: "on", { schein = true } = {}) =>
   posted({
     act: "primary",
     token: TOKEN,
@@ -37,19 +37,19 @@ const confirmation = (media?: "on", { schein = true } = {}) =>
     phone: PHONE,
     birth_date: "2000-01-01",
     text_version: SCHIEDSRICHTER_TEXT_VERSION,
-    ...(media === undefined ? {} : { website_media: media }),
+    ...(given === undefined ? {} : { website_media: given, whatsapp: given }),
     ...(schein ? { schein_held: "on" } : {}),
   });
 
 describe("the referee's answer", () => {
-  // The harm: a ticked media consent stored as refused, or an unticked one as given, nothing on the page saying so; or
-  // the names and number the person typed lost on the way.
-  it("confirms with the names, the number and the media consent the boxes post, under the wording the page showed", async () => {
+  // The harm: a ticked consent stored as refused, or an unticked one as given, nothing on the page saying so; or the
+  // names and number the person typed lost on the way.
+  it("confirms with the names, the number and the consents the boxes post, under the wording the page showed", async () => {
     expect(await ledTo(answerSchiedsrichter(confirmation("on")))).toBe(DONE);
     expect(await ledTo(answerSchiedsrichter(confirmation()))).toBe(DONE);
 
     expect(backend.sent.map(({ path, body }) => ({ path, body }))).toStrictEqual(
-      [true, false].map((media) => ({
+      [true, false].map((given) => ({
         path: "/schiedsrichter/confirmation",
         body: {
           token: TOKEN,
@@ -58,9 +58,10 @@ describe("the referee's answer", () => {
           phone: PHONE,
           birth_date: "2000-01-01",
           website_name: false,
-          website_media: media,
+          website_media: given,
           instagram_name: false,
           instagram_media: false,
+          whatsapp: given,
           text_version: SCHIEDSRICHTER_TEXT_VERSION,
         },
       })),

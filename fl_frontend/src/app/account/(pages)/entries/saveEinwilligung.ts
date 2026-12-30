@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 
-import { action, PAGE_HOLDER, PERSON_CONSENTS, SEAT_CONSENTS } from "@/core/action";
+import { action, PAGE_HOLDER, PERSON_CONSENTS, SCHIEDSRICHTER_CONSENTS, SEAT_CONSENTS } from "@/core/action";
 import {
   bewerbungenPatchEinwilligung,
   registrierungenPatchEinwilligung,
@@ -47,7 +47,7 @@ const Einwilligung = z.discriminatedUnion("kind", [
   SchiedsrichterPatchEinwilligungParams.extend({
     text_version: SchiedsrichterPatchEinwilligungBody.shape.text_version,
     kind: z.literal("schiedsrichter"),
-    ...PERSON_CONSENTS,
+    ...SCHIEDSRICHTER_CONSENTS,
     ...DRAWN,
   }),
   TeamsPatchEinwilligungParams.extend({
@@ -92,7 +92,7 @@ export const saveEinwilligung = action({
         break;
       // One address may hold several referee rows.
       case "schiedsrichter":
-        await schiedsrichterPatchEinwilligung(press.schiedsrichter_id, movedIn(PERSON_CONSENTS, press));
+        await schiedsrichterPatchEinwilligung(press.schiedsrichter_id, movedIn(SCHIEDSRICHTER_CONSENTS, press));
         break;
       // A seat holder's own choices for every seat they hold on one team's season, a past season's to withdraw.
       case "seat":

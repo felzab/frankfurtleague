@@ -1329,7 +1329,7 @@ export const SERVER_COPY = catalogue({
         record:
           "Auf der Website stehen Kader, Aufstellungen, Tore, Torschützenlisten, Karten, Name und Anschrift der Schulen, Beschreibungen von Teams und der Grund für einen Rückzug oder eine Disqualifikation.",
         names:
-          "Nur mit deiner Einwilligung zeigen wir deinen Vornamen und den Anfangsbuchstaben deines Nachnamens. Du gibst sie für die Website und für Instagram einzeln. Ohne sie steht auf der Website „anonym“. Trikotnummer, Position und Rolle im Kader zeigen wir nur neben deinem Namen.",
+          "Nur mit deiner Einwilligung zeigen wir deinen Vornamen und den Anfangsbuchstaben deines Nachnamens. Du gibst sie für die Website und für Instagram einzeln. Ohne sie steht auf der Website „anonym“. Trikotnummer, Position und Rolle im Kader zeigen wir nur neben deinem Namen. Pfeifst du ein Spiel, steht dein Name dort ab deiner Zusage, neben Datum, Uhrzeit und Spielort.",
         media: "Auch Fotos, Videos und Interviews von dir zeigen wir nur mit deiner Einwilligung, für die Website und für Instagram einzeln.",
         organisers:
           "Mit ihrer Einwilligung nennen wir die Vornamen der Personen, die die Liga organisieren, auch in Quellcode und Programmpaketen, deren frühere Versionen sie auch nach einem Widerruf behalten.",
@@ -1373,7 +1373,7 @@ export const SERVER_COPY = catalogue({
             period: (bound: RetentionBounds) =>
               `${boundBy(formatNumber(bound.confirmationDays), "Tage")}, wenn unbestätigt oder abgelehnt; ohne Entscheidung bis zum Beginn der Saison; sonst ${YEAR_AFTER}`,
           },
-          { name: "WhatsApp-Gruppen", content: "Name, Telefonnummer", period: "bis dein Sitz endet oder du widerrufst" },
+          { name: "WhatsApp-Gruppen", content: "Name, Telefonnummer", period: "bis dein Sitz endet, du nicht mehr pfeifst oder du widerrufst" },
           {
             name: "Registrierung",
             content: "Name, E-Mail-Adresse, Geburtsdatum, Trikotnummer, Position, Stufe, Einwilligungen",
@@ -1440,11 +1440,10 @@ export const SERVER_COPY = catalogue({
           },
           {
             name: "Protokoll der Liga",
-            content: "Wer was wann geändert hat, ohne Inhalte; die Adresse der Verwaltung und, beim Zugang, der genannten Person",
+            content:
+              "Wer was wann geändert oder welchen Schiedsrichterschein gesehen hat, ohne Inhalte; die Adresse der Verwaltung und, beim Zugang, der genannten Person",
             period: (bound: RetentionBounds) => boundBy(monthsOf(bound.actionLogYears), "Monate"),
           },
-          // Who looked at a referee's licence goes with the hourly pass once its last day has passed; the day of the look stays.
-          { name: SCHIEDSRICHTERSCHEIN, content: "Adresse der Person aus der Verwaltung, die ihn gesehen hat", period: "bis er abläuft" },
           // The erasure journal is written as the server's own journald lines, kept nine days.
           {
             name: "Protokolle des Servers",

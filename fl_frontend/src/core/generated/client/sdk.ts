@@ -2238,11 +2238,11 @@ export const getSchiedsrichterSweepSchiedsrichterUrl = () => {
 };
 
 /**
- * Clear who looked at each lapsed licence, then erase each entry nobody confirmed in time and each referee no kept season books.
+ * Erase each entry nobody confirmed in time and each referee no kept season books.
  *
  * Each goes as a person's own erasure takes a referee entry, one at a time, and one whose erasure fails is counted in
  * `failed` and stays due for the next pass, as do those the call's deadline leaves.
- * @summary Erase the referees due, and who looked at a lapsed licence
+ * @summary Erase the referees due
  */
 export const schiedsrichterSweepSchiedsrichter = async (
   options?: Parameters<typeof systemKeyPassTransport>[1],

@@ -23,12 +23,18 @@ type FLEinwilligungTextVersion = (
 
 
 class FLPersonChoices(BaseModel):
-    """What a pupil or a referee lets the league publish, and where: four answers, each given and withdrawn alone."""
+    """What a pupil lets the league publish, and where: four answers, each given and withdrawn alone."""
 
     website_name: bool
     website_media: bool
     instagram_name: bool
     instagram_media: bool
+
+
+class FLSchiedsrichterChoices(FLPersonChoices):
+    """A referee's five answers: a pupil's four, and WhatsApp, on which the league reaches a referee on a match's day."""
+
+    whatsapp: bool
 
 
 class FLSeatChoices(BaseModel):
@@ -100,6 +106,7 @@ class FLSpielerEinwilligungPayload(_PersonPressPayload):
 class FLSchiedsrichterEinwilligungPayload(_PersonPressPayload):
     """A referee's press on their own record."""
 
+    whatsapp: bool | None
     text_version: FLSchiedsrichterTextVersion
 
 

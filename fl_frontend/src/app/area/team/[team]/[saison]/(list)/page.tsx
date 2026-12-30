@@ -10,7 +10,7 @@ import { logRefused } from "@/core/refused";
 import { rolesOf } from "@/core/roles";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
-import { spielTroubleOf } from "@/features/account/spielTrouble";
+import { seatSpielTrouble } from "@/features/account/spielTrouble";
 import { AUFSTELLUNG_CHIP } from "@/features/aufstellungen/constants";
 import { requireSubjectSession, requireTeamSeats, teamMetadata } from "@/features/roles/personGuards";
 import { isPastPublicSaison } from "@/features/saisons/resolvers";
@@ -218,7 +218,7 @@ async function readOverview(params: Props["params"]): Promise<ComponentProps<typ
   const seats = await requireTeamSeats(params, address);
   const [seat] = seats;
   const { team_id: team, saison_id: saison } = seat;
-  const [read, trouble] = await Promise.all([overviewOf(seat), spielTroubleOf(seat)]);
+  const [read, trouble] = await Promise.all([overviewOf(seat), seatSpielTrouble(seat)]);
   const locked = signatoryLock(seats);
   // The league's calendar day, which the backend judges a deadline, a proposal's day and a late entry by.
   const today = dayIn(now());

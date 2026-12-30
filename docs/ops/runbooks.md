@@ -19,7 +19,7 @@ A section keeps its number for good, since scripts print some, so a few are miss
 - [5. When somebody asks for their data, or asks us to change it](#5-when-somebody-asks-for-their-data-or-asks-us-to-change-it)
 - [28. Ending the league's WhatsApp contact with a person](#28-ending-the-leagues-whatsapp-contact-with-a-person)
 - [29. Match pictures, and taking a picture down](#29-match-pictures-and-taking-a-picture-down)
-- [30. Adding a contact to their Gruppe's WhatsApp group](#30-adding-a-contact-to-their-gruppes-whatsapp-group)
+- [30. Adding a person to the WhatsApp groups](#30-adding-a-person-to-the-whatsapp-groups)
 - [3. Granting or revoking admin access](#3-granting-or-revoking-admin-access)
 - [27. When the board or the organisers change](#27-when-the-board-or-the-organisers-change)
 
@@ -421,6 +421,8 @@ so the administration is shut while it is down.
   one, so the mailbox is the authority either rests on. The grant page refuses an address the
   sign-in will not take, an umlaut being the case that turns up; a domain spelled in punycode
   (`xn--`) is taken as typed.
+- **Grant only an adult.** Every administrator reads the data of pupils, and nothing on the grant
+  page asks an age.
 - **A banned address is granted by nobody, and a holder is banned by nobody**, a waiting row
   included: lift the ban, or withdraw or remove the grant, first.
 - **`grants` is written by hand for two things alone: the first owner, before anybody can sign in,
@@ -537,7 +539,6 @@ There is no export: put together what these places show, with a read-only query,
 - **An administrator**
   - `/admin/log`: what they did by its filter, and what was done to their access by its search.
   - Their access in `grants`, and mails about it still waiting: `outbox.data.address`.
-  - Licences they looked at: `schiedsrichter.schein_seen_by`.
 - **Everybody**
   - Match pictures they can be recognised in. Nothing records who is in one.
   - The sign-in's database `auth`, for whoever has signed in once: `user` by its `email` in lower
@@ -1054,10 +1055,9 @@ took a sign-in account alone, which goes with the account sweep's first pass aft
 needs nothing. A restored row does not look erased, and each role's guard reads something the
 restore took away:
 
-- **A referee.** The whole row is back, with its names, its club, its licence and who looked at it,
-  and its contact members. Every booking the erasure had left naming nobody or taken off names them
-  again, so nothing reads as erased and they are editable and bookable. The erasure does all of it
-  again.
+- **A referee.** The whole row is back, with its names, its club, its licence and its contact
+  members. Every booking the erasure had left naming nobody or taken off names them again, so
+  nothing reads as erased and they are editable and bookable. The erasure does all of it again.
 - **A pupil.** The person, their photo and their squad rows are back and standing, and every line-up
   entry, goal and card the erasure had left naming nobody names them again. The erasure takes them
   and clears the entries again, asking no retirement first.
@@ -1723,12 +1723,15 @@ removes them from every group of the league's WhatsApp community by hand** when:
   ([section 5](#5-when-somebody-asks-for-their-data-or-asks-us-to-change-it));
 - „Widerrufe“ takes an entry with „WhatsApp“ ticked (section 5);
 - „Löschungen“ erases the person (section 5);
+- a referee who allowed WhatsApp is retired, unless a seat of theirs allows it;
 - a team's contacts editor replaces or empties their seat, unless another seat of theirs allows
   WhatsApp;
-- no seat holds a member of a group with WhatsApp allowed, from 2027-01-06;
+- neither a seat nor a referee's record holds a member of a group with WhatsApp allowed, from
+  2027-01-06;
 - a season's contact seats are cleared, on 1 January once the year after their season is over. In
   the December before, read that season's seats, and do so for each person there whom no seat of a
-  later season holds with WhatsApp allowed.
+  later season holds with WhatsApp allowed. A referee last booked in that season is deleted the same
+  day, so read „Schiedsrichter“ then too.
 
 ## 29. Match pictures, and taking a picture down
 
@@ -1796,7 +1799,7 @@ say, takes the same steps. Steps 1 and 3 follow
 4. **Remove it during or right after that call**, unless the police say to wait, and from Instagram
    too.
 
-## 30. Adding a contact to their Gruppe's WhatsApp group
+## 30. Adding a person to the WhatsApp groups
 
 **Nothing in the site reaches WhatsApp, so an administrator adds each contact who allowed it by
 hand**, after a club's acceptance, after each change of its seats, and after a change of its Gruppe
@@ -1807,6 +1810,11 @@ community. The club area tells such a contact to write in that group when a matc
 a contact left out has nowhere to write. A row shows the answer only once its person has confirmed,
 so a seat still „Unbestätigt“ is read again once it reads „Bestätigt“. Taking a person out of the
 groups is [section 28](#28-ending-the-leagues-whatsapp-contact-with-a-person)'s.
+
+**A referee who allowed it is added too**, before their first match: on their page,
+`/admin/schiedsrichter/{id}`, „WhatsApp“ reads „Ja“ once they confirmed. The referee's area tells
+them to write in the league's group when a match day goes wrong. Everyone in a group sees their name
+and number, and a referee may be 16.
 
 ## 31. When the contract changes
 

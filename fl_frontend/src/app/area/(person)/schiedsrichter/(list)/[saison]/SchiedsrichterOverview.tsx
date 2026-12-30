@@ -8,7 +8,7 @@ import { dayIn } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { getAccountEinwilligungen } from "@/features/account/queries";
-import { spielTroubleOf } from "@/features/account/spielTrouble";
+import { schiedsrichterSpielTrouble } from "@/features/account/spielTrouble";
 import { isPastPublicSaison, isPublicSaison } from "@/features/saisons/resolvers";
 import { getOwnSpiele } from "@/features/schiedsrichter/queries";
 import { headedSpielOf, spielName, whenOf } from "@/features/spiele/blocks";
@@ -124,7 +124,7 @@ async function calloutOf(saison: string | null): Promise<CalloutProps | null> {
   // `givable` marks the live record: a retired one of the same address may keep its empty day for good.
   if (schiedsrichter.some((entry) => entry.givable && (entry.schein_expires_on === null || entry.schein_expires_on < today)))
     return { tone: "info", title: SERVER_COPY.area.schiedsrichter.schein, text: SERVER_COPY.schiedsrichterConfirmation.scheinShow };
-  return saison === null || (await isPastPublicSaison(saison)) ? null : spielTroubleOf();
+  return saison === null || (await isPastPublicSaison(saison)) ? null : schiedsrichterSpielTrouble();
 }
 
 export async function SchiedsrichterOverview({ saison }: { saison: string | null }) {

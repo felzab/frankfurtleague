@@ -24,7 +24,7 @@ import { fieldMessage } from "./zodGerman";
 import type { AdminRefusal, JudgedSession } from "./auth/guards";
 import type { Boxes, BoxRules } from "./boxRules";
 import type { Copy } from "./copy";
-import type { Code, FieldCode, FLPersonChoices, FLRefusedField, FLSeatChoices } from "./generated/client/types";
+import type { Code, FieldCode, FLPersonChoices, FLRefusedField, FLSchiedsrichterChoices, FLSeatChoices } from "./generated/client/types";
 import type { SubjectSession } from "./subject";
 
 /** What a server action answers its form: done with its value, or refused with each box's message and the status line's. */
@@ -155,13 +155,17 @@ export const blankIsNull = <Text extends z.ZodType>(rule: Text) => z.preprocess(
 /** A checkbox read as yes or no: a ticked box posts „on“, an unticked or unoffered one nothing. */
 export const ticked = z.preprocess((value) => value === "on", z.boolean());
 
-/** A pupil's or a referee's consents as a form posts them, and a contact seat's, each a box of its own name. */
+/** A pupil's consents as a form posts them, a referee's and a contact seat's, each a box of its own name. */
 export const PERSON_CONSENTS = {
   website_name: ticked,
   website_media: ticked,
   instagram_name: ticked,
   instagram_media: ticked,
 } as const satisfies Record<keyof FLPersonChoices, typeof ticked>;
+export const SCHIEDSRICHTER_CONSENTS = {
+  ...PERSON_CONSENTS,
+  whatsapp: ticked,
+} as const satisfies Record<keyof FLSchiedsrichterChoices, typeof ticked>;
 export const SEAT_CONSENTS = {
   whatsapp: ticked,
   website_media: ticked,

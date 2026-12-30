@@ -69,13 +69,6 @@ function standingOf({ schiedsrichter: { state, einwilligung, confirmation } }: F
   }
 }
 
-/** The last look at the licence: its day, and who looked until the hourly pass clears the address once the licence ends. */
-function seenFacts({ schiedsrichter: { schein_seen_at: seenAt, schein_seen_by: seenBy } }: FLSchiedsrichterSingleResponse): Fact[] {
-  if (seenAt === null) return [];
-  const day = { record: formatDate(new Date(seenAt)) };
-  return [{ label: WORDS.scheinSeen, value: COPY.shared.line([day, seenBy === null ? null : { record: seenBy }]) }];
-}
-
 function confirmationFacts(read: FLSchiedsrichterSingleResponse): Fact[] {
   return [
     { label: COPY.shared.facts.state, value: standingOf(read) ?? COPY.shared.noValue },
@@ -106,7 +99,6 @@ export default async function SchiedsrichterEditorPage({ params }: Props) {
       holder={holder}
       rules={boxRulesOf(saveSchiedsrichter)}
       address={state === "confirmed" ? "fixed" : "asks"}
-      seen={seenFacts(found)}
       confirmation={confirmationFacts(found)}
       asking={asking}
       bookings={found.bookings.map(adminSpielRow)}

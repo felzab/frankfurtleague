@@ -17,7 +17,9 @@ export const AREA_COPY = catalogue({
   spielTrouble: {
     title: "Probleme am Spieltag?",
     /** For a contact who allowed WhatsApp, whom the league adds to its groups by hand, so the code holds no link to one. */
-    inGroup: "Schreib in die WhatsApp-Gruppe deiner Gruppe.",
+    inSeatGroup: "Schreib in die WhatsApp-Gruppe deiner Gruppe.",
+    /** The same for a referee, who officiates in every Gruppe. */
+    inSchiedsrichterGroup: "Schreib in die WhatsApp-Gruppe der Liga.",
     /** Around the league's address, which the page sets as its link. */
     byMail: (league: TextLink<Words>) => ["Schreib an ", league, "."] as const,
   },

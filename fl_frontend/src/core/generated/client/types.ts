@@ -270,7 +270,7 @@ export interface FLAccountBewerbungSeatEinwilligung {
 }
 
 /**
- * What a pupil or a referee lets the league publish, and where: four answers, each given and withdrawn alone.
+ * What a pupil lets the league publish, and where: four answers, each given and withdrawn alone.
  */
 export interface FLPersonChoices {
   instagram_media: boolean;
@@ -293,6 +293,17 @@ export interface FLAccountRegistrierungEinwilligung {
   team_name: string | null;
 }
 
+/**
+ * A referee's five answers: a pupil's four, and WhatsApp, on which the league reaches a referee on a match's day.
+ */
+export interface FLSchiedsrichterChoices {
+  instagram_media: boolean;
+  instagram_name: boolean;
+  website_media: boolean;
+  website_name: boolean;
+  whatsapp: boolean;
+}
+
 export interface FLKontakt {
   email: string | null;
   phone: string | null;
@@ -304,7 +315,7 @@ export interface FLKontakt {
 export interface FLAccountSchiedsrichterEinwilligung {
   birth_date: string | null;
   default_payment: number | null;
-  einwilligung: FLPersonChoices;
+  einwilligung: FLSchiedsrichterChoices;
   givable: boolean;
   kontakt: FLKontakt;
   /** @minLength 1 */
@@ -480,6 +491,7 @@ export const FLAction = {
   spielereinwilligung_withdrawn: "spieler.einwilligung_withdrawn",
   schiedsrichtercreated: "schiedsrichter.created",
   schiedsrichterchanged: "schiedsrichter.changed",
+  schiedsrichterschein_seen: "schiedsrichter.schein_seen",
   schiedsrichterretired: "schiedsrichter.retired",
   schiedsrichterreactivated: "schiedsrichter.reactivated",
   schiedsrichterobjected: "schiedsrichter.objected",
@@ -4540,6 +4552,7 @@ export interface FLSchiedsrichterAnswer {
   instagram_name: boolean;
   website_media: boolean;
   website_name: boolean;
+  whatsapp: boolean;
 }
 
 /**
@@ -4568,8 +4581,6 @@ export interface FLSchiedsrichterAdmin {
   /** @minLength 1 */
   name: string;
   schein_expires_on: string | null;
-  schein_seen_at: string | null;
-  schein_seen_by: string | null;
   schein_state: FLScheinState;
   state: FLConfirmationState;
   team_id: string | null;
@@ -4618,6 +4629,7 @@ export interface FLSchiedsrichterConfirmationPayload {
   token: string;
   website_media: boolean;
   website_name: boolean;
+  whatsapp: boolean;
 }
 
 /**
@@ -4652,6 +4664,7 @@ export interface FLSchiedsrichterEinwilligungPayload {
   text_version: FLSchiedsrichterTextVersion;
   website_media: boolean | null;
   website_name: boolean | null;
+  whatsapp: boolean | null;
 }
 
 /**

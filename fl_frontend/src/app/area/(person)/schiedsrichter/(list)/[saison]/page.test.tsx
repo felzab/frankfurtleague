@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { KONTAKT_LINK } from "@/core/brand";
 import { AREA_COPY } from "@/core/copy/area";
 import { COPY } from "@/core/copy/shared";
 import { ROUTES } from "@/core/routes";
@@ -13,8 +14,8 @@ import type { CalloutProps } from "@/kit/Callout";
 import type { ChipProps } from "@/kit/Chip";
 import type { ReactElement } from "react";
 
-type Held = Pick<FLAccountSchiedsrichterEinwilligung, "givable" | "schein_expires_on">;
-const SEEN: Held = { givable: true, schein_expires_on: "2126-12-31" };
+type Held = Pick<FLAccountSchiedsrichterEinwilligung, "givable" | "schein_expires_on"> & { einwilligung: { whatsapp: boolean } };
+const SEEN: Held = { givable: true, schein_expires_on: "2126-12-31", einwilligung: { whatsapp: false } };
 const held = { spiele: [] as FLSchiedsrichterSpiel[], records: [SEEN] };
 
 const SAISON_2027 = { id: "2027", start_date: "2026-09-01", end_date: "2027-07-31" };
@@ -64,13 +65,15 @@ async function drawnOf(...spiele: readonly FLSchiedsrichterSpiel[]): Promise<{ o
 /* Without a licence seen the league books the referee nowhere, so no season stands and the cards say „Nichts offen.“ while
    the referee alone could end the wait. */
 describe("the callout", () => {
+  const calloutOf = async (saison: string | null, ...records: Held[]) => {
+    held.records = records;
+    const page = (await SchiedsrichterOverview({ saison })) as ReactElement<{ callout: CalloutProps | null }>;
+    return page.props.callout;
+  };
+
   it("asks for the licence while the live record's is unseen or has run out, else says where to turn on a match's day", async () => {
-    const unseen = { givable: true, schein_expires_on: null };
-    const titleOf = async (saison: string | null, ...records: Held[]) => {
-      held.records = records;
-      const page = (await SchiedsrichterOverview({ saison })) as ReactElement<{ callout: CalloutProps | null }>;
-      return page.props.callout?.title;
-    };
+    const unseen = { ...SEEN, schein_expires_on: null };
+    const titleOf = async (saison: string | null, ...records: Held[]) => (await calloutOf(saison, ...records))?.title;
 
     const { schein } = SERVER_COPY.area.schiedsrichter;
     expect([
@@ -79,6 +82,16 @@ describe("the callout", () => {
       await titleOf("2027", { ...unseen, schein_expires_on: "2020-12-31" }),
       await titleOf("2027", { ...unseen, givable: false }, SEEN),
     ]).toStrictEqual([schein, schein, schein, AREA_COPY.spielTrouble.title]);
+  });
+
+  // The harm: a referee pointed to a group they never joined, or past the one they are in, finds nobody there on the day.
+  it("names the WhatsApp group to a referee who allowed it, else the league's mailbox", async () => {
+    const allowed = await calloutOf("2027", { ...SEEN, einwilligung: { whatsapp: true } });
+    const refused = await calloutOf("2027", SEEN);
+    expect([allowed?.text, refused?.text]).toStrictEqual([
+      [AREA_COPY.spielTrouble.inSchiedsrichterGroup],
+      AREA_COPY.spielTrouble.byMail(KONTAKT_LINK),
+    ]);
   });
 });
 
