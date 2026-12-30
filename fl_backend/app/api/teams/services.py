@@ -9,7 +9,8 @@ from app.api.bewerbungen.services import (
     person_of,
     row_takes_confirmations,
 )
-from app.api.outbox.schemas import FLKontaktLinkData, FLOutboxLink, FLOutboxReference, FLOutboxStatus
+from app.api.kontakte.services import seat_link, seat_reference
+from app.api.outbox.schemas import FLKontaktLinkData, FLOutboxStatus
 from app.api.outbox.services import OwedMail
 from app.api.saisons.schemas import FLSaisonRules
 from app.api.spiele.schemas import (
@@ -446,12 +447,6 @@ def compose_confirmations_with(*, stored_confirmations: Mapping[str, Any] | None
     return {seat: minted[seat] if seat in minted else stored_links.get(seat) for seat in KONTAKT_SEATS}
 
 
-def kontakt_reference(saison_team_id: Any, seats: Sequence[FLKontaktSeat]) -> FLOutboxReference:
-    """The season row and the person's seat a delivery is read by: the one the Trainer mirrors, where they hold two."""
-
-    return FLOutboxReference(collection=Collection.SAISON_TEAMS, id=saison_team_id, seat=min(seats, key=lambda seat: seat == "trainer"))
-
-
 def owed_kontakt_link(
     *,
     row: Mapping[str, Any],
@@ -477,13 +472,8 @@ def owed_kontakt_link(
                 seats=list(seats),
                 deadline=deadline,
             ),
-            reference=kontakt_reference(row["_id"], seats),
-            link=FLOutboxLink(
-                paths=[f"confirmations.{seat}.token_hashes" for seat in seats],
-                # Minted only while each seat still holds the address, so a save moving the seat on before the hand-out drops the mail.
-                addresses=[f"kontakte.{seat}.email" for seat in seats],
-                replaced=True,
-            ),
+            reference=seat_reference(Collection.SAISON_TEAMS, row["_id"], seats),
+            link=seat_link(seats, replaced=True),
             valid_until=end_of_day(deadline),
         ),
         FLKontaktMint(seats=list(seats), email=email),

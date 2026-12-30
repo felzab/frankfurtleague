@@ -55,6 +55,7 @@ from app.shared.folding import name_of
 from app.shared.schemas.einwilligung import (
     FLSchiedsrichterEinwilligungPayload,
     FLSeatChoices,
+    FLSeatEinwilligungPayload,
     FLSpielerEinwilligungPayload,
     chosen_in,
 )
@@ -213,6 +214,12 @@ async def judge_press(
         raise APIError(HTTPStatus.FORBIDDEN, Code.GIVING_NOT_ALLOWED)
 
 
+# A seat as its holder's own press reads it: the address, the block it moves, and who the holders' notice names.
+_PRESSED_SEAT_FIELDS: Final = {
+    f"kontakte.{seat}.{field}": 1 for seat in KONTAKT_SEATS for field in ("email", "einwilligung", "first_name", "last_name", "phone")
+}
+
+
 class OwnWrite(Protocol):
     """A kind's write of a press's move onto its found record; which count the write moves is the kind's (`docs/decisions.md`, versions)."""
 
@@ -269,6 +276,64 @@ async def press_own_einwilligung(
                 name=name_of(row),
                 seat=await club_named_with(kind, row, database=collection.database, session=session),
                 withdrawn=ended_by_a_holder(moved),
+                erased=False,
+                now=now,
+                session=session,
+            )
+
+    async with journal:
+        await transact(db, write_the_press)
+
+
+async def press_own_seats(
+    *,
+    einwilligung_data: FLSeatEinwilligungPayload,
+    kind: DbCollection,
+    collection: AsyncCollection,
+    own_entry: Mapping[str, Any],
+    identifier: str,
+    may_give: Callable[[AsyncClientSession], Awaitable[bool]] | None,
+    db: AsyncMongoClient,
+    now: datetime,
+) -> None:
+    """`press_own_einwilligung` on every seat the person holds on one season row or application, each keeping a choice left null."""
+
+    chosen = chosen_in(einwilligung_data)
+    # One instant for every attempt, so a retried transaction stamps the press as its first attempt did.
+    at = utc_stamp(now)
+    journal = Journal()
+
+    @journal.attempted
+    async def write_the_press(session: AsyncClientSession) -> None:
+        # With what names the club and the season, for the holders' notice.
+        row = await collection.find_one(
+            own_entry,
+            projection={"saison_id": 1, "team_id": 1, "schule.team_name": 1, **_PRESSED_SEAT_FIELDS},
+            session=session,
+        )
+        if row is None or not (seats := own_seats(row, identifier)):
+            raise role_not_held()
+        held = {seat: row["kontakte"][seat] for seat in seats}
+        blocks = {f"kontakte.{seat}.einwilligung": person["einwilligung"] for seat, person in held.items()}
+
+        await judge_press(blocks=blocks.values(), chosen=chosen, may_give=None if may_give is None else partial(may_give, session))
+
+        update = compose_press(blocks=blocks, chosen=chosen, at=at, text_version=einwilligung_data.text_version)
+        if update is not None:
+            # Past the count: the team editor saves no consent and keeps each kept seat's record as its own read in session
+            # finds it, and an application's decision read before this press still lands.
+            await patch_past_the_version_in_db(collection=collection, db_filter={"_id": row["_id"]}, update=update, session=session)
+        if ended := withdrawal_line(blocks=blocks.values(), chosen=chosen):
+            journal.note("withdrawal", [f"{kind}/{row['_id']}"], choices=list(ended), seats=seats)
+            await tell_the_holders_of_the_withdrawal_in_session(
+                collection=collection,
+                about=f"{kind}/{row['_id']}",
+                # The first seat's, as the team's overview names a person holding two.
+                name=name_of(held[seats[0]]),
+                seat=await club_named_with(kind, row, database=collection.database, session=session),
+                # The number of the first seat granting WhatsApp, since a person's seats may store two.
+                phone=next((person["phone"] for person in held.values() if is_given(person["einwilligung"], "whatsapp")), None),
+                withdrawn=ended_by_a_holder(ended),
                 erased=False,
                 now=now,
                 session=session,

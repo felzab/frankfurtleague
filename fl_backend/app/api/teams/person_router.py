@@ -5,20 +5,12 @@ from typing import Any, Final, NamedTuple
 from fastapi import APIRouter, status
 from pymongo.asynchronous.client_session import AsyncClientSession
 
-from app.api.account.services import (
-    compose_press,
-    ended_by_a_holder,
-    judge_press,
-    role_not_held,
-    tell_the_holders_of_the_withdrawal_in_session,
-    withdrawal_line,
-)
+from app.api.account.services import press_own_seats
 from app.api.aufstellungen.schemas import FLAufstellungMarks
 from app.api.aufstellungen.services import aufstellung_marks, aufstellung_reminder_owed, aufstellung_stands
 from app.api.identity.crud import roles_of
 from app.api.identity.lookup import SubjectLookup
-from app.api.identity.services import find_role_refusal, holds_a_seat, own_seats
-from app.api.outbox.schemas import FLWithdrawalNoticeSeat
+from app.api.identity.services import find_role_refusal, holds_a_seat
 from app.api.registrierungen.crud import pull_open_registrierungen
 from app.api.registrierungen.services import saison_takes_registrierungen
 from app.api.saisons.services import SPIELTAG_POSITION_LOOKUP, SPIELTAG_ROWS_AS, spieltag_of
@@ -49,12 +41,11 @@ from app.api.teams.panel import (
 )
 from app.api.teams.schemas import FLTeamSeat
 from app.api.teams.services import build_team_spiele_filter
-from app.core.clock import german_day, utc_stamp
+from app.core.clock import german_day
 from app.core.collections import Collection
 from app.core.crud import (
     GERMAN_COLLATION,
     aggregate_many_from_db,
-    patch_past_the_version_in_db,
     pull_one_from_db,
     pull_whole_from_db,
     refuse,
@@ -72,16 +63,12 @@ from app.core.dependencies import (
     SpieleReadCollection,
     TeamsReadCollection,
 )
-from app.core.journal import Journal
 from app.core.readonly import ReadCollection
 from app.core.routing import by_id
 from app.core.security import PERSON_TIER, PersonIdentifier
-from app.core.transactions import transact
 from app.shared.einwilligung import is_confirmed, seat_is_confirmed
-from app.shared.einwilligung_evidence import is_given
-from app.shared.folding import name_of
 from app.shared.schemas.custom import CustomObjectId
-from app.shared.schemas.einwilligung import FLSeatEinwilligungPayload, chosen_in
+from app.shared.schemas.einwilligung import FLSeatEinwilligungPayload
 from app.shared.schemas.literals import KONTAKT_SEATS, SIDES, FLKontaktSeat, FLSpielSide
 
 router = APIRouter(
@@ -132,61 +119,21 @@ async def patch_einwilligung(
     A choice sent as null stays as each seat answered it, so seats answered apart keep their answers.
     """
 
-    chosen = chosen_in(einwilligung_data)
-    at = utc_stamp(germany_now)
-    journal = Journal()
+    async def may_give(session: AsyncClientSession) -> bool:
+        # The panel narrowing a grant waits on: a `past` season's seat and a withdrawn team's grant none.
+        subject = await roles_of(identifier, records, session=session)
+        return holds_a_seat(subject.seats, team_id=team_id, saison_id=saison_id)
 
-    @journal.attempted
-    async def write(session: AsyncClientSession) -> None:
-        row = await saison_teams_collection.find_one(
-            {"saison_id": saison_id, "team_id": team_id},
-            {
-                "name": 1,
-                **{
-                    f"kontakte.{seat}.{field}": 1
-                    for seat in KONTAKT_SEATS
-                    for field in ("email", "einwilligung", "first_name", "last_name", "phone")
-                },
-            },
-            session=session,
-        )
-        if row is None or not (seats := own_seats(row, identifier)):
-            raise role_not_held()
-        held = {seat: row["kontakte"][seat] for seat in seats}
-        blocks = {f"kontakte.{seat}.einwilligung": person["einwilligung"] for seat, person in held.items()}
-
-        async def may_give() -> bool:
-            # The panel narrowing a grant waits on: a `past` season's seat and a withdrawn team's grant none.
-            subject = await roles_of(identifier, records, session=session)
-            return holds_a_seat(subject.seats, team_id=team_id, saison_id=saison_id)
-
-        await judge_press(blocks=blocks.values(), chosen=chosen, may_give=may_give)
-
-        update = compose_press(blocks=blocks, chosen=chosen, at=at, text_version=einwilligung_data.text_version)
-        if update is not None:
-            # Past the row's count: the team editor saves no consent, keeping each kept seat's record as its own read in
-            # session finds it, so an editor opened before this press saves around it rather than meeting a stale version.
-            await patch_past_the_version_in_db(
-                collection=saison_teams_collection, db_filter={"_id": row["_id"]}, update=update, session=session
-            )
-        if ended := withdrawal_line(blocks=blocks.values(), chosen=chosen):
-            journal.note("withdrawal", [f"{Collection.SAISON_TEAMS}/{row['_id']}"], choices=list(ended), seats=seats)
-            await tell_the_holders_of_the_withdrawal_in_session(
-                collection=saison_teams_collection,
-                about=f"{Collection.SAISON_TEAMS}/{row['_id']}",
-                # The first seat's, as the team's overview names a person holding two.
-                name=name_of(held[seats[0]]),
-                seat=FLWithdrawalNoticeSeat(team=str(row["name"]), saison_id=saison_id),
-                # The number of the first seat granting WhatsApp, since a person's seats may store two.
-                phone=next((person["phone"] for person in held.values() if is_given(person["einwilligung"], "whatsapp")), None),
-                withdrawn=ended_by_a_holder(ended),
-                erased=False,
-                now=germany_now,
-                session=session,
-            )
-
-    async with journal:
-        await transact(db, write)
+    await press_own_seats(
+        einwilligung_data=einwilligung_data,
+        kind=Collection.SAISON_TEAMS,
+        collection=saison_teams_collection,
+        own_entry={"saison_id": saison_id, "team_id": team_id},
+        identifier=identifier,
+        may_give=may_give,
+        db=db,
+        now=germany_now,
+    )
 
 
 # What a team's pages read of its fixtures' confirmation rows: the judgement's fields and the answer's way and proposal,

@@ -14,12 +14,10 @@ from app.api.bewerbungen.schemas import (
     FLBewerbungWindowState,
     FLEinwilligungRecordKind,
 )
-from app.api.kontakte.services import rows_seating
+from app.api.kontakte.services import rows_seating, seat_link, seat_reference
 from app.api.outbox.schemas import (
     FLBewerbungLinkData,
     FLDeletionNoticeData,
-    FLOutboxLink,
-    FLOutboxReference,
     FLOutboxStatus,
 )
 from app.api.outbox.services import OwedMail
@@ -941,22 +939,6 @@ def outbox_key(bewerbung_id: Any, *parts: str) -> str:
     return "/".join([str(Collection.BEWERBUNGEN), str(bewerbung_id), *parts])
 
 
-def bewerbung_link(seats: Sequence[str], *, replaced: bool) -> FLOutboxLink:
-    """Where one person's link lives, on every seat they hold; all but a reminder's supersede the seat's links at their hand-out."""
-
-    return FLOutboxLink(
-        paths=[f"confirmations.{seat}.token_hashes" for seat in seats],
-        addresses=[f"kontakte.{seat}.email" for seat in seats],
-        replaced=replaced,
-    )
-
-
-def bewerbung_reference(bewerbung_id: Any, seats: Sequence[FLKontaktSeat]) -> FLOutboxReference:
-    """The application and the person's seat a delivery is read by: the one the Trainer mirrors, where they hold two."""
-
-    return FLOutboxReference(collection=Collection.BEWERBUNGEN, id=bewerbung_id, seat=min(seats, key=lambda seat: seat == "trainer"))
-
-
 def state_undeliverable(state: FLOutboxStatus | None) -> bool:
     """Whether the last mail owed one seat did not arrive, `False` where none was owed."""
 
@@ -997,8 +979,8 @@ def owed_link(
         key=key,
         to=str(kontakte[seats[0]]["email"]),
         data=FLBewerbungLinkData(kind=kind, saison_id=saison_id, name=name_of(kontakte[seats[0]]), seats=list(seats), deadline=deadline),
-        reference=bewerbung_reference(bewerbung_id, seats),
-        link=bewerbung_link(seats, replaced=kind != "bewerbung_reminder"),
+        reference=seat_reference(Collection.BEWERBUNGEN, bewerbung_id, seats),
+        link=seat_link(seats, replaced=kind != "bewerbung_reminder"),
         valid_until=end_of_day(deadline),
     )
 

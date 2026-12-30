@@ -1,12 +1,14 @@
-from collections.abc import Sequence
-from typing import Annotated
+from collections.abc import Callable, Mapping, Sequence
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Header, status
 from pydantic import UUID4
 from pymongo.asynchronous.client_session import AsyncClientSession
+from pymongo.asynchronous.collection import AsyncCollection
 
 from app.api.bewerbungen.schemas import (
     FLBewerbungEinwilligungAnswerPayload,
+    FLBewerbungEinwilligungGiven,
     FLBewerbungEinwilligungViewAnswered,
     FLBewerbungEinwilligungViewResponse,
     FLBewerbungEinwilligungViewSaisonPast,
@@ -25,7 +27,6 @@ from app.api.bewerbungen.services import (
     SAISON_EINWILLIGUNG_FIELDS,
     ansprechperson_mailbox,
     assigned_trikot_farben,
-    bewerbung_reference,
     build_form_pipeline,
     build_open_links_filter,
     build_token_filter,
@@ -60,6 +61,7 @@ from app.api.bewerbungen.services import (
     team_already_entered,
 )
 from app.api.kontakte.crud import remove_the_seats_reasons
+from app.api.kontakte.services import seat_reference
 from app.api.outbox.schemas import FLBewerbungObjectionData
 from app.api.outbox.services import OwedMail, enqueue_mails
 from app.api.spielbestaetigungen.services import HeldSeats
@@ -107,7 +109,7 @@ from app.shared.mailbox import OPEN_LINKS_PER_MAILBOX, mailbox_anchor_ids, mailb
 from app.shared.schemas.bounds import BEWERBUNG_KONTAKT_MIN_AGE_YEARS
 from app.shared.schemas.confirmation import FLConfirmationViewExpired, FLTokenPayload
 from app.shared.schemas.einwilligung import chosen_in
-from app.shared.schemas.literals import SIGNATORY_SEATS
+from app.shared.schemas.literals import SIGNATORY_SEATS, FLKontaktSeat
 from app.shared.tokens import hash_token
 
 # Base-tier: a member of the public applies here, nothing served carries a person's details, and a confirmation link's
@@ -406,6 +408,55 @@ async def get_confirmation_view(
     )
 
 
+def _answerable_seat(row: Mapping[str, Any], *, token_hash: str, over: Callable[[Any], bool]) -> FLKontaktSeat:
+    """The seat of an application or a season row this link may still answer; `over` judges the deadline the seat's link carries."""
+
+    seat = seat_holding(bewerbung_raw=row, token_hash=token_hash)
+    if seat is None:
+        raise link_invalid()
+
+    confirmations = row.get("confirmations")
+    # The answer first, as the page's states rank it: a person who answered and presses again once the link is over is
+    # told their answer stands, never that the link expired.
+    refuse(find_already_answered_refusal(kontakte=row.get("kontakte"), confirmations=confirmations, seat=seat))
+    if over(seat_deadline_of(confirmations=confirmations, seat=seat)):
+        raise link_expired()
+
+    return seat
+
+
+async def _confirm_seats(
+    collection: AsyncCollection,
+    row: Mapping[str, Any],
+    *,
+    seats: Sequence[FLKontaktSeat],
+    answer: FLBewerbungEinwilligungGiven,
+    today: str,
+    at: str,
+    session: AsyncClientSession,
+) -> None:
+    """Write one person's consent and birthdate on every seat their link answers."""
+
+    refuse_faults(find_age_refusal(birth_date=answer.birth_date, today=today, minimum_age=BEWERBUNG_KONTAKT_MIN_AGE_YEARS))
+
+    # The person's own press, judged on the row read in session: an administrator's save or decision read before it still
+    # lands, and the seat write keeps a kept seat's record from its own in-session read.
+    await patch_past_the_version_in_db(
+        collection=collection,
+        db_filter={"_id": row["_id"]},
+        update=compose_confirmation_update(
+            kontakte=row["kontakte"],
+            seats=seats,
+            birth_date=answer.birth_date,
+            today=today,
+            chosen=chosen_in(answer),
+            text_version=answer.text_version,
+            at=at,
+        ),
+        session=session,
+    )
+
+
 @router.post(
     "/confirmation",
     status_code=status.HTTP_204_NO_CONTENT,
@@ -440,23 +491,16 @@ async def post_confirmation(
         row = await saison_teams_collection.find_one(
             build_token_filter(token_hash=token_hash), projection=SAISON_EINWILLIGUNG_ANSWER_FIELDS, session=session
         )
-        if row is None or (seat := seat_holding(bewerbung_raw=row, token_hash=token_hash)) is None:
+        if row is None:
             raise link_invalid()
-
         kontakte, confirmations = row.get("kontakte"), row.get("confirmations")
-        # The answer first, as `saison_state_of` ranks it: a person who answered and presses again after the deadline is
-        # told their answer stands, never that the link expired.
-        refuse(find_already_answered_refusal(kontakte=kontakte, confirmations=confirmations, seat=seat))
         # The deadline alone: a season row has no decision to end its link.
-        if deadline_passed(deadline=seat_deadline_of(confirmations=confirmations, seat=seat), today=today):
-            raise link_expired()
+        seat = _answerable_seat(row, token_hash=token_hash, over=lambda deadline: deadline_passed(deadline=deadline, today=today))
 
         other = saison_link_pair(kontakte=kontakte, confirmations=confirmations, seat=seat, token_hash=token_hash)
         seats = (seat,) if other is None else (seat, other)
 
         if answer_data.answer == "given":
-            birth_date = answer_data.birth_date
-
             # Unanchored: the rollover reads nothing this press writes, so one committing inside it orders as
             # one committing just after.
             saison_raw = await saisons_collection.find_one({"_id": row["saison_id"]}, projection={"status": 1}, session=session)
@@ -466,24 +510,7 @@ async def post_confirmation(
             # Every link on a closed row meets this here, whether minted before it closed, beside its
             # rollover or after it; never the Widerspruch below, which removes the person.
             refuse(find_saison_past_einwilligung_refusal(saison_status=saison_raw.get("status"), austritt=row.get("austritt")))
-            refuse_faults(find_age_refusal(birth_date=birth_date, today=today, minimum_age=BEWERBUNG_KONTAKT_MIN_AGE_YEARS))
-
-            # The person's own press, judged on the read above: an administrator's save read before it still lands, and
-            # the seat write keeps a kept seat's record from its own in-session read.
-            await patch_past_the_version_in_db(
-                collection=saison_teams_collection,
-                db_filter={"_id": row["_id"]},
-                update=compose_confirmation_update(
-                    kontakte=kontakte,
-                    seats=seats,
-                    birth_date=birth_date,
-                    today=today,
-                    chosen=chosen_in(answer_data),
-                    text_version=answer_data.text_version,
-                    at=at,
-                ),
-                session=session,
-            )
+            await _confirm_seats(saison_teams_collection, row, seats=seats, answer=answer_data, today=today, at=at, session=session)
             return
 
         before = await patch_one_in_db(
@@ -519,16 +546,12 @@ async def post_confirmation(
             await answer_on_the_saison_row(session)
             return
 
-        seat = seat_holding(bewerbung_raw=bewerbung_raw, token_hash=token_hash)
-        if seat is None:
-            raise link_invalid()
-
         kontakte, confirmations = bewerbung_raw.get("kontakte"), bewerbung_raw.get("confirmations")
-        # The answer first, as `state_of` ranks it: a person who answered and presses again after the deadline or the
-        # decision is told their answer stands, never that the link expired.
-        refuse(find_already_answered_refusal(kontakte=kontakte, confirmations=confirmations, seat=seat))
-        if link_is_over(deadline=seat_deadline_of(confirmations=confirmations, seat=seat), status=bewerbung_raw.get("status"), today=today):
-            raise link_expired()
+        seat = _answerable_seat(
+            bewerbung_raw,
+            token_hash=token_hash,
+            over=lambda deadline: link_is_over(deadline=deadline, status=bewerbung_raw.get("status"), today=today),
+        )
 
         # Both seats one person holds, so one click answers for the person rather than for one of
         # their two seats, and the equality the submission asserted survives the write.
@@ -538,25 +561,7 @@ async def post_confirmation(
         saison_id = str(bewerbung_raw["saison_id"])
 
         if answer_data.answer == "given":
-            birth_date = answer_data.birth_date
-
-            refuse_faults(find_age_refusal(birth_date=birth_date, today=today, minimum_age=BEWERBUNG_KONTAKT_MIN_AGE_YEARS))
-
-            # Past the count, as on the season row: a decision read before the press still lands.
-            await patch_past_the_version_in_db(
-                collection=bewerbungen_collection,
-                db_filter={"_id": bewerbung_raw["_id"]},
-                update=compose_confirmation_update(
-                    kontakte=kontakte,
-                    seats=seats,
-                    birth_date=birth_date,
-                    today=today,
-                    chosen=chosen_in(answer_data),
-                    text_version=answer_data.text_version,
-                    at=at,
-                ),
-                session=session,
-            )
+            await _confirm_seats(bewerbungen_collection, bewerbung_raw, seats=seats, answer=answer_data, today=today, at=at, session=session)
             return
 
         updated_raw = await patch_one_in_db(
@@ -600,7 +605,7 @@ async def post_confirmation(
                             if any(seat in SIGNATORY_SEATS for seat in seats)
                             else None,
                         ),
-                        reference=bewerbung_reference(bewerbung_raw["_id"], declined_seats),
+                        reference=seat_reference(Collection.BEWERBUNGEN, bewerbung_raw["_id"], declined_seats),
                     )
                 ],
                 now=germany_now,
