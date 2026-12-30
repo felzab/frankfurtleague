@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Final, Literal
 
 from pymongo.asynchronous.client_session import AsyncClientSession
-from pymongo.asynchronous.collection import AsyncCollection
+from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.outbox.schemas import (
     FLOutboxData,
@@ -105,13 +105,7 @@ def reference_filter(reference: FLOutboxReference) -> dict[str, Any]:
     return {"reference.collection": str(reference.collection), "reference.id": reference.id, "reference.seat": reference.seat}
 
 
-async def enqueue_mails(
-    *,
-    outbox_collection: AsyncCollection,
-    session: AsyncClientSession,
-    mails: Sequence[OwedMail],
-    now: datetime,
-) -> None:
+async def enqueue_mails(*, db: AsyncDatabase, session: AsyncClientSession, mails: Sequence[OwedMail], now: datetime) -> None:
     """Owe every mail one write owes, inside its transaction, a key already stored being a replay's and owing nothing again."""
 
     if not mails:
@@ -122,7 +116,10 @@ async def enqueue_mails(
     # A first run committed before this snapshot is found; one committed after it makes the insert a write conflict the
     # caller's `transact` retries, which then finds it.
     stored = await pull_whole_from_db(
-        collection=outbox_collection, db_filter={"key": {"$in": [mail.key for mail in mails]}}, projection={"key": 1, "_id": 0}, session=session
+        collection=db[Collection.OUTBOX],
+        db_filter={"key": {"$in": [mail.key for mail in mails]}},
+        projection={"key": 1, "_id": 0},
+        session=session,
     )
     owed = {row["key"] for row in stored}
     new = [mail for mail in mails if mail.key not in owed]
@@ -134,13 +131,13 @@ async def enqueue_mails(
     teams = {(mail.team.saison_id, mail.team.team_id) for mail in new if mail.team is not None}
     if teams:
         await anchor_in_db(
-            collection=outbox_collection.database[Collection.SAISON_TEAMS],
+            collection=db[Collection.SAISON_TEAMS],
             db_filter={"$or": [{"saison_id": saison_id, "team_id": team_id} for saison_id, team_id in sorted(teams, key=str)]},
             session=session,
         )
 
     await post_many_to_db(
-        collection=outbox_collection,
+        collection=db[Collection.OUTBOX],
         documents=[row_of(mail, now=now, secret=None, valid_until=mail.valid_until) for mail in new],
         session=session,
     )
@@ -150,7 +147,7 @@ async def enqueue_mails(
     replaced = [reference_filter(mail.reference) for mail in new if mail.reference is not None and mail.link is not None and mail.link.replaced]
     if replaced:
         await patch_many_in_db(
-            collection=outbox_collection,
+            collection=db[Collection.OUTBOX],
             db_filter={"$or": replaced, "state": "open", "link.replaced": True, "key": {"$nin": [mail.key for mail in new]}},
             update=final_update("dropped", now=now),
             session=session,

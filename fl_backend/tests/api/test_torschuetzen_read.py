@@ -19,7 +19,6 @@ from tests.documents import (
     spielbericht_document,
     spieler_document,
 )
-from tests.handles import wired
 from tests.worker import worker_database
 
 DATABASE_NAME = worker_database("fl_torschuetzen_read_test")
@@ -149,7 +148,7 @@ async def test_the_join_masks_a_hidden_name_and_keeps_a_retired_row_and_a_depart
         await database[Collection.SPIELBERICHTE].insert_one(spielbericht_document(spiel, bericht=joined["bericht"]))
 
     async with held_corpus(mongo_replica_set_url, DATABASE_NAME, seed):
-        answer = await get_torschuetzen(saison_id=SAISON, **wired(get_torschuetzen, shared_client(mongo_replica_set_url)[DATABASE_NAME]))
+        answer = await get_torschuetzen(saison_id=SAISON, db=shared_client(mongo_replica_set_url)[DATABASE_NAME])
 
     assert [(row.platz, row.first_name, row.last_name, row.nummer, row.team_name, row.photo_id) for row in answer.torschuetzen] == [
         (1, "Lena", "K.", "7", "Kastanie", None),

@@ -20,8 +20,6 @@ from app.core.collections import Collection
 from app.shared.schemas.einwilligung import FLSeatEinwilligungPayload
 from tests import documents
 from tests.database import a_clean_database
-from tests.handles import wired
-from tests.records import record_collections
 from tests.team_writes import write_the_seat
 from tests.worker import worker_database
 
@@ -56,7 +54,9 @@ async def on_a_row(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoCl
         yield database, client
 
 
-async def pressed_then_saved(database: AsyncDatabase, client: AsyncMongoClient) -> tuple[int, Mapping[str, Any], Mapping[str, Any]]:
+async def pressed_then_saved(
+    database: AsyncDatabase,
+) -> tuple[int, Mapping[str, Any], Mapping[str, Any]]:
     """The version the editor opened on, the row after Theo's press, and the row after the editor's save on that version."""
 
     row = await database[Collection.SAISON_TEAMS].find_one({"team_id": TEAM})
@@ -69,9 +69,7 @@ async def pressed_then_saved(database: AsyncDatabase, client: AsyncMongoClient) 
         saison_id=SAISON_ID,
         einwilligung_data=FLSeatEinwilligungPayload.model_validate(documents.seat_press(whatsapp=False, website_media=False)),
         identifier=THEO["email"],
-        **wired(patch_einwilligung, database),
-        records=record_collections(database),
-        db=client,
+        db=database,
         germany_now=NOW,
     )
     pressed = await database[Collection.SAISON_TEAMS].find_one({"team_id": TEAM})
@@ -86,8 +84,10 @@ async def pressed_then_saved(database: AsyncDatabase, client: AsyncMongoClient) 
 
 class TestASeatHoldersEinwilligungPressAndTheTeamEditor:
     async def test_an_editor_opened_before_the_press_saves_and_the_press_stands(self, mongo_replica_set_url: str):
-        async with on_a_row(mongo_replica_set_url) as (database, client):
-            opened_on, pressed, saved = await pressed_then_saved(database, client)
+        async with on_a_row(mongo_replica_set_url) as (database, _):
+            opened_on, pressed, saved = await pressed_then_saved(
+                database,
+            )
 
         # The premise: the press moved both choices and left the count where the editor read it.
         answers = pressed["kontakte"]["trainer"]["einwilligung"]

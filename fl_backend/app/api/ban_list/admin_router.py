@@ -11,21 +11,11 @@ from app.api.ban_list.services import find_admin_refusal, last_day_of, seat_team
 from app.api.grants.crud import pull_the_list_to_judge, read_grants
 from app.api.grants.guard import ADMIN_TIER
 from app.api.identity.crud import roles_of
-from app.api.identity.lookup import SubjectLookup
 from app.api.outbox.schemas import FLBanData
 from app.api.outbox.services import OwedMail, enqueue_mails
+from app.core.collections import Collection
 from app.core.crud import delete_many_from_db, post_one_to_db, refuse_faults
-from app.core.dependencies import (
-    AddressChangeReadCollection,
-    BanListCollection,
-    BanListReadCollection,
-    DBClient,
-    GermanDay,
-    GermanyNow,
-    GrantsCollection,
-    OutboxCollection,
-    SnapshotSession,
-)
+from app.core.dependencies import GermanDay, GermanyNow, ReadDb, SnapshotSession, WriteDb
 from app.core.exceptions import DocumentNotFoundError
 from app.core.recording import record_act
 from app.core.routing import SAFE_WHEN, DryRun, by_id
@@ -39,10 +29,10 @@ router = APIRouter(
 
 
 @router.get("", summary="List the banned addresses")
-async def get_ban_list_entries(ban_list_collection: BanListReadCollection) -> FLBanListResponse:
+async def get_ban_list_entries(db: ReadDb) -> FLBanListResponse:
     """Every ban, newest first, with the address, why, since which day and until which."""
 
-    rows = await read_ban_list(ban_list_collection=ban_list_collection)
+    rows = await read_ban_list(db=db)
 
     return FLBanListResponse(ban_list=[FLBanListRow.model_validate({**row, "last_day": last_day_of(row["created_at"])}) for row in rows])
 
@@ -54,12 +44,7 @@ async def get_ban_list_entries(ban_list_collection: BanListReadCollection) -> FL
 )
 async def post_ban_list_entry(
     ban_list_data: FLPostBanListEntryPayload,
-    ban_list_collection: BanListCollection,
-    grants_collection: GrantsCollection,
-    address_changes_collection: AddressChangeReadCollection,
-    outbox_collection: OutboxCollection,
-    records: SubjectLookup,
-    db: DBClient,
+    db: WriteDb,
     session: SnapshotSession,
     today: GermanDay,
     germany_now: GermanyNow,
@@ -74,26 +59,26 @@ async def post_ban_list_entry(
 
     async def judge(grants: Sequence[Mapping[str, Any]], session: AsyncClientSession) -> FLPostBanListEntryResponse:
         holders = [str(grant["address"]) for grant in grants]
-        incoming = await address_changes_collection.find_one(
+        incoming = await db[Collection.ADDRESS_CHANGES].find_one(
             build_incoming_filter(email=address, holders=holders), projection={"_id": 1}, session=session
         )
         refuse_faults(
             find_admin_refusal(address=address, administrators=holders, incoming=incoming is not None),
             # Read as well as indexed: a dry run inserts nothing for `uniq_ban_list_address` to refuse, and the index
             # still refuses the second of two bans racing past this read.
-            await find_address_barred_refusal(ban_list_collection=ban_list_collection, address=address, session=session),
+            await find_address_barred_refusal(db=db, address=address, session=session),
         )
 
         # The sign-in's own judgement of who holds a seat, so a warning never names a club the address is not mailed for.
-        return FLPostBanListEntryResponse(teams=seat_teams((await roles_of(address, records, session=session)).seats))
+        return FLPostBanListEntryResponse(teams=seat_teams((await roles_of(address, db, session=session)).seats))
 
     if dry_run:
-        return await judge(await read_grants(grants_collection=grants_collection, session=session), session)
+        return await judge(await read_grants(db=db, session=session), session)
 
     async def judge_and_ban(session: AsyncClientSession) -> FLPostBanListEntryResponse:
         # Through the grants' anchor: a grant of this address committing beside this ban writes the
         # same rows, so one of the two retries and meets the other's refusal.
-        report = await judge(await pull_the_list_to_judge(grants_collection=grants_collection, session=session), session)
+        report = await judge(await pull_the_list_to_judge(db=db, session=session), session)
 
         document: dict[str, Any] = {
             "address": address,
@@ -101,12 +86,12 @@ async def post_ban_list_entry(
             "created_at": today,
         }
 
-        created = await post_one_to_db(collection=ban_list_collection, document=document, session=session)
+        created = await post_one_to_db(collection=db[Collection.BAN_LIST], document=document, session=session)
         # No label: the log holds no person's address.
-        await record_act(collection=ban_list_collection, action="ban.added", record_id=created.inserted_id, session=session)
+        await record_act(db=db, action="ban.added", record_id=created.inserted_id, session=session)
         if ban_list_data.notify:
             await enqueue_mails(
-                outbox_collection=outbox_collection,
+                db=db,
                 session=session,
                 mails=[
                     OwedMail(
@@ -130,14 +115,15 @@ async def post_ban_list_entry(
 )
 async def delete_ban_list_entry(
     ban_list_entry_id: CustomObjectId,
-    ban_list_collection: BanListCollection,
-    db: DBClient,
+    db: WriteDb,
 ) -> None:
     """Lift a ban before it lapses, deleting its row for good."""
 
     async def lift_the_ban(session: AsyncClientSession) -> None:
-        if not (await delete_many_from_db(collection=ban_list_collection, db_filter={"_id": ban_list_entry_id}, session=session)).deleted_count:
+        if not (
+            await delete_many_from_db(collection=db[Collection.BAN_LIST], db_filter={"_id": ban_list_entry_id}, session=session)
+        ).deleted_count:
             raise DocumentNotFoundError()
-        await record_act(collection=ban_list_collection, action="ban.removed", record_id=ban_list_entry_id, session=session)
+        await record_act(db=db, action="ban.removed", record_id=ban_list_entry_id, session=session)
 
     await transact(db, lift_the_ban)

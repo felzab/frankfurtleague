@@ -34,18 +34,10 @@ from app.api.address_change.services import (
     side_of,
     stored_instant,
 )
-from app.api.identity.lookup import MoveHandles, SubjectLookup
 from app.core.clock import german_day
+from app.core.collections import Collection
 from app.core.crud import patch_one_in_db, refuse
-from app.core.dependencies import (
-    AddressChangeCollection,
-    AddressChangeReadCollection,
-    DBClient,
-    GermanyNow,
-    GrantsCollection,
-    GrantsReadCollection,
-    OutboxCollection,
-)
+from app.core.dependencies import GermanyNow, ReadDb, WriteDb
 from app.core.exceptions import link_invalid
 from app.core.recording import ACT_BY_SYSTEM, record_act
 from app.core.routing import SAFE
@@ -83,13 +75,7 @@ def _day_of(moment: datetime | None) -> str | None:
     summary="What one address link opens",
     openapi_extra=SAFE,
 )
-async def get_address_change_view(
-    view_data: FLTokenPayload,
-    address_changes_collection: AddressChangeReadCollection,
-    records: SubjectLookup,
-    grants_collection: GrantsReadCollection,
-    germany_now: GermanyNow,
-) -> FLAddressChangeViewResponse:
+async def get_address_change_view(view_data: FLTokenPayload, db: ReadDb, germany_now: GermanyNow) -> FLAddressChangeViewResponse:
     """What this token opens: the new mailbox's link, the link the address on file was mailed, or how either's change ended.
 
     Each side is served in the state its press would meet, and an ended change's links answer for as long as its record
@@ -98,7 +84,7 @@ async def get_address_change_view(
 
     token_hash = hash_token(view_data.token)
     # `find_one` rather than `pull_one_from_db`: a miss is this endpoint's own refusal, never a 404.
-    record = await address_changes_collection.find_one(build_either_link_filter(token_hash), projection=dict(_FIELDS))
+    record = await db[Collection.ADDRESS_CHANGES].find_one(build_either_link_filter(token_hash), projection=dict(_FIELDS))
     if record is None:
         raise link_invalid()
     side = side_of(record, token_hash)
@@ -125,15 +111,8 @@ async def get_address_change_view(
     not_confirmable = False
     if record.get("confirmed_at") is None:
         # Every judgement the press makes, read here too, so the page never offers a confirmation the press refuses.
-        holdings = await read_the_holdings(str(record["address"]), records=records, grants_collection=grants_collection, session=None)
-        verdict = await judge_the_effect_in_session(
-            record=record,
-            holdings=holdings,
-            records=records,
-            grants_collection=grants_collection,
-            expired=False,
-            session=None,
-        )
+        holdings = await read_the_holdings(str(record["address"]), db=db, session=None)
+        verdict = await judge_the_effect_in_session(record=record, holdings=holdings, db=db, expired=False, session=None)
         # An address left holding nothing to move too: the press refuses `address_change_nothing`, and the link lapses.
         not_confirmable = verdict.cause is not None or verdict.empty
 
@@ -153,10 +132,7 @@ async def get_address_change_view(
     summary="Confirm or decline a pending address",
 )
 async def post_address_change_answer(
-    answer_data: FLAddressChangeAnswerPayload,
-    collections: MoveHandles,
-    db: DBClient,
-    germany_now: GermanyNow,
+    answer_data: FLAddressChangeAnswerPayload, db: WriteDb, germany_now: GermanyNow
 ) -> FLAddressChangeAnswerResponse:
     """Record whether the mailbox this link was sent to is the person's: `confirmed` confirms it, `declined` ends the change.
 
@@ -168,7 +144,7 @@ async def post_address_change_answer(
     async def answer_the_link(session: AsyncClientSession) -> FLAddressChangeAnswerResponse:
         """A second press meets the spent link and is refused rather than writing twice."""
 
-        record = await collections.address_changes_collection.find_one({"token_hashes": token_hash}, session=session)
+        record = await db[Collection.ADDRESS_CHANGES].find_one({"token_hashes": token_hash}, session=session)
         if record is None:
             raise link_invalid()
         if record.get("ended") is not None or record.get("confirmed_at") is not None:
@@ -177,25 +153,12 @@ async def post_address_change_answer(
 
         # A decline is refused none of the judgements below: it removes an address nobody proved.
         if answer_data.answer == "declined":
-            await end_the_change_in_session(
-                address_changes_collection=collections.address_changes_collection,
-                db_filter=db_filter,
-                kind="declined",
-                now=germany_now,
-                session=session,
-            )
+            await end_the_change_in_session(db=db, db_filter=db_filter, kind="declined", now=germany_now, session=session)
             return FLAddressChangeAnswerResponse(answer="declined", effective_from=None)
 
-        holdings = await read_the_holdings(
-            str(record["address"]), records=collections.records, grants_collection=collections.grants_collection, session=session
-        )
+        holdings = await read_the_holdings(str(record["address"]), db=db, session=session)
         verdict = await judge_the_effect_in_session(
-            record=record,
-            holdings=holdings,
-            records=collections.records,
-            grants_collection=collections.grants_collection,
-            expired=is_expired(record, now=germany_now),
-            session=session,
+            record=record, holdings=holdings, db=db, expired=is_expired(record, now=germany_now), session=session
         )
         refuse(refusal_of(verdict.cause))
         # Refused rather than ended, so this 409 keeps its code's published promise: the hourly pass ends the change as its link lapses.
@@ -203,7 +166,7 @@ async def post_address_change_answer(
             raise nothing_to_change()
 
         confirmed: Mapping[str, Any] = await patch_one_in_db(
-            collection=collections.address_changes_collection,
+            collection=db[Collection.ADDRESS_CHANGES],
             db_filter=db_filter,
             update=compose_confirmation_update(now=germany_now),
             session=session,
@@ -211,22 +174,14 @@ async def post_address_change_answer(
         effective_from = stored_instant(confirmed["effective_from"])
         if holdings.grant is not None:
             await record_act(
-                collection=collections.address_changes_collection,
+                db=db,
                 action="grant.address_change_started",
                 by=ACT_BY_SYSTEM,
                 record_id=record["_id"],
                 label=holdings.identifier,
                 session=session,
             )
-            await tell_the_holders_in_session(
-                record,
-                stage="started",
-                effective_from=effective_from,
-                grants_collection=collections.grants_collection,
-                outbox_collection=collections.outbox_collection,
-                now=germany_now,
-                session=session,
-            )
+            await tell_the_holders_in_session(record, stage="started", effective_from=effective_from, db=db, now=germany_now, session=session)
 
         return FLAddressChangeAnswerResponse(answer="confirmed", effective_from=effective_from)
 
@@ -238,44 +193,25 @@ async def post_address_change_answer(
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Stop a pending address change",
 )
-async def post_address_change_stop(
-    stop_data: FLTokenPayload,
-    address_changes_collection: AddressChangeCollection,
-    grants_collection: GrantsCollection,
-    outbox_collection: OutboxCollection,
-    db: DBClient,
-    germany_now: GermanyNow,
-) -> None:
+async def post_address_change_stop(stop_data: FLTokenPayload, db: WriteDb, germany_now: GermanyNow) -> None:
     """Stop the change the address on file was mailed about, its new address going, at any time until the change ends."""
 
     stop_hash = hash_token(stop_data.token)
 
     async def stop_the_change(session: AsyncClientSession) -> None:
-        record = await address_changes_collection.find_one({"stop.token_hashes": stop_hash}, session=session)
+        record = await db[Collection.ADDRESS_CHANGES].find_one({"stop.token_hashes": stop_hash}, session=session)
         if record is None:
             raise link_invalid()
         if record.get("ended") is not None:
             raise change_ended()
         # A stop hands nothing over, so no deadline refuses it.
-        await end_the_change_in_session(
-            address_changes_collection=address_changes_collection,
-            db_filter={"_id": record["_id"]},
-            kind="stopped",
-            now=germany_now,
-            session=session,
-        )
+        await end_the_change_in_session(db=db, db_filter={"_id": record["_id"]}, kind="stopped", now=germany_now, session=session)
         # An address still unproven may be a stranger's, and waits for nothing.
         if record.get("confirmed_at") is not None:
-            await owe_the_refusal_notice_in_session(record, outbox_collection=outbox_collection, now=germany_now, session=session)
-        await tell_the_holders_of_the_end_in_session(
-            record,
-            grants_collection=grants_collection,
-            outbox_collection=outbox_collection,
-            now=germany_now,
-            session=session,
-        )
+            await owe_the_refusal_notice_in_session(record, db=db, now=germany_now, session=session)
+        await tell_the_holders_of_the_end_in_session(record, db=db, now=germany_now, session=session)
         await record_act(
-            collection=address_changes_collection,
+            db=db,
             action="address_change.stopped",
             # The link alone stopped it, which says nothing of who opened it.
             by=ACT_BY_SYSTEM,

@@ -96,8 +96,8 @@ class TestTheRolloverLeavesExactlyOneActiveSaison:
                 saison_document(TARGET, "future"),
             ],
             spiele=[spiel(TARGET, ergebnis=None)],
-        ) as (database, client):
-            await call_activate(database, client, TARGET)
+        ) as (database, _):
+            await call_activate(database, TARGET)
             statuses = await statuses_now(database)
 
         active = [saison_id for saison_id, status in statuses.items() if status == "active"]
@@ -114,11 +114,11 @@ class TestAMidFlightFailureTakesTheDemotionBack:
             saisons=[saison_document(INCUMBENT, "active"), saison_document(TARGET, "future")],
             spiele=[spiel(TARGET, ergebnis=None)],
             mutates_schema=True,
-        ) as (database, client):
+        ) as (database, _):
             await refuse_writes_breaking(database, Collection.SAISONS, {"properties": {"status": {"enum": ["past", "future"]}}})
 
             with pytest.raises(OperationFailure) as failure:
-                await call_activate(database, client, TARGET)
+                await call_activate(database, TARGET)
 
             statuses = await statuses_now(database)
 
@@ -144,8 +144,8 @@ class TestTheRolloverRefusesAnUndatedSpieltag:
                 spieltag(TARGET, 1, start=f"{TARGET}-03-01"),
                 spieltag(TARGET, 2, start=None),
             ],
-        ) as (database, client):
-            code = await refused_code(call_activate(database, client, TARGET))
+        ) as (database, _):
+            code = await refused_code(call_activate(database, TARGET))
             statuses = await statuses_now(database)
 
         assert code == Code.ACTIVATE_SPIELTAGE_UNDATED
@@ -165,8 +165,8 @@ async def test_a_level_knockout_match_refuses_the_rollover(mongo_replica_set_url
         mongo_replica_set_url,
         saisons=[saison_document(INCUMBENT, "active"), saison_document(TARGET, "future")],
         spiele=[spiel(TARGET, ergebnis=None), level],
-    ) as (database, client):
-        assert await refused_code(call_activate(database, client, TARGET)) == Code.ACTIVATE_SAISON_UNFINISHED
+    ) as (database, _):
+        assert await refused_code(call_activate(database, TARGET)) == Code.ACTIVATE_SAISON_UNFINISHED
         statuses = await statuses_now(database)
 
     assert statuses[INCUMBENT] == "active"

@@ -12,7 +12,6 @@ from app.core.codes import Code
 from app.core.exceptions import APIError
 from tests import documents
 from tests.database import a_clean_database
-from tests.handles import wired
 from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
@@ -86,8 +85,7 @@ async def re_date(database: AsyncDatabase, spieltag_id: ObjectId, *, start: str,
     answered = await patch_spieltag(
         spieltag_id=spieltag_id,
         spieltag_data=FLPatchSpieltagPayload(start=start, end=end, version=stored["version"]),
-        **wired(patch_spieltag, database),
-        db=database.client,
+        db=database,
     )
     saved = await database.spieltage.find_one({"_id": spieltag_id})
     # The editor's next save sends the answer's version, so one short of the stored count refuses it as stale.

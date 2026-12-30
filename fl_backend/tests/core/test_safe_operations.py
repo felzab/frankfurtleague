@@ -12,20 +12,19 @@ from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.core.collections import Collection
-from app.core.db import collection_dependency, get_snapshot_session
-from app.core.readonly import ReadCollection
+from app.core.db import get_database, get_snapshot_session
+from app.core.readonly import ReadCollection, ReadDatabase
 from app.core.routing import SAFE, SAFE_WHEN
 from tests.app_client import app_under_test
 from tests.core.app_source import api_routes
 
 # A handle every write goes through: a collection, or a database or client handing one out.
 WRITABLE = (AsyncCollection, AsyncDatabase, AsyncMongoClient)
-# The handles writing nothing: a read-only collection, and the request's snapshot session.
-READ_ONLY = (ReadCollection, AsyncClientSession)
+# The handles writing nothing: a read-only database or collection, and the request's snapshot session.
+READ_ONLY = (ReadDatabase, ReadCollection, AsyncClientSession)
 # The providers handing out the driver's own handle, narrowed to read-only by their consumer's annotation alone; any other
 # provider of a read-only handle is opened, since it could write through a writable one and hand it back typed read-only.
-FACTORIES = frozenset({*map(collection_dependency, Collection), get_snapshot_session})
+FACTORIES = frozenset({get_database, get_snapshot_session})
 # What a generator dependency is declared to return, of which FastAPI hands its consumer the yielded value.
 GENERATORS = (AsyncGenerator, AsyncIterator, Generator, Iterator)
 

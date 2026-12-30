@@ -285,7 +285,7 @@ async def pressed_in_turn(url: str, caplog: pytest.LogCaptureFixture) -> dict[st
     """Each press on one seeded league, in `PRESSES`' order, with what it alone wrote."""
 
     pressed: dict[str, Pressed] = {}
-    async with a_clean_database(url, DATABASE_NAME) as (_client, database):
+    async with a_clean_database(url, DATABASE_NAME) as (_, database):
         await seeded(database)
         async with app_client(url, app=app_under_test(DATABASE_NAME), now=NOW) as http:
             # In order: the Stellvertretung's objection meets the season row as the trainer's withdrawal left it.

@@ -27,7 +27,6 @@ from tests.documents import (
     spieler_document,
 )
 from tests.erasure import erased
-from tests.handles import wired
 from tests.isolation import refused_code
 from tests.stored import the_row
 from tests.worker import worker_database
@@ -88,9 +87,12 @@ async def id_of(database: AsyncDatabase, address: str) -> ObjectId:
     return (await the_row(database, Collection.BAN_LIST, {"address": address}))["_id"]
 
 
-async def lift(database: AsyncDatabase, client: AsyncMongoClient, ban_list_entry_id: ObjectId) -> None:
+async def lift(database: AsyncDatabase, ban_list_entry_id: ObjectId) -> None:
     with acting_as(ADMIN):
-        await delete_ban_list_entry(ban_list_entry_id=ban_list_entry_id, **wired(delete_ban_list_entry, database), db=client)
+        await delete_ban_list_entry(
+            ban_list_entry_id=ban_list_entry_id,
+            db=database,
+        )
 
 
 async def rows_of(database: AsyncDatabase) -> list[Mapping[str, Any]]:
@@ -179,7 +181,7 @@ class TestTheList:
         async with on_a_clean_list(mongo_replica_set_url) as (database, client):
             await ban(database, client)
             await ban(database, client, email=OTHER, ban_reason="Bleibt stehen")
-            listed = (await get_ban_list_entries(**wired(get_ban_list_entries, database))).ban_list
+            listed = (await get_ban_list_entries(db=database)).ban_list
             first, second, rows = await id_of(database, BANNED_RETYPED), await id_of(database, OTHER), listed
 
         assert sorted((row.id, row.address, row.ban_reason, row.created_at, row.last_day) for row in rows) == sorted(
@@ -208,7 +210,7 @@ class TestTheCheckASignInAsks:
             await ban(database, client)
 
             found = [
-                await address_is_barred(ban_list_collection=database[Collection.BAN_LIST], address=typed)
+                await address_is_barred(db=database, address=typed)
                 for typed in (BANNED, BANNED_RETYPED, "Zorbanax@BEISPIELSCHULE.EXAMPLE.ORG  ", OTHER)
             ]
 
@@ -223,7 +225,7 @@ class TestLiftingABan:
             await ban(database, client)
             await ban(database, client, email=OTHER, ban_reason="Bleibt stehen")
 
-            await lift(database, client, await id_of(database, BANNED_RETYPED))
+            await lift(database, await id_of(database, BANNED_RETYPED))
 
             found = [str(row["ban_reason"]) for row in await rows_of(database)]
 
@@ -236,7 +238,7 @@ class TestLiftingABan:
             await ban(database, client)
 
             with pytest.raises(DocumentNotFoundError):
-                await lift(database, client, ObjectId("6890a1b2c3d4e5f60794ffff"))
+                await lift(database, ObjectId("6890a1b2c3d4e5f60794ffff"))
 
             found = await database[Collection.BAN_LIST].count_documents({})
 
@@ -250,7 +252,7 @@ class TestTheLogOfABan:
         async with on_a_clean_list(mongo_replica_set_url) as (database, client):
             await ban(database, client)
             banned = await id_of(database, BANNED_RETYPED)
-            await lift(database, client, banned)
+            await lift(database, banned)
 
             rows = await database[Collection.ACTION_LOG].find().sort("_id", 1).to_list(None)
 
@@ -273,7 +275,7 @@ class TestAnErasureLeavesTheListStanding:
             # route that made one.
             pupil = spieler_document(ObjectId(), "Zorbanax", "Mustermann", email=BANNED_RETYPED, birth_date="2009-05-09")
             await database[Collection.SPIELER].insert_one(pupil)
-            await erased(database, client, BANNED, germany_now=NOW)
+            await erased(database, BANNED, germany_now=NOW)
 
             pupils_left, after = await database[Collection.SPIELER].count_documents({"_id": pupil["_id"]}), await rows_of(database)
 

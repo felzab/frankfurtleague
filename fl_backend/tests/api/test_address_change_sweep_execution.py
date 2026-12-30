@@ -12,7 +12,6 @@ from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.address_change.system_router import sweep_address_change
-from app.api.identity.lookup import MoveCollections
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.shared.schemas.bounds import ADDRESS_CHANGE_WAITING_PERIOD_DAYS
@@ -22,7 +21,7 @@ from tests.acts import deletions_of
 from tests.config import grants_for_the_suite
 from tests.database import a_clean_database
 from tests.documents import saison_document, schiedsrichter_document, spieler_document
-from tests.handles import wired
+from tests.handles import replacing
 from tests.isolation import InterleavedCollection
 from tests.stored import the_row
 from tests.whole_database import where_held
@@ -116,10 +115,9 @@ async def on_a_league(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMong
         yield database, client
 
 
-async def sweep(database: AsyncDatabase, client: AsyncMongoClient, **replaced: Any) -> Any:
+async def sweep(database: AsyncDatabase, **replaced: Any) -> Any:
     return await sweep_address_change(
-        collections=MoveCollections(**wired(MoveCollections, database, **replaced)),
-        db=client,
+        db=replacing(database, **replaced),
         germany_now=NOW,
     )
 
@@ -130,9 +128,11 @@ async def live(database: AsyncDatabase) -> list[ObjectId]:
 
 class TestALapsedChangeEndsOnceItsDeadlinePassed:
     async def test_its_address_goes_from_the_record_and_a_change_before_its_deadline_stands(self, mongo_replica_set_url: str):
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _):
             await stored(database, a_change(1, minted=MINTED_TO_HAVE_LAPSED), a_change(2, minted=MINTED_TO_LAPSE_TOMORROW))
-            answer = await sweep(database, client)
+            answer = await sweep(
+                database,
+            )
             ended = await the_row(database, Collection.ADDRESS_CHANGES, numbered(1))
 
             standing, held = await live(database), await where_held(database, pending(1), folded=True)
@@ -145,19 +145,28 @@ class TestALapsedChangeEndsOnceItsDeadlinePassed:
     async def test_a_page_s_lapses_write_one_row_with_their_count(self, mongo_replica_set_url: str):
         """No deletion stands without its row; one per change would fill a year's list with nothing an administrator asks of it."""
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _):
             await stored(database, a_change(1, minted=MINTED_TO_HAVE_LAPSED), a_change(2, minted=MINTED_TO_HAVE_LAPSED))
-            await sweep(database, client)
-            await sweep(database, client)
+            await sweep(
+                database,
+            )
+            await sweep(
+                database,
+            )
             rows = database[Collection.ACTION_LOG].find({"action": "retention.address_changes"})
             found = [(row["by"], row["count"], row["record_id"]) async for row in rows]
 
         assert found == [("system", 2, None)]
 
     async def test_a_waiting_change_is_no_lapse_and_stands_until_it_is_due(self, mongo_replica_set_url: str):
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _):
             await stored(database, confirmed_on(a_change(1, minted=MINTED_TO_HAVE_LAPSED), CONFIRMED_TO_WAIT))
-            answer, standing = await sweep(database, client), await live(database)
+            answer, standing = (
+                await sweep(
+                    database,
+                ),
+                await live(database),
+            )
 
         assert (answer.removed, answer.discarded, answer.effective) == (0, 0, 0)
         assert standing == [numbered(1)]
@@ -165,9 +174,11 @@ class TestALapsedChangeEndsOnceItsDeadlinePassed:
 
 class TestADueChangeTakesEffect:
     async def test_it_moves_the_person_and_names_whom_to_notify(self, mongo_replica_set_url: str):
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _):
             await a_due_person(database, 1)
-            answer = await sweep(database, client)
+            answer = await sweep(
+                database,
+            )
             addresses, notices = await database[Collection.SPIELER].distinct("email", {"first_name": "Quintessa"}), await owed(database)
 
         assert answer.effective == 1
@@ -175,10 +186,12 @@ class TestADueChangeTakesEffect:
         assert addresses == [pending(1)]
 
     async def test_a_change_finding_nothing_to_move_is_refused_alike(self, mongo_replica_set_url: str):
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _):
             await stored(database, confirmed_on(a_change(1, minted=MINTED_TO_HAVE_LAPSED), CONFIRMED_TO_BE_DUE))
             answer, notices, deletions = (
-                await sweep(database, client),
+                await sweep(
+                    database,
+                ),
                 await owed(database),
                 await deletions_of(database, "retention.address_changes"),
             )
@@ -191,7 +204,7 @@ class TestEachChangeIsJudgedAgainInItsTransaction:
     async def test_a_link_sent_again_after_the_read_keeps_its_change(self, mongo_replica_set_url: str):
         """End the change by its id alone rather than its lapsed terms and this fails: the fresh link and its address go."""
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _):
             await database[Collection.ADDRESS_CHANGES].insert_one(a_change(1, minted=MINTED_TO_HAVE_LAPSED))
 
             async def send_it_again() -> None:
@@ -202,7 +215,7 @@ class TestEachChangeIsJudgedAgainInItsTransaction:
             # Once the page read has answered and before any change's own transaction: the page read is the call's first
             # `aggregate`, and the rival runs once.
             changes = InterleavedCollection(database[Collection.ADDRESS_CHANGES], send_it_again, after="aggregate")
-            answer = await sweep(database, client, address_changes_collection=changes)
+            answer = await sweep(database, address_changes=changes)
 
             counts, standing = (answer.removed, answer.failed), await live(database)
 
@@ -245,12 +258,10 @@ class TestOneChangeHoldsBackNoOther:
         """Catch the database's failures alone and the call fails, the second change standing and the next pass stopping at the first again."""
 
         with caplog.at_level("ERROR"):
-            async with on_a_league(mongo_replica_set_url) as (database, client):
+            async with on_a_league(mongo_replica_set_url) as (database, _):
                 await a_due_person(database, 1)
                 await a_due_person(database, 2)
-                answer = await sweep(
-                    database, client, address_changes_collection=RaisesOnOneChange(database[Collection.ADDRESS_CHANGES], numbered(1))
-                )
+                answer = await sweep(database, address_changes=RaisesOnOneChange(database[Collection.ADDRESS_CHANGES], numbered(1)))
 
                 counts, standing = (answer.effective, answer.failed), await live(database)
 
@@ -263,12 +274,10 @@ class TestOneChangeHoldsBackNoOther:
         """The page's one transaction is its own step: raise through it and the due change behind it waits on nothing of its own."""
 
         with caplog.at_level("ERROR"):
-            async with on_a_league(mongo_replica_set_url) as (database, client):
+            async with on_a_league(mongo_replica_set_url) as (database, _):
                 await stored(database, a_change(1, minted=MINTED_TO_HAVE_LAPSED))
                 await a_due_person(database, 2)
-                answer = await sweep(
-                    database, client, address_changes_collection=RaisesOnOneChange(database[Collection.ADDRESS_CHANGES], numbered(1))
-                )
+                answer = await sweep(database, address_changes=RaisesOnOneChange(database[Collection.ADDRESS_CHANGES], numbered(1)))
 
                 counts, standing = (answer.removed, answer.effective, answer.failed), await live(database)
 

@@ -34,7 +34,6 @@ from tests.documents import (
     spieltag_document,
     team_document,
 )
-from tests.handles import wired
 from tests.session_headers import StampedHeaders
 from tests.stored import the_row
 from tests.worker import worker_database
@@ -151,7 +150,7 @@ async def _seed(database: AsyncDatabase) -> None:
 async def served(url: str) -> AsyncGenerator[tuple[AsyncClient, AsyncDatabase]]:
     """A freshly seeded database, served on the clock `NOW` reads."""
 
-    async with a_clean_database(url, DATABASE_NAME) as (_client, database):
+    async with a_clean_database(url, DATABASE_NAME) as (_, database):
         await _seed(database)
         async with app_client(url, app=app_under_test(DATABASE_NAME), now=NOW) as http:
             yield http, database
@@ -370,7 +369,7 @@ class TestAnEditorReadBeforeThePress:
         """The press moves no field the Spieler editor saves, so a count it raised would refuse that editor's next save for nothing."""
 
         async with served(mongo_replica_set_url) as (http, database):
-            read = await get_spieler_saison(spieler_id=PUPIL_OID, saison_id=ACTIVE_SAISON, **wired(get_spieler_saison, database))
+            read = await get_spieler_saison(spieler_id=PUPIL_OID, saison_id=ACTIVE_SAISON, db=database)
             pressed = await http.patch(PATCH_PATH, json=_payload(website_name=False), headers=_person(IDENTIFIER))
             # The editor's save as its page sends it, by an administrator the suite's grants hold, on the read's version.
             await database[Collection.GRANTS].insert_many(grants_for_the_suite())

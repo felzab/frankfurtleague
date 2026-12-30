@@ -1,17 +1,17 @@
 from datetime import datetime
 
 from pymongo.asynchronous.client_session import AsyncClientSession
-from pymongo.asynchronous.collection import AsyncCollection
+from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.grants.crud import owe_in_session, pull_the_list_to_judge
 from app.api.grants.services import compose_notice, in_effect
+from app.core.collections import Collection
 from app.core.crud import delete_many_from_db
 
 
 async def erase_grants_in_session(
     *,
-    grants_collection: AsyncCollection,
-    outbox_collection: AsyncCollection,
+    db: AsyncDatabase,
     # Folded.
     identifier: str,
     now: datetime,
@@ -24,7 +24,7 @@ async def erase_grants_in_session(
     """
 
     # Anchored, so an addition of this address landing beside the erasure conflicts, and the retry judges a grant it can see.
-    judged = await pull_the_list_to_judge(grants_collection=grants_collection, session=session)
+    judged = await pull_the_list_to_judge(db=db, session=session)
     # By equality, every grant being stored folded.
     grants = [grant for grant in judged if grant["address"] == identifier]
     grant_ids = [grant["_id"] for grant in grants]
@@ -38,7 +38,7 @@ async def erase_grants_in_session(
     ]
 
     if grant_ids:
-        await delete_many_from_db(collection=grants_collection, db_filter={"_id": {"$in": grant_ids}}, session=session)
+        await delete_many_from_db(collection=db[Collection.GRANTS], db_filter={"_id": {"$in": grant_ids}}, session=session)
 
     # After the removal, so the person is no holder told: every holder who remains is.
-    await owe_in_session(notices, outbox_collection=outbox_collection, grants_collection=grants_collection, now=now, session=session)
+    await owe_in_session(notices, db=db, now=now, session=session)

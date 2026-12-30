@@ -18,7 +18,6 @@ from app.shared.schemas.confirmation import FLTokenPayload
 from app.shared.tokens import hash_token
 from tests import documents
 from tests.database import a_clean_database
-from tests.handles import wired
 from tests.isolation import refused_code
 from tests.stored import the_row
 from tests.worker import worker_database
@@ -111,10 +110,10 @@ async def on_a_league(
 
 
 async def read_view(database: AsyncDatabase, token: str) -> Any:
-    return await get_confirmation_view(view_data=FLTokenPayload(token=token), **wired(get_confirmation_view, database), today=TODAY)
+    return await get_confirmation_view(view_data=FLTokenPayload(token=token), db=database, today=TODAY)
 
 
-async def answer(database: AsyncDatabase, client: AsyncMongoClient, token: str, *, today: str = TODAY, **overrides: Any) -> Any:
+async def answer(database: AsyncDatabase, token: str, *, today: str = TODAY, **overrides: Any) -> Any:
     body = {
         "token": token,
         "birth_date": AT_THE_FLOOR,
@@ -125,8 +124,7 @@ async def answer(database: AsyncDatabase, client: AsyncMongoClient, token: str, 
 
     return await post_confirmation(
         answer_data=FLRegistrierungConfirmationPayload.model_validate(body),
-        **wired(post_confirmation, database),
-        db=client,
+        db=database,
         today=today,
         germany_now=NOW,
     )
@@ -170,8 +168,8 @@ class TestWhatAConfirmationWrites:
     """One `$set`: the pairing lands whole, and the hash stays where it is."""
 
     async def test_the_date_and_the_whole_record_land_together(self, mongo_replica_set_url: str):
-        async with on_a_league(mongo_replica_set_url) as (database, client):
-            await answer(database, client, RAW)
+        async with on_a_league(mongo_replica_set_url) as (database, _):
+            await answer(database, RAW)
 
             document = await stored(database)
 
@@ -189,10 +187,10 @@ class TestTheLinkIsSpentByTheStamp:
     async def test_a_second_press_is_refused_and_the_first_answer_stands(self, mongo_replica_set_url: str):
         """The first answer grants the pictures, so a refused press that overwrote either half of the pair turns this red."""
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
-            await answer(database, client, RAW, website_media=True)
+        async with on_a_league(mongo_replica_set_url) as (database, _):
+            await answer(database, RAW, website_media=True)
 
-            code = await refused_code(answer(database, client, RAW, website_name=False, website_media=False))
+            code = await refused_code(answer(database, RAW, website_name=False, website_media=False))
             document = await stored(database)
             view = await read_view(database, RAW)
 
@@ -203,8 +201,8 @@ class TestTheLinkIsSpentByTheStamp:
     async def test_an_age_refusal_spends_nothing(self, mongo_replica_set_url: str):
         """A mistyped year is the commonest error on a date field, and a link voided by one has no remedy but registering again."""
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
-            code = await refused_code(answer(database, client, RAW, birth_date=A_DAY_SHORT))
+        async with on_a_league(mongo_replica_set_url) as (database, _):
+            code = await refused_code(answer(database, RAW, birth_date=A_DAY_SHORT))
             view = await read_view(database, RAW)
             document = await stored(database)
 
@@ -215,11 +213,11 @@ class TestTheLinkIsSpentByTheStamp:
     async def test_a_confirmed_pupil_pressing_again_after_the_deadline_is_told_the_answer_stands(self, mongo_replica_set_url: str):
         """Judged as the reopened link shows it: an expired link would tell them to doubt an answer that counted."""
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
-            await answer(database, client, RAW)
+        async with on_a_league(mongo_replica_set_url) as (database, _):
+            await answer(database, RAW)
 
             # The day after the seeded deadline.
-            code = await refused_code(answer(database, client, RAW, today="2026-04-03"))
+            code = await refused_code(answer(database, RAW, today="2026-04-03"))
 
         assert code == Code.CONFIRMATION_EXISTS
 
@@ -228,8 +226,8 @@ class TestTheLinkIsSpentByTheStamp:
             confirmation={**compose_confirmation(today="2026-03-20", deadline=YESTERDAY, mailed=True), "token_hashes": [TOKEN_HASH]}
         )
 
-        async with on_a_league(mongo_replica_set_url, registrierungen=[expired]) as (database, client):
-            code = await refused_code(answer(database, client, RAW))
+        async with on_a_league(mongo_replica_set_url, registrierungen=[expired]) as (database, _):
+            code = await refused_code(answer(database, RAW))
             document = await stored(database)
 
         assert code == Code.LINK_EXPIRED
@@ -241,8 +239,8 @@ class TestTheLinkIsSpentByTheStamp:
         decision = {"made_at": YESTERDAY, "reason": "other_person"}
         declined = registrierung_document(status="declined", decision=decision)
 
-        async with on_a_league(mongo_replica_set_url, registrierungen=[declined]) as (database, client):
-            code = await refused_code(answer(database, client, RAW))
+        async with on_a_league(mongo_replica_set_url, registrierungen=[declined]) as (database, _):
+            code = await refused_code(answer(database, RAW))
 
         assert code == Code.LINK_EXPIRED
 
@@ -250,7 +248,7 @@ class TestTheLinkIsSpentByTheStamp:
     async def test_a_departed_teams_link_reads_over_and_takes_no_answer(self, mongo_replica_set_url: str, route: str):
         """Its club takes no one in, so the pupil's answer would stand on a registration nobody can ever admit."""
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _):
             junction_row = {"saison_id": SAISON_ID, "team_id": TEAM_OID}
             if route == "austritt":
                 austritt = {"type": "rueckzug", "reason": "Schulwechsel", "date": YESTERDAY}
@@ -259,7 +257,7 @@ class TestTheLinkIsSpentByTheStamp:
                 # A replacement hands the club's row to another club, so it leaves no row rather than a record.
                 await database[Collection.SAISON_TEAMS].delete_one(junction_row)
             view = await read_view(database, RAW)
-            code = await refused_code(answer(database, client, RAW))
+            code = await refused_code(answer(database, RAW))
             document = await stored(database)
 
         assert (view.state, code) == ("expired", Code.LINK_EXPIRED)

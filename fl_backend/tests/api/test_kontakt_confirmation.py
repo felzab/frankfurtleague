@@ -26,10 +26,8 @@ from tests import documents
 from tests.bewerbung_routes import answered, viewed
 from tests.database import a_clean_database
 from tests.erasure import erased
-from tests.handles import wired
 from tests.isolation import refused_code
 from tests.outbox import MAIL_NOW, drained
-from tests.records import record_collections
 from tests.stored import the_row
 from tests.team_writes import replace_the_team, write_the_block, write_the_seat
 from tests.whole_database import where_held
@@ -169,7 +167,9 @@ class Mailed:
 async def mailed(database: AsyncDatabase, answer: Any, owed: list[Any] | None) -> Mailed:
     """The outbox drained as the frontend drains it, each mail matched to the person the answer names where it names one."""
 
-    mails = await drained(database, database.client)
+    mails = await drained(
+        database,
+    )
     links = [
         Link(
             seats=list(mail.data.seats),
@@ -222,8 +222,7 @@ async def resend(database: AsyncDatabase, seat: FLKontaktSeat, *, today: str = T
         team_id=TEAM_OID,
         saison_id=SAISON_ID,
         seat=seat,
-        **wired(resend_kontakt_confirmation, database),
-        db=database.client,
+        db=database,
         today=today,
         germany_now=MAIL_NOW,
     )
@@ -260,7 +259,6 @@ async def answer(
 
     return await answered(
         database,
-        database.client,
         body,
         today=today,
         germany_now=NOW,
@@ -273,7 +271,7 @@ async def row_now(database: AsyncDatabase, row_id: ObjectId = ROW_OID) -> Mappin
 
 async def seats_of(database: AsyncDatabase, client: AsyncMongoClient, email: str) -> list[tuple[str, str]]:
     async with client.start_session() as session:
-        subject = await roles_of(email, record_collections(database), session=session)
+        subject = await roles_of(email, database, session=session)
 
     return [(seat.saison_id, seat.seat) for seat in subject.seats]
 
@@ -512,7 +510,7 @@ class TestARowsPeopleLeavingTakeTheirLinks:
     async def test_an_erased_person_s_link_opens_nothing(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url) as (database, _):
             response = await save(database, THREE)
-            await erased(database, database.client, "jonas@example.com", germany_now=NOW)
+            await erased(database, "jonas@example.com", germany_now=NOW)
 
             code = await refused_code(read_view(database, response.confirmations[1].token))
 

@@ -44,7 +44,6 @@ from app.core.transactions import transaction_session
 from app.shared.tokens import hash_token
 from tests.database import a_clean_database
 from tests.documents import ban_document, kontakte_document, kontaktperson_document, registrierung_document, saison_team_document
-from tests.handles import wired
 from tests.outbox import MAIL_NOW
 from tests.stored import the_row
 from tests.worker import worker_database
@@ -106,7 +105,7 @@ async def owe(
 
     async def write(session: Any) -> None:
         await enqueue_mails(
-            outbox_collection=database[Collection.OUTBOX],
+            db=database,
             session=session,
             mails=[OwedMail(key=key, to=NORA, data=data, reference=reference if link else None, link=spec if link else None, team=team)],
             now=MAIL_NOW,
@@ -122,14 +121,10 @@ async def stored_by_key(database: AsyncDatabase, key: str) -> Mapping[str, Any]:
     return await the_row(database, Collection.OUTBOX, {"key": key})
 
 
-async def claimed(
-    database: AsyncDatabase, client: AsyncMongoClient, *, now: datetime = MAIL_NOW, began_at: datetime | None = None
-) -> FLOutboxHandoutResponse:
+async def claimed(database: AsyncDatabase, *, now: datetime = MAIL_NOW, began_at: datetime | None = None) -> FLOutboxHandoutResponse:
     return await post_handout(
         handout_data=FLOutboxHandoutPayload(began_at=now if began_at is None else began_at),
-        **wired(post_handout, database),
         db=database,
-        db_client=client,
         germany_now=now,
     )
 
@@ -151,7 +146,7 @@ async def reported(
             result=result,
             delivery_reason=delivery_reason,
         ),
-        **wired(post_result, database),
+        db=database,
         germany_now=now,
     )
 
@@ -176,7 +171,7 @@ class TestTheEnqueue:
             async def batch(*keys: str) -> None:
                 async def write(session: Any) -> None:
                     await enqueue_mails(
-                        outbox_collection=database[Collection.OUTBOX],
+                        db=database,
                         session=session,
                         mails=[OwedMail(key=key, to=NORA, data=BAN) for key in keys],
                         now=MAIL_NOW,
@@ -200,7 +195,14 @@ class TestTheDrain:
         async with on_a_database(mongo_replica_set_url) as (database, client):
             owed = {await owe(database, client, f"ban/{position}") for position in range(4)}
             async with asyncio.TaskGroup() as group:
-                drains = [group.create_task(claimed(database, client)) for _ in range(2)]
+                drains = [
+                    group.create_task(
+                        claimed(
+                            database,
+                        )
+                    )
+                    for _ in range(2)
+                ]
             first, second = ([mail.id for mail in drain.result().mails] for drain in drains)
 
         assert (set(first) & set(second), set(first) | set(second)) == (set(), owed)
@@ -210,9 +212,11 @@ class TestTheDrain:
 
         async with on_a_database(mongo_replica_set_url) as (database, client):
             row_id = await owe(database, client, "ban/1", link=True)
-            lost = await claimed(database, client)
-            inside = await claimed(database, client, now=MAIL_NOW + LEASE_DURATION - timedelta(seconds=1))
-            after = await claimed(database, client, now=MAIL_NOW + LEASE_DURATION)
+            lost = await claimed(
+                database,
+            )
+            inside = await claimed(database, now=MAIL_NOW + LEASE_DURATION - timedelta(seconds=1))
+            after = await claimed(database, now=MAIL_NOW + LEASE_DURATION)
             late = await reported(database, lost.lease, row_id, "sent")
             settled = await reported(database, after.lease, row_id, "sent")
             record = await database[Collection.REGISTRIERUNGEN].find_one({"_id": INVITATION})
@@ -255,7 +259,9 @@ class TestTheDrain:
                 )
             )
             minted = await owe(database, client, "seats/1", link=True, reference=reference, spec=spec)
-            first = await claimed(database, client)
+            first = await claimed(
+                database,
+            )
             record = await database[Collection.SAISON_TEAMS].find_one({"_id": saison_team})
 
             # A write through the emptied seat's null entry would be refused, aborting the claim for every row on it.
@@ -263,12 +269,16 @@ class TestTheDrain:
                 {"_id": saison_team}, {"$set": {"kontakte.ansprechperson": None, "kontakte.trainer_is_also": None}}
             )
             empty = await owe(database, client, "seats/2", link=True, reference=reference, spec=spec)
-            emptied = await claimed(database, client)
+            emptied = await claimed(
+                database,
+            )
             await database[Collection.SAISON_TEAMS].update_one(
                 {"_id": saison_team}, {"$set": {"kontakte.ansprechperson": seat("nachfolge@beispielschule.example.org")}}
             )
             continued = await owe(database, client, "seats/3", link=True, reference=reference, spec=spec)
-            handed_on = await claimed(database, client)
+            handed_on = await claimed(
+                database,
+            )
 
             dropped = [*emptied.mails, *handed_on.mails]
             states = [(await stored(database, row_id))["state"] for row_id in (empty, continued)]
@@ -308,7 +318,9 @@ class TestTheDrain:
                     saison_team_document(team.saison_id, team.team_id, "Eigen", "EIX", kontakte=kontakte_document(**seats))
                 )
             row_id = await owe(database, client, "club/1", data=BAN, team=team)
-            answer = await claimed(database, client)
+            answer = await claimed(
+                database,
+            )
 
             mails = [mail.id for mail in answer.mails]
             state = (await stored(database, row_id))["state"]
@@ -323,7 +335,9 @@ class TestTheDrain:
             code = await owe(database, client, "sign-in-code/1", data=FLSignInCodeData(kind="sign_in_code"))
             linked = await owe(database, client, "link/1", data=FLSignInCodeData(kind="sign_in_code"), link=True)
             ban = await owe(database, client, "ban/1")
-            answer = await claimed(database, client)
+            answer = await claimed(
+                database,
+            )
 
             handed = [mail.id for mail in answer.mails]
             rows = [await stored(database, row) for row in (code, linked)]
@@ -340,13 +354,15 @@ class TestTheDrain:
 
         async with on_a_database(mongo_replica_set_url) as (database, client):
             row_id = await owe(database, client, "ban/1")
-            first = await claimed(database, client)
+            first = await claimed(
+                database,
+            )
             failed = await reported(database, first.lease, row_id, "retry", delivery_reason="rate_limit_exceeded")
-            waiting = await claimed(database, client, now=MAIL_NOW + REPETITION_AFTER - timedelta(seconds=1))
+            waiting = await claimed(database, now=MAIL_NOW + REPETITION_AFTER - timedelta(seconds=1))
             # A drain still running past the wait: handed the mail again, a refusing provider would keep it going without an end.
-            same_drain = await claimed(database, client, now=MAIL_NOW + 2 * REPETITION_AFTER, began_at=MAIL_NOW)
+            same_drain = await claimed(database, now=MAIL_NOW + 2 * REPETITION_AFTER, began_at=MAIL_NOW)
             refused = (await stored(database, row_id))["delivery_reason"]
-            again = await claimed(database, client, now=MAIL_NOW + REPETITION_AFTER)
+            again = await claimed(database, now=MAIL_NOW + REPETITION_AFTER)
             await reported(database, again.lease, row_id, "sent", now=MAIL_NOW + REPETITION_AFTER)
 
             row = await stored(database, row_id)
@@ -361,12 +377,16 @@ class TestTheDrain:
 
         async with on_a_database(mongo_replica_set_url) as (database, client):
             older = await owe(database, client, "link/1", link=True, spec=replacing)
-            first = await claimed(database, client)
+            first = await claimed(
+                database,
+            )
             await reported(database, first.lease, older, "retry")
             newer = await owe(database, client, "link/2", link=True, spec=replacing)
-            second = await claimed(database, client)
+            second = await claimed(
+                database,
+            )
             await reported(database, second.lease, newer, "sent")
-            later = await claimed(database, client, now=MAIL_NOW + REPETITION_AFTER)
+            later = await claimed(database, now=MAIL_NOW + REPETITION_AFTER)
             record = await database[Collection.REGISTRIERUNGEN].find_one({"_id": INVITATION})
 
             older_state = (await stored(database, older))["state"]
@@ -385,7 +405,9 @@ class TestTheSignInCode:
             for position in range(PAGE):
                 await owe(database, client, f"ban/{position}")
             code = await owe(database, client, "sign-in-code/1", data=FLSignInCodeData(kind="sign_in_code"))
-            answer = await claimed(database, client)
+            answer = await claimed(
+                database,
+            )
 
             handed = [mail.id for mail in answer.mails]
 
@@ -396,15 +418,17 @@ class TestTheSignInCode:
 
         valid_until = MAIL_NOW + timedelta(minutes=10)
 
-        async with on_a_database(mongo_replica_set_url) as (database, client):
+        async with on_a_database(mongo_replica_set_url) as (database, _):
             await post_sign_in(
                 sign_in_data=FLOutboxSignInPayload(
                     to=NORA, data=FLSignInCodeData(kind="sign_in_code"), secret="chiffrat", valid_until=valid_until
                 ),
-                **wired(post_sign_in, database),
+                db=database,
                 germany_now=MAIL_NOW,
             )
-            first = await claimed(database, client)
+            first = await claimed(
+                database,
+            )
             (mail,) = first.mails
             failed = await reported(database, first.lease, mail.id, "retry")
 
@@ -420,13 +444,15 @@ class TestThePasskeyNotice:
     async def test_a_failed_send_hands_it_back(self, mongo_replica_set_url: str, kind: Literal["passkey_added", "passkey_erased"]):
         """Its holder never learns one was owed, so nothing would ask for it again: unlike a code, it is tried until its deadline."""
 
-        async with on_a_database(mongo_replica_set_url) as (database, client):
+        async with on_a_database(mongo_replica_set_url) as (database, _):
             await post_sign_in(
                 sign_in_data=FLOutboxSignInPayload(to=NORA, data=FLPasskeyData(kind=kind, instant=MAIL_NOW), secret=None, valid_until=None),
-                **wired(post_sign_in, database),
+                db=database,
                 germany_now=MAIL_NOW,
             )
-            first = await claimed(database, client)
+            first = await claimed(
+                database,
+            )
             (mail,) = first.mails
             failed = await reported(database, first.lease, mail.id, "retry")
 
@@ -441,7 +467,7 @@ class TestTheExpiry:
 
         async with on_a_database(mongo_replica_set_url) as (database, client):
             row_id = await owe(database, client, "ban/1")
-            answer = await claimed(database, client, now=settled_at)
+            answer = await claimed(database, now=settled_at)
             await reported(database, answer.lease, row_id, "sent", now=settled_at)
 
             row = await stored(database, row_id)
@@ -453,17 +479,19 @@ class TestTheDeliveryEvent:
     async def test_an_event_finds_its_row_before_the_report_and_a_state_never_moves_back(self, mongo_replica_set_url: str):
         async with on_a_database(mongo_replica_set_url) as (database, client):
             row_id = await owe(database, client, "ban/1", link=True)
-            answer = await claimed(database, client)
+            answer = await claimed(
+                database,
+            )
 
             async def event(state: FLOutboxDeliveryState, row: ObjectId = row_id) -> bool:
                 payload = FLOutboxEventPayload(id=row, state=state)
-                return (await post_event(event_data=payload, **wired(post_event, database))).applied
+                return (await post_event(event_data=payload, db=database)).applied
 
             # The provider's event can outrun the send's own report, which has then recorded nothing of the message.
             first = await event("undeliverable")
             await reported(database, answer.lease, row_id, "sent")
             applied = [first, await event("delayed"), await event("delivered"), await event("delivered", ObjectId())]
-            newest = await delivery_of(outbox_collection=database[Collection.OUTBOX], reference=REFERENCE)
+            newest = await delivery_of(db=database, reference=REFERENCE)
 
             row = await stored(database, row_id)
 

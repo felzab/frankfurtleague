@@ -10,7 +10,6 @@ from app.api.spieler.admin_router import get_spieler_saison
 from app.core.collections import Collection
 from tests.database import a_clean_database
 from tests.documents import rules_document, saison_document, saison_spieler_document, spieler_document
-from tests.handles import wired
 from tests.worker import worker_database
 
 DATABASE_NAME = worker_database("fl_spieler_admin_read_test")
@@ -42,7 +41,7 @@ async def on_a_league(url: str) -> AsyncGenerator[AsyncDatabase]:
 
 
 async def the_editor(database: AsyncDatabase, spieler_id: ObjectId, saison_id: str = SAISON_ID) -> Any:
-    return await get_spieler_saison(spieler_id=spieler_id, saison_id=saison_id, **wired(get_spieler_saison, database))
+    return await get_spieler_saison(spieler_id=spieler_id, saison_id=saison_id, db=database)
 
 
 @pytest.mark.db

@@ -18,16 +18,7 @@ from app.api.schiedsrichter.services import (
 from app.core.clock import utc_stamp
 from app.core.collections import Collection
 from app.core.crud import patch_one_in_db, pull_by_token, refuse, refuse_faults
-from app.core.dependencies import (
-    DBClient,
-    GermanDay,
-    GermanyNow,
-    SchiedsrichterCollection,
-    SchiedsrichterReadCollection,
-    SpielbestaetigungenCollection,
-    SpieleCollection,
-    TeamsReadCollection,
-)
+from app.core.dependencies import GermanDay, GermanyNow, ReadDb, WriteDb
 from app.core.exceptions import link_expired
 from app.core.journal import Journal
 from app.core.recording import ACT_BY_SCHIEDSRICHTER, record_act
@@ -52,12 +43,7 @@ router = APIRouter(
     summary="What one Schiedsrichter confirmation link opens",
     openapi_extra=SAFE,
 )
-async def get_confirmation_view(
-    view_data: FLTokenPayload,
-    schiedsrichter_collection: SchiedsrichterReadCollection,
-    teams_collection: TeamsReadCollection,
-    today: GermanDay,
-) -> FLSchiedsrichterConfirmationViewResponse:
+async def get_confirmation_view(view_data: FLTokenPayload, db: ReadDb, today: GermanDay) -> FLSchiedsrichterConfirmationViewResponse:
     """What this token opens: the link's state, a standing link's deadline, age bounds and entering club, and a confirmed one's day.
 
     A confirmed or an expired link is served in that state rather than refused, and the club is null for the league's
@@ -68,12 +54,12 @@ async def get_confirmation_view(
     token_hash = hash_token(view_data.token)
 
     raw = await pull_by_token(
-        collection=schiedsrichter_collection,
+        collection=db[Collection.SCHIEDSRICHTER],
         db_filter=build_token_filter(token_hash=token_hash),
         projection={**CONFIRMATION_FIELDS, "entered_by_team_id": 1},
     )
     # No snapshot: a club is retired rather than deleted, so its name stands.
-    team = await entering_club_name(teams_collection=teams_collection, entered_by_team_id=raw.get("entered_by_team_id"), session=None)
+    team = await entering_club_name(db=db, entered_by_team_id=raw.get("entered_by_team_id"), session=None)
 
     return confirmation_view(einwilligung=raw.get(EINWILLIGUNG_FIELD), confirmation=raw[CONFIRMATION_FIELD], team=team, today=today)
 
@@ -83,13 +69,7 @@ async def get_confirmation_view(
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Confirm one Schiedsrichter's entry and consent",
 )
-async def post_confirmation(
-    answer_data: FLSchiedsrichterConfirmationPayload,
-    schiedsrichter_collection: SchiedsrichterCollection,
-    db: DBClient,
-    today: GermanDay,
-    germany_now: GermanyNow,
-) -> None:
+async def post_confirmation(answer_data: FLSchiedsrichterConfirmationPayload, db: WriteDb, today: GermanDay, germany_now: GermanyNow) -> None:
     """Record a referee's own answer for the entry their link opens: their name, telephone number, date of birth and consent, in one update.
 
     The caller drops the cached fixture list after a successful answer, or a withheld name goes on being served for as
@@ -102,7 +82,7 @@ async def post_confirmation(
         """One transaction for a single update, so a second press landing between the read and the write is refused by the stamp."""
 
         raw = await pull_by_token(
-            collection=schiedsrichter_collection,
+            collection=db[Collection.SCHIEDSRICHTER],
             db_filter=build_token_filter(token_hash=token_hash),
             projection=CONFIRMATION_FIELDS,
             session=session,
@@ -119,7 +99,7 @@ async def post_confirmation(
         # before it is refused rather than saving its empty boxes over them; no fixture is written, since the fixture
         # list joins the name and the scope at read time.
         await patch_one_in_db(
-            collection=schiedsrichter_collection,
+            collection=db[Collection.SCHIEDSRICHTER],
             db_filter={"_id": raw["_id"]},
             update=compose_confirmation_update(
                 first_name=answer_data.first_name,
@@ -142,15 +122,7 @@ async def post_confirmation(
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Decline one Schiedsrichter's entry",
 )
-async def post_decline(
-    decline_data: FLTokenPayload,
-    schiedsrichter_collection: SchiedsrichterCollection,
-    spiele_collection: SpieleCollection,
-    spielbestaetigungen_collection: SpielbestaetigungenCollection,
-    db: DBClient,
-    today: GermanDay,
-    germany_now: GermanyNow,
-) -> None:
+async def post_decline(decline_data: FLTokenPayload, db: WriteDb, today: GermanDay, germany_now: GermanyNow) -> None:
     """Erase the entry the referee's link opens, on their objection.
 
     Its coming bookings are removed, and a played fixture's booking is kept naming nobody.
@@ -164,7 +136,7 @@ async def post_decline(
         """One transaction, so a consent landing between the read and the erasure conflicts rather than being erased unseen."""
 
         raw = await pull_by_token(
-            collection=schiedsrichter_collection,
+            collection=db[Collection.SCHIEDSRICHTER],
             db_filter=build_token_filter(token_hash=token_hash),
             projection=CONFIRMATION_FIELDS,
             session=session,
@@ -174,16 +146,9 @@ async def post_decline(
         if deadline_passed(deadline=raw[CONFIRMATION_FIELD]["deadline"], today=today):
             raise link_expired()
 
-        await erase_schiedsrichter_in_session(
-            schiedsrichter_collection=schiedsrichter_collection,
-            spiele_collection=spiele_collection,
-            spielbestaetigungen_collection=spielbestaetigungen_collection,
-            schiedsrichter_id=raw["_id"],
-            now=germany_now,
-            session=session,
-        )
+        await erase_schiedsrichter_in_session(db=db, schiedsrichter_id=raw["_id"], now=germany_now, session=session)
         # Nameless, as the pass's erasure is: the entry it would name is gone.
-        await record_act(collection=schiedsrichter_collection, action="schiedsrichter.objected", by=ACT_BY_SCHIEDSRICHTER, session=session)
+        await record_act(db=db, action="schiedsrichter.objected", by=ACT_BY_SCHIEDSRICHTER, session=session)
         # The restore's replay reads the erased record's id off this line and erases it again.
         journal.note("objection", [f"{Collection.SCHIEDSRICHTER}/{raw['_id']}"])
 

@@ -22,7 +22,6 @@ from tests.documents import (
     spieler_document,
     team_document,
 )
-from tests.handles import wired
 from tests.outbox import MAIL_NOW
 from tests.worker import worker_database
 
@@ -79,9 +78,7 @@ async def on_a_league(url: str) -> AsyncGenerator[AsyncDatabase]:
 
 async def release(database: AsyncDatabase) -> None:
     with acting_as(ADMIN):
-        await post_kader_release(
-            team_id=TEAM, saison_id=SAISON_ID, **wired(post_kader_release, database), db=database.client, today=TODAY, germany_now=MAIL_NOW
-        )
+        await post_kader_release(team_id=TEAM, saison_id=SAISON_ID, db=database, today=TODAY, germany_now=MAIL_NOW)
 
 
 async def release_one(database: AsyncDatabase, spieler_id: ObjectId) -> None:
@@ -89,15 +86,14 @@ async def release_one(database: AsyncDatabase, spieler_id: ObjectId) -> None:
         await post_spieler_release(
             spieler_id=spieler_id,
             saison_id=SAISON_ID,
-            **wired(post_spieler_release, database),
-            db=database.client,
+            db=database,
             today=TODAY,
             germany_now=MAIL_NOW,
         )
 
 
 async def waiting_in_the_editor(database: AsyncDatabase) -> list[ObjectId]:
-    read = await get_team_saison_admin(team_id=TEAM, saison_id=SAISON_ID, **wired(get_team_saison_admin, database), today=TODAY)
+    read = await get_team_saison_admin(team_id=TEAM, saison_id=SAISON_ID, db=database, today=TODAY)
     return [row.spieler_id for row in read.kader_waiting]
 
 

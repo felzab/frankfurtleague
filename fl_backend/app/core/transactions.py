@@ -12,6 +12,7 @@ import pymongo
 from pydantic import ValidationError
 from pymongo import AsyncMongoClient
 from pymongo.asynchronous.client_session import AsyncClientSession
+from pymongo.asynchronous.database import AsyncDatabase
 from pymongo.client_session_shared import _EmptyServerSession
 from pymongo.errors import OperationFailure, PyMongoError
 
@@ -114,11 +115,11 @@ async def transaction_session(client: AsyncMongoClient) -> AsyncGenerator[AsyncC
             raise
 
 
-async def transact[T](client: AsyncMongoClient, callback: Callable[[AsyncClientSession], Awaitable[T]]) -> T:
+async def transact[T](db: AsyncDatabase, callback: Callable[[AsyncClientSession], Awaitable[T]]) -> T:
     """`callback` in one transaction, which the driver runs again from its start on a write conflict or a transient error."""
 
     # A callback reads all it judges through `session`, and what every attempt must share, such as the press's instant, is made outside it.
-    async with transaction_session(client) as session:
+    async with transaction_session(db.client) as session:
         return await session.with_transaction(callback)
 
 
@@ -139,7 +140,7 @@ class Saved[T]:
 
 async def save_each[Row: Mapping[str, Any], T](
     *,
-    db: AsyncMongoClient,
+    db: AsyncDatabase,
     rows: Iterable[Row],
     # Run in a transaction of its own for each row, which it judges again there: the read naming the rows was taken
     # outside any.

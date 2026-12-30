@@ -105,8 +105,7 @@ async def on_a_league(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMong
 async def erase(database: AsyncDatabase, client: AsyncMongoClient) -> None:
     async def step(session: AsyncClientSession) -> None:
         await erase_grants_in_session(
-            grants_collection=database[Collection.GRANTS],
-            outbox_collection=database[Collection.OUTBOX],
+            db=database,
             identifier=ERIKA,
             now=NOW,
             session=session,
@@ -120,7 +119,7 @@ async def erase_the_mails(database: AsyncDatabase, client: AsyncMongoClient) -> 
     """The step that takes the notices about her, which runs after this one in the erasure."""
 
     async def step(session: AsyncClientSession) -> list[str]:
-        return await erase_the_mails_in_session(outbox_collection=database[Collection.OUTBOX], identifier=ERIKA, session=session)
+        return await erase_the_mails_in_session(db=database, identifier=ERIKA, session=session)
 
     async with client.start_session() as session:
         return await session.with_transaction(step)

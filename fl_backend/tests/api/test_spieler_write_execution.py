@@ -14,7 +14,6 @@ from app.core.crud import composite_version
 from app.core.exceptions import APIError, DocumentNotFoundError
 from tests.database import a_clean_database
 from tests.documents import EINWILLIGUNG, rules_document, saison_document, saison_spieler_document, saison_team_document, spieler_document
-from tests.handles import wired
 from tests.isolation import refused_code
 from tests.outbox import MAIL_NOW
 from tests.stored import the_row
@@ -109,17 +108,14 @@ async def save(
             },
             version=composite_version(*(document for document in (person, row) if document is not None)) if version is None else version,
         ),
-        **wired(patch_spieler_saison, database),
-        db=database.client,
+        db=database,
     )
 
 
 async def revive(database: AsyncDatabase, spieler_id: ObjectId) -> FLSaisonSpielerRow:
     """The return, answering the row as stored."""
 
-    await reactivate_saison_spieler(
-        spieler_id=spieler_id, saison_id=SAISON_ID, **wired(reactivate_saison_spieler, database), db=database.client, germany_now=MAIL_NOW
-    )
+    await reactivate_saison_spieler(spieler_id=spieler_id, saison_id=SAISON_ID, db=database, germany_now=MAIL_NOW)
 
     return FLSaisonSpielerRow.model_validate(await database.saison_spieler.find_one({"spieler_id": spieler_id, "saison_id": SAISON_ID}))
 
@@ -158,7 +154,7 @@ class TestTheOneSave:
 
         async with on_a_database(mongo_replica_set_url) as database:
             spieler_id = await self.seated(database)
-            read = await get_spieler_saison(spieler_id=spieler_id, saison_id=SAISON_ID, **wired(get_spieler_saison, database))
+            read = await get_spieler_saison(spieler_id=spieler_id, saison_id=SAISON_ID, db=database)
             key = "_id" if collection == "spieler" else "spieler_id"
             await database[collection].update_one({key: spieler_id}, {"$inc": {"version": 1}})
 
@@ -328,8 +324,7 @@ class TestAFinishedSaisonsKaderRow:
             removal = delete_saison_spieler(
                 spieler_id=spieler_id,
                 saison_id=SAISON_ID,
-                **wired(delete_saison_spieler, database),
-                db=database.client,
+                db=database,
                 today="2026-12-01",
                 germany_now=MAIL_NOW,
             )

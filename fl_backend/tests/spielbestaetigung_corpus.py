@@ -7,10 +7,8 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from bson import ObjectId
-from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.api.spielbestaetigungen.crud import PassCollections
 from app.api.spielbestaetigungen.schemas import (
     FLSpielbestaetigungSweepResponse,
 )
@@ -23,7 +21,7 @@ from app.api.spielbestaetigungen.system_router import (
 from app.core.collections import Collection
 from tests import documents
 from tests.documents import kontaktperson_document
-from tests.handles import wired
+from tests.handles import replacing
 from tests.outbox import drained
 from tests.spiel_saves import SCHEIN_VALID_UNTIL
 from tests.stored import the_row
@@ -181,12 +179,12 @@ class Pass:
         return sorted(address for address, _ in self.mails.get(kind, []))
 
 
-async def handed_out(database: AsyncDatabase, client: AsyncMongoClient, answer: FLSpielbestaetigungSweepResponse, *, now: datetime) -> Pass:
+async def handed_out(database: AsyncDatabase, answer: FLSpielbestaetigungSweepResponse, *, now: datetime) -> Pass:
     """Drains the Postausgang and sorts what it handed out by kind, each club's requests gathered by their row."""
 
     pass_ = Pass(answer=answer)
     requests: dict[Any, Request] = {}
-    for mail in await drained(database, client, now=now):
+    for mail in await drained(database, now=now):
         data = mail.data.model_dump()
         # A fixture mail carries no link: the club answers on its own pages, signed in.
         assert mail.token is None, data["kind"]
@@ -202,20 +200,17 @@ async def handed_out(database: AsyncDatabase, client: AsyncMongoClient, answer: 
     return pass_
 
 
-async def a_pass(database: AsyncDatabase, client: AsyncMongoClient, *, today: str = TODAY, **replaced: Any) -> FLSpielbestaetigungSweepResponse:
+async def a_pass(database: AsyncDatabase, *, today: str = TODAY, **replaced: Any) -> FLSpielbestaetigungSweepResponse:
     """One pass as the endpoint runs it at `clock_of(today)`, any collection replaced by name, and nothing drained."""
 
     return await sweep_spielbestaetigungen(
-        collections=PassCollections(**wired(PassCollections, database, **replaced)),
-        saisons_collection=database[Collection.SAISONS],
-        db=client,
+        db=replacing(database, **replaced),
         germany_now=clock_of(today),
     )
 
 
 async def sweep(
     database: AsyncDatabase,
-    client: AsyncMongoClient,
     *,
     today: str = TODAY,
     passed_over: int = 0,
@@ -223,10 +218,10 @@ async def sweep(
 ) -> Pass:
     """One pass and the drain after it, asserting how many rows it passed over, so a case seeing nothing minted sees it for its reason."""
 
-    answer = await a_pass(database, client, today=today, **replaced)
+    answer = await a_pass(database, today=today, **replaced)
     assert answer.failed == passed_over, answer
 
-    return await handed_out(database, client, answer, now=clock_of(today))
+    return await handed_out(database, answer, now=clock_of(today))
 
 
 async def rows(database: AsyncDatabase, **db_filter: Any) -> list[Mapping[str, Any]]:

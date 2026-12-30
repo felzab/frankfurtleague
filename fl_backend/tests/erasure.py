@@ -1,36 +1,25 @@
-"""A person's erasure run outside a request by the person route's or the administrator route's own function, collections by name."""
+"""A person's erasure run outside a request by the person route's or the administrator route's own function."""
 
 from collections.abc import Iterable, Mapping, Sequence
 from datetime import datetime
 from typing import Any
 
-from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.api.identity.lookup import ErasureCollections
 from app.api.identity.person_router import post_account_erasure
 from app.core.collections import Collection
 from app.shared.folding import sign_in_identifier
 from app.shared.schemas.literals import KONTAKT_SEATS
-from tests.handles import wired
+from tests.handles import replacing
 
 
-def erasure_collections(database: AsyncDatabase | Mapping[Collection, Any], **replaced: Any) -> ErasureCollections:
-    """The erasure's bundle as a request holds it, over one database or a mapping of stand-ins, any handle replaced by name."""
-
-    return ErasureCollections(**wired(ErasureCollections, database, **replaced))
-
-
-async def erased(
-    database: AsyncDatabase | Mapping[Collection, Any], client: AsyncMongoClient, address: str, *, germany_now: datetime, **replaced: Any
-) -> None:
+async def erased(database: AsyncDatabase, address: str, *, germany_now: datetime, **replaced: Any) -> None:
     """Every record `address` holds, erased by the person route's own function, any collection replaced by name."""
 
     await post_account_erasure(
         # Folded as the route's binder folds the signed address: handed on as typed, it would match no stored record.
         identifier=sign_in_identifier(address),
-        collections=erasure_collections(database, **replaced),
-        db=client,
+        db=replacing(database, **replaced),
         germany_now=germany_now,
     )
 

@@ -36,23 +36,13 @@ from app.api.address_change.services import (
 )
 from app.api.grants.crud import pull_the_list_to_judge, read_grants
 from app.api.grants.guard import ADMIN_TIER
-from app.api.identity.lookup import SubjectLookup
 from app.api.identity.services import address_change_viewable_denied, find_off_limits_refusal
 from app.api.outbox.schemas import FLOutboxStatus
+from app.core.collections import Collection
 from app.core.crud import aggregate_many_from_db, patch_one_in_db, post_one_to_db, refuse, refuse_faults
-from app.core.dependencies import (
-    AddressChangeCollection,
-    AddressChangeReadCollection,
-    DBClient,
-    GermanyNow,
-    GrantsCollection,
-    GrantsReadCollection,
-    OutboxCollection,
-    OutboxReadCollection,
-    SnapshotSession,
-)
+from app.core.dependencies import GermanyNow, ReadDb, SnapshotSession, WriteDb
 from app.core.exceptions import DocumentNotFoundError, as_judged_on_stored_state
-from app.core.readonly import ReadCollection
+from app.core.readonly import ReadDatabase
 from app.core.recording import record_act
 from app.core.routing import SAFE_WHEN, DryRun, by_id
 from app.core.security import ActorEmail
@@ -66,12 +56,10 @@ router = APIRouter(
 )
 
 
-async def _pull_the_change(
-    address_changes_collection: ReadCollection, address_change_id: Any, *, session: AsyncClientSession | None
-) -> Mapping[str, Any]:
+async def _pull_the_change(db: ReadDatabase, address_change_id: Any, *, session: AsyncClientSession | None) -> Mapping[str, Any]:
     """The change an id names, ended or not: 404 where none is kept, `address_change_ended` where it ended."""
 
-    record = await address_changes_collection.find_one({"_id": address_change_id}, session=session)
+    record = await db[Collection.ADDRESS_CHANGES].find_one({"_id": address_change_id}, session=session)
     if record is None:
         raise DocumentNotFoundError()
     if record.get("ended") is not None:
@@ -80,10 +68,10 @@ async def _pull_the_change(
     return record
 
 
-async def _refuse_an_address_off_limits(identifier: str, *, actor: str, grants_collection: ReadCollection, session: AsyncClientSession) -> None:
+async def _refuse_an_address_off_limits(identifier: str, *, actor: str, db: ReadDatabase, session: AsyncClientSession) -> None:
     """`own_address` and `admin_address` as gates, for the address a stored change names: an act by its id sends no box."""
 
-    grants = await read_grants(grants_collection=grants_collection, session=session)
+    grants = await read_grants(db=db, session=session)
     refuse(as_judged_on_stored_state(find_off_limits_refusal(identifier=identifier, actor=actor, grants=grants, path=("address",))))
 
 
@@ -108,22 +96,17 @@ def _open_change(
     summary="List the running address changes",
 )
 async def get_address_changes(
-    address_changes_collection: AddressChangeReadCollection,
-    outbox_collection: OutboxReadCollection,
-    grants_collection: GrantsReadCollection,
-    session: SnapshotSession,
-    operator: ActorEmail,
-    germany_now: GermanyNow,
+    db: ReadDb, session: SnapshotSession, operator: ActorEmail, germany_now: GermanyNow
 ) -> FLAddressChangeAdminListResponse:
     """Every running change this administrator may act on, newest first, with its two addresses and the step it waits on."""
 
     # Read whole: a capped list would hide a running change, each lasting days at most and an ended one holding no address.
     rows = await aggregate_many_from_db(
-        collection=address_changes_collection,
+        collection=db[Collection.ADDRESS_CHANGES],
         pipeline=[{"$match": dict(LIVE_KEYED_TERMS)}, {"$sort": {"_id": -1}}],
         session=session,
     )
-    grants = await read_grants(grants_collection=grants_collection, session=session)
+    grants = await read_grants(db=db, session=session)
     tiers = {str(grant["address"]): grant["admin_tier"] for grant in grants}
 
     return FLAddressChangeAdminListResponse(
@@ -131,7 +114,7 @@ async def get_address_changes(
             _open_change(
                 row,
                 holder=tiers.get(str(row["address"])),
-                delivery=await state_of_the_link(outbox_collection=outbox_collection, address_change_id=row["_id"], session=session),
+                delivery=await state_of_the_link(db=db, address_change_id=row["_id"], session=session),
                 now=germany_now,
             )
             for row in rows
@@ -149,11 +132,7 @@ async def get_address_changes(
 )
 async def post_address_change_admin(
     address_change_data: FLAddressChangeAdminPayload,
-    address_changes_collection: AddressChangeCollection,
-    records: SubjectLookup,
-    grants_collection: GrantsCollection,
-    outbox_collection: OutboxCollection,
-    db: DBClient,
+    db: WriteDb,
     session: SnapshotSession,
     operator: ActorEmail,
     germany_now: GermanyNow,
@@ -171,20 +150,15 @@ async def post_address_change_admin(
     async def judge(session: AsyncClientSession) -> None:
         # First, as a gate though a box holds the address: no phrase words an address holding nothing, so its sentence
         # stands on the status line.
-        holdings = await read_the_holdings(identifier, records=records, grants_collection=grants_collection, session=session)
+        holdings = await read_the_holdings(identifier, db=db, session=session)
         if holdings.empty:
             raise nothing_to_change()
 
-        grants = await read_grants(grants_collection=grants_collection, session=session)
+        grants = await read_grants(db=db, session=session)
         unchanged = find_unchanged_refusal(address=identifier, folded=email)
         # Taken only where the address is a new one, judged as the confirmation judges it; a banned new address is refused
         # nothing, its link stopping at the hand-out.
-        taken = unchanged is None and await address_taken(
-            email,
-            records=records,
-            grants_collection=grants_collection,
-            session=session,
-        )
+        taken = unchanged is None and await address_taken(email, db=db, session=session)
         refuse_faults(
             find_off_limits_refusal(identifier=identifier, actor=operator, grants=grants, path=("address",)),
             unchanged,
@@ -199,40 +173,17 @@ async def post_address_change_admin(
         await judge(session)
         # Anchored on the grants: with no row in common, a grant's addition and this start would both land, leaving a change at
         # a grant nobody could start it on.
-        await pull_the_list_to_judge(grants_collection=grants_collection, session=session)
-        await replace_the_live_change_in_session(
-            identifier,
-            address_changes_collection=address_changes_collection,
-            grants_collection=grants_collection,
-            outbox_collection=outbox_collection,
-            now=germany_now,
-            session=session,
-        )
+        await pull_the_list_to_judge(db=db, session=session)
+        await replace_the_live_change_in_session(identifier, db=db, now=germany_now, session=session)
         record = compose_record(address=identifier, email=email, now=germany_now)
         # Two starts on one address meet at `uniq_address_change_address` as a write conflict, which the transaction retries.
-        address_change_id = (await post_one_to_db(collection=address_changes_collection, document=record, session=session)).inserted_id
+        address_change_id = (await post_one_to_db(collection=db[Collection.ADDRESS_CHANGES], document=record, session=session)).inserted_id
         # The notice first and the link after, as the address on file is told before the new mailbox can answer.
-        await owe_the_notice_in_session(
-            address_change_id=address_change_id,
-            address=identifier,
-            outbox_collection=outbox_collection,
-            now=germany_now,
-            session=session,
-        )
+        await owe_the_notice_in_session(address_change_id=address_change_id, address=identifier, db=db, now=germany_now, session=session)
         await owe_the_link_in_session(
-            address_change_id=address_change_id,
-            email=email,
-            valid_until=record["valid_until"],
-            outbox_collection=outbox_collection,
-            now=germany_now,
-            session=session,
+            address_change_id=address_change_id, email=email, valid_until=record["valid_until"], db=db, now=germany_now, session=session
         )
-        await record_act(
-            collection=address_changes_collection,
-            action="address_change.started",
-            record_id=address_change_id,
-            session=session,
-        )
+        await record_act(db=db, action="address_change.started", record_id=address_change_id, session=session)
 
     # One transaction over the judgement and the write: a record written outside it would stand with a live link an
     # administrator was then told had been refused.
@@ -244,16 +195,7 @@ async def post_address_change_admin(
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Send a pending address a fresh link",
 )
-async def resend_confirmation(
-    address_change_id: CustomObjectId,
-    address_changes_collection: AddressChangeCollection,
-    outbox_collection: OutboxCollection,
-    records: SubjectLookup,
-    grants_collection: GrantsCollection,
-    db: DBClient,
-    operator: ActorEmail,
-    germany_now: GermanyNow,
-) -> None:
+async def resend_confirmation(address_change_id: CustomObjectId, db: WriteDb, operator: ActorEmail, germany_now: GermanyNow) -> None:
     """Mail the new mailbox a fresh link for the change this id names, its deadline restarting now.
 
     The previous link stops working once the fresh one is handed out, and only a change waiting on the new mailbox has a
@@ -262,22 +204,17 @@ async def resend_confirmation(
 
     async def judge_and_remint_the_change(session: AsyncClientSession) -> None:
         # The change the id names alone, so a page showing a change since replaced re-sends nothing.
-        record = await _pull_the_change(address_changes_collection, address_change_id, session=session)
+        record = await _pull_the_change(db, address_change_id, session=session)
         identifier = str(record["address"])
         # Gates, both: the re-send sends no address, so the stored change's two name no box.
-        await _refuse_an_address_off_limits(identifier, actor=operator, grants_collection=grants_collection, session=session)
+        await _refuse_an_address_off_limits(identifier, actor=operator, db=db, session=session)
         email = str(record["email"])
-        taken = await address_taken(
-            email,
-            records=records,
-            grants_collection=grants_collection,
-            session=session,
-        )
+        taken = await address_taken(email, db=db, session=session)
         refuse(as_judged_on_stored_state(find_taken_refusal(taken=taken)))
         # The filter is the judgement, a confirmed change being the 404 here, and a lapsed link is no refusal until the
         # hourly pass ends the change.
         updated = await patch_one_in_db(
-            collection=address_changes_collection,
+            collection=db[Collection.ADDRESS_CHANGES],
             db_filter={"_id": address_change_id, **LIVE_TERMS, **RESENDABLE_TERMS},
             update=compose_link_update(now=germany_now),
             session=session,
@@ -286,12 +223,7 @@ async def resend_confirmation(
         assert valid_until is not None
 
         await owe_the_link_in_session(
-            address_change_id=address_change_id,
-            email=email,
-            valid_until=valid_until,
-            outbox_collection=outbox_collection,
-            now=germany_now,
-            session=session,
+            address_change_id=address_change_id, email=email, valid_until=valid_until, db=db, now=germany_now, session=session
         )
 
     await transact(db, judge_and_remint_the_change)
@@ -302,15 +234,7 @@ async def resend_confirmation(
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Discard a pending address change",
 )
-async def delete_address_change(
-    address_change_id: CustomObjectId,
-    address_changes_collection: AddressChangeCollection,
-    grants_collection: GrantsCollection,
-    outbox_collection: OutboxCollection,
-    db: DBClient,
-    operator: ActorEmail,
-    germany_now: GermanyNow,
-) -> None:
+async def delete_address_change(address_change_id: CustomObjectId, db: WriteDb, operator: ActorEmail, germany_now: GermanyNow) -> None:
     """Discard the change this id names, the address on file staying.
 
     A holder's change in its wait tells every holder, and nobody else is mailed.
@@ -318,22 +242,10 @@ async def delete_address_change(
 
     async def discard_the_change(session: AsyncClientSession) -> None:
         # The change the id names alone, so a page showing a change since replaced discards nothing.
-        record = await _pull_the_change(address_changes_collection, address_change_id, session=session)
-        await _refuse_an_address_off_limits(str(record["address"]), actor=operator, grants_collection=grants_collection, session=session)
-        await end_the_change_in_session(
-            address_changes_collection=address_changes_collection,
-            db_filter={"_id": address_change_id},
-            kind="discarded",
-            now=germany_now,
-            session=session,
-        )
-        await tell_the_holders_of_the_end_in_session(
-            record,
-            grants_collection=grants_collection,
-            outbox_collection=outbox_collection,
-            now=germany_now,
-            session=session,
-        )
-        await record_act(collection=address_changes_collection, action="address_change.discarded", record_id=address_change_id, session=session)
+        record = await _pull_the_change(db, address_change_id, session=session)
+        await _refuse_an_address_off_limits(str(record["address"]), actor=operator, db=db, session=session)
+        await end_the_change_in_session(db=db, db_filter={"_id": address_change_id}, kind="discarded", now=germany_now, session=session)
+        await tell_the_holders_of_the_end_in_session(record, db=db, now=germany_now, session=session)
+        await record_act(db=db, action="address_change.discarded", record_id=address_change_id, session=session)
 
     await transact(db, discard_the_change)

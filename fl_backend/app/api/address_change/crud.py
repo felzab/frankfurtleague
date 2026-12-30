@@ -8,7 +8,7 @@ from typing import Any, Final, Literal
 
 from bson import ObjectId
 from pymongo.asynchronous.client_session import AsyncClientSession
-from pymongo.asynchronous.collection import AsyncCollection
+from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.action_log.crud import reattribute_administrator_in_session
 from app.api.address_change.services import (
@@ -20,7 +20,6 @@ from app.api.address_change.services import (
 from app.api.grants.crud import move_the_grant_in_session, owe_in_session
 from app.api.grants.schemas import FLGrantNoticeStage
 from app.api.grants.services import compose_notice
-from app.api.identity.lookup import MoveCollections, RecordCollections
 from app.api.identity.services import is_own_schiedsrichter, is_own_spieler, own_seats
 from app.api.kontakte.services import rows_seating
 from app.api.outbox.crud import delivery_of
@@ -55,7 +54,7 @@ from app.core.crud import (
     patch_one_in_db,
 )
 from app.core.exceptions import APIError, link_expired
-from app.core.readonly import ReadCollection
+from app.core.readonly import ReadCollection, ReadDatabase
 from app.core.recording import record_act
 from app.shared.einwilligung import is_confirmed
 from app.shared.folding import sign_in_identifier
@@ -89,25 +88,19 @@ class Holdings:
         return not (self.spieler or self.schiedsrichter or self.seats or self.bewerbung_seats or self.registrierungen or self.grant)
 
 
-async def live_grant_of(identifier: str, *, grants_collection: ReadCollection, session: AsyncClientSession | None) -> Mapping[str, Any] | None:
+async def live_grant_of(identifier: str, *, db: ReadDatabase, session: AsyncClientSession | None) -> Mapping[str, Any] | None:
     """The grant this folded address holds, by `uniq_grant_address`'s equality."""
 
-    return await grants_collection.find_one({"address": identifier}, session=session)
+    return await db[Collection.GRANTS].find_one({"address": identifier}, session=session)
 
 
-async def read_the_holdings(
-    identifier: str,
-    *,
-    records: RecordCollections,
-    grants_collection: ReadCollection,
-    session: AsyncClientSession | None,
-) -> Holdings:
+async def read_the_holdings(identifier: str, *, db: ReadDatabase, session: AsyncClientSession | None) -> Holdings:
     """Everything `identifier` holds as its person's own, read unbounded in the writing transaction's `session`, `None` for a read alone."""
 
     identifier = sign_in_identifier(identifier)
-    spieler = await records.spieler_collection.find_one(build_self_pupil_filter(identifier), projection=dict(_SPIELER_FIELDS), session=session)
+    spieler = await db[Collection.SPIELER].find_one(build_self_pupil_filter(identifier), projection=dict(_SPIELER_FIELDS), session=session)
     schiedsrichter = await aggregate_many_from_db(
-        collection=records.schiedsrichter_collection,
+        collection=db[Collection.SCHIEDSRICHTER],
         pipeline=[
             {"$match": build_self_schiedsrichter_filter(identifier)},
             {"$project": dict(_SCHIEDSRICHTER_FIELDS)},
@@ -116,19 +109,19 @@ async def read_the_holdings(
         session=session,
     )
     seat_rows = await aggregate_many_from_db(
-        collection=records.saison_teams_collection,
+        collection=db[Collection.SAISON_TEAMS],
         pipeline=[{"$match": rows_seating(identifier)}, {"$project": dict(_SEAT_FIELDS)}, {"$sort": {"_id": 1}}],
         session=session,
     )
     # Every status: a declined application keeps its seats until its own clock, and the erasure of the new address reaches
     # them only there.
     bewerbung_rows = await aggregate_many_from_db(
-        collection=records.bewerbungen_collection,
+        collection=db[Collection.BEWERBUNGEN],
         pipeline=[{"$match": rows_seating(identifier)}, {"$project": {"kontakte": 1, "confirmations": 1}}, {"$sort": {"_id": 1}}],
         session=session,
     )
     registrierungen = await aggregate_many_from_db(
-        collection=records.registrierungen_collection,
+        collection=db[Collection.REGISTRIERUNGEN],
         pipeline=[
             {"$match": build_erasure_registrierung_filter(identifier)},
             {"$project": dict(_REGISTRIERUNG_FIELDS)},
@@ -144,24 +137,22 @@ async def read_the_holdings(
         seats=[(row, tuple(seats)) for row in seat_rows if (seats := own_seats(row, identifier))],
         bewerbung_seats=[(row, tuple(seats)) for row in bewerbung_rows if (seats := own_seats(row, identifier))],
         registrierungen=registrierungen,
-        grant=await live_grant_of(identifier, grants_collection=grants_collection, session=session),
+        grant=await live_grant_of(identifier, db=db, session=session),
     )
 
 
-async def address_taken(
-    email: str, *, records: RecordCollections, grants_collection: ReadCollection, session: AsyncClientSession | None
-) -> bool:
+async def address_taken(email: str, *, db: ReadDatabase, session: AsyncClientSession | None) -> bool:
     """Whether any entry names the new address, confirmed or not, which refuses the change."""
 
     folded = sign_in_identifier(email)
     reads: list[tuple[ReadCollection, Mapping[str, Any]]] = [
-        (records.spieler_collection, build_self_pupil_filter(folded)),
-        (records.schiedsrichter_collection, build_self_schiedsrichter_filter(folded)),
-        (records.saison_teams_collection, rows_seating(folded)),
-        (records.bewerbungen_collection, rows_seating(folded)),
-        (records.registrierungen_collection, build_erasure_registrierung_filter(folded)),
+        (db[Collection.SPIELER], build_self_pupil_filter(folded)),
+        (db[Collection.SCHIEDSRICHTER], build_self_schiedsrichter_filter(folded)),
+        (db[Collection.SAISON_TEAMS], rows_seating(folded)),
+        (db[Collection.BEWERBUNGEN], rows_seating(folded)),
+        (db[Collection.REGISTRIERUNGEN], build_erasure_registrierung_filter(folded)),
         # As stored, as the account sweep reads it: a row the comparison has not seen yet still keeps an account.
-        (grants_collection, {"address": folded}),
+        (db[Collection.GRANTS], {"address": folded}),
     ]
     # One read at a time, as a session runs them: `$unionWith` would send one command, and no transaction takes it.
     for collection, db_filter in reads:
@@ -171,12 +162,10 @@ async def address_taken(
     return False
 
 
-async def a_confirmed_person_stands_at(
-    email: str, *, records: RecordCollections, grants_collection: ReadCollection, session: AsyncClientSession | None
-) -> bool:
+async def a_confirmed_person_stands_at(email: str, *, db: ReadDatabase, session: AsyncClientSession | None) -> bool:
     """Whether an entry a person confirmed names this address."""
 
-    held = await read_the_holdings(email, records=records, grants_collection=grants_collection, session=session)
+    held = await read_the_holdings(email, db=db, session=session)
 
     return bool(
         (held.spieler is not None and is_own_spieler(held.spieler))
@@ -189,7 +178,7 @@ async def a_confirmed_person_stands_at(
 
 async def end_the_change_in_session(
     *,
-    address_changes_collection: AsyncCollection,
+    db: AsyncDatabase,
     # The judgement: a change it matches not is a miss, `DocumentNotFoundError`, before any write.
     db_filter: Mapping[str, Any],
     kind: FLAddressChangeEndKind,
@@ -199,42 +188,22 @@ async def end_the_change_in_session(
     """End one live change: the one body every ending runs."""
 
     await patch_one_in_db(
-        collection=address_changes_collection,
+        collection=db[Collection.ADDRESS_CHANGES],
         db_filter={**db_filter, **LIVE_TERMS},
         update=compose_end_update(kind=kind, now=now),
         session=session,
     )
 
 
-async def replace_the_live_change_in_session(
-    address: str,
-    *,
-    address_changes_collection: AsyncCollection,
-    grants_collection: AsyncCollection,
-    outbox_collection: AsyncCollection,
-    now: datetime,
-    session: AsyncClientSession,
-) -> None:
+async def replace_the_live_change_in_session(address: str, *, db: AsyncDatabase, now: datetime, session: AsyncClientSession) -> None:
     """End the address's live change, if it has one, for the change taking its place, telling the holders of a holder's."""
 
-    live = await address_changes_collection.find_one(build_address_filter(address), session=session)
+    live = await db[Collection.ADDRESS_CHANGES].find_one(build_address_filter(address), session=session)
     if live is None:
         return
 
-    await end_the_change_in_session(
-        address_changes_collection=address_changes_collection,
-        db_filter={"_id": live["_id"]},
-        kind="replaced",
-        now=now,
-        session=session,
-    )
-    await tell_the_holders_of_the_end_in_session(
-        live,
-        grants_collection=grants_collection,
-        outbox_collection=outbox_collection,
-        now=now,
-        session=session,
-    )
+    await end_the_change_in_session(db=db, db_filter={"_id": live["_id"]}, kind="replaced", now=now, session=session)
+    await tell_the_holders_of_the_end_in_session(live, db=db, now=now, session=session)
 
 
 # Why the effect is refused, in the order the link's view ranks its states.
@@ -253,29 +222,19 @@ def _reference(address_change_id: ObjectId) -> FLOutboxReference:
     return FLOutboxReference(collection=Collection.ADDRESS_CHANGES, id=address_change_id, seat=None)
 
 
-async def state_of_the_link(
-    *, outbox_collection: ReadCollection, address_change_id: ObjectId, session: AsyncClientSession | None
-) -> FLOutboxStatus | None:
+async def state_of_the_link(*, db: ReadDatabase, address_change_id: ObjectId, session: AsyncClientSession | None) -> FLOutboxStatus | None:
     """What became of the new mailbox's last link mail, never the address on file's notice owed about the same change."""
 
-    return await delivery_of(
-        outbox_collection=outbox_collection, reference=_reference(address_change_id), kind="address_change_link", session=session
-    )
+    return await delivery_of(db=db, reference=_reference(address_change_id), kind="address_change_link", session=session)
 
 
 async def owe_the_link_in_session(
-    *,
-    address_change_id: ObjectId,
-    email: str,
-    valid_until: datetime,
-    outbox_collection: AsyncCollection,
-    now: datetime,
-    session: AsyncClientSession,
+    *, address_change_id: ObjectId, email: str, valid_until: datetime, db: AsyncDatabase, now: datetime, session: AsyncClientSession
 ) -> None:
     """Owe the new mailbox its link, minted at the hand-out in place of any before it, in the caller's transaction."""
 
     await enqueue_mails(
-        outbox_collection=outbox_collection,
+        db=db,
         session=session,
         mails=[
             OwedMail(
@@ -292,17 +251,12 @@ async def owe_the_link_in_session(
 
 
 async def owe_the_notice_in_session(
-    *,
-    address_change_id: ObjectId,
-    address: str,
-    outbox_collection: AsyncCollection,
-    now: datetime,
-    session: AsyncClientSession,
+    *, address_change_id: ObjectId, address: str, db: AsyncDatabase, now: datetime, session: AsyncClientSession
 ) -> None:
     """Owe the address on file its notice of the change, with the stop link, minted beside any earlier hand-out's."""
 
     await enqueue_mails(
-        outbox_collection=outbox_collection,
+        db=db,
         session=session,
         mails=[
             OwedMail(
@@ -318,13 +272,11 @@ async def owe_the_notice_in_session(
     )
 
 
-async def owe_the_effect_notice_in_session(
-    record: Mapping[str, Any], *, outbox_collection: AsyncCollection, now: datetime, session: AsyncClientSession
-) -> None:
+async def owe_the_effect_notice_in_session(record: Mapping[str, Any], *, db: AsyncDatabase, now: datetime, session: AsyncClientSession) -> None:
     """The replaced mailbox's notice that the change took effect, owed after the move, which takes the mail owed there along."""
 
     await enqueue_mails(
-        outbox_collection=outbox_collection,
+        db=db,
         session=session,
         mails=[
             OwedMail(
@@ -338,12 +290,12 @@ async def owe_the_effect_notice_in_session(
 
 
 async def owe_the_refusal_notice_in_session(
-    record: Mapping[str, Any], *, outbox_collection: AsyncCollection, now: datetime, session: AsyncClientSession
+    record: Mapping[str, Any], *, db: AsyncDatabase, now: datetime, session: AsyncClientSession
 ) -> None:
     """A confirmed change's notice that it did not take effect, owed in its end's transaction off `record` as it stood before the end."""
 
     await enqueue_mails(
-        outbox_collection=outbox_collection,
+        db=db,
         session=session,
         mails=[
             OwedMail(
@@ -361,8 +313,7 @@ async def tell_the_holders_in_session(
     *,
     stage: FLGrantNoticeStage,
     effective_from: datetime | None,
-    grants_collection: AsyncCollection,
-    outbox_collection: AsyncCollection,
+    db: AsyncDatabase,
     now: datetime,
     session: AsyncClientSession,
     # Off where the new address is the erased one: a mask of it is no fact left to tell.
@@ -380,40 +331,21 @@ async def tell_the_holders_in_session(
         # Once complete, the person reads it at the new address, which the notice names masked alone.
         concerned=str(record["email"]) if stage == "completed" else None,
     )
-    await owe_in_session(
-        [notice],
-        outbox_collection=outbox_collection,
-        grants_collection=grants_collection,
-        now=now,
-        session=session,
-    )
+    await owe_in_session([notice], db=db, now=now, session=session)
 
 
 async def tell_the_holders_of_the_end_in_session(
-    record: Mapping[str, Any],
-    *,
-    grants_collection: AsyncCollection,
-    outbox_collection: AsyncCollection,
-    now: datetime,
-    session: AsyncClientSession,
-    names_the_new_address: bool = True,
+    record: Mapping[str, Any], *, db: AsyncDatabase, now: datetime, session: AsyncClientSession, names_the_new_address: bool = True
 ) -> None:
     """The withdrawal's notice of a holder's change ended in its wait, `record` as it stood: one not yet started told nobody."""
 
     if record.get("confirmed_at") is None:
         return
-    if await live_grant_of(str(record["address"]), grants_collection=grants_collection, session=session) is None:
+    if await live_grant_of(str(record["address"]), db=db, session=session) is None:
         return
 
     await tell_the_holders_in_session(
-        record,
-        stage="withdrawn",
-        effective_from=None,
-        grants_collection=grants_collection,
-        outbox_collection=outbox_collection,
-        now=now,
-        session=session,
-        names_the_new_address=names_the_new_address,
+        record, stage="withdrawn", effective_from=None, db=db, now=now, session=session, names_the_new_address=names_the_new_address
     )
 
 
@@ -421,8 +353,7 @@ async def judge_the_effect_in_session(
     *,
     record: Mapping[str, Any],
     holdings: Holdings,
-    records: RecordCollections,
-    grants_collection: ReadCollection,
+    db: ReadDatabase,
     # The link's own deadline, judged first.
     expired: bool,
     session: AsyncClientSession | None,
@@ -444,15 +375,13 @@ async def judge_the_effect_in_session(
         taken = (
             (
                 holdings.spieler is not None
-                and await another_pupil_holds(
-                    spieler_collection=records.spieler_collection, identifier=folded, spieler_id=holdings.spieler["_id"], session=session
-                )
+                and await another_pupil_holds(db=db, identifier=folded, spieler_id=holdings.spieler["_id"], session=session)
             )
-            or await live_grant_of(folded, grants_collection=grants_collection, session=session) is not None
-            or await a_confirmed_person_stands_at(new_address, records=records, grants_collection=grants_collection, session=session)
+            or await live_grant_of(folded, db=db, session=session) is not None
+            or await a_confirmed_person_stands_at(new_address, db=db, session=session)
         )
     else:
-        taken = await address_taken(new_address, records=records, grants_collection=grants_collection, session=session)
+        taken = await address_taken(new_address, db=db, session=session)
 
     return Verdict(cause="taken" if taken else None, empty=False)
 
@@ -475,7 +404,7 @@ async def move_the_address_in_session(
     new_address: str,
     # Who a holder's switch is logged under.
     by: str,
-    collections: MoveCollections,
+    db: AsyncDatabase,
     now: datetime,
     session: AsyncClientSession,
 ) -> None:
@@ -487,7 +416,7 @@ async def move_the_address_in_session(
     if holdings.spieler is not None:
         # Folded as every start stores it, and again here: the sign-in seam joins on this field by equality.
         await patch_one_in_db(
-            collection=collections.spieler_collection,
+            collection=db[Collection.SPIELER],
             db_filter={"_id": holdings.spieler["_id"]},
             update={"$set": {"email": sign_in_identifier(new_address)}},
             session=session,
@@ -495,7 +424,7 @@ async def move_the_address_in_session(
 
     for row in holdings.schiedsrichter:
         await patch_one_in_db(
-            collection=collections.schiedsrichter_collection,
+            collection=db[Collection.SCHIEDSRICHTER],
             db_filter={"_id": row["_id"]},
             update={"$set": {"kontakt.email": new_address}},
             session=session,
@@ -503,7 +432,7 @@ async def move_the_address_in_session(
 
     for row, seats in holdings.seats:
         await patch_one_in_db(
-            collection=collections.saison_teams_collection,
+            collection=db[Collection.SAISON_TEAMS],
             db_filter={"_id": row["_id"]},
             update=_seat_move(seats, new_address),
             session=session,
@@ -511,65 +440,40 @@ async def move_the_address_in_session(
 
     for row, seats in holdings.bewerbung_seats:
         await patch_one_in_db(
-            collection=collections.bewerbungen_collection, db_filter={"_id": row["_id"]}, update=_seat_move(seats, new_address), session=session
+            collection=db[Collection.BEWERBUNGEN], db_filter={"_id": row["_id"]}, update=_seat_move(seats, new_address), session=session
         )
 
     for row in holdings.registrierungen:
-        await _move_the_registrierung_in_session(
-            row,
-            new_address=new_address,
-            registrierungen_collection=collections.registrierungen_collection,
-            saison_teams_collection=collections.saison_teams_collection,
-            mailbox_anchors_collection=collections.mailbox_anchors_collection,
-            outbox_collection=collections.outbox_collection,
-            now=now,
-            session=session,
-        )
+        await _move_the_registrierung_in_session(row, new_address=new_address, db=db, now=now, session=session)
 
     if holdings.grant is not None:
-        await move_the_grant_in_session(
-            holdings.grant,
-            new_address=sign_in_identifier(new_address),
-            grants_collection=collections.grants_collection,
-            now=now,
-            session=session,
-        )
+        await move_the_grant_in_session(holdings.grant, new_address=sign_in_identifier(new_address), db=db, now=now, session=session)
 
     # A record the effect leaves naming the replaced address by address alone would outlive the person's erasure at the new one.
     old, new = holdings.identifier, sign_in_identifier(new_address)
-    await reattribute_administrator_in_session(
-        action_log_collection=collections.action_log_collection, identifier=old, value=new, session=session
-    )
+    await reattribute_administrator_in_session(db=db, identifier=old, value=new, session=session)
     await patch_many_in_db(
-        collection=collections.pictures_collection,
+        collection=db[Collection.PICTURES],
         # The date term is the open reports' index, without which the write walks every picture's bytes.
         db_filter={"reports.received_at": {"$type": "date"}, "reports.email": old},
         update={"$set": {"reports.$[report].email": new}},
         array_filters=[{"report.email": old}],
         session=session,
     )
-    await _carry_the_mail(collections.outbox_collection, old, new, session=session)
+    await _carry_the_mail(db, old, new, session=session)
     if holdings.grant is not None:
-        await record_act(
-            collection=collections.grants_collection,
-            action="grant.address_switched",
-            by=by,
-            record_id=holdings.grant["_id"],
-            label=new,
-            session=session,
-        )
+        await record_act(db=db, action="grant.address_switched", by=by, record_id=holdings.grant["_id"], label=new, session=session)
         await tell_the_holders_in_session(
             {"_id": holdings.grant["_id"], "address": old, "email": new_address},
             stage="completed",
             effective_from=None,
-            grants_collection=collections.grants_collection,
-            outbox_collection=collections.outbox_collection,
+            db=db,
             now=now,
             session=session,
         )
 
 
-async def _carry_the_mail(outbox_collection: AsyncCollection, old: str, new: str, *, session: AsyncClientSession) -> None:
+async def _carry_the_mail(db: AsyncDatabase, old: str, new: str, *, session: AsyncClientSession) -> None:
     """The person's mail follows them: what is owed the replaced address goes to the new one, and what was sent there goes.
 
     A sent row describes the replaced mailbox, perhaps a stranger's, so it is deleted; a sign-in library's mail still owed
@@ -577,14 +481,16 @@ async def _carry_the_mail(outbox_collection: AsyncCollection, old: str, new: str
     """
 
     rows = await aggregate_many_from_db(
-        collection=outbox_collection,
+        collection=db[Collection.OUTBOX],
         pipeline=[{"$match": {"to": old}}, {"$project": {"state": 1, "kind": 1}}],
         session=session,
     )
     if open := [row["_id"] for row in rows if row["state"] == "open" and row["kind"] not in SIGN_IN_KINDS]:
-        await patch_many_in_db(collection=outbox_collection, db_filter={"_id": {"$in": open}}, update={"$set": {"to": new}}, session=session)
+        await patch_many_in_db(
+            collection=db[Collection.OUTBOX], db_filter={"_id": {"$in": open}}, update={"$set": {"to": new}}, session=session
+        )
     if sent := [row["_id"] for row in rows if row["state"] != "open"]:
-        await delete_many_from_db(collection=outbox_collection, db_filter={"_id": {"$in": sent}}, session=session)
+        await delete_many_from_db(collection=db[Collection.OUTBOX], db_filter={"_id": {"$in": sent}}, session=session)
 
 
 def _seat_move(seats: Sequence[str], new_address: str) -> dict[str, Any]:
@@ -592,15 +498,7 @@ def _seat_move(seats: Sequence[str], new_address: str) -> dict[str, Any]:
 
 
 async def _move_the_registrierung_in_session(
-    row: Mapping[str, Any],
-    *,
-    new_address: str,
-    registrierungen_collection: AsyncCollection,
-    saison_teams_collection: AsyncCollection,
-    mailbox_anchors_collection: AsyncCollection,
-    outbox_collection: AsyncCollection,
-    now: datetime,
-    session: AsyncClientSession,
+    row: Mapping[str, Any], *, new_address: str, db: AsyncDatabase, now: datetime, session: AsyncClientSession
 ) -> None:
     """The registration's address; an unanswered one's live links die, and a pending one is owed a fresh link at the new mailbox.
 
@@ -609,11 +507,11 @@ async def _move_the_registrierung_in_session(
 
     update: dict[str, Any] = {"$set": {"email": new_address}}
     if is_confirmed(row.get("einwilligung")):
-        await _patch_the_registrierung(registrierungen_collection, row, update, session=session)
+        await _patch_the_registrierung(db, row, update, session=session)
         return
 
     saison_id = str(row["saison_id"])
-    junction = await saison_teams_collection.find_one(
+    junction = await db[Collection.SAISON_TEAMS].find_one(
         {"saison_id": saison_id, "team_id": row["team_id"]}, {"name": 1, "austritt": 1}, session=session
     )
     today = german_day(now)
@@ -624,24 +522,18 @@ async def _move_the_registrierung_in_session(
         today=today,
     )
     mailed = not over and await judge_the_mailbox_in_session(
-        registrierungen_collection=registrierungen_collection,
-        mailbox_anchors_collection=mailbox_anchors_collection,
-        saison_id=saison_id,
-        address=new_address,
-        excluding_id=row["_id"],
-        at=now,
-        session=session,
+        db=db, saison_id=saison_id, address=new_address, excluding_id=row["_id"], at=now, session=session
     )
     deadline = confirmation_deadline_from(today=today)
     if mailed:
         update["$set"] |= {"confirmation": compose_confirmation(today=today, deadline=deadline, mailed=True)}
     else:
         update["$set"] |= {"confirmation.token_hashes": [], "confirmation.sent_at": None}
-    await _patch_the_registrierung(registrierungen_collection, row, update, session=session)
+    await _patch_the_registrierung(db, row, update, session=session)
 
     # Before the carry below, which re-addresses what is still owed: the mail owed the old address would state its own days.
     await patch_many_in_db(
-        collection=outbox_collection,
+        collection=db[Collection.OUTBOX],
         db_filter={**reference_filter(registrierung_reference(row["_id"])), "kind": "registrierung_confirmation", "state": "open"},
         update=final_update("dropped", now=now),
         session=session,
@@ -649,7 +541,7 @@ async def _move_the_registrierung_in_session(
     if mailed:
         assert junction is not None
         await enqueue_mails(
-            outbox_collection=outbox_collection,
+            db=db,
             session=session,
             mails=[
                 confirmation_mail(
@@ -666,9 +558,9 @@ async def _move_the_registrierung_in_session(
 
 
 async def _patch_the_registrierung(
-    registrierungen_collection: AsyncCollection, row: Mapping[str, Any], update: Mapping[str, Any], *, session: AsyncClientSession
+    db: AsyncDatabase, row: Mapping[str, Any], update: Mapping[str, Any], *, session: AsyncClientSession
 ) -> None:
-    await patch_one_in_db(collection=registrierungen_collection, db_filter={"_id": row["_id"]}, update=update, session=session)
+    await patch_one_in_db(collection=db[Collection.REGISTRIERUNGEN], db_filter={"_id": row["_id"]}, update=update, session=session)
 
 
 def build_erasure_address_change_pipeline(identifier: str) -> list[Mapping[str, Any]]:
@@ -693,9 +585,7 @@ def others_naming(rows: Sequence[Mapping[str, Any]], identifier: str) -> list[Ma
 
 async def end_the_address_changes_in_session(
     *,
-    address_changes_collection: AsyncCollection,
-    grants_collection: AsyncCollection,
-    outbox_collection: AsyncCollection,
+    db: AsyncDatabase,
     identifier: str,
     # The subject's rows, read before the erasure's first write.
     rows: Sequence[Mapping[str, Any]],
@@ -710,7 +600,7 @@ async def end_the_address_changes_in_session(
 
     if rows:
         await delete_many_from_db(
-            collection=outbox_collection,
+            collection=db[Collection.OUTBOX],
             db_filter={
                 "reference.collection": str(Collection.ADDRESS_CHANGES),
                 "reference.id": {"$in": [row["_id"] for row in rows]},
@@ -720,48 +610,21 @@ async def end_the_address_changes_in_session(
         )
 
     for row in rows:
-        await end_the_change_in_session(
-            address_changes_collection=address_changes_collection,
-            db_filter={"_id": row["_id"]},
-            kind="discarded",
-            now=now,
-            session=session,
-        )
+        await end_the_change_in_session(db=db, db_filter={"_id": row["_id"]}, kind="discarded", now=now, session=session)
 
     for row in others_naming(rows, identifier):
-        await tell_the_holders_of_the_end_in_session(
-            row,
-            grants_collection=grants_collection,
-            outbox_collection=outbox_collection,
-            now=now,
-            session=session,
-            names_the_new_address=False,
-        )
+        await tell_the_holders_of_the_end_in_session(row, db=db, now=now, session=session, names_the_new_address=False)
 
 
-async def end_an_emptied_change_in_session(
-    *,
-    address_changes_collection: AsyncCollection,
-    grants_collection: AsyncCollection,
-    records: RecordCollections,
-    identifier: str,
-    now: datetime,
-    session: AsyncClientSession,
-) -> None:
+async def end_an_emptied_change_in_session(*, db: AsyncDatabase, identifier: str, now: datetime, session: AsyncClientSession) -> None:
     """End the address's live change where the pupil's erasure left the address holding nothing for it to move."""
 
-    live = await address_changes_collection.find_one(build_address_filter(identifier), {"_id": 1}, session=session)
+    live = await db[Collection.ADDRESS_CHANGES].find_one(build_address_filter(identifier), {"_id": 1}, session=session)
     if live is None:
         return
 
-    holdings = await read_the_holdings(identifier, records=records, grants_collection=grants_collection, session=session)
+    holdings = await read_the_holdings(identifier, db=db, session=session)
     if not holdings.empty:
         return
 
-    await end_the_change_in_session(
-        address_changes_collection=address_changes_collection,
-        db_filter={"_id": live["_id"]},
-        kind="discarded",
-        now=now,
-        session=session,
-    )
+    await end_the_change_in_session(db=db, db_filter={"_id": live["_id"]}, kind="discarded", now=now, session=session)

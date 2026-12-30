@@ -23,7 +23,6 @@ from tests.documents import (
     spiel_document,
     team_document,
 )
-from tests.handles import wired
 from tests.stored import keys_anywhere
 from tests.worker import worker_database
 
@@ -99,7 +98,7 @@ class TestTheAdministrationsReads:
         """Its read is projected, so a state judged on a field the projection drops misreads every referee."""
 
         async with on_a_league(mongo_replica_set_url) as database:
-            listed = await get_schiedsrichter(**wired(get_schiedsrichter, database), today=TODAY)
+            listed = await get_schiedsrichter(db=database, today=TODAY)
 
         assert [(row.name, row.state) for row in listed.schiedsrichter] == [
             ("Anna Arndt", "confirmed"),
@@ -111,10 +110,10 @@ class TestTheAdministrationsReads:
         """Both are stored for the age check and the proof, and no page of the administration shows either."""
 
         async with on_a_league(mongo_replica_set_url) as database:
-            listed = (await get_schiedsrichter(**wired(get_schiedsrichter, database), today=TODAY)).model_dump(mode="json", by_alias=True)
-            editor = (
-                await get_schiedsrichter_by_id(schiedsrichter_id=ANNA_OID, **wired(get_schiedsrichter_by_id, database), today=TODAY)
-            ).model_dump(mode="json", by_alias=True)
+            listed = (await get_schiedsrichter(db=database, today=TODAY)).model_dump(mode="json", by_alias=True)
+            editor = (await get_schiedsrichter_by_id(schiedsrichter_id=ANNA_OID, db=database, today=TODAY)).model_dump(
+                mode="json", by_alias=True
+            )
 
         assert keys_anywhere(listed) & {"birth_date", "evidence", "einwilligung"} == set()
         assert keys_anywhere(editor) & {"birth_date", "evidence"} == set()
@@ -138,7 +137,7 @@ class TestTheAdministrationsReads:
                     spiel_document(spiel_id=ObjectId(), saison_id=SAISON_ID, spiel_nr=2, **{**booking, **sides}),
                 ]
             )
-            editor = await get_schiedsrichter_by_id(schiedsrichter_id=ANNA_OID, **wired(get_schiedsrichter_by_id, database), today=TODAY)
+            editor = await get_schiedsrichter_by_id(schiedsrichter_id=ANNA_OID, db=database, today=TODAY)
 
         assert [spiel.spiel_nr for spiel in editor.bookings] == [2]
 
@@ -156,8 +155,8 @@ class TestTheAdministrationsReads:
                 ]
             )
             await database[Collection.SCHIEDSRICHTER].update_one({"_id": BEN_OID}, {"$set": {"team_id": BIRKE_OID}})
-            listed = await get_schiedsrichter(**wired(get_schiedsrichter, database), today=TODAY)
-            editor = await get_schiedsrichter_by_id(schiedsrichter_id=BEN_OID, **wired(get_schiedsrichter_by_id, database), today=TODAY)
+            listed = await get_schiedsrichter(db=database, today=TODAY)
+            editor = await get_schiedsrichter_by_id(schiedsrichter_id=BEN_OID, db=database, today=TODAY)
 
         assert [team.name for team in listed.teams] == ["Ahorn", "Zeder"]
         assert [(team.id, team.name) for team in editor.teams] == [(AWAY_OID, "Ahorn"), (BIRKE_OID, "Birke"), (HOME_OID, "Zeder")]

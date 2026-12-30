@@ -22,7 +22,6 @@ from tests.documents import (
     school_year_saison_document,
     spieler_document,
 )
-from tests.records import record_collections
 from tests.worker import worker_database
 
 DATABASE_NAME = worker_database("fl_roles_test")
@@ -223,7 +222,7 @@ async def seeded_league(mongo_replica_set_url: str) -> AsyncIterator[str]:
 
 
 async def _ask(database: AsyncDatabase, email: str, session: AsyncClientSession) -> FLSubject:
-    return await roles_of(email, record_collections(database), session=session)
+    return await roles_of(email, database, session=session)
 
 
 async def answered(url: str, email: str) -> FLSubject:

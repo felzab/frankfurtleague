@@ -32,7 +32,6 @@ from tests.documents import (
     spielort_document,
     team_document,
 )
-from tests.handles import wired
 from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
@@ -70,12 +69,11 @@ async def test_an_erased_address_leaves_the_log_as_who_acted_and_as_a_grantee(mo
     async with on_a_replica_set(mongo_replica_set_url) as (database, client):
 
         async def rows_and_erasure(session: AsyncClientSession) -> None:
-            teams = database[Collection.TEAMS]
-            await record_act(collection=teams, action="team.retired", by=ERASED_ADDRESS, label=SEEDED_NAME, session=session)
-            await record_act(collection=teams, action="grant.added", by=OTHER_ADDRESS, label=ERASED_ADDRESS, session=session)
-            await record_act(collection=teams, action="team.reactivated", by=OTHER_ADDRESS, label=OTHER_ADDRESS, session=session)
+            await record_act(db=database, action="team.retired", by=ERASED_ADDRESS, label=SEEDED_NAME, session=session)
+            await record_act(db=database, action="grant.added", by=OTHER_ADDRESS, label=ERASED_ADDRESS, session=session)
+            await record_act(db=database, action="team.reactivated", by=OTHER_ADDRESS, label=OTHER_ADDRESS, session=session)
             await reattribute_administrator_in_session(
-                action_log_collection=database[Collection.ACTION_LOG],
+                db=database,
                 # A spelling the erasure was handed, which the log's fold must still meet.
                 identifier=ERASED_ADDRESS.upper(),
                 value=ERASED_ACTOR_MARKER,
@@ -97,7 +95,7 @@ async def test_an_erased_address_leaves_the_log_as_who_acted_and_as_a_grantee(mo
 async def test_the_pages_neither_repeat_nor_drop_a_row_across_a_cursor(mongo_replica_set_url: str):
     """Nothing else holds a seam: a bound off by one repeats a row or loses it, and every page still reads as a page."""
 
-    async with on_a_replica_set(mongo_replica_set_url) as (database, _client):
+    async with on_a_replica_set(mongo_replica_set_url) as (database, _):
         log = database[Collection.ACTION_LOG]
         rows = [action_log_document("team.changed", by=ACT_BY_SYSTEM, at=AT) for _ in range(2 * ACTION_LOG_PAGE_SIZE + 1)]
         await log.insert_many(rows)
@@ -106,7 +104,7 @@ async def test_the_pages_neither_repeat_nor_drop_a_row_across_a_cursor(mongo_rep
         cursor: str | None = None
         # Bounded, so a cursor that never ends fails here rather than running for ever.
         for _ in range(3):
-            page = await get_action_log(**wired(get_action_log, database), filters=FLActionLogFilterPayload.model_validate({"cursor": cursor}))
+            page = await get_action_log(db=database, filters=FLActionLogFilterPayload.model_validate({"cursor": cursor}))
             pages.append([row.id for row in page.action_log])
             if page.cursor is None:
                 break
@@ -132,34 +130,37 @@ class RetireAndRevive:
 async def _retire_team(database: AsyncDatabase, client: AsyncMongoClient) -> None:
     await delete_team(
         team_id=TEAM_OID,
-        **wired(delete_team, database),
-        db=client,
+        db=database,
         today=TODAY,
     )
 
 
 async def _revive_team(database: AsyncDatabase, client: AsyncMongoClient) -> None:
-    await reactivate_team(team_id=TEAM_OID, **wired(reactivate_team, database), db=client)
+    await reactivate_team(
+        team_id=TEAM_OID,
+        db=database,
+    )
 
 
 async def _retire_spielort(database: AsyncDatabase, client: AsyncMongoClient) -> None:
     await delete_spielort(
         spielort_id=SPIELORT_OID,
-        **wired(delete_spielort, database),
-        db=client,
+        db=database,
         today=TODAY,
     )
 
 
 async def _revive_spielort(database: AsyncDatabase, client: AsyncMongoClient) -> None:
-    await reactivate_spielort(spielort_id=SPIELORT_OID, **wired(reactivate_spielort, database), db=client)
+    await reactivate_spielort(
+        spielort_id=SPIELORT_OID,
+        db=database,
+    )
 
 
 async def _retire_schiedsrichter(database: AsyncDatabase, client: AsyncMongoClient) -> None:
     await delete_schiedsrichter(
         schiedsrichter_id=SCHIEDSRICHTER_OID,
-        **wired(delete_schiedsrichter, database),
-        db=client,
+        db=database,
         today=TODAY,
     )
 
@@ -167,8 +168,7 @@ async def _retire_schiedsrichter(database: AsyncDatabase, client: AsyncMongoClie
 async def _revive_schiedsrichter(database: AsyncDatabase, client: AsyncMongoClient) -> object:
     return await reactivate_schiedsrichter(
         schiedsrichter_id=SCHIEDSRICHTER_OID,
-        **wired(reactivate_schiedsrichter, database),
-        db=client,
+        db=database,
         today=TODAY,
         germany_now=AT,
     )
@@ -178,8 +178,7 @@ async def _take_the_pupil_out(database: AsyncDatabase, client: AsyncMongoClient)
     await delete_saison_spieler(
         spieler_id=SPIELER_OID,
         saison_id=SAISON_ID,
-        **wired(delete_saison_spieler, database),
-        db=client,
+        db=database,
         today=TODAY,
         germany_now=AT,
     )
@@ -189,8 +188,7 @@ async def _bring_the_pupil_back(database: AsyncDatabase, client: AsyncMongoClien
     await reactivate_saison_spieler(
         spieler_id=SPIELER_OID,
         saison_id=SAISON_ID,
-        **wired(reactivate_saison_spieler, database),
-        db=client,
+        db=database,
         germany_now=AT,
     )
 

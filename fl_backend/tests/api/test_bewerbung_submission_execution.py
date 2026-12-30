@@ -21,7 +21,7 @@ from app.shared.tokens import hash_token
 from tests.bewerbung_routes import viewed
 from tests.database import a_clean_database
 from tests.documents import ADDRESS, rules_document, saison_document, saison_team_document, team_document
-from tests.handles import wired
+from tests.handles import replacing
 from tests.holds import HoldsAfterItsLookup
 from tests.outbox import MAIL_NOW, drained
 from tests.stored import the_row
@@ -131,12 +131,10 @@ async def submit(database: AsyncDatabase, *, key: UUID | None = None, bewerbunge
     """The press's key, a fresh one unless the case names one, so every other case here is a first press."""
 
     pressed = key or uuid4()
-    replaced = {} if bewerbungen is None else {"bewerbungen_collection": bewerbungen}
     await post_bewerbung(
         bewerbung_data=FLPostBewerbungPayload.model_validate(payload(**overrides)),
         idempotency_key=pressed,
-        **wired(post_bewerbung, database, **replaced),
-        db=database.client,
+        db=replacing(database, bewerbungen=bewerbungen),
         today=TODAY,
         germany_now=MAIL_NOW,
     )
@@ -264,7 +262,9 @@ class TestWhatTheCreateOwes:
 
         async with on_a_league(mongo_replica_set_url) as database:
             press = await submit(database)
-            mails = await drained(database, database.client)
+            mails = await drained(
+                database,
+            )
             views = {mail.to: await view(database, mail.token or "") for mail in mails}
             document = await stored_by(database, press)
 

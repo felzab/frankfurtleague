@@ -39,27 +39,9 @@ from app.api.spieler.services import find_full_kader_refusal, find_kader_nummer_
 from app.core.clock import utc_stamp
 from app.core.collections import Collection
 from app.core.crud import patch_one_in_db, post_one_to_db, pull_by_token, pull_one_from_db, refuse, refuse_faults
-from app.core.dependencies import (
-    DBClient,
-    GermanDay,
-    GermanyNow,
-    InvitationsCollection,
-    InvitationsReadCollection,
-    MailboxAnchorsCollection,
-    OutboxCollection,
-    RegistrierungenCollection,
-    RegistrierungenReadCollection,
-    SaisonsCollection,
-    SaisonSpielerCollection,
-    SaisonSpielerReadCollection,
-    SaisonsReadCollection,
-    SaisonTeamsCollection,
-    SaisonTeamsReadCollection,
-    SpielerReadCollection,
-    TeamsReadCollection,
-)
+from app.core.dependencies import GermanDay, GermanyNow, ReadDb, WriteDb
 from app.core.exceptions import link_expired
-from app.core.readonly import ReadCollection
+from app.core.readonly import ReadDatabase
 from app.core.routing import SAFE
 from app.core.security import BASE_TIER
 from app.core.transactions import transact
@@ -86,22 +68,20 @@ JUNCTION_PROJECTION = {"name": 1, "austritt": 1}
 # today, a `future` one among them, reads as closed rather than as a season nobody knows.
 
 
-async def _team_departed(
-    *, saison_teams_collection: ReadCollection, registrierung_raw: Mapping[str, Any], session: AsyncClientSession | None = None
-) -> bool:
+async def _team_departed(*, db: ReadDatabase, registrierung_raw: Mapping[str, Any], session: AsyncClientSession | None = None) -> bool:
     """Whether this registration's club has left the season, by an exit or by a replacement, which leaves it no row and admits nobody."""
 
-    junction_raw = await saison_teams_collection.find_one(
+    junction_raw = await db[Collection.SAISON_TEAMS].find_one(
         {"saison_id": registrierung_raw["saison_id"], "team_id": registrierung_raw["team_id"]}, JUNCTION_PROJECTION, session=session
     )
 
     return junction_raw is None or junction_raw.get("austritt") is not None
 
 
-async def _open_invitation(*, invitations_collection: ReadCollection, token: str, session: AsyncClientSession | None = None) -> Any:
+async def _open_invitation(*, db: ReadDatabase, token: str, session: AsyncClientSession | None = None) -> Any:
     """The live invite a presented link opens, or one refusal for unknown and revoked alike, which tells a guess nothing."""
 
-    invitation_raw = await invitations_collection.find_one(build_live_invitation_filter(token=token), session=session)
+    invitation_raw = await db[Collection.INVITATIONS].find_one(build_live_invitation_filter(token=token), session=session)
     refuse(find_unknown_invitation_refusal(invitation_raw=invitation_raw))
 
     return invitation_raw
@@ -113,46 +93,31 @@ async def _open_invitation(*, invitations_collection: ReadCollection, token: str
     summary="What a registration link opens",
     openapi_extra=SAFE,
 )
-async def post_invitation_view(
-    view_data: FLTokenPayload,
-    invitations_collection: InvitationsReadCollection,
-    saisons_collection: SaisonsReadCollection,
-    saison_teams_collection: SaisonTeamsReadCollection,
-    saison_spieler_collection: SaisonSpielerReadCollection,
-    teams_collection: TeamsReadCollection,
-    today: GermanDay,
-) -> FLInvitationViewResponse:
+async def post_invitation_view(view_data: FLTokenPayload, db: ReadDb, today: GermanDay) -> FLInvitationViewResponse:
     """Answer what this registration link is for: the team, its school, the season, and what the form may offer.
 
     A paused or ended window is a state here, so such a link reads as closed rather than as invalid.
     """
 
-    invitation_raw = await _open_invitation(invitations_collection=invitations_collection, token=view_data.token)
+    invitation_raw = await _open_invitation(db=db, token=view_data.token)
 
     saison_id = str(invitation_raw["saison_id"])
     team_id = invitation_raw["team_id"]
 
-    saison_raw = await pull_one_from_db(collection=saisons_collection, db_filter={"_id": saison_id}, projection=SAISON_PROJECTION)
+    saison_raw = await pull_one_from_db(collection=db[Collection.SAISONS], db_filter={"_id": saison_id}, projection=SAISON_PROJECTION)
     rules = FLSaisonRules.model_validate(saison_raw["rules"])
 
     # The junction row's own copy of the name, as every season-scoped read serves it: a club renamed
     # after this season finished still reads here under the name it plays the season under.
-    junction_raw = await saison_teams_collection.find_one({"saison_id": saison_id, "team_id": team_id}, JUNCTION_PROJECTION)
+    junction_raw = await db[Collection.SAISON_TEAMS].find_one({"saison_id": saison_id, "team_id": team_id}, JUNCTION_PROJECTION)
     refuse(find_team_departed_refusal(austritt=(junction_raw or {}).get("austritt")))
     # The club itself for `full_name`, which the consent copy renders and the junction does not hold.
-    team_raw = await pull_one_from_db(collection=teams_collection, db_filter={"_id": team_id}, projection=["name", "full_name"])
+    team_raw = await pull_one_from_db(collection=db[Collection.TEAMS], db_filter={"_id": team_id}, projection=["name", "full_name"])
 
     registrierung = saison_raw.get("registrierung")
     # What an entry submitted today would store, the admission judging the submission's day.
     nominee = entry_is_a_nominee(registrierung=registrierung, day=today)
-    room = await pull_kader_room(
-        saison_spieler_collection=saison_spieler_collection,
-        saison_id=saison_id,
-        team_id=team_id,
-        rules=rules,
-        excluding_spieler_id=None,
-        session=None,
-    )
+    room = await pull_kader_room(db=db, saison_id=saison_id, team_id=team_id, rules=rules, excluding_spieler_id=None, session=None)
 
     return FLInvitationViewResponse(
         team=str((junction_raw or team_raw)["name"]),
@@ -177,14 +142,7 @@ async def post_invitation_view(
 )
 async def post_registrierung(
     registrierung_data: FLPostRegistrierungPayload,
-    registrierungen_collection: RegistrierungenCollection,
-    invitations_collection: InvitationsCollection,
-    saisons_collection: SaisonsCollection,
-    saison_teams_collection: SaisonTeamsCollection,
-    saison_spieler_collection: SaisonSpielerCollection,
-    outbox_collection: OutboxCollection,
-    mailbox_anchors_collection: MailboxAnchorsCollection,
-    db: DBClient,
+    db: WriteDb,
     today: GermanDay,
     germany_now: GermanyNow,
     # Version 4 alone: a guessable key lets a stranger store a registration under it first, and the
@@ -202,24 +160,24 @@ async def post_registrierung(
     async def store_or_replay(session: AsyncClientSession) -> None:
         # Before every judgement, so a replay answers what the first request did even past a revoked invite or a closed
         # window, the key going with its registration and replaying after a decline until the sweep erases the row.
-        stored = await registrierungen_collection.find_one({"idempotency_key": key}, ["_id"], session=session)
+        stored = await db[Collection.REGISTRIERUNGEN].find_one({"idempotency_key": key}, ["_id"], session=session)
         if stored is not None:
             return
 
-        invitation_raw = await _open_invitation(invitations_collection=invitations_collection, token=registrierung_data.token, session=session)
+        invitation_raw = await _open_invitation(db=db, token=registrierung_data.token, session=session)
         saison_id = str(invitation_raw["saison_id"])
         team_id = invitation_raw["team_id"]
 
         # The row rather than a count: the answer's `team` is the junction's own copy of the name,
         # which the confirmation mail addresses the pupil by, and one read serves both.
-        junction_raw = await saison_teams_collection.find_one(
+        junction_raw = await db[Collection.SAISON_TEAMS].find_one(
             {"saison_id": saison_id, "team_id": team_id}, JUNCTION_PROJECTION, session=session
         )
         # Ahead of the window: a dead link reads dead whatever the window says.
         refuse(find_team_departed_refusal(austritt=(junction_raw or {}).get("austritt")))
 
         saison_raw = await pull_one_from_db(
-            collection=saisons_collection, db_filter={"_id": saison_id}, projection=SAISON_PROJECTION, session=session
+            collection=db[Collection.SAISONS], db_filter={"_id": saison_id}, projection=SAISON_PROJECTION, session=session
         )
         rules = FLSaisonRules.model_validate(saison_raw["rules"])
         refuse(
@@ -232,14 +190,7 @@ async def post_registrierung(
 
         refuse(find_stufe_refusal(stufe=registrierung_data.stufe, allowed_stufen=rules.allowed_stufen))
 
-        room = await pull_kader_room(
-            saison_spieler_collection=saison_spieler_collection,
-            saison_id=saison_id,
-            team_id=team_id,
-            rules=rules,
-            excluding_spieler_id=None,
-            session=session,
-        )
+        room = await pull_kader_room(db=db, saison_id=saison_id, team_id=team_id, rules=rules, excluding_spieler_id=None, session=session)
         # The squad write's own `kader_full`, the answer the link's `kader_free` gives: it carries no figure, so a stranger
         # holding a link learns nothing about a squad's size.
         refuse(find_full_kader_refusal(room=room, nominee=entry_is_a_nominee(registrierung=saison_raw.get("registrierung"), day=today)))
@@ -248,19 +199,13 @@ async def post_registrierung(
         # A mailbox already holding its most open links is owed nothing, and nothing refuses the press: the row
         # stands unmailed and lapses on its deadline, so the answer cannot tell anybody what that mailbox holds.
         mailed = await judge_the_mailbox_in_session(
-            registrierungen_collection=registrierungen_collection,
-            mailbox_anchors_collection=mailbox_anchors_collection,
-            saison_id=saison_id,
-            address=str(registrierung_data.email),
-            excluding_id=None,
-            at=germany_now,
-            session=session,
+            db=db, saison_id=saison_id, address=str(registrierung_data.email), excluding_id=None, at=germany_now, session=session
         )
 
         deadline = confirmation_deadline_from(today=today)
 
         created = await post_one_to_db(
-            collection=registrierungen_collection,
+            collection=db[Collection.REGISTRIERUNGEN],
             document={
                 **compose_registrierung(
                     saison_id=saison_id,
@@ -281,7 +226,7 @@ async def post_registrierung(
         registrierung_id = created.inserted_id
 
         await enqueue_mails(
-            outbox_collection=outbox_collection,
+            db=db,
             session=session,
             mails=[
                 confirmation_mail(
@@ -311,14 +256,7 @@ async def post_registrierung(
     summary="What one registration confirmation link opens",
     openapi_extra=SAFE,
 )
-async def get_confirmation_view(
-    view_data: FLTokenPayload,
-    registrierungen_collection: RegistrierungenReadCollection,
-    teams_collection: TeamsReadCollection,
-    saison_teams_collection: SaisonTeamsReadCollection,
-    spieler_collection: SpielerReadCollection,
-    today: GermanDay,
-) -> FLRegistrierungConfirmationViewResponse:
+async def get_confirmation_view(view_data: FLTokenPayload, db: ReadDb, today: GermanDay) -> FLRegistrierungConfirmationViewResponse:
     """What the registration this confirmation link opens shows; of the pupil, the day they answered and whether their address holds one.
 
     A confirmed or expired link is served in that state, and a link whose club has left the season reads expired.
@@ -327,13 +265,13 @@ async def get_confirmation_view(
     token_hash = hash_token(view_data.token)
 
     raw = await pull_by_token(
-        collection=registrierungen_collection,
+        collection=db[Collection.REGISTRIERUNGEN],
         db_filter=build_confirmation_filter(token_hash=token_hash),
         # The address too, read for the stored pupil it resolves to and served nowhere, and the surname, served as its initial.
         projection={**CONFIRMATION_FIELDS, "email": 1, "first_name": 1, "last_name": 1},
     )
 
-    departed = await _team_departed(saison_teams_collection=saison_teams_collection, registrierung_raw=raw)
+    departed = await _team_departed(db=db, registrierung_raw=raw)
 
     state = state_of(registrierung_raw=raw, departed=departed, today=today)
     if state == "confirmed":
@@ -344,7 +282,7 @@ async def get_confirmation_view(
 
     # `find_one` rather than `pull_one_from_db`: no team is ever deleted, so a miss is a broken
     # invariant rather than a 404 this view could answer, and never an empty slot in the consent text.
-    team_raw = await teams_collection.find_one({"_id": raw["team_id"]}, projection={"name": 1, "full_name": 1})
+    team_raw = await db[Collection.TEAMS].find_one({"_id": raw["team_id"]}, projection={"name": 1, "full_name": 1})
     assert team_raw is not None
 
     return FLRegistrierungConfirmationViewValid(
@@ -357,7 +295,7 @@ async def get_confirmation_view(
         maximum_age=BIRTH_DATE_MAX_AGE_YEARS,
         # The token filter matched inside the block, so it stands, and its record model requires the day.
         deadline=str(raw["confirmation"]["deadline"]),
-        returning=bool(await persons_at(spieler_collection=spieler_collection, addresses=[str(raw["email"])], session=None)),
+        returning=bool(await persons_at(db=db, addresses=[str(raw["email"])], session=None)),
     )
 
 
@@ -366,14 +304,7 @@ async def get_confirmation_view(
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Confirm one registration and record the pupil's consent",
 )
-async def post_confirmation(
-    answer_data: FLRegistrierungConfirmationPayload,
-    registrierungen_collection: RegistrierungenCollection,
-    saison_teams_collection: SaisonTeamsCollection,
-    db: DBClient,
-    today: GermanDay,
-    germany_now: GermanyNow,
-) -> None:
+async def post_confirmation(answer_data: FLRegistrierungConfirmationPayload, db: WriteDb, today: GermanDay, germany_now: GermanyNow) -> None:
     """Record a pupil's own answer for the registration their link opens, which stays pending until the team decides."""
 
     token_hash = hash_token(answer_data.token)
@@ -382,7 +313,7 @@ async def post_confirmation(
         # One transaction, so a second press landing between the read and the write is refused by the stamp rather than
         # overwriting the answer already given.
         raw = await pull_by_token(
-            collection=registrierungen_collection,
+            collection=db[Collection.REGISTRIERUNGEN],
             db_filter=build_confirmation_filter(token_hash=token_hash),
             projection=CONFIRMATION_FIELDS,
             session=session,
@@ -391,14 +322,14 @@ async def post_confirmation(
         # The stamp first, as `state_of` ranks it: a pupil who confirmed and presses again after the deadline, a decision
         # or their club's departure is told their answer stands, never that the link expired.
         refuse(find_already_confirmed_refusal(einwilligung=raw.get("einwilligung")))
-        departed = await _team_departed(saison_teams_collection=saison_teams_collection, registrierung_raw=raw, session=session)
+        departed = await _team_departed(db=db, registrierung_raw=raw, session=session)
         if link_is_over(confirmation=raw["confirmation"], status=raw.get("status"), departed=departed, today=today):
             raise link_expired()
         # The pupil's own floor and never a contact seat's, so raising one cannot silently raise the other.
         refuse_faults(find_age_refusal(birth_date=answer_data.birth_date, today=today, minimum_age=REGISTRIERUNG_MIN_AGE_YEARS))
 
         await patch_one_in_db(
-            collection=registrierungen_collection,
+            collection=db[Collection.REGISTRIERUNGEN],
             db_filter={"_id": raw["_id"]},
             update=compose_confirmation_update(
                 birth_date=answer_data.birth_date,

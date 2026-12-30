@@ -12,18 +12,9 @@ from app.api.photos.crud import strip_the_saisons_pictures
 from app.api.spielberichte.crud import strip_the_saisons_spielberichte
 from app.api.spielbestaetigungen.crud import strip_the_saisons_spielbestaetigungen
 from app.api.spielbestaetigungen.services import HeldSeats
+from app.core.collections import Collection
 from app.core.crud import delete_many_from_db, patch_many_in_db, patch_one_in_db, pull_many_from_db
-from app.core.dependencies import (
-    BanListCollection,
-    DBClient,
-    GermanDay,
-    InvitationsCollection,
-    PicturesCollection,
-    SaisonsCollection,
-    SaisonTeamsCollection,
-    SpielberichteCollection,
-    SpielbestaetigungenCollection,
-)
+from app.core.dependencies import GermanDay, WriteDb
 from app.core.middlewares import PASS
 from app.core.recording import ACT_BY_SYSTEM, record_act
 from app.core.security import SYSTEM_TIER
@@ -41,17 +32,7 @@ router = APIRouter(prefix="/saisons", dependencies=SYSTEM_TIER)
     summary="Run the bans' clock and every season's over what it holds of people",
     openapi_extra=PASS,
 )
-async def sweep_saison_retention(
-    saison_teams_collection: SaisonTeamsCollection,
-    saisons_collection: SaisonsCollection,
-    spielbestaetigungen_collection: SpielbestaetigungenCollection,
-    spielberichte_collection: SpielberichteCollection,
-    pictures_collection: PicturesCollection,
-    invitations_collection: InvitationsCollection,
-    ban_list_collection: BanListCollection,
-    db: DBClient,
-    today: GermanDay,
-) -> FLSaisonRetentionResponse:
+async def sweep_saison_retention(db: WriteDb, today: GermanDay) -> FLSaisonRetentionResponse:
     """Delete each ban past its last day, each season's personal data once the year after it ends, and each seat past its own day unconfirmed.
 
     A season's contact blocks, registration links and match pictures go, and its fixture answers and match reports keep the
@@ -61,11 +42,9 @@ async def sweep_saison_retention(
     oldest_kept = oldest_kept_saison_id(today)
 
     async def lift_the_lapsed_bans(session: AsyncClientSession, _: Mapping[str, Any]) -> None:
-        lapsed = await delete_many_from_db(collection=ban_list_collection, db_filter=build_lapsed_bans_filter(today=today), session=session)
+        lapsed = await delete_many_from_db(collection=db[Collection.BAN_LIST], db_filter=build_lapsed_bans_filter(today=today), session=session)
         if lapsed.deleted_count:
-            await record_act(
-                collection=ban_list_collection, action="retention.bans", by=ACT_BY_SYSTEM, count=lapsed.deleted_count, session=session
-            )
+            await record_act(db=db, action="retention.bans", by=ACT_BY_SYSTEM, count=lapsed.deleted_count, session=session)
 
     async def sweep_one(saison_raw: Mapping[str, Any]) -> Saved[None]:
         saison_id = str(saison_raw["_id"])
@@ -77,7 +56,7 @@ async def sweep_saison_retention(
         async def clear_the_blocks() -> Saved[int]:
             async def clear_them(session: AsyncClientSession, _: Mapping[str, Any]) -> int:
                 result = await patch_many_in_db(
-                    collection=saison_teams_collection,
+                    collection=db[Collection.SAISON_TEAMS],
                     # Either block standing, not `kontakte` alone, so no row's links, and their delivery records,
                     # outlive its people whichever write cleared them.
                     db_filter={"saison_id": saison_id, "$or": [{"kontakte": {"$ne": None}}, {"confirmations": {"$ne": None}}]},
@@ -88,12 +67,7 @@ async def sweep_saison_retention(
                 )
                 if result.modified_count:
                     await record_act(
-                        collection=saison_teams_collection,
-                        action="retention.kontakte",
-                        by=ACT_BY_SYSTEM,
-                        saison_id=saison_id,
-                        count=result.modified_count,
-                        session=session,
+                        db=db, action="retention.kontakte", by=ACT_BY_SYSTEM, saison_id=saison_id, count=result.modified_count, session=session
                     )
 
                 return result.modified_count
@@ -106,7 +80,7 @@ async def sweep_saison_retention(
             clock = build_lapsed_seats_filter(saison_id=saison_id, today=today)
 
             async def clear_one(session: AsyncClientSession, row: Mapping[str, Any]) -> int:
-                stored = await saison_teams_collection.find_one(
+                stored = await db[Collection.SAISON_TEAMS].find_one(
                     {"_id": row["_id"], **clock}, {"team_id": 1, "kontakte": 1, "confirmations": 1}, session=session
                 )
                 if stored is None:
@@ -119,29 +93,22 @@ async def sweep_saison_retention(
                     return 0
 
                 await patch_one_in_db(
-                    collection=saison_teams_collection,
+                    collection=db[Collection.SAISON_TEAMS],
                     db_filter={"_id": stored["_id"]},
                     update=compose_lapsed_seats_update(kontakte=stored_kontakte, seats=seats),
                     session=session,
                 )
                 # The seats' people leave as a Widerspruch's do.
                 await remove_the_seats_reasons(
-                    spielbestaetigungen_collection=spielbestaetigungen_collection,
-                    held=[HeldSeats(saison_id=saison_id, team_id=stored["team_id"], seats=tuple(seats))],
-                    session=session,
+                    db=db, held=[HeldSeats(saison_id=saison_id, team_id=stored["team_id"], seats=tuple(seats))], session=session
                 )
-                await record_act(
-                    collection=saison_teams_collection,
-                    action="retention.kontakte",
-                    by=ACT_BY_SYSTEM,
-                    saison_id=saison_id,
-                    count=len(seats),
-                    session=session,
-                )
+                await record_act(db=db, action="retention.kontakte", by=ACT_BY_SYSTEM, saison_id=saison_id, count=len(seats), session=session)
 
                 return len(seats)
 
-            rows = await pull_many_from_db(collection=saison_teams_collection, db_filter=clock, projection=["_id"], limit=LIST_LIMIT_DEFAULT)
+            rows = await pull_many_from_db(
+                collection=db[Collection.SAISON_TEAMS], db_filter=clock, projection=["_id"], limit=LIST_LIMIT_DEFAULT
+            )
 
             return await save_each(db=db, rows=rows, save=clear_one, what="Season team", clock="lapsed seat")
 
@@ -149,9 +116,7 @@ async def sweep_saison_retention(
             """A transaction apart from the blocks', so a failing strip holds back no block."""
 
             async def strip(session: AsyncClientSession, _: Mapping[str, Any]) -> None:
-                await strip_the_saisons_spielbestaetigungen(
-                    spielbestaetigungen_collection=spielbestaetigungen_collection, saison_id=saison_id, session=session
-                )
+                await strip_the_saisons_spielbestaetigungen(db=db, saison_id=saison_id, session=session)
 
             # Every pass strips what is still left, whether or not a block clears on it.
             return await save_each(db=db, rows=the_saison, save=strip, what="Season", clock="confirmation strip")
@@ -160,7 +125,7 @@ async def sweep_saison_retention(
             """A transaction apart from the strip of the Spielbestätigungen, so neither failure holds the other."""
 
             async def strip(session: AsyncClientSession, _: Mapping[str, Any]) -> None:
-                await strip_the_saisons_spielberichte(spielberichte_collection=spielberichte_collection, saison_id=saison_id, session=session)
+                await strip_the_saisons_spielberichte(db=db, saison_id=saison_id, session=session)
 
             return await save_each(db=db, rows=the_saison, save=strip, what="Season", clock="report strip")
 
@@ -168,13 +133,13 @@ async def sweep_saison_retention(
             """A transaction apart from the reports', so neither failure holds the other."""
 
             async def strip(session: AsyncClientSession, _: Mapping[str, Any]) -> None:
-                await strip_the_saisons_pictures(pictures_collection=pictures_collection, saison_id=saison_id, session=session)
+                await strip_the_saisons_pictures(db=db, saison_id=saison_id, session=session)
 
             return await save_each(db=db, rows=the_saison, save=strip, what="Season", clock="picture strip")
 
         async def delete_the_registration_links() -> Saved[None]:
             async def delete_them(session: AsyncClientSession, _: Mapping[str, Any]) -> None:
-                await delete_many_from_db(collection=invitations_collection, db_filter={"saison_id": saison_id}, session=session)
+                await delete_many_from_db(collection=db[Collection.INVITATIONS], db_filter={"saison_id": saison_id}, session=session)
 
             return await save_each(db=db, rows=the_saison, save=delete_them, what="Season", clock="registration link")
 
@@ -190,7 +155,7 @@ async def sweep_saison_retention(
     bans = await save_each(db=db, rows=[{"_id": "ban_list"}], save=lift_the_lapsed_bans, what="Ban list", clock="last day")
     # Every status: a `future` season's rows have clocks too.
     saisons = await pull_many_from_db(
-        collection=saisons_collection, db_filter={}, projection=["_id"], sort_by=[("_id", ASCENDING)], limit=LIST_LIMIT_DEFAULT
+        collection=db[Collection.SAISONS], db_filter={}, projection=["_id"], sort_by=[("_id", ASCENDING)], limit=LIST_LIMIT_DEFAULT
     )
     walked = await pass_each(rows=saisons, run=sweep_one, clock="retention")
 

@@ -5,9 +5,8 @@ from collections.abc import Mapping
 from datetime import datetime, timedelta
 from typing import Any, Final
 
-from pymongo import AsyncMongoClient
 from pymongo.asynchronous.client_session import AsyncClientSession
-from pymongo.asynchronous.collection import AsyncCollection
+from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.invitations.services import confirmed_recipients
 from app.api.outbox.schemas import FLOutboxReference, FLOutboxTeam, FLRegistrierungReminderData
@@ -24,19 +23,11 @@ WAITING_FOR: Final = timedelta(days=REGISTRIERUNG_REMINDER_DAYS)
 EVERY: Final = timedelta(days=7)
 
 
-async def remind_the_teams(
-    *,
-    db: AsyncMongoClient,
-    registrierungen_collection: AsyncCollection,
-    saison_teams_collection: AsyncCollection,
-    outbox_collection: AsyncCollection,
-    saison_id: str,
-    now: datetime,
-) -> Saved[int]:
+async def remind_the_teams(*, db: AsyncDatabase, saison_id: str, now: datetime) -> Saved[int]:
     """Owe each team's signatories one mail once a confirmed pupil has waited three days, and at most one a week."""
 
     confirmed = await pull_whole_from_db(
-        collection=registrierungen_collection,
+        collection=db[Collection.REGISTRIERUNGEN],
         db_filter={"saison_id": saison_id, "status": SUBMITTED, "einwilligung.confirmed_at": {"$type": "string"}},
         projection={"team_id": 1, "einwilligung.confirmed_at": 1},
     )
@@ -47,7 +38,7 @@ async def remind_the_teams(
     async def remind_one(session: AsyncClientSession, junction: Mapping[str, Any]) -> int:
         reference = FLOutboxReference(collection=Collection.SAISON_TEAMS, id=junction["_id"], seat=None)
         # The Postausgang keeps a mail's row a month, so it says when the team was last reminded.
-        reminded = await outbox_collection.find_one(
+        reminded = await db[Collection.OUTBOX].find_one(
             {
                 "reference.collection": str(reference.collection),
                 "reference.id": reference.id,
@@ -73,12 +64,12 @@ async def remind_the_teams(
             )
             for person in confirmed_recipients(kontakte=junction["kontakte"], seats=SIGNATORY_SEATS)
         ]
-        await enqueue_mails(outbox_collection=outbox_collection, session=session, mails=mails, now=now)
+        await enqueue_mails(db=db, session=session, mails=mails, now=now)
 
         return len(mails)
 
     teams = await pull_whole_from_db(
-        collection=saison_teams_collection,
+        collection=db[Collection.SAISON_TEAMS],
         db_filter={"saison_id": saison_id, "team_id": {"$in": sorted(overdue)}, "austritt": None},
         projection=["team_id", "name", "kontakte"],
     )

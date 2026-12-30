@@ -19,7 +19,6 @@ from app.api.aufstellungen.schemas import (
     FLAufstellungResponse,
     FLAufstellungSpieler,
 )
-from app.api.aufstellungen.screen import AufstellungReads, AufstellungSaveCollections
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.exceptions import APIError
@@ -32,9 +31,8 @@ from tests.app_client import app_client, app_under_test
 from tests.config import ADMIN_KEY, ADMINISTRATORS, grants_for_the_suite
 from tests.database import a_clean_database
 from tests.erasure import erased
-from tests.handles import wired
+from tests.handles import replacing
 from tests.isolation import InterleavedCollection, outcome_of
-from tests.records import record_collections
 from tests.session_headers import StampedHeaders
 from tests.worker import worker_database
 
@@ -140,14 +138,6 @@ def _payload(
     )
 
 
-def save_collections(database: AsyncDatabase, aufstellungen: Any) -> AufstellungSaveCollections:
-    """The line-up save's bundle as a request holds it, its line-ups reached through `aufstellungen` where one is named."""
-
-    if aufstellungen is None:
-        return AufstellungSaveCollections(**wired(AufstellungSaveCollections, database))
-    return AufstellungSaveCollections(**wired(AufstellungSaveCollections, database, aufstellungen_collection=aufstellungen))
-
-
 async def seat_saves(
     database: AsyncDatabase,
     client: AsyncMongoClient,
@@ -166,10 +156,7 @@ async def seat_saves(
         team_id=team_id,
         aufstellung_data=payload,
         identifier=seat,
-        collections=save_collections(database, aufstellungen),
-        **wired(put_aufstellung_self, database),
-        records=record_collections(database),
-        db=client,
+        db=replacing(database, aufstellungen=aufstellungen),
         germany_now=now,
     )
 
@@ -190,8 +177,7 @@ async def admin_saves(
             spiel_id=spiel_id,
             team_id=HOME,
             aufstellung_data=payload,
-            collections=save_collections(database, aufstellungen),
-            db=client,
+            db=replacing(database, aufstellungen=aufstellungen),
             germany_now=now,
         )
 
@@ -212,8 +198,7 @@ async def seat_reads(
             spiel_id=spiel_id,
             team_id=team_id,
             identifier=seat,
-            reads=AufstellungReads(**wired(AufstellungReads, database)),
-            records=record_collections(database),
+            db=database,
             session=session,
             germany_now=now,
         )
@@ -228,7 +213,7 @@ async def admin_reads(
         return await get_aufstellung(
             spiel_id=SPIEL,
             team_id=team_id,
-            reads=AufstellungReads(**wired(AufstellungReads, database)),
+            db=database,
             session=session,
             germany_now=now,
         )
@@ -408,13 +393,13 @@ async def test_a_finished_saisons_aufstellung_is_read_only_for_the_administrator
     assert (refused, read.saison_status, saved) == ((Code.SAISON_PAST, []), "past", (None, []))
 
 
-async def erase(database: AsyncDatabase, client: AsyncMongoClient, *pupils: ObjectId, now: datetime) -> None:
+async def erase(database: AsyncDatabase, *pupils: ObjectId, now: datetime) -> None:
     """Each pupil erased through the person erasure, by the address their record holds, at `now`."""
 
     for pupil in pupils:
         person = await database[Collection.SPIELER].find_one({"_id": pupil}, {"email": 1})
         assert person is not None
-        await erased(database, client, person["email"], germany_now=now)
+        await erased(database, person["email"], germany_now=now)
 
 
 class TestAnErasedPupilsEntry:
@@ -425,7 +410,7 @@ class TestAnErasedPupilsEntry:
 
         async with on_a_saison(mongo_replica_set_url) as (database, client):
             saved = await admin_saves(database, client, _payload(LINA, OLE, MIA, starters=2, formation="4-4-2"))
-            await erase(database, client, LINA, OLE, now=PLAYED)
+            await erase(database, LINA, OLE, now=PLAYED)
             stale = await refusal_of(admin_saves(database, client, _payload(LINA, OLE, MIA, starters=2, version=saved.version), now=PLAYED))
             served = await admin_reads(database, client, now=PLAYED)
             assert served.formation is not None
@@ -450,7 +435,7 @@ class TestAnErasedPupilsEntry:
 
         async with on_a_saison(mongo_replica_set_url) as (database, client):
             await seat_saves(database, client, _payload(LINA, OLE, starters=2))
-            await erase(database, client, LINA, now=LOCKED)
+            await erase(database, LINA, now=LOCKED)
             stored = await database[Collection.AUFSTELLUNGEN].find_one({"spiel_id": SPIEL, "team_id": HOME})
 
         assert stored is not None
@@ -461,7 +446,7 @@ class TestAnErasedPupilsEntry:
 
         async with on_a_saison(mongo_replica_set_url) as (database, client):
             await admin_saves(database, client, _payload(LINA, starters=1))
-            await erase(database, client, LINA, now=PLAYED)
+            await erase(database, LINA, now=PLAYED)
             screen = await seat_reads(database, client, now=PLAYED)
 
         marks = screen.marks
@@ -486,7 +471,7 @@ async def the_saison_is_ended(database: AsyncDatabase, client: AsyncMongoClient)
 
 
 async def lina_is_erased(database: AsyncDatabase, client: AsyncMongoClient) -> None:
-    await erase(database, client, LINA, now=OPEN)
+    await erase(database, LINA, now=OPEN)
 
 
 async def the_spiel_is_undated(database: AsyncDatabase, client: AsyncMongoClient) -> None:

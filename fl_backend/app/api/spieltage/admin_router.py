@@ -3,7 +3,7 @@ from typing import Any
 
 from fastapi import APIRouter
 from pymongo.asynchronous.client_session import AsyncClientSession
-from pymongo.asynchronous.collection import AsyncCollection
+from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.grants.guard import ADMIN_TIER
 from app.api.saisons.services import find_saison_past_refusal
@@ -13,15 +13,9 @@ from app.api.spieltage.schemas import (
     FLSpieltagAdminResponse,
 )
 from app.api.spieltage.services import find_spieltag_order_refusal, find_spieltag_span_refusal
+from app.core.collections import Collection
 from app.core.crud import VERSION_FIELD, anchor_in_db, pull_one_from_db, pull_whole_from_db, refuse, refuse_faults, save_one_in_db
-from app.core.dependencies import (
-    DBClient,
-    SaisonsCollection,
-    SaisonsReadCollection,
-    SpieleCollection,
-    SpieltageCollection,
-    SpieltageReadCollection,
-)
+from app.core.dependencies import ReadDb, WriteDb
 from app.core.exceptions import FieldFault
 from app.core.recording import record_act
 from app.core.routing import by_id
@@ -41,8 +35,7 @@ router = APIRouter(
 )
 async def get_spieltag_admin(
     spieltag_id: CustomObjectId,
-    spieltage_collection: SpieltageReadCollection,
-    saisons_collection: SaisonsReadCollection,
+    db: ReadDb,
 ) -> FLSpieltagAdminResponse:
     """One matchday by its id, a `future` season's included, with how many matchdays its phase holds.
 
@@ -50,11 +43,11 @@ async def get_spieltag_admin(
     final.
     """
 
-    spieltag_raw = await pull_one_from_db(collection=spieltage_collection, db_filter={"_id": spieltag_id})
+    spieltag_raw = await pull_one_from_db(collection=db[Collection.SPIELTAGE], db_filter={"_id": spieltag_id})
 
     # Its own season's `status`, the one the re-dating judges.
-    saison_raw = await pull_one_from_db(collection=saisons_collection, db_filter={"_id": spieltag_raw["saison_id"]}, projection=["status"])
-    count_spieltage_in_phase = await spieltage_collection.count_documents(
+    saison_raw = await pull_one_from_db(collection=db[Collection.SAISONS], db_filter={"_id": spieltag_raw["saison_id"]}, projection=["status"])
+    count_spieltage_in_phase = await db[Collection.SPIELTAGE].count_documents(
         {"saison_id": spieltag_raw["saison_id"], "saison_phase": spieltag_raw["saison_phase"]}
     )
 
@@ -66,8 +59,7 @@ async def get_spieltag_admin(
 
 async def _find_out_of_order_start(
     *,
-    spieltage_collection: AsyncCollection,
-    saisons_collection: AsyncCollection,
+    db: AsyncDatabase,
     stored_raw: Mapping[str, Any],
     start: str,
     # Required: the anchor below is what closes the race, so forgetting the session has to be a
@@ -80,7 +72,7 @@ async def _find_out_of_order_start(
     # what a snapshot re-validates nowhere -- so the season is written to put the two in one write set.
 
     await anchor_in_db(
-        collection=saisons_collection,
+        collection=db[Collection.SAISONS],
         db_filter={"_id": stored_raw["saison_id"]},
         session=session,
     )
@@ -92,10 +84,10 @@ async def _find_out_of_order_start(
         "saison_phase": stored_raw["saison_phase"],
         "start": {"$ne": None},
     }
-    previous_raw = await spieltage_collection.find_one(
+    previous_raw = await db[Collection.SPIELTAGE].find_one(
         {**neighbourhood, "position": {"$lt": stored_raw["position"]}}, {"start": 1}, sort=[("position", -1)], session=session
     )
-    following_raw = await spieltage_collection.find_one(
+    following_raw = await db[Collection.SPIELTAGE].find_one(
         {**neighbourhood, "position": {"$gt": stored_raw["position"]}}, {"start": 1}, sort=[("position", 1)], session=session
     )
 
@@ -116,10 +108,7 @@ async def _find_out_of_order_start(
 async def patch_spieltag(
     spieltag_id: CustomObjectId,
     spieltag_data: FLPatchSpieltagPayload,
-    spieltage_collection: SpieltageCollection,
-    saisons_collection: SaisonsCollection,
-    spiele_collection: SpieleCollection,
-    db: DBClient,
+    db: WriteDb,
 ) -> FLVersionResponse:
     """Move a matchday's span, answering its `version` after the save.
 
@@ -128,19 +117,19 @@ async def patch_spieltag(
     """
 
     async def redate_the_spieltag(session: AsyncClientSession) -> FLVersionResponse:
-        stored_raw = await pull_one_from_db(collection=spieltage_collection, db_filter={"_id": spieltag_id}, session=session)
+        stored_raw = await pull_one_from_db(collection=db[Collection.SPIELTAGE], db_filter={"_id": spieltag_id}, session=session)
 
         # The season bounds the span. Its `status` read here stays current through the write: the order's judgement
         # writes the season document, which `activate_saison` writes too, so a rollover landing under this save
         # conflicts with it and the retry reads `past`.
-        saison_raw = await pull_one_from_db(collection=saisons_collection, db_filter={"_id": stored_raw["saison_id"]}, session=session)
+        saison_raw = await pull_one_from_db(collection=db[Collection.SAISONS], db_filter={"_id": stored_raw["saison_id"]}, session=session)
         refuse(find_saison_past_refusal(saison_status=str(saison_raw["status"])))
 
         # Undated fixtures are filtered out rather than passed as nulls: one constrains nothing.
         spiel_dates = [
             row["date"]
             for row in await pull_whole_from_db(
-                collection=spiele_collection,
+                collection=db[Collection.SPIELE],
                 db_filter={"spieltag_id": spieltag_id, "date": {"$ne": None}},
                 projection={"date": 1},
                 session=session,
@@ -159,29 +148,17 @@ async def patch_spieltag(
             # the season or past its fixtures is wrong on its own terms, where this one is wrong only beside them.
             None
             if any(fault.path == ("start",) for fault in span)
-            else await _find_out_of_order_start(
-                spieltage_collection=spieltage_collection,
-                saisons_collection=saisons_collection,
-                stored_raw=stored_raw,
-                start=spieltag_data.start,
-                session=session,
-            ),
+            else await _find_out_of_order_start(db=db, stored_raw=stored_raw, start=spieltag_data.start, session=session),
         )
 
         updated_raw = await save_one_in_db(
-            collection=spieltage_collection,
+            collection=db[Collection.SPIELTAGE],
             db_filter={"_id": spieltag_id},
             update={"$set": spieltag_data.model_dump(mode="json", exclude={"version"})},
             expected_version=spieltag_data.version,
             session=session,
         )
-        await record_act(
-            collection=spieltage_collection,
-            action="spieltag.changed",
-            record_id=spieltag_id,
-            saison_id=str(stored_raw["saison_id"]),
-            session=session,
-        )
+        await record_act(db=db, action="spieltag.changed", record_id=spieltag_id, saison_id=str(stored_raw["saison_id"]), session=session)
 
         return FLVersionResponse(version=updated_raw[VERSION_FIELD])
 

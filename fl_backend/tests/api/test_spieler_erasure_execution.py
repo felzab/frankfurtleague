@@ -104,13 +104,13 @@ async def a_pupil_who_never_joined_a_kader(database: AsyncDatabase) -> ObjectId:
     return document["_id"]
 
 
-async def erase_the_pupil(database: AsyncDatabase, client: AsyncMongoClient, spieler_id: ObjectId) -> None:
+async def erase_the_pupil(database: AsyncDatabase, spieler_id: ObjectId) -> None:
     """The erasure of the address this pupil's row holds: the erasure is keyed on a mailbox, never on an id."""
 
     person = await database[Collection.SPIELER].find_one({"_id": spieler_id}, {"email": 1})
     assert person is not None, f"no pupil {spieler_id} to erase"
 
-    await erased(database, client, person["email"], germany_now=NOW)
+    await erased(database, person["email"], germany_now=NOW)
 
 
 class TestARetiredPupilIsErasedWhole:
@@ -119,11 +119,11 @@ class TestARetiredPupilIsErasedWhole:
     async def test_every_kader_row_of_theirs_goes_and_another_pupil_s_stand(self, mongo_replica_set_url: str):
         """Catches rows left behind the person, which the read's `$lookup` from `spieler` hides, or a removal not keyed on them."""
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _):
             spieler_id = await a_pupil_with_two_kader_rows(database, first_name="Max", team_id=HOME_TEAM_OID)
             other_id = await a_pupil_with_two_kader_rows(database, first_name="Erika", team_id=AWAY_TEAM_OID)
             held = await database[Collection.SAISON_SPIELER].count_documents({"spieler_id": spieler_id})
-            await erase_the_pupil(database, client, spieler_id)
+            await erase_the_pupil(database, spieler_id)
 
             theirs, others = (
                 (held, await database[Collection.SAISON_SPIELER].count_documents({"spieler_id": spieler_id})),
@@ -141,9 +141,9 @@ class TestAPupilWhoNeverJoinedAKader:
     async def test_their_own_record_is_erased_all_the_same(self, mongo_replica_set_url: str):
         """Catches an erasure that only reaches a person who held a squad row."""
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _):
             spieler_id = await a_pupil_who_never_joined_a_kader(database)
-            await erase_the_pupil(database, client, spieler_id)
+            await erase_the_pupil(database, spieler_id)
 
             remaining, held = (
                 await database[Collection.SPIELER].count_documents({"_id": spieler_id}),
@@ -177,7 +177,7 @@ class TestTheirEntriesNameNobody:
     async def test_no_entry_names_them_and_every_other_entry_and_spielbericht_stands(self, mongo_replica_set_url: str):
         """Catches an erasure reaching one array alone, every element of one, or a report naming somebody else."""
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _):
             document = person_row(ERASED_FIRST_NAME)
             other = person_row(OTHER_FIRST_NAME)
             await database[Collection.SPIELER].insert_many([document, other])
@@ -193,7 +193,7 @@ class TestTheirEntriesNameNobody:
 
             # Read back rather than taken from the seed, which the driver stores and answers in its own datetime form.
             seeded = await spielberichte()
-            await erase_the_pupil(database, client, spieler_id)
+            await erase_the_pupil(database, spieler_id)
 
             theirs, elsewhere, nobody, stored = theirs["_id"], elsewhere["_id"], nobody["_id"], await spielberichte()
 
@@ -214,7 +214,7 @@ class TestTheirEntriesNameNobody:
     async def test_no_aufstellung_names_them_and_every_other_entry_and_aufstellung_stands(self, mongo_replica_set_url: str):
         """A kicked-off match's line-up records whom the club fielded, so its entry stays and names nobody: emptying every entry fails."""
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _):
             document = person_row(ERASED_FIRST_NAME)
             other = person_row(OTHER_FIRST_NAME)
             await database[Collection.SPIELER].insert_many([document, other])
@@ -228,7 +228,7 @@ class TestTheirEntriesNameNobody:
             theirs = aufstellung_document(spiel, ObjectId(), starters=[other_id, spieler_id], bench=[])
             elsewhere = aufstellung_document(spiel, ObjectId(), starters=[other_id], bench=[])
             await database[Collection.AUFSTELLUNGEN].insert_many([theirs, elsewhere])
-            await erase_the_pupil(database, client, spieler_id)
+            await erase_the_pupil(database, spieler_id)
 
             stored = {row["_id"]: row for row in await database[Collection.AUFSTELLUNGEN].find().to_list(length=None)}
 

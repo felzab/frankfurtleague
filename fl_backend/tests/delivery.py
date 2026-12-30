@@ -26,5 +26,5 @@ async def a_mail_that_bounced(database: AsyncDatabase, client: AsyncMongoClient,
 
     mail = _bouncing_mail(bewerbung_id=bewerbung_id, seat=seat, to=to)
     async with client.start_session() as session:
-        await enqueue_mails(outbox_collection=database[Collection.OUTBOX], session=session, mails=[mail], now=MAIL_NOW)
+        await enqueue_mails(db=database, session=session, mails=[mail], now=MAIL_NOW)
     await database[Collection.OUTBOX].update_one({"key": mail.key}, {"$set": {"state": "sent", "delivery": {"state": "undeliverable"}}})

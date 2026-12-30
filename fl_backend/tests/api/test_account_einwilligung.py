@@ -250,7 +250,7 @@ async def _seed(database: AsyncDatabase) -> None:
 
 @asynccontextmanager
 async def served(url: str) -> AsyncGenerator[tuple[AsyncClient, AsyncDatabase]]:
-    async with a_clean_database(url, DATABASE_NAME) as (_client, database):
+    async with a_clean_database(url, DATABASE_NAME) as (_, database):
         await _seed(database)
         async with app_client(url, app=app_under_test(DATABASE_NAME), now=NOW) as http:
             yield http, database

@@ -19,7 +19,6 @@ from app.core.crud import aggregate_many_from_db
 from app.core.exceptions import FieldRefusal
 from tests import documents
 from tests.database import a_clean_database
-from tests.handles import wired
 from tests.payloads import spiel_patch_body
 from tests.spiel_saves import call_patch
 from tests.worker import worker_database
@@ -94,7 +93,7 @@ async def _read(
 
 
 async def _editor_read(database: AsyncDatabase, spiel_id: Any, *, now: datetime) -> FLSpieleAdminSingleResponse:
-    return await read_spiel_editor(spiel_id=spiel_id, **wired(read_spiel_editor, database), now=now)
+    return await read_spiel_editor(spiel_id=spiel_id, db=database, now=now)
 
 
 async def test_each_row_is_judged_by_its_stored_deadline_its_teams_austritt_and_its_closing(mongo_replica_set_url: str):
@@ -369,13 +368,13 @@ async def test_the_picker_serves_the_reason_the_save_refuses_a_booking_for(
         SCHIEDSRICHTER, "pfiff@example.com", "Rita Pfiff", confirmed_at="2026-03-01", **{"schein_expires_on": SCHEIN_VALID, **record}
     )
 
-    async with a_clean_database(mongo_replica_set_url, DATABASE_NAME) as (client, database):
+    async with a_clean_database(mongo_replica_set_url, DATABASE_NAME) as (_, database):
         await seed(database, spiel)
         await database[Collection.SCHIEDSRICHTER].insert_one(schiedsrichter)
         editor = await _editor_read(database, spiel["_id"], now=JUDGED_AT)
         # The save moving the match a day keeps the referee and judges the booking again, as a fresh booking is judged.
         payload = FLPatchSpielDataPayload.model_validate(spiel_patch_body(spiel, date=MOVED_TO))
-        refused = await _booking_refused(call_patch(database, client, spiel["_id"], payload, now=JUDGED_AT))
+        refused = await _booking_refused(call_patch(database, spiel["_id"], payload, now=JUDGED_AT))
 
     (offered,) = editor.schiedsrichter
     assert (None if offered.refusal is None else offered.refusal.model_dump()) == served

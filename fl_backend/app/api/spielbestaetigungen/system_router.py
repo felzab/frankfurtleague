@@ -5,12 +5,13 @@ from typing import Any
 from fastapi import APIRouter
 from pymongo import ASCENDING
 
-from app.api.spielbestaetigungen.crud import PassCount, PassHandles
+from app.api.spielbestaetigungen.crud import PassCount
 from app.api.spielbestaetigungen.reminders import remind_aufstellungen, remind_schiedsrichter
 from app.api.spielbestaetigungen.schemas import FLSpielbestaetigungSweepResponse
 from app.api.spielbestaetigungen.settle import settle_spiele
+from app.core.collections import Collection
 from app.core.crud import pull_many_from_db
-from app.core.dependencies import DBClient, GermanyNow, SaisonsCollection
+from app.core.dependencies import GermanyNow, WriteDb
 from app.core.middlewares import PASS
 from app.core.security import SYSTEM_TIER
 from app.core.transactions import Saved, pass_each, run_steps
@@ -28,9 +29,7 @@ router = APIRouter(
     summary="Run every running season's fixture confirmation pass",
     openapi_extra=PASS,
 )
-async def sweep_spielbestaetigungen(
-    collections: PassHandles, saisons_collection: SaisonsCollection, db: DBClient, germany_now: GermanyNow
-) -> FLSpielbestaetigungSweepResponse:
+async def sweep_spielbestaetigungen(db: WriteDb, germany_now: GermanyNow) -> FLSpielbestaetigungSweepResponse:
     """Ask each running season's parties about their fixtures, tell each one what has changed since it was last told, and send the reminders.
 
     Each fixture is saved by itself, one that fails passed over and counted in `failed`, and those the call's deadline
@@ -38,11 +37,11 @@ async def sweep_spielbestaetigungen(
     """
 
     async def sweep_one(saison_raw: Mapping[str, Any]) -> Saved[PassCount]:
-        saison = {"db": db, "collections": collections, "saison_id": str(saison_raw["_id"]), "now": germany_now}
-        return await run_steps([partial(step, **saison) for step in (settle_spiele, remind_aufstellungen, remind_schiedsrichter)])
+        steps = (settle_spiele, remind_aufstellungen, remind_schiedsrichter)
+        return await run_steps([partial(step, db=db, saison_id=str(saison_raw["_id"]), now=germany_now) for step in steps])
 
     saisons = await pull_many_from_db(
-        collection=saisons_collection,
+        collection=db[Collection.SAISONS],
         db_filter={"status": "active"},
         projection=["status"],
         sort_by=[("_id", ASCENDING)],

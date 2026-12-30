@@ -5,7 +5,7 @@ from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping
 from contextlib import asynccontextmanager, nullcontext
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Any, get_args, get_type_hints
+from typing import Any
 from zoneinfo import ZoneInfo
 
 from bson import ObjectId
@@ -38,8 +38,7 @@ from tests import documents
 from tests.acts import acting_as
 from tests.config import ADMINISTRATORS, GRANTED_FROM, build_test_config, grants_for_the_suite
 from tests.database import a_clean_database
-from tests.handles import wired
-from tests.records import record_collections
+from tests.handles import replacing
 from tests.session_headers import verified_actor
 from tests.stored import the_row
 
@@ -222,24 +221,19 @@ async def granted(database: AsyncDatabase, address: str = EMAIL) -> ObjectId:
 
 
 def call(handler: Callable[..., Awaitable[Any]], database: AsyncDatabase, client: AsyncMongoClient, **given: Any) -> Awaitable[Any]:
-    """The handler with each collection it names taken off `database`, acting as the suite's first administrator or its person."""
+    """The handler over `database`, acting as the suite's first administrator or its person.
+
+    A value `given` under a collection's name stands in for that collection.
+    """
 
     supplied: dict[str, Any] = {}
-    handles = wired(handler, database)
+    db = replacing(database, **{name: value for name, value in given.items() if name in set(Collection)})
     parameters = inspect.signature(handler).parameters
     for name in parameters:
         if name in given:
             supplied[name] = given[name]
-        elif name.endswith("_collection"):
-            supplied[name] = handles[name]
-        elif name == "records":
-            supplied[name] = record_collections(database)
-        elif name == "collections":
-            # The class the handler declares as its own dependency, each field taken off `database` by its name.
-            bundle = get_args(get_type_hints(handler, include_extras=True)[name])[0]
-            supplied[name] = bundle(**wired(bundle, database))
         elif name == "db":
-            supplied[name] = client
+            supplied[name] = db
         elif name == "config":
             supplied[name] = build_test_config()
         elif name in ("germany_now", "now"):
@@ -290,16 +284,12 @@ async def the_live_change(database: AsyncDatabase, address: str) -> ObjectId:
     return live["_id"]
 
 
-async def handed_out(database: AsyncDatabase, client: AsyncMongoClient, address_change_id: ObjectId, *, now: datetime = NOW) -> Minted:
+async def handed_out(database: AsyncDatabase, address_change_id: ObjectId, *, now: datetime = NOW) -> Minted:
     """The links owed at `now`, minted by the real hand-out and settled as sent; any other mail it claimed is left owed and free."""
 
     # Claim after claim until one holds nothing, each holding its rows past the next: a page of older mail comes first.
     mails = []
-    while (
-        claim := await post_handout(
-            handout_data=FLOutboxHandoutPayload(began_at=now), **wired(post_handout, database), db=database, db_client=client, germany_now=now
-        )
-    ).mails:
+    while (claim := await post_handout(handout_data=FLOutboxHandoutPayload(began_at=now), db=database, germany_now=now)).mails:
         mails += claim.mails
     links = {_LINKS[mail.data.kind]: mail.token for mail in mails if mail.data.kind in _LINKS}
     held = [mail.id for mail in mails if mail.data.kind in _LINKS]
@@ -325,12 +315,12 @@ async def start(database: AsyncDatabase, client: AsyncMongoClient, *, address: s
 
     payload = FLAddressChangeAdminPayload.model_validate({"address": address, "email": email})
     await call(post_address_change_admin, database, client, address_change_data=payload, **given)
-    return await handed_out(database, client, await the_live_change(database, address), now=given.get("germany_now", NOW))
+    return await handed_out(database, await the_live_change(database, address), now=given.get("germany_now", NOW))
 
 
 async def resend(database: AsyncDatabase, client: AsyncMongoClient, address_change_id: ObjectId, **given: Any) -> Minted:
     await call(resend_confirmation, database, client, address_change_id=address_change_id, **given)
-    return await handed_out(database, client, address_change_id, now=given.get("germany_now", NOW))
+    return await handed_out(database, address_change_id, now=given.get("germany_now", NOW))
 
 
 def running(database: AsyncDatabase, client: AsyncMongoClient, *, operator: str = ADMIN) -> Awaitable[Any]:

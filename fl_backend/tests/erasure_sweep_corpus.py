@@ -6,7 +6,6 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from bson import ObjectId
-from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.identity.system_router import sweep_erasure
@@ -20,8 +19,7 @@ from tests.documents import (
     spieler_document,
     team_document,
 )
-from tests.erasure import erasure_collections
-from tests.handles import wired
+from tests.handles import replacing
 
 NOW = datetime(2026, 4, 1, 12, 30, tzinfo=ZoneInfo("Europe/Berlin"))
 
@@ -99,10 +97,8 @@ async def the_league(database: AsyncDatabase) -> None:
     await database[Collection.TEAMS].insert_one(team_document(TEAM_OID, "Lindenschule", "LSX"))
 
 
-async def run(database: AsyncDatabase, client: AsyncMongoClient, **replaced: Any) -> Any:
+async def run(database: AsyncDatabase, **replaced: Any) -> Any:
     return await sweep_erasure(
-        **wired(sweep_erasure, database),
-        collections=erasure_collections(database, **replaced),
-        db=client,
+        db=replacing(database, **replaced),
         germany_now=NOW,
     )

@@ -390,7 +390,7 @@ class TestTheOutgoingTeamHearsOfItsReplacement:
             # Handed out on the replacement's day, so a mail checked against the seats the write cleared would be dropped here.
             told = [
                 mail
-                for mail in await drained(database, database.client, now=clock.german_instant(REPLACED_ON, "12:00:00"))
+                for mail in await drained(database, now=clock.german_instant(REPLACED_ON, "12:00:00"))
                 if isinstance(mail.data, FLAustrittDepartedData)
             ]
 
@@ -407,7 +407,13 @@ class TestTheOutgoingTeamHearsOfItsReplacement:
             austritt = {"type": "rueckzug", "reason": "Zu wenige Spieler", "date": "2026-02-01"}
             await database[Collection.SAISON_TEAMS].update_one({"team_id": WITHDRAWN}, {"$set": {"austritt": austritt}})
             await call_replace(database)
-            told = [mail for mail in await drained(database, database.client) if isinstance(mail.data, FLAustrittDepartedData)]
+            told = [
+                mail
+                for mail in await drained(
+                    database,
+                )
+                if isinstance(mail.data, FLAustrittDepartedData)
+            ]
             arrived = await row_of(database, INCOMING)
 
         assert told == []
@@ -426,7 +432,7 @@ class TestTheOutgoingTeamHearsOfItsReplacement:
 
             told = [
                 mail.to
-                for mail in await drained(database, database.client, now=clock.german_instant(REPLACED_ON, "12:00:00"))
+                for mail in await drained(database, now=clock.german_instant(REPLACED_ON, "12:00:00"))
                 if isinstance(mail.data, FLAustrittDepartedData)
             ]
 
@@ -485,7 +491,7 @@ class TestAnApplicationTakesThePlace:
             row = await row_of(database, founded["_id"])
             zusagen = [
                 mail.to
-                for mail in await drained(database, database.client, now=clock.german_instant(REPLACED_ON, "12:00:00"))
+                for mail in await drained(database, now=clock.german_instant(REPLACED_ON, "12:00:00"))
                 if isinstance(mail.data, FLBewerbungZusageData)
             ]
 
@@ -529,7 +535,7 @@ class TestAnAbortTakesTheRetirementBack:
             with pytest.raises(OperationFailure):
                 await call_replace(
                     database,
-                    aufstellungen_collection=InterleavedCollection(database[Collection.AUFSTELLUNGEN], the_write_fails, before="delete_many"),
+                    aufstellungen=InterleavedCollection(database[Collection.AUFSTELLUNGEN], the_write_fails, before="delete_many"),
                 )
             kader = await kader_now(database)
 
@@ -565,7 +571,7 @@ class TestAStartMovedUnderTheReplacementIsJudgedAgain:
                 await database[Collection.SAISONS].update_one({"_id": SAISON_ID}, {"$set": {"start_date": REPLACED_ON}})
 
             saisons = SaisonsRunningARivalAfterTheSessionRead(database[Collection.SAISONS], move_the_start_to_the_replacement_day)
-            outcome = await outcome_of(call_replace(database, saisons_collection=saisons))
+            outcome = await outcome_of(call_replace(database, saisons=saisons))
 
             row = await row_of(database, WITHDRAWN)
 

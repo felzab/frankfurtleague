@@ -29,9 +29,8 @@ from tests.documents import (
     saison_team_document,
     spieler_document,
 )
-from tests.handles import wired
+from tests.handles import replacing
 from tests.isolation import COMMITTED, InterleavedCollection, outcome_of
-from tests.records import record_collections
 from tests.session_headers import StampedHeaders
 from tests.stored import the_row
 from tests.worker import worker_database
@@ -397,9 +396,7 @@ class TestTheCaptaincy:
                 spieler_id=spieler_id,
                 row_data=FLPatchKaderRowPayload(nummer=None, position=None, stufe=None, rolle="co_kapitaen", version=0),
                 identifier=ANSPRECH,
-                **wired(patch_kader_row, database, saison_spieler_collection=kader_rows),
-                records=record_collections(database),
-                db=client,
+                db=replacing(database, saison_spieler=kader_rows),
             )
 
         async with on_a_league(mongo_replica_set_url) as (database, client):

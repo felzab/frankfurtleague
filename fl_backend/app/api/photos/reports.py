@@ -1,15 +1,13 @@
 """A picture's reports from their post to their decision, and the administration's one removal, which decides those it meets."""
 
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
 from datetime import datetime
-from typing import Annotated, Any, Final, Literal
+from typing import Any, Final, Literal
 
 from bson import ObjectId
-from fastapi import Depends
-from pymongo import ASCENDING, AsyncMongoClient
+from pymongo import ASCENDING
 from pymongo.asynchronous.client_session import AsyncClientSession
-from pymongo.asynchronous.collection import AsyncCollection
+from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.grants.services import OWNER
 from app.api.identity.services import grants_a_panel
@@ -21,39 +19,17 @@ from app.api.photos.schemas import FLPictureBelongsTo, FLPictureOfSpiel, FLPictu
 from app.api.spiele.schemas import team_id_of
 from app.core.collections import Collection
 from app.core.crud import patch_many_in_db, pull_one_from_db, pull_whole_from_db
-from app.core.dependencies import (
-    SaisonSpielerReadCollection,
-    SaisonsReadCollection,
-    SaisonTeamsReadCollection,
-    SpieleReadCollection,
-    SpielerReadCollection,
-    TeamsReadCollection,
-)
 from app.core.exceptions import DocumentNotFoundError
 from app.core.journal import Journal
+from app.core.readonly import ReadDatabase
 from app.core.recording import record_act
 from app.core.transactions import transact
 from app.shared.mailbox import mailbox_pattern
 from app.shared.schemas.literals import SIDES
 
 
-@dataclass(frozen=True, kw_only=True)
-class OwnerCollections:
-    """What a picture's pupil, club or match is read from."""
-
-    spieler_collection: SpielerReadCollection
-    saison_spieler_collection: SaisonSpielerReadCollection
-    teams_collection: TeamsReadCollection
-    saison_teams_collection: SaisonTeamsReadCollection
-    saisons_collection: SaisonsReadCollection
-    spiele_collection: SpieleReadCollection
-
-
-Owners = Annotated[OwnerCollections, Depends()]
-
-
 async def owners_of(
-    pictures: Iterable[Mapping[str, Any]], owners: OwnerCollections, *, session: AsyncClientSession
+    pictures: Iterable[Mapping[str, Any]], db: ReadDatabase, *, session: AsyncClientSession
 ) -> dict[ObjectId, FLPictureBelongsTo]:
     """What each picture belongs to, by its `owner_id`."""
 
@@ -62,31 +38,31 @@ async def owners_of(
         ids[picture["kind"]].append(picture["owner_id"])
 
     people = await pull_whole_from_db(
-        collection=owners.spieler_collection,
+        collection=db[Collection.SPIELER],
         db_filter={"_id": {"$in": ids["spieler"]}},
         projection=["first_name", "last_name"],
         session=session,
     )
     # Oldest season first, here and for the clubs, so the last row a mapping keeps is the newest season's.
     kader = await pull_whole_from_db(
-        collection=owners.saison_spieler_collection,
+        collection=db[Collection.SAISON_SPIELER],
         db_filter={"spieler_id": {"$in": ids["spieler"]}},
         projection=["spieler_id", "saison_id"],
         sort_by=[("saison_id", ASCENDING)],
         session=session,
     )
     teams = await pull_whole_from_db(
-        collection=owners.teams_collection, db_filter={"_id": {"$in": ids["team"]}}, projection=["name"], session=session
+        collection=db[Collection.TEAMS], db_filter={"_id": {"$in": ids["team"]}}, projection=["name"], session=session
     )
     spiele = await pull_whole_from_db(
-        collection=owners.spiele_collection,
+        collection=db[Collection.SPIELE],
         db_filter={"_id": {"$in": ids["spiel"]}},
         projection=["saison_id", "spiel_nr", "team1.team_id", "team2.team_id"],
         session=session,
     )
     sides = {spiel["_id"]: [(spiel["saison_id"], team_id_of(spiel, side)) for side in SIDES] for spiel in spiele}
     entries = await pull_whole_from_db(
-        collection=owners.saison_teams_collection,
+        collection=db[Collection.SAISON_TEAMS],
         db_filter={"team_id": {"$in": [*ids["team"], *(team_id for pair in sides.values() for _, team_id in pair)]}},
         projection=["team_id", "saison_id", "name"],
         sort_by=[("saison_id", ASCENDING)],
@@ -132,20 +108,20 @@ def _owed_to_the_reporters(
 
 
 async def _owed_to_the_pictures_people(
-    picture: Mapping[str, Any], reason: FLReportReason, owners: OwnerCollections, *, session: AsyncClientSession
+    picture: Mapping[str, Any], reason: FLReportReason, db: ReadDatabase, *, session: AsyncClientSession
 ) -> Sequence[OwedMail]:
     """The removal's reason to the photo's pupil, or to each confirmed seat the club holds in a running or coming season."""
 
     key = f"picture_removed/{picture['_id']}"
     if picture["kind"] == "spieler":
         person = await pull_one_from_db(
-            collection=owners.spieler_collection, db_filter={"_id": picture["owner_id"]}, projection=["email"], session=session
+            collection=db[Collection.SPIELER], db_filter={"_id": picture["owner_id"]}, projection=["email"], session=session
         )
         return [OwedMail(key=key, to=person["email"], data=FLPictureRemovedData(kind="picture_removed", object="photo", reason=reason))]
 
-    saisons = await pull_whole_from_db(collection=owners.saisons_collection, db_filter={}, projection=["status"], session=session)
+    saisons = await pull_whole_from_db(collection=db[Collection.SAISONS], db_filter={}, projection=["status"], session=session)
     rows = await pull_whole_from_db(
-        collection=owners.saison_teams_collection,
+        collection=db[Collection.SAISON_TEAMS],
         db_filter={
             "team_id": picture["owner_id"],
             "saison_id": {"$in": [saison["_id"] for saison in saisons if grants_a_panel(saison["status"])]},
@@ -184,15 +160,7 @@ def _act_facts(belongs_to: FLPictureBelongsTo) -> tuple[str | None, int | None, 
 RECEIPTS_PER_MAILBOX: Final = 3
 
 
-async def report_picture(
-    photo_id: ObjectId,
-    payload: FLReportPayload,
-    *,
-    db: AsyncMongoClient,
-    pictures_collection: AsyncCollection,
-    outbox_collection: AsyncCollection,
-    now: datetime,
-) -> None:
+async def report_picture(photo_id: ObjectId, payload: FLReportPayload, *, db: AsyncDatabase, now: datetime) -> None:
     """Add the report to its picture and owe its receipt and, for the first open one, the owner's notice."""
 
     mailbox = None if payload.email is None else {"$regex": mailbox_pattern(payload.email)}
@@ -204,14 +172,14 @@ async def report_picture(
     async def store_it(session: AsyncClientSession) -> None:
         held = 0
         if mailbox is not None:
-            held = await pictures_collection.count_documents(
+            held = await db[Collection.PICTURES].count_documents(
                 # The date term is the open reports' index, without which the read walks every picture's bytes.
                 {"reports.received_at": {"$type": "date"}, "reports.email": mailbox},
                 limit=RECEIPTS_PER_MAILBOX,
                 session=session,
             )
         # Answered as it stood before the push.
-        picture = await pictures_collection.find_one_and_update(
+        picture = await db[Collection.PICTURES].find_one_and_update(
             {"_id": photo_id, **unheld}, {"$push": {"reports": report}}, projection=["reports"], session=session
         )
         if picture is None:
@@ -221,85 +189,61 @@ async def report_picture(
         if not picture["reports"]:
             # One row, or none after a hand edit of the grants, which loses no report.
             owners = await pull_whole_from_db(
-                collection=pictures_collection.database[Collection.GRANTS],
+                collection=db[Collection.GRANTS],
                 db_filter={"admin_tier": OWNER},
                 projection=["address"],
                 session=session,
             )
             data = FLReportNoticeData(kind="report_notice", reason=payload.reason)
             mails += [OwedMail(key=f"report_notice/{photo_id}/{now.isoformat()}", to=owner["address"], data=data) for owner in owners]
-        await enqueue_mails(outbox_collection=outbox_collection, session=session, mails=mails, now=now)
+        await enqueue_mails(db=db, session=session, mails=mails, now=now)
 
     await transact(db, store_it)
 
 
-async def decline_report(
-    photo_id: ObjectId,
-    newest: datetime,
-    *,
-    db: AsyncMongoClient,
-    pictures_collection: AsyncCollection,
-    outbox_collection: AsyncCollection,
-    owners: OwnerCollections,
-    now: datetime,
-) -> None:
+async def decline_report(photo_id: ObjectId, newest: datetime, *, db: AsyncDatabase, now: datetime) -> None:
     """End a picture's open reports up to the `newest` read, the picture staying, and tell each reporter, a 404 where none stands."""
 
     async def end_it(session: AsyncClientSession) -> None:
         picture = await pull_one_from_db(
-            collection=pictures_collection,
+            collection=db[Collection.PICTURES],
             db_filter={"_id": photo_id, "reports.received_at": {"$lte": newest}},
             projection=["kind", "owner_id", "reports"],
             session=session,
         )
         await patch_many_in_db(
-            collection=pictures_collection,
+            collection=db[Collection.PICTURES],
             db_filter={"_id": photo_id},
             update={"$pull": {"reports": {"received_at": {"$lte": newest}}}},
             session=session,
         )
-        saison_id, spiel_nr, label = _act_facts((await owners_of([picture], owners, session=session))[picture["owner_id"]])
+        saison_id, spiel_nr, label = _act_facts((await owners_of([picture], db, session=session))[picture["owner_id"]])
         await record_act(
-            collection=pictures_collection,
-            action="report.declined",
-            record_id=picture["owner_id"],
-            saison_id=saison_id,
-            spiel_nr=spiel_nr,
-            label=label,
-            session=session,
+            db=db, action="report.declined", record_id=picture["owner_id"], saison_id=saison_id, spiel_nr=spiel_nr, label=label, session=session
         )
         ended = [report for report in picture["reports"] if report["received_at"] <= newest]
         mails = _owed_to_the_reporters(photo_id, ended, "kept")
-        await enqueue_mails(outbox_collection=outbox_collection, session=session, mails=mails, now=now)
+        await enqueue_mails(db=db, session=session, mails=mails, now=now)
 
     await transact(db, end_it)
 
 
-async def remove_for_the_administration(
-    photo_id: ObjectId,
-    reason: FLReportReason,
-    *,
-    db: AsyncMongoClient,
-    pictures_collection: AsyncCollection,
-    outbox_collection: AsyncCollection,
-    owners: OwnerCollections,
-    now: datetime,
-) -> None:
+async def remove_for_the_administration(photo_id: ObjectId, reason: FLReportReason, *, db: AsyncDatabase, now: datetime) -> None:
     """Delete the picture and tell whom it concerns, deciding its open reports; a 404 where the picture is gone."""
 
     journal = Journal()
 
     @journal.attempted
     async def remove_it(session: AsyncClientSession) -> None:
-        picture = await remove_picture_in_session(pictures_collection=pictures_collection, db_filter={"_id": photo_id}, session=session)
+        picture = await remove_picture_in_session(db=db, db_filter={"_id": photo_id}, session=session)
         if picture is None:
             raise DocumentNotFoundError()
         note_removal(journal, picture)
 
         kind, reports = picture["kind"], picture["reports"]
-        saison_id, spiel_nr, label = _act_facts((await owners_of([picture], owners, session=session))[picture["owner_id"]])
+        saison_id, spiel_nr, label = _act_facts((await owners_of([picture], db, session=session))[picture["owner_id"]])
         await record_act(
-            collection=pictures_collection,
+            db=db,
             action=("report.logo_removed" if kind == "team" else "report.photo_removed")
             if reports
             else ("team.logo_removed" if kind == "team" else "spieler.photo_removed" if kind == "spieler" else "spiel.photo_removed"),
@@ -313,8 +257,8 @@ async def remove_for_the_administration(
 
         mails = _owed_to_the_reporters(picture["_id"], reports, "removed")
         if kind != "spiel":
-            mails += await _owed_to_the_pictures_people(picture, reason, owners, session=session)
-        await enqueue_mails(outbox_collection=outbox_collection, session=session, mails=mails, now=now)
+            mails += await _owed_to_the_pictures_people(picture, reason, db, session=session)
+        await enqueue_mails(db=db, session=session, mails=mails, now=now)
 
     async with journal:
         await transact(db, remove_it)

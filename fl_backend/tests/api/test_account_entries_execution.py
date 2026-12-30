@@ -33,7 +33,6 @@ from tests.documents import (
     spieler_document,
     team_document,
 )
-from tests.records import record_collections
 from tests.session_headers import StampedHeaders
 from tests.worker import worker_database
 
@@ -242,7 +241,7 @@ async def seeded_league(mongo_replica_set_url: str) -> AsyncIterator[str]:
     "address", list(EXPECTED), ids=["every kind and state", "a domain asked in capitals", "the local part at another domain", "nothing held"]
 )
 async def test_the_gate_counts_exactly_what_the_account_page_serves(seeded_league: str, address: str):
-    _subject, entries = await find_own_entries(sign_in_identifier(address), record_collections(shared_client(seeded_league)[DATABASE_NAME]))
+    _subject, entries = await find_own_entries(sign_in_identifier(address), shared_client(seeded_league)[DATABASE_NAME])
     async with app_client(seeded_league, app=app_under_test(DATABASE_NAME), now=NOW) as http:
         response = await http.get(ACCOUNT_PATH, headers=_person(address))
         assert response.status_code == 200, response.text

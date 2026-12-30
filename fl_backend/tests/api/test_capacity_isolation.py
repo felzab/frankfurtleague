@@ -16,7 +16,7 @@ from app.core.codes import Code
 from app.core.collections import Collection
 from tests import documents
 from tests.database import a_clean_database
-from tests.handles import wired
+from tests.handles import replacing
 from tests.isolation import InterleavedCollection, outcome_of
 from tests.outbox import MAIL_NOW
 from tests.team_writes import enter_the_team
@@ -106,18 +106,17 @@ async def enter_the_gruppe(database: AsyncDatabase, team_index: int, saisons: An
         team_id=oid(team_index),
         gruppe="A",
         trikot_farbe=None,
-        saisons_collection=saisons,
+        saisons=saisons,
     )
 
 
-async def redate(database: AsyncDatabase, client: AsyncMongoClient, position: int, start: str, saisons: Any) -> Any:
+async def redate(database: AsyncDatabase, position: int, start: str, saisons: Any) -> Any:
     stored = await database[Collection.SPIELTAGE].find_one({"_id": oid(4000 + position)}, {"version": 1})
     assert stored is not None
     return await patch_spieltag(
         spieltag_id=oid(4000 + position),
         spieltag_data=FLPatchSpieltagPayload(start=start, end=start, version=stored["version"]),
-        **wired(patch_spieltag, database, saisons_collection=saisons),
-        db=client,
+        db=replacing(database, saisons=saisons),
     )
 
 
@@ -167,8 +166,7 @@ class TestASecondReturnLandingMidReturnIsJudgedAgain:
         return await reactivate_saison_spieler(
             spieler_id=oid(2000 + index),
             saison_id=SAISON,
-            **wired(reactivate_saison_spieler, database, saisons_collection=saisons),
-            db=client,
+            db=replacing(database, saisons=saisons),
             germany_now=MAIL_NOW,
         )
 
@@ -198,13 +196,13 @@ class TestASecondDatingLandingMidDatingIsJudgedAgain:
                 Collection.SAISONS: [saison_document()],
                 Collection.SPIELTAGE: [spieltag(1, STANDING_FIRST), spieltag(2, STANDING_SECOND)],
             },
-        ) as (database, client):
+        ) as (database, _):
 
             async def the_rival_advances_the_second() -> None:
-                await redate(database, client, 2, ADVANCED_SECOND, database[Collection.SAISONS])
+                await redate(database, 2, ADVANCED_SECOND, database[Collection.SAISONS])
 
             saisons = before_the_anchor(database, the_rival_advances_the_second)
-            outcome = await outcome_of(redate(database, client, 1, POSTPONED_FIRST, saisons))
+            outcome = await outcome_of(redate(database, 1, POSTPONED_FIRST, saisons))
 
             rows = await database[Collection.SPIELTAGE].find({"saison_id": SAISON}).sort([("position", 1)]).to_list(length=None)
 

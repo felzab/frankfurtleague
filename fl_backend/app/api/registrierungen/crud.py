@@ -6,7 +6,7 @@ from http import HTTPStatus
 from typing import Any, Final
 
 from pymongo.asynchronous.client_session import AsyncClientSession
-from pymongo.asynchronous.collection import AsyncCollection
+from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.registrierungen.services import (
     PERSON_IDENTITY_FIELDS,
@@ -18,9 +18,10 @@ from app.api.registrierungen.services import (
 )
 from app.api.spieler.services import build_self_pupil_filter, joined_person
 from app.core.codes import Code
+from app.core.collections import Collection
 from app.core.crud import GERMAN_COLLATION, aggregate_many_from_db, anchor_mailboxes_in_db, delete_many_from_db
 from app.core.exceptions import APIError
-from app.core.readonly import ReadCollection
+from app.core.readonly import ReadDatabase
 from app.shared.mailbox import OPEN_LINKS_PER_MAILBOX, mailbox_anchor_ids
 from app.shared.schemas.bounds import LIST_LIMIT_DEFAULT
 
@@ -28,12 +29,10 @@ from app.shared.schemas.bounds import LIST_LIMIT_DEFAULT
 PERSON_FIELDS: tuple[str, ...] = (*PERSON_IDENTITY_FIELDS, "birth_date", "email")
 
 
-async def pull_registrierung(
-    *, registrierungen_collection: AsyncCollection, registrierung_id: Any, session: AsyncClientSession
-) -> Mapping[str, Any]:
+async def pull_registrierung(*, db: AsyncDatabase, registrierung_id: Any, session: AsyncClientSession) -> Mapping[str, Any]:
     """The registration this id names, of any status, or `role_not_held` where no row holds it."""
 
-    row = await registrierungen_collection.find_one({"_id": registrierung_id}, projection=dict(WITHOUT_TOKEN_HASHES), session=session)
+    row = await db[Collection.REGISTRIERUNGEN].find_one({"_id": registrierung_id}, projection=dict(WITHOUT_TOKEN_HASHES), session=session)
     # Never a 404, so an unknown id and another team's row answer alike and nobody learns which ids exist.
     if row is None:
         raise APIError(HTTPStatus.FORBIDDEN, Code.ROLE_NOT_HELD)
@@ -43,8 +42,7 @@ async def pull_registrierung(
 
 async def judge_the_mailbox_in_session(
     *,
-    registrierungen_collection: AsyncCollection,
-    mailbox_anchors_collection: AsyncCollection,
+    db: AsyncDatabase,
     saison_id: str,
     address: str,
     # The row being mailed where it stands already, which takes no place from itself.
@@ -54,7 +52,7 @@ async def judge_the_mailbox_in_session(
 ) -> bool:
     """Whether the season may mail this address's mailbox another confirmation link, anchoring the mailbox where it may."""
 
-    waiting = await registrierungen_collection.count_documents(
+    waiting = await db[Collection.REGISTRIERUNGEN].count_documents(
         {**build_open_link_filter(saison_id=saison_id, address=address), **({} if excluding_id is None else {"_id": {"$ne": excluding_id}})},
         limit=OPEN_LINKS_PER_MAILBOX,
         session=session,
@@ -63,7 +61,7 @@ async def judge_the_mailbox_in_session(
         return False
 
     # The anchor puts two writes mailing one mailbox in one write set, so neither passes on a count the other is about to raise.
-    await anchor_mailboxes_in_db(collection=mailbox_anchors_collection, ids=mailbox_anchor_ids(addresses=[address]), at=at, session=session)
+    await anchor_mailboxes_in_db(collection=db[Collection.MAILBOX_ANCHORS], ids=mailbox_anchor_ids(addresses=[address]), at=at, session=session)
 
     return True
 
@@ -73,9 +71,7 @@ async def judge_the_mailbox_in_session(
 OPEN_REGISTRIERUNGEN_CAP: Final = LIST_LIMIT_DEFAULT
 
 
-async def pull_open_registrierungen(
-    *, registrierungen_collection: ReadCollection, saison_id: str, team_id: Any, session: AsyncClientSession
-) -> list[Mapping[str, Any]]:
+async def pull_open_registrierungen(*, db: ReadDatabase, saison_id: str, team_id: Any, session: AsyncClientSession) -> list[Mapping[str, Any]]:
     """One team's pending rows, newest first, `OPEN_REGISTRIERUNGEN_CAP` at most, the confirmed ones taken first."""
 
     # The confirmed first: anybody holding the team's link writes an unconfirmed row with every press, so those may fill the cap.
@@ -87,7 +83,7 @@ async def pull_open_registrierungen(
         if room == 0:
             break
         rows += await aggregate_many_from_db(
-            collection=registrierungen_collection,
+            collection=db[Collection.REGISTRIERUNGEN],
             pipeline=[
                 {"$match": db_filter(saison_id=saison_id, team_id=team_id)},
                 {"$sort": dict(build_registrierungen_sort())},
@@ -113,28 +109,24 @@ def _newest_first(rows: list[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
     return sorted(rows, key=lambda row: (row["submitted_at"], row["_id"]), reverse=True)
 
 
-async def persons_at(
-    *, spieler_collection: ReadCollection, addresses: Sequence[str], session: AsyncClientSession | None
-) -> list[Mapping[str, Any]]:
+async def persons_at(*, db: ReadDatabase, addresses: Sequence[str], session: AsyncClientSession | None) -> list[Mapping[str, Any]]:
     """The stored persons these folded addresses resolve to, one per address under `uniq_spieler_email`."""
 
     if not addresses:
         return []
 
     return await aggregate_many_from_db(
-        collection=spieler_collection,
+        collection=db[Collection.SPIELER],
         pipeline=[{"$match": build_self_pupil_filter(*addresses)}, {"$project": {field: 1 for field in PERSON_FIELDS}}],
         session=session,
     )
 
 
-async def live_kader_rows(
-    *, saison_spieler_collection: ReadCollection, saison_id: str, team_id: Any, session: AsyncClientSession | None
-) -> list[Mapping[str, Any]]:
+async def live_kader_rows(*, db: ReadDatabase, saison_id: str, team_id: Any, session: AsyncClientSession | None) -> list[Mapping[str, Any]]:
     """The live squad's shirt numbers and names, a nominee's among them: the cap's filter leaves those out."""
 
     return await aggregate_many_from_db(
-        collection=saison_spieler_collection,
+        collection=db[Collection.SAISON_SPIELER],
         pipeline=[
             {"$match": {"saison_id": saison_id, "team_id": team_id, "inactive_since": None}},
             *joined_person(),
@@ -147,7 +139,7 @@ async def live_kader_rows(
 
 
 async def kader_rows_of(
-    *, saison_spieler_collection: ReadCollection, saison_id: str, spieler_ids: Sequence[Any], session: AsyncClientSession | None
+    *, db: ReadDatabase, saison_id: str, spieler_ids: Sequence[Any], session: AsyncClientSession | None
 ) -> list[Mapping[str, Any]]:
     """These persons' rows of one season, whichever team holds each: one per person under `uniq_spieler_id_saison_id`."""
 
@@ -155,7 +147,7 @@ async def kader_rows_of(
         return []
 
     return await aggregate_many_from_db(
-        collection=saison_spieler_collection,
+        collection=db[Collection.SAISON_SPIELER],
         pipeline=[
             {"$match": {"saison_id": saison_id, "spieler_id": {"$in": list(spieler_ids)}}},
             {"$project": {"spieler_id": 1, "is_nachnominiert": 1}},
@@ -166,7 +158,7 @@ async def kader_rows_of(
 
 async def erase_registrierungen_in_session(
     *,
-    registrierungen_collection: AsyncCollection,
+    db: AsyncDatabase,
     # Each carrying its `_id`, as the erasure's subject read them.
     registrierungen: Sequence[Mapping[str, Any]],
     # Required, so a caller forgetting it is a TypeError rather than writes committing one by one.
@@ -178,7 +170,7 @@ async def erase_registrierungen_in_session(
         return 0
 
     erased = await delete_many_from_db(
-        collection=registrierungen_collection, db_filter={"_id": {"$in": [row["_id"] for row in registrierungen]}}, session=session
+        collection=db[Collection.REGISTRIERUNGEN], db_filter={"_id": {"$in": [row["_id"] for row in registrierungen]}}, session=session
     )
 
     return erased.deleted_count

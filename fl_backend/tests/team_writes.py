@@ -34,7 +34,7 @@ from app.core.collections import Collection
 from app.core.crud import VERSION_FIELD, pull_one_from_db
 from app.core.transactions import transaction_session
 from app.shared.schemas.literals import FLKontaktSeat
-from tests.handles import wired
+from tests.handles import replacing
 
 TEAM_FIELDS = ("name", "shorthand", "description", "full_name", "schulform", "website_url", "address")
 
@@ -44,9 +44,9 @@ async def save_the_team(
     *,
     team_id: Any,
     saison_id: str,
-    teams_collection: Any = None,
-    saison_teams_collection: Any = None,
-    saisons_collection: Any = None,
+    teams: Any = None,
+    saison_teams: Any = None,
+    saisons: Any = None,
     **changes: Any,
 ) -> Any:
     """The editor's save on the club and its row, if it holds one, as stored, with `changes` over them, on the count the editor would hold."""
@@ -63,18 +63,11 @@ async def save_the_team(
         **changes,
     }
 
-    replaced = {
-        "teams_collection": teams_collection,
-        "saison_teams_collection": saison_teams_collection,
-        "saisons_collection": saisons_collection,
-    }
-
     return await patch_team_saison(
         team_id=team_id,
         saison_id=saison_id,
         team_data=FLPatchTeamSaisonPayload.model_validate(body),
-        **wired(patch_team_saison, database, **{name: handle for name, handle in replaced.items() if handle is not None}),
-        db=database.client,
+        db=replacing(database, teams=teams, saison_teams=saison_teams, saisons=saisons),
     )
 
 
@@ -115,7 +108,7 @@ async def write_the_block(
             expected_version=version,
             team_id=team_id,
             saison_id=saison_id,
-            **wired(write_the_kontakte_block, database),
+            db=database,
             nonce=nonce,
             today=today,
             germany_now=germany_now,
@@ -148,8 +141,7 @@ async def write_the_seat(
             saison_id=saison_id,
             seat=seat,
             seat_data=FLKontaktSeatPayload.model_validate({**sent, "version": version}),
-            **wired(put_kontakt_seat, database, **replaced),
-            db=database.client,
+            db=replacing(database, **replaced),
             today=today,
             germany_now=germany_now,
             session=session,
@@ -180,8 +172,7 @@ async def record_the_austritt(
         team_id=team_id,
         saison_id=saison_id,
         austritt_data=FLAustrittPayload.model_validate({**austritt, "version": version}),
-        **wired(put_austritt, database),
-        db=database.client,
+        db=database,
         today=today,
         germany_now=germany_now,
     )
@@ -203,15 +194,17 @@ async def replace_the_team(
         team_id=team_id,
         saison_id=saison_id,
         replacement_data=FLReplaceSaisonTeamPayload.model_validate({"incoming_team_id": incoming_team_id, "bewerbung": bewerbung}),
-        **wired(replace_saison_team, database, **replaced),
-        db=database.client,
+        db=replacing(database, **replaced),
         today=today,
         germany_now=clock.german_instant(today, "12:00:00"),
     )
 
 
 async def create_the_team(database: AsyncDatabase, team: Mapping[str, Any]) -> None:
-    await post_team(team_data=FLPostTeamPayload.model_validate(dict(team)), **wired(post_team, database), db=database.client)
+    await post_team(
+        team_data=FLPostTeamPayload.model_validate(dict(team)),
+        db=database,
+    )
 
 
 async def enter_the_team(
@@ -222,6 +215,5 @@ async def enter_the_team(
     await post_team_entry(
         saison_id=saison_id,
         entry_data=FLPostTeamEntryPayload.model_validate({"team_id": team_id, "gruppe": gruppe, "trikot_farbe": trikot_farbe}),
-        **wired(post_team_entry, database, **replaced),
-        db=database.client,
+        db=replacing(database, **replaced),
     )

@@ -30,7 +30,7 @@ from tests.documents import (
     saison_team_document,
     team_document,
 )
-from tests.handles import wired
+from tests.handles import replacing
 from tests.isolation import refused_code
 from tests.outbox import MAIL_NOW
 from tests.stored import the_row
@@ -127,7 +127,7 @@ async def a_sent_mail(database: AsyncDatabase, invitation_id: ObjectId, to: str)
 
     async with database.client.start_session() as session:
         await enqueue_mails(
-            outbox_collection=database[Collection.OUTBOX],
+            db=database,
             session=session,
             mails=owed_invitation_mails(
                 invitation_id=invitation_id,
@@ -156,8 +156,7 @@ async def mint(database: AsyncDatabase, team_id: ObjectId) -> Minted:
     await post_invitation(
         team_id=team_id,
         saison_id=SAISON_ID,
-        **wired(post_invitation, database),
-        db=database.client,
+        db=database,
         today=TODAY,
     )
     stored = await the_row(database, Collection.INVITATIONS, {"team_id": team_id, "revoked_at": None}, "the mint left no live link")
@@ -169,23 +168,21 @@ async def revoke(database: AsyncDatabase, team_id: ObjectId) -> None:
     await delete_invitation(
         team_id=team_id,
         saison_id=SAISON_ID,
-        **wired(delete_invitation, database),
+        db=database,
         today=TODAY,
-        db=database.client,
     )
 
 
 async def read_state(database: AsyncDatabase, team_id: ObjectId) -> Any:
     """The team editor's read, whose `link` serves the live invitation."""
 
-    return await get_team_saison_admin(team_id=team_id, saison_id=SAISON_ID, **wired(get_team_saison_admin, database), today=TODAY)
+    return await get_team_saison_admin(team_id=team_id, saison_id=SAISON_ID, db=database, today=TODAY)
 
 
 async def press(database: AsyncDatabase, **replaced: Any) -> Any:
     return await post_invitations_mail(
         saison_id=SAISON_ID,
-        **wired(post_invitations_mail, database, **replaced),
-        db=database.client,
+        db=replacing(database, **replaced),
         today=TODAY,
         germany_now=MAIL_NOW,
     )
@@ -319,14 +316,13 @@ async def mail(database: AsyncDatabase, team_id: ObjectId, invitation_id: Any, *
         team_id=team_id,
         saison_id=SAISON_ID,
         mail_data=FLInvitationMailPayload(invitation_id=invitation_id),
-        **wired(post_invitation_mail, database),
-        db=database.client,
+        db=database,
         today=today,
         germany_now=MAIL_NOW,
     )
 
 
-async def replacing(database: AsyncDatabase, team_id: ObjectId) -> list[bool]:
+async def replacements_told(database: AsyncDatabase, team_id: ObjectId) -> list[bool]:
     """Whether each mail owed for this team's links, oldest first, tells its seat that a mailed link no longer opens."""
 
     ids = [row["_id"] for row in await database[Collection.INVITATIONS].find({"team_id": team_id}, {"_id": 1}).to_list(length=None)]
@@ -391,7 +387,7 @@ class TestTheTeamsMailPress:
             await mail(database, TWO_SEATS, second.invitation_id)
             # The same link mailed again a day later replaces nothing: the links of its first mail still open.
             await mail(database, TWO_SEATS, second.invitation_id, today="2026-04-02")
-            found = await replacing(database, TWO_SEATS)
+            found = await replacements_told(database, TWO_SEATS)
 
         assert found == [False, False, True, True, False, False]
 
@@ -466,7 +462,7 @@ class TestTheSaisonWidePress:
             minted = await mint(database, TWO_SEATS)
             await press(database)
             copied = await database[Collection.INVITATIONS].find_one(dict(build_live_invitation_filter(token=minted.token)))
-            owed, replaced = await owed_for(database, TWO_SEATS), await replacing(database, TWO_SEATS)
+            owed, replaced = await owed_for(database, TWO_SEATS), await replacements_told(database, TWO_SEATS)
 
             assert copied is not None, "the copied link opens nothing"
             stamped = (copied["_id"], copied["sent_at"])
@@ -480,7 +476,7 @@ class TestTheSaisonWidePress:
         async with on_a_league(mongo_replica_set_url) as database:
             await mint(database, ALREADY_MAILED)
             await press(database)
-            replaced, fresh = await replacing(database, ALREADY_MAILED), await replacing(database, TWO_SEATS)
+            replaced, fresh = await replacements_told(database, ALREADY_MAILED), await replacements_told(database, TWO_SEATS)
 
         assert replaced and all(replaced)
         assert fresh == [False, False]
@@ -530,7 +526,7 @@ class TestTheSaisonWidePress:
         async with on_a_league(mongo_replica_set_url) as database:
             # The seeded link gone, so the press mints its team one and reaches the insert that fails.
             await database[Collection.INVITATIONS].delete_one({"_id": SEEDED_INVITATION})
-            done = await press(database, invitations_collection=_InsertFailsForOneTeam(database[Collection.INVITATIONS], ALREADY_MAILED))
+            done = await press(database, invitations=_InsertFailsForOneTeam(database[Collection.INVITATIONS], ALREADY_MAILED))
             live, owed = await live_count(database, TWO_SEATS), await owed_for(database, TWO_SEATS)
 
         # The failed team, counted apart from the one mailed; the three the plan skips are counted in neither.

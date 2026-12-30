@@ -14,7 +14,6 @@ from app.shared.schemas.einwilligung import FLSeatEinwilligungPayload
 from tests import documents
 from tests.bewerbung_routes import accepted, answered
 from tests.database import a_clean_database
-from tests.handles import wired
 from tests.outbox import MAIL_NOW
 from tests.worker import worker_database
 
@@ -56,8 +55,7 @@ async def withdraw_media(database: AsyncDatabase, client: AsyncMongoClient) -> N
         bewerbung_id=BEWERBUNG_OID,
         einwilligung_data=FLSeatEinwilligungPayload.model_validate(documents.seat_press(website_media=False)),
         identifier=TRAINER,
-        **wired(patch_einwilligung, database),
-        db=client,
+        db=database,
         germany_now=MAIL_NOW,
     )
 
@@ -67,7 +65,6 @@ async def confirm_the_last_seat(database: AsyncDatabase, client: AsyncMongoClien
 
     await answered(
         database,
-        client,
         {
             "answer": "given",
             "token": f"{BEWERBUNG_OID}-ansprechperson",
@@ -95,7 +92,6 @@ async def pressed_then_accepted(url: str, press: Press, *, ansprechperson_confir
         await press(database, client)
         await accepted(
             database,
-            client,
             BEWERBUNG_OID,
             {"gruppe": "A", "trikot_farbe": "blau", "shorthand": None, "note": None, "version": SERVED_VERSION},
             today=TODAY,

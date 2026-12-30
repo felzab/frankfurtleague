@@ -1,5 +1,4 @@
-import functools
-from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
+from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
 from typing import Annotated, Any, Final, NamedTuple
 
@@ -7,7 +6,6 @@ import pymongo
 from fastapi import Depends, FastAPI, Request
 from pymongo import AsyncMongoClient
 from pymongo.asynchronous.client_session import AsyncClientSession
-from pymongo.asynchronous.collection import AsyncCollection
 from pymongo.asynchronous.database import AsyncDatabase
 from pymongo.errors import ConfigurationError, OperationFailure
 
@@ -53,10 +51,10 @@ NO_GRANT = "grants.no_grant"
 NO_OWNER = "grants.no_owner"
 
 
-async def warn_about_the_grants(grants_collection: AsyncCollection) -> None:
+async def warn_about_the_grants(db: AsyncDatabase) -> None:
     """Warn at boot of a list that admits nobody or protects nobody, naming no address: the log outlives the grants."""
 
-    grants = await grants_collection.find({}, projection={"admin_tier": 1}).to_list(length=None)
+    grants = await db[Collection.GRANTS].find({}, projection={"admin_tier": 1}).to_list(length=None)
 
     if not grants:
         fl_logger.warning(NO_GRANT)
@@ -119,7 +117,7 @@ async def lifespan(app: FastAPI):
             raise
         fl_logger.info("db.indexes_applied", extra={"indexes": indexes})
 
-        await warn_about_the_grants(app.state.db_client[config.db_base_name][Collection.GRANTS])
+        await warn_about_the_grants(app.state.db_client[config.db_base_name])
 
         # The one line per start that says which build runs: the json-file driver records no image version of its own.
         fl_logger.info("system.started", extra={"version": config.app_version})
@@ -145,8 +143,8 @@ async def get_database(
     client: Annotated[AsyncMongoClient, Depends(get_db_client)],
     config: Annotated[BackendConfig, Depends(get_app_config)],
 ) -> AsyncDatabase:
-    # The application's settings, not `get_config()`: reading the environment would resolve every
-    # collection dependency against its database rather than the one the application was built with.
+    # The application's settings, not `get_config()`: reading the environment would hand every route
+    # its database rather than the one the application was built with.
     return client[config.db_base_name]
 
 
@@ -155,13 +153,3 @@ async def get_snapshot_session(client: Annotated[AsyncMongoClient, Depends(get_d
 
     async with client.start_session(snapshot=True) as session:
         yield session
-
-
-@functools.cache
-def collection_dependency(collection: Collection) -> Callable[..., Awaitable[AsyncCollection]]:
-    """The one dependency per collection, the same object on every call, so an override and FastAPI's per-request cache both key on it."""
-
-    async def get_collection(db: Annotated[AsyncDatabase, Depends(get_database)]) -> AsyncCollection:
-        return db[collection]
-
-    return get_collection

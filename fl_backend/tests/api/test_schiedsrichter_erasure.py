@@ -143,10 +143,12 @@ async def on_a_league(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMong
         yield database, client
 
 
-async def erase_the_schiedsrichter(database: AsyncDatabase, client: AsyncMongoClient) -> None:
+async def erase_the_schiedsrichter(
+    database: AsyncDatabase,
+) -> None:
     """The erasure of the referee's address: the erasure is keyed on a mailbox, never on an id."""
 
-    await erased(database, client, KONTAKT[SCHIEDSRICHTER_OID]["email"], germany_now=NOW)
+    await erased(database, KONTAKT[SCHIEDSRICHTER_OID]["email"], germany_now=NOW)
 
 
 # A day after `NOW`, and one before it.
@@ -169,12 +171,14 @@ async def stored_schiedsrichter(database: AsyncDatabase) -> dict[Any, Mapping[st
 async def test_one_erasure_takes_the_schiedsrichter_and_their_name_off_every_spiel_they_officiated(mongo_replica_set_url: str):
     """The case the endpoint exists for, each facet beside the control that keeps it from passing on a wider write."""
 
-    async with on_a_league(mongo_replica_set_url) as (database, client):
+    async with on_a_league(mongo_replica_set_url) as (database, _):
         await an_archived_spiel(database)
         await database[Collection.SPIELE].update_one({"_id": AGREED_FEE_SPIEL_OID}, {"$set": {"schiedsrichter.payment": 45}})
         # Another referee's match still owing its result, which their erasure must leave booked.
         await database[Collection.SPIELE].update_one({"_id": OTHER_SPIEL_OID}, {"$set": {"ergebnis": None}})
-        await erase_the_schiedsrichter(database, client)
+        await erase_the_schiedsrichter(
+            database,
+        )
 
         schiedsrichter, spiele = await stored_schiedsrichter(database), await stored_spiele(database)
 
@@ -217,14 +221,16 @@ OWING_AN_ERGEBNIS: dict[ObjectId, tuple[str, str | None, Any]] = {
 async def test_a_spiel_to_come_does_not_stop_the_erasure_and_loses_the_booking_by_its_anpfiff(mongo_replica_set_url: str):
     """`DELETE` owes `schiedsrichter_still_assigned` and this does not: a request to be forgotten is not something a booking may block."""
 
-    async with on_a_league(mongo_replica_set_url) as (database, client):
+    async with on_a_league(mongo_replica_set_url) as (database, _):
         await database[Collection.SPIELE].insert_many(
             [
                 booked_spiel_document(SCHIEDSRICHTER_OID, spiel_id, spiel_nr, date=date, ergebnis=None, sonderereignis=sonderereignis)
                 for spiel_nr, (spiel_id, (date, sonderereignis, _)) in enumerate(OWING_AN_ERGEBNIS.items(), start=len(spiel_documents()) + 1)
             ]
         )
-        await erase_the_schiedsrichter(database, client)
+        await erase_the_schiedsrichter(
+            database,
+        )
 
         spiele, schiedsrichter = await stored_spiele(database), await stored_schiedsrichter(database)
 

@@ -12,7 +12,6 @@ from app.api.teams.tabelle import CERTAINTY_WALK_LIMIT, build_decided_tabellen, 
 from app.core.collections import Collection
 from tests.database import a_clean_database
 from tests.documents import elfmeterschiessen_points, rules_document, saison_document, unentschieden_points
-from tests.handles import wired
 from tests.payloads import PayloadFactory
 from tests.worker import worker_database
 
@@ -659,6 +658,6 @@ async def test_the_tabelle_read_serves_how_the_saison_scores_and_breaks_a_tie(mo
 
     async with a_clean_database(mongo_replica_set_url, worker_database("fl_tabelle_read_test")) as (_, database):
         await database[Collection.SAISONS].insert_one(saison_document("2026", "active", rules=rules_document(**scoring)))
-        answer = await get_tabelle(saison_id="2026", **wired(get_tabelle, database))
+        answer = await get_tabelle(saison_id="2026", db=database)
 
     assert answer.model_dump(include=set(scoring)) == scoring

@@ -7,7 +7,6 @@ from pymongo.asynchronous.client_session import AsyncClientSession
 from app.api.ban_list.crud import address_is_barred
 from app.api.grants.crud import read_admin_tier_of
 from app.api.identity.crud import erase_if_still_due, erasure_due_page, find_sign_in, find_subject, unreferenced_of
-from app.api.identity.lookup import ErasureHandles, SubjectLookup
 from app.api.identity.schemas import (
     FLErasure,
     FLErasureSweepResponse,
@@ -18,12 +17,7 @@ from app.api.identity.schemas import (
 )
 from app.core.clock import german_day
 from app.core.concurrency import concurrently
-from app.core.dependencies import (
-    BanListReadCollection,
-    DBClient,
-    GermanyNow,
-    GrantsReadCollection,
-)
+from app.core.dependencies import GermanyNow, ReadDb, WriteDb
 from app.core.middlewares import PASS
 from app.core.recording import ACT_BY_SYSTEM, record_act
 from app.core.routing import SAFE
@@ -45,12 +39,7 @@ router = APIRouter(
     summary="Say which league records one mailbox holds",
     openapi_extra=SAFE,
 )
-async def get_subject(
-    subject_data: FLEmailPayload,
-    records: SubjectLookup,
-    grants_collection: GrantsReadCollection,
-    germany_now: GermanyNow,
-) -> FLSubjectResponse:
+async def get_subject(subject_data: FLEmailPayload, db: ReadDb, germany_now: GermanyNow) -> FLSubjectResponse:
     """Answer which confirmed, live records one mailbox holds, with its grant: a contact seat only on a season granting a panel.
 
     The address is matched on the sign-in fold, and a mailbox the league holds nothing for is answered with empty lists and no pupil
@@ -62,8 +51,8 @@ async def get_subject(
     # Concurrently, every page a signed-in person or an administrator renders waiting on this answer: the records and
     # the grant cost the longer of the two rather than their sum.
     subject, grant = await concurrently(
-        find_subject(identifier, records),
-        read_admin_tier_of(grants_collection=grants_collection, address=identifier, now=germany_now),
+        find_subject(identifier, db),
+        read_admin_tier_of(db=db, address=identifier, now=germany_now),
     )
     admin_tier, granted_since = (None, None) if grant is None else grant
 
@@ -75,13 +64,7 @@ async def get_subject(
     summary="Say whether one mailbox may be offered a sign-in",
     openapi_extra=SAFE,
 )
-async def get_sign_in(
-    sign_in_data: FLEmailPayload,
-    records: SubjectLookup,
-    ban_list_collection: BanListReadCollection,
-    grants_collection: GrantsReadCollection,
-    germany_now: GermanyNow,
-) -> FLSignInResponse:
+async def get_sign_in(sign_in_data: FLEmailPayload, db: ReadDb, germany_now: GermanyNow) -> FLSignInResponse:
     """Answer what the sign-in gate decides on for one mailbox: two flags, its ban and its grant's tier, and never a record.
 
     The address is matched on the sign-in fold, and a mailbox the league holds nothing for is answered with both flags false.
@@ -90,9 +73,9 @@ async def get_sign_in(
     identifier = sign_in_data.email
 
     sign_in, barred, grant = await concurrently(
-        find_sign_in(identifier, records),
-        address_is_barred(ban_list_collection=ban_list_collection, address=identifier),
-        read_admin_tier_of(grants_collection=grants_collection, address=identifier, now=germany_now),
+        find_sign_in(identifier, db),
+        address_is_barred(db=db, address=identifier),
+        read_admin_tier_of(db=db, address=identifier, now=germany_now),
     )
 
     return FLSignInResponse(**sign_in.model_dump(), barred=barred, admin_tier=None if grant is None else grant[0])
@@ -105,16 +88,14 @@ async def get_sign_in(
 )
 async def get_references(
     references_data: FLReferencesPayload,
-    records: SubjectLookup,
-    grants_collection: GrantsReadCollection,
+    db: ReadDb,
 ) -> FLReferencesResponse:
     """Answer which of these sign-in addresses no league record references, each once and in the spelling it was asked in."""
 
     return FLReferencesResponse(
         unreferenced=await unreferenced_of(
             references_data.identifiers,
-            records,
-            grants_collection=grants_collection,
+            db,
         )
     )
 
@@ -125,11 +106,7 @@ async def get_references(
     summary="Delete the pupils whose last squad season and the year after it are over",
     openapi_extra=PASS,
 )
-async def sweep_erasure(
-    collections: ErasureHandles,
-    db: DBClient,
-    germany_now: GermanyNow,
-) -> FLErasureSweepResponse:
+async def sweep_erasure(db: WriteDb, germany_now: GermanyNow) -> FLErasureSweepResponse:
     """Delete each pupil once the year after their last squad season has ended, one at a time, and answer what went.
 
     A pupil whose erasure fails is counted in `failed` and stays due, and those the call's deadline leaves are the next pass's.
@@ -139,26 +116,14 @@ async def sweep_erasure(
     page = await erasure_due_page(
         today=german_day(germany_now),
         size=LIST_LIMIT_DEFAULT,
-        spieler_collection=collections.spieler_collection,
-        registrierungen_collection=collections.registrierungen_collection,
+        db=db,
     )
 
     async def erase_the_pupil_if_still_due(session: AsyncClientSession, row: Mapping[str, Any]) -> FLErasure | None:
-        erased = await erase_if_still_due(
-            row["_id"],
-            collections=collections,
-            now=germany_now,
-            session=session,
-        )
+        erased = await erase_if_still_due(row["_id"], db=db, now=germany_now, session=session)
         # In the pupil's transaction, so no deletion stands without its row.
         if erased is not None:
-            await record_act(
-                collection=collections.spieler_collection,
-                action="retention.spieler",
-                by=ACT_BY_SYSTEM,
-                count=erased.spieler,
-                session=session,
-            )
+            await record_act(db=db, action="retention.spieler", by=ACT_BY_SYSTEM, count=erased.spieler, session=session)
 
         return erased
 

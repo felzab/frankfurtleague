@@ -14,7 +14,6 @@ from app.api.spielberichte.services import PUBLIC_PERSONS_AS, compose_public_ber
 from app.core.collections import Collection
 from tests import documents
 from tests.database import held_corpus, shared_client
-from tests.handles import wired
 from tests.worker import worker_database
 
 DATABASE_NAME = worker_database("fl_saisons_spiel_view_test")
@@ -177,7 +176,8 @@ async def the_page(url: str, spiel_id: ObjectId | None = None) -> Any:
     return await get_spiel(
         saison_id=SAISON,
         spiel_id=spiel_id or adopted_spiel()["_id"],
-        **wired(get_spiel, shared_client(url)[DATABASE_NAME], germany_now=AFTER_THE_MATCH),
+        db=shared_client(url)[DATABASE_NAME],
+        germany_now=AFTER_THE_MATCH,
     )
 
 

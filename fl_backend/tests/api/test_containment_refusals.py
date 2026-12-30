@@ -23,7 +23,6 @@ from app.core.collections import Collection
 from app.core.exceptions import APIError, FieldFault, Subject
 from tests.database import a_clean_database
 from tests.documents import rules_document, schiedsrichter_document, spiel_document, spielort_document
-from tests.handles import wired
 from tests.whole_database import everything_in
 from tests.worker import worker_database
 
@@ -238,7 +237,7 @@ class TestRetiringASpielortOrASchiedsrichter:
     async def test_a_booking_still_to_play_refuses_the_route_naming_it_in_order_and_writes_nothing(self, mongo_replica_set_url: str):
         """Through each route's own read: an abandonment owing its result holds it back, and a played or called-off fixture does not."""
 
-        async with a_clean_database(mongo_replica_set_url, RETIRE_DATABASE) as (client, database):
+        async with a_clean_database(mongo_replica_set_url, RETIRE_DATABASE) as (_, database):
             await database[Collection.SPIELORTE].insert_one(spielort_document(RETIRED_SPIELORT, "Sportpark Nord"))
             await database[Collection.SCHIEDSRICHTER].insert_one(
                 schiedsrichter_document(
@@ -253,16 +252,14 @@ class TestRetiringASpielortOrASchiedsrichter:
                 await refusal_of(
                     delete_spielort(
                         spielort_id=RETIRED_SPIELORT,
-                        **wired(delete_spielort, database),
-                        db=client,
+                        db=database,
                         today=RETIRED_ON,
                     )
                 ),
                 await refusal_of(
                     delete_schiedsrichter(
                         schiedsrichter_id=RETIRED_SCHIEDSRICHTER,
-                        **wired(delete_schiedsrichter, database),
-                        db=client,
+                        db=database,
                         today=RETIRED_ON,
                     )
                 ),

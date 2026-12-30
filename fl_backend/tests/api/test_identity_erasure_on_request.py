@@ -3,19 +3,18 @@
 from collections.abc import AsyncGenerator, Awaitable, Callable, Iterator, Mapping
 from contextlib import asynccontextmanager
 from datetime import UTC
-from typing import Any, cast
+from typing import Any
 
 import pytest
 from bson import ObjectId
 from httpx2 import AsyncClient, Response
 from pymongo import AsyncMongoClient
-from pymongo.asynchronous.collection import AsyncCollection
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.crud import ANCHOR_FIELD
-from app.core.db import collection_dependency
+from app.core.db import get_database
 from tests.app_client import app_client, app_under_test
 from tests.config import ADMIN_KEY, ADMINISTRATORS, grants_for_the_suite
 from tests.database import a_clean_database
@@ -40,6 +39,7 @@ from tests.erasure_corpus import (
     as_person,
 )
 from tests.erasure_corpus import PATH as OWN_ERASURE_PATH
+from tests.handles import replacing
 from tests.isolation import InterleavedCollection
 from tests.session_headers import StampedHeaders
 from tests.whole_database import everything_in, where_held
@@ -166,14 +166,14 @@ class TestAGrantHoldersAddress:
                     added = await http.post("/api/grants", json={"email": IDENTIFIER}, headers=StampedHeaders(OWNER, ADMIN_KEY))
                     granted.append(added.status_code)
 
-                async def pupils() -> AsyncCollection:
+                async def database_of_the_app() -> AsyncDatabase:
                     # The app's own client: the request's session belongs to it. The rival commits at the pupils' read
                     # ahead of the erasure's first write, inside the attempt.
-                    spieler = served.state.db_client[DATABASE_NAME][Collection.SPIELER]
-                    racing.append(InterleavedCollection(spieler, grant, before="aggregate"))
-                    return cast(AsyncCollection, racing[-1])
+                    served_from = served.state.db_client[DATABASE_NAME]
+                    racing.append(InterleavedCollection(served_from[Collection.SPIELER], grant, before="aggregate"))
+                    return replacing(served_from, spieler=racing[-1])
 
-                served.dependency_overrides[collection_dependency(Collection.SPIELER)] = pupils
+                served.dependency_overrides[get_database] = database_of_the_app
                 response = await http.post(PATH, json=erasure_of(), headers=StampedHeaders(OPERATOR, ADMIN_KEY))
 
             left, row = await where_held(database, *THEIR_VALUES), await database[Collection.GRANTS].find_one({"address": IDENTIFIER})

@@ -15,7 +15,6 @@ from app.shared.schemas.literals import FLSonderereignis
 from tests import documents
 from tests.database import held_corpus
 from tests.documents import AUSTRITT
-from tests.handles import wired
 from tests.worker import worker_database
 
 DATABASE_NAME = worker_database("fl_tabelle_test")
@@ -241,7 +240,7 @@ class TestTheTabelleRead:
     async def test_each_row_reads_the_figures_worked_by_hand(self, seeded: AsyncDatabase):
         """The read narrows the season's fixtures to its group phase itself, so the knockout ones seeded here count nowhere."""
 
-        tabelle = await pull_tabelle(**wired(pull_tabelle, seeded), saison_id=SAISON_ID, rules=RULES)
+        tabelle = await pull_tabelle(db=seeded, saison_id=SAISON_ID, rules=RULES)
 
         rows = {row.name: row.statistik for gruppe in tabelle.values() for row in gruppe}
         # Frida played only a knockout fixture, called off, so every figure of hers is zero.

@@ -80,7 +80,9 @@ def renamed_team_body() -> dict[str, Any]:
     }
 
 
-async def rename_the_team(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+async def rename_the_team(
+    database: AsyncDatabase,
+) -> Any:
     """The shorthand moves with the name, because a match card shows whichever of the two fits."""
 
     return await save_the_team(database, team_id=TEAM_OID, saison_id=SAISON_ID, **renamed_team_body())
@@ -109,8 +111,10 @@ class TestATeamRenameReachesTheJunctionRowsOfItsOpenSaisons:
     """The season's own copy of the identity: without this pass every table and fixture would read the club's old name."""
 
     async def test_the_open_saisons_row_takes_the_new_name_and_nothing_else_moves(self, mongo_replica_set_url: str):
-        async with on_a_database(mongo_replica_set_url) as (database, client):
-            await rename_the_team(database, client)
+        async with on_a_database(mongo_replica_set_url) as (database, _):
+            await rename_the_team(
+                database,
+            )
 
             junctions = await stored_junctions(database)
 
@@ -133,13 +137,15 @@ class TestAMidFlightFailureTakesTheWholeRenameBack:
     async def test_the_team_keeps_no_rename_its_saison_rows_could_not_take(self, mongo_replica_set_url: str):
         """The club write and the rows' are one transaction: the club document has landed when the rows' write is refused."""
 
-        async with on_a_database(mongo_replica_set_url, mutates_schema=True) as (database, client):
+        async with on_a_database(mongo_replica_set_url, mutates_schema=True) as (database, _):
             allowed = [name for name, _ in TEAM_NAMES.values()]
             # Installed after the seeding, so it constrains only what the rename is about to write.
             await refuse_writes_breaking(database, Collection.SAISON_TEAMS, only_these_names(allowed))
 
             with pytest.raises(OperationFailure) as failure:
-                await rename_the_team(database, client)
+                await rename_the_team(
+                    database,
+                )
 
             code = failure.value.code
             teams = await stored_teams(database)

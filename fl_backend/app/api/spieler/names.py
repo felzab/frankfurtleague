@@ -4,12 +4,13 @@ from typing import Any
 from bson import ObjectId
 from pymongo.asynchronous.client_session import AsyncClientSession
 
+from app.core.collections import Collection
 from app.core.crud import pull_whole_from_db
-from app.core.readonly import ReadCollection
+from app.core.readonly import ReadDatabase
 
 
 async def pull_pupil_names(
-    *, spieler_collection: ReadCollection, spieler_ids: Iterable[ObjectId], session: AsyncClientSession | None = None
+    *, db: ReadDatabase, spieler_ids: Iterable[ObjectId], session: AsyncClientSession | None = None
 ) -> dict[ObjectId, Mapping[str, Any]]:
     """The two names of each of these pupils a record still holds, by id, and nothing else of the record."""
 
@@ -18,7 +19,7 @@ async def pull_pupil_names(
         return {}
 
     people = await pull_whole_from_db(
-        collection=spieler_collection, db_filter={"_id": {"$in": wanted}}, projection=["first_name", "last_name"], session=session
+        collection=db[Collection.SPIELER], db_filter={"_id": {"$in": wanted}}, projection=["first_name", "last_name"], session=session
     )
 
     return {person["_id"]: person for person in people}

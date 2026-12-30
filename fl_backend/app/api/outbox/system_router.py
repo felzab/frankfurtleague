@@ -33,7 +33,7 @@ from app.api.outbox.services import (
 )
 from app.core.collections import Collection
 from app.core.crud import ANCHOR_FIELD, patch_many_in_db, patch_past_the_version_in_db, post_one_to_db, pull_many_from_db
-from app.core.dependencies import DB, BanListReadCollection, DBClient, GermanyNow, OutboxCollection
+from app.core.dependencies import GermanyNow, WriteDb
 from app.core.security import SYSTEM_TIER
 from app.core.transactions import transact
 from app.shared.schemas.literals import KONTAKT_SEATS
@@ -88,14 +88,7 @@ def _link_update(link: Mapping[str, Any], token_hash: str) -> dict[str, Any]:
 
 # Server to server alone: the answer names addresses, live links and secrets.
 @router.post("/handout", summary="Claim the mails owed now and hand them out")
-async def post_handout(
-    handout_data: FLOutboxHandoutPayload,
-    outbox_collection: OutboxCollection,
-    ban_list_collection: BanListReadCollection,
-    db: DB,
-    db_client: DBClient,
-    germany_now: GermanyNow,
-) -> FLOutboxHandoutResponse:
+async def post_handout(handout_data: FLOutboxHandoutPayload, db: WriteDb, germany_now: GermanyNow) -> FLOutboxHandoutResponse:
     """Claim a page of the mails owed now, the sign-in library's first, and hand each out with the link minted for it.
 
     The caller sends each under the idempotency key its `attempt` names and reports every outcome with `lease` before the
@@ -105,7 +98,7 @@ async def post_handout(
     async def claim(session: AsyncClientSession) -> tuple[list[FLOutboxHandout], str | None, int]:
         # A mail past its deadline is given up rather than handed out.
         overdue = await patch_many_in_db(
-            collection=outbox_collection,
+            collection=db[Collection.OUTBOX],
             db_filter={**_free(germany_now), "deadline": {"$lte": germany_now}},
             update=final_update("abandoned", now=germany_now),
             session=session,
@@ -118,7 +111,7 @@ async def post_handout(
             if len(due) == PAGE:
                 break
             due += await pull_many_from_db(
-                collection=outbox_collection,
+                collection=db[Collection.OUTBOX],
                 db_filter={**_free(handout_data.began_at), "deadline": {"$gt": germany_now}, "kind": kind_filter},
                 sort_by=[("recorded_at", ASCENDING), ("_id", ASCENDING)],
                 limit=PAGE - len(due),
@@ -129,7 +122,7 @@ async def post_handout(
 
         # The ban is judged here, at the last moment before the send, rather than when the mail was owed.
         judged = {str(row["to"]) for row in due if row["kind"] not in UNBARRED}
-        barred = await read_barred_addresses(judged, ban_list_collection=ban_list_collection, session=session)
+        barred = await read_barred_addresses(judged, db=db, session=session)
         barred_ids = [row["_id"] for row in due if row["kind"] not in UNBARRED and row["to"] in barred]
         dropped_ids: list[Any] = []
 
@@ -167,14 +160,14 @@ async def post_handout(
 
         if barred_ids:
             await patch_many_in_db(
-                collection=outbox_collection,
+                collection=db[Collection.OUTBOX],
                 db_filter={"_id": {"$in": barred_ids}},
                 update=final_update("barred", now=germany_now),
                 session=session,
             )
         if dropped_ids:
             await patch_many_in_db(
-                collection=outbox_collection,
+                collection=db[Collection.OUTBOX],
                 db_filter={"_id": {"$in": dropped_ids}},
                 update=final_update("dropped", now=germany_now),
                 session=session,
@@ -188,7 +181,7 @@ async def post_handout(
         # Every claimed row written, so two overlapping claims conflict on the rows both read and the retry finds them claimed;
         # the count rises in this write, so a retried claim counts once.
         await patch_many_in_db(
-            collection=outbox_collection,
+            collection=db[Collection.OUTBOX],
             db_filter={"_id": {"$in": [row["_id"] for row in handed]}},
             update={"$set": {"lease": lease, "leased_until": germany_now.astimezone(UTC) + LEASE_DURATION}, "$inc": {"attempts": 1}},
             session=session,
@@ -210,7 +203,7 @@ async def post_handout(
             overdue.modified_count,
         )
 
-    mails, lease, abandoned = await transact(db_client, claim)
+    mails, lease, abandoned = await transact(db, claim)
 
     return FLOutboxHandoutResponse(
         lease=lease,
@@ -220,11 +213,7 @@ async def post_handout(
 
 
 @router.post("/result", summary="Settle one mail a claim handed out")
-async def post_result(
-    result_data: FLOutboxResultPayload,
-    outbox_collection: OutboxCollection,
-    germany_now: GermanyNow,
-) -> FLOutboxResultResponse:
+async def post_result(result_data: FLOutboxResultPayload, db: WriteDb, germany_now: GermanyNow) -> FLOutboxResultResponse:
     """Settle the named mail by its send's outcome where the named claim still holds it, answering `ignored` for a mail it does not hold.
 
     `held` reports a deployment that sends no mail, `abandon` a refusal this mail would meet on every send, and `retry` a
@@ -239,7 +228,7 @@ async def post_result(
         # Every report writes its refusal or none, so a mail sent after a failed send keeps no reason it no longer has.
         with_delivery_reason = {**update, "$set": {**update["$set"], "delivery_reason": result_data.delivery_reason}}
         result = await patch_many_in_db(
-            collection=outbox_collection, db_filter={**still_claimed, **narrowed}, update=with_delivery_reason, session=None
+            collection=db[Collection.OUTBOX], db_filter={**still_claimed, **narrowed}, update=with_delivery_reason, session=None
         )
         return result.modified_count > 0
 
@@ -256,11 +245,7 @@ async def post_result(
 
 
 @router.post("/sign_in", status_code=status.HTTP_204_NO_CONTENT, summary="Owe one mail of the sign-in library")
-async def post_sign_in(
-    sign_in_data: FLOutboxSignInPayload,
-    outbox_collection: OutboxCollection,
-    germany_now: GermanyNow,
-) -> None:
+async def post_sign_in(sign_in_data: FLOutboxSignInPayload, db: WriteDb, germany_now: GermanyNow) -> None:
     """Owe one mail the sign-in library sends, such as a code, a passkey notice or the deletion link, to the address named.
 
     `secret` is stored as it arrives and dropped once the mail is settled; `valid_until` is both the last moment a send
@@ -270,17 +255,14 @@ async def post_sign_in(
     # A key minted per call: the library asks for each send once, and nothing repeats the call.
     mail = OwedMail(key=f"{sign_in_data.data.kind}/{ObjectId()}", to=sign_in_data.to, data=sign_in_data.data)
     await post_one_to_db(
-        collection=outbox_collection,
+        collection=db[Collection.OUTBOX],
         document=row_of(mail, now=germany_now, secret=sign_in_data.secret, valid_until=sign_in_data.valid_until),
         session=None,
     )
 
 
 @router.post("/event", summary="Record one delivery event on its mail's row")
-async def post_event(
-    event_data: FLOutboxEventPayload,
-    outbox_collection: OutboxCollection,
-) -> FLOutboxEventResponse:
+async def post_event(event_data: FLOutboxEventPayload, db: WriteDb) -> FLOutboxEventResponse:
     """Record what the mail provider reported about one message on its mail's row, where the row's state may follow into it.
 
     A redelivered or out-of-order event changes nothing.
@@ -288,7 +270,7 @@ async def post_event(
 
     # One document, so the filter's condition and the write are one atomic operation and need no transaction.
     result = await patch_many_in_db(
-        collection=outbox_collection,
+        collection=db[Collection.OUTBOX],
         db_filter={
             "_id": event_data.id,
             # Never back from a later state, so a redelivery or an event arriving after a later one changes nothing.

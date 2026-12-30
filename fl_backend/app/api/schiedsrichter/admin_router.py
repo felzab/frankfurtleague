@@ -59,20 +59,7 @@ from app.core.crud import (
     save_one_in_db,
     set_inactive_since,
 )
-from app.core.dependencies import (
-    DBClient,
-    GermanDay,
-    GermanyNow,
-    OutboxCollection,
-    OutboxReadCollection,
-    SchiedsrichterCollection,
-    SchiedsrichterReadCollection,
-    SnapshotSession,
-    SpieleCollection,
-    SpieleReadCollection,
-    TeamsCollection,
-    TeamsReadCollection,
-)
+from app.core.dependencies import GermanDay, GermanyNow, ReadDb, SnapshotSession, WriteDb
 from app.core.exceptions import DocumentNotFoundError
 from app.core.recording import record_act
 from app.core.routing import DRY_RUN_PASSED, SAFE_WHEN, DryRun, by_id, dry_run_passed
@@ -89,11 +76,7 @@ router = APIRouter(
 
 
 @router.get("", summary="List Schiedsrichter")
-async def get_schiedsrichter(
-    schiedsrichter_collection: SchiedsrichterReadCollection,
-    teams_collection: TeamsReadCollection,
-    today: GermanDay,
-) -> FLSchiedsrichterListResponse:
+async def get_schiedsrichter(db: ReadDb, today: GermanDay) -> FLSchiedsrichterListResponse:
     """Every referee in name order, retired ones included, each with where their entry stands today, and the clubs the create dialog offers.
 
     The list is the one way into a retired referee's page, and a played match still names them.
@@ -101,11 +84,11 @@ async def get_schiedsrichter(
 
     schiedsrichter_raw, teams = await concurrently(
         aggregate_many_from_db(
-            collection=schiedsrichter_collection,
+            collection=db[Collection.SCHIEDSRICHTER],
             pipeline=[LISTED_NAME_STAGE, {"$project": dict(ADMIN_ROW_FIELDS)}, LISTED_NAME_ORDER],
             collation=GERMAN_COLLATION,
         ),
-        pull_team_offer(teams_collection=teams_collection, own_team_id=None),
+        pull_team_offer(db=db, own_team_id=None),
     )
 
     return FLSchiedsrichterListResponse(
@@ -118,14 +101,7 @@ async def get_schiedsrichter(
     by_id("schiedsrichter_id"),
     summary="One Schiedsrichter",
 )
-async def get_schiedsrichter_by_id(
-    schiedsrichter_id: CustomObjectId,
-    schiedsrichter_collection: SchiedsrichterReadCollection,
-    outbox_collection: OutboxReadCollection,
-    spiele_collection: SpieleReadCollection,
-    teams_collection: TeamsReadCollection,
-    today: GermanDay,
-) -> FLSchiedsrichterSingleResponse:
+async def get_schiedsrichter_by_id(schiedsrichter_id: CustomObjectId, db: ReadDb, today: GermanDay) -> FLSchiedsrichterSingleResponse:
     """One referee, a retired one included, with where their entry stands today and the fixtures still to come that book them.
 
     Beside them, what became of their last confirmation mail, and the clubs the editor offers. An erased referee's id
@@ -133,22 +109,19 @@ async def get_schiedsrichter_by_id(
     """
 
     found = await aggregate_many_from_db(
-        collection=schiedsrichter_collection, pipeline=[{"$match": {"_id": schiedsrichter_id}}, LISTED_NAME_STAGE], limit=1
+        collection=db[Collection.SCHIEDSRICHTER], pipeline=[{"$match": {"_id": schiedsrichter_id}}, LISTED_NAME_STAGE], limit=1
     )
     if not found:
         raise DocumentNotFoundError()
     [schiedsrichter_raw] = found
     delivery, bookings, teams = await concurrently(
-        delivery_of(
-            outbox_collection=outbox_collection,
-            reference=FLOutboxReference(collection=Collection.SCHIEDSRICHTER, id=schiedsrichter_raw["_id"], seat=None),
-        ),
+        delivery_of(db=db, reference=FLOutboxReference(collection=Collection.SCHIEDSRICHTER, id=schiedsrichter_raw["_id"], seat=None)),
         # The retirement's own filter, so the page locks „Stilllegen“ exactly where the press would be refused.
         aggregate_many_from_db(
-            collection=spiele_collection,
+            collection=db[Collection.SPIELE],
             pipeline=build_spiele_pipeline(build_unplayed_assignment_filter(schiedsrichter_id), sort_by=[("saison_id", 1), ("spiel_nr", 1)]),
         ),
-        pull_team_offer(teams_collection=teams_collection, own_team_id=schiedsrichter_raw.get("team_id")),
+        pull_team_offer(db=db, own_team_id=schiedsrichter_raw.get("team_id")),
     )
 
     return FLSchiedsrichterSingleResponse(
@@ -169,10 +142,7 @@ async def get_schiedsrichter_by_id(
 )
 async def post_schiedsrichter(
     schiedsrichter_data: FLPostSchiedsrichterPayload,
-    schiedsrichter_collection: SchiedsrichterCollection,
-    teams_collection: TeamsCollection,
-    outbox_collection: OutboxCollection,
-    db: DBClient,
+    db: WriteDb,
     session: SnapshotSession,
     today: GermanDay,
     germany_now: GermanyNow,
@@ -188,9 +158,9 @@ async def post_schiedsrichter(
 
     async def judge(session: AsyncClientSession) -> None:
         # Every refusal of the create, in its transaction or the dry run's snapshot alike.
-        held = await schiedsrichter_collection.count_documents(build_held_address_filter(email), limit=1, session=session)
+        held = await db[Collection.SCHIEDSRICHTER].count_documents(build_held_address_filter(email), limit=1, session=session)
         refuse_faults(find_held_address_refusal(held=held > 0, path=("email",)))
-        await judge_the_club(teams_collection=teams_collection, team_id=schiedsrichter_data.team_id, session=session)
+        await judge_the_club(db=db, team_id=schiedsrichter_data.team_id, session=session)
 
     if dry_run:
         await judge(session)
@@ -202,7 +172,7 @@ async def post_schiedsrichter(
         await judge(session)
 
         created = await insert_live(
-            collection=schiedsrichter_collection,
+            collection=db[Collection.SCHIEDSRICHTER],
             document={
                 **schiedsrichter_data.model_dump(include={"team_id", "default_payment"}),
                 # The league's own entry, whatever club the referee belongs to.
@@ -211,9 +181,9 @@ async def post_schiedsrichter(
             },
             session=session,
         )
-        await record_act(collection=schiedsrichter_collection, action="schiedsrichter.created", record_id=created.inserted_id, session=session)
+        await record_act(db=db, action="schiedsrichter.created", record_id=created.inserted_id, session=session)
         await owe_the_confirmation(
-            outbox_collection=outbox_collection,
+            db=db,
             schiedsrichter_id=created.inserted_id,
             email=email,
             deadline=confirmation_deadline_from(today=today),
@@ -239,10 +209,7 @@ async def post_schiedsrichter(
 async def patch_schiedsrichter(
     schiedsrichter_id: CustomObjectId,
     schiedsrichter_data: FLPatchSchiedsrichterPayload,
-    schiedsrichter_collection: SchiedsrichterCollection,
-    teams_collection: TeamsCollection,
-    outbox_collection: OutboxCollection,
-    db: DBClient,
+    db: WriteDb,
     session: SnapshotSession,
     today: GermanDay,
     germany_now: GermanyNow,
@@ -262,7 +229,7 @@ async def patch_schiedsrichter(
     async def judge(session: AsyncClientSession) -> Mapping[str, Any]:
         # Every refusal of the update, in its transaction or the dry run's snapshot alike.
         stored = await pull_one_from_db(
-            collection=schiedsrichter_collection,
+            collection=db[Collection.SCHIEDSRICHTER],
             db_filter={"_id": schiedsrichter_id},
             projection={"kontakt.email": 1, EINWILLIGUNG_FIELD: 1, "inactive_since": 1, "schein_expires_on": 1, VERSION_FIELD: 1},
             session=session,
@@ -273,12 +240,12 @@ async def patch_schiedsrichter(
         refuse(find_confirmed_address_refusal(stored=stored, payload_email=email))
         # A live row alone: a retired one holds no place, and its reactivation is judged again.
         if stored.get("inactive_since") is None:
-            held = await schiedsrichter_collection.count_documents(
+            held = await db[Collection.SCHIEDSRICHTER].count_documents(
                 build_held_address_filter(email, excluding_id=schiedsrichter_id), limit=1, session=session
             )
             refuse_faults(find_held_address_refusal(held=held > 0, path=("kontakt", "email")))
         refuse_faults(find_name_refusals(stored=stored, first_name=schiedsrichter_data.first_name, last_name=schiedsrichter_data.last_name))
-        await judge_the_club(teams_collection=teams_collection, team_id=schiedsrichter_data.team_id, session=session)
+        await judge_the_club(db=db, team_id=schiedsrichter_data.team_id, session=session)
         return stored
 
     if dry_run:
@@ -292,24 +259,22 @@ async def patch_schiedsrichter(
         update, minted = compose_correction_update(stored=stored, payload=payload, payload_email=email, today=today)
 
         updated_document_raw = await save_one_in_db(
-            collection=schiedsrichter_collection,
+            collection=db[Collection.SCHIEDSRICHTER],
             db_filter={"_id": schiedsrichter_id},
             update=update,
             expected_version=schiedsrichter_data.version,
             session=session,
         )
         version = updated_document_raw[VERSION_FIELD]
-        await record_act(collection=schiedsrichter_collection, action="schiedsrichter.changed", record_id=schiedsrichter_id, session=session)
+        await record_act(db=db, action="schiedsrichter.changed", record_id=schiedsrichter_id, session=session)
         # A day entered is a licence somebody saw, and the log alone says who and when; a cleared one stands on no look.
         if schiedsrichter_data.schein_expires_on not in (None, stored["schein_expires_on"]):
-            await record_act(
-                collection=schiedsrichter_collection, action="schiedsrichter.schein_seen", record_id=schiedsrichter_id, session=session
-            )
+            await record_act(db=db, action="schiedsrichter.schein_seen", record_id=schiedsrichter_id, session=session)
         if minted:
             # The corrected address this transaction wrote, never the stored one it replaced: mailing the link to the
             # address the save moved away from is the defect the fresh link exists to end.
             await owe_the_confirmation(
-                outbox_collection=outbox_collection,
+                db=db,
                 schiedsrichter_id=schiedsrichter_id,
                 email=email,
                 deadline=confirmation_deadline_from(today=today),
@@ -335,13 +300,7 @@ async def patch_schiedsrichter(
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Deactivate a Schiedsrichter (soft delete)",
 )
-async def delete_schiedsrichter(
-    schiedsrichter_id: CustomObjectId,
-    schiedsrichter_collection: SchiedsrichterCollection,
-    spiele_collection: SpieleCollection,
-    db: DBClient,
-    today: GermanDay,
-) -> None:
+async def delete_schiedsrichter(schiedsrichter_id: CustomObjectId, db: WriteDb, today: GermanDay) -> None:
     """Deactivate a referee, who stays on record because a played match names them by id.
 
     Refused while a fixture still to be played books them.
@@ -351,14 +310,14 @@ async def delete_schiedsrichter(
         # The row first: judging the fixtures of an id no row holds would answer 409 for a row the API says is not
         # there.
         await pull_one_from_db(
-            collection=schiedsrichter_collection,
+            collection=db[Collection.SCHIEDSRICHTER],
             db_filter={"_id": schiedsrichter_id},
             projection={"_id": 1},
             session=session,
         )
 
         assigned = await pull_whole_from_db(
-            collection=spiele_collection,
+            collection=db[Collection.SPIELE],
             db_filter=build_unplayed_assignment_filter(schiedsrichter_id),
             projection={"spiel_nr": 1},
             session=session,
@@ -366,16 +325,14 @@ async def delete_schiedsrichter(
         refuse(find_schiedsrichter_retire_refusal(upcoming_spiel_nrs=sorted(int(row["spiel_nr"]) for row in assigned)))
 
         retired = await set_inactive_since(
-            collection=schiedsrichter_collection,
+            collection=db[Collection.SCHIEDSRICHTER],
             db_filter={"_id": schiedsrichter_id},
             # An earlier press's day stands: it is the day a fee is reconciled against.
             when=today,
             session=session,
         )
         if retired is not None:
-            await record_act(
-                collection=schiedsrichter_collection, action="schiedsrichter.retired", record_id=schiedsrichter_id, session=session
-            )
+            await record_act(db=db, action="schiedsrichter.retired", record_id=schiedsrichter_id, session=session)
 
     # The stamp inside the judgement's transaction, so a booking committing after the read of the
     # fixtures conflicts on the referee it anchors rather than landing unseen.
@@ -387,12 +344,7 @@ async def delete_schiedsrichter(
     summary="Bring a deactivated Schiedsrichter back",
 )
 async def reactivate_schiedsrichter(
-    schiedsrichter_id: CustomObjectId,
-    schiedsrichter_collection: SchiedsrichterCollection,
-    outbox_collection: OutboxCollection,
-    db: DBClient,
-    today: GermanDay,
-    germany_now: GermanyNow,
+    schiedsrichter_id: CustomObjectId, db: WriteDb, today: GermanDay, germany_now: GermanyNow
 ) -> FLSchiedsrichterReactivateResponse:
     """Bring a retired referee back into the picker and every default read, answering where a fresh link goes.
 
@@ -402,7 +354,7 @@ async def reactivate_schiedsrichter(
 
     async def reactivate_and_ask(session: AsyncClientSession) -> str | None:
         stored = await pull_one_from_db(
-            collection=schiedsrichter_collection,
+            collection=db[Collection.SCHIEDSRICHTER],
             db_filter={"_id": schiedsrichter_id},
             projection=dict(INVITE_FIELDS),
             session=session,
@@ -412,7 +364,7 @@ async def reactivate_schiedsrichter(
             return None
 
         # The person entered again since the retirement: bringing this row back would store them twice.
-        held = await schiedsrichter_collection.count_documents(
+        held = await db[Collection.SCHIEDSRICHTER].count_documents(
             build_held_address_filter(stored["kontakt"]["email"], excluding_id=schiedsrichter_id), limit=1, session=session
         )
         refuse_faults(find_held_address_refusal(held=held > 0, path=("kontakt", "email")))
@@ -422,17 +374,15 @@ async def reactivate_schiedsrichter(
         # One write, the mint riding the revival's `$set`: the press is one action.
         minted = compose_mint_update(today=today) if email is not None else {}
         updated = await patch_one_in_db(
-            collection=schiedsrichter_collection,
+            collection=db[Collection.SCHIEDSRICHTER],
             db_filter={"_id": schiedsrichter_id},
             update={"$set": {"inactive_since": None, **minted}},
             session=session,
         )
-        await record_act(
-            collection=schiedsrichter_collection, action="schiedsrichter.reactivated", record_id=schiedsrichter_id, session=session
-        )
+        await record_act(db=db, action="schiedsrichter.reactivated", record_id=schiedsrichter_id, session=session)
         if email is not None:
             await owe_the_confirmation(
-                outbox_collection=outbox_collection,
+                db=db,
                 schiedsrichter_id=updated["_id"],
                 email=email,
                 deadline=confirmation_deadline_from(today=today),
@@ -455,14 +405,7 @@ async def reactivate_schiedsrichter(
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Send a Schiedsrichter a fresh confirmation link",
 )
-async def resend_confirmation(
-    schiedsrichter_id: CustomObjectId,
-    schiedsrichter_collection: SchiedsrichterCollection,
-    outbox_collection: OutboxCollection,
-    db: DBClient,
-    today: GermanDay,
-    germany_now: GermanyNow,
-) -> None:
+async def resend_confirmation(schiedsrichter_id: CustomObjectId, db: WriteDb, today: GermanDay, germany_now: GermanyNow) -> None:
     """Owe this referee a fresh confirmation link, which the Postausgang mints and mails, to the address they hold.
 
     The previous link stops working at once and the deadline restarts from today; a referee who has already answered is
@@ -471,7 +414,7 @@ async def resend_confirmation(
 
     async def judge_and_mint(session: AsyncClientSession) -> None:
         stored = await pull_one_from_db(
-            collection=schiedsrichter_collection,
+            collection=db[Collection.SCHIEDSRICHTER],
             db_filter={"_id": schiedsrichter_id},
             projection=dict(INVITE_FIELDS),
             session=session,
@@ -484,7 +427,7 @@ async def resend_confirmation(
         refuse(find_missing_address_refusal(email=email))
 
         updated = await patch_one_in_db(
-            collection=schiedsrichter_collection,
+            collection=db[Collection.SCHIEDSRICHTER],
             db_filter={"_id": schiedsrichter_id},
             update={"$set": compose_mint_update(today=today)},
             session=session,
@@ -492,7 +435,7 @@ async def resend_confirmation(
         # The address read in-session above, never one the caller read before this request: a save moving it in between
         # would otherwise send the link to the previous mailbox.
         await owe_the_confirmation(
-            outbox_collection=outbox_collection,
+            db=db,
             schiedsrichter_id=updated["_id"],
             email=str(email),
             deadline=confirmation_deadline_from(today=today),

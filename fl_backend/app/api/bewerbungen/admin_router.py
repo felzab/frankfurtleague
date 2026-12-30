@@ -75,24 +75,9 @@ from app.core.crud import (
     refuse_faults,
     save_one_in_db,
 )
-from app.core.dependencies import (
-    BewerbungenCollection,
-    BewerbungenReadCollection,
-    DBClient,
-    GermanDay,
-    GermanyNow,
-    OutboxCollection,
-    OutboxReadCollection,
-    SaisonsCollection,
-    SaisonsReadCollection,
-    SaisonTeamsCollection,
-    SaisonTeamsReadCollection,
-    SnapshotSession,
-    TeamsCollection,
-    TeamsReadCollection,
-)
+from app.core.dependencies import GermanDay, GermanyNow, ReadDb, SnapshotSession, WriteDb
 from app.core.exceptions import DocumentNotFoundError
-from app.core.readonly import ReadCollection
+from app.core.readonly import ReadDatabase
 from app.core.recording import record_act
 from app.core.routing import DRY_RUN_PASSED, SAFE_WHEN, DryRun, by_id, dry_run_passed
 from app.core.transactions import transact
@@ -109,10 +94,10 @@ router = APIRouter(
 )
 
 
-async def _entry_offer(*, saison_id: str, saisons_collection: SaisonsReadCollection) -> FLBewerbungEntryOffer:
+async def _entry_offer(*, saison_id: str, db: ReadDb) -> FLBewerbungEntryOffer:
     """What an acceptance into this season would meet, by the bounds an entry's refusal judges."""
 
-    saisons = await aggregate_many_from_db(collection=saisons_collection, pipeline=build_entry_offer_pipeline(saison_id=saison_id))
+    saisons = await aggregate_many_from_db(collection=db[Collection.SAISONS], pipeline=build_entry_offer_pipeline(saison_id=saison_id))
     if not saisons:
         raise DocumentNotFoundError()
 
@@ -130,35 +115,29 @@ async def _entry_offer(*, saison_id: str, saisons_collection: SaisonsReadCollect
     )
 
 
-async def _entry_of(bewerbung_raw: Mapping[str, Any], *, saison_teams_collection: SaisonTeamsReadCollection) -> FLBewerbungEntry | None:
+async def _entry_of(bewerbung_raw: Mapping[str, Any], *, db: ReadDb) -> FLBewerbungEntry | None:
     """Where the accepted application's club stands in its season, `None` for an application no acceptance entered."""
 
     if bewerbung_raw["status"] != "accepted":
         return None
 
-    row = await saison_teams_collection.find_one(
+    row = await db[Collection.SAISON_TEAMS].find_one(
         {"saison_id": bewerbung_raw["saison_id"], "team_id": bewerbung_raw.get("team_id")}, {"gruppe": 1, "trikot_farbe": 1}
     )
 
     return None if row is None else FLBewerbungEntry.model_validate(row)
 
 
-async def _doubled_teams(*, saison_id: str, bewerbungen_collection: ReadCollection) -> set[Any]:
+async def _doubled_teams(*, saison_id: str, db: ReadDatabase) -> set[Any]:
     """The clubs the season's `Dublette`n collide on."""
 
-    cells = await aggregate_many_from_db(collection=bewerbungen_collection, pipeline=build_duplicates_pipeline(saison_id=saison_id))
+    cells = await aggregate_many_from_db(collection=db[Collection.BEWERBUNGEN], pipeline=build_duplicates_pipeline(saison_id=saison_id))
 
     return {cell["_id"] for cell in cells}
 
 
 @router.get("", summary="One Saison's Bewerbungen for its list")
-async def get_bewerbungen_admin(
-    bewerbungen_collection: BewerbungenReadCollection,
-    teams_collection: TeamsReadCollection,
-    saisons_collection: SaisonsReadCollection,
-    outbox_collection: OutboxReadCollection,
-    saison_id: Annotated[str, Query()],
-) -> FLBewerbungenAdminListResponse:
+async def get_bewerbungen_admin(db: ReadDb, saison_id: Annotated[str, Query()]) -> FLBewerbungenAdminListResponse:
     """The season's applications, newest first, holding nothing of a person, and what an acceptance would meet there.
 
     A long list is cut, but every application with a confirmed seat is served past the cut.
@@ -168,7 +147,7 @@ async def get_bewerbungen_admin(
     # the power to 500 this page.
     async def newest_of(db_filter: Mapping[str, Any]) -> list[Mapping[str, Any]]:
         return await pull_many_from_db(
-            collection=bewerbungen_collection,
+            collection=db[Collection.BEWERBUNGEN],
             db_filter=db_filter,
             limit=LIST_LIMIT_DEFAULT,
             sort_by=build_bewerbungen_sort(order="desc"),
@@ -176,8 +155,8 @@ async def get_bewerbungen_admin(
         )
 
     offer, teams, newest, confirmed = await concurrently(
-        _entry_offer(saison_id=saison_id, saisons_collection=saisons_collection),
-        _doubled_teams(saison_id=saison_id, bewerbungen_collection=bewerbungen_collection),
+        _entry_offer(saison_id=saison_id, db=db),
+        _doubled_teams(saison_id=saison_id, db=db),
         newest_of({"saison_id": saison_id}),
         newest_of(build_confirmed_seat_filter(saison_id=saison_id)),
     )
@@ -185,13 +164,9 @@ async def get_bewerbungen_admin(
     # Past the newest rows, so the two reads' one order holds without a sort here.
     served = [*newest, *(row for row in confirmed if row["_id"] not in shown)]
     (team_names, team_codes), held_codes, states = await concurrently(
-        pull_team_names_and_codes(teams_collection=teams_collection, team_ids=[row.get("team_id") for row in served]),
-        pull_held_codes(served, teams_collection=teams_collection),
-        deliveries_of(
-            outbox_collection=outbox_collection,
-            collection=Collection.BEWERBUNGEN,
-            ids=[row["_id"] for row in served if row["status"] == "submitted"],
-        ),
+        pull_team_names_and_codes(db=db, team_ids=[row.get("team_id") for row in served]),
+        pull_held_codes(served, db=db),
+        deliveries_of(db=db, collection=Collection.BEWERBUNGEN, ids=[row["_id"] for row in served if row["status"] == "submitted"]),
     )
 
     return FLBewerbungenAdminListResponse(
@@ -206,29 +181,23 @@ async def get_bewerbungen_admin(
 
 
 @router.get(by_id("bewerbung_id"), summary="One Bewerbung for its review page")
-async def get_bewerbung(
-    bewerbung_id: CustomObjectId,
-    bewerbungen_collection: BewerbungenReadCollection,
-    teams_collection: TeamsReadCollection,
-    saisons_collection: SaisonsReadCollection,
-    saison_teams_collection: SaisonTeamsReadCollection,
-    outbox_collection: OutboxReadCollection,
-    today: GermanDay,
-) -> FLBewerbungSingleResponse:
+async def get_bewerbung(bewerbung_id: CustomObjectId, db: ReadDb, today: GermanDay) -> FLBewerbungSingleResponse:
     """One application, each seat's state judged today and `duplicate` taken over every open application of the season."""
 
-    bewerbung_raw = await pull_one_from_db(collection=bewerbungen_collection, db_filter={"_id": bewerbung_id}, projection=WITHOUT_TOKEN_HASHES)
-    states = await deliveries_of(outbox_collection=outbox_collection, collection=Collection.BEWERBUNGEN, ids=[bewerbung_raw["_id"]])
+    bewerbung_raw = await pull_one_from_db(
+        collection=db[Collection.BEWERBUNGEN], db_filter={"_id": bewerbung_id}, projection=WITHOUT_TOKEN_HASHES
+    )
+    states = await deliveries_of(db=db, collection=Collection.BEWERBUNGEN, ids=[bewerbung_raw["_id"]])
     served = with_delivery(bewerbung_raw, states, today=today)
 
     team_id = bewerbung_raw.get("team_id")
     saison_id = str(bewerbung_raw["saison_id"])
     offer, (team_names, team_codes), held_codes, entry, teams = await concurrently(
-        _entry_offer(saison_id=saison_id, saisons_collection=saisons_collection),
-        pull_team_names_and_codes(teams_collection=teams_collection, team_ids=[team_id]),
-        pull_held_codes([bewerbung_raw], teams_collection=teams_collection),
-        _entry_of(bewerbung_raw, saison_teams_collection=saison_teams_collection),
-        _doubled_teams(saison_id=saison_id, bewerbungen_collection=bewerbungen_collection),
+        _entry_offer(saison_id=saison_id, db=db),
+        pull_team_names_and_codes(db=db, team_ids=[team_id]),
+        pull_held_codes([bewerbung_raw], db=db),
+        _entry_of(bewerbung_raw, db=db),
+        _doubled_teams(saison_id=saison_id, db=db),
     )
 
     return FLBewerbungSingleResponse(
@@ -253,16 +222,7 @@ async def get_bewerbung(
     summary="Accept a Bewerbung and enter the school into the season",
 )
 async def accept_bewerbung(
-    bewerbung_id: CustomObjectId,
-    acceptance_data: FLAcceptBewerbungPayload,
-    bewerbungen_collection: BewerbungenCollection,
-    teams_collection: TeamsCollection,
-    saison_teams_collection: SaisonTeamsCollection,
-    saisons_collection: SaisonsCollection,
-    outbox_collection: OutboxCollection,
-    db: DBClient,
-    today: GermanDay,
-    germany_now: GermanyNow,
+    bewerbung_id: CustomObjectId, acceptance_data: FLAcceptBewerbungPayload, db: WriteDb, today: GermanDay, germany_now: GermanyNow
 ) -> None:
     """Accept an application once every contact person confirmed their seat, entering its club into the season and creating it for a new school.
 
@@ -274,16 +234,10 @@ async def accept_bewerbung(
         """One transaction over every write: a club created without its junction row is a school in no season that nothing reports."""
 
         bewerbung_raw, team_id, new_team = await pull_the_bewerbung_to_accept(
-            bewerbungen_collection=bewerbungen_collection,
-            teams_collection=teams_collection,
-            db_filter={"_id": bewerbung_id},
-            shorthand=acceptance_data.shorthand,
-            session=session,
+            db=db, db_filter={"_id": bewerbung_id}, shorthand=acceptance_data.shorthand, session=session
         )
         row = await enter_a_team(
-            teams_collection=teams_collection,
-            saison_teams_collection=saison_teams_collection,
-            saisons_collection=saisons_collection,
+            db=db,
             team_id=team_id,
             new_team=new_team,
             saison_id=str(bewerbung_raw["saison_id"]),
@@ -294,11 +248,10 @@ async def accept_bewerbung(
             session=session,
         )
         saison_raw = await pull_one_from_db(
-            collection=saisons_collection, db_filter={"_id": row["saison_id"]}, projection=["start_date"], session=session
+            collection=db[Collection.SAISONS], db_filter={"_id": row["saison_id"]}, projection=["start_date"], session=session
         )
         await close_the_accepted_bewerbung(
-            bewerbungen_collection=bewerbungen_collection,
-            outbox_collection=outbox_collection,
+            db=db,
             bewerbung_raw=bewerbung_raw,
             row=row,
             saison_starts_on=str(saison_raw["start_date"]),
@@ -318,14 +271,7 @@ async def accept_bewerbung(
     summary="Decline a Bewerbung",
 )
 async def decline_bewerbung(
-    bewerbung_id: CustomObjectId,
-    decline_data: FLDeclineBewerbungPayload,
-    bewerbungen_collection: BewerbungenCollection,
-    teams_collection: TeamsCollection,
-    outbox_collection: OutboxCollection,
-    db: DBClient,
-    today: GermanDay,
-    germany_now: GermanyNow,
+    bewerbung_id: CustomObjectId, decline_data: FLDeclineBewerbungPayload, db: WriteDb, today: GermanDay, germany_now: GermanyNow
 ) -> None:
     """Decline an application, mailing each person it mailed, and the reason verbatim to those who confirmed their seat.
 
@@ -334,7 +280,7 @@ async def decline_bewerbung(
 
     async def decline_the_bewerbung(session: AsyncClientSession) -> None:
         stored_raw = await pull_one_from_db(
-            collection=bewerbungen_collection,
+            collection=db[Collection.BEWERBUNGEN],
             db_filter={"_id": bewerbung_id},
             projection=["status", "saison_id", "schule", "team_id", "kontakte", "confirmations"],
             session=session,
@@ -344,16 +290,16 @@ async def decline_bewerbung(
         # By `_id` alone: a decision landing after the read conflicts with this write, and the retry's
         # read refuses it, so no status term is reached.
         await save_one_in_db(
-            collection=bewerbungen_collection,
+            collection=db[Collection.BEWERBUNGEN],
             db_filter={"_id": bewerbung_id},
             update={"$set": {"status": "declined", "decision": {"made_at": today, "reason": decline_data.reason}}},
             session=session,
             expected_version=decline_data.version,
         )
-        team = await pull_schule_name(bewerbung_raw=stored_raw, teams_collection=teams_collection, session=session)
-        await record_act(collection=bewerbungen_collection, action="bewerbung.declined", record_id=bewerbung_id, label=team, session=session)
+        team = await pull_schule_name(bewerbung_raw=stored_raw, db=db, session=session)
+        await record_act(db=db, action="bewerbung.declined", record_id=bewerbung_id, label=team, session=session)
         await enqueue_mails(
-            outbox_collection=outbox_collection,
+            db=db,
             session=session,
             mails=[
                 OwedMail(
@@ -385,14 +331,7 @@ async def decline_bewerbung(
     summary="Re-send one seat's confirmation link",
 )
 async def resend_kontakt_confirmation(
-    bewerbung_id: CustomObjectId,
-    seat: PressedSeat,
-    bewerbungen_collection: BewerbungenCollection,
-    saisons_collection: SaisonsCollection,
-    outbox_collection: OutboxCollection,
-    db: DBClient,
-    today: GermanDay,
-    germany_now: GermanyNow,
+    bewerbung_id: CustomObjectId, seat: PressedSeat, db: WriteDb, today: GermanDay, germany_now: GermanyNow
 ) -> None:
     """Void one seat's link and mail its person a fresh one, that seat's deadline and reminder starting again from today.
 
@@ -425,7 +364,7 @@ async def resend_kontakt_confirmation(
         # In-session, as the seat write reads it: an answer, an erasure or a decision committing before the patch makes
         # the patch a write conflict, and the retry judges what it left.
         bewerbung_raw = await pull_one_from_db(
-            collection=bewerbungen_collection,
+            collection=db[Collection.BEWERBUNGEN],
             db_filter=db_filter,
             projection=["status", "kontakte", "confirmations", "saison_id"],
             session=session,
@@ -435,15 +374,15 @@ async def resend_kontakt_confirmation(
         # Else a finished season's person is mailed a link to an application the next pass deletes; unanchored, since the
         # rollover reads nothing written here.
         saison_raw = await pull_one_from_db(
-            collection=saisons_collection, db_filter={"_id": bewerbung_raw["saison_id"]}, projection=["status"], session=session
+            collection=db[Collection.SAISONS], db_filter={"_id": bewerbung_raw["saison_id"]}, projection=["status"], session=session
         )
         refuse(find_saison_past_refusal(saison_status=str(saison_raw["status"])))
 
         after = await patch_one_in_db(
-            collection=bewerbungen_collection, db_filter=db_filter, update=compose_resend_update(seats=seats, today=today), session=session
+            collection=db[Collection.BEWERBUNGEN], db_filter=db_filter, update=compose_resend_update(seats=seats, today=today), session=session
         )
         await enqueue_mails(
-            outbox_collection=outbox_collection,
+            db=db,
             session=session,
             mails=[
                 owed_link(
@@ -472,11 +411,7 @@ async def post_kontakt_seat(
     bewerbung_id: CustomObjectId,
     seat: PressedSeat,
     seat_data: FLBewerbungKontaktSeatPayload,
-    bewerbungen_collection: BewerbungenCollection,
-    teams_collection: TeamsCollection,
-    saisons_collection: SaisonsCollection,
-    outbox_collection: OutboxCollection,
-    db: DBClient,
+    db: WriteDb,
     session: SnapshotSession,
     today: GermanDay,
     germany_now: GermanyNow,
@@ -494,7 +429,7 @@ async def post_kontakt_seat(
     async def judge(session: AsyncClientSession) -> tuple[Mapping[str, Any], tuple[FLKontaktSeat, ...]]:
         # Every refusal of the write, in its transaction or the dry run's snapshot alike: the application and the seats.
         bewerbung_raw = await pull_one_from_db(
-            collection=bewerbungen_collection,
+            collection=db[Collection.BEWERBUNGEN],
             db_filter=db_filter,
             projection=["status", "kontakte", "confirmations", "saison_id", "schule", "team_id", VERSION_FIELD],
             session=session,
@@ -506,7 +441,7 @@ async def post_kontakt_seat(
         # The next pass deletes a finished season's application, so the person written here would be mailed a link to nothing;
         # unanchored, since the rollover reads nothing this write writes.
         saison_raw = await pull_one_from_db(
-            collection=saisons_collection, db_filter={"_id": bewerbung_raw["saison_id"]}, projection=["status"], session=session
+            collection=db[Collection.SAISONS], db_filter={"_id": bewerbung_raw["saison_id"]}, projection=["status"], session=session
         )
         refuse(find_saison_past_refusal(saison_status=str(saison_raw["status"])))
 
@@ -533,7 +468,7 @@ async def post_kontakt_seat(
         bewerbung_raw, seats = await judge(session)
 
         after = await save_one_in_db(
-            collection=bewerbungen_collection,
+            collection=db[Collection.BEWERBUNGEN],
             db_filter=db_filter,
             update=compose_kontakt_seat_update(
                 seats=seats,
@@ -546,12 +481,10 @@ async def post_kontakt_seat(
             session=session,
             expected_version=seat_data.version,
         )
-        schule = await pull_schule_name(bewerbung_raw=bewerbung_raw, teams_collection=teams_collection, session=session)
-        await record_act(
-            collection=bewerbungen_collection, action="bewerbung.seat_changed", record_id=bewerbung_id, label=schule, session=session
-        )
+        schule = await pull_schule_name(bewerbung_raw=bewerbung_raw, db=db, session=session)
+        await record_act(db=db, action="bewerbung.seat_changed", record_id=bewerbung_id, label=schule, session=session)
         await enqueue_mails(
-            outbox_collection=outbox_collection,
+            db=db,
             session=session,
             mails=[
                 owed_link(

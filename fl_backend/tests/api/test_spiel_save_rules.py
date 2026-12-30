@@ -7,7 +7,7 @@ import pytest
 from bson import ObjectId
 from pydantic import TypeAdapter
 from pymongo.asynchronous.client_session import AsyncClientSession
-from pymongo.asynchronous.collection import AsyncCollection
+from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.saisons.schemas import FLSaisonForfeitErgebnis, FLSaisonRules
 from app.api.spiele.crud import bracket_faults_of, resolve_the_bracket
@@ -57,8 +57,9 @@ from app.api.spiele.services import (
 )
 from app.core import clock
 from app.core.codes import Code
+from app.core.collections import Collection
 from app.core.exceptions import APIError, FieldFault, FieldPath
-from app.core.readonly import ReadCollection
+from app.core.readonly import ReadDatabase
 from tests import documents
 from tests.isolation import refused_code
 from tests.payloads import PayloadFactory, sieger, spiel_patch_body
@@ -1111,8 +1112,13 @@ class TestTheResolutionNeverFieldsATeamTwice:
         assert (
             await refused_code(
                 resolve_the_bracket(
-                    spiele_collection=cast(AsyncCollection, _FixedRows(a_decided_gruppe_seating_its_winner_twice)),
-                    teams_collection=cast(AsyncCollection, _TeamPipelineCollection(gruppe_a)),
+                    db=cast(
+                        AsyncDatabase,
+                        {
+                            Collection.SPIELE: _FixedRows(a_decided_gruppe_seating_its_winner_twice),
+                            Collection.TEAMS: _TeamPipelineCollection(gruppe_a),
+                        },
+                    ),
                     saison_id=SAISON_ID,
                     rules=RULES,
                     session=cast(AsyncClientSession, object()),
@@ -1573,10 +1579,15 @@ async def sweep(spiele: list[dict[str, Any]]) -> list[FLBracketFault]:
         spiele=FLSpielJoinedInternalListAdapter.validate_python(spiele),
         rules=SWEPT_RULES,
         saison_id=SAISON_ID,
-        spiele_collection=cast(ReadCollection, _FixedRows(spiele)),
-        teams_collection=cast(ReadCollection, _FixedRows([])),
-        spielorte_collection=cast(ReadCollection, _FixedRows([{"_id": ObjectId(RETIRED_GROUND), "inactive_since": GROUND_RETIRED_ON}])),
-        schiedsrichter_collection=cast(ReadCollection, _FixedRows([])),
+        db=cast(
+            ReadDatabase,
+            {
+                Collection.SPIELE: _FixedRows(spiele),
+                Collection.TEAMS: _FixedRows([]),
+                Collection.SPIELORTE: _FixedRows([{"_id": ObjectId(RETIRED_GROUND), "inactive_since": GROUND_RETIRED_ON}]),
+                Collection.SCHIEDSRICHTER: _FixedRows([]),
+            },
+        ),
     )
 
 

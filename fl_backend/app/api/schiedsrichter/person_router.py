@@ -3,7 +3,6 @@ from pymongo.asynchronous.client_session import AsyncClientSession
 
 from app.api.account.services import press_own_einwilligung, role_not_held
 from app.api.identity.crud import refuse_without_a_seat, roles_of
-from app.api.identity.lookup import SubjectLookup
 from app.api.identity.services import is_own_schiedsrichter, may_grant_on_schiedsrichter
 from app.api.saisons.schemas import FLOwnSaisonsResponse
 from app.api.schiedsrichter.crud import owe_the_confirmation
@@ -30,15 +29,7 @@ from app.core.crud import (
     patch_past_the_version_in_db,
     refuse_faults,
 )
-from app.core.dependencies import (
-    DBClient,
-    GermanDay,
-    GermanyNow,
-    OutboxCollection,
-    SchiedsrichterCollection,
-    SnapshotSession,
-    SpieleReadCollection,
-)
+from app.core.dependencies import GermanDay, GermanyNow, ReadDb, SnapshotSession, WriteDb
 from app.core.recording import ACT_BY_KONTAKT, record_act, seat_team_name
 from app.core.routing import by_id
 from app.core.security import PERSON_TIER, PersonIdentifier
@@ -62,9 +53,7 @@ async def patch_einwilligung(
     schiedsrichter_id: CustomObjectId,
     einwilligung_data: FLSchiedsrichterEinwilligungPayload,
     identifier: PersonIdentifier,
-    schiedsrichter_collection: SchiedsrichterCollection,
-    records: SubjectLookup,
-    db: DBClient,
+    db: WriteDb,
     germany_now: GermanyNow,
 ) -> None:
     """Set the consents the signed-in referee moved on one of their own records.
@@ -73,12 +62,11 @@ async def patch_einwilligung(
     """
 
     async def may_give(session: AsyncClientSession) -> bool:
-        return may_grant_on_schiedsrichter(await roles_of(identifier, records, session=session), schiedsrichter_id)
+        return may_grant_on_schiedsrichter(await roles_of(identifier, db, session=session), schiedsrichter_id)
 
     await press_own_einwilligung(
         einwilligung_data=einwilligung_data,
         kind=Collection.SCHIEDSRICHTER,
-        collection=schiedsrichter_collection,
         own_entry=build_self_schiedsrichter_filter(identifier, schiedsrichter_id=schiedsrichter_id),
         projection={"kontakt.email": 1, EINWILLIGUNG_FIELD: 1},
         # The fold decides: the filter's pattern is the wider rule.
@@ -102,10 +90,7 @@ async def post_club_schiedsrichter(
     saison_id: str,
     schiedsrichter_data: FLPostClubSchiedsrichterPayload,
     identifier: PersonIdentifier,
-    records: SubjectLookup,
-    schiedsrichter_collection: SchiedsrichterCollection,
-    outbox_collection: OutboxCollection,
-    db: DBClient,
+    db: WriteDb,
     today: GermanDay,
     germany_now: GermanyNow,
 ) -> FLPostSchiedsrichterResponse:
@@ -118,28 +103,28 @@ async def post_club_schiedsrichter(
     email = schiedsrichter_data.email
 
     async def judge_and_enter(session: AsyncClientSession) -> None:
-        await refuse_without_a_seat(identifier, records, team_id=team_id, saison_id=saison_id, session=session)
+        await refuse_without_a_seat(identifier, db, team_id=team_id, saison_id=saison_id, session=session)
 
         # Two entries of one address meet at `uniq_schiedsrichter_live_email` as a write conflict, and the retried one is
         # refused here.
-        held = await schiedsrichter_collection.count_documents(build_held_address_filter(email), limit=1, session=session)
+        held = await db[Collection.SCHIEDSRICHTER].count_documents(build_held_address_filter(email), limit=1, session=session)
         refuse_faults(find_held_address_refusal(held=held > 0, path=("email",)))
 
         created = await insert_live(
-            collection=schiedsrichter_collection,
+            collection=db[Collection.SCHIEDSRICHTER],
             document={"team_id": team_id, "entered_by_team_id": team_id, "default_payment": None, **compose_entry(email=email, today=today)},
             session=session,
         )
         await record_act(
-            collection=schiedsrichter_collection,
+            db=db,
             action="schiedsrichter.created",
             by=ACT_BY_KONTAKT,
-            team=await seat_team_name(records.saison_teams_collection, team_id=team_id, saison_id=saison_id, session=session),
+            team=await seat_team_name(db, team_id=team_id, saison_id=saison_id, session=session),
             record_id=created.inserted_id,
             session=session,
         )
         await owe_the_confirmation(
-            outbox_collection=outbox_collection,
+            db=db,
             schiedsrichter_id=created.inserted_id,
             email=email,
             deadline=confirmation_deadline_from(today=today),
@@ -160,12 +145,7 @@ async def post_club_schiedsrichter(
     summary="A signed-in referee's fixtures of one season, one row a fixture",
 )
 async def get_self_spiele(
-    saison_id: str,
-    identifier: PersonIdentifier,
-    spiele_collection: SpieleReadCollection,
-    records: SubjectLookup,
-    session: SnapshotSession,
-    germany_now: GermanyNow,
+    saison_id: str, identifier: PersonIdentifier, db: ReadDb, session: SnapshotSession, germany_now: GermanyNow
 ) -> FLSchiedsrichterSpieleResponse:
     """Every fixture of this season booked to the signed-in address's live, confirmed referee records, in the order the draw numbered them.
 
@@ -174,11 +154,11 @@ async def get_self_spiele(
 
     # A snapshot, so each fixture is judged against the records, rows and report of one moment; never a transaction,
     # which a read writing nothing has no conflict to retry.
-    subject = await roles_of(identifier, records, session=session)
+    subject = await roles_of(identifier, db, session=session)
     if not subject.schiedsrichter:
         raise role_not_held()
     spiele = await aggregate_many_from_db(
-        collection=spiele_collection,
+        collection=db[Collection.SPIELE],
         pipeline=build_self_spiele_pipeline(
             saison_id=saison_id, schiedsrichter_ids=[record.schiedsrichter_id for record in subject.schiedsrichter]
         ),
@@ -189,19 +169,14 @@ async def get_self_spiele(
 
 
 @router.get("/self/saisons", summary="The seasons a signed-in referee has fixtures in")
-async def get_self_saisons(
-    identifier: PersonIdentifier,
-    spiele_collection: SpieleReadCollection,
-    records: SubjectLookup,
-    session: SnapshotSession,
-) -> FLOwnSaisonsResponse:
+async def get_self_saisons(identifier: PersonIdentifier, db: ReadDb, session: SnapshotSession) -> FLOwnSaisonsResponse:
     """Every season in which a fixture is booked to one of the signed-in address's live, confirmed referee records, the newest first."""
 
-    subject = await roles_of(identifier, records, session=session)
+    subject = await roles_of(identifier, db, session=session)
     if not subject.schiedsrichter:
         raise role_not_held()
     saisons = await aggregate_many_from_db(
-        collection=spiele_collection,
+        collection=db[Collection.SPIELE],
         pipeline=build_self_saisons_pipeline([record.schiedsrichter_id for record in subject.schiedsrichter]),
         session=session,
     )

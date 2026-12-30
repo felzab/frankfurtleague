@@ -10,8 +10,7 @@ from pymongo.asynchronous.database import AsyncDatabase
 from app.api.ban_list.admin_router import post_ban_list_entry
 from app.api.ban_list.schemas import FLPostBanListEntryPayload, FLPostBanListEntryResponse
 from tests.acts import acting_as
-from tests.handles import wired
-from tests.records import record_collections
+from tests.handles import replacing
 
 
 async def ban_through_the_route(
@@ -33,9 +32,7 @@ async def ban_through_the_route(
         async with client.start_session(snapshot=True) as session:
             return await post_ban_list_entry(
                 ban_list_data=FLPostBanListEntryPayload(email=email, ban_reason=ban_reason, notify=notify),
-                **wired(post_ban_list_entry, database, **({} if grants is None else {"grants_collection": grants})),
-                records=record_collections(database),
-                db=client,
+                db=replacing(database, grants=grants),
                 today=today,
                 germany_now=datetime.fromisoformat(today).replace(hour=12, tzinfo=ZoneInfo("Europe/Berlin")),
                 session=session,

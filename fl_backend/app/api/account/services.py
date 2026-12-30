@@ -9,7 +9,6 @@ from http import HTTPStatus
 from typing import Any, Final, Literal, Protocol
 
 from bson import ObjectId
-from pymongo import AsyncMongoClient
 from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
 from pymongo.asynchronous.database import AsyncDatabase
@@ -31,17 +30,9 @@ from app.core.clock import german_day, utc_stamp
 from app.core.codes import Code
 from app.core.collections import Collection as DbCollection
 from app.core.crud import aggregate_many_from_db, patch_past_the_version_in_db
-from app.core.dependencies import (
-    BewerbungenCollection,
-    RegistrierungenCollection,
-    SaisonTeamsCollection,
-    SchiedsrichterCollection,
-    SpielerCollection,
-    TeamsReadCollection,
-)
 from app.core.exceptions import APIError
 from app.core.journal import Journal
-from app.core.readonly import ReadCollection
+from app.core.readonly import ReadDatabase
 from app.core.recording import record_act
 from app.core.transactions import transact
 from app.shared.einwilligung_evidence import (
@@ -102,18 +93,18 @@ def ended_by_a_holder(ended: Iterable[FLEinwilligungChoice]) -> list[FLWithdrawa
 
 
 async def club_named_with(
-    kind: DbCollection, row: Mapping[str, Any], *, database: AsyncDatabase, session: AsyncClientSession
+    kind: DbCollection, row: Mapping[str, Any], *, db: ReadDatabase, session: AsyncClientSession
 ) -> FLWithdrawalNoticeSeat | None:
     """The club and the season a person's record leads to, the newest season begun ahead of a planned one; `None` where it leads to none."""
 
     if kind == DbCollection.BEWERBUNGEN:
-        schule = await pull_schule_name(bewerbung_raw=row, teams_collection=database[DbCollection.TEAMS], session=session)
+        schule = await pull_schule_name(bewerbung_raw=row, db=db, session=session)
         return FLWithdrawalNoticeSeat(team=schule, saison_id=row["saison_id"])
 
     if kind == DbCollection.SPIELER:
         # A row ausgetragen too: the squad was shown with the name on it.
         pipeline = [{"$match": {"spieler_id": row["_id"]}}, {"$project": {"_id": 0, "saison_id": 1, "team_id": 1}}]
-        held = await aggregate_many_from_db(collection=database[DbCollection.SAISON_SPIELER], pipeline=pipeline, session=session)
+        held = await aggregate_many_from_db(collection=db[DbCollection.SAISON_SPIELER], pipeline=pipeline, session=session)
     else:
         # A referee's row names a club and no season, so it leads to each season of the club.
         held = [{field: row[field] for field in ("saison_id", "team_id") if field in row}]
@@ -121,7 +112,7 @@ async def club_named_with(
     if not held:
         return None
     clubs = await aggregate_many_from_db(
-        collection=database[DbCollection.SAISON_TEAMS],
+        collection=db[DbCollection.SAISON_TEAMS],
         pipeline=[{"$match": {"$or": held}}, {"$project": {"saison_id": 1, "name": 1}}, SAISON_LOOKUP],
         session=session,
     )
@@ -132,7 +123,7 @@ async def club_named_with(
 
 async def tell_the_holders_of_the_withdrawal_in_session(
     *,
-    collection: AsyncCollection,
+    db: AsyncDatabase,
     # The record the person is named from, as `collection/id`, which keys the notice and never names an address.
     about: str,
     name: str,
@@ -148,8 +139,7 @@ async def tell_the_holders_of_the_withdrawal_in_session(
 
     if not withdrawn:
         return
-    # The written collection's own database handle, as an act's log row takes it, so no act needs a dependency of its own.
-    grants = await read_grants(grants_collection=collection.database[DbCollection.GRANTS], session=session)
+    grants = await read_grants(db=db, session=session)
     holders = {str(row["address"]): str(row["_id"]) for row in grants if in_effect(row, now)}
     data = FLWithdrawalNoticeData(
         kind="withdrawal_notice",
@@ -161,7 +151,7 @@ async def tell_the_holders_of_the_withdrawal_in_session(
         withdrawn_on=german_day(now),
     )
     await enqueue_mails(
-        outbox_collection=collection.database[DbCollection.OUTBOX],
+        db=db,
         session=session,
         mails=[
             # Each holder keyed by its grant, and the act by its own instant, which a retried transaction keeps.
@@ -173,15 +163,13 @@ async def tell_the_holders_of_the_withdrawal_in_session(
 
 
 async def end_the_photo_in_session(
-    *, ended: Iterable[FLEinwilligungChoice], collection: AsyncCollection, spieler_id: ObjectId, session: AsyncClientSession
+    *, ended: Iterable[FLEinwilligungChoice], db: AsyncDatabase, spieler_id: ObjectId, session: AsyncClientSession
 ) -> None:
     """Delete the pupil's own photo once an act ended either website choice, since the photo stands on both."""
 
     if not set(ended) & {"website_name", "website_media"}:
         return
-    await remove_picture_in_session(
-        pictures_collection=collection.database[DbCollection.PICTURES], db_filter={"owner_id": spieler_id}, session=session
-    )
+    await remove_picture_in_session(db=db, db_filter={"owner_id": spieler_id}, session=session)
 
 
 def role_not_held() -> APIError:
@@ -239,13 +227,12 @@ async def press_own_einwilligung(
     *,
     einwilligung_data: FLSpielerEinwilligungPayload | FLSchiedsrichterEinwilligungPayload,
     kind: DbCollection,
-    collection: AsyncCollection,
     own_entry: Mapping[str, Any],
     projection: Mapping[str, Any],
     owns: Callable[[Mapping[str, Any]], bool],
     may_give: Callable[[AsyncClientSession], Awaitable[bool]] | None,
     write: OwnWrite,
-    db: AsyncMongoClient,
+    db: AsyncDatabase,
     now: datetime,
 ) -> None:
     """One press on a person's own consent record of `kind`, refused unless it `owns` it; `may_give` is `None` where the kind takes no grant."""
@@ -259,7 +246,7 @@ async def press_own_einwilligung(
     async def write_the_press(session: AsyncClientSession) -> None:
         # With the name, and the club, the season and the telephone number where the record holds them, for the holders' notice.
         named = dict.fromkeys(("first_name", "last_name", "saison_id", "team_id", "kontakt.phone"), 1)
-        row = await collection.find_one(own_entry, projection={**projection, **named}, session=session)
+        row = await db[kind].find_one(own_entry, projection={**projection, **named}, session=session)
         if row is None or not owns(row):
             raise role_not_held()
         saved = row["einwilligung"]
@@ -273,16 +260,16 @@ async def press_own_einwilligung(
 
         update = compose_press(blocks={"einwilligung": saved}, chosen=chosen, at=at, text_version=einwilligung_data.text_version)
         if update is not None:
-            await write(collection=collection, db_filter={"_id": row["_id"]}, update=update, session=session)
+            await write(collection=db[kind], db_filter={"_id": row["_id"]}, update=update, session=session)
         if moved := withdrawal_line(blocks=[saved], chosen=chosen):
             journal.note("withdrawal", [f"{kind}/{row['_id']}"], choices=list(moved))
             if kind == DbCollection.SPIELER:
-                await end_the_photo_in_session(ended=moved, collection=collection, spieler_id=row["_id"], session=session)
+                await end_the_photo_in_session(ended=moved, db=db, spieler_id=row["_id"], session=session)
             await tell_the_holders_of_the_withdrawal_in_session(
-                collection=collection,
+                db=db,
                 about=f"{kind}/{row['_id']}",
                 name=name_of(row),
-                seat=await club_named_with(kind, row, database=collection.database, session=session),
+                seat=await club_named_with(kind, row, db=db, session=session),
                 phone=row["kontakt"]["phone"] if "whatsapp" in moved else None,
                 withdrawn=ended_by_a_holder(moved),
                 erased=False,
@@ -298,11 +285,10 @@ async def press_own_seats(
     *,
     einwilligung_data: FLSeatEinwilligungPayload,
     kind: DbCollection,
-    collection: AsyncCollection,
     own_entry: Mapping[str, Any],
     identifier: str,
     may_give: Callable[[AsyncClientSession], Awaitable[bool]] | None,
-    db: AsyncMongoClient,
+    db: AsyncDatabase,
     now: datetime,
 ) -> None:
     """`press_own_einwilligung` on every seat the person holds on one season row or application, each keeping a choice left null."""
@@ -315,7 +301,7 @@ async def press_own_seats(
     @journal.attempted
     async def write_the_press(session: AsyncClientSession) -> None:
         # With what names the club and the season, for the holders' notice.
-        row = await collection.find_one(
+        row = await db[kind].find_one(
             own_entry,
             projection={"saison_id": 1, "team_id": 1, "schule.team_name": 1, **_PRESSED_SEAT_FIELDS},
             session=session,
@@ -336,15 +322,15 @@ async def press_own_seats(
         if update is not None:
             # Past the count: the team editor saves no consent and keeps each kept seat's record as its own read in session
             # finds it, and an application's decision read before this press still lands.
-            await patch_past_the_version_in_db(collection=collection, db_filter={"_id": row["_id"]}, update=update, session=session)
+            await patch_past_the_version_in_db(collection=db[kind], db_filter={"_id": row["_id"]}, update=update, session=session)
         if ended := withdrawal_line(blocks=blocks.values(), chosen=chosen):
             journal.note("withdrawal", [f"{kind}/{row['_id']}"], choices=list(ended), seats=seats)
             await tell_the_holders_of_the_withdrawal_in_session(
-                collection=collection,
+                db=db,
                 about=f"{kind}/{row['_id']}",
                 # The first seat's, as the team's overview names a person holding two.
                 name=name_of(held[seats[0]]),
-                seat=await club_named_with(kind, row, database=collection.database, session=session),
+                seat=await club_named_with(kind, row, db=db, session=session),
                 # The number of the first seat granting WhatsApp, since a person's seats may store two.
                 phone=next((person["phone"] for person in held.values() if is_given(person["einwilligung"], "whatsapp")), None),
                 withdrawn=ended_by_a_holder(ended),
@@ -379,18 +365,6 @@ def _held_on_the_seats(row: Mapping[str, Any], identifier: str) -> Held:
     seats = own_seats(row, identifier)
 
     return Held(blocks={f"kontakte.{seat}.einwilligung": row["kontakte"][seat]["einwilligung"] for seat in seats}, seats=seats)
-
-
-@dataclass(frozen=True, kw_only=True)
-class AddressRecords:
-    """The collections an address's consent records stand in, and the clubs an application's school may be named by."""
-
-    spieler: SpielerCollection
-    schiedsrichter: SchiedsrichterCollection
-    saison_teams: SaisonTeamsCollection
-    bewerbungen: BewerbungenCollection
-    registrierungen: RegistrierungenCollection
-    teams: TeamsReadCollection
 
 
 # The kinds of record an address holds a consent on, each as `FLEinwilligungWithdrawalReport` names it.
@@ -451,16 +425,6 @@ _KINDS: Final = (
 )
 
 
-def _collection_of(records: AddressRecords, kind: _Kind) -> AsyncCollection:
-    return {
-        DbCollection.SPIELER: records.spieler,
-        DbCollection.SCHIEDSRICHTER: records.schiedsrichter,
-        DbCollection.SAISON_TEAMS: records.saison_teams,
-        DbCollection.BEWERBUNGEN: records.bewerbungen,
-        DbCollection.REGISTRIERUNGEN: records.registrierungen,
-    }[kind.collection]
-
-
 @dataclass(frozen=True, kw_only=True)
 class _Withdrawal:
     """One record a withdrawal moves: the blocks it withholds on, and the choices it ends there."""
@@ -472,14 +436,14 @@ class _Withdrawal:
 
 
 async def _withdrawals_at(
-    identifier: str, *, choices: AbstractSet[FLEinwilligungChoice], records: AddressRecords, session: AsyncClientSession
+    identifier: str, *, choices: AbstractSet[FLEinwilligungChoice], db: ReadDatabase, session: AsyncClientSession
 ) -> list[_Withdrawal]:
     """Every record at the address on which a named choice is granted, read in `session`, in the kinds' order."""
 
     withdrawals: list[_Withdrawal] = []
     for kind in _KINDS:
         rows = await aggregate_many_from_db(
-            collection=_collection_of(records, kind),
+            collection=db[kind.collection],
             pipeline=[{"$match": kind.select(identifier)}, {"$project": kind.projection}, {"$sort": {"_id": 1}}],
             session=session,
         )
@@ -505,15 +469,15 @@ def _report_of(withdrawals: Sequence[_Withdrawal]) -> FLEinwilligungWithdrawalRe
 
 
 async def preview_withdrawal_at_address(
-    identifier: str, *, choices: AbstractSet[FLEinwilligungChoice], records: AddressRecords, session: AsyncClientSession
+    identifier: str, *, choices: AbstractSet[FLEinwilligungChoice], db: ReadDatabase, session: AsyncClientSession
 ) -> FLEinwilligungWithdrawalReport:
     """What `withdraw_at_address` would end, read in a snapshot session and writing nothing: the entry's dry run."""
 
-    return _report_of(await _withdrawals_at(identifier, choices=choices, records=records, session=session))
+    return _report_of(await _withdrawals_at(identifier, choices=choices, db=db, session=session))
 
 
 async def withdraw_at_address(
-    identifier: str, *, choices: AbstractSet[FLEinwilligungChoice], records: AddressRecords, db: AsyncMongoClient, now: datetime
+    identifier: str, *, choices: AbstractSet[FLEinwilligungChoice], db: AsyncDatabase, now: datetime
 ) -> FLEinwilligungWithdrawalReport:
     """An administrator's entry of a withdrawal the person asked for by mail, on every record the address holds, in one write.
 
@@ -525,21 +489,20 @@ async def withdraw_at_address(
 
     @journal.attempted
     async def write_the_withdrawals(session: AsyncClientSession) -> FLEinwilligungWithdrawalReport:
-        withdrawals = await _withdrawals_at(identifier, choices=choices, records=records, session=session)
+        withdrawals = await _withdrawals_at(identifier, choices=choices, db=db, session=session)
         for withdrawal in withdrawals:
             row, kind = withdrawal.row, withdrawal.kind
-            collection = _collection_of(records, kind)
             # Past the count, as the person's own press is: no form saves the consent, and the read above in this
             # transaction is what a second withdrawal or a press is judged against.
             await patch_past_the_version_in_db(
-                collection=collection,
+                collection=db[kind.collection],
                 db_filter={"_id": row["_id"]},
                 update={"$set": compose_mail_withdrawal(blocks=withdrawal.held.blocks, choices=withdrawal.ended, at=at)},
                 session=session,
             )
             if kind.collection == DbCollection.SPIELER:
-                await end_the_photo_in_session(ended=withdrawal.ended, collection=collection, spieler_id=row["_id"], session=session)
-            await _record(withdrawal, collection=collection, teams=records.teams, session=session)
+                await end_the_photo_in_session(ended=withdrawal.ended, db=db, spieler_id=row["_id"], session=session)
+            await _record(withdrawal, db=db, session=session)
             journal.note("withdrawal", [f"{kind.collection}/{row['_id']}"], choices=list(withdrawal.ended), seats=withdrawal.held.seats)
 
         return _report_of(withdrawals)
@@ -548,31 +511,25 @@ async def withdraw_at_address(
         return await transact(db, write_the_withdrawals)
 
 
-async def _record(withdrawal: _Withdrawal, *, collection: AsyncCollection, teams: ReadCollection, session: AsyncClientSession) -> None:
+async def _record(withdrawal: _Withdrawal, *, db: AsyncDatabase, session: AsyncClientSession) -> None:
     """The Protokoll's row of one record moved: a season row by its club and the row's name, an application by its school."""
 
     row = withdrawal.row
     # Each act a literal at its own call, so the closed list of acts is held to the lines recording them.
     match withdrawal.kind.report:
         case "spieler":
-            await record_act(collection=collection, action="spieler.einwilligung_withdrawn", record_id=row["_id"], session=session)
+            await record_act(db=db, action="spieler.einwilligung_withdrawn", record_id=row["_id"], session=session)
         case "schiedsrichter":
-            await record_act(collection=collection, action="schiedsrichter.einwilligung_withdrawn", record_id=row["_id"], session=session)
+            await record_act(db=db, action="schiedsrichter.einwilligung_withdrawn", record_id=row["_id"], session=session)
         case "kontakt_seats":
             await record_act(
-                collection=collection,
-                action="team.seat_einwilligung_withdrawn",
-                record_id=row["team_id"],
-                label=str(row["name"]),
-                session=session,
+                db=db, action="team.seat_einwilligung_withdrawn", record_id=row["team_id"], label=str(row["name"]), session=session
             )
         case "bewerbung_seats":
-            schule = await pull_schule_name(bewerbung_raw=row, teams_collection=teams, session=session)
-            await record_act(
-                collection=collection, action="bewerbung.seat_einwilligung_withdrawn", record_id=row["_id"], label=schule, session=session
-            )
+            schule = await pull_schule_name(bewerbung_raw=row, db=db, session=session)
+            await record_act(db=db, action="bewerbung.seat_einwilligung_withdrawn", record_id=row["_id"], label=schule, session=session)
         case "registrierungen":
-            await record_act(collection=collection, action="registrierung.einwilligung_withdrawn", record_id=row["_id"], session=session)
+            await record_act(db=db, action="registrierung.einwilligung_withdrawn", record_id=row["_id"], session=session)
 
 
 def context_teams_lookup(local_field: str) -> Mapping[str, Any]:

@@ -4,11 +4,9 @@ from datetime import datetime
 from typing import Any
 
 from bson import ObjectId
-from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.spiele.admin_router import patch_spiel
-from app.api.spiele.crud import SpielSaveCollections
 from app.api.spiele.schemas import (
     FLPatchSpielDataPayload,
     FLPatchSpielDataResponse,
@@ -16,7 +14,7 @@ from app.api.spiele.schemas import (
 from app.core import clock
 from app.core.collections import Collection
 from tests import documents
-from tests.handles import wired
+from tests.handles import replacing
 from tests.payloads import spiel_patch_body
 from tests.stored import the_row
 
@@ -215,15 +213,8 @@ async def the_saison(database: AsyncDatabase, spiele: list[dict[str, Any]]) -> N
     await database[Collection.SPIELE].insert_many(spiele)
 
 
-def save_collections(database: AsyncDatabase, **replaced: Any) -> SpielSaveCollections:
-    """The fixture save's bundle as a request holds it, over one database, any handle replaced by name."""
-
-    return SpielSaveCollections(**wired(SpielSaveCollections, database, **replaced))
-
-
 async def call_patch(
     database: AsyncDatabase,
-    client: AsyncMongoClient,
     spiel_id: ObjectId,
     spiel_data: FLPatchSpielDataPayload,
     *,
@@ -236,18 +227,10 @@ async def call_patch(
 ) -> FLPatchSpielDataResponse:
     """The save as the editor sends it."""
 
-    replaced = {
-        "spiele_collection": spiele,
-        "aufstellungen_collection": aufstellungen,
-        "saisons_collection": saisons,
-    }
-
     return await patch_spiel(
         spiel_id=spiel_id,
         spiel_data=spiel_data,
-        db=client,
-        collections=save_collections(database, **{name: handle for name, handle in replaced.items() if handle is not None}),
-        **wired(patch_spiel, database),
+        db=replacing(database, spiele=spiele, aufstellungen=aufstellungen, saisons=saisons),
         adopts_bericht=adopts_bericht,
         shows_bericht=shows_bericht,
         germany_now=ADOPTED_AT if now is None else now,

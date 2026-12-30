@@ -26,7 +26,6 @@ from tests.documents import (
     saison_team_document,
     team_document,
 )
-from tests.handles import wired
 from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
@@ -143,8 +142,8 @@ async def on_a_league(
         yield database, client
 
 
-async def sweep(database: AsyncDatabase, client: AsyncMongoClient, *, now: datetime = NOW) -> Any:
-    return await sweep_registrierungen(**wired(sweep_registrierungen, database), db=client, today=german_day(now), germany_now=now)
+async def sweep(database: AsyncDatabase, *, now: datetime = NOW) -> Any:
+    return await sweep_registrierungen(db=database, today=german_day(now), germany_now=now)
 
 
 async def stored(database: AsyncDatabase, registrierung_id: ObjectId) -> Mapping[str, Any] | None:
@@ -161,8 +160,10 @@ class TestTheDeadlineClock:
     async def test_a_running_saisons_pass_takes_exactly_the_rows_past_their_day(self, mongo_replica_set_url: str):
         """Each clock's filter judges its own season: the deadline's own day still answers, and a decision's days end on the fourteenth."""
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
-            await sweep(database, client)
+        async with on_a_league(mongo_replica_set_url) as (database, _):
+            await sweep(
+                database,
+            )
 
             left = await standing(database)
 
@@ -178,8 +179,10 @@ class TestTheDeadlineClock:
 
 class TestTheSaisonsOwnEnd:
     async def test_it_takes_every_undecided_row_whatever_the_pupil_answered(self, mongo_replica_set_url: str):
-        async with on_a_league(mongo_replica_set_url, status="past") as (database, client):
-            await sweep(database, client)
+        async with on_a_league(mongo_replica_set_url, status="past") as (database, _):
+            await sweep(
+                database,
+            )
 
             erasures = await deletions_of(database, "retention.registrierungen")
             left = await standing(database)
@@ -201,13 +204,13 @@ class TestTheTeamsReminder:
             )
             for seat in ("trainer", "ansprechperson", "stellvertretung")
         }
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _):
             await database[Collection.SAISON_TEAMS].update_one(
                 {"team_id": TEAM_OID}, {"$set": {"kontakte": {**seats, "trainer_is_also": None}}}
             )
             owed = []
             for now in (NOW - timedelta(days=1), NOW, NOW + timedelta(hours=1), NOW + timedelta(days=6), NOW + timedelta(days=7)):
-                await sweep(database, client, now=now)
+                await sweep(database, now=now)
                 owed.append(await database[Collection.OUTBOX].count_documents({"kind": "registrierung_reminder"}))
             told = await database[Collection.OUTBOX].distinct("to")
 
@@ -221,11 +224,13 @@ class TestOneRowHoldsBackNoOther:
     async def test_a_refused_retention_row_leaves_its_rows_and_stops_no_later_clock(self, mongo_replica_set_url: str):
         """No deletion stands without its row, and a clock that raised would end the pass ahead of every clock behind it."""
 
-        async with on_a_league(mongo_replica_set_url, mutates_schema=True) as (database, client):
+        async with on_a_league(mongo_replica_set_url, mutates_schema=True) as (database, _):
             await refuse_writes_breaking(
                 database, Collection.ACTION_LOG, {"properties": {"action": {"not": {"enum": ["retention.registrierungen"]}}}}
             )
-            answer = await sweep(database, client)
+            answer = await sweep(
+                database,
+            )
 
             left = await standing(database)
 

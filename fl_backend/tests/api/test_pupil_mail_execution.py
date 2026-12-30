@@ -19,9 +19,8 @@ from tests import documents
 from tests.acts import acting_as
 from tests.database import a_clean_database
 from tests.documents import SPIELER_TEXT_VERSION
-from tests.handles import wired
+from tests.handles import replacing
 from tests.isolation import InterleavedCollection
-from tests.records import record_collections
 from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
@@ -115,15 +114,12 @@ async def admit_a_registrierung(database: AsyncDatabase, client: AsyncMongoClien
         },
     )
     await database[Collection.REGISTRIERUNGEN].insert_one(registrierung)
-    handles = wired(registrierungen.admit, database, outbox_collection=outbox)
     await registrierungen.admit(
         registrierung_id=registrierung["_id"],
         # The person the address resolves to, whose stored name and birthdate the registration repeats.
         admit_data=FLRegistrierungAdmitPayload(spieler_id=None),
         identifier=ANNA,
-        **handles,
-        records=record_collections(database),
-        db=client,
+        db=replacing(database, outbox=outbox),
         germany_now=NOW,
     )
 
@@ -134,9 +130,7 @@ async def take_out_as_the_seat(database: AsyncDatabase, client: AsyncMongoClient
         saison_id=SAISON_ID,
         spieler_id=PUPIL,
         identifier=ANNA,
-        **wired(person_router.delete_kader_row, database, outbox_collection=outbox),
-        records=record_collections(database),
-        db=client,
+        db=replacing(database, outbox=outbox),
         today=TODAY,
         germany_now=NOW,
     )
@@ -147,8 +141,7 @@ async def take_out_as_the_league(database: AsyncDatabase, client: AsyncMongoClie
         await admin_router.delete_saison_spieler(
             spieler_id=PUPIL,
             saison_id=SAISON_ID,
-            **wired(admin_router.delete_saison_spieler, database, outbox_collection=outbox),
-            db=client,
+            db=replacing(database, outbox=outbox),
             today=TODAY,
             germany_now=NOW,
         )
@@ -160,8 +153,7 @@ async def bring_back_as_the_league(database: AsyncDatabase, client: AsyncMongoCl
         await admin_router.reactivate_saison_spieler(
             spieler_id=PUPIL,
             saison_id=SAISON_ID,
-            **wired(admin_router.reactivate_saison_spieler, database, outbox_collection=outbox),
-            db=client,
+            db=replacing(database, outbox=outbox),
             germany_now=NOW,
         )
 

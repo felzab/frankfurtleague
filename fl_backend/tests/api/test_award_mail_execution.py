@@ -66,10 +66,10 @@ async def on_the_bracket(url: str, spiele: list[dict[str, Any]]) -> AsyncGenerat
         yield database, client
 
 
-async def save(database: AsyncDatabase, client: AsyncMongoClient, **overrides: Any) -> None:
+async def save(database: AsyncDatabase, **overrides: Any) -> None:
     """The quarter-final saved through the editor's own save."""
 
-    await call_patch(database, client, VIERTELFINALE, await payload_for(database, VIERTELFINALE, **overrides), now=ADOPTED_AT)
+    await call_patch(database, VIERTELFINALE, await payload_for(database, VIERTELFINALE, **overrides), now=ADOPTED_AT)
 
 
 def owed(mails: list[Any], kind: str) -> dict[str, Any]:
@@ -92,10 +92,10 @@ class TestAnAwardTellsBothClubs:
 
         quarter, semi = bracket_saison()
         unplayed = {**semi, "team1": side(BETA), "team2": side(GAMMA), "ergebnis": None, "elfmeterschiessen": None}
-        async with on_the_bracket(mongo_replica_set_url, [quarter, unplayed]) as (database, client):
-            await save(database, client, sonderereignis="spielverlust_team2")
+        async with on_the_bracket(mongo_replica_set_url, [quarter, unplayed]) as (database, _):
+            await save(database, sonderereignis="spielverlust_team2")
 
-            mails = await drained(database, client, now=ADOPTED_AT)
+            mails = await drained(database, now=ADOPTED_AT)
 
         assert owed(mails, "spiel_awarded") == {
             "to": sorted([*mailboxes(ALPHA), *mailboxes(BETA)]),

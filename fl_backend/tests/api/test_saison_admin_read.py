@@ -4,7 +4,6 @@ from typing import Literal
 
 import pytest
 from bson import ObjectId
-from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.saisons.admin_router import get_saison_admin
@@ -23,7 +22,6 @@ from tests.documents import (
     spielbericht_document,
     team_document,
 )
-from tests.handles import wired
 from tests.isolation import COMMITTED, outcome_of
 from tests.saison_routes import call_activate, call_draw, call_undraw
 from tests.worker import worker_database
@@ -39,7 +37,7 @@ NOON = datetime(2026, 3, 1, 12, 0, tzinfo=GERMANY)
 
 
 async def read(database: AsyncDatabase) -> FLSaisonAdminResponse:
-    return await get_saison_admin(saison_id=SAISON_ID, **wired(get_saison_admin, database), today=TODAY)
+    return await get_saison_admin(saison_id=SAISON_ID, db=database, today=TODAY)
 
 
 # A season of sixteen clubs, four groups of four as the default rules ask, drawn by the draw itself, then put in one state.
@@ -91,15 +89,18 @@ async def dated_beside_an_unfinished_saison(database: AsyncDatabase) -> None:
     )
 
 
-async def pressed(act: Act, database: AsyncDatabase, client: AsyncMongoClient) -> str:
+async def pressed(
+    act: Act,
+    database: AsyncDatabase,
+) -> str:
     """The act's own write, as its button presses it."""
 
     if act == "activate":
-        return await outcome_of(call_activate(database, client, SAISON_ID))
+        return await outcome_of(call_activate(database, SAISON_ID))
     if act == "undraw":
-        return await outcome_of(call_undraw(database, client, saison_id=SAISON_ID, now=NOON))
+        return await outcome_of(call_undraw(database, saison_id=SAISON_ID, now=NOON))
 
-    return await outcome_of(call_draw(database, client, saison_id=SAISON_ID, today=TODAY))
+    return await outcome_of(call_draw(database, saison_id=SAISON_ID, today=TODAY))
 
 
 class TestTheEditorSaysASpielHasTakenPlace:
@@ -159,7 +160,7 @@ class TestTheEditorsActsAreRefusedAsTheirWritesRefuse:
     async def test_each_act_is_served_the_refusal_its_write_answers(
         self, mongo_replica_set_url: str, act: Act, draw: bool, state: State, refused: Code | None
     ):
-        async with a_clean_database(mongo_replica_set_url, DATABASE_NAME) as (client, database):
+        async with a_clean_database(mongo_replica_set_url, DATABASE_NAME) as (_, database):
             await database[Collection.SAISONS].insert_one(saison_document(SAISON_ID, "future", start_date=START))
             await database[Collection.SAISON_TEAMS].insert_many(
                 [
@@ -168,11 +169,14 @@ class TestTheEditorsActsAreRefusedAsTheirWritesRefuse:
                 ]
             )
             if draw:
-                await call_draw(database, client, saison_id=SAISON_ID, today=TODAY)
+                await call_draw(database, saison_id=SAISON_ID, today=TODAY)
             await state(database)
 
             served = getattr((await read(database)).refusals, act) or COMMITTED
-            answered = await pressed(act, database, client)
+            answered = await pressed(
+                act,
+                database,
+            )
 
         assert (served, answered) == (refused or COMMITTED,) * 2
 

@@ -4,7 +4,7 @@ from typing import Any
 
 from bson import ObjectId
 from pymongo.asynchronous.client_session import AsyncClientSession
-from pymongo.asynchronous.collection import AsyncCollection
+from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.spielberichte.schemas import (
     FLSpielberichtBericht,
@@ -29,6 +29,7 @@ from app.api.spielberichte.services import (
 from app.api.spiele.schemas import team_id_of
 from app.api.spiele.services import build_named_spiele_pipeline
 from app.api.spieler.names import pull_pupil_names
+from app.core.collections import Collection
 from app.core.crud import (
     GERMAN_COLLATION,
     VERSION_FIELD,
@@ -40,25 +41,18 @@ from app.core.crud import (
     pull_one_from_db,
 )
 from app.core.exceptions import DocumentNotFoundError
-from app.core.readonly import ReadCollection
+from app.core.readonly import ReadDatabase
 from app.core.recording import ACT_BY_SYSTEM, record_act
 from app.shared.schemas.custom import CustomObjectId
 from app.shared.schemas.literals import SIDES, FLSpielSide
 
 
-async def pull_bericht_context(
-    *,
-    spiele_collection: ReadCollection,
-    saisons_collection: ReadCollection,
-    saison_spieler_collection: ReadCollection,
-    spiel_id: ObjectId,
-    session: AsyncClientSession | None,
-) -> BerichtContext:
+async def pull_bericht_context(*, db: ReadDatabase, spiel_id: ObjectId, session: AsyncClientSession | None) -> BerichtContext:
     """The fixture, what its report reads of its season and both clubs' squads, under `session`, or `document_not_found` for no fixture."""
 
     # Through the name join, which the form's heading reads.
     found = await aggregate_many_from_db(
-        collection=spiele_collection, pipeline=build_named_spiele_pipeline({"_id": spiel_id}, projection=SPIEL_FIELDS), session=session
+        collection=db[Collection.SPIELE], pipeline=build_named_spiele_pipeline({"_id": spiel_id}, projection=SPIEL_FIELDS), session=session
     )
     if not found:
         raise DocumentNotFoundError()
@@ -67,13 +61,15 @@ async def pull_bericht_context(
     saison_id = str(spiel["saison_id"])
 
     kader = await aggregate_many_from_db(
-        collection=saison_spieler_collection,
+        collection=db[Collection.SAISON_SPIELER],
         pipeline=build_bericht_kader_pipeline(saison_id=saison_id, team_ids=team_ids),
         collation=GERMAN_COLLATION,
         session=session,
     )
 
-    saison = await saisons_collection.find_one({"_id": saison_id}, projection={"_id": 0, "status": 1, "rules.points.kind": 1}, session=session)
+    saison = await db[Collection.SAISONS].find_one(
+        {"_id": saison_id}, projection={"_id": 0, "status": 1, "rules.points.kind": 1}, session=session
+    )
     # A fixture's season row stands for as long as the fixture does.
     assert saison is not None
 
@@ -86,12 +82,7 @@ async def pull_bericht_context(
 
 
 async def pull_named(
-    *,
-    spieler_collection: ReadCollection,
-    context: BerichtContext,
-    kader_open: bool,
-    bericht: Mapping[str, Any] | None,
-    session: AsyncClientSession | None,
+    *, db: ReadDatabase, context: BerichtContext, kader_open: bool, bericht: Mapping[str, Any] | None, session: AsyncClientSession | None
 ) -> list[FLSpielberichtSpieler]:
     """Every pupil the block names outside the squads served, so a stored entry keeps its name; every one where none is served."""
 
@@ -100,7 +91,7 @@ async def pull_named(
     rows = {row["spieler_id"]: row for row in context.kader if row["spieler_id"] in outside}
     # A pupil of neither side's club, such as one of a club a knockout slot has since replaced: read off their record.
     rest = outside - rows.keys()
-    named = await pull_pupil_names(spieler_collection=spieler_collection, spieler_ids=rest, session=session)
+    named = await pull_pupil_names(db=db, spieler_ids=rest, session=session)
 
     return [
         *(FLSpielberichtSpieler.model_validate(row) for row in rows.values()),
@@ -116,19 +107,19 @@ async def pull_named(
     ]
 
 
-async def anchor_the_pupils_named(*, spieler_collection: AsyncCollection, spieler_ids: Iterable[ObjectId], session: AsyncClientSession) -> None:
+async def anchor_the_pupils_named(*, db: AsyncDatabase, spieler_ids: Iterable[ObjectId], session: AsyncClientSession) -> None:
     """One anchor over every pupil a write newly names, so an erasure of one of them conflicts with it."""
 
     ids = sorted(set(spieler_ids))
     if not ids:
         return
 
-    await anchor_in_db(collection=spieler_collection, db_filter={"_id": {"$in": ids}}, session=session)
+    await anchor_in_db(collection=db[Collection.SPIELER], db_filter={"_id": {"$in": ids}}, session=session)
 
 
 async def write_bericht(
     *,
-    spielberichte_collection: AsyncCollection,
+    db: AsyncDatabase,
     spiel_raw: Mapping[str, Any],
     # The stored report as the caller read it in `session`, which has judged the form's `version` against it.
     saved: Mapping[str, Any] | None,
@@ -146,7 +137,7 @@ async def write_bericht(
         # A first save committing while this one runs conflicts with it on `uniq_spielbericht_spiel_id`, and the
         # retry reads that save's document, and the caller refuses the form that showed none.
         await post_one_to_db(
-            collection=spielberichte_collection,
+            collection=db[Collection.SPIELBERICHTE],
             document={
                 "saison_id": spiel_raw["saison_id"],
                 "spiel_id": spiel_raw["_id"],
@@ -154,24 +145,24 @@ async def write_bericht(
             },
             session=session,
         )
-        return await pull_one_from_db(collection=spielberichte_collection, db_filter={"spiel_id": spiel_raw["_id"]}, session=session)
+        return await pull_one_from_db(collection=db[Collection.SPIELBERICHTE], db_filter={"spiel_id": spiel_raw["_id"]}, session=session)
 
     if bericht_unchanged(payload, saved["bericht"], sides):
         return saved
 
     return await patch_one_in_db(
-        collection=spielberichte_collection,
+        collection=db[Collection.SPIELBERICHTE],
         db_filter={"_id": saved["_id"]},
         update=compose_bericht_update(payload, sides=sides),
         session=session,
     )
 
 
-async def count_submitted_berichte(*, spielberichte_collection: ReadCollection, saison_id: str, session: AsyncClientSession | None) -> int:
+async def count_submitted_berichte(*, db: ReadDatabase, saison_id: str, session: AsyncClientSession | None) -> int:
     """How many of the season's fixtures hold a submitted report, under `session`, joined as the reads join so the two agree."""
 
     counted = await aggregate_many_from_db(
-        collection=spielberichte_collection,
+        collection=db[Collection.SPIELBERICHTE],
         pipeline=[*build_submitted_pipeline(saison_id=saison_id, spiel_fields={"_id": 1}), {"$count": "berichte"}],
         session=session,
     )
@@ -181,7 +172,7 @@ async def count_submitted_berichte(*, spielberichte_collection: ReadCollection, 
 
 async def strip_the_saisons_spielberichte(
     *,
-    spielberichte_collection: AsyncCollection,
+    db: AsyncDatabase,
     saison_id: str,
     # The caller has judged the season due by the date, which no later write takes back.
     session: AsyncClientSession,
@@ -189,19 +180,14 @@ async def strip_the_saisons_spielberichte(
     """Clear every report's remarks, answering how many reports it stripped."""
 
     stripped = await patch_many_in_db(
-        collection=spielberichte_collection,
+        collection=db[Collection.SPIELBERICHTE],
         db_filter=build_saison_spielbericht_texts_filter(saison_id),
         update={"$set": {"bericht.remarks": None}},
         session=session,
     )
     if stripped.modified_count:
         await record_act(
-            collection=spielberichte_collection,
-            action="retention.spielberichte",
-            by=ACT_BY_SYSTEM,
-            saison_id=saison_id,
-            count=stripped.modified_count,
-            session=session,
+            db=db, action="retention.spielberichte", by=ACT_BY_SYSTEM, saison_id=saison_id, count=stripped.modified_count, session=session
         )
 
     return stripped.modified_count
@@ -209,7 +195,7 @@ async def strip_the_saisons_spielberichte(
 
 async def stamp_the_decision(
     *,
-    spielberichte_collection: AsyncCollection,
+    db: AsyncDatabase,
     spiel_id: CustomObjectId,
     # The report document's `version` the editor read, which names the content its administrator saw.
     version: int,
@@ -223,7 +209,7 @@ async def stamp_the_decision(
     # A fan-out, since `patch_one_in_db`'s miss would raise and whether a miss refuses is the save's to decide; the stamp
     # raises `version`, so the referee's form read before it saves stale once.
     stamped = await patch_many_in_db(
-        collection=spielberichte_collection,
+        collection=db[Collection.SPIELBERICHTE],
         db_filter={"spiel_id": spiel_id, VERSION_FIELD: version, **{f"bericht.sides.{side}": sides[side] for side in SIDES}},
         update={"$set": {"bericht.adopted": True}},
         session=session,
@@ -234,8 +220,7 @@ async def stamp_the_decision(
 
 async def set_aside_a_differing_bericht(
     *,
-    spiele_collection: AsyncCollection,
-    spielberichte_collection: AsyncCollection,
+    db: AsyncDatabase,
     spiel_id: CustomObjectId,
     # The report document's `version` the editor showed: a correction sent since stays open, since nobody decided on it.
     version: int,
@@ -244,28 +229,22 @@ async def set_aside_a_differing_bericht(
 ) -> None:
     """Set the fixture's report aside where the result the save leaves differs from its proposal, while it stands at `version`."""
 
-    document = await spielberichte_collection.find_one({"spiel_id": spiel_id}, {"bericht": 1}, session=session)
+    document = await db[Collection.SPIELBERICHTE].find_one({"spiel_id": spiel_id}, {"bericht": 1}, session=session)
     if document is None:
         return
 
     spiel_raw = await pull_one_from_db(
-        collection=spiele_collection, db_filter={"_id": spiel_id}, projection=STATE_SPIEL_FIELDS, session=session
+        collection=db[Collection.SPIELE], db_filter={"_id": spiel_id}, projection=STATE_SPIEL_FIELDS, session=session
     )
     if bericht_state_of(FLSpielberichtBericht.model_validate(document["bericht"]), spiel_raw) != "differing":
         return
 
-    await stamp_the_decision(
-        spielberichte_collection=spielberichte_collection,
-        spiel_id=spiel_id,
-        version=version,
-        sides=sides_of(spiel_raw),
-        session=session,
-    )
+    await stamp_the_decision(db=db, spiel_id=spiel_id, version=version, sides=sides_of(spiel_raw), session=session)
 
 
 async def empty_pupil_entries_in_session(
     *,
-    spielberichte_collection: AsyncCollection,
+    db: AsyncDatabase,
     spieler_id: CustomObjectId,
     # The erasure's own, so no report loses a name to an erasure that rolled back.
     session: AsyncClientSession,
@@ -279,7 +258,7 @@ async def empty_pupil_entries_in_session(
     # One update over both arrays, each through its own `$[<identifier>]`, narrowed to the reports holding an entry to
     # change, since an array-filtered update reaches `patch_many_in_db` unnarrowed.
     await patch_many_in_db(
-        collection=spielberichte_collection,
+        collection=db[Collection.SPIELBERICHTE],
         db_filter={"$or": [{"bericht.scorers.spieler_id": spieler_id}, {"bericht.cards.spieler_id": spieler_id}]},
         update={"$set": {"bericht.scorers.$[goal].spieler_id": None, "bericht.cards.$[card].spieler_id": None}},
         array_filters=[{"goal.spieler_id": spieler_id}, {"card.spieler_id": spieler_id}],

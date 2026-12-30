@@ -23,17 +23,9 @@ from app.api.grants.services import (
     find_only_owner_refusal,
     find_owner_row_refusal,
 )
+from app.core.collections import Collection
 from app.core.crud import refuse, refuse_faults
-from app.core.dependencies import (
-    AddressChangeCollection,
-    BanListCollection,
-    DBClient,
-    GermanyNow,
-    GrantsCollection,
-    GrantsReadCollection,
-    OutboxCollection,
-    SnapshotSession,
-)
+from app.core.dependencies import GermanyNow, ReadDb, SnapshotSession, WriteDb
 from app.core.exceptions import DocumentNotFoundError, as_judged_on_stored_state
 from app.core.routing import SAFE_WHEN, DryRun, by_id
 from app.core.security import ActorEmail, SessionActor, verify_admin_actor
@@ -48,10 +40,10 @@ router = APIRouter(
 
 
 @router.get("", summary="List who may enter the administration")
-async def get_grants(grants_collection: GrantsReadCollection) -> FLGrantsListResponse:
+async def get_grants(db: ReadDb) -> FLGrantsListResponse:
     """Every grant by address: its tier and when it holds, a future `effective_from` being an addition still waiting."""
 
-    rows = await read_grants(grants_collection=grants_collection)
+    rows = await read_grants(db=db)
 
     return FLGrantsListResponse(grants=[FLGrantRow.model_validate(row) for row in rows])
 
@@ -65,11 +57,7 @@ async def get_grants(grants_collection: GrantsReadCollection) -> FLGrantsListRes
 async def post_grant(
     # No tier in the body: a grant is made as `administration`, and `owner` is reached only by a handover.
     payload: FLEmailPayload,
-    grants_collection: GrantsCollection,
-    ban_list_collection: BanListCollection,
-    address_changes_collection: AddressChangeCollection,
-    outbox_collection: OutboxCollection,
-    db: DBClient,
+    db: WriteDb,
     session: SnapshotSession,
     operator: ActorEmail,
     signed_in: Annotated[SessionActor, Depends(verify_admin_actor)],
@@ -87,36 +75,24 @@ async def post_grant(
 
     async def judge(grants: Sequence[Mapping[str, Any]], session: AsyncClientSession) -> None:
         refuse(find_only_owner_refusal(actor=operator, auth_time=signed_in.auth_time, grants=grants))
-        barred = await address_is_barred(ban_list_collection=ban_list_collection, address=address, session=session)
+        barred = await address_is_barred(db=db, address=address, session=session)
         refuse_faults(find_exists_refusal(address=address, grants=grants), find_barred_refusal(barred=barred))
 
     if dry_run:
-        await judge(await read_grants(grants_collection=grants_collection, session=session), session)
+        await judge(await read_grants(db=db, session=session), session)
         return
 
     async def judge_and_grant(session: AsyncClientSession) -> None:
-        grants = await pull_the_list_to_judge(grants_collection=grants_collection, session=session)
+        grants = await pull_the_list_to_judge(db=db, session=session)
         await judge(grants, session)
 
         # A live address change at that address ends here: left standing, its switch could carry a grant to an address
         # nobody named.
-        live = await address_changes_collection.find_one(build_address_filter(address), {"_id": 1}, session=session)
+        live = await db[Collection.ADDRESS_CHANGES].find_one(build_address_filter(address), {"_id": 1}, session=session)
         if live is not None:
-            await end_the_change_in_session(
-                address_changes_collection=address_changes_collection,
-                db_filter={"_id": live["_id"]},
-                kind="discarded",
-                now=germany_now,
-                session=session,
-            )
+            await end_the_change_in_session(db=db, db_filter={"_id": live["_id"]}, kind="discarded", now=germany_now, session=session)
 
-        await grant_in_session(
-            address=address,
-            grants_collection=grants_collection,
-            outbox_collection=outbox_collection,
-            now=germany_now,
-            session=session,
-        )
+        await grant_in_session(address=address, db=db, now=germany_now, session=session)
 
     await transact(db, judge_and_grant)
 
@@ -124,9 +100,7 @@ async def post_grant(
 @router.delete(by_id("grant_id"), summary="Remove an administrator, or withdraw a waiting addition")
 async def delete_grant(
     grant_id: CustomObjectId,
-    grants_collection: GrantsCollection,
-    outbox_collection: OutboxCollection,
-    db: DBClient,
+    db: WriteDb,
     operator: ActorEmail,
     signed_in: Annotated[SessionActor, Depends(verify_admin_actor)],
     germany_now: GermanyNow,
@@ -137,7 +111,7 @@ async def delete_grant(
     """
 
     async def judge_and_revoke(session: AsyncClientSession) -> FLGrantRemovedResponse:
-        grants = await pull_the_list_to_judge(grants_collection=grants_collection, session=session)
+        grants = await pull_the_list_to_judge(db=db, session=session)
         # Judged before anything about the target is answered.
         refuse(find_only_owner_refusal(actor=operator, auth_time=signed_in.auth_time, grants=grants))
 
@@ -149,13 +123,7 @@ async def delete_grant(
 
         refuse(find_owner_row_refusal(grant=grant))
         # An address change standing on the row is left to run, as a change of an address holding no grant.
-        await revoke_in_session(
-            grant=grant,
-            grants_collection=grants_collection,
-            outbox_collection=outbox_collection,
-            now=germany_now,
-            session=session,
-        )
+        await revoke_in_session(grant=grant, db=db, now=germany_now, session=session)
 
         return FLGrantRemovedResponse(address=str(grant["address"]))
 
@@ -170,10 +138,7 @@ async def delete_grant(
 )
 async def post_handover(
     grant_id: CustomObjectId,
-    grants_collection: GrantsCollection,
-    ban_list_collection: BanListCollection,
-    outbox_collection: OutboxCollection,
-    db: DBClient,
+    db: WriteDb,
     session: SnapshotSession,
     operator: ActorEmail,
     signed_in: Annotated[SessionActor, Depends(verify_admin_actor)],
@@ -194,24 +159,18 @@ async def post_handover(
 
         refuse(find_owner_row_refusal(grant=grant))
         refuse(find_handover_refusal(grant=grant, now=germany_now))
-        barred = await address_is_barred(ban_list_collection=ban_list_collection, address=str(grant["address"]), session=session)
+        barred = await address_is_barred(db=db, address=str(grant["address"]), session=session)
         # A gate: the handover sends no address, so the stored grant's names no box.
         refuse(as_judged_on_stored_state(find_barred_refusal(barred=barred)))
         return grant
 
     if dry_run:
-        await judge(await read_grants(grants_collection=grants_collection, session=session), session)
+        await judge(await read_grants(db=db, session=session), session)
         return
 
     async def judge_and_hand_over(session: AsyncClientSession) -> None:
-        grants = await pull_the_list_to_judge(grants_collection=grants_collection, session=session)
+        grants = await pull_the_list_to_judge(db=db, session=session)
         grant = await judge(grants, session)
-        await hand_over_in_session(
-            grant,
-            grants_collection=grants_collection,
-            outbox_collection=outbox_collection,
-            now=germany_now,
-            session=session,
-        )
+        await hand_over_in_session(grant, db=db, now=germany_now, session=session)
 
     await transact(db, judge_and_hand_over)

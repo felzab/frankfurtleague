@@ -22,7 +22,6 @@ from tests.documents import (
     spiel_document,
     team_document,
 )
-from tests.handles import wired
 from tests.isolation import refused_code
 from tests.stored import the_row
 from tests.team_writes import create_the_team, enter_the_team, save_the_team
@@ -105,12 +104,12 @@ async def save(database: AsyncDatabase, **changes: Any) -> Any:
 
 
 async def editor(database: AsyncDatabase, team_id: ObjectId = ADLER) -> Any:
-    return await get_team_saison_admin(team_id=team_id, saison_id=SAISON_ID, **wired(get_team_saison_admin, database), today=TODAY)
+    return await get_team_saison_admin(team_id=team_id, saison_id=SAISON_ID, db=database, today=TODAY)
 
 
 async def listing(database: AsyncDatabase, *, state: FLTeamListState | None = None) -> Any:
     return await get_teams_admin(
-        **wired(get_teams_admin, database),
+        db=database,
         filters=FLTeamsAdminFilterParams.model_validate({"saison_id": SAISON_ID, "state": state, "gruppe": None}),
     )
 
@@ -241,7 +240,7 @@ class TestTheRetirement:
 
         async with on_a_league(mongo_replica_set_url, saison_status="active") as database:
             code, retired_on = (
-                await refused_code(delete_team(team_id=ADLER, **wired(delete_team, database), db=database.client, today=TODAY)),
+                await refused_code(delete_team(team_id=ADLER, db=database, today=TODAY)),
                 (await team_now(database))["inactive_since"],
             )
 

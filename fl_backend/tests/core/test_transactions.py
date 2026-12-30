@@ -11,6 +11,7 @@ import pytest
 from fastapi import FastAPI
 from pydantic import BaseModel, Field, ValidationError
 from pymongo import AsyncMongoClient
+from pymongo.asynchronous.database import AsyncDatabase
 from pymongo.errors import ExecutionTimeout, OperationFailure
 from starlette.types import Message, Scope
 
@@ -116,7 +117,7 @@ class TestARowFailingAloneIsPassedOver:
             return row["_id"]
 
         with caplog.at_level(logging.ERROR, logger=fl_logger.name):
-            saved = await save_each(db=cast(AsyncMongoClient, client), rows=ROWS, save=save, what="Row", clock="test")
+            saved = await save_each(db=cast(AsyncDatabase, SimpleNamespace(client=client)), rows=ROWS, save=save, what="Row", clock="test")
 
         assert (saved.answers, saved.failed, saved.cut, len(client.sessions)) == ([0, 2], 1, False, len(ROWS))
         [record] = caplog.records
@@ -151,7 +152,7 @@ class TestTheDeadlineEndsThePass:
             return row["_id"]
 
         with caplog.at_level(logging.WARNING, logger=fl_logger.name):
-            saved = await save_each(db=cast(AsyncMongoClient, _Client()), rows=ROWS, save=save, what="Row", clock="test")
+            saved = await save_each(db=cast(AsyncDatabase, SimpleNamespace(client=_Client())), rows=ROWS, save=save, what="Row", clock="test")
 
         assert (saved.answers, saved.failed, saved.cut, tried) == ([0], 0, True, [0, 1])
         assert [

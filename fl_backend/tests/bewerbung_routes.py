@@ -5,7 +5,6 @@ from datetime import datetime
 from typing import Any
 
 from pydantic import TypeAdapter
-from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.bewerbungen.admin_router import accept_bewerbung, decline_bewerbung, resend_kontakt_confirmation
@@ -13,16 +12,15 @@ from app.api.bewerbungen.public_router import get_confirmation_view, post_confir
 from app.api.bewerbungen.schemas import FLAcceptBewerbungPayload, FLBewerbungEinwilligungAnswerPayload, FLDeclineBewerbungPayload
 from app.shared.schemas.confirmation import FLTokenPayload
 from app.shared.schemas.literals import FLKontaktSeat
-from tests.handles import wired
+from tests.handles import replacing
 
 
-async def answered(database: AsyncDatabase, client: AsyncMongoClient, body: Mapping[str, Any], *, today: str, germany_now: datetime) -> Any:
+async def answered(database: AsyncDatabase, body: Mapping[str, Any], *, today: str, germany_now: datetime) -> Any:
     """`body` answered through a seat's link, a consent or a Widerspruch as its `answer` says."""
 
     return await post_confirmation(
         answer_data=TypeAdapter(FLBewerbungEinwilligungAnswerPayload).validate_python(dict(body)),
-        **wired(post_confirmation, database),
-        db=client,
+        db=database,
         today=today,
         germany_now=germany_now,
     )
@@ -31,7 +29,7 @@ async def answered(database: AsyncDatabase, client: AsyncMongoClient, body: Mapp
 async def viewed(database: AsyncDatabase, token: str, *, today: str) -> Any:
     """What a seat's link opens."""
 
-    return await get_confirmation_view(view_data=FLTokenPayload(token=token), **wired(get_confirmation_view, database), today=today)
+    return await get_confirmation_view(view_data=FLTokenPayload(token=token), db=database, today=today)
 
 
 async def resent(database: AsyncDatabase, bewerbung_id: Any, seat: FLKontaktSeat, *, today: str, germany_now: datetime, **replaced: Any) -> Any:
@@ -40,8 +38,7 @@ async def resent(database: AsyncDatabase, bewerbung_id: Any, seat: FLKontaktSeat
     return await resend_kontakt_confirmation(
         bewerbung_id=bewerbung_id,
         seat=seat,
-        **wired(resend_kontakt_confirmation, database, **replaced),
-        db=database.client,
+        db=replacing(database, **replaced),
         today=today,
         germany_now=germany_now,
     )
@@ -49,7 +46,6 @@ async def resent(database: AsyncDatabase, bewerbung_id: Any, seat: FLKontaktSeat
 
 async def accepted(
     database: AsyncDatabase,
-    client: AsyncMongoClient,
     bewerbung_id: Any,
     body: Mapping[str, Any],
     *,
@@ -62,8 +58,7 @@ async def accepted(
     return await accept_bewerbung(
         bewerbung_id=bewerbung_id,
         acceptance_data=FLAcceptBewerbungPayload.model_validate(dict(body)),
-        **wired(accept_bewerbung, database, **replaced),
-        db=client,
+        db=replacing(database, **replaced),
         today=today,
         germany_now=germany_now,
     )
@@ -77,8 +72,7 @@ async def declined(
     return await decline_bewerbung(
         bewerbung_id=bewerbung_id,
         decline_data=FLDeclineBewerbungPayload.model_validate(dict(body)),
-        **wired(decline_bewerbung, database, **replaced),
-        db=database.client,
+        db=replacing(database, **replaced),
         today=today,
         germany_now=germany_now,
     )

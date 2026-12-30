@@ -37,10 +37,9 @@ from tests.app_client import app_client, app_under_test
 from tests.config import ADMIN_KEY, grants_for_the_suite
 from tests.database import a_clean_database
 from tests.documents import SPIELER_TEXT_VERSION
-from tests.handles import wired
+from tests.handles import replacing
 from tests.isolation import COMMITTED, InterleavedCollection, outcome_of, refused_code
 from tests.outbox import MAIL_NOW, drained
-from tests.records import record_collections
 from tests.session_headers import StampedHeaders
 from tests.stored import keys_anywhere, the_row
 from tests.whole_database import everything_in, where_held
@@ -200,15 +199,11 @@ async def admit(
 ) -> Any:
     """`saisons` and `spieler` stand in for the two collections a race case interleaves a rival at."""
 
-    stand_ins = {"saisons_collection": saisons, "spieler_collection": spieler}
-    handles = wired(person_router.admit, database, **{name: stand_in for name, stand_in in stand_ins.items() if stand_in is not None})
     return await person_router.admit(
         registrierung_id=registrierung_id,
         admit_data=FLRegistrierungAdmitPayload(spieler_id=spieler_id),
         identifier=identifier,
-        **handles,
-        records=record_collections(database, spieler_collection=handles["spieler_collection"]),
-        db=client,
+        db=replacing(database, saisons=saisons, spieler=spieler),
         germany_now=NOW,
     )
 
@@ -222,14 +217,11 @@ async def decline(
     identifier: str = ANNA,
     registrierungen: Any = None,
 ) -> Any:
-    replaced = {} if registrierungen is None else {"registrierungen_collection": registrierungen}
     return await person_router.decline(
         registrierung_id=registrierung_id,
         decline_data=FLRegistrierungDeclinePayload(reason=reason),
         identifier=identifier,
-        **wired(person_router.decline, database, **replaced),
-        records=record_collections(database),
-        db=client,
+        db=replacing(database, registrierungen=registrierungen),
         today=TODAY,
         germany_now=MAIL_NOW,
     )
@@ -245,8 +237,7 @@ async def read(database: AsyncDatabase, client: AsyncMongoClient, *, identifier:
             team_id=team_id,
             saison_id=SAISON_ID,
             identifier=identifier,
-            **wired(get_open_registrierungen, database),
-            records=record_collections(database),
+            db=database,
             session=session,
         )
 
@@ -328,8 +319,7 @@ class TestWhatAnAdmissionWrites:
                 answer_data=FLRegistrierungConfirmationPayload.model_validate(
                     {"token": TOKEN, "birth_date": BIRTH_DATE, "text_version": SPIELER_TEXT_VERSION, **documents.person_choices()}
                 ),
-                **wired(post_confirmation, database),
-                db=client,
+                db=database,
                 today=TODAY,
                 germany_now=NOW,
             )
@@ -647,8 +637,7 @@ class TestThePersonAnAdmissionNames:
                     documents.person_press(SPIELER_TEXT_VERSION, shown=[], website_media=False)
                 ),
                 identifier=FOLDED_EMAIL,
-                **wired(patch_registrierung_einwilligung, database),
-                db=client,
+                db=database,
                 germany_now=WITHDRAWN_AT,
             )
             await admit(database, client, registrierung_id)
@@ -982,7 +971,12 @@ class TestTheDecline:
                 await database[Collection.OUTBOX].insert_one(row_of(owed, now=MAIL_NOW, secret=None, valid_until=None))
             await decline(database, client, declined)
 
-            sent = [(mail.to, mail.data.kind) for mail in await drained(database, client)]
+            sent = [
+                (mail.to, mail.data.kind)
+                for mail in await drained(
+                    database,
+                )
+            ]
 
         assert sent == [("zweite@beispielschule.example.org", "registrierung_confirmation")]
 

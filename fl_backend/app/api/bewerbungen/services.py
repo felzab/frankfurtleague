@@ -27,7 +27,7 @@ from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.crud import pull_whole_from_db
 from app.core.exceptions import APIError, DocumentNotFoundError, FieldFault, FieldPath
-from app.core.readonly import ReadCollection
+from app.core.readonly import ReadDatabase
 from app.shared.einwilligung import seat_is_confirmed
 from app.shared.einwilligung_evidence import FLEinwilligungChoice, compose_choices
 from app.shared.folding import name_of, normalise_phone, sign_in_identifier
@@ -919,15 +919,13 @@ def schule_name(*, bewerbung_raw: Mapping[str, Any], team_names: Mapping[Any, st
     return team_names.get(bewerbung_raw.get("team_id"), "")
 
 
-async def pull_schule_name(
-    *, bewerbung_raw: Mapping[str, Any], teams_collection: ReadCollection, session: AsyncClientSession | None = None
-) -> str:
+async def pull_schule_name(*, bewerbung_raw: Mapping[str, Any], db: ReadDatabase, session: AsyncClientSession | None = None) -> str:
     """`schule_name` of one application, reading the picked club's name inside the transaction `session` names."""
 
     team = (
         None
         if bewerbung_raw.get("schule") is not None
-        else await teams_collection.find_one({"_id": bewerbung_raw.get("team_id")}, {"name": 1}, session=session)
+        else await db[Collection.TEAMS].find_one({"_id": bewerbung_raw.get("team_id")}, {"name": 1}, session=session)
     )
 
     return schule_name(bewerbung_raw=bewerbung_raw, team_names={} if team is None else {team["_id"]: str(team.get("name") or "")})
@@ -1021,24 +1019,19 @@ def owed_deletion_notices(*, bewerbung_raw: Mapping[str, Any], saison_id: str) -
 
 
 async def pull_people_still_in(
-    *,
-    bewerbung_raw: Mapping[str, Any],
-    emails: Sequence[str],
-    bewerbungen_collection: ReadCollection,
-    saison_teams_collection: ReadCollection,
-    session: AsyncClientSession,
+    *, bewerbung_raw: Mapping[str, Any], emails: Sequence[str], db: ReadDatabase, session: AsyncClientSession
 ) -> set[str]:
     """Who, among these people's rows, holds a confirmed seat in another open application of the season, or a seat of a club in it."""
 
     saison_id = bewerbung_raw["saison_id"]
     others = await pull_whole_from_db(
-        collection=bewerbungen_collection,
+        collection=db[Collection.BEWERBUNGEN],
         db_filter={"_id": {"$ne": bewerbung_raw["_id"]}, "saison_id": saison_id, **build_own_bewerbung_filter(*emails)},
         projection=["kontakte"],
         session=session,
     )
     clubs = await pull_whole_from_db(
-        collection=saison_teams_collection,
+        collection=db[Collection.SAISON_TEAMS],
         db_filter={"saison_id": saison_id, **rows_seating(*emails)},
         projection=["kontakte"],
         session=session,

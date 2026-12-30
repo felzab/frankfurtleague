@@ -8,16 +8,9 @@ from pymongo.asynchronous.client_session import AsyncClientSession
 
 from app.api.registrierungen.reminders import remind_the_teams
 from app.api.registrierungen.services import build_decline_filter, build_unconfirmed_filter, build_undecided_filter
+from app.core.collections import Collection
 from app.core.crud import delete_many_from_db, pull_many_from_db
-from app.core.dependencies import (
-    DBClient,
-    GermanDay,
-    GermanyNow,
-    OutboxCollection,
-    RegistrierungenCollection,
-    SaisonsCollection,
-    SaisonTeamsCollection,
-)
+from app.core.dependencies import GermanDay, GermanyNow, WriteDb
 from app.core.middlewares import PASS
 from app.core.recording import ACT_BY_SYSTEM, record_act
 from app.core.security import SYSTEM_TIER
@@ -35,15 +28,7 @@ router = APIRouter(prefix="/registrierungen", dependencies=SYSTEM_TIER)
     summary="Run every season's registration clocks",
     openapi_extra=PASS,
 )
-async def sweep_registrierungen(
-    registrierungen_collection: RegistrierungenCollection,
-    saisons_collection: SaisonsCollection,
-    saison_teams_collection: SaisonTeamsCollection,
-    outbox_collection: OutboxCollection,
-    db: DBClient,
-    today: GermanDay,
-    germany_now: GermanyNow,
-) -> FLSaisonRetentionResponse:
+async def sweep_registrierungen(db: WriteDb, today: GermanDay, germany_now: GermanyNow) -> FLSaisonRetentionResponse:
     """Erase each season's due registrations, as of today in Europe/Berlin, and remind the teams a pupil waits on.
 
     A declined one goes once its wait after the decision has run out, an unconfirmed one past its deadline, and every one
@@ -59,11 +44,11 @@ async def sweep_registrierungen(
             """Registrations gone with their one row, in their own transaction, so no deletion stands without its row."""
 
             result = await delete_many_from_db(
-                collection=registrierungen_collection, db_filter={"saison_id": saison_id, "_id": {"$in": ids}}, session=session
+                collection=db[Collection.REGISTRIERUNGEN], db_filter={"saison_id": saison_id, "_id": {"$in": ids}}, session=session
             )
             if result.deleted_count:
                 await record_act(
-                    collection=registrierungen_collection,
+                    db=db,
                     action="retention.registrierungen",
                     by=ACT_BY_SYSTEM,
                     saison_id=saison_id,
@@ -80,7 +65,11 @@ async def sweep_registrierungen(
 
             async def erase_the_due(session: AsyncClientSession, _: Mapping[str, Any]) -> int:
                 rows = await pull_many_from_db(
-                    collection=registrierungen_collection, db_filter=db_filter, projection=["_id"], limit=LIST_LIMIT_DEFAULT, session=session
+                    collection=db[Collection.REGISTRIERUNGEN],
+                    db_filter=db_filter,
+                    projection=["_id"],
+                    limit=LIST_LIMIT_DEFAULT,
+                    session=session,
                 )
 
                 return await erase([row["_id"] for row in rows], session) if rows else 0
@@ -97,23 +86,13 @@ async def sweep_registrierungen(
 
         # Only a running season's teams admit anybody.
         if saison_status == "active":
-            steps.append(
-                partial(
-                    remind_the_teams,
-                    db=db,
-                    registrierungen_collection=registrierungen_collection,
-                    saison_teams_collection=saison_teams_collection,
-                    outbox_collection=outbox_collection,
-                    saison_id=saison_id,
-                    now=germany_now,
-                )
-            )
+            steps.append(partial(remind_the_teams, db=db, saison_id=saison_id, now=germany_now))
 
         return await run_steps(steps)
 
     # Every status: a registration is taken for a season still to come.
     saisons = await pull_many_from_db(
-        collection=saisons_collection, db_filter={}, projection=["status"], sort_by=[("_id", ASCENDING)], limit=LIST_LIMIT_DEFAULT
+        collection=db[Collection.SAISONS], db_filter={}, projection=["status"], sort_by=[("_id", ASCENDING)], limit=LIST_LIMIT_DEFAULT
     )
     walked = await pass_each(rows=saisons, run=sweep_one, clock="registration")
 

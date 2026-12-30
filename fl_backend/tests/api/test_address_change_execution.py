@@ -17,7 +17,6 @@ from app.api.address_change.services import build_address_filter
 from app.api.address_change.system_router import get_address_change_address
 from app.api.identity.admin_router import post_erasure
 from app.api.identity.crud import find_sign_in, find_subject
-from app.api.identity.lookup import MoveCollections
 from app.api.identity.schemas import FLErasurePayload
 from app.api.outbox.schemas import FLBanData, FLOutboxHandoutPayload, FLOutboxLink, FLOutboxReference, FLPasskeyData, FLRegistrierungLinkData
 from app.api.outbox.services import OwedMail, final_update, row_of
@@ -35,10 +34,8 @@ from app.shared.tokens import hash_token
 from tests import documents
 from tests.app_client import app_client, app_under_test
 from tests.config import ADMIN_KEY, ADMINISTRATORS
-from tests.handles import wired
 from tests.holds import HeldCollection
 from tests.isolation import COMMITTED, GrantsRunningARivalAfterTheFirstRead, outcome_of, refused_code
-from tests.records import record_collections
 from tests.session_headers import StampedHeaders
 from tests.stored import the_row
 from tests.whole_database import where_held
@@ -126,7 +123,7 @@ class TestThePersonsOwnChange:
     async def test_everything_signs_in_at_the_new_address_and_nothing_at_the_old(self, mongo_replica_set_url: str):
         async with on_a_person(mongo_replica_set_url) as (database, client):
             await move(database, client)
-            found = [(await find_sign_in(email, record_collections(database))).account for email in (EMAIL, NEW_EMAIL)]
+            found = [(await find_sign_in(email, database)).account for email in (EMAIL, NEW_EMAIL)]
 
         assert found == [False, True]
 
@@ -217,8 +214,8 @@ class TestTheLinks:
         async with on_a_person(mongo_replica_set_url) as (database, client):
             minted = await start(database, client)
             await answer(database, client, minted.token)
-            gate = await find_sign_in(NEW_EMAIL, record_collections(database))
-            subject = await find_subject(NEW_EMAIL, record_collections(database))
+            gate = await find_sign_in(NEW_EMAIL, database)
+            subject = await find_subject(NEW_EMAIL, database)
 
         assert (gate.account, subject.spieler, subject.schiedsrichter, subject.seats) == (False, None, [], [])
 
@@ -555,9 +552,7 @@ class TestTheNewAddressesOwnRecords:
             await call(post_address_change_admin, database, client, address_change_data=payload)
             late = await post_handout(
                 handout_data=FLOutboxHandoutPayload(began_at=AFTER_THE_DEADLINE),
-                **wired(post_handout, database),
                 db=database,
-                db_client=client,
                 germany_now=AFTER_THE_DEADLINE,
             )
             found = [mail.data.kind for mail in late.mails], late.abandoned
@@ -778,7 +773,7 @@ class TestAHoldersChange:
                     added.append(response.status_code)
 
                 racing = GrantsRunningARivalAfterTheFirstRead(database[Collection.GRANTS], addition)
-                outcome = await outcome_of(start(database, client, grants_collection=cast(Any, racing)))
+                outcome = await outcome_of(start(database, client, grants=cast(Any, racing)))
             racing.assert_landed_inside(serially=1)
 
             found = added, outcome, await database[Collection.ADDRESS_CHANGES].count_documents(build_address_filter(EMAIL))
@@ -1107,9 +1102,8 @@ class TestTwoPressesAtOnce:
         async with on_a_person(mongo_replica_set_url) as (database, client):
             committed = asyncio.Event()
             held = _HeldAfterItsTakenRead(database[Collection.SPIELER], committed)
-            collections = MoveCollections(**wired(MoveCollections, database, spieler_collection=held))
             async with asyncio.TaskGroup() as group:
-                task = group.create_task(outcome_of(move(database, client, identifier=OTHER_EMAIL, collections=collections)))
+                task = group.create_task(outcome_of(move(database, client, identifier=OTHER_EMAIL, spieler=held)))
                 await held.until_held(task)
                 await move(database, client)
                 committed.set()
@@ -1375,7 +1369,7 @@ class TestTwoStartsAtOnce:
             committed = asyncio.Event()
             held = _HeldAfterItsRead(database[Collection.ADDRESS_CHANGES], committed)
             async with asyncio.TaskGroup() as group:
-                task = group.create_task(start(database, client, address_changes_collection=cast(Any, held)))
+                task = group.create_task(start(database, client, address_changes=cast(Any, held)))
                 await held.until_held(task)
                 rival = await start(database, client, email=FOREIGN_EMAIL)
                 committed.set()

@@ -27,7 +27,6 @@ from app.core.exceptions import APIError
 from tests import documents
 from tests.database import DOCUMENT_VALIDATION_FAILED, a_clean_database, refuse_writes_breaking
 from tests.erasure import erased
-from tests.handles import wired
 from tests.isolation import InterleavedCollection, outcome_of, refused_code
 from tests.spiel_saves import (
     ADOPTED_AT,
@@ -230,11 +229,11 @@ class TestTheBookingReadAsksWhoUsedTheGround:
     """The booking query's mapping, against a real read: set membership elsewhere cannot show which half a member falls in."""
 
     async def test_an_abandoned_spiel_still_holds_its_slot(self, mongo_replica_set_url: str):
-        async with on_a_seeded_saison(mongo_replica_set_url, spiele=one_spielort_twice()) as (database, client):
+        async with on_a_seeded_saison(mongo_replica_set_url, spiele=one_spielort_twice()) as (database, _):
             # At 18:30, off the hour both are seeded at: a claim the fixture already made is judged by nobody.
             spiel_data = await payload_for(database, FILLING, time="18:30:00")
 
-            answered = await refused_code(call_patch(database, client, FILLING, spiel_data))
+            answered = await refused_code(call_patch(database, FILLING, spiel_data))
 
         assert answered == Code.SPIEL_DOUBLE_BOOKED
 
@@ -249,10 +248,10 @@ class TestTheBookingRefusalIsReachedThroughTheRoute:
     """That `find_booking_refusal` is wired, not merely written: an unwired refusal is a green suite and a dead rule."""
 
     async def test_booking_a_ground_no_row_answers_to_is_refused(self, mongo_replica_set_url: str):
-        async with on_a_seeded_saison(mongo_replica_set_url, spiele=an_unbooked_spieltag()) as (database, client):
+        async with on_a_seeded_saison(mongo_replica_set_url, spiele=an_unbooked_spieltag()) as (database, _):
             spiel_data = await payload_for(database, FILLING, spielort={"spielort_id": SPIELORT_UNKNOWN, "mietpreis": 80})
 
-            code = await refused_code(call_patch(database, client, FILLING, spiel_data))
+            code = await refused_code(call_patch(database, FILLING, spiel_data))
             spiele = await spiele_now(database)
 
         assert code == Code.BOOKING_UNKNOWN_RESOURCE
@@ -262,11 +261,11 @@ class TestTheBookingRefusalIsReachedThroughTheRoute:
     async def test_booking_a_schiedsrichter_whose_person_has_not_confirmed_is_refused(self, mongo_replica_set_url: str):
         """The confirmation is read off the referee's own record in the save's transaction, never off the payload."""
 
-        async with on_a_seeded_saison(mongo_replica_set_url, spiele=an_unbooked_spieltag()) as (database, client):
+        async with on_a_seeded_saison(mongo_replica_set_url, spiele=an_unbooked_spieltag()) as (database, _):
             assigned = {"schiedsrichter_id": SCHIEDSRICHTER_UNCONFIRMED, "payment": 20}
             spiel_data = await payload_for(database, FILLING, schiedsrichter=assigned)
 
-            code = await refused_code(call_patch(database, client, FILLING, spiel_data))
+            code = await refused_code(call_patch(database, FILLING, spiel_data))
             spiele = await spiele_now(database)
 
         assert (code, spiele[FILLING_NR]["schiedsrichter"]) == (Code.BOOKING_UNCONFIRMED_SCHIEDSRICHTER, None)
@@ -284,11 +283,11 @@ class TestTheBookingRefusalIsReachedThroughTheRoute:
         held, filling = an_unbooked_spieltag()
         async with on_a_seeded_saison(mongo_replica_set_url, spiele=[held, {**filling, **kept, "sonderereignis": "ausgefallen"}]) as (
             database,
-            client,
+            _client,
         ):
             spiel_data = await payload_for(database, FILLING, sonderereignis=None)
 
-            code = await refused_code(call_patch(database, client, FILLING, spiel_data))
+            code = await refused_code(call_patch(database, FILLING, spiel_data))
             spiele = await spiele_now(database)
 
         assert (code, spiele[FILLING_NR]["sonderereignis"]) == (Code.BOOKING_UNKNOWN_RESOURCE, "ausgefallen")
@@ -296,14 +295,14 @@ class TestTheBookingRefusalIsReachedThroughTheRoute:
     async def test_a_live_spielort_and_schiedsrichter_are_stored_as_the_payload_books_them(self, mongo_replica_set_url: str):
         """End to end: the ground, the rent, the referee and their fee are the payload's, and the document holds nothing the read joins."""
 
-        async with on_a_seeded_saison(mongo_replica_set_url, spiele=an_unbooked_spieltag()) as (database, client):
+        async with on_a_seeded_saison(mongo_replica_set_url, spiele=an_unbooked_spieltag()) as (database, _):
             spiel_data = await payload_for(
                 database,
                 FILLING,
                 spielort={"spielort_id": SPIELORT, "mietpreis": 95},
                 schiedsrichter={"schiedsrichter_id": SCHIEDSRICHTER, "payment": 35},
             )
-            await call_patch(database, client, FILLING, spiel_data)
+            await call_patch(database, FILLING, spiel_data)
 
             spiele = await spiele_now(database)
 
@@ -333,7 +332,7 @@ class TestASchiedsrichterAndAufstellungEntriesNamingNobody:
         held, filling = an_unbooked_spieltag()
         async with on_a_seeded_saison(mongo_replica_set_url, spiele=[held, {**filling, "schiedsrichter": assignment(None)}]) as (
             database,
-            client,
+            _client,
         ):
             stored = await database[Collection.SPIELE].find_one({"_id": FILLING})
             assert stored is not None
@@ -341,7 +340,7 @@ class TestASchiedsrichterAndAufstellungEntriesNamingNobody:
                 documents.aufstellung_document(stored, GAMMA, starters=[None, named], bench=[None])
             )
             spiel_data = await payload_for(database, FILLING, time=time)
-            await call_patch(database, client, FILLING, spiel_data, now=AFTER_THE_GRUPPE_ANPFIFF)
+            await call_patch(database, FILLING, spiel_data, now=AFTER_THE_GRUPPE_ANPFIFF)
             aufstellung = await database[Collection.AUFSTELLUNGEN].find_one({"spiel_id": FILLING})
             spiele = await spiele_now(database)
 
@@ -359,7 +358,7 @@ class TestASchiedsrichterAndAufstellungEntriesNamingNobody:
         pupil, named = ObjectId(), ObjectId()
 
         held, filling = an_unbooked_spieltag()
-        async with on_a_seeded_saison(mongo_replica_set_url, spiele=[held, filling]) as (database, client):
+        async with on_a_seeded_saison(mongo_replica_set_url, spiele=[held, filling]) as (database, _):
             await database[Collection.SPIELER].insert_one(documents.spieler_document(pupil, "Ida", "Ilg"))
             stored = await database[Collection.SPIELE].find_one({"_id": FILLING})
             assert stored is not None
@@ -367,10 +366,10 @@ class TestASchiedsrichterAndAufstellungEntriesNamingNobody:
             spiel_data = await payload_for(database, FILLING, time="20:00:00")
 
             async def erase() -> None:
-                await erased(database, client, f"{pupil}@schule.example", germany_now=AFTER_THE_GRUPPE_ANPFIFF)
+                await erased(database, f"{pupil}@schule.example", germany_now=AFTER_THE_GRUPPE_ANPFIFF)
 
             async def save(aufstellungen: Any = None) -> None:
-                await call_patch(database, client, FILLING, spiel_data, now=AFTER_THE_GRUPPE_ANPFIFF, aufstellungen=aufstellungen)
+                await call_patch(database, FILLING, spiel_data, now=AFTER_THE_GRUPPE_ANPFIFF, aufstellungen=aufstellungen)
 
             # Each lands inside the other at the other's first write to a line-up, after its snapshot read the fixture.
             if first == "erasure":
@@ -378,9 +377,7 @@ class TestASchiedsrichterAndAufstellungEntriesNamingNobody:
                 await save(interleaved)
             else:
                 interleaved = InterleavedCollection(database[Collection.AUFSTELLUNGEN], save, before="update_many")
-                await erased(
-                    database, client, f"{pupil}@schule.example", germany_now=AFTER_THE_GRUPPE_ANPFIFF, aufstellungen_collection=interleaved
-                )
+                await erased(database, f"{pupil}@schule.example", germany_now=AFTER_THE_GRUPPE_ANPFIFF, aufstellungen=interleaved)
 
             aufstellung = await database[Collection.AUFSTELLUNGEN].find_one({"spiel_id": FILLING})
             spiele = await spiele_now(database)
@@ -391,15 +388,15 @@ class TestASchiedsrichterAndAufstellungEntriesNamingNobody:
     async def test_the_schiedsrichters_erasure_inside_a_save_newly_booking_them_refuses_the_booking(self, mongo_replica_set_url: str):
         """The erasure reads no booking the save has yet to commit, so only the save's write to the referee's row makes the two conflict."""
 
-        async with on_a_seeded_saison(mongo_replica_set_url, spiele=an_unbooked_spieltag()) as (database, client):
+        async with on_a_seeded_saison(mongo_replica_set_url, spiele=an_unbooked_spieltag()) as (database, _):
             spiel_data = await payload_for(database, FILLING, schiedsrichter=assignment(SCHIEDSRICHTER))
 
             async def erase() -> None:
-                await erased(database, client, f"schiedsrichter.{SCHIEDSRICHTER}@example.com", germany_now=BEFORE_THE_GRUPPE_DAY)
+                await erased(database, f"schiedsrichter.{SCHIEDSRICHTER}@example.com", germany_now=BEFORE_THE_GRUPPE_DAY)
 
             # After the save's judgement read the referee's row, before its first write.
             interleaved = InterleavedCollection(database[Collection.SPIELE], erase, before="find_one_and_update")
-            outcome = await outcome_of(call_patch(database, client, FILLING, spiel_data, now=BEFORE_THE_GRUPPE_DAY, spiele=interleaved))
+            outcome = await outcome_of(call_patch(database, FILLING, spiel_data, now=BEFORE_THE_GRUPPE_DAY, spiele=interleaved))
             spiele = await spiele_now(database)
 
         assert (outcome, spiele[FILLING_NR]["schiedsrichter"]) == (Code.BOOKING_UNKNOWN_RESOURCE, None)
@@ -409,11 +406,11 @@ class TestTheStateRefusalIsReachedThroughTheRoute:
     """Each state refusal, asked by the write itself."""
 
     async def test_tore_on_a_spiel_that_awards_nothing_are_refused(self, mongo_replica_set_url: str):
-        async with on_a_seeded_saison(mongo_replica_set_url, spiele=bracket_saison()) as (database, client):
+        async with on_a_seeded_saison(mongo_replica_set_url, spiele=bracket_saison()) as (database, _):
             spiel_data = await payload_for(database, VIERTELFINALE, sonderereignis="ausgefallen", team1=side(ALPHA, 3), team2=side(BETA, 1))
 
             with pytest.raises(APIError) as refused:
-                await call_patch(database, client, VIERTELFINALE, spiel_data)
+                await call_patch(database, VIERTELFINALE, spiel_data)
 
             spiele = await spiele_now(database)
 
@@ -422,12 +419,12 @@ class TestTheStateRefusalIsReachedThroughTheRoute:
         assert spiele[VIERTELFINALE_NR]["sonderereignis"] is None
 
     async def test_a_level_gruppe_ergebnis_without_its_elfmeterschiessen_is_refused(self, mongo_replica_set_url: str):
-        async with on_a_seeded_saison(mongo_replica_set_url, spiele=two_held_spiele()) as (database, client):
+        async with on_a_seeded_saison(mongo_replica_set_url, spiele=two_held_spiele()) as (database, _):
             await database[Collection.SAISONS].update_one({"_id": SAISON_ID}, {"$set": {"rules.points": documents.elfmeterschiessen_points()}})
             before = await spiele_now(database)
             spiel_data = await payload_for(database, HELD, team1=side(ALPHA, 1), team2=side(GAMMA, 1))
 
-            outcome = await outcome_of(call_patch(database, client, HELD, spiel_data))
+            outcome = await outcome_of(call_patch(database, HELD, spiel_data))
             after = await spiele_now(database)
 
         assert outcome == Code.PAYLOAD_REFUSED
@@ -452,11 +449,11 @@ class TestASonderereignisOverAStoredErgebnisIsSaved:
     async def test_the_sonderereignis_lands_over_a_played_gruppe_spiel(
         self, mongo_replica_set_url: str, sonderereignis: str, tore: tuple[int | None, int | None], ergebnis: str | None
     ):
-        async with on_a_seeded_saison(mongo_replica_set_url, spiele=two_held_spiele()) as (database, client):
+        async with on_a_seeded_saison(mongo_replica_set_url, spiele=two_held_spiele()) as (database, _):
             spiel_data = await payload_for(
                 database, HELD, sonderereignis=sonderereignis, team1=side(ALPHA, tore[0]), team2=side(GAMMA, tore[1])
             )
-            await call_patch(database, client, HELD, spiel_data)
+            await call_patch(database, HELD, spiel_data)
 
             spiele = await spiele_now(database)
 
@@ -497,12 +494,12 @@ class TestTheSpielRulesAreReachedThroughTheRoute:
     ):
         """A rule computed and discarded at the call site reads green beside its pure tests, and the save stores what it forbids."""
 
-        async with on_a_seeded_saison(mongo_replica_set_url, spiele=spiele) as (database, client):
+        async with on_a_seeded_saison(mongo_replica_set_url, spiele=spiele) as (database, _):
             before = await spiele_now(database)
             spiel_data = await payload_for(database, spiel_id, **overrides)
 
             with pytest.raises(APIError) as refused:
-                await call_patch(database, client, spiel_id, spiel_data)
+                await call_patch(database, spiel_id, spiel_data)
 
             after = await spiele_now(database)
 
@@ -522,13 +519,13 @@ class TestAFinishedSaisonsSpielIsRefused:
         ],
     )
     async def test_an_ergebnis_on_a_past_saison_is_refused_and_writes_nothing(self, mongo_replica_set_url: str, sonderereignis: str | None):
-        async with on_a_seeded_saison(mongo_replica_set_url, spiele=bracket_saison()) as (database, client):
+        async with on_a_seeded_saison(mongo_replica_set_url, spiele=bracket_saison()) as (database, _):
             await database[Collection.SAISONS].update_one({"_id": SAISON_ID}, {"$set": {"status": "past"}})
             before = await spiele_now(database)
             spiel_data = await payload_for(database, VIERTELFINALE, sonderereignis=sonderereignis, team1=side(ALPHA, 4), team2=side(BETA, 0))
 
             with pytest.raises(APIError) as refused:
-                await call_patch(database, client, VIERTELFINALE, spiel_data)
+                await call_patch(database, VIERTELFINALE, spiel_data)
 
             after = await spiele_now(database)
 
@@ -553,7 +550,7 @@ class TestASaisonNotYetStartedTakesNoErgebnis:
     async def test_a_record_of_play_is_refused_and_writes_nothing(self, mongo_replica_set_url: str, overrides: dict[str, Any], refused: bool):
         async with on_a_seeded_saison(mongo_replica_set_url, spiele=one_spieltag(opponent=BETA, ergebnis=None, tore=(None, None))) as (
             database,
-            client,
+            _client,
         ):
             await database[Collection.SAISONS].update_one({"_id": SAISON_ID}, {"$set": {"start_date": A_START_TO_COME}})
             before = await spiele_now(database)
@@ -561,7 +558,7 @@ class TestASaisonNotYetStartedTakesNoErgebnis:
 
             code: Code | None = None
             try:
-                await call_patch(database, client, HELD, spiel_data)
+                await call_patch(database, HELD, spiel_data)
             except APIError as refusal:
                 code = refusal.error_code
 
@@ -587,11 +584,11 @@ class TestTheEligibilityRefusalIsReachedThroughTheRoute:
     async def test_a_spiel_moved_onto_its_own_occupants_austritt_is_judged_as_a_newly_fielded_team_is(self, mongo_replica_set_url: str):
         """Both sides stay exactly as stored and only `date` moves, which is the save `stays` would otherwise skip."""
 
-        async with on_a_seeded_saison(mongo_replica_set_url, spiele=an_unbooked_spieltag()) as (database, client):
+        async with on_a_seeded_saison(mongo_replica_set_url, spiele=an_unbooked_spieltag()) as (database, _):
             await database[Collection.SAISON_TEAMS].update_one({"team_id": GAMMA}, {"$set": {"austritt": GAMMA_AUSTRITT}})
             spiel_data = await payload_for(database, FILLING, date=GAMMA_DEPARTED_FROM)
 
-            code = await refused_code(call_patch(database, client, FILLING, spiel_data))
+            code = await refused_code(call_patch(database, FILLING, spiel_data))
             spiele = await spiele_now(database)
 
         assert code == Code.ELIGIBILITY_DISQUALIFIED
@@ -616,8 +613,8 @@ class TestTheLogTellsAnErgebnisFromARedating:
     ):
         """A row holds neither value, so its action alone says a result moved, and only its season and number say on which fixture."""
 
-        async with on_a_seeded_saison(mongo_replica_set_url, spiele=bracket_saison()) as (database, client):
-            await call_patch(database, client, VIERTELFINALE, await payload_for(database, VIERTELFINALE, **moved))
+        async with on_a_seeded_saison(mongo_replica_set_url, spiele=bracket_saison()) as (database, _):
+            await call_patch(database, VIERTELFINALE, await payload_for(database, VIERTELFINALE, **moved))
             rows = database[Collection.ACTION_LOG].find({"action": {"$in": ["spiel.changed", "spiel.ergebnis_changed"]}})
             logged = [(row["action"], row["record_id"], row["saison_id"], row["spiel_nr"], row["label"]) async for row in rows]
 
@@ -630,9 +627,9 @@ class TestAPostponedSpiel:
 
         later = clock.days_after(day=SPIELTAGE[SPIELTAG_VIERTELFINALE][1], days=9)
 
-        async with on_a_seeded_saison(mongo_replica_set_url, spiele=bracket_saison()) as (database, client):
+        async with on_a_seeded_saison(mongo_replica_set_url, spiele=bracket_saison()) as (database, _):
             before = await database[Collection.SPIELTAGE].find_one({"_id": SPIELTAG_VIERTELFINALE})
-            saved = await call_patch(database, client, VIERTELFINALE, await payload_for(database, VIERTELFINALE, date=later))
+            saved = await call_patch(database, VIERTELFINALE, await payload_for(database, VIERTELFINALE, date=later))
             after = await database[Collection.SPIELTAGE].find_one({"_id": SPIELTAG_VIERTELFINALE})
 
         assert before is not None and after is not None
@@ -647,11 +644,11 @@ class TestAnElfmeterschiessenIsStoredAsItsCounts:
         quarter, semi = bracket_saison()
         unplayed = {**semi, "team1": side(BETA), "team2": side(GAMMA), "ergebnis": None, "elfmeterschiessen": None}
 
-        async with on_a_seeded_saison(mongo_replica_set_url, spiele=[quarter, unplayed]) as (database, client):
+        async with on_a_seeded_saison(mongo_replica_set_url, spiele=[quarter, unplayed]) as (database, _):
             spiel_data = await payload_for(
                 database, HALBFINALE, team1=side(BETA, 2), team2=side(GAMMA, 2), elfmeterschiessen={"team1": 4, "team2": 3}
             )
-            await call_patch(database, client, HALBFINALE, spiel_data)
+            await call_patch(database, HALBFINALE, spiel_data)
 
             stored = (await spiele_now(database))[HALBFINALE_NR]
 
@@ -666,9 +663,9 @@ class TestASavedErgebnisCarriesThroughTheBracket:
     async def test_a_corrected_ergebnis_refills_the_slot_and_keeps_the_call_off_beside_it(self, mongo_replica_set_url: str):
         """Alpha replaces Beta in the semi-final, which stays called off: the event names neither club."""
 
-        async with on_a_seeded_saison(mongo_replica_set_url, spiele=an_open_bracket(sonderereignis="ausgefallen")) as (database, client):
+        async with on_a_seeded_saison(mongo_replica_set_url, spiele=an_open_bracket(sonderereignis="ausgefallen")) as (database, _):
             spiel_data = await payload_for(database, VIERTELFINALE, **OVERTURNED)
-            response = await call_patch(database, client, VIERTELFINALE, spiel_data)
+            response = await call_patch(database, VIERTELFINALE, spiel_data)
             spiele = await spiele_now(database)
 
         assert spiele[VIERTELFINALE_NR]["ergebnis"] == "3:1"
@@ -683,8 +680,8 @@ class TestASavedErgebnisCarriesThroughTheBracket:
         # Beta won the quarter-final, but the semi-final still fields the club it beat.
         stale = an_open_bracket(team1=side(ALPHA))
 
-        async with on_a_seeded_saison(mongo_replica_set_url, spiele=stale) as (database, client):
-            saved = await call_patch(database, client, VIERTELFINALE, await payload_for(database, VIERTELFINALE))
+        async with on_a_seeded_saison(mongo_replica_set_url, spiele=stale) as (database, _):
+            saved = await call_patch(database, VIERTELFINALE, await payload_for(database, VIERTELFINALE))
             spiele = await spiele_now(database)
             logged = [row["action"] async for row in database[Collection.ACTION_LOG].find({"record_id": VIERTELFINALE})]
 
@@ -705,10 +702,10 @@ class TestALaterErgebnisStandsInTheWay:
         ],
     )
     async def test_the_save_is_refused_naming_it_and_writes_nothing(self, mongo_replica_set_url: str, overrides: dict[str, Any]):
-        async with on_a_seeded_saison(mongo_replica_set_url, spiele=bracket_saison()) as (database, client):
+        async with on_a_seeded_saison(mongo_replica_set_url, spiele=bracket_saison()) as (database, _):
             before = await spiele_now(database)
             with pytest.raises(APIError) as refused:
-                await call_patch(database, client, VIERTELFINALE, await payload_for(database, VIERTELFINALE, **overrides))
+                await call_patch(database, VIERTELFINALE, await payload_for(database, VIERTELFINALE, **overrides))
             after = await spiele_now(database)
 
         refusal = refused.value
@@ -717,19 +714,19 @@ class TestALaterErgebnisStandsInTheWay:
         assert after == before, "a refused save wrote something"
 
     async def test_the_same_winner_by_another_score_saves(self, mongo_replica_set_url: str):
-        async with on_a_seeded_saison(mongo_replica_set_url, spiele=bracket_saison()) as (database, client):
+        async with on_a_seeded_saison(mongo_replica_set_url, spiele=bracket_saison()) as (database, _):
             spiel_data = await payload_for(database, VIERTELFINALE, team1=side(ALPHA, 2), team2=side(BETA, 3))
-            saved = await call_patch(database, client, VIERTELFINALE, spiel_data)
+            saved = await call_patch(database, VIERTELFINALE, spiel_data)
             spiele = await spiele_now(database)
 
         assert (spiele[VIERTELFINALE_NR]["ergebnis"], spiele[HALBFINALE_NR]["ergebnis"]) == ("2:3", "2:2")
         assert saved.advanced_to == []
 
     async def test_with_the_later_ergebnis_removed_first_the_correction_lands(self, mongo_replica_set_url: str):
-        async with on_a_seeded_saison(mongo_replica_set_url, spiele=bracket_saison()) as (database, client):
+        async with on_a_seeded_saison(mongo_replica_set_url, spiele=bracket_saison()) as (database, _):
             removed = await payload_for(database, HALBFINALE, team1=side(BETA), team2=side(GAMMA), elfmeterschiessen=None)
-            await call_patch(database, client, HALBFINALE, removed)
-            await call_patch(database, client, VIERTELFINALE, await payload_for(database, VIERTELFINALE, **OVERTURNED))
+            await call_patch(database, HALBFINALE, removed)
+            await call_patch(database, VIERTELFINALE, await payload_for(database, VIERTELFINALE, **OVERTURNED))
             spiele = await spiele_now(database)
 
         assert (spiele[HALBFINALE_NR]["team1"]["team_id"], spiele[HALBFINALE_NR]["ergebnis"]) == (ALPHA, None)
@@ -740,8 +737,8 @@ class TestALaterErgebnisStandsInTheWay:
         quarter, semi = bracket_saison()
         at_odds = [quarter, {**semi, "team1": side(ALPHA, 2)}]
 
-        async with on_a_seeded_saison(mongo_replica_set_url, spiele=at_odds) as (database, client):
-            await call_patch(database, client, VIERTELFINALE, await payload_for(database, VIERTELFINALE, time="19:00:00"))
+        async with on_a_seeded_saison(mongo_replica_set_url, spiele=at_odds) as (database, _):
+            await call_patch(database, VIERTELFINALE, await payload_for(database, VIERTELFINALE, time="19:00:00"))
             spiele = await spiele_now(database)
             faults = await faults_now(database)
 
@@ -751,16 +748,16 @@ class TestALaterErgebnisStandsInTheWay:
     async def test_an_ergebnis_landing_under_the_correction_is_not_taken(self, mongo_replica_set_url: str):
         """The harm: a semi-final's result entered by another administrator in the same second, emptied by the quarter-final's correction."""
 
-        async with on_a_seeded_saison(mongo_replica_set_url, spiele=an_open_bracket()) as (database, client):
+        async with on_a_seeded_saison(mongo_replica_set_url, spiele=an_open_bracket()) as (database, _):
 
             async def rival() -> None:
                 played = await payload_for(database, HALBFINALE, team1=side(BETA, 2), team2=side(GAMMA, 1))
-                await call_patch(database, client, HALBFINALE, played)
+                await call_patch(database, HALBFINALE, played)
 
             corrected = await payload_for(database, VIERTELFINALE, **OVERTURNED)
             # After the save's first read of the fixture, which its transaction's snapshot holds from then on.
             interleaved = InterleavedCollection(database[Collection.SPIELE], rival, after="find_one")
-            outcome = await outcome_of(call_patch(database, client, VIERTELFINALE, corrected, spiele=interleaved))
+            outcome = await outcome_of(call_patch(database, VIERTELFINALE, corrected, spiele=interleaved))
             spiele = await spiele_now(database)
 
         assert outcome == Code.LATER_RESULT_STANDS
@@ -799,12 +796,12 @@ class TestASaveOpenedOnAnOlderVersionIsRefused:
     """The editor's save carries the `version` it was served, and the save answers the one its next save sends."""
 
     async def test_a_save_on_the_version_the_first_save_raised_is_refused(self, mongo_replica_set_url: str):
-        async with on_a_seeded_saison(mongo_replica_set_url, spiele=bracket_saison()) as (database, client):
+        async with on_a_seeded_saison(mongo_replica_set_url, spiele=bracket_saison()) as (database, _):
             opened = await payload_for(database, VIERTELFINALE, version=0)
             # A change of its own: a save storing what stands raises no version.
-            first = await call_patch(database, client, VIERTELFINALE, opened.model_copy(update={"time": "19:00:00"}))
+            first = await call_patch(database, VIERTELFINALE, opened.model_copy(update={"time": "19:00:00"}))
             with pytest.raises(APIError) as refused:
-                await call_patch(database, client, VIERTELFINALE, opened.model_copy(update={"time": "20:00:00"}))
+                await call_patch(database, VIERTELFINALE, opened.model_copy(update={"time": "20:00:00"}))
 
             spiele = await spiele_now(database)
 
@@ -816,15 +813,15 @@ class TestASaveOpenedOnAnOlderVersionIsRefused:
     async def test_a_save_storing_what_stands_conflicts_with_a_rival_save_landing_under_it(self, mongo_replica_set_url: str):
         """It writes no field of the fixture, so its anchor alone keeps it from answering saved on a version a rival has left."""
 
-        async with on_a_seeded_saison(mongo_replica_set_url, spiele=bracket_saison()) as (database, client):
+        async with on_a_seeded_saison(mongo_replica_set_url, spiele=bracket_saison()) as (database, _):
             opened = await payload_for(database, VIERTELFINALE)
 
             async def rival() -> None:
-                await call_patch(database, client, VIERTELFINALE, opened.model_copy(update={"time": "19:00:00"}))
+                await call_patch(database, VIERTELFINALE, opened.model_copy(update={"time": "19:00:00"}))
 
             # After the save's first read of the fixture, which its transaction's snapshot holds from then on.
             interleaved = InterleavedCollection(database[Collection.SPIELE], rival, after="find_one")
-            outcome = await outcome_of(call_patch(database, client, VIERTELFINALE, opened, spiele=interleaved))
+            outcome = await outcome_of(call_patch(database, VIERTELFINALE, opened, spiele=interleaved))
             spiele = await spiele_now(database)
 
         assert outcome == Code.VERSION_STALE
@@ -835,7 +832,7 @@ class TestAMidFlightFailureTakesTheWholeSaveBack:
     async def test_neither_the_edit_nor_the_advancement_survives(self, mongo_replica_set_url: str):
         """A validator admitting Beta alone in the semi-final refuses the advancement, after the admin's own edit has landed."""
 
-        async with on_a_seeded_saison(mongo_replica_set_url, spiele=an_open_bracket(), mutates_schema=True) as (database, client):
+        async with on_a_seeded_saison(mongo_replica_set_url, spiele=an_open_bracket(), mutates_schema=True) as (database, _):
             await refuse_writes_breaking(
                 database,
                 Collection.SPIELE,
@@ -843,7 +840,7 @@ class TestAMidFlightFailureTakesTheWholeSaveBack:
             )
 
             with pytest.raises(OperationFailure) as failure:
-                await call_patch(database, client, VIERTELFINALE, await payload_for(database, VIERTELFINALE, **OVERTURNED))
+                await call_patch(database, VIERTELFINALE, await payload_for(database, VIERTELFINALE, **OVERTURNED))
 
             spiele = await spiele_now(database)
 
@@ -870,10 +867,10 @@ class TestAReleaseEmptiesTheSideFieldedElsewhere:
         """Written under one id, both releases would land on the first, leaving the second holding a club the payload also fields."""
 
         held = [{**spiel, **unplayed(spiel)} for spiel in two_held_spiele(spieltag_id=BY_HAND)]
-        async with on_a_seeded_saison(mongo_replica_set_url, spiele=held) as (database, client):
+        async with on_a_seeded_saison(mongo_replica_set_url, spiele=held) as (database, _):
             before = await spiele_now(database)
             spiel_data = await payload_for(database, FILLING, team1=side(ALPHA), team2=side(BETA))
-            saved = await call_patch(database, client, FILLING, spiel_data)
+            saved = await call_patch(database, FILLING, spiel_data)
             after = await spiele_now(database)
 
         assert saved.released_sides == [HELD_NR, HELD_OTHER_NR]
@@ -882,8 +879,8 @@ class TestAReleaseEmptiesTheSideFieldedElsewhere:
 
     async def test_a_spiel_can_give_up_both_its_sides(self, mongo_replica_set_url: str):
         spiele = one_spieltag(opponent=BETA, ergebnis=None, tore=(None, None), spieltag_id=BY_HAND)
-        async with on_a_seeded_saison(mongo_replica_set_url, spiele=spiele) as (database, client):
-            saved = await call_patch(database, client, FILLING, await payload_for(database, FILLING, team1=side(ALPHA), team2=side(BETA)))
+        async with on_a_seeded_saison(mongo_replica_set_url, spiele=spiele) as (database, _):
+            saved = await call_patch(database, FILLING, await payload_for(database, FILLING, team1=side(ALPHA), team2=side(BETA)))
             held = (await spiele_now(database))[HELD_NR]
 
         assert saved.released_sides == [HELD_NR, HELD_NR]
@@ -903,7 +900,7 @@ async def faults_now(database: AsyncDatabase) -> list[FLBracketFault]:
         spiele=spiele,
         rules=FLSaisonRules.model_validate(saison["rules"]),
         saison_id=SAISON_ID,
-        **wired(bracket_faults_of, database),
+        db=database,
     )
 
 
@@ -965,10 +962,10 @@ class TestOnlyALandedSaveStamps:
 
         spiele, spielberichte = a_bracket_with_spielberichte(quarter_final_at=SEEDED_VERSION)
 
-        async with on_a_seeded_saison(mongo_replica_set_url, spiele=spiele) as (database, client):
+        async with on_a_seeded_saison(mongo_replica_set_url, spiele=spiele) as (database, _):
             before = await with_spielberichte(database, spielberichte)
             spiel_data = await payload_for(database, VIERTELFINALE, team1=side(ALPHA, 3), team2=side(BETA, 1))
-            await call_patch(database, client, VIERTELFINALE, spiel_data, adopts_bericht=SEEDED_VERSION)
+            await call_patch(database, VIERTELFINALE, spiel_data, adopts_bericht=SEEDED_VERSION)
 
             spiele_after = await spiele_now(database)
             after = await spielberichte_now(database)
@@ -984,12 +981,12 @@ class TestOnlyALandedSaveStamps:
 
         spiele, spielberichte = a_bracket_with_spielberichte(quarter_final_at=SEEDED_VERSION)
 
-        async with on_a_seeded_saison(mongo_replica_set_url, spiele=spiele) as (database, client):
+        async with on_a_seeded_saison(mongo_replica_set_url, spiele=spiele) as (database, _):
             before = await with_spielberichte(database, spielberichte)
             # A day before its matchday begins, so the refusal is `spiel_outside_spieltag`.
             spiel_data = await payload_for(database, VIERTELFINALE, team1=side(ALPHA, 3), team2=side(BETA, 1), date="2026-04-30")
 
-            refusal = await refused_code(call_patch(database, client, VIERTELFINALE, spiel_data, adopts_bericht=SEEDED_VERSION))
+            refusal = await refused_code(call_patch(database, VIERTELFINALE, spiel_data, adopts_bericht=SEEDED_VERSION))
             spiele_after = await spiele_now(database)
             after = await spielberichte_now(database)
 
@@ -1004,10 +1001,10 @@ class TestAStaleSeedIsNotAdopted:
 
         spiele, spielberichte = a_bracket_with_spielberichte(quarter_final_at=SEEDED_VERSION + 1)
 
-        async with on_a_seeded_saison(mongo_replica_set_url, spiele=spiele) as (database, client):
+        async with on_a_seeded_saison(mongo_replica_set_url, spiele=spiele) as (database, _):
             before = await with_spielberichte(database, spielberichte)
             spiel_data = await payload_for(database, VIERTELFINALE, team1=side(ALPHA, 3), team2=side(BETA, 1))
-            await call_patch(database, client, VIERTELFINALE, spiel_data, adopts_bericht=SEEDED_VERSION, shows_bericht=SEEDED_VERSION)
+            await call_patch(database, VIERTELFINALE, spiel_data, adopts_bericht=SEEDED_VERSION, shows_bericht=SEEDED_VERSION)
 
             spiele_after = await spiele_now(database)
             after = await spielberichte_now(database)
@@ -1024,10 +1021,10 @@ class TestASpielberichtAboutOtherTeamsIsNotAdopted:
         spiele, (quarter_spielbericht, semi_spielbericht) = a_bracket_with_spielberichte(quarter_final_at=SEEDED_VERSION)
         quarter_spielbericht["bericht"]["sides"][changed_side] = ObjectId()
 
-        async with on_a_seeded_saison(mongo_replica_set_url, spiele=spiele) as (database, client):
+        async with on_a_seeded_saison(mongo_replica_set_url, spiele=spiele) as (database, _):
             before = await with_spielberichte(database, [quarter_spielbericht, semi_spielbericht])
             spiel_data = await payload_for(database, VIERTELFINALE, team1=side(ALPHA, 3), team2=side(BETA, 1))
-            await call_patch(database, client, VIERTELFINALE, spiel_data, adopts_bericht=SEEDED_VERSION, shows_bericht=SEEDED_VERSION)
+            await call_patch(database, VIERTELFINALE, spiel_data, adopts_bericht=SEEDED_VERSION, shows_bericht=SEEDED_VERSION)
 
             spiele_after = await spiele_now(database)
             after = await spielberichte_now(database)

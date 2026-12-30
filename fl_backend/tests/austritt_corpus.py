@@ -91,7 +91,9 @@ async def the_league(database: AsyncDatabase, *, spiele: list[dict[str, Any]]) -
 async def told(database: AsyncDatabase, client: AsyncMongoClient) -> dict[str, FLAustrittNoticeData]:
     """Every notice owed since the last drain, by its address: drained, so each has passed the hand-out's own model."""
 
-    mails = await drained(database, client)
+    mails = await drained(
+        database,
+    )
     notices = {mail.to: mail.data for mail in mails if isinstance(mail.data, FLAustrittNoticeData)}
     assert len(notices) == len(mails)
 

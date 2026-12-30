@@ -16,7 +16,6 @@ from tests import documents
 from tests.database import a_clean_database
 from tests.delivery import a_mail_that_bounced
 from tests.documents import confirmed_kenntnisnahme
-from tests.handles import wired
 from tests.worker import worker_database
 
 SAISON_ID = "2026"
@@ -96,11 +95,11 @@ async def on_the_view_corpus(mongo_replica_set_url: str) -> AsyncGenerator[Async
 
 
 async def view_list(database: AsyncDatabase) -> Any:
-    return await get_bewerbungen_admin(**wired(get_bewerbungen_admin, database), saison_id=VIEW_SAISON)
+    return await get_bewerbungen_admin(db=database, saison_id=VIEW_SAISON)
 
 
 async def view_one(database: AsyncDatabase, bewerbung_id: ObjectId) -> Any:
-    return await get_bewerbung(bewerbung_id=bewerbung_id, **wired(get_bewerbung, database), today="2026-02-02")
+    return await get_bewerbung(bewerbung_id=bewerbung_id, db=database, today="2026-02-02")
 
 
 @pytest.mark.db

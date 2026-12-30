@@ -5,7 +5,7 @@ from pymongo.errors import PyMongoError
 
 from app.api.system.schemas import ProbeResponse
 from app.core.codes import Code
-from app.core.dependencies import DBClient
+from app.core.dependencies import WriteDb
 from app.core.exceptions import APIError
 
 # The one router without a blanket guard, because its probes must be reachable by the container
@@ -24,13 +24,13 @@ async def check_is_live() -> ProbeResponse:
 
 
 @router.get("/is_ready", summary="Readiness probe")
-async def check_is_ready(client: DBClient) -> ProbeResponse:
+async def check_is_ready(db: WriteDb) -> ProbeResponse:
     """Readiness: whether this process reaches its database, 503 where a ping does not return within the request's deadline.
 
     Unauthenticated, for a monitor outside.
     """
     try:
-        await client.admin.command("ping")
+        await db.client.admin.command("ping")
     except PyMongoError:
         # The code a failed read answers, and nothing of the driver's error, which names the hosts
         # it tried: the status is the whole answer a stranger gets.

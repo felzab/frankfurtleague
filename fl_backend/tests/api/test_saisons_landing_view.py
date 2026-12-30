@@ -15,7 +15,6 @@ from app.core.collections import Collection
 from app.shared.schemas.literals import FLSonderereignis
 from tests import documents
 from tests.database import a_clean_database
-from tests.handles import wired
 from tests.worker import worker_database
 
 DATABASE_NAME = worker_database("fl_saisons_landing_view_test")
@@ -75,7 +74,7 @@ async def landing_over(url: str, collections: dict[str, list[dict[str, Any]]]) -
     async with a_clean_database(url, DATABASE_NAME) as (_, database):
         await seed(database, collections)
 
-        return await get_landing(**wired(get_landing, database), germany_now=NOW)
+        return await get_landing(db=database, germany_now=NOW)
 
 
 @pytest.mark.db
@@ -260,8 +259,8 @@ async def test_the_landing_runs_the_saison_from_the_kick_off_its_stages_serve(
             },
             start_date=START,
         )
-        landed = await get_landing(**wired(get_landing, database), germany_now=at)
-        staged = await get_stages(**wired(get_stages, database, saison_id=SAISON, today=clock.german_day(at)))
+        landed = await get_landing(db=database, germany_now=at)
+        staged = await get_stages(db=database, saison_id=SAISON, today=clock.german_day(at))
 
     saison, opening_spiel = landed.saison, staged.opening_spiel
 

@@ -4,11 +4,12 @@ from typing import Any
 
 from pymongo import ASCENDING
 from pymongo.asynchronous.client_session import AsyncClientSession
-from pymongo.asynchronous.collection import AsyncCollection
+from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.grants.services import ADMINISTRATION, OWNER, Notice, compose_notice, in_effect
 from app.api.outbox.schemas import FLGrantData
 from app.api.outbox.services import OwedMail, enqueue_mails
+from app.core.collections import Collection
 from app.core.crud import (
     anchor_in_db,
     delete_many_from_db,
@@ -17,32 +18,32 @@ from app.core.crud import (
     post_one_to_db,
     pull_whole_from_db,
 )
-from app.core.readonly import ReadCollection
+from app.core.readonly import ReadDatabase
 from app.core.recording import record_act
 from app.shared.schemas.bounds import GRANT_WAIT_HOURS
 from app.shared.schemas.literals import FLAdminTier
 
 
-async def read_grants(*, grants_collection: ReadCollection, session: AsyncClientSession | None = None) -> list[Mapping[str, Any]]:
+async def read_grants(*, db: ReadDatabase, session: AsyncClientSession | None = None) -> list[Mapping[str, Any]]:
     """Every grant as stored, by address, a waiting row among them: the judgements read the whole list."""
 
-    return await pull_whole_from_db(collection=grants_collection, db_filter={}, sort_by=[("address", ASCENDING)], session=session)
+    return await pull_whole_from_db(collection=db[Collection.GRANTS], db_filter={}, sort_by=[("address", ASCENDING)], session=session)
 
 
 async def pull_the_list_to_judge(
     *,
-    grants_collection: AsyncCollection,
+    db: AsyncDatabase,
     # Required: the anchor is what closes the race, so forgetting the session has to be a TypeError
     # at the call rather than a silent reopening of it.
     session: AsyncClientSession,
 ) -> list[Mapping[str, Any]]:
     """Read every grant, then write each one in the caller's transaction, so a rival judging the list writes the same rows and retries."""
 
-    grants = await read_grants(grants_collection=grants_collection, session=session)
+    grants = await read_grants(db=db, session=session)
 
     # Exactly the rows the read returned, each named: the rows judged are the rows a rival must meet.
     await anchor_in_db(
-        collection=grants_collection,
+        collection=db[Collection.GRANTS],
         db_filter={"_id": {"$in": [grant["_id"] for grant in grants]}},
         session=session,
     )
@@ -52,7 +53,7 @@ async def pull_the_list_to_judge(
 
 async def read_admin_tier_of(
     *,
-    grants_collection: ReadCollection,
+    db: ReadDatabase,
     address: str,
     now: datetime,
     # The admin guard's snapshot, which an admin view shares; a caller reading the grant alone needs none.
@@ -60,7 +61,7 @@ async def read_admin_tier_of(
 ) -> tuple[FLAdminTier, datetime] | None:
     """The tier this folded address holds at `now`, and when it took effect, or `None`, a waiting row holding nothing yet."""
 
-    found = await grants_collection.find_one({"address": address}, {"admin_tier": 1, "effective_from": 1}, session=session)
+    found = await db[Collection.GRANTS].find_one({"address": address}, {"admin_tier": 1, "effective_from": 1}, session=session)
     if found is None or not in_effect(found, now):
         return None
 
@@ -77,14 +78,7 @@ def _named_recipients(data: FLGrantData) -> set[str]:
     return {data.address}
 
 
-async def owe_in_session(
-    notices: Sequence[Notice],
-    *,
-    outbox_collection: AsyncCollection,
-    grants_collection: AsyncCollection,
-    now: datetime,
-    session: AsyncClientSession,
-) -> None:
+async def owe_in_session(notices: Sequence[Notice], *, db: AsyncDatabase, now: datetime, session: AsyncClientSession) -> None:
     """Owe each notice, in the caller's transaction, to every holder in effect and to the address it names, one row apiece.
 
     The starter is among them: on a hijacked session the mail is how its owner learns of it. The holders are read after the
@@ -96,7 +90,7 @@ async def owe_in_session(
         return
     # Each recipient is keyed by its own grant row, one per address (`uniq_grant_address`), and the one address a notice
     # names beyond them by `named`: never by the address, which a key keeps past an address move and an erasure.
-    in_force = [row for row in await read_grants(grants_collection=grants_collection, session=session) if in_effect(row, now)]
+    in_force = [row for row in await read_grants(db=db, session=session) if in_effect(row, now)]
     holders = {str(row["address"]): str(row["_id"]) for row in in_force}
     owners = {str(row["address"]) for row in in_force if row["admin_tier"] == OWNER}
 
@@ -114,24 +108,17 @@ async def owe_in_session(
             )
             for address, recipient in sorted(recipients.items())
         )
-    await enqueue_mails(outbox_collection=outbox_collection, session=session, mails=mails, now=now)
+    await enqueue_mails(db=db, session=session, mails=mails, now=now)
 
 
-async def grant_in_session(
-    *,
-    address: str,
-    grants_collection: AsyncCollection,
-    outbox_collection: AsyncCollection,
-    now: datetime,
-    session: AsyncClientSession,
-) -> None:
+async def grant_in_session(*, address: str, db: AsyncDatabase, now: datetime, session: AsyncClientSession) -> None:
     """Write an addition, which holds once its wait ends, and owe its notice."""
 
     # In UTC: added to a Berlin value the hours would be the wall clock's, 23 or 25 across a clock change.
     effective_from = now.astimezone(UTC) + timedelta(hours=GRANT_WAIT_HOURS)
     # The row stands from the first moment, so the address counts as held for everyone reading the list as stored.
     created = await post_one_to_db(
-        collection=grants_collection,
+        collection=db[Collection.GRANTS],
         document={
             "address": address,
             "admin_tier": ADMINISTRATION,
@@ -139,7 +126,7 @@ async def grant_in_session(
         },
         session=session,
     )
-    await record_act(collection=grants_collection, action="grant.added", record_id=created.inserted_id, label=address, session=session)
+    await record_act(db=db, action="grant.added", record_id=created.inserted_id, label=address, session=session)
     await owe_in_session(
         [
             compose_notice(
@@ -150,25 +137,19 @@ async def grant_in_session(
                 effective_from=effective_from,
             )
         ],
-        outbox_collection=outbox_collection,
-        grants_collection=grants_collection,
+        db=db,
         now=now,
         session=session,
     )
 
 
 async def move_the_grant_in_session(
-    grant: Mapping[str, Any],
-    *,
-    new_address: str,
-    grants_collection: AsyncCollection,
-    now: datetime,
-    session: AsyncClientSession,
+    grant: Mapping[str, Any], *, new_address: str, db: AsyncDatabase, now: datetime, session: AsyncClientSession
 ) -> None:
     """Move a holder's grant to their new address at the switch, a session older than the switch holding nothing of it."""
 
     await patch_one_in_db(
-        collection=grants_collection,
+        collection=db[Collection.GRANTS],
         db_filter={"_id": grant["_id"]},
         # `$max` rather than `$set`: a grant still waiting keeps its own later date, or the move would cut its wait short.
         update={"$set": {"address": new_address}, "$max": {"effective_from": now}},
@@ -176,20 +157,13 @@ async def move_the_grant_in_session(
     )
 
 
-async def revoke_in_session(
-    *,
-    grant: Mapping[str, Any],
-    grants_collection: AsyncCollection,
-    outbox_collection: AsyncCollection,
-    now: datetime,
-    session: AsyncClientSession,
-) -> None:
+async def revoke_in_session(*, grant: Mapping[str, Any], db: AsyncDatabase, now: datetime, session: AsyncClientSession) -> None:
     """Remove one grant, owing the notice of its end, or of the addition's withdrawal where it had not taken effect."""
 
     holds = in_effect(grant, now)
-    await delete_many_from_db(collection=grants_collection, db_filter={"_id": grant["_id"]}, session=session)
+    await delete_many_from_db(collection=db[Collection.GRANTS], db_filter={"_id": grant["_id"]}, session=session)
     await record_act(
-        collection=grants_collection,
+        db=db,
         action="grant.removed" if holds else "grant.addition_withdrawn",
         record_id=grant["_id"],
         label=str(grant["address"]),
@@ -205,47 +179,32 @@ async def revoke_in_session(
                 address=str(grant["address"]),
             )
         ],
-        outbox_collection=outbox_collection,
-        grants_collection=grants_collection,
+        db=db,
         now=now,
         session=session,
     )
 
 
-async def hand_over_in_session(
-    grant: Mapping[str, Any],
-    *,
-    grants_collection: AsyncCollection,
-    outbox_collection: AsyncCollection,
-    now: datetime,
-    session: AsyncClientSession,
-) -> None:
+async def hand_over_in_session(grant: Mapping[str, Any], *, db: AsyncDatabase, now: datetime, session: AsyncClientSession) -> None:
     """Move the owner role to the named row, the date set to now so the new owner's older sessions hold nothing of it."""
 
     # Demoted first: `uniq_grant_owner` is checked at each write, so the other order meets it inside the transaction.
     await patch_many_in_db(
-        collection=grants_collection,
+        collection=db[Collection.GRANTS],
         db_filter={"admin_tier": OWNER},
         update={"$set": {"admin_tier": ADMINISTRATION}},
         session=session,
     )
     await patch_one_in_db(
-        collection=grants_collection,
+        collection=db[Collection.GRANTS],
         db_filter={"_id": grant["_id"]},
         update={"$set": {"admin_tier": OWNER, "effective_from": now}},
         session=session,
     )
-    await record_act(
-        collection=grants_collection,
-        action="grant.handover_completed",
-        record_id=grant["_id"],
-        label=str(grant["address"]),
-        session=session,
-    )
+    await record_act(db=db, action="grant.handover_completed", record_id=grant["_id"], label=str(grant["address"]), session=session)
     await owe_in_session(
         [compose_notice(grant_id=grant["_id"], change="handover", stage="completed", address=str(grant["address"]))],
-        outbox_collection=outbox_collection,
-        grants_collection=grants_collection,
+        db=db,
         now=now,
         session=session,
     )

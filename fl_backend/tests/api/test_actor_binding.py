@@ -7,7 +7,7 @@ from typing import Any, cast
 import pytest
 from fastapi.testclient import TestClient
 from pymongo.asynchronous.client_session import AsyncClientSession
-from pymongo.asynchronous.collection import AsyncCollection
+from pymongo.asynchronous.database import AsyncDatabase
 
 from app.core.codes import Code
 from app.core.collections import Collection
@@ -125,7 +125,6 @@ class _LogDouble:
 
     def __init__(self) -> None:
         self.rows: list[Mapping[str, Any]] = []
-        self.database = {Collection.ACTION_LOG: self}
 
     async def insert_one(self, document: Mapping[str, Any], session: Any = None) -> None:
         self.rows.append(document)
@@ -137,7 +136,7 @@ async def test_an_act_on_a_route_binding_no_administrator_names_who_acted_or_fai
     log = _LogDouble()
 
     with pytest.raises(LookupError):
-        await record_act(collection=cast(AsyncCollection, log), action="team.retired", session=cast(AsyncClientSession, None))
+        await record_act(db=cast(AsyncDatabase, {Collection.ACTION_LOG: log}), action="team.retired", session=cast(AsyncClientSession, None))
 
     assert log.rows == []
 

@@ -1,16 +1,8 @@
 from fastapi import APIRouter
 
 from app.api.aufstellungen.schemas import FLAufstellungPayload, FLAufstellungResponse
-from app.api.aufstellungen.screen import (
-    AufstellungReadHandles,
-    AufstellungSaveHandles,
-    SeatHolder,
-    SeatSaver,
-    read_aufstellung_screen,
-    save_aufstellung_screen,
-)
-from app.api.identity.lookup import SubjectLookup
-from app.core.dependencies import DBClient, GermanyNow, SaisonTeamsCollection, SnapshotSession
+from app.api.aufstellungen.screen import read_aufstellung_screen, save_aufstellung_screen
+from app.core.dependencies import GermanyNow, ReadDb, SnapshotSession, WriteDb
 from app.core.routing import by_id
 from app.core.security import PERSON_TIER, PersonIdentifier
 from app.shared.schemas.custom import CustomObjectId
@@ -29,8 +21,7 @@ async def get_aufstellung_self(
     spiel_id: CustomObjectId,
     team_id: CustomObjectId,
     identifier: PersonIdentifier,
-    reads: AufstellungReadHandles,
-    records: SubjectLookup,
+    db: ReadDb,
     session: SnapshotSession,
     germany_now: GermanyNow,
 ) -> FLAufstellungResponse:
@@ -39,14 +30,7 @@ async def get_aufstellung_self(
     A finished season grants no seat, so its line-ups are an administrator's to read.
     """
 
-    return await read_aufstellung_screen(
-        seat=SeatHolder(identifier=identifier, records=records),
-        spiel_id=spiel_id,
-        team_id=team_id,
-        reads=reads,
-        now=germany_now,
-        session=session,
-    )
+    return await read_aufstellung_screen(seat_holder=identifier, spiel_id=spiel_id, team_id=team_id, db=db, now=germany_now, session=session)
 
 
 @router.put(
@@ -58,10 +42,7 @@ async def put_aufstellung_self(
     team_id: CustomObjectId,
     aufstellung_data: FLAufstellungPayload,
     identifier: PersonIdentifier,
-    collections: AufstellungSaveHandles,
-    saison_teams_collection: SaisonTeamsCollection,
-    records: SubjectLookup,
-    db: DBClient,
+    db: WriteDb,
     germany_now: GermanyNow,
 ) -> FLVersionResponse:
     """Save the whole line-up of one club for one fixture, as any contact seat of the club may until one hour before kick-off.
@@ -71,11 +52,10 @@ async def put_aufstellung_self(
     """
 
     return await save_aufstellung_screen(
-        seat=SeatSaver(identifier=identifier, records=records, saison_teams=saison_teams_collection),
+        seat_holder=identifier,
         spiel_id=spiel_id,
         team_id=team_id,
         payload=aufstellung_data,
-        collections=collections,
         db=db,
         now=germany_now,
     )

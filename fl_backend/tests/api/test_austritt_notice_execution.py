@@ -29,7 +29,6 @@ from tests.austritt_corpus import (
     told,
 )
 from tests.database import a_clean_database
-from tests.handles import wired
 from tests.outbox import MAIL_NOW, drained
 from tests.team_writes import record_the_austritt
 from tests.worker import worker_database
@@ -52,7 +51,7 @@ async def save_the_austritt(database: AsyncDatabase, client: AsyncMongoClient) -
 
     async def owe(session: AsyncClientSession) -> None:
         await owe_the_austritt_notices_in_session(
-            **wired(owe_the_austritt_notices_in_session, database),
+            db=database,
             saison_id=SAISON_ID,
             team_id=DEPARTED,
             austritt_day=AUSTRITT_DAY,
@@ -116,7 +115,7 @@ class TestTheDepartedTeamHearsOfItsOwnAustritt:
     ):
         """The club's open registrations end with it, since only its own seats decide one: left standing, each pupil waits out the season."""
 
-        async with on_a_league(mongo_replica_set_url, spiele=[spiel(1, DEPARTED, OPPONENT, LATER)]) as (database, client):
+        async with on_a_league(mongo_replica_set_url, spiele=[spiel(1, DEPARTED, OPPONENT, LATER)]) as (database, _):
             seat_address = addresses(DEPARTED)[0]
             await database[Collection.SPIELER].insert_many(
                 [
@@ -157,7 +156,13 @@ class TestTheDepartedTeamHearsOfItsOwnAustritt:
                 germany_now=MAIL_NOW,
             )
 
-            departed = [mail for mail in await drained(database, client) if isinstance(mail.data, FLAustrittDepartedData)]
+            departed = [
+                mail
+                for mail in await drained(
+                    database,
+                )
+                if isinstance(mail.data, FLAustrittDepartedData)
+            ]
             registered = [row["email"] async for row in database[Collection.REGISTRIERUNGEN].find()]
 
         assert sorted(mail.to for mail in departed) == sorted([*addresses(DEPARTED), f"{PUPIL}@schule.example", "waiting@schule.example"])

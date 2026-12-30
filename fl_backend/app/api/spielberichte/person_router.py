@@ -3,7 +3,6 @@ from pymongo.asynchronous.client_session import AsyncClientSession
 
 from app.api.account.services import role_not_held
 from app.api.identity.crud import roles_of
-from app.api.identity.lookup import SubjectLookup
 from app.api.saisons.services import find_saison_past_refusal
 from app.api.spielberichte.crud import (
     anchor_the_pupils_named,
@@ -22,21 +21,9 @@ from app.api.spielberichte.services import (
     kader_is_open,
     newly_named,
 )
+from app.core.collections import Collection
 from app.core.crud import VERSION_FIELD, anchor_in_db, find_stale_first_save_refusal, refuse
-from app.core.dependencies import (
-    DBClient,
-    GermanyNow,
-    SaisonsCollection,
-    SaisonSpielerReadCollection,
-    SaisonsReadCollection,
-    SnapshotSession,
-    SpielberichteCollection,
-    SpielberichteReadCollection,
-    SpieleCollection,
-    SpielerCollection,
-    SpieleReadCollection,
-    SpielerReadCollection,
-)
+from app.core.dependencies import GermanyNow, ReadDb, SnapshotSession, WriteDb
 from app.core.recording import ACT_BY_SCHIEDSRICHTER, record_act
 from app.core.routing import by_id
 from app.core.security import PERSON_TIER, PersonIdentifier
@@ -57,33 +44,18 @@ BERICHT_PATH = f"/spiele{by_id('spiel_id')}"
     summary="One fixture's report as its referee reads it",
 )
 async def get_spielbericht_bericht(
-    spiel_id: CustomObjectId,
-    identifier: PersonIdentifier,
-    spiele_collection: SpieleReadCollection,
-    saisons_collection: SaisonsReadCollection,
-    saison_spieler_collection: SaisonSpielerReadCollection,
-    spieler_collection: SpielerReadCollection,
-    spielberichte_collection: SpielberichteReadCollection,
-    records: SubjectLookup,
-    session: SnapshotSession,
-    germany_now: GermanyNow,
+    spiel_id: CustomObjectId, identifier: PersonIdentifier, db: ReadDb, session: SnapshotSession, germany_now: GermanyNow
 ) -> FLSpielberichtSchiedsrichterResponse:
     """What the booked referee's report form reads: the fixture, both clubs' live squads, and the stored report or null.
 
     Where `reportable` is false or `completed` true, both squads are empty and every pupil the report names is in `named`.
     """
 
-    subject = await roles_of(identifier, records, session=session)
+    subject = await roles_of(identifier, db, session=session)
     if not subject.schiedsrichter:
         raise role_not_held()
 
-    context = await pull_bericht_context(
-        spiele_collection=spiele_collection,
-        saisons_collection=saisons_collection,
-        saison_spieler_collection=saison_spieler_collection,
-        spiel_id=spiel_id,
-        session=session,
-    )
+    context = await pull_bericht_context(db=db, spiel_id=spiel_id, session=session)
     refuse(
         find_not_refereed_refusal(spiel_raw=context.spiel, schiedsrichter_ids=[record.schiedsrichter_id for record in subject.schiedsrichter])
     )
@@ -91,13 +63,9 @@ async def get_spielbericht_bericht(
     # After the season, the referee's page is a view of the report: no squad to pick from, no write.
     completed = context.saison_status == "past"
     kader_open = kader_is_open(context, now=germany_now)
-    document = await spielberichte_collection.find_one({"spiel_id": spiel_id}, session=session)
+    document = await db[Collection.SPIELBERICHTE].find_one({"spiel_id": spiel_id}, session=session)
     named = await pull_named(
-        spieler_collection=spieler_collection,
-        context=context,
-        kader_open=kader_open,
-        bericht=None if document is None else document["bericht"],
-        session=session,
+        db=db, context=context, kader_open=kader_open, bericht=None if document is None else document["bericht"], session=session
     )
 
     return FLSpielberichtSchiedsrichterResponse.model_validate(
@@ -110,17 +78,7 @@ async def get_spielbericht_bericht(
     summary="Write one fixture's report as its referee",
 )
 async def put_spielbericht_bericht(
-    spiel_id: CustomObjectId,
-    bericht_data: FLSpielberichtPayload,
-    identifier: PersonIdentifier,
-    spiele_collection: SpieleCollection,
-    saisons_collection: SaisonsCollection,
-    saison_spieler_collection: SaisonSpielerReadCollection,
-    spieler_collection: SpielerCollection,
-    spielberichte_collection: SpielberichteCollection,
-    records: SubjectLookup,
-    db: DBClient,
-    germany_now: GermanyNow,
+    spiel_id: CustomObjectId, bericht_data: FLSpielberichtPayload, identifier: PersonIdentifier, db: WriteDb, germany_now: GermanyNow
 ) -> FLVersionResponse:
     """Write the whole report of one fixture as its booked referee, replacing what stood, and never the fixture's result.
 
@@ -131,19 +89,13 @@ async def put_spielbericht_bericht(
     payload = bericht_data.bericht
 
     async def write_the_spielbericht(session: AsyncClientSession) -> FLVersionResponse:
-        subject = await roles_of(identifier, records, session=session)
+        subject = await roles_of(identifier, db, session=session)
         if not subject.schiedsrichter:
             raise role_not_held()
         own = [record.schiedsrichter_id for record in subject.schiedsrichter]
 
-        context = await pull_bericht_context(
-            spiele_collection=spiele_collection,
-            saisons_collection=saisons_collection,
-            saison_spieler_collection=saison_spieler_collection,
-            spiel_id=spiel_id,
-            session=session,
-        )
-        saved = await spielberichte_collection.find_one({"spiel_id": spiel_id}, session=session)
+        context = await pull_bericht_context(db=db, spiel_id=spiel_id, session=session)
+        saved = await db[Collection.SPIELBERICHTE].find_one({"spiel_id": spiel_id}, session=session)
         saved_bericht = None if saved is None else saved["bericht"]
         new = newly_named(payload, saved_bericht, context.spiel)
         refuse(find_not_refereed_refusal(spiel_raw=context.spiel, schiedsrichter_ids=own))
@@ -151,19 +103,12 @@ async def put_spielbericht_bericht(
         refuse(find_stale_first_save_refusal(saved, version=bericht_data.version))
         judge_bericht(context=context, payload=payload, new=new, now=germany_now)
 
-        await anchor_the_pupils_named(spieler_collection=spieler_collection, spieler_ids=set().union(*new.values()), session=session)
-        document = await write_bericht(
-            spielberichte_collection=spielberichte_collection,
-            spiel_raw=context.spiel,
-            saved=saved,
-            payload=payload,
-            now=germany_now,
-            session=session,
-        )
+        await anchor_the_pupils_named(db=db, spieler_ids=set().union(*new.values()), session=session)
+        document = await write_bericht(db=db, spiel_raw=context.spiel, saved=saved, payload=payload, now=germany_now, session=session)
         # `write_bericht` answers `saved` itself where the block already says what the payload says, which writes nothing.
         if document is not saved:
             await record_act(
-                collection=spielberichte_collection,
+                db=db,
                 action="spielbericht.saved",
                 by=ACT_BY_SCHIEDSRICHTER,
                 record_id=document["_id"],
@@ -173,10 +118,10 @@ async def put_spielbericht_bericht(
             )
             # On every write, after the report's own, so a rival first write meets it there; a draw's removal and the
             # season-ending activation write the season's row, so they conflict with any report write judged here.
-            await anchor_in_db(collection=saisons_collection, db_filter={"_id": context.spiel["saison_id"]}, session=session)
+            await anchor_in_db(collection=db[Collection.SAISONS], db_filter={"_id": context.spiel["saison_id"]}, session=session)
             # What else the write judged, so a fixture re-dated, called off or given another referee under it conflicts
             # with it, and the retry judges what that write left.
-            await anchor_in_db(collection=spiele_collection, db_filter={"_id": spiel_id}, session=session)
+            await anchor_in_db(collection=db[Collection.SPIELE], db_filter={"_id": spiel_id}, session=session)
 
         return FLVersionResponse(version=document[VERSION_FIELD])
 

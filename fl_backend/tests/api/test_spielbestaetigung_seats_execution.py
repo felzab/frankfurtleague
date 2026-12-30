@@ -21,7 +21,6 @@ from tests import documents
 from tests.config import grants_for_the_suite
 from tests.database import a_clean_database
 from tests.erasure import erased
-from tests.handles import wired
 from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
@@ -119,7 +118,7 @@ async def on_a_league(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMong
 async def erase_the_trainer(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
     """The Trainer's own erasure, through the person route's function."""
 
-    return await erased(database, client, "ida@example.com", germany_now=NOW)
+    return await erased(database, "ida@example.com", germany_now=NOW)
 
 
 async def contradict(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
@@ -127,8 +126,7 @@ async def contradict(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
 
     return await post_confirmation(
         answer_data=FLBewerbungEinwilligungDeclined(token=row_link("trainer"), answer="declined"),
-        **wired(post_confirmation, database),
-        db=client,
+        db=database,
         today=TODAY,
         germany_now=NOW,
     )

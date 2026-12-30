@@ -20,8 +20,6 @@ from tests import documents
 from tests.database import a_clean_database
 from tests.documents import confirmed_kenntnisnahme, minted_confirmations
 from tests.erasure import erased, seats_cleared
-from tests.handles import wired
-from tests.records import record_collections
 from tests.worker import worker_database
 
 DATABASE_NAME = worker_database("fl_kontakt_erasure_test")
@@ -182,8 +180,8 @@ async def on_a_league(url: str, *, stores_a_refused_shape: str | None = None) ->
         yield database, client
 
 
-async def call_erasure(database: AsyncDatabase, client: AsyncMongoClient, email: str = ERASED_EMAIL) -> None:
-    await erased(database, client, email, germany_now=NOW)
+async def call_erasure(database: AsyncDatabase, email: str = ERASED_EMAIL) -> None:
+    await erased(database, email, germany_now=NOW)
 
 
 async def call_view(database: AsyncDatabase, client: AsyncMongoClient) -> FLErasureViewResponse:
@@ -192,8 +190,7 @@ async def call_view(database: AsyncDatabase, client: AsyncMongoClient) -> FLEras
     async with client.start_session(snapshot=True) as session:
         return await get_erasure_view(
             view_data=FLErasureAddressPayload(email=ERASED_EMAIL),
-            records=record_collections(database),
-            **wired(get_erasure_view, database),
+            db=database,
             session=session,
             operator=OPERATOR,
             germany_now=NOW,
@@ -234,10 +231,10 @@ def a_row_naming(row_id: ObjectId, email: str) -> dict[str, Any]:
 async def after_erase_the_near_misses(url: str) -> Snapshot:
     """The seeded league plus the near misses of the mailbox, which is then erased."""
 
-    async with on_a_league(url, stores_a_refused_shape=UNFOLDED_ON_PURPOSE) as (database, client):
+    async with on_a_league(url, stores_a_refused_shape=UNFOLDED_ON_PURPOSE) as (database, _):
         await database[Collection.SAISON_TEAMS].insert_many([a_row_naming(row_id, email) for email, row_id in NEAR_ROW_OIDS.items()])
         before = await stored_rows(database)
-        await call_erasure(database, client, ERASED_EMAIL)
+        await call_erasure(database, ERASED_EMAIL)
         after = await stored_rows(database)
 
     return before, after
@@ -246,9 +243,9 @@ async def after_erase_the_near_misses(url: str) -> Snapshot:
 async def after_erasure(url: str) -> Snapshot:
     """Both collections before and after: one seeded database serves both."""
 
-    async with on_a_league(url) as (database, client):
+    async with on_a_league(url) as (database, _):
         before = await stored_rows(database)
-        await call_erasure(database, client, ERASED_EMAIL)
+        await call_erasure(database, ERASED_EMAIL)
         after = await stored_rows(database)
 
     return before, after
@@ -325,9 +322,9 @@ async def test_erase_one_of_two_people_parted_by_sharp_s_leaves_the_other_seated
         "ansprechperson": {**person(BYSTANDER_LAST_NAME, BYSTANDER_PHONE), "email": DOUBLE_S_EMAIL},
     }
 
-    async with on_a_league(mongo_replica_set_url) as (database, client):
+    async with on_a_league(mongo_replica_set_url) as (database, _):
         await database[Collection.SAISON_TEAMS].insert_one(a_junction_row(SHARP_S_ROW_OID, LATER_SAISON, block))
-        await call_erasure(database, client, DOUBLE_S_EMAIL)
+        await call_erasure(database, DOUBLE_S_EMAIL)
         kontakte = (await stored_rows(database))[SHARP_S_ROW_OID]["kontakte"]
 
     assert (kontakte["trainer"] is not None, kontakte["ansprechperson"]) == (True, None)
@@ -346,9 +343,9 @@ async def test_erase_one_of_two_people_parted_by_sharp_s_leaves_the_other_seated
 async def test_a_seat_stored_under_an_address_no_payload_takes_now_is_erased(mongo_replica_set_url: str, stored: str):
     """GDPR Art. 17: a row edited by hand past the address rule still names a person, so the lookup holds the request to no rule."""
 
-    async with on_a_league(mongo_replica_set_url) as (database, client):
+    async with on_a_league(mongo_replica_set_url) as (database, _):
         await database[Collection.SAISON_TEAMS].insert_one(a_row_naming(HAND_EDITED_ROW_OID, stored))
-        await call_erasure(database, client, stored)
+        await call_erasure(database, stored)
         trainer = (await stored_rows(database))[HAND_EDITED_ROW_OID]["kontakte"]["trainer"]
 
     assert trainer is None
@@ -360,7 +357,9 @@ async def test_the_reveal_lists_exactly_the_seats_the_erasure_then_clears(mongo_
 
     async with on_a_league(mongo_replica_set_url) as (database, client):
         view, before = await call_view(database, client), await stored_rows(database)
-        await call_erasure(database, client)
+        await call_erasure(
+            database,
+        )
         cleared = seats_cleared(before.values(), (await stored_rows(database)).values())
 
     named = view.kontakt_seats + view.bewerbung_seats
@@ -381,8 +380,7 @@ async def call_own_view(database: AsyncDatabase, client: AsyncMongoClient, email
     async with client.start_session(snapshot=True) as session:
         return await get_account_erasure_view(
             identifier=email,
-            records=record_collections(database),
-            **wired(get_account_erasure_view, database),
+            db=database,
             session=session,
             germany_now=NOW,
         )

@@ -13,14 +13,13 @@ from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.saisons.admin_router import activate_saison, delete_spielplan, patch_saison, post_spielplan
 from app.api.saisons.schemas import FLPatchSaisonPayload, FLSaisonRegistrierung, FLSaisonRules
-from app.api.spielbestaetigungen.crud import PassCollections
 from app.api.teams.services import offered_gruppen
 from app.core.clock import GERMANY
 from app.core.collections import Collection
 from app.shared.schemas.responses import FLVersionResponse
 from tests import documents
 from tests.database import a_clean_database
-from tests.handles import wired
+from tests.handles import replacing
 
 SAISON_ID = "2026"
 
@@ -41,24 +40,25 @@ TEAMS_PER_GRUPPE = 4
 QUALIFIERS = 2
 
 
-async def call_draw(database: AsyncDatabase, client: AsyncMongoClient, *, saison_id: str = SAISON_ID, today: str = TODAY) -> None:
+async def call_draw(database: AsyncDatabase, *, saison_id: str = SAISON_ID, today: str = TODAY) -> None:
     """`POST /saisons/{saison_id}/spielplan`, which draws from the rules the season stores."""
 
-    await post_spielplan(saison_id=saison_id, **wired(post_spielplan, database), db=client, today=today)
+    await post_spielplan(saison_id=saison_id, db=database, today=today)
 
 
-async def call_undraw(database: AsyncDatabase, client: AsyncMongoClient, *, saison_id: str = SAISON_ID, now: datetime = NOW) -> None:
+async def call_undraw(database: AsyncDatabase, *, saison_id: str = SAISON_ID, now: datetime = NOW) -> None:
     await delete_spielplan(
         saison_id=saison_id,
-        **wired(delete_spielplan, database),
-        collections=PassCollections(**wired(PassCollections, database)),
-        db=client,
+        db=database,
         germany_now=now,
     )
 
 
-async def call_activate(database: AsyncDatabase, client: AsyncMongoClient, saison_id: str, **replaced: Any) -> None:
-    await activate_saison(saison_id=saison_id, **wired(activate_saison, database, **replaced), db=client)
+async def call_activate(database: AsyncDatabase, saison_id: str, **replaced: Any) -> None:
+    await activate_saison(
+        saison_id=saison_id,
+        db=replacing(database, **replaced),
+    )
 
 
 async def call_saison_save(
@@ -85,8 +85,7 @@ async def call_saison_save(
             registrierung=None if registrierung is None else FLSaisonRegistrierung.model_validate(registrierung),
             version=(await database[Collection.SAISONS].find_one({"_id": saison_id}, {"version": 1}) or {})["version"],
         ),
-        **wired(patch_saison, database, **replaced),
-        db=database.client,
+        db=replacing(database, **replaced),
         today=today,
     )
 

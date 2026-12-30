@@ -38,8 +38,10 @@ class TestACleanSpielplanWritesTheWholeSaison:
     async def test_it_stores_the_counts_each_gruppes_round_robin_and_each_side(self, mongo_replica_set_url: str):
         """Read off the database, which is what the draw wrote rather than what it meant to; the other shapes are the pure draw's to judge."""
 
-        async with on_a_seeded_saison(mongo_replica_set_url) as (database, client):
-            await call_draw(database, client)
+        async with on_a_seeded_saison(mongo_replica_set_url) as (database, _):
+            await call_draw(
+                database,
+            )
             spieltage = await database[Collection.SPIELTAGE].find({}).to_list(length=None)
             spiele = await database[Collection.SPIELE].find({}).to_list(length=None)
 
@@ -92,8 +94,12 @@ class TestEachRefusalIsReachedThroughTheRoute:
         ],
     )
     async def test_a_saison_that_cannot_be_drawn_is_refused_and_nothing_is_written(self, mongo_replica_set_url: str, code: str, seed: Seed):
-        async with on_a_seeded_saison(mongo_replica_set_url, seed=seed) as (database, client):
-            refused = await refused_code(call_draw(database, client))
+        async with on_a_seeded_saison(mongo_replica_set_url, seed=seed) as (database, _):
+            refused = await refused_code(
+                call_draw(
+                    database,
+                )
+            )
             counts = await counts_now(database)
             watermark = await watermark_now(database)
 
@@ -134,11 +140,13 @@ class TestAFailedSpielplanLeavesNothingBehind:
     async def test_neither_collection_keeps_a_document_nor_the_saison_a_watermark(
         self, mongo_replica_set_url: str, narrowed: Collection, refused_field: str
     ):
-        async with on_a_seeded_saison(mongo_replica_set_url, mutates_schema=True) as (database, client):
+        async with on_a_seeded_saison(mongo_replica_set_url, mutates_schema=True) as (database, _):
             await refuse_writes_breaking(database, narrowed, NARROWED_VALIDATORS[narrowed])
 
             with pytest.raises(OperationFailure) as failure:
-                await call_draw(database, client)
+                await call_draw(
+                    database,
+                )
 
             counts = await counts_now(database)
             watermark = await watermark_now(database)

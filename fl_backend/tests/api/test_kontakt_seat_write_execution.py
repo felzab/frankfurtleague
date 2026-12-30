@@ -106,7 +106,9 @@ async def row_now(database: AsyncDatabase) -> Mapping[str, Any]:
 
 
 async def row_and_mails(database: AsyncDatabase) -> tuple[Mapping[str, Any], list[Any]]:
-    return await row_now(database), await drained(database, database.client)
+    return await row_now(database), await drained(
+        database,
+    )
 
 
 async def refused(
@@ -226,13 +228,13 @@ class TestAnErasureLandingMidSaveIsNotUndone:
 
             async def erase_between() -> None:
                 before = await row_now(database)
-                await erased(database, database.client, "jonas@example.com", germany_now=ERASED_AT)
+                await erased(database, "jonas@example.com", germany_now=ERASED_AT)
                 erasures.append(seats_cleared([before], [await row_now(database)]))
 
             junction = InterleavedCollection(database[Collection.SAISON_TEAMS], erase_between, before="find_one_and_update")
             with pytest.raises(APIError) as refusal:
                 # The Trainer's own seat, the person kept and their number corrected, on the version the editor read.
-                await write_seat(database, "trainer", {**sent_person("Ida"), "phone": "+4917604069009"}, saison_teams_collection=junction)
+                await write_seat(database, "trainer", {**sent_person("Ida"), "phone": "+4917604069009"}, saison_teams=junction)
 
             cleared, stored = erasures[0], await row_now(database)
 
@@ -249,7 +251,6 @@ async def confirm_by_link(database: AsyncDatabase) -> None:
 
     await answered(
         database,
-        database.client,
         {
             "answer": "given",
             "token": LINK,

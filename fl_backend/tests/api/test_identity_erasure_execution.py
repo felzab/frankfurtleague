@@ -39,7 +39,7 @@ from tests.documents import (
     spiel_document,
     team_document,
 )
-from tests.erasure import erasure_collections, what_the_erasure_took
+from tests.erasure import what_the_erasure_took
 from tests.erasure_corpus import (
     BEWERBUNG_OID,
     BIRTH_DATE,
@@ -92,9 +92,7 @@ from tests.erasure_corpus import (
     schiedsrichter,
     their_seat,
 )
-from tests.handles import wired
 from tests.isolation import InterleavedCollection, outcome_of
-from tests.records import record_collections
 from tests.session_headers import StampedHeaders, actor_headers
 from tests.stored import the_row
 from tests.whole_database import address_paths, everything_in, values_at, where_folded_to, where_held, where_referenced
@@ -193,17 +191,15 @@ async def erased_on_request(url: str, *, by: str) -> Any:
 async def erased_as_a_pupil(database: AsyncDatabase, client: AsyncMongoClient, *, identifier: str = IDENTIFIER) -> Any:
     """The hourly pass's erasure of what `identifier` holds as a pupil, past its judgement, read by the erasure's selections."""
 
-    collections = erasure_collections(database)
-
     async def erase(session: Any) -> Any:
         def read(collection: Any, pipeline: Any) -> Any:
             return aggregate_many_from_db(collection=collection, pipeline=pipeline, session=session)
 
-        pupils = await read(collections.spieler_collection, build_erasure_pupil_pipeline(identifier))
-        registrierungen = await read(collections.registrierungen_collection, build_erasure_registrierung_pipeline(identifier))
+        pupils = await read(database[Collection.SPIELER], build_erasure_pupil_pipeline(identifier))
+        registrierungen = await read(database[Collection.REGISTRIERUNGEN], build_erasure_registrierung_pipeline(identifier))
 
         return await erase_the_pupil_in_session(
-            identifier, pupil=next(iter(pupils), None), registrierungen=registrierungen, collections=collections, now=NOW, session=session
+            identifier, pupil=next(iter(pupils), None), registrierungen=registrierungen, db=database, now=NOW, session=session
         )
 
     async with transaction_session(client) as session:
@@ -329,7 +325,7 @@ class TestOneTransaction:
     async def test_a_refused_last_write_leaves_a_spiel_to_come_as_it_stood(self, mongo_replica_set_url: str):
         """A validator refuses the deletion's own row, written last, so a match to come's booking and entry must roll back with it."""
 
-        async with on_a_league(mongo_replica_set_url, mutates_schema=True) as (database, client):
+        async with on_a_league(mongo_replica_set_url, mutates_schema=True) as (database, _):
             await database[Collection.SPIELE].insert_one(
                 spiel_document(
                     spiel_id=TO_COME_SPIEL_OID,
@@ -347,7 +343,9 @@ class TestOneTransaction:
             await refuse_writes_breaking(database, Collection.ACTION_LOG, {"properties": {"action": {"not": {"enum": ["erasure.own"]}}}})
 
             with pytest.raises(OperationFailure) as failure:
-                await erased_by_the_handler(database, client)
+                await erased_by_the_handler(
+                    database,
+                )
 
             code, booking, aufstellung = (
                 failure.value.code,
@@ -539,10 +537,14 @@ class TestTheOwner:
 
     async def test_the_owner_is_refused_and_nothing_is_written(self, mongo_replica_set_url: str, caplog: pytest.LogCaptureFixture):
         with caplog.at_level(logging.INFO):
-            async with on_a_league(mongo_replica_set_url) as (database, client):
+            async with on_a_league(mongo_replica_set_url) as (database, _):
                 await a_grant(database, THEIR_GRANT_OID, IDENTIFIER, "owner")
                 before = await everything_in(database)
-                outcome = await outcome_of(erased_by_the_handler(database, client))
+                outcome = await outcome_of(
+                    erased_by_the_handler(
+                        database,
+                    )
+                )
 
                 untouched = before == await everything_in(database)
 
@@ -694,7 +696,7 @@ class TestAnAdmissionInsideTheErasure:
     async def test_the_person_the_admission_made_does_not_survive_the_retry(self, mongo_replica_set_url: str):
         """Resolved outside the callback, the retry would erase the gone registration and leave the admitted pupil."""
 
-        async with on_a_league_of_its_own(mongo_replica_set_url) as (database, client):
+        async with on_a_league_of_its_own(mongo_replica_set_url) as (database, _):
             await an_admittable_registrierung(database)
 
             async def admission() -> None:
@@ -702,15 +704,13 @@ class TestAnAdmissionInsideTheErasure:
                     registrierung_id=PENDING_OID,
                     admit_data=FLRegistrierungAdmitPayload(spieler_id=None),
                     identifier=SEAT_HOLDER,
-                    **wired(admit, database),
-                    records=record_collections(database),
-                    db=client,
+                    db=database,
                     germany_now=NOW,
                 )
 
             # `registrierungen` as the erasure reads it, the admission committing at its first read.
             registrierungen = InterleavedCollection(database[Collection.REGISTRIERUNGEN], admission, before="aggregate")
-            await erased_by_the_handler(database, client, registrierungen_collection=registrierungen)
+            await erased_by_the_handler(database, registrierungen=registrierungen)
 
             pupils, kader_rows, left = (
                 await database[Collection.SPIELER].count_documents({"email": IDENTIFIER}),

@@ -1,23 +1,29 @@
-"""The collections a handler takes, each wired off one database by its parameter's name."""
+"""The database a handler takes, some of its collections stood in for."""
 
-import inspect
-from collections.abc import Callable, Mapping
-from typing import Any
+from typing import Any, cast
 
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.core.collections import Collection
 
-# A handler names each collection it takes `<collection>_collection`, so its signature wires a route that gains one.
-_SUFFIX = "_collection"
+
+class _Replacing:
+    def __init__(self, database: AsyncDatabase, stand_ins: dict[Collection, Any]) -> None:
+        self._database = database
+        self._stand_ins = stand_ins
+
+    @property
+    def client(self) -> Any:
+        return self._database.client
+
+    def __getitem__(self, name: str) -> Any:
+        return self._stand_ins[Collection(name)] if name in self._stand_ins else self._database[name]
 
 
-def wired(handler: Callable[..., Any], database: AsyncDatabase | Mapping[Collection, Any], **replaced: Any) -> dict[str, Any]:
-    """Every collection `handler` takes, by its parameter's name, any of them, or any other parameter, replaced by name."""
+def replacing(database: AsyncDatabase, /, **stand_ins: Any) -> AsyncDatabase:
+    """`database`, each keyword's stand-in handed out for the collection of that name, a stand-in of `None` left out."""
 
-    # A parameter naming no collection fails at `Collection(...)` rather than as a handle on a collection nothing holds.
-    handles = {
-        name: database[Collection(name.removesuffix(_SUFFIX))] for name in inspect.signature(handler).parameters if name.endswith(_SUFFIX)
-    }
-
-    return {**handles, **replaced}
+    # A name of no collection fails at `Collection(...)` rather than as a stand-in nothing asks for.
+    return cast(
+        AsyncDatabase, _Replacing(database, {Collection(name): stand_in for name, stand_in in stand_ins.items() if stand_in is not None})
+    )
