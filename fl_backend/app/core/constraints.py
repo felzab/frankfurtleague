@@ -126,7 +126,7 @@ SUPPORT_INDEXES: Sequence[tuple[Collection, IndexModel]] = (
         for seat in KONTAKT_SEATS
     ),
     # A club's registration link, which anybody holding it opens.
-    (Collection.INVITATIONS, IndexModel([("token_hashes", ASCENDING)], name="invitations_token_hashes")),
+    (Collection.INVITATIONS, IndexModel([("token", ASCENDING)], name="invitations_token")),
     # A referee's confirmation link, and the hourly pass's read of the unconfirmed entries past their deadline, which
     # leads with the confirmation: every confirmed referee's first deadline lies behind it.
     (Collection.SCHIEDSRICHTER, IndexModel([("confirmation.token_hashes", ASCENDING)], name="schiedsrichter_confirmation_token_hashes")),
@@ -251,8 +251,9 @@ SUPPORT_INDEXES: Sequence[tuple[Collection, IndexModel]] = (
             name="outbox_reference",
         ),
     ),
-    # One record's pictures, which a join by the owner alone asks for, stating no season the unique index could serve.
-    (Collection.PICTURES, IndexModel([("owner_id", ASCENDING)], name="pictures_owner_id")),
+    # One record's pictures, which a join by the owner alone asks for, stating no season the unique index could serve; with
+    # the id it asks for, so the index answers it and no picture's bytes are read.
+    (Collection.PICTURES, IndexModel([("owner_id", ASCENDING), ("_id", ASCENDING)], name="pictures_owner_id_id")),
     # A season's match pictures, which the hourly strip asks every past season for.
     (Collection.PICTURES, IndexModel([("saison_id", ASCENDING)], name="pictures_saison_id")),
     # The reported pictures, longest waiting first, so their list reads no other picture's bytes.

@@ -10,7 +10,7 @@ import { SIGN_IN_CODE_LENGTH } from "@/core/signInCode";
 
 import { Spinner } from "./Button";
 import { useFieldWait } from "./FieldParts";
-import { codeBox, codeInput, codeRow, fieldRoot, messageLine } from "./fieldStyles";
+import { codeAlign, codeBox, codeInput, codeRow, fieldRoot, messageLine } from "./fieldStyles";
 
 import type { Copy, Words } from "@/core/copy";
 import type { SyntheticEvent } from "react";
@@ -35,6 +35,7 @@ function caretToEnd(event: SyntheticEvent<HTMLInputElement>) {
 export function CodeField({
   label,
   name,
+  align = "center",
   error,
   isBusy = false,
   onComplete,
@@ -42,6 +43,8 @@ export function CodeField({
   /** Names the field for assistive technology; the sentence above it shows the address. */
   label: Words;
   name: string;
+  /** Under the start of a box's sentence, or centred as the sign-in's card stands. */
+  align?: "center" | "start";
   /** The refusal of the code, a field phrase, in the message line under the boxes. */
   error?: Copy;
   /**
@@ -74,7 +77,7 @@ export function CodeField({
   return (
     <TextField
       inert={useFieldWait()}
-      className={fieldRoot()}
+      className={fieldRoot({ class: codeAlign({ align }) })}
       aria-label={textOf(label)}
       name={name}
       value={code}

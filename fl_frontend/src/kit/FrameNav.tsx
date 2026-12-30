@@ -561,7 +561,7 @@ export function AccountRow({ account: read }: { account: AccountRead }) {
 // Drawn from a variant rather than `aria-current`, which „Mehr“, a button, never carries; a fill beside the green makes
 // the current place differ by more than hue.
 const barPlace = tv({
-  base: "flex h-full min-w-0 flex-col items-center justify-center gap-1 text-xs font-medium transition-colors duration-(--motion-state)",
+  base: "flex h-full min-w-0 flex-col items-center justify-center gap-1 text-[min(var(--text-xs),13px)]/4 font-medium transition-colors duration-(--motion-state)",
   variants: {
     current: {
       true: "bg-bg-muted text-brand",
@@ -632,7 +632,8 @@ function Places({ groups: given, bar, extra, account }: FrameMenu) {
             glyph={entry.icon}
             size={18}
           />
-          {/* No inset, since five places share a 360-px bar and „K.-o.-Runde“ needs its column's whole width. */}
+          {/* No inset, since five places share a 360-px bar and „K.-o.-Runde“ needs its column's whole width, which is
+              also why the bar's words stop growing with the browser's text size. */}
           <span className="max-w-full truncate">{entry.label}</span>
         </NavigationLink>
       ))}
@@ -756,17 +757,10 @@ export function BackControl({ href }: { href: Route }) {
 /** The one question every way out of an editor holding unsaved changes asks, drawn once by the frame. */
 export function LeaveQuestion() {
   const asked = useAsked();
-  const open = {
-    isOpen: asked?.isOpen ?? false,
-    onOpenChange: (isOpen: boolean) => {
-      if (!isOpen) asked?.close();
-    },
-  };
   const onConfirm = () => {
     asked?.guard.discard();
     asked?.leave();
   };
-  // Mounted closed from the first render, and the asked state outlives the close, so its words stay while it fades.
   return (
     <ConfirmDialog
       question={
@@ -774,7 +768,7 @@ export function LeaveQuestion() {
           ? null
           : { verb: "discard", subject: COPY.template.changes, consequence: COPY.template.changesLost(asked.guard.count), tone: "danger" }
       }
-      open={open}
+      onClose={() => asked?.close()}
       onConfirm={onConfirm}
     />
   );

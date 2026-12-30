@@ -4,7 +4,7 @@ from typing import Any, Final
 
 from bson import ObjectId
 from pymongo.asynchronous.client_session import AsyncClientSession
-from pymongo.asynchronous.collection import AsyncCollection
+from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.photos.schemas import FLPictureKind
 from app.core.codes import Code
@@ -19,42 +19,24 @@ SPIEL_PHOTOS_MAX: Final = 30
 
 
 async def _insert(
-    *,
-    pictures_collection: AsyncCollection,
-    kind: FLPictureKind,
-    owner_id: ObjectId,
-    saison_id: str | None,
-    picture: Picture,
-    session: AsyncClientSession,
+    *, db: AsyncDatabase, kind: FLPictureKind, owner_id: ObjectId, saison_id: str | None, picture: Picture, session: AsyncClientSession
 ) -> None:
     document = {"kind": kind, "owner_id": owner_id, "saison_id": saison_id, **picture._asdict(), "reports": []}
-    await post_one_to_db(collection=pictures_collection, document=document, session=session)
+    await post_one_to_db(collection=db[Collection.PICTURES], document=document, session=session)
 
 
 async def replace_picture_in_session(
-    *,
-    pictures_collection: AsyncCollection,
-    kind: FLPictureKind,
-    owner_id: ObjectId,
-    picture: Picture,
-    session: AsyncClientSession,
+    *, db: AsyncDatabase, kind: FLPictureKind, owner_id: ObjectId, picture: Picture, session: AsyncClientSession
 ) -> None:
     """A pupil's photo or a club's logo in place of the standing one, whose open reports go with it."""
 
-    await remove_picture_in_session(pictures_collection=pictures_collection, db_filter={"owner_id": owner_id}, session=session)
-    await _insert(
-        pictures_collection=pictures_collection,
-        kind=kind,
-        owner_id=owner_id,
-        saison_id=None,
-        picture=picture,
-        session=session,
-    )
+    await remove_picture_in_session(db=db, db_filter={"owner_id": owner_id}, session=session)
+    await _insert(db=db, kind=kind, owner_id=owner_id, saison_id=None, picture=picture, session=session)
 
 
 async def add_match_picture_in_session(
     *,
-    pictures_collection: AsyncCollection,
+    db: AsyncDatabase,
     # Anchored by the caller, so the count below holds.
     spiel_id: ObjectId,
     saison_id: str,
@@ -63,29 +45,22 @@ async def add_match_picture_in_session(
 ) -> None:
     """One more picture of a match, refused `spiel_photos_full` past `SPIEL_PHOTOS_MAX`."""
 
-    if await pictures_collection.count_documents({"owner_id": spiel_id}, session=session) >= SPIEL_PHOTOS_MAX:
+    if await db[Collection.PICTURES].count_documents({"owner_id": spiel_id}, session=session) >= SPIEL_PHOTOS_MAX:
         raise APIError(
             HTTPStatus.CONFLICT,
             Code.SPIEL_PHOTOS_FULL,
             subject=Subject(path=("spiel_id",), location="path", bounds={"max": SPIEL_PHOTOS_MAX}),
         )
 
-    await _insert(
-        pictures_collection=pictures_collection,
-        kind="spiel",
-        owner_id=spiel_id,
-        saison_id=saison_id,
-        picture=picture,
-        session=session,
-    )
+    await _insert(db=db, kind="spiel", owner_id=spiel_id, saison_id=saison_id, picture=picture, session=session)
 
 
 async def remove_picture_in_session(
-    *, pictures_collection: AsyncCollection, db_filter: Mapping[str, Any], session: AsyncClientSession
+    *, db: AsyncDatabase, db_filter: Mapping[str, Any], session: AsyncClientSession
 ) -> Mapping[str, Any] | None:
     """The one picture `db_filter` names, its open reports going with it, answered without its bytes; `None` where none stands."""
 
-    return await pictures_collection.find_one_and_delete(db_filter, projection={"image": 0, "preview": 0}, session=session)
+    return await db[Collection.PICTURES].find_one_and_delete(db_filter, projection={"image": 0, "preview": 0}, session=session)
 
 
 def note_removal(journal: Journal, picture: Mapping[str, Any]) -> None:
@@ -96,20 +71,15 @@ def note_removal(journal: Journal, picture: Mapping[str, Any]) -> None:
 
 async def strip_the_saisons_pictures(
     *,
-    pictures_collection: AsyncCollection,
+    db: AsyncDatabase,
     saison_id: str,
-    # The caller has judged the season after ended, outside this session: a past season never reopens, so that still holds.
+    # The caller has judged the season due by the date, which no later write takes back.
     session: AsyncClientSession,
 ) -> None:
-    """Once the season after `saison_id` has ended, every picture of its matches, their open reports going with them."""
+    """Every picture of the season's matches, their open reports going with them."""
 
-    removed = await delete_many_from_db(collection=pictures_collection, db_filter={"saison_id": saison_id}, session=session)
+    removed = await delete_many_from_db(collection=db[Collection.PICTURES], db_filter={"saison_id": saison_id}, session=session)
     if removed.deleted_count:
         await record_act(
-            collection=pictures_collection,
-            action="retention.spiel_photos",
-            by=ACT_BY_SYSTEM,
-            saison_id=saison_id,
-            count=removed.deleted_count,
-            session=session,
+            db=db, action="retention.spiel_photos", by=ACT_BY_SYSTEM, saison_id=saison_id, count=removed.deleted_count, session=session
         )

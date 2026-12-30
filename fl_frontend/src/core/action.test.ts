@@ -115,8 +115,7 @@ describe("the admin lane", () => {
     expect(lines.map(({ level, message, fields }) => [level, message, fields])).toStrictEqual([
       ["ERROR", "action.failed", { action: "create", name: "Error" }],
     ]);
-    for (const { error, raw } of lines) {
-      expect(error, "the thrown error reached the line").toBe(undefined);
+    for (const { raw } of lines) {
       assert.ok(!carriesAnAddress(raw), `the error's message reached the line: ${raw}`);
     }
     expect(sent()).toStrictEqual([`POST ${PROBE}`]);

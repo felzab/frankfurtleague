@@ -10,27 +10,30 @@ described in the map. No document outside `.claude/` addresses an agent.
 ## Documents
 
 - **Describe the tree as it is, in the present tense**, naming only what exists. Never narrate an
-  edit ("was changed", "no longer", "now uses") or record what was removed. A present negative is a
-  fact like any other: "The list is not cached, because …".
+  edit ("was changed", "no longer", "now uses") or record what was removed.
+- **A section is for a reader who opens it at one moment**, such as a deploy that failed. Were a
+  sentence deleted, would that reader do something wrong? If not, delete it, one on what does not
+  exist or is not checked first.
+- **A step is a numbered line**, its reason half a sentence behind it.
 - **Say why, not what**: the reason a reader cannot get from the code, such as why this shape was
   chosen, what breaks otherwise, or what a caller may rely on.
 - **Point to code by its file path.** A line number goes stale with the next edit above it.
 - **One idea per sentence.** A sentence listing several things becomes a list.
 - **A heading names one topic a reader would search for**, unique in its document.
-- **A table cell holds a phrase.** Data that needs sentences is a list.
 - **Bold only for a run-in heading**, as here, and never capitals for emphasis.
-- **Spell every domain term as [the glossary](glossary.md) does**, and check its entry before first
-  writing it. A new term's entry says what the word is and where it lives in the code, nothing more.
-- **A never is one line in [the decisions record](decisions.md)**, added in the commit that takes
-  it, whose body holds its date and argument; the line has no date.
+- **Spell every domain term as [the glossary](glossary.md) does**, and check it there before first
+  writing it. A new term is a row of its tables: what it is and where it lives in the code. Only one
+  easily mixed up with another gets an entry.
+- **What is left out on purpose is one line in [the decisions record](decisions.md)**, added in the
+  commit that takes it, whose body holds its date and argument; the line has no date.
 - **A route's or a published model's docstring is its published description**: one or two sentences
   of what a caller may rely on. It names no source path or rule id, and never says how the code is
   built.
 
 ## Names
 
-- **German only for a thing of the league itself**, as the glossary's core entities and attributes
-  list them. The test: would the word stand in the league's rulebook if there were no website?
+- **German only for a thing of the league itself**, as the glossary's first part lists them. The
+  test: would the word stand in the league's rulebook if there were no website?
 - **Everything else is English**: what the website does (an account, a sign-in, a mail, a grant),
   every verb, adjective, predicate and state, every generic noun, and every particle beside an
   English word (`_at`, `_by`, `_until`, `_from`, `_since`, `_on`, `_after`). The German a visitor
@@ -79,18 +82,17 @@ docstring another document names as the home of a fact or its reason.
 
 ## Commit messages
 
-- **The subject is `Scope: what changed`**, sentence case after the scope, no trailing period, at
-  most 72 characters, where GitHub truncates a title. It says what is true once the commit lands
-  ("The list pages share one loader"): no imperative, no Conventional Commits. Two related changes
-  may share a subject joined by ", and".
-- **The scope is one of** `Frontend`, `Backend`, `Docs`, `Repo` (the gate, the checks, their
-  configuration and `.claude/`), `Ops` (deployment, images, nginx), `CI` (`.github/workflows/`),
-  `Database` (the data or its constraints), `Frontend deps` and `Backend deps`. A change reaching
-  several joins them (`Backend + Frontend`), and a rename takes its area's scope. Dependabot's
-  prefixes add `Frontend image` and `Backend image` for each Dockerfile's base images.
-- **The body is prose wrapped at about 76 characters**, one paragraph per area, led by its area. It
-  carries what the diff cannot: why, what was verified and how (with the exit code, never the word
-  "passing"), where an earlier assumption was wrong, and the alternative rejected. No emoji.
+- **The subject is `Scope: what changed`**, sentence case after the scope, no trailing period, about
+  72 characters at most, where GitHub cuts a title. It says what is true once the commit lands ("The
+  list pages share one loader"): no imperative, no Conventional Commits. Two related changes may
+  share a subject joined by ", and".
+- **The scope is the area it changes**: `Frontend`, `Backend`, `Database`, `Docs`, `Ops` (images,
+  nginx, the deploy), `CI` or `Repo` (the gate, the checks and `.claude/`), with `deps` behind it
+  for its packages, several joined by `+`.
+- **The body is prose wrapped at about 76 characters.** Only where a change reaches several areas
+  does each have its paragraph, led by its area. It carries what the diff cannot: why, what was
+  verified and how (with the exit code), where an earlier assumption was wrong, and the alternative
+  rejected. No emoji.
 - **A pushed commit message is never rewritten.** The pull request body corrects a false claim.
 
 ## Pull requests

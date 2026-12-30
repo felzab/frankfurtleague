@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Any
 
@@ -50,6 +51,7 @@ def stages(
     status: str,
     today: str,
     *,
+    spieltage: Sequence[FLSpieltag] = SPIELTAGE,
     unplayed: tuple[ObjectId, ...] = (FIRST, SECOND, FINALE),
     opening_spiel: FLLandingOpeningSpiel | None = None,
     podium: FLPodium | None = None,
@@ -61,7 +63,7 @@ def stages(
 
     return compose_stages(
         saison=FLSaisonRecord.model_validate(saison),
-        spieltage=SPIELTAGE,
+        spieltage=spieltage,
         unplayed=[(spieltag_id, None) for spieltag_id in unplayed],
         opening_spiel=opening_spiel,
         podium=podium,
@@ -126,6 +128,14 @@ def test_the_stage_a_running_saison_stands_at(
     assert answer.now is not None and (answer.now.stage, answer.now.running) == expected
     assert [spieltag.id for spieltag in answer.spieltage] == [FIRST, SECOND, FINALE]
     assert [spieltag.state for spieltag in answer.spieltage] == states
+
+
+def test_a_running_saison_whose_draw_was_taken_back_is_not_over():
+    """No stage reads as a season played to its end, which a late player's link and the line's marks both follow."""
+
+    now = stages("active", "2027-03-02", spieltage=(), unplayed=(), spielplan=None).now
+
+    assert now is not None and (now.stage, now.running) == ("spieltag", False)
 
 
 @pytest.mark.parametrize(

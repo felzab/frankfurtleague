@@ -12,7 +12,8 @@ from app.shared.schemas.responses import BaseReadModel
 # What a notice is about: an addition, a removal, a handover, or a holder's own address change.
 type FLGrantChange = Literal["granted", "revoked", "handover", "address"]
 
-# Where that change stands. `granted` never reaches `completed`, as no pass runs when an addition's wait ends.
+# Where that change stands: a removal and a handover are complete at once, and `granted` never is, as no pass runs when
+# an addition's wait ends.
 type FLGrantNoticeStage = Literal["started", "withdrawn", "completed"]
 
 
@@ -25,8 +26,6 @@ class FLGrantRecord(Anchored):
     # When the grant holds: the future while an addition waits, and the moment of the last address switch or handover, so a
     # session older than it holds nothing.
     effective_from: datetime
-    # When a waiting handover makes this row the owner's, stored only while one waits.
-    owner_from: datetime | None = None
 
 
 class FLGrantRow(BaseReadModel):
@@ -37,8 +36,6 @@ class FLGrantRow(BaseReadModel):
     admin_tier: FLAdminTier
     # A future one is an addition still waiting.
     effective_from: datetime
-    # Set exactly while a handover to this row waits, and stored only then.
-    owner_from: datetime | None = None
 
 
 class FLGrantsListResponse(BaseReadModel):
@@ -51,7 +48,3 @@ class FLGrantRemovedResponse(BaseReadModel):
     """The address a removal or a withdrawal took the grant from, as the sign-in folds it."""
 
     address: str
-
-
-class FLGrantHandoverPassResponse(BaseReadModel):
-    handed_over: int = Field(ge=0)

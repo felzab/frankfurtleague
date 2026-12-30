@@ -48,7 +48,8 @@ notice and the procedures in [`ops/runbooks.md`](ops/runbooks.md) stand as they 
   only the nameless row of [section 4](#4-what-is-published-and-on-what-basis) is published on this
   basis, with its spot on a line-up's pitch, which says where they played and not who they are. It
   is weighed as personal data, since teammates and classmates can very probably tell whose it is. No
-  birthdate reaches a public read, and anyone may object under Art. 21 or be erased by a mail.
+  birthdate reaches a public read, and anyone may object under Art. 21 or be erased by a mail. Of a
+  referee nothing is published on this basis: without their consent a match names „anonym“.
 - **Contract, Art. 6(1)(b), is the basis refused**: a minor may not be able to conclude alone the
   agreement it would rest on.
 - **Every participant answers for themselves, and nobody consents on anybody else's behalf.** A
@@ -58,24 +59,35 @@ notice and the procedures in [`ops/runbooks.md`](ops/runbooks.md) stand as they 
   enters their own birthdate there. There is no guardian workflow: the consent record names nobody
   else as its source.
 - **A contact seat's confirmation is a `Bestätigung` under Art. 6(1)(f), not an Einwilligung**; the
-  only consents on its block are the optional WhatsApp scope and the media answer
+  only consents on its block are WhatsApp and the media, each optional
   ([`glossary.md`](glossary.md#einwilligung--kenntnisnahme)).
 - **The minimum age is 16 for every seat, squad place and referee.** Whether a person may sign a
   team's contract is contractual capacity, which the league checks at the signing and this site does
-  not judge. A grant to the administration judges no age and stores no birthdate.
+  not judge. A referee under 18 needs their parents' consent, which this site tells them and never
+  asks for: the league settles it outside the site
+  ([`ops/runbooks.md`](ops/runbooks.md#32-before-a-referees-first-booking)). In which form, and how
+  long it is kept, waits for a lawyer.
+- **Administrators are adults, by the league's own rule.** A grant asks no birthdate, so whoever
+  adds an administrator sees to it
+  ([`ops/runbooks.md`](ops/runbooks.md#3-granting-or-revoking-admin-access)).
 - **No consent has an age floor of its own.** Every form taking one asks at least 16 already, so the
   name's, the media and the WhatsApp consent are each given alone from 16.
-- **Two consents cover what the league publishes of a person, the name's and the media one**, each
-  for this site and the league's Instagram account. Pupils and referees are asked both, the name
-  under the one label `2026-12-name-2`, and a contact person the media one alone. A pupil's older
-  yes, under `2026-11-name-kader-1`, covers this site alone.
+- **What the league publishes of a person rests on up to four consents, each given and withdrawn
+  alone**: the name on this site, the media on this site, the name on Instagram and the media on
+  Instagram. Pupils and referees are asked all four, a contact person the two for the media. A
+  contact person and a referee are asked for WhatsApp too, which publishes nothing. Every box starts
+  empty. The pupil's wording says what stands beside the name on this site, and the referee's that
+  the match's day, time and ground do, from their agreement to the booking on. The pupil's page
+  shows the name as the squad would, the surname its initial, since another person may have typed
+  it. The labels before 2027 asked one question for both places, but for `2026-11-name-kader-1`,
+  which asked the name for this site alone.
 - **Each consent choice keeps its own evidence**: when its person last set it, under which wording's
-  label, and on a withdrawal the grant it ended. Each label names one wording of its consent, frozen
-  with its words. Only the person's own act grants a choice or stamps evidence under a label. An
-  administrator's entry of a withdrawal the person asked for by mail, on „Widerrufe“, withholds the
-  named choices on every record the address holds and marks its evidence `via` `mail` in a label's
-  place, since the person read none of the league's words. It acts for the address the mail came
-  from alone, and
+  label, and on a withdrawal the grant it ended. Each label names what one kind of person was shown,
+  frozen with its words. Only the person's own act grants a choice or stamps evidence under a label.
+  An administrator's entry of a withdrawal the person asked for by mail, on „Widerrufe“, withholds
+  the named choices on every record the address holds and marks its evidence `via` `mail` in a
+  label's place, since the person read none of the league's words. It acts for the address the mail
+  came from alone, and
   [`ops/runbooks.md`](ops/runbooks.md#5-when-somebody-asks-for-their-data-or-asks-us-to-change-it)
   is the procedure. A label stamped before 2026-11-13 may name words its person was not shown.
 - **The WhatsApp groups' members gave their agreement at a meeting of the league**, which covers the
@@ -92,7 +104,7 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
 
 - **Applications and contact seats** (`bewerbungen`; `saison_teams.kontakte`).
   - Purpose and basis: admitting a school's team to a season and reaching it while the season runs;
-    Art. 6(1)(f), the WhatsApp scope and the media answer on consent.
+    Art. 6(1)(f), WhatsApp and the media on consent.
   - People and data: a school's contact persons per application and per season row. Each has a name,
     an address, a telephone number and the birthdate their own confirmation types, their
     confirmation or Widerspruch, and each consent choice with its evidence. Beside them, the
@@ -126,24 +138,24 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     - the role of Kapitän or Co-Kapitän, where a team's contact seat sets one;
     - the day the league released the pupil for play, which an administrator sets for a squad or one
       pupil;
-    - the publication scope and the media answer, with their evidence;
+    - each consent choice, with its evidence;
     - the registration link's entry, naming its team and season.
   - Recipients: administrators; the team's seats, of whom the Ansprechperson and the Stellvertretung
     decide an admission; the booked referee, who reads both squads for their fixture's report while
     the fixture takes one and its season runs; the public, as section 4 says; Meta, of the name and
     the media on Instagram (section 7).
 - **Referees** (`schiedsrichter`).
-  - Purpose and basis: booking and paying who officiates; Art. 6(1)(f), the name's publication and
-    media on consent.
+  - Purpose and basis: booking and paying who officiates; Art. 6(1)(f), the name's publication, the
+    media and WhatsApp on consent.
   - People and data: referees from 16. An administrator enters the address, the club the referee
     belongs to and the fee. A contact person of a club may instead enter the address alone, the club
     being their own, and the row keeps which club entered it, through any correction of the address.
-    An administrator later enters the licence's last day, as seen live in the DFBnet app, and when
-    they looked, beside their address until that day has passed. The referee's own confirmation
-    types their first and last name, telephone number and birthdate. Beside these, the consent
-    record with its evidence and the link. The address comes from the administrator or the club's
-    contact person, so it is taken from a third party (Art. 14). It is required, since the link,
-    which names the club that entered the referee, is how they learn of their entry (Art. 14(3)).
+    An administrator later enters the licence's last day, as seen live in the DFBnet app, and the
+    action log keeps who entered it and when. The referee's own confirmation types their first and
+    last name, telephone number and birthdate. Beside these, the consent record with its evidence
+    and the link. The address comes from the administrator or the club's contact person, so it is
+    taken from a third party (Art. 14). It is required, since the link, which names the club that
+    entered the referee, is how they learn of their entry (Art. 14(3)).
   - Recipients: administrators; the contact seats of the referee's club, who see on the team's
     overview a confirmed referee's name and the state of their entry and licence, and, for an
     unconfirmed referee the club entered, that state and the address as stored, a correction
@@ -178,16 +190,14 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     - an administrator's passkeys, no other account holding one, with their public key and the
       details the device reports, when each was set up and any name the holder gives one;
     - the per-address count of mails asked, under a keyed hash;
-    - an address change's two addresses, until it ends and its sign-in account has moved.
+    - the two addresses of a change an administrator started, until it ends.
   - Recipients: the person; administrators, of a non-holder's running change, both addresses; the
     owner alone, of a holder's; every holder by mail, its old address and its new one masked.
 - **Administration access and the ban list** (`grants`, `ban_list`).
   - Purpose and basis: who may administer the league, and refusing an address the league declined;
     Art. 6(1)(f).
-  - People and data: a grant's address and tier, in plain, a waiting addition's or handover's date
-    among them; a ban's barred address, in plain, its free-text reason and the last season it
-    covers. An administrator's address also stands on each referee row whose licence they looked at,
-    until that licence has run out.
+  - People and data: a grant's address and tier, in plain, a waiting addition's date among them; a
+    ban's barred address, in plain, its free-text reason and the day it was entered.
   - Recipients: administrators, of a grant's and a ban's rows. Every holder in effect and the person
     named, by mail, of each change of access. That mail names the address it concerns, save an
     erasure's, which names none, and it names nobody who acted.
@@ -195,11 +205,11 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
   - Purpose and basis: who did what, how many photos of a person the administration removed, which a
     ban is judged on, and repeating what a restore would undo; Art. 6(1)(f).
   - Data:
-    - in a log row, each act's who: an administrator by address, anyone else by role and team, or
-      the system's mark. Beside it the record's id, the season and the fixture's number it was
-      about, a label of other league data, a pass's count, a grant act's grantee by address and an
-      erasure's typed reference. The row also holds the `trace_id` joining it to the edge's line for
-      that request, stored and never served;
+    - in a log row, each act, a look at a referee's licence among them, and its who: an
+      administrator by address, anyone else by role and team, or the system's mark. Beside it the
+      record's id, the season and the fixture's number it was about, a label of other league data, a
+      pass's count, a grant act's grantee by address and an erasure's typed reference. The row also
+      holds the `trace_id` joining it to the edge's line for that request, stored and never served;
     - in a privacy line, its act, the random id joining an act's lines, the request's `trace_id` and
       record ids. An erasure's line adds its seats, a confirmed one with that seat's confirmation
       day, and each other field it took the person off, by row id and field name. A withdrawal's
@@ -221,9 +231,9 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     its reporter's GitHub account, read by those who maintain the repository.
   - Recipients: Resend, Google, private mailboxes, WhatsApp, Meta and GitHub (section 7); the other
     members of each WhatsApp group a person is in; every holder in effect, by mail, of a person
-    ending the WhatsApp, the media or the name consent, by their own withdrawal, own erasure or a
-    new registration's answer at its admission, naming the person, their club and season and, where
-    WhatsApp is among what they ended, their telephone number.
+    ending the consent to WhatsApp, to the media or to their name on Instagram, by their own
+    withdrawal, own erasure or a new registration's answer at its admission, naming the person,
+    their club and season and, where WhatsApp is among what they ended, their telephone number.
 - **Delivering the website** (the server's journal, the browser).
   - Purpose and basis: serving and protecting the site; Art. 6(1)(f), and § 25(2) Nr. 2 TDDDG for
     what is stored in or read from the browser.
@@ -270,7 +280,8 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
 - **A nameless starter stands on their spot of the pitch in a match's line-up**, as a named one
   does. A spot says where a pupil played and not who they are.
 - **A referee's name is published only on their own consent**, and on a fixture only once they
-  agreed to the booking. No fixture carries the referee's record id.
+  agreed to the booking. It then stands beside the match's day, time and ground before the match is
+  played, which the consent's words say. No fixture carries the referee's record id.
 - **A match's page publishes the clubs' line-ups from one hour before kick-off, with their formation
   and who starts on which spot, and, on an adopted report, each goal's and card's minute, side and
   pupil, which goal was an own goal and each card's colour.** Every pupil passes the squad's rule
@@ -280,11 +291,12 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
 - **A season's page „Torschützen“ publishes each scorer's goals of that season, under their club**,
   from the adopted reports, a pupil taken out of the squad since included. Every pupil passes the
   squad's rule above, and a nameless row shows its place, the club and the count alone.
-- **A photograph, a video or an interview needs its person's media consent.** A withdrawal takes it
-  down, as the notice promises: the code deletes the pupil's own photo, and the rest goes by hand.
+- **A photograph, a video or an interview needs its person's media consent for the place it is
+  shown.** A withdrawal takes it down, as the notice promises: the code deletes the pupil's own
+  photo, and the rest goes by hand.
 - **A pupil's own photo stands beside their published name alone**, in the squad, on the Torschützen
-  and in a match's line-ups. It therefore needs both consents, and either one's withdrawal deletes
-  it.
+  and in a match's line-ups. It therefore needs both consents for this site, and either one's
+  withdrawal deletes it.
 - **A match's pictures stand on the match's page**, under the rule of
   [`ops/runbooks.md`](ops/runbooks.md#29-match-pictures-and-taking-a-picture-down).
 - **A club's logo stands on its page, at its matches, in the Tabelle, on „Teams“ and on the start
@@ -315,8 +327,7 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     nobody; their entries on the line-ups of fixtures still to come are removed;
   - a pupil's own photo, its open reports going with it;
   - their address on every open report of a picture, the report itself standing;
-  - their address wherever the action log names it, or as who looked at a referee's licence,
-    replaced by the marker naming nobody;
+  - their address wherever the action log names it, replaced by the marker naming nobody;
   - every reason typed in a fixture answer from a seat they hold, found by team, season and seat,
     with their seats' links, save an accepted application's (below);
   - every mail owed or sent to them but the deletion link that asked for the erasure and the notice
@@ -380,49 +391,54 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
 Each bound is read from the symbol beside it; nothing compares this table with the notice's. A
 bound's conditions follow the table.
 
-| Store                                                          | Bound                                                                                     | Enforced by                                                                                                                                                                              |
-| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| An application not every seat confirmed                        | An unconfirmed seat's 14 days                                                             | `fl_backend/app/shared/schemas/bounds.py :: CONFIRMATION_DEADLINE_DAYS`, `fl_backend/app/api/bewerbungen/services.py :: build_deletion_filter`                                           |
-| An application undecided at its season's start                 | Its season's start, once the season is active                                             | `fl_backend/app/api/bewerbungen/system_router.py :: sweep_saison`                                                                                                                        |
-| A declined application                                         | 14 days after the decision                                                                | `fl_backend/app/api/bewerbungen/system_router.py :: sweep_saison`                                                                                                                        |
-| An accepted application                                        | The end of a later season                                                                 | `fl_backend/app/api/bewerbungen/system_router.py :: sweep_saison`                                                                                                                        |
-| A season row's contact seats                                   | The end of the season after theirs                                                        | `fl_backend/app/api/saisons/system_router.py :: sweep_saison_retention`                                                                                                                  |
-| A season row's unconfirmed seat                                | Its own 14 days                                                                           | `fl_backend/app/api/bewerbungen/services.py :: lapsed_seats`, `fl_backend/app/api/saisons/system_router.py :: sweep_saison_retention`                                                    |
-| Fixture answers and match reports                              | The league's record                                                                       | `fl_backend/app/api/saisons/system_router.py :: strip_the_spielbestaetigungen`, `:: strip_the_spielberichte`                                                                             |
-| An unconfirmed registration                                    | 14 days from the link                                                                     | `fl_backend/app/shared/schemas/bounds.py :: CONFIRMATION_DEADLINE_DAYS`, `fl_backend/app/api/registrierungen/services.py :: build_unconfirmed_filter`                                    |
-| A registration undecided at its season's end                   | Its season's end                                                                          | `fl_backend/app/api/registrierungen/system_router.py :: sweep_registrierungen`, `fl_backend/app/api/registrierungen/services.py :: build_undecided_filter`                               |
-| A declined registration                                        | 14 days after the decision                                                                | `:: build_decline_filter`                                                                                                                                                                |
-| An admitted registration                                       | The admission                                                                             | `fl_backend/app/api/registrierungen/person_router.py :: admit`                                                                                                                           |
-| A pupil                                                        | A season after their last squad season                                                    | `fl_frontend/src/features/spieler/sweep.ts :: runErasureSweep`                                                                                                                           |
-| A registration link's entry                                    | No period                                                                                 | Nothing deletes it; the link itself ends by `fl_backend/app/api/registrierungen/services.py :: saison_takes_registrierungen`                                                             |
-| A referee unconfirmed                                          | 14 days from the latest link                                                              | `fl_backend/app/shared/schemas/bounds.py :: CONFIRMATION_DEADLINE_DAYS`, `fl_backend/app/api/schiedsrichter/system_router.py :: sweep_schiedsrichter`                                    |
-| A confirmed referee                                            | An administrator's deletion of the row or the referee's request                           | `fl_backend/app/api/identity/crud.py :: erase_everything`                                                                                                                                |
-| An administrator's address beside a licence they looked at     | Until the licence's last day has passed, or the administrator's erasure                   | `fl_backend/app/api/schiedsrichter/system_router.py :: sweep_schiedsrichter`, `fl_backend/app/api/identity/crud.py :: take_the_address_off_licence_looks_in_session`                     |
-| A ban                                                          | Five full seasons after its own                                                           | `fl_backend/app/shared/schemas/bounds.py :: BAN_DURATION_SAISONS`                                                                                                                        |
-| A grant                                                        | Its removal or an erasure, a waiting addition's withdrawal too                            | `fl_backend/app/api/grants/admin_router.py :: delete_grant`                                                                                                                              |
-| An address change                                              | 30 days after its end                                                                     | `fl_backend/app/shared/schemas/bounds.py :: ADDRESS_CHANGE_VALID_HOURS`, `:: ADDRESS_CHANGE_RETENTION_DAYS`                                                                              |
-| A sign-in account                                              | An hour after no record holds it                                                          | `fl_frontend/src/features/account/sweep.ts :: runAccountSweep`                                                                                                                           |
-| An administrator's passkeys                                    | The grant's removal or an erasure; at the latest an hour after no grant holds the address | `fl_frontend/src/core/auth/passkeys.ts :: deletePasskeysAt`, `fl_frontend/src/core/auth/accounts.ts :: deleteAccountFor`, `fl_frontend/src/features/account/sweep.ts :: runAccountSweep` |
-| A session                                                      | 14 days after its last use                                                                | `fl_frontend/src/core/sessionLifetimes.ts :: SESSION_EXPIRES_IN_DAYS`, [`ops/runbooks.md`](ops/runbooks.md#14-the-auth-databases-indexes)                                                |
-| A sign-in code; an address's mails asked                       | 10 minutes; an hour a mail asked                                                          | `fl_frontend/src/core/signInCode.ts :: CODE_VALIDITY_MINUTES`, `:: CODE_MAIL_WINDOW_HOURS`, [`ops/runbooks.md`](ops/runbooks.md#14-the-auth-databases-indexes)                           |
-| A Postausgang row                                              | 30 days after it is sent or given up                                                      | `fl_backend/app/api/outbox/services.py :: RETENTION`, `:: row_of`                                                                                                                        |
-| Mail to the league; messages on WhatsApp, Instagram or Threads | As soon as its matter is closed                                                           | The hand of whoever reads it for the league; no setting deletes it                                                                                                                       |
-| A place in the WhatsApp groups                                 | Until the person's seat ends or they withdraw                                             | The hand of an organiser; nothing in the code reaches WhatsApp                                                                                                                           |
-| A pupil's own photo                                            | With its pupil; sooner its removal or either consent's withdrawal                         | `fl_backend/app/api/spieler/crud.py :: erase_person_in_session`, `fl_backend/app/api/account/services.py :: end_the_photo_in_session`                                                    |
-| A match's pictures                                             | The end of the season after theirs; sooner by hand                                        | `fl_backend/app/api/photos/crud.py :: strip_the_saisons_pictures`                                                                                                                        |
-| A picture's report                                             | Its decision or its picture's removal                                                     | `fl_backend/app/api/photos/reports.py :: decline_report`, `:: remove_for_the_administration`                                                                                             |
-| Names, photos, videos and interviews on Instagram              | Until the person withdraws or asks for erasure                                            | The hand of an organiser; nothing in the code reaches Instagram                                                                                                                          |
-| A vulnerability report at GitHub                               | No period                                                                                 | Nothing here deletes it; a published advisory only GitHub Support                                                                                                                        |
-| A mailbox's document                                           | An hour after the last press                                                              | `fl_backend/app/shared/schemas/bounds.py :: MAILBOX_ANCHOR_RETENTION_SECONDS`, `fl_backend/app/core/constraints.py :: TTL_INDEXES`                                                       |
-| The action log                                                 | 12 months a row                                                                           | `fl_backend/app/shared/schemas/bounds.py :: ACTION_LOG_ENTRY_RETENTION_SECONDS`                                                                                                          |
-| The server's journal                                           | The journal's own age limit                                                               | `docker-compose.yml :: x-logging`, `scripts/ops/deploy.sh :: JOURNAL_SETTINGS`, [`ops/runbooks.md`](ops/runbooks.md#7-the-journals-age-limit)                                            |
+| Store                                                          | Bound                                                                                                               | Enforced by                                                                                                                                                                              |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| An application a signatory left unconfirmed                    | That seat's 14 days                                                                                                 | `fl_backend/app/shared/schemas/bounds.py :: CONFIRMATION_DEADLINE_DAYS`, `fl_backend/app/api/bewerbungen/services.py :: build_deletion_filter`                                           |
+| An application's unconfirmed Trainer                           | The seat's own 14 days                                                                                              | `fl_backend/app/api/bewerbungen/services.py :: build_lapsed_trainer_filter`                                                                                                              |
+| An application undecided at its season's start                 | Its season's start, once the season is active, or the end of its season's year                                      | `fl_backend/app/api/bewerbungen/system_router.py :: sweep_saison`                                                                                                                        |
+| A declined application                                         | 14 days after the decision                                                                                          | `fl_backend/app/api/bewerbungen/system_router.py :: sweep_saison`                                                                                                                        |
+| An accepted application                                        | 31 December of the year after its season                                                                            | `fl_backend/app/shared/retention.py :: oldest_kept_saison_id`, `fl_backend/app/api/bewerbungen/system_router.py :: sweep_saison`                                                         |
+| A season row's contact seats                                   | 31 December of the year after its season                                                                            | `fl_backend/app/shared/retention.py :: oldest_kept_saison_id`, `fl_backend/app/api/saisons/system_router.py :: sweep_saison_retention`                                                   |
+| A season row's unconfirmed seat                                | Its own 14 days                                                                                                     | `fl_backend/app/api/bewerbungen/services.py :: lapsed_seats`, `fl_backend/app/api/saisons/system_router.py :: sweep_saison_retention`                                                    |
+| Fixture answers and match reports                              | The league's record                                                                                                 | `fl_backend/app/api/saisons/system_router.py :: strip_the_spielbestaetigungen`, `:: strip_the_spielberichte`                                                                             |
+| An unconfirmed registration                                    | 14 days from the link                                                                                               | `fl_backend/app/shared/schemas/bounds.py :: CONFIRMATION_DEADLINE_DAYS`, `fl_backend/app/api/registrierungen/services.py :: build_unconfirmed_filter`                                    |
+| A registration undecided at its season's end                   | Its season's end, the end of its season's year at the latest, or the day its team leaves the season                 | `fl_backend/app/api/registrierungen/system_router.py :: sweep_registrierungen`, `fl_backend/app/api/registrierungen/services.py :: build_undecided_filter`                               |
+| A declined registration                                        | 14 days after the decision                                                                                          | `:: build_decline_filter`                                                                                                                                                                |
+| An admitted registration                                       | The admission                                                                                                       | `fl_backend/app/api/registrierungen/person_router.py :: admit`                                                                                                                           |
+| A pupil                                                        | 31 December of the year after their last squad season                                                               | `fl_backend/app/shared/retention.py :: oldest_kept_saison_id`, `fl_backend/app/api/identity/services.py :: erasure_due`                                                                  |
+| A registration link's entry                                    | 31 December of the year after its season                                                                            | `fl_backend/app/shared/retention.py :: oldest_kept_saison_id`, `fl_backend/app/api/saisons/system_router.py :: sweep_saison_retention`                                                   |
+| A referee unconfirmed                                          | 14 days from the latest link                                                                                        | `fl_backend/app/shared/schemas/bounds.py :: CONFIRMATION_DEADLINE_DAYS`, `fl_backend/app/api/schiedsrichter/system_router.py :: sweep_schiedsrichter`                                    |
+| A confirmed referee                                            | 31 December of the year after the last season they are booked in, or after their confirmation where none books them | `fl_backend/app/shared/retention.py :: oldest_kept_saison_id`, `fl_backend/app/api/schiedsrichter/services.py :: build_unbooked_due_pipeline`                                            |
+| A ban                                                          | 31 December, five years after the year it was entered in                                                            | `fl_backend/app/shared/schemas/bounds.py :: BAN_DURATION_YEARS`, `fl_backend/app/api/ban_list/services.py :: build_lapsed_bans_filter`                                                   |
+| A grant                                                        | Its removal or an erasure, a waiting addition's withdrawal too                                                      | `fl_backend/app/api/grants/admin_router.py :: delete_grant`                                                                                                                              |
+| An address change                                              | 30 days after its end                                                                                               | `fl_backend/app/shared/schemas/bounds.py :: ADDRESS_CHANGE_VALID_HOURS`, `:: ADDRESS_CHANGE_RETENTION_DAYS`                                                                              |
+| A sign-in account                                              | An hour after no record holds it                                                                                    | `fl_frontend/src/features/account/sweep.ts :: runAccountSweep`                                                                                                                           |
+| An administrator's passkeys                                    | The grant's removal or an erasure; at the latest an hour after no grant holds the address                           | `fl_frontend/src/core/auth/passkeys.ts :: deletePasskeysAt`, `fl_frontend/src/core/auth/accounts.ts :: deleteAccountFor`, `fl_frontend/src/features/account/sweep.ts :: runAccountSweep` |
+| A session                                                      | 14 days after its last use                                                                                          | `fl_frontend/src/core/sessionLifetimes.ts :: SESSION_EXPIRES_IN_DAYS`, [`ops/runbooks.md`](ops/runbooks.md#14-the-auth-databases-indexes)                                                |
+| A sign-in code; an address's mails asked                       | 10 minutes; an hour a mail asked                                                                                    | `fl_frontend/src/core/signInCode.ts :: CODE_VALIDITY_MINUTES`, `:: CODE_MAIL_WINDOW_HOURS`, [`ops/runbooks.md`](ops/runbooks.md#14-the-auth-databases-indexes)                           |
+| A Postausgang row                                              | 30 days after it is sent or given up                                                                                | `fl_backend/app/api/outbox/services.py :: RETENTION`, `:: row_of`                                                                                                                        |
+| Mail to the league; messages on WhatsApp, Instagram or Threads | As soon as its matter is closed                                                                                     | The hand of whoever reads it for the league; no setting deletes it                                                                                                                       |
+| A place in the WhatsApp groups                                 | Until the person's seat ends, they stop refereeing or they withdraw                                                 | The hand of an organiser; nothing in the code reaches WhatsApp                                                                                                                           |
+| A pupil's own photo                                            | With its pupil; sooner its removal or the withdrawal of either consent for this site                                | `fl_backend/app/api/spieler/crud.py :: erase_person_in_session`, `fl_backend/app/api/account/services.py :: end_the_photo_in_session`                                                    |
+| A match's pictures                                             | 31 December of the year after its season; sooner by hand                                                            | `fl_backend/app/api/photos/crud.py :: strip_the_saisons_pictures`                                                                                                                        |
+| A picture's report                                             | Its decision or its picture's removal                                                                               | `fl_backend/app/api/photos/reports.py :: decline_report`, `:: remove_for_the_administration`                                                                                             |
+| Names, photos, videos and interviews on Instagram              | Until the person withdraws or asks for erasure                                                                      | The hand of an organiser; nothing in the code reaches Instagram                                                                                                                          |
+| A vulnerability report at GitHub                               | No period                                                                                                           | Nothing here deletes it; a published advisory only GitHub Support                                                                                                                        |
+| A mailbox's document                                           | An hour after the last press                                                                                        | `fl_backend/app/shared/schemas/bounds.py :: MAILBOX_ANCHOR_RETENTION_SECONDS`, `fl_backend/app/core/constraints.py :: TTL_INDEXES`                                                       |
+| The action log                                                 | 12 months a row                                                                                                     | `fl_backend/app/shared/schemas/bounds.py :: ACTION_LOG_ENTRY_RETENTION_SECONDS`                                                                                                          |
+| The server's journal                                           | The journal's own age limit                                                                                         | `docker-compose.yml :: x-logging`, `scripts/ops/deploy.sh :: JOURNAL_SETTINGS`, [`ops/runbooks.md`](ops/runbooks.md#7-the-journals-age-limit)                                            |
 
-- **An application not every seat confirmed** goes whether or not the Ansprechperson's mail arrived.
-  Each person who confirmed a seat is owed the deletion notice in that same write, save one who
-  holds a confirmed seat in another open application of the season or a seat of a club in it.
+- **An application a signatory left unconfirmed** goes whether or not the Ansprechperson's mail
+  arrived. A Trainer's seat is emptied alone, and the application stands without it. Each person who
+  confirmed a seat is owed the deletion notice in that same write, save one who holds a confirmed
+  seat in another open application of the season or a seat of a club in it.
 - **An application undecided at its season's start** goes whatever was confirmed, by the first
   hourly pass that finds the season active on its start date or later. A planned season keeps its
-  applications past that date, since it still accepts them. The notice is owed as above.
+  applications past that date, since it still accepts them, until its year is over. The notice is
+  owed as above.
+- **What ends with the year after its season** goes with the first hourly pass of the new year,
+  whatever any season's status: an id is its season's year, so on 1 January 2029 everything of 2027
+  goes. The match results, and the teams, stay as the league's record without a name.
 - **A season row's unconfirmed seat** is emptied by the first hourly pass past its bound, whatever
   the season's status, its link and any reason typed from it with it.
 - **Fixture answers and match reports** lose their reasons and remarks when the season row's contact
@@ -431,11 +447,9 @@ bound's conditions follow the table.
   with it, in the admission's own transaction.
 - **A referee unconfirmed** is erased by the first hourly pass past its stored deadline's day. A
   referee's Widerspruch erases the entry in its own write, as a contact seat's empties the seat.
-- **An administrator's address beside a licence** goes with the referees' first hourly pass after
-  the licence's last day, and the day of the look stays.
-- **An address change**'s links each last 24 hours, and a lapsed change is ended within the hour. An
-  ended change keeps its two addresses only until its sign-in account has moved to the new one, at
-  the confirming press or by the next hourly pass. It then keeps no address.
+- **An address change** a person makes for themselves is stored nowhere but in the action log. One
+  an administrator starts has a link lasting 24 hours, is ended within the hour once it lapses, and
+  keeps no address once ended.
 - **A sign-in account** counts a league record or a grant as holding the address, and never a ban.
 - **An administrator's passkeys** take the sessions they made with them, and a waiting addition's
   withdrawal deletes them as a removal does. The hourly account sweep takes those an address keeps
@@ -474,10 +488,9 @@ bound's conditions follow the table.
   mail states. A move mailing none keeps the stored deadline, so a registration nobody can confirm
   is kept no day longer for the move. A move mails none where the new mailbox holds its three links
   or the registration's link is over.
-- **A ban removes itself on the league's calendar rather than a count of days**, at the activation
-  that passes its bound: somebody too young stays barred until too old. Its row goes with no
-  message. The one sent at the ban goes to an address holding a sign-in account alone, and names its
-  season, its reason and how to object. A lift mails nobody.
+- **A ban ends on a day the ban's own mail names**, long enough that somebody too young stays barred
+  until too old. Its row goes with no message. The one sent at the ban goes to an address holding a
+  sign-in account alone, and names its last day, its reason and how to object. A lift mails nobody.
 
 ## 7. Processors and third parties
 
@@ -534,12 +547,13 @@ each was last read.
   - What reaches it: the numbers and messages of the people the league writes to there. The league
     deletes a message once its matter is closed
     ([`ops/runbooks.md`](ops/runbooks.md#5-when-somebody-asks-for-their-data-or-asks-us-to-change-it)),
-    and what WhatsApp and a group's other members keep is beyond reach. A contact person who allows
-    WhatsApp may also be added to the league's WhatsApp community, in a group for each Gruppe of the
-    season and in others. Each group's other members see their name and number, and so are
-    recipients of them too. A withdrawal of the WhatsApp consent also takes the person out of the
-    groups, and so does the end of their seat. Nothing in the code reaches WhatsApp, so that is a
-    step by hand, on the occasions
+    and what WhatsApp and a group's other members keep is beyond reach. A contact person or a
+    referee who allows WhatsApp may also be added to the league's WhatsApp community: a contact
+    person in a group for each Gruppe of the season, either in others. Each group's other members
+    see their name and number, and so are recipients of them too. A withdrawal of the WhatsApp
+    consent also takes the person out of the groups, and so does the end of their seat or of their
+    work as a referee. Nothing in the code reaches WhatsApp, so that is a step by hand, on the
+    occasions
     [`ops/runbooks.md`](ops/runbooks.md#28-ending-the-leagues-whatsapp-contact-with-a-person) lists.
     An organiser learns of an own withdrawal or an own erasure by the holders' notice (section 3).
   - Agreement: **none**: a gap accepted, the consent's line naming the channel.
@@ -604,16 +618,38 @@ Beside the list:
 - **Integrity and recovery.** Daily snapshots; the privacy lines naming what a restore undid
   ([`ops/runbooks.md`](ops/runbooks.md#13-after-a-restore-from-a-snapshot)); the breach procedure in
   [`ops/runbooks.md`](ops/runbooks.md#6-when-personal-data-has-been-exposed).
-- **Copies of production's data.** No copy of production's data stands on any other machine (the
-  owner, 2026-11-16).
+- **Copies of production's data.** One copy is made on the server before a change of the stored
+  data, readable by root alone and deleted by the server itself within three days
+  ([`ops/runbooks.md`](ops/runbooks.md#the-copy-before-a-migration)). No other machine holds one.
+
+### Whether an impact assessment is needed
+
+**The project's own answer is no, and the board has yet to confirm it.** Art. 35 DSGVO asks for a
+data protection impact assessment where a processing is likely to carry a high risk, and the
+authorities ask that the answer is written down either way
+([DSK Kurzpapier 5](https://www.datenschutzkonferenz-online.de/media/kp/dsk_kpnr_5.pdf), read
+2026-12-29). None of Art. 35(3)'s three cases is met:
+
+- nobody is scored or judged by a program, and no decision about a person is taken by one;
+- no special category of data is asked for, and none is needed: no health data, and a photo is shown
+  and never evaluated;
+- no public place is watched.
+
+**What speaks for one is weighed**: some of the pupils, contact people and referees are 16 or 17,
+such a referee's published name says where they will be and when, and results stand on the internet
+for years. Against it stand about 720 pupils a season in one city, a name published by consent
+alone, photos by a consent of their own, a birthdate and an address published never, and an erasure
+that reaches every record. The answer is looked at again when the league asks for a new kind of
+data, publishes more about a person, or hands data to a new kind of recipient.
 
 ## 9. The deletion concept
 
-Every store of section 6 but a registration link's entry and a vulnerability report, which nothing
-here deletes, ends by one of four triggers:
+Every store of section 6 but a vulnerability report, which nothing here deletes, ends by one of four
+triggers:
 
 - **A clock from a stored day**, judged by a TTL index, an hourly pass or journald's age limit.
-- **A condition on the league's calendar**, a season's `status`, never a count of days.
+- **The league's calendar**, 31 December of a year counted from a season's or a ban's, or a season's
+  `status`.
 - **A person's request**, a withdrawal or the erasure of section 5.
 - **The purpose standing**, ended by a decision or, for a message, a WhatsApp group and what stands
   on Instagram, by hand.

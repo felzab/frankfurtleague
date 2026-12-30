@@ -5,14 +5,13 @@ from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping
 from contextlib import asynccontextmanager, nullcontext
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Any, get_args, get_type_hints
+from typing import Any
 from zoneinfo import ZoneInfo
 
 from bson import ObjectId
 from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.api.account.person_router import delete_address_change as stop_on_the_account_page
 from app.api.account.person_router import get_address_change, post_address_change
 from app.api.address_change.admin_router import (
     delete_address_change,
@@ -27,7 +26,7 @@ from app.api.address_change.schemas import (
 )
 from app.api.address_change.services import build_address_filter
 from app.api.address_change.system_router import sweep_address_change
-from app.api.outbox.schemas import FLAddressChangeLinkData, FLAddressChangeNoticeData
+from app.api.outbox.schemas import FLOutboxHandoutPayload
 from app.api.outbox.services import final_update
 from app.api.outbox.system_router import post_handout
 from app.core.collections import Collection
@@ -35,13 +34,11 @@ from app.shared.folding import sign_in_identifier
 from app.shared.schemas.bounds import ADDRESS_CHANGE_WAITING_PERIOD_DAYS
 from app.shared.schemas.confirmation import FLTokenPayload
 from app.shared.schemas.kontakt import FLEmailPayload
-from app.shared.schemas.literals import FLAdminTier
 from tests import documents
 from tests.acts import acting_as
 from tests.config import ADMINISTRATORS, GRANTED_FROM, build_test_config, grants_for_the_suite
 from tests.database import a_clean_database
-from tests.handles import wired
-from tests.records import record_collections
+from tests.handles import replacing
 from tests.session_headers import verified_actor
 from tests.stored import the_row
 
@@ -59,7 +56,7 @@ NEW_EMAIL = "lenore.q@neupost.example.org"
 OTHER_EMAIL = "jonte.wirbelauer@schule.example"
 FOREIGN_EMAIL = "fremd@anderswo.example"
 
-OWNER, ADMIN, SECOND_ADMIN, THIRD_ADMIN = ADMINISTRATORS
+OWNER, ADMIN, SECOND_ADMIN, _ = ADMINISTRATORS
 
 SPIELER_OID = ObjectId("6890a1b2c3d4e5f607850001")
 OTHER_OID = ObjectId("6890a1b2c3d4e5f607850002")
@@ -98,8 +95,8 @@ def registrierung(registrierung_id: ObjectId, team_id: ObjectId, *, confirmed: b
             birth_date="2009-05-04",
             today="2126-03-31",
             at="2126-03-31T08:00:00+00:00",
-            scope="internal",
-            media=False,
+            website_name=False,
+            website_media=False,
         )
         if confirmed
         else None,
@@ -126,9 +123,7 @@ async def _seed(database: AsyncDatabase, *, pupil: bool, records: bool) -> None:
                 email=EMAIL,
                 name="Lenore Quastenbach",
                 default_payment=20,
-                einwilligung=documents.own_einwilligung_document(
-                    text_versions=documents.SCHIEDSRICHTER_TEXT_VERSIONS, confirmed_at="2126-03-02"
-                ),
+                einwilligung=documents.own_einwilligung_document(text_version=documents.SCHIEDSRICHTER_TEXT_VERSION, confirmed_at="2126-03-02"),
                 confirmation={"token_hashes": ["c" * 64], "sent_at": "2126-03-01", "deadline": "2126-03-15"},
             ),
             # Entered by an administrator under the same address, never confirmed and since retired, as one address holds
@@ -211,39 +206,34 @@ async def _seed(database: AsyncDatabase, *, pupil: bool, records: bool) -> None:
 async def on_a_person(
     url: str, database_name: str, *, pupil: bool = True, records: bool = True, stores_a_refused_shape: str | None = None
 ) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
-    async with a_clean_database(url, database_name, constraints=True, stores_a_refused_shape=stores_a_refused_shape) as (client, database):
+    async with a_clean_database(url, database_name, stores_a_refused_shape=stores_a_refused_shape) as (client, database):
         await _seed(database, pupil=pupil, records=records)
         yield database, client
 
 
-async def granted(database: AsyncDatabase, address: str = EMAIL, *, admin_tier: str = "administration") -> ObjectId:
+async def granted(database: AsyncDatabase, address: str = EMAIL) -> ObjectId:
     """A grant at `address`, written as a hand-written grant is, before the clock's first sight of it."""
 
     grant_id = ObjectId()
-    await database[Collection.GRANTS].insert_one(documents.grant_document(address, admin_tier, effective_from=GRANTED_FROM, _id=grant_id))
+    await database[Collection.GRANTS].insert_one(documents.grant_document(address, "administration", effective_from=GRANTED_FROM, _id=grant_id))
 
     return grant_id
 
 
 def call(handler: Callable[..., Awaitable[Any]], database: AsyncDatabase, client: AsyncMongoClient, **given: Any) -> Awaitable[Any]:
-    """The handler with each collection it names taken off `database`, acting as the suite's first administrator or its person."""
+    """The handler over `database`, acting as the suite's first administrator or its person.
+
+    A value `given` under a collection's name stands in for that collection.
+    """
 
     supplied: dict[str, Any] = {}
-    handles = wired(handler, database)
+    db = replacing(database, **{name: value for name, value in given.items() if name in set(Collection)})
     parameters = inspect.signature(handler).parameters
     for name in parameters:
         if name in given:
             supplied[name] = given[name]
-        elif name.endswith("_collection"):
-            supplied[name] = handles[name]
-        elif name == "records":
-            supplied[name] = record_collections(database)
-        elif name == "collections":
-            # The class the handler declares as its own dependency, each field taken off `database` by its name.
-            bundle = get_args(get_type_hints(handler, include_extras=True)[name])[0]
-            supplied[name] = bundle(**wired(bundle, database))
         elif name == "db":
-            supplied[name] = client
+            supplied[name] = db
         elif name == "config":
             supplied[name] = build_test_config()
         elif name in ("germany_now", "now"):
@@ -284,8 +274,6 @@ class Minted:
     id: ObjectId
     token: str | None
     stop_token: str | None
-    # The `holder` each link's mail carried, keyed as the link is: the tier whose wait the mail words.
-    holders: Mapping[str, FLAdminTier | None]
 
 
 async def the_live_change(database: AsyncDatabase, address: str) -> ObjectId:
@@ -296,17 +284,14 @@ async def the_live_change(database: AsyncDatabase, address: str) -> ObjectId:
     return live["_id"]
 
 
-async def handed_out(database: AsyncDatabase, client: AsyncMongoClient, address_change_id: ObjectId, *, now: datetime = NOW) -> Minted:
+async def handed_out(database: AsyncDatabase, address_change_id: ObjectId, *, now: datetime = NOW) -> Minted:
     """The links owed at `now`, minted by the real hand-out and settled as sent; any other mail it claimed is left owed and free."""
 
     # Claim after claim until one holds nothing, each holding its rows past the next: a page of older mail comes first.
     mails = []
-    while (claim := await post_handout(**wired(post_handout, database), db=database, db_client=client, germany_now=now)).mails:
+    while (claim := await post_handout(handout_data=FLOutboxHandoutPayload(began_at=now), db=database, germany_now=now)).mails:
         mails += claim.mails
     links = {_LINKS[mail.data.kind]: mail.token for mail in mails if mail.data.kind in _LINKS}
-    holders: dict[str, FLAdminTier | None] = {
-        _LINKS[mail.data.kind]: mail.data.holder for mail in mails if isinstance(mail.data, FLAddressChangeLinkData | FLAddressChangeNoticeData)
-    }
     held = [mail.id for mail in mails if mail.data.kind in _LINKS]
     others = [mail.id for mail in mails if mail.data.kind not in _LINKS]
     if held:
@@ -316,39 +301,26 @@ async def handed_out(database: AsyncDatabase, client: AsyncMongoClient, address_
             {"_id": {"$in": others}}, {"$set": {"lease": None, "leased_until": None}, "$inc": {"attempts": -1}}
         )
 
-    return Minted(id=address_change_id, token=links.get("token"), stop_token=links.get("stop_token"), holders=holders)
+    return Minted(id=address_change_id, token=links.get("token"), stop_token=links.get("stop_token"))
 
 
-async def start(database: AsyncDatabase, client: AsyncMongoClient, *, email: str = NEW_EMAIL, released: bool = True, **given: Any) -> Minted:
-    """The person's start and, unless `released` is off, the confirmation through the address on file's link that owes the new one its link."""
+def move(database: AsyncDatabase, client: AsyncMongoClient, *, email: str = NEW_EMAIL, **given: Any) -> Awaitable[Any]:
+    """The person's own change, both mailboxes proved, which the frontend sees to."""
 
-    now = given.get("germany_now", NOW)
-    await call(post_address_change, database, client, address_change_data=FLEmailPayload(email=email), **given)
-    started = await handed_out(database, client, await the_live_change(database, given.get("identifier", EMAIL)), now=now)
-    if not released:
-        return started
-
-    await answer(database, client, started.stop_token, germany_now=now)
-    confirmed = await handed_out(database, client, started.id, now=now)
-
-    return Minted(id=started.id, token=confirmed.token, stop_token=started.stop_token, holders={**started.holders, **confirmed.holders})
+    return call(post_address_change, database, client, address_change_data=FLEmailPayload(email=email), **given)
 
 
-def stop_here(database: AsyncDatabase, client: AsyncMongoClient, **given: Any) -> Awaitable[Any]:
-    return call(stop_on_the_account_page, database, client, **given)
+async def start(database: AsyncDatabase, client: AsyncMongoClient, *, address: str = EMAIL, email: str = NEW_EMAIL, **given: Any) -> Minted:
+    """An administrator's start for a lost mailbox, with both mails' links handed out."""
 
-
-async def administrator_starts(
-    database: AsyncDatabase, client: AsyncMongoClient, *, address: str = EMAIL, email: str = NEW_EMAIL, **given: Any
-) -> Minted:
     payload = FLAddressChangeAdminPayload.model_validate({"address": address, "email": email})
     await call(post_address_change_admin, database, client, address_change_data=payload, **given)
-    return await handed_out(database, client, await the_live_change(database, address), now=given.get("germany_now", NOW))
+    return await handed_out(database, await the_live_change(database, address), now=given.get("germany_now", NOW))
 
 
 async def resend(database: AsyncDatabase, client: AsyncMongoClient, address_change_id: ObjectId, **given: Any) -> Minted:
     await call(resend_confirmation, database, client, address_change_id=address_change_id, **given)
-    return await handed_out(database, client, address_change_id, now=given.get("germany_now", NOW))
+    return await handed_out(database, address_change_id, now=given.get("germany_now", NOW))
 
 
 def running(database: AsyncDatabase, client: AsyncMongoClient, *, operator: str = ADMIN) -> Awaitable[Any]:
@@ -401,15 +373,6 @@ async def owed(database: AsyncDatabase) -> list[dict[str, Any]]:
             "to": row["to"],
         }
         async for row in rows
-    ]
-
-
-async def carries(database: AsyncDatabase) -> list[tuple[str, str]]:
-    """The sign-in accounts the ended changes still owe to carry, from where to where, in the changes' order."""
-
-    return [
-        (row["move"]["old"], row["move"]["new"])
-        async for row in database[Collection.ADDRESS_CHANGES].find({"move": {"$type": "object"}}, sort=[("_id", 1)])
     ]
 
 

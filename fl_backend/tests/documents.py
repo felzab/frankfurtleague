@@ -1,7 +1,7 @@
 """The stored shapes both tiers build from, plain functions, since the runner a case enters and a module's corpus take no fixture."""
 
 import copy
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Any, Final, TypeAliasType, get_args
 from zoneinfo import ZoneInfo
@@ -21,12 +21,19 @@ from app.core.clock import utc_stamp
 from app.core.collections import Collection
 from app.core.crud import ANCHOR_FIELD
 from app.readback import RECORD_MODELS
-from app.shared.einwilligung_evidence import CHOICES, EVIDENCE, TextVersions, compose_initial, compose_receipt
+from app.shared.einwilligung_evidence import EVIDENCE, compose_initial
 from app.shared.folding import league_address
 from app.shared.links import confirmation_deadline_from
 from app.shared.mailbox import mailbox_anchor_ids
-from app.shared.schemas.einwilligung import FLMediaTextVersion, FLNameTextVersion, FLWhatsappTextVersion
-from app.shared.schemas.literals import KONTAKT_SEATS, FLAddressChangeWay
+from app.shared.schemas.einwilligung import (
+    FLPersonChoices,
+    FLSchiedsrichterChoices,
+    FLSchiedsrichterTextVersion,
+    FLSeatChoices,
+    FLSeatTextVersion,
+    FLSpielerTextVersion,
+)
+from app.shared.schemas.literals import KONTAKT_SEATS
 from app.shared.tokens import hash_token
 
 # A value default here is one no test reads, so a case asserting on a value passes it at the call; a null, `False` or
@@ -61,10 +68,40 @@ def label_of(alias: TypeAliasType) -> str:
     return get_args(alias.__value__)[0]
 
 
-# The labels each kind of record's press names, keyed by the choice each evidences.
-SEAT_TEXT_VERSIONS: Final[TextVersions] = {"scope": label_of(FLWhatsappTextVersion), "media": label_of(FLMediaTextVersion)}
-SPIELER_TEXT_VERSIONS: Final[TextVersions] = {"scope": label_of(FLNameTextVersion), "media": label_of(FLMediaTextVersion)}
-SCHIEDSRICHTER_TEXT_VERSIONS: Final[TextVersions] = {"scope": label_of(FLNameTextVersion), "media": label_of(FLMediaTextVersion)}
+# The label each kind of record's press names.
+SEAT_TEXT_VERSION: Final = label_of(FLSeatTextVersion)
+SPIELER_TEXT_VERSION: Final = label_of(FLSpielerTextVersion)
+SCHIEDSRICHTER_TEXT_VERSION: Final = label_of(FLSchiedsrichterTextVersion)
+
+
+def person_choices(**given: bool) -> dict[Any, bool]:
+    """A pupil's four answers, no but where `given` says otherwise."""
+
+    return {**dict.fromkeys(FLPersonChoices.model_fields, False), **given}
+
+
+def schiedsrichter_choices(**given: bool) -> dict[Any, bool]:
+    """A referee's five answers, no but where `given` says otherwise."""
+
+    return {**dict.fromkeys(FLSchiedsrichterChoices.model_fields, False), **given}
+
+
+def person_press(text_version: str, *, shown: Iterable[str] = ("website_name",), **moved: bool) -> dict[str, Any]:
+    """A press on a pupil's or a referee's record as the page sends one, drawn over `shown` and what the press takes back."""
+
+    asked = FLSchiedsrichterChoices if text_version == SCHIEDSRICHTER_TEXT_VERSION else FLPersonChoices
+
+    return {**dict.fromkeys(asked.model_fields), **moved, "shown": _shown(shown, moved), "text_version": text_version}
+
+
+def seat_press(*, shown: Iterable[str] = (), **moved: bool) -> dict[str, Any]:
+    """A press on a person's seats as the page sends one, drawn over `shown` and what the press takes back."""
+
+    return {**dict.fromkeys(FLSeatChoices.model_fields), **moved, "shown": _shown(shown, moved), "text_version": SEAT_TEXT_VERSION}
+
+
+def _shown(shown: Iterable[str], moved: Mapping[str, bool]) -> list[str]:
+    return sorted({*shown, *(choice for choice, value in moved.items() if not value)})
 
 
 def confirmed_instant(tag: str) -> str:
@@ -74,15 +111,12 @@ def confirmed_instant(tag: str) -> str:
 
 
 # A pupil's record as their own confirmation wrote it and their admission carried it onto the person,
-# publishing the name and no media.
+# giving the name on the website alone.
 EINWILLIGUNG: Final[Mapping[str, Any]] = compose_initial(
-    block={
-        "scope": "kader_public",
-        "confirmed_at": "2026-01-20",
-        "media": False,
-    },
+    confirmed_at="2026-01-20",
+    chosen=person_choices(website_name=True),
     at=confirmed_instant("2026-01-20"),
-    text_versions=SPIELER_TEXT_VERSIONS,
+    text_version=SPIELER_TEXT_VERSION,
 )
 
 
@@ -237,7 +271,7 @@ def joined_spiel_document(spiel: Mapping[str, Any]) -> dict[str, Any]:
         )
 
     def ground(stored: Mapping[str, Any] | None) -> dict[str, Any] | None:
-        return None if stored is None else {"name": "Sportplatz Ost", "maps_query": "Sportplatz Ost, Frankfurt", **stored}
+        return None if stored is None else {"name": "Sportplatz Ost", "maps_query": "Sportplatz Ost, Frankfurt", "note": None, **stored}
 
     def schiedsrichter(stored: Mapping[str, Any] | None) -> dict[str, Any] | None:
         return None if stored is None else {"name": "A. Referee", **stored}
@@ -269,6 +303,7 @@ def spielbestaetigung_document(spiel: Mapping[str, Any], *, party: Mapping[str, 
             "reminded_at": None,
             "answer": None,
             "closed": None,
+            "told": None,
             **fields,
         },
     )
@@ -382,7 +417,7 @@ def outbox_document(
     """One owed mail's row as the outbox stores it, its id minted here, a ban notice about no record unless `data` says otherwise."""
 
     if data is None:
-        data = FLBanData(kind="ban", ban_reason="Falsches Geburtsdatum", barred_until_saison_id="2127")
+        data = FLBanData(kind="ban", ban_reason="Falsches Geburtsdatum", last_day="2131-12-31")
     owed = OwedMail(key=key, to=to, data=data, reference=reference)
     return read_back_document(Collection.OUTBOX, {"_id": ObjectId(), **row_of(owed, now=now, secret=None, valid_until=None), **fields})
 
@@ -396,7 +431,7 @@ def invitation_document(
         Collection.INVITATIONS,
         {
             "_id": invitation_id,
-            **compose_invitation(saison_id=saison_id, team_id=team_id, token_hashes=[hash_token(token)], sent_at=sent_at),
+            **compose_invitation(saison_id=saison_id, team_id=team_id, token=token, sent_at=sent_at),
             **fields,
         },
     )
@@ -431,6 +466,7 @@ def spielort_document(spielort_id: Any, name: str, *, default_mietpreis: int = 8
             "address": dict(ADDRESS),
             "maps_query": f"{name}, Frankfurt",
             "default_mietpreis": default_mietpreis,
+            "note": None,
             "inactive_since": None,
             "version": 0,
             **fields,
@@ -473,7 +509,7 @@ def new_schule_document(team_name: str, **fields: Any) -> dict[str, Any]:
 def minted_confirmations(*, hashes: Mapping[str, str], today: str) -> dict[str, Any]:
     """An application's three seats as the hand-out of each seat's mail left them: one live link each, mailed `today`."""
 
-    return {seat: {**entry, "token_hashes": [hashes[seat]]} for seat, entry in compose_confirmations(today=today).items()}
+    return {seat: {**entry, "token_hashes": [hashes[seat]]} for seat, entry in compose_confirmations(today=today, unmailed=()).items()}
 
 
 def row_confirmations(*, hashes: Mapping[str, str], today: str) -> dict[str, Any]:
@@ -593,16 +629,11 @@ def kontaktperson_document(
         # A blank stamp, which only a hand edit stores and every reader takes for none: nobody answered.
         block = {**seated, "confirmed_at": confirmed_at, **(einwilligung or {})}
     else:
-        # As the confirmation answers the seat: both choices with their evidence, judged against the seat as seated.
+        # As the confirmation answers the seat: every choice with its evidence.
         block = {**seated, "confirmed_at": confirmed_at, **(einwilligung or {})}
         if EVIDENCE not in block:
             receipt_at = at if at is not None else confirmed_instant(confirmed_at)
-            block[EVIDENCE] = {
-                choice: compose_receipt(
-                    saved=seated, choice=choice, value=block[choice], at=receipt_at, text_version=SEAT_TEXT_VERSIONS[choice]
-                )
-                for choice in CHOICES
-            }
+            block[EVIDENCE] = {choice: {"at": receipt_at, "text_version": SEAT_TEXT_VERSION} for choice in FLSeatChoices.model_fields}
 
     return {
         "first_name": first_name,
@@ -621,8 +652,8 @@ def confirmed_kenntnisnahme(*, date: str = "2026-01-15", confirmed_at: str = "20
     return dict(kontaktperson_document("Kenntnis", confirmed_at=confirmed_at, einwilligung={"date": date})["einwilligung"])
 
 
-def ban_document(address: str, *, until: str, **fields: Any) -> dict[str, Any]:
-    """One ban as the shipped write stores it, `until` with no default, since an activation lapses the row on it."""
+def ban_document(address: str, **fields: Any) -> dict[str, Any]:
+    """One ban as the shipped write stores it."""
 
     return read_back_document(
         Collection.BAN_LIST,
@@ -631,14 +662,13 @@ def ban_document(address: str, *, until: str, **fields: Any) -> dict[str, Any]:
             "address": league_address(address),
             "ban_reason": "Falsches Geburtsdatum bei der Anmeldung",
             "created_at": "2026-03-15",
-            "barred_until_saison_id": until,
             **fields,
         },
     )
 
 
 def grant_document(address: str, admin_tier: str, *, effective_from: datetime, **fields: Any) -> dict[str, Any]:
-    """One grant as an addition writes it, `owner_from` stored only while a handover waits, which `fields` then names."""
+    """One grant as an addition writes it."""
 
     return read_back_document(
         Collection.GRANTS,
@@ -698,17 +728,15 @@ def saison_spieler_document(spieler_id: Any, saison_id: str, team_id: Any, **fie
     )
 
 
-def own_einwilligung_document(*, text_versions: TextVersions, confirmed_at: str, at: str | None = None, **fields: Any) -> dict[str, Any]:
-    """A pupil's or a referee's consent as their own confirmation left it, publishing the name and no media, evidenced at `at`."""
+def own_einwilligung_document(*, text_version: str, confirmed_at: str, at: str | None = None, **fields: Any) -> dict[str, Any]:
+    """A pupil's or a referee's consent as their own confirmation left it, giving the name on the website alone, evidenced at `at`."""
 
+    choices = schiedsrichter_choices if text_version == SCHIEDSRICHTER_TEXT_VERSION else person_choices
     born = compose_initial(
-        block={
-            "scope": "kader_public",
-            "confirmed_at": confirmed_at,
-            "media": False,
-        },
+        confirmed_at=confirmed_at,
+        chosen=choices(website_name=True),
         at=at if at is not None else confirmed_instant(confirmed_at),
-        text_versions=text_versions,
+        text_version=text_version,
     )
 
     return {**born, **fields}
@@ -740,8 +768,6 @@ def schiedsrichter_document(
             "default_payment": default_payment,
             "kontakt": {"phone": "+49 69 90009202", "email": email},
             "schein_expires_on": None,
-            "schein_seen_by": None,
-            "schein_seen_at": None,
             "entered_by_team_id": None,
             "inactive_since": None,
             # The create's link block, owed so far ahead that no clock runs, unless `fields` names another.
@@ -762,7 +788,7 @@ def confirmed_schiedsrichter_document(schiedsrichter_id: Any, email: str, name: 
         email=email,
         name=name,
         default_payment=20,
-        **{"einwilligung": own_einwilligung_document(text_versions=SCHIEDSRICHTER_TEXT_VERSIONS, confirmed_at=confirmed_at), **fields},
+        **{"einwilligung": own_einwilligung_document(text_version=SCHIEDSRICHTER_TEXT_VERSION, confirmed_at=confirmed_at), **fields},
     )
 
 
@@ -772,10 +798,10 @@ def kontakte_document(**seats: Any) -> dict[str, Any]:
     return {**dict.fromkeys(KONTAKT_SEATS), "trainer_is_also": None, **seats}
 
 
-def registrierung_confirmed(*, birth_date: str, today: str, at: str, scope: str, media: bool) -> dict[str, Any]:
-    """`registrierung_document`'s `confirmed` for a pupil's confirmation."""
+def registrierung_confirmed(*, birth_date: str, today: str, at: str, **given: bool) -> dict[str, Any]:
+    """`registrierung_document`'s `confirmed` for a pupil's confirmation, granting what `given` names."""
 
-    return {"birth_date": birth_date, "scope": scope, "media": media, "text_versions": SPIELER_TEXT_VERSIONS, "today": today, "at": at}
+    return {"birth_date": birth_date, "chosen": person_choices(**given), "text_version": SPIELER_TEXT_VERSION, "today": today, "at": at}
 
 
 def pupils_registrierung_document(
@@ -796,9 +822,7 @@ def pupils_registrierung_document(
         position="Mittelfeld",
         nummer="17",
         stufe="Q1",
-        confirmed=registrierung_confirmed(
-            birth_date="2009-05-04", today="2026-01-03", at="2026-01-03T08:00:00+00:00", scope="internal", media=False
-        )
+        confirmed=registrierung_confirmed(birth_date="2009-05-04", today="2026-01-03", at="2026-01-03T08:00:00+00:00", website_name=False)
         if confirmed
         else None,
         **fields,
@@ -811,21 +835,16 @@ def address_change_document(
     email: str,
     token_hash: str | None,
     day: str,
-    way: FLAddressChangeWay = "account",
 ) -> dict[str, Any]:
-    """A live change's record as a start inserts it at noon of `day` in Germany, `token_hash` the new mailbox's link or none owed yet."""
+    """A live change's record as a start inserts it at noon of `day` in Germany, `token_hash` the new mailbox's link or none handed out yet."""
 
     started = datetime.fromisoformat(f"{day}T12:00:00").replace(tzinfo=ZoneInfo("Europe/Berlin"))
-    asked_first = way == "account"
 
     return read_back_document(
         Collection.ADDRESS_CHANGES,
         {
-            **compose_record(address=address, email=email, way=way, now=started),
+            **compose_record(address=address, email=email, now=started),
             "token_hashes": [] if token_hash is None else [token_hash],
             "stop": {"token_hashes": [hash_token(f"stop-{token_hash}")]},
-            # The person's own way owes the new mailbox its link only once the address on file confirmed, so a `token_hash`
-            # there stands for an approval at the start.
-            "released_at": started.astimezone(UTC) if asked_first and token_hash is not None else None,
         },
     )

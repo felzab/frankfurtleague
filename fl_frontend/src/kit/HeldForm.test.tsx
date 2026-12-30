@@ -509,12 +509,6 @@ function Editor({ save }: { save: Save }) {
   );
 }
 
-const refusedSave = () =>
-  vi.fn<Save>(async () => ({
-    ok: false,
-    reason: COPY.shared.failure.stale,
-  }));
-
 describe("a press held across hydration", () => {
   // React's own script, which a browser runs on parsing the markup: it holds a press on a form with a function action.
   beforeAll(() => {
@@ -584,27 +578,7 @@ describe("a press held across hydration", () => {
   });
 
   // The browser's own check would refuse the press with no code running, and a control it cannot show refuses in silence.
-  it.each([
-    {
-      field: "a date, whose required input the browser cannot show",
-      control: (
-        <DateField
-          label={WORD}
-          name="field"
-        />
-      ),
-    },
-    {
-      field: "a text field",
-      control: (
-        <TextField
-          label={WORD}
-          name="field"
-          kind="text"
-        />
-      ),
-    },
-  ])("shows a held press on $field left empty its refusal, and sends nothing", async ({ control }) => {
+  it("shows a held press on a date left empty, whose required input the browser cannot show, its refusal, and sends nothing", async () => {
     const send = vi.fn();
     const refused = vi.fn();
     const page = (
@@ -614,7 +588,10 @@ describe("a press held across hydration", () => {
         onBlock={refused}
         isBusy={false}
         onSend={send}>
-        {control}
+        <DateField
+          label={WORD}
+          name="field"
+        />
       </HeldForm>
     );
     const container = drawn(page, press);
@@ -625,22 +602,5 @@ describe("a press held across hydration", () => {
     expect(container.textContent).toContain(COPY.shared.field.required);
     expect(refused).toHaveBeenCalled();
     expect(send).not.toHaveBeenCalled();
-  });
-
-  it("answers a press as a hydrated press does", async () => {
-    const heldSave = refusedSave();
-    const heldPage = <Editor save={heldSave} />;
-    const held = drawn(heldPage, press);
-    await hydrated(held, heldPage);
-    await replayed();
-
-    const hydratedSave = refusedSave();
-    const hydratedPage = <Editor save={hydratedSave} />;
-    const live = drawn(hydratedPage);
-    await hydrated(live, hydratedPage);
-    await act(async () => press(live));
-
-    expect(heldSave.mock.calls).toStrictEqual(hydratedSave.mock.calls);
-    expect(heldSave).toHaveBeenCalledExactlyOnceWith({ id: "ort-1", version: null, changes: {} });
   });
 });

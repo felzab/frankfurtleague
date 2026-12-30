@@ -23,8 +23,12 @@ export function buildSchiedsrichterConfirmationEmail({ deadline, team }: FLSchie
     origin,
     ...(team === null ? {} : { opensOnNoun: true }),
     // Both answers named before the press, in the sentence a contact seat's mail asks them in; then the page's
-    // deadline, its day semibold.
-    paragraphs: [[opening, ENTRY.confirmOrOppose], [ENTRY.mailDeadline(formatDateLong(dayOf(deadline)))]],
+    // deadline, its day semibold; then what the role asks, which someone entered by another may not know.
+    paragraphs: [
+      [opening, ENTRY.confirmOrOppose],
+      [ENTRY.mailDeadline(formatDateLong(dayOf(deadline)))],
+      [SERVER_COPY.mail.guide(`${origin}${ROUTES.guideSchiedsrichter.path()}`)],
+    ],
     button: { label: COPY.page.entryConfirmation, href: mailedLinkTo(origin, ROUTES.schiedsrichterConfirmation, token) },
   };
 }

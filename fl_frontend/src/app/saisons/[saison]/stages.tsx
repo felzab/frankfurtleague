@@ -3,6 +3,7 @@ import { COPY } from "@/core/copy/shared";
 import { dayIn, dayOf } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
+import { platzOf } from "@/features/saisons/platzOf";
 import { countdownOf, EARLY, splitByErgebnis, stagesOf } from "@/features/saisons/stages";
 import { spielRowOf } from "@/features/spiele/blocks";
 import { byAnpfiff, spieltagTab } from "@/features/spieltage/spieltagLabel";
@@ -13,15 +14,8 @@ import { SaisonBody } from "@/kit/SaisonBlock";
 import { SpielList } from "@/kit/SpielRow";
 
 import type { Copy } from "@/core/copy";
-import type {
-  FLLandingSide,
-  FLSaisonStagesResponse,
-  FLSaisonTeamEntry,
-  FLSpielplanSpieltag,
-  FLStagesSpieltag,
-} from "@/core/generated/client/types";
+import type { FLSaisonStagesResponse, FLSaisonTeamEntry, FLSpielplanSpieltag, FLStagesSpieltag } from "@/core/generated/client/types";
 import type { SaisonStage } from "@/features/saisons/stages";
-import type { Platz } from "@/kit/Podium";
 import type { Stage } from "@/kit/StageLine";
 
 type Card = Stage["card"];
@@ -36,9 +30,6 @@ type Saison = {
   /** The countdown's instant has passed: the opening match's kick-off where it is timed, else the season's start. */
   underway: boolean;
 };
-
-const platzOf = (side: FLLandingSide | null): Platz =>
-  side === null ? null : { name: { record: side.name }, plaque: { record: side.shorthand } };
 
 const sentence = (words: Copy): Card => ({
   body: (
@@ -163,12 +154,12 @@ function cardOf({ id, state, spieltag }: SaisonStage, saison: Saison): Card {
 
 /**
  * The season's line and the stage open on load: the one marked now, the last once every stage is done, and between the
- * application window and the start the stage counting down to it.
+ * application window and the start the stage counting down to it, a season whose draw was taken back included.
  */
 export function lineOf(saison: Saison): { stages: Stage[]; open: string | undefined } {
   const stages = stagesOf(saison.stages);
   const now = stages.findIndex(({ state }) => state === "now");
-  const waits = now > 0 && now < EARLY.length;
+  const waits = (now > 0 && now < EARLY.length) || (now === -1 && saison.stages.spieltage.length === 0);
   return {
     stages: stages.map((stage) => ({ ...stage, card: cardOf(stage, saison) })),
     open: stages.at(waits ? EARLY.length : now)?.id,

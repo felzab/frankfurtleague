@@ -8,16 +8,17 @@ rest up when a question needs them.
 1. **[`README.md`](../README.md)**: what the project is, how it is built and how to run it.
 2. **This page**: where each answer lives.
 3. **The overview of the surface you will touch**: [frontend](frontend/overview.md),
-   [backend](backend/overview.md) or [operations](ops/overview.md).
+   [backend](backend/overview.md) or [operations](ops/spec.md).
 
 ## Look up, do not read through
 
 | Document                                                          | Answers                                                                                                              |
 | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| [`changing.md`](changing.md)                                      | How to change a word, change something bigger, and add a stored field, up to the live site                           |
 | [`writing.md`](writing.md)                                        | How a document, a name, a comment, a commit and a pull request are written; read before writing any of them          |
 | [`domain.md`](domain.md)                                          | How the league's data fits together and what a write is refused; read before changing stored data or a write's rules |
 | [`glossary.md`](glossary.md)                                      | What a German term means, and its name in the code                                                                   |
-| [`decisions.md`](decisions.md)                                    | What is deliberately never done                                                                                      |
+| [`decisions.md`](decisions.md)                                    | What is left out on purpose                                                                                          |
 | [`datenschutz.md`](datenschutz.md)                                | The record of processing under Art. 30 DSGVO, and the deletion concept                                               |
 | [`frontend/copy.md`](frontend/copy.md)                            | How a string a visitor reads is written                                                                              |
 | [`logging.md`](logging.md)                                        | How to follow one request through the logs                                                                           |

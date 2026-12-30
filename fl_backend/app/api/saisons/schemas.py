@@ -206,11 +206,6 @@ class FLSaisonAdminListed(_SaisonAdminStates):
     count_spiele: int = Field(ge=0)
 
 
-# The league's first season, the id a create mints where no season is stored. A literal because it is a fact about
-# this league's own history.
-FIRST_SAISON_YEAR: Final = 2026
-
-
 # The rules a league's first season starts from, where no season holds any to carry on: an editable starting value
 # and no hardcoded scoring, since the table always reads the season's stored rules.
 FIRST_SAISON_RULES: Final = FLSaisonRules(
@@ -220,15 +215,14 @@ FIRST_SAISON_RULES: Final = FLSaisonRules(
     qualifiers_per_gruppe=2,
     number_of_gruppen=2,
     teams_per_gruppe=5,
-    tiebreak_order="tordifferenz",
+    tiebreak_order="direkter_vergleich",
     max_kader_size=30,
     forfeit_ergebnis=FLSaisonForfeitErgebnis(sieger_tore=3, verlierer_tore=0),
     allowed_stufen=list(get_args(FLSpielerStufe.__value__)),
 )
 
 
-# The season's two days alone, the server naming the next season and giving it the newest season's rules, so no typed
-# year names one out of turn.
+# The season's two days alone: the server names the season by their year and gives it the newest season's rules.
 class FLPostSaisonPayload(_SaisonSpanPayload):
     pass
 
@@ -293,10 +287,9 @@ class FLSaisonsAdminRefusals(BaseReadModel):
 
 
 class FLSaisonsAdminListResponse(BaseReadModel):
-    """Every season, with the id the next create mints and why a create would be refused now."""
+    """Every season, and why a create would be refused now."""
 
     saisons: list[FLSaisonAdminListed]
-    next_saison_id: str = Field(min_length=SAISON_ID_LENGTH, max_length=SAISON_ID_LENGTH)
     refusals: FLSaisonsAdminRefusals
 
 
@@ -357,6 +350,8 @@ class FLSaisonDrawn(BaseReadModel):
 
     spieltage: int = Field(ge=0)
     spiele: int = Field(ge=0)
+    # The fixtures booking a ground or a referee, which the undraw's question names since it gives them up.
+    booked: int = Field(ge=0)
     generated_at: CustomDateString
 
 
@@ -492,8 +487,8 @@ def saison_start(start_date: str) -> datetime:
     return datetime.combine(date.fromisoformat(start_date), time(), tzinfo=clock.GERMANY)
 
 
-# Places one to four by position, each its club, or null where the place is vacant, its club having left the season by
-# then. A vacancy is still a decided place, so a season with one has all four in.
+# Places one to four by position, each its club, or null where the place is vacant: its club had left the season by then,
+# or the match for third place named nobody.
 FLPodium = tuple[FLLandingSide | None, FLLandingSide | None, FLLandingSide | None, FLLandingSide | None]
 
 
@@ -547,8 +542,8 @@ class FLSaisonStagesResponse(BaseReadModel):
     """One season as its stages, with no match but its opening one, and until its activation with none of its draw.
 
     `opening_spiel` is the one the landing serves, null while no group match is dated and until the activation, as
-    `drawn_on` and every matchday are; `now` is null once nothing is left to play, and `podium` until all four places
-    are in.
+    `drawn_on` and every matchday are; `now` is null once nothing is left to play, and `podium` until the season is
+    decided.
     """
 
     bewerbung: FLStagesBewerbung | None
@@ -596,7 +591,7 @@ class FLLandingRunning(_FLLandingSaisonFacts):
 
 
 class FLLandingDecided(_FLLandingSaisonFacts):
-    """Once all four places are in: places one to four in their order."""
+    """Once the final has its winner and nothing of the Finale is left to play: places one to four in their order."""
 
     state: Literal["decided"]
     podium: FLPodium

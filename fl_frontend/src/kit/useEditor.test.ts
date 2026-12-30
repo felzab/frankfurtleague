@@ -33,7 +33,7 @@ describe("an editor's draft", () => {
     // Typed and typed back: the stored postcode is no change, so the save leaves it alone.
     act(() => result.current.set("postcode", "60439"));
     act(() => result.current.set("postcode", "60438"));
-    await press(result.current.submit);
+    await press(result.current.form.onSend);
 
     expect(save).toHaveBeenCalledWith({ id: "ort-1", version: 1, changes: { default_mietpreis: "120" } });
   });
@@ -46,7 +46,7 @@ describe("an editor's draft", () => {
     // Typed and typed back: nothing differs from the stored record.
     act(() => result.current.set("name", "SC Riedberg"));
     act(() => result.current.set("name", "Riedberg"));
-    await press(result.current.submit);
+    await press(result.current.form.onSend);
 
     expect(save).not.toHaveBeenCalled();
     expect(result.current.status).toStrictEqual({ tone: "success", text: COPY.shared.saved });
@@ -60,7 +60,7 @@ describe("an editor's draft", () => {
     rerender({ shown: { id: "ort-1", version: 2, values: { ...STORED.values, postcode: "60439" } } });
     expect(result.current.draft).toStrictEqual({ name: "SC Riedberg", postcode: "60439", default_mietpreis: null });
 
-    await press(result.current.submit);
+    await press(result.current.form.onSend);
     // The draft was made on version 1, so the server can refuse the save as stale.
     expect(save).toHaveBeenLastCalledWith({ id: "ort-1", version: 1, changes: { name: "SC Riedberg" } });
   });
@@ -71,7 +71,7 @@ describe("an editor's draft", () => {
 
     // A price of blanks, which the write stores as the empty price it already holds.
     act(() => result.current.set("default_mietpreis", "  "));
-    await press(result.current.submit);
+    await press(result.current.form.onSend);
     // The page serves the record anew, under the version the save was sent from.
     rerender({ shown: { ...STORED, values: { ...STORED.values } } });
     expect(result.current.status).toStrictEqual({ tone: "success", text: COPY.shared.saved });
@@ -80,7 +80,7 @@ describe("an editor's draft", () => {
     act(() => result.current.set("postcode", "60439"));
     // Someone else renames the venue; the edit rests on the read before it.
     rerender({ shown: { id: "ort-1", version: 2, values: { ...STORED.values, name: "SC Riedberg" } } });
-    await press(result.current.submit);
+    await press(result.current.form.onSend);
 
     expect(save).toHaveBeenLastCalledWith({ id: "ort-1", version: 1, changes: { postcode: "60439" } });
   });
@@ -90,7 +90,7 @@ describe("an editor's draft", () => {
     const { result, rerender } = editorOn(STORED, async () => ({ ok: true, value: 2, note }));
 
     act(() => result.current.set("postcode", "60439"));
-    await press(result.current.submit);
+    await press(result.current.form.onSend);
     rerender({ shown: { id: "ort-1", version: 2, values: { ...STORED.values, postcode: "60439" } } });
 
     expect(result.current.status).toStrictEqual({ tone: "success", text: note });
@@ -100,11 +100,11 @@ describe("an editor's draft", () => {
     const { result, rerender, save } = editorOn(STORED);
 
     act(() => result.current.set("postcode", "60439"));
-    await press(result.current.submit);
+    await press(result.current.form.onSend);
     act(() => result.current.set("name", "SC Riedberg"));
     // The page serves a write made after this editor's own.
     rerender({ shown: { id: "ort-1", version: 3, values: { ...STORED.values, postcode: "60439", default_mietpreis: "90" } } });
-    await press(result.current.submit);
+    await press(result.current.form.onSend);
 
     // The draft rests on version 2, so the server can refuse the save as stale.
     expect(save).toHaveBeenLastCalledWith({ id: "ort-1", version: 2, changes: { name: "SC Riedberg" } });
@@ -118,12 +118,12 @@ describe("an editor's draft", () => {
     const { result } = renderHookUnderNext(() => useEditor(absent, save));
 
     act(() => result.current.set("postcode", "60439"));
-    await press(result.current.submit);
+    await press(result.current.form.onSend);
     expect(save).toHaveBeenLastCalledWith({ id: "ort-1", version: null, changes: { postcode: "60439" } });
 
     // Before the page serves the record the save made.
     act(() => result.current.set("name", "SC Riedberg"));
-    await press(result.current.submit);
+    await press(result.current.form.onSend);
     expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ version: 1 }));
   });
 });
@@ -155,39 +155,10 @@ describe("an editor's list of records", () => {
 
     act(() => result.current.set("scorers", edited));
     expect(result.current.count).toBe(1);
-    await press(result.current.submit);
+    await press(result.current.form.onSend);
     expect(save).toHaveBeenCalledWith({ id: "bericht-1", version: 1, changes: { scorers: edited } });
 
     act(() => result.current.set("scorers", typedBack()));
     expect(result.current.count).toBe(0);
-  });
-});
-
-// The harm: a confirmation reaching a draft it was not asked about, or a question nobody can answer.
-describe("an editor's save the server holds back for a question", () => {
-  const QUESTION = { subject: COPY.spielplan.ergebnis, consequence: COPY.spielplan.elfmeterschiessenMissing, confirm: "31" };
-
-  /** A server holding every save back for its question. */
-  const heldBack = () => editorOn(STORED, async () => ({ ok: false, ask: QUESTION }));
-
-  it("drops its question when declined, sending nothing", async () => {
-    const { result, save } = heldBack();
-
-    act(() => result.current.set("postcode", "60439"));
-    await press(result.current.submit);
-    act(() => result.current.decline());
-
-    expect(result.current.question).toBeNull();
-    expect(save).toHaveBeenCalledOnce();
-  });
-
-  it("drops its question at the next edit, which it was not asked about", async () => {
-    const { result } = heldBack();
-
-    act(() => result.current.set("postcode", "60439"));
-    await press(result.current.submit);
-    act(() => result.current.set("name", "SC Riedberg"));
-
-    expect(result.current.question).toBeNull();
   });
 });

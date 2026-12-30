@@ -8,8 +8,8 @@ import { SERVER_COPY } from "@/core/serverCopy";
 import { STARTERS_MAX } from "@/features/aufstellungen/constants";
 import { SpielPictures, viewedPicture } from "@/features/reports/PictureView";
 import { getSpielPage } from "@/features/saisons/queries";
-import { isPastPublicSaison, listedSaisonOf } from "@/features/saisons/resolvers";
-import { headOf, schiedsrichterOf, sidesOf, sonderereignisCalloutOf, spieltagOf } from "@/features/spiele/blocks";
+import { listedSaisonOf } from "@/features/saisons/resolvers";
+import { headOf, schiedsrichterOf, sidesOf, sonderereignisCalloutOf, spielortNoteOf, spieltagOf } from "@/features/spiele/blocks";
 import { byMinute, creditedSide, isForfeit } from "@/features/spiele/ergebnis";
 import { rolleMarkOf, shirtNumber, spielerName } from "@/features/spieler/spielerName";
 import { linesOf, Pitch } from "@/kit/Pitch";
@@ -66,11 +66,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 /** Opened from a match card, the pop-up shows in this page's place, so the page serves a direct load and a reload. */
-export default function SpielPage({ params }: Props) {
+export default async function SpielPage({ params }: Props) {
   return (
     <ReadPage
       scope="saison"
-      record={readRecord(params)}
+      {...await readRecord(params)}
     />
   );
 }
@@ -83,20 +83,19 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
   // The goals and cards as official: null until the report is adopted and where none is stored, so a result
   // without its report never reads as nobody having scored, which an adopted report's empty lists say.
   const official = bericht?.scorers == null || bericht.cards === null ? null : { tore: bericht.scorers, cards: bericht.cards };
+  const note = spielortNoteOf(spiel);
   const teams = { team1: team1.name, team2: team2.name };
   const events = official === null ? [] : eventsOf(teams, official.tore, official.cards);
   const aufstellungHeld = [aufstellungen.team1, aufstellungen.team2].some((aufstellung) => (aufstellung?.spieler.length ?? 0) > 0);
-  // A finished season's match takes nothing more, so what it lacks was never recorded rather than still to come.
-  const empty: Empty = (await isPastPublicSaison(spiel.saison_id)) ? "unrecorded" : "none";
-  // An adopted report is closed, so a list it leaves empty has nothing still to come.
-  const adopted: Empty = "unrecorded";
-  // A result entered by hand may never get its report, so the page promises no goals.
-  const unadopted: Empty = spiel.ergebnis === null ? empty : "unrecorded";
+  // A match behind it takes nothing more by rule: its line-ups were due before it, and a result entered by hand may never
+  // get its report, so the page promises neither.
+  const empty: Empty = spiel.ergebnis === null && spiel.sonderereignis === null ? "none" : "unrecorded";
   return {
     title: { route: "spiel", team1: team1.name, team2: team2.name },
     spiel: { head: headOf(spiel, page, standings), sonderereignis: sonderereignisCalloutOf(spiel) },
     groups: [
       { kind: "tiles", tiles: { layout: "five", items: tilesOf(spiel, page) } },
+      ...(note.length > 0 ? [{ kind: "facts" as const, facts: note }] : []),
       ...(drawn(spiel.sonderereignis, aufstellungHeld)
         ? [
             {
@@ -122,8 +121,11 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
               label: words.toreAndCards,
               teams,
               items: events,
+              // An adopted report is closed, so a list it leaves empty has nothing still to come.
               empty:
-                official === null ? { kind: unadopted, plural: words.officialToreAndCards } : { kind: adopted, plural: words.toreAndCards },
+                official === null
+                  ? { kind: empty, plural: words.officialToreAndCards }
+                  : { kind: "unrecorded" as const, plural: words.toreAndCards },
             },
           ]
         : []),

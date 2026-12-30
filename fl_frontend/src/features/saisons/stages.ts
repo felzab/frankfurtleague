@@ -84,6 +84,8 @@ export function stagesOf({
     },
   };
   const nameOf = spieltagNamer(spieltage);
+  // An active season whose draw was taken back is past the Spielplan's place in the line, and has none.
+  const undrawn = spieltage.length === 0;
   const rounds = [
     { id: "gruppenphase", state: "coming", title: COPY.shared.phase.gruppenphase, detail: { record: formatDate(new Date(startsAt)) } },
     { id: "ko-runde", state: "coming", title: COPY.shared.kORunde },
@@ -91,7 +93,7 @@ export function stagesOf({
 
   return [
     ...EARLY.map((id, place) => {
-      const state = place < reached ? "done" : place === reached ? "now" : "coming";
+      const state = place === reached ? "now" : place < reached && !(id === "spielplan" && undrawn) ? "done" : "coming";
       // Once reached, the clubs play on, the Spielplan stands and a team's link takes late players, so none is over.
       const stands = state === "done" && (id === "teams" || id === "spielplan" || (id === "registrierung" && now !== null));
       return { id, state, status: stands ? undefined : status[state], ...early[id] } as const;

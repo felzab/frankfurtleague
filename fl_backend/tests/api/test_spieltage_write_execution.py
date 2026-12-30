@@ -12,7 +12,6 @@ from app.core.codes import Code
 from app.core.exceptions import APIError
 from tests import documents
 from tests.database import a_clean_database
-from tests.handles import wired
 from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
@@ -29,9 +28,6 @@ THIRD_OID = ObjectId("6890a1b2c3d4e5f607300005")
 # A row of another season, whose phases are numbered from 1 exactly as this one's are.
 OTHER_SAISON_OID = ObjectId("6890a1b2c3d4e5f607300006")
 OTHER_SAISON_ID = "2025"
-
-SAISON_START = "2026-01-01"
-SAISON_END = "2026-06-30"
 
 # Late in the season, with room inside it on both sides for the moves the cases below make.
 SPIELTAG_START = "2026-06-20"
@@ -58,11 +54,9 @@ BEFORE_THE_FIRST_END = "2026-06-16"
 OTHER_SAISON_START = "2025-06-25"
 OTHER_SAISON_END = "2025-06-26"
 
-RULES = documents.rules_document(number_of_gruppen=4, teams_per_gruppe=4, qualifiers_per_gruppe=2)
-
 
 def saison_document() -> dict[str, Any]:
-    return documents.saison_document(SAISON_ID, "active", start_date=SAISON_START, end_date=SAISON_END, rules=dict(RULES))
+    return documents.saison_document(SAISON_ID, "active")
 
 
 def spieltag() -> dict[str, Any]:
@@ -91,8 +85,7 @@ async def re_date(database: AsyncDatabase, spieltag_id: ObjectId, *, start: str,
     answered = await patch_spieltag(
         spieltag_id=spieltag_id,
         spieltag_data=FLPatchSpieltagPayload(start=start, end=end, version=stored["version"]),
-        **wired(patch_spieltag, database),
-        db=database.client,
+        db=database,
     )
     saved = await database.spieltage.find_one({"_id": spieltag_id})
     # The editor's next save sends the answer's version, so one short of the stored count refuses it as stale.

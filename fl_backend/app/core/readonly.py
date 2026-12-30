@@ -1,4 +1,4 @@
-"""A collection that can only be read, so an operation writing nothing is one the type checker holds to it."""
+"""A database that can only be read, so an operation writing nothing is one the type checker holds to it."""
 
 from collections.abc import AsyncIterator, Mapping
 from typing import Any, Protocol
@@ -64,3 +64,9 @@ class ReadCollection[DocumentT: Mapping[str, Any]](Protocol):
         hint: Any | None = None,
         **kwargs: Any,
     ) -> list[Any]: ...
+
+
+class ReadDatabase(Protocol):
+    """The collections of `AsyncDatabase`, each to read alone, and not the `client` it holds."""
+
+    def __getitem__(self, name: str, /) -> ReadCollection[Mapping[str, Any]]: ...

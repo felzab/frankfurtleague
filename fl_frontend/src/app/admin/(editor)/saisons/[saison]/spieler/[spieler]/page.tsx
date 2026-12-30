@@ -1,9 +1,9 @@
 import { notFound } from "next/navigation";
 
+import { einwilligungFacts } from "@/app/admin/(editor)/einwilligungFacts";
 import { boxRulesOf } from "@/core/action";
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
-import { SPIELER_WORDINGS } from "@/core/einwilligungWordings";
 import { dayOf, formatDate } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { removePicture } from "@/features/reports/removalActs";
@@ -27,7 +27,6 @@ import type { Metadata } from "next";
 type Props = PageProps<"/admin/saisons/[saison]/spieler/[spieler]">;
 
 const WORDS = ADMIN_COPY.spieler;
-const EINWILLIGUNG = ADMIN_COPY.einwilligung;
 
 /** `null` too for a person out of that season's squad. */
 async function findSpieler(params: Props["params"]) {
@@ -57,11 +56,9 @@ function kaderFacts({ kader }: FLSpielerSaisonAdminResponse): Fact[] {
   ];
 }
 
-/** In the words the person chose it in. */
-function einwilligungFacts({ person: { einwilligung } }: FLSpielerSaisonAdminResponse): Fact[] {
+function answerFacts({ person: { einwilligung } }: FLSpielerSaisonAdminResponse): Fact[] {
   return [
-    { label: EINWILLIGUNG.naming, value: { record: SPIELER_WORDINGS.scope.options[einwilligung.scope] } },
-    { label: EINWILLIGUNG.media, value: einwilligung.media ? EINWILLIGUNG.yes : EINWILLIGUNG.no },
+    ...einwilligungFacts(einwilligung),
     { label: WORDS.confirmedOn, value: { record: formatDate(dayOf(einwilligung.confirmed_at)) }, figures: true },
   ];
 }
@@ -97,7 +94,7 @@ export default async function SpielerEditorPage({ params }: Props) {
         />
       }
       kader={kaderFacts(found)}
-      einwilligung={einwilligungFacts(found)}
+      einwilligung={answerFacts(found)}
       rules={boxRulesOf(saveSpieler)}
       positions={positionOptions()}
       stufen={stufeOptions(found.allowed_stufen, kader.stufe)}

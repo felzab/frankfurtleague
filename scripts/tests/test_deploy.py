@@ -85,6 +85,10 @@ d="$FL_DEPLOY_DIR"
 if [[ ! -f "$d/journal" ]]; then printf '%s\n' 'bash: systemd-analyze: command not found' >&2; exit 127; fi
 cat "$d/journal"
 """
+# The public address, answering the start page and the season's as the site draws them.
+CURL: Final = r"""#!/usr/bin/env bash
+if [[ "${!#}" == */saisons ]]; then cat "$FL_DEPLOY_DIR/saison-page"; else printf '%s\n' '<h1 class="x">Titel</h1>'; fi
+"""
 # The frontend's line for an index the store refused, as the frontend logs it.
 UNBUILT: Final = (
     '{"timestamp":"2026-11-28T10:00:01.000Z","level":"ERROR","service":"fl_frontend","trace_id":"SYSTEM",'
@@ -115,6 +119,7 @@ def deploy(
     journal: str | None = JOURNAL,
     frontend_log: str = "",
     env_lines: str = "",
+    saison_page: str = '<div aria-label="Saison 2030"></div>',
 ) -> tuple[int, str, str, list[str], str | None]:
     """One run deploying `NEW` over a stack whose `.env` pins `pin`, answering its code, its streams, the engine's calls and the `.env` left."""
     assert BASH is not None, "no bash on PATH -- every script in scripts/ needs one"
@@ -127,11 +132,12 @@ def deploy(
     engine = scratch / "engine"
     stubs = engine / "stubs"
     stubs.mkdir(parents=True)
-    for name, text in (("docker", DOCKER), ("uname", UNAME), ("systemd-analyze", SYSTEMD_ANALYZE)):
+    for name, text in (("docker", DOCKER), ("uname", UNAME), ("curl", CURL), ("systemd-analyze", SYSTEMD_ANALYZE)):
         os.chmod(write_shell(stubs / name, text), 0o700)
     if journal is not None:
         (engine / "journal").write_bytes(journal.encode())
     (engine / "frontend-log").write_bytes(frontend_log.encode())
+    (engine / "saison-page").write_bytes(saison_page.encode())
     (engine / "containers").write_bytes(new.encode())
     (engine / "up").write_bytes(str(new_up).encode())
     (engine / "nginx-t").write_bytes(str(nginx_t).encode())
@@ -403,6 +409,15 @@ def test_an_index_the_new_frontend_could_not_build_is_warned_and_the_build_goes_
     assert "docs/ops/runbooks.md section 14" in err and UNBUILT.strip() in err, err
     assert "auth.indexes_built" not in err, err
     assert f"{NEW} is live." in last_line(out), out
+    assert pinned == f"TAG={NEW}\n", pinned
+
+
+def test_a_page_that_does_not_open_whole_is_warned_and_the_build_stays_live(tmp_path: Path):
+    """A page whose league read failed can still answer 200, and every container is healthy all the while."""
+    code, out, err, _, pinned = deploy(tmp_path, saison_page='<nav aria-label="Saison"></nav>')
+
+    assert code == 0, out + err
+    assert "frankfurtleague.de/saisons (answered, without its content)" in err and "frankfurtleague.de/ (" not in err, out + err
     assert pinned == f"TAG={NEW}\n", pinned
 
 

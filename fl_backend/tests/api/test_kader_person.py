@@ -1,6 +1,6 @@
 """A team's squad as its own contact seats read and change it, through the mounted person routes."""
 
-from collections.abc import AsyncGenerator, Callable, Mapping
+from collections.abc import AsyncGenerator, Mapping
 from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Any
@@ -9,19 +9,18 @@ from zoneinfo import ZoneInfo
 import pytest
 from bson import ObjectId
 from httpx2 import Response
-from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.spieler.person_router import patch_kader_row
 from app.api.spieler.schemas import FLPatchKaderRowPayload
 from app.core.codes import Code
 from app.core.collections import Collection
-from app.shared.schemas.literals import KONTAKT_SEATS
 from tests.acts import acts_of
 from tests.app_client import app_client, app_under_test
 from tests.config import ADMIN_KEY
 from tests.database import a_clean_database
 from tests.documents import (
+    kontakte_document,
     kontaktperson_document,
     rules_document,
     saison_document,
@@ -29,9 +28,8 @@ from tests.documents import (
     saison_team_document,
     spieler_document,
 )
-from tests.handles import wired
+from tests.handles import replacing
 from tests.isolation import COMMITTED, InterleavedCollection, outcome_of
-from tests.records import record_collections
 from tests.session_headers import StampedHeaders
 from tests.stored import the_row
 from tests.worker import worker_database
@@ -82,9 +80,7 @@ def _seat(email: str) -> dict[str, Any]:
 
 
 def _junction(saison_id: str, team_id: ObjectId, name: str, **seats: dict[str, Any]) -> dict[str, Any]:
-    return saison_team_document(
-        saison_id, team_id, name, name[:3].upper(), kontakte={**{seat: None for seat in KONTAKT_SEATS}, **seats, "trainer_is_also": None}
-    )
+    return saison_team_document(saison_id, team_id, name, name[:3].upper(), kontakte=kontakte_document(**seats))
 
 
 def _saison(saison_id: str, status: str) -> dict[str, Any]:
@@ -149,19 +145,19 @@ async def _seed(database: AsyncDatabase) -> None:
 
 
 @asynccontextmanager
-async def on_a_league(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
-    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
+async def on_a_league(url: str) -> AsyncGenerator[AsyncDatabase]:
+    async with a_clean_database(url, DATABASE_NAME) as (_client, database):
         await _seed(database)
 
-        yield database, client
+        yield database
 
 
 def as_person(email: str) -> StampedHeaders:
     return StampedHeaders(email, ADMIN_KEY, lane="person")
 
 
-def kader_url(team_id: ObjectId = TEAM_A, saison_id: str = ACTIVE_SAISON) -> str:
-    return f"{SPIELER_PATH}/teams/{team_id}/saisons/{saison_id}"
+def kader_url() -> str:
+    return f"{SPIELER_PATH}/teams/{TEAM_A}/saisons/{ACTIVE_SAISON}"
 
 
 def row_url(spieler_id: ObjectId, team_id: ObjectId = TEAM_A, saison_id: str = ACTIVE_SAISON) -> str:
@@ -190,7 +186,7 @@ def answered(response: Response) -> tuple[int, str | None]:
 async def refused_and_untouched(
     url: str, method: str, path: str, email: str, body: Mapping[str, Any] | None = None
 ) -> tuple[tuple[int, str | None], bool]:
-    async with on_a_league(url) as (database, _):
+    async with on_a_league(url) as database:
         before = await stored(database)
         response = await send(url, method, path, email, body)
 
@@ -232,7 +228,7 @@ class TestTheKaderRead:
 
         nominee = ObjectId()
 
-        async with on_a_league(mongo_replica_set_url) as (database, _):
+        async with on_a_league(mongo_replica_set_url) as database:
             await database[Collection.SAISONS].update_one({"_id": ACTIVE_SAISON}, {"$set": {"rules.max_kader_size": 6}})
             await database[Collection.SPIELER].insert_one(_pupil(nominee, "Nina", "Nachgemeldet"))
             await database[Collection.SAISON_SPIELER].insert_one(_row(nominee, TEAM_A, nummer="30", is_nachnominiert=True))
@@ -246,22 +242,18 @@ class TestTheKaderRead:
 # Each operation on team A's own row, asked by a seat granting it nothing: team B's, and team A's holder in a season
 # where they hold no seat or hold it on a `past` season.
 NOT_HELD = [
-    pytest.param(B_ANSPRECH, TEAM_A, ACTIVE_SAISON, "GET", kader_url, None, id="another team-GET"),
+    pytest.param(B_ANSPRECH, "GET", kader_url(), None, id="another team-GET"),
     pytest.param(
         ANSPRECH,
-        TEAM_A,
-        FUTURE_SAISON,
         "PATCH",
-        lambda team_id, saison_id: row_url(SHARES_THE_SEVEN, team_id, saison_id),
+        row_url(SHARES_THE_SEVEN, saison_id=FUTURE_SAISON),
         PAYLOAD,
         id="another season of the same team-PATCH",
     ),
     pytest.param(
         ANSPRECH,
-        TEAM_A,
-        PAST_SAISON,
         "DELETE",
-        lambda team_id, saison_id: row_url(SHARES_THE_SEVEN, team_id, saison_id),
+        row_url(SHARES_THE_SEVEN, saison_id=PAST_SAISON),
         None,
         id="a past season-DELETE",
     ),
@@ -271,18 +263,11 @@ NOT_HELD = [
 class TestASeatNotHeld:
     """`role_not_held`, judged by each handler itself: drop the check from one and its case goes red."""
 
-    @pytest.mark.parametrize(("email", "team_id", "saison_id", "method", "path", "body"), NOT_HELD)
+    @pytest.mark.parametrize(("email", "method", "path", "body"), NOT_HELD)
     async def test_each_operation_is_refused_and_writes_nothing(
-        self,
-        mongo_replica_set_url: str,
-        method: str,
-        path: Callable[[ObjectId, str], str],
-        body: Mapping[str, Any] | None,
-        email: str,
-        team_id: ObjectId,
-        saison_id: str,
+        self, mongo_replica_set_url: str, email: str, method: str, path: str, body: Mapping[str, Any] | None
     ):
-        answer, untouched = await refused_and_untouched(mongo_replica_set_url, method, path(team_id, saison_id), email, body)
+        answer, untouched = await refused_and_untouched(mongo_replica_set_url, method, path, email, body)
 
         assert answer == (403, Code.ROLE_NOT_HELD)
         assert untouched
@@ -321,7 +306,7 @@ class TestATrainerOnlySeat:
     """Every squad operation open to the Trainer's seat as to the Ansprechperson's: the case that goes red if a squad check narrows by seat."""
 
     async def test_it_reads_edits_all_four_fields_and_retires(self, mongo_replica_set_url: str):
-        async with on_a_league(mongo_replica_set_url) as (database, _):
+        async with on_a_league(mongo_replica_set_url) as database:
             read = await send(mongo_replica_set_url, "GET", kader_url(), TRAINER_ALONE)
             edit = await send(
                 mongo_replica_set_url,
@@ -346,7 +331,7 @@ class TestATrainerOnlySeat:
 
 class TestAnEdit:
     async def test_the_four_fields_are_written_and_the_rest_of_the_row_stays(self, mongo_replica_set_url: str):
-        async with on_a_league(mongo_replica_set_url) as (database, _):
+        async with on_a_league(mongo_replica_set_url) as database:
             response = await send(mongo_replica_set_url, "PATCH", row_url(SHARES_THE_SEVEN), ANSPRECH, {**PAYLOAD, "nummer": "07"})
             saisons = await database[Collection.ACTION_LOG].distinct("saison_id", {"action": "spieler.changed"})
             row = await the_row(database, Collection.SAISON_SPIELER, {"spieler_id": SHARES_THE_SEVEN})
@@ -362,7 +347,7 @@ class TestAnEdit:
     async def test_a_save_on_the_version_another_save_moved_is_refused_and_the_first_stands(self, mongo_replica_set_url: str):
         """Two seat holders open the row on one version and both save: unchecked, the second overwrites the first unseen."""
 
-        async with on_a_league(mongo_replica_set_url) as (database, _):
+        async with on_a_league(mongo_replica_set_url) as database:
             first = await send(mongo_replica_set_url, "PATCH", row_url(SHARES_THE_SEVEN), ANSPRECH, {**PAYLOAD, "nummer": "9"})
             second = await send(mongo_replica_set_url, "PATCH", row_url(SHARES_THE_SEVEN), TRAINER_ALONE, {**PAYLOAD, "nummer": "10"})
             row = await the_row(database, Collection.SAISON_SPIELER, {"spieler_id": SHARES_THE_SEVEN})
@@ -403,25 +388,23 @@ class TestTheCaptaincy:
     async def test_two_edits_naming_one_rolle_leave_one_holder(self, mongo_replica_set_url: str):
         """A rival edit commits inside this one at its first read of the squad: without the captaincy's own anchor, both commit."""
 
-        async def give_the_armband(database: AsyncDatabase, client: AsyncMongoClient, spieler_id: ObjectId, kader_rows: Any) -> Any:
+        async def give_the_armband(database: AsyncDatabase, spieler_id: ObjectId, kader_rows: Any) -> Any:
             return await patch_kader_row(
                 team_id=TEAM_A,
                 saison_id=ACTIVE_SAISON,
                 spieler_id=spieler_id,
                 row_data=FLPatchKaderRowPayload(nummer=None, position=None, stufe=None, rolle="co_kapitaen", version=0),
                 identifier=ANSPRECH,
-                **wired(patch_kader_row, database, saison_spieler_collection=kader_rows),
-                records=record_collections(database),
-                db=client,
+                db=replacing(database, saison_spieler=kader_rows),
             )
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as database:
 
             async def the_rival_takes_the_armband() -> None:
-                await give_the_armband(database, client, ZERO_SEVEN, database[Collection.SAISON_SPIELER])
+                await give_the_armband(database, ZERO_SEVEN, database[Collection.SAISON_SPIELER])
 
             kader_rows = InterleavedCollection(database[Collection.SAISON_SPIELER], the_rival_takes_the_armband, before="find_one")
-            outcome = await outcome_of(give_the_armband(database, client, SHARES_THE_SEVEN, kader_rows))
+            outcome = await outcome_of(give_the_armband(database, SHARES_THE_SEVEN, kader_rows))
             holders = await database[Collection.SAISON_SPIELER].count_documents(
                 {"saison_id": ACTIVE_SAISON, "team_id": TEAM_A, "rolle": "co_kapitaen", "inactive_since": None}
             )
@@ -434,7 +417,7 @@ class TestTheCaptaincy:
 
 class TestRetire:
     async def test_it_stamps_the_row(self, mongo_replica_set_url: str):
-        async with on_a_league(mongo_replica_set_url) as (database, _):
+        async with on_a_league(mongo_replica_set_url) as database:
             response = await send(mongo_replica_set_url, "DELETE", row_url(SHARES_THE_SEVEN), ANSPRECH)
             row = await the_row(database, Collection.SAISON_SPIELER, {"spieler_id": SHARES_THE_SEVEN})
             acts = await acts_of(database)

@@ -29,31 +29,40 @@ beforeEach(() => {
   );
 });
 
+function Filled() {
+  return (
+    <Sheet
+      label={COPY.template.more}
+      trigger={
+        <Button
+          variant="secondary"
+          label={COPY.template.more}
+        />
+      }>
+      <Button
+        variant="secondary"
+        label={COPY.shared.filter}
+      />
+    </Sheet>
+  );
+}
+
+/** Opens the sheet, and answers what of it scrolls. */
+async function opened() {
+  await userEvent.click(screen.getByRole("button", { name: COPY.template.more }));
+  return waitFor(() => {
+    const found = document.querySelector("[data-sheet-scroll]");
+    assert(found !== null, "the sheet did not open");
+    return found;
+  });
+}
+
 describe("a sheet", () => {
   // The harm: the repository's patch of React Aria's sheet reads this frame, and a sheet it misses stands off-screen and
   // open over an inert page after a swipe, which no check over the source reaches.
   it("has entered once a frame touches the viewport's edge, so a swipe to the bottom closes it", async () => {
-    render(
-      <Sheet
-        label={COPY.template.more}
-        trigger={
-          <Button
-            variant="secondary"
-            label={COPY.template.more}
-          />
-        }>
-        <Button
-          variant="secondary"
-          label={COPY.shared.filter}
-        />
-      </Sheet>,
-    );
-    await userEvent.click(screen.getByRole("button", { name: COPY.template.more }));
-    const scroller = await waitFor(() => {
-      const found = document.querySelector("[data-sheet-scroll]");
-      assert(found !== null, "the sheet did not open");
-      return found;
-    });
+    render(<Filled />);
+    const scroller = await opened();
     // The one report of the rise: touching, so no area yet, and nothing more until the content is whole or gone.
     act(() => {
       inView?.([{ isIntersecting: true, intersectionRatio: 0 }]);
@@ -74,28 +83,11 @@ describe("a sheet", () => {
   it("is gone on the return to a page hidden during its exit", async () => {
     const page = (mode: "visible" | "hidden") => (
       <Activity mode={mode}>
-        <Sheet
-          label={COPY.template.more}
-          trigger={
-            <Button
-              variant="secondary"
-              label={COPY.template.more}
-            />
-          }>
-          <Button
-            variant="secondary"
-            label={COPY.shared.filter}
-          />
-        </Sheet>
+        <Filled />
       </Activity>
     );
     const { rerender } = render(page("visible"));
-    await userEvent.click(screen.getByRole("button", { name: COPY.template.more }));
-    const scroller = await waitFor(() => {
-      const found = document.querySelector("[data-sheet-scroll]");
-      assert(found !== null, "the sheet did not open");
-      return found;
-    });
+    const scroller = await opened();
     act(() => {
       inView?.([{ isIntersecting: true, intersectionRatio: 1 }]);
       scroller.dispatchEvent(new Event("scrollend"));

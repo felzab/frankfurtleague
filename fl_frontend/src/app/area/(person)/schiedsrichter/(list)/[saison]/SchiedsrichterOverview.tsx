@@ -8,7 +8,7 @@ import { dayIn } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { getAccountEinwilligungen } from "@/features/account/queries";
-import { spielTroubleOf } from "@/features/account/spielTrouble";
+import { schiedsrichterSpielTrouble } from "@/features/account/spielTrouble";
 import { isPastPublicSaison, isPublicSaison } from "@/features/saisons/resolvers";
 import { getOwnSpiele } from "@/features/schiedsrichter/queries";
 import { headedSpielOf, spielName, whenOf } from "@/features/spiele/blocks";
@@ -71,7 +71,7 @@ function headedOf(spiel: FLSchiedsrichterSpiel, saison: string, isPublic: boolea
   const { head, spiel: row } = headedSpielOf(spiel, isPublic);
   const chip = chipOf(spiel, spiel.sonderereignis === null ? undefined : row.chip);
   const href = hrefOf(spiel, saison, row);
-  return { head, spiel: { ...row, ...(chip === undefined ? {} : { chip }), ...(href === undefined ? {} : { href }) } };
+  return { head, spiel: { ...row, chip: chip ?? row.chip, href } };
 }
 
 const hasRow = (spiel: FLSchiedsrichterSpiel): spiel is FLSchiedsrichterSpiel & { spielbestaetigung_id: string } =>
@@ -84,7 +84,7 @@ function openRowsOf(spiel: FLSchiedsrichterSpiel, saison: string, isPublic: bool
   const row = {
     id: spiel.id,
     name,
-    ...(href === undefined ? {} : { href }),
+    href,
     line: COPY.shared.line([whenOf(spiel), spiel.spielort === null ? null : { record: spiel.spielort.name }]),
   };
   if (spiel.bericht_owed) return [{ ...row, chip: BERICHT_OWED }];
@@ -112,10 +112,27 @@ async function gamesIn(saison: string | null) {
   };
 }
 
-async function readSpiele(of: Promise<string | null>) {
-  const { open, spiele } = await gamesIn(await of);
+/**
+ * The licence still to show while the league has seen none that runs today, since it books nobody before; else where
+ * to turn on a match's day, for a season not yet finished, which alone has match days to come.
+ */
+async function calloutOf(saison: string | null): Promise<CalloutProps | null> {
+  // Judged first, since the account read asks for no Funktion and an ended sign-in would fail it rather than redirect.
+  if (saison !== null && !(await isOwnSaison("schiedsrichter", saison))) return null;
+  const { schiedsrichter } = await getAccountEinwilligungen();
+  const today = dayIn(now());
+  // `givable` marks the live record: a retired one of the same address may keep its empty day for good.
+  if (schiedsrichter.some((entry) => entry.givable && (entry.schein_expires_on === null || entry.schein_expires_on < today)))
+    return { tone: "info", title: SERVER_COPY.area.schiedsrichter.schein, text: SERVER_COPY.schiedsrichterConfirmation.scheinShow };
+  return saison === null || (await isPastPublicSaison(saison)) ? null : schiedsrichterSpielTrouble();
+}
+
+export async function SchiedsrichterOverview({ saison }: { saison: string | null }) {
+  const [callout, { open, spiele }] = await Promise.all([calloutOf(saison), gamesIn(saison)]);
   return (
-    <>
+    <ListPage
+      head={{ scope: "area", title: { route: "schiedsrichterOverview" } }}
+      callout={callout}>
       <ListCard
         title={SERVER_COPY.overview.card.dates}
         rows={open}
@@ -129,32 +146,6 @@ async function readSpiele(of: Promise<string | null>) {
       ) : (
         <SpielCards groups={spiele} />
       )}
-    </>
-  );
-}
-
-/**
- * The licence still to show while the league has seen none that runs today, since it books nobody before; else where
- * to turn on a match's day, for a season not yet finished, which alone has match days to come.
- */
-async function calloutOf(of: Promise<string | null>): Promise<CalloutProps | null> {
-  const saison = await of;
-  // Judged first, since the account read asks for no Funktion and an ended sign-in would fail it rather than redirect.
-  if (saison !== null && !(await isOwnSaison("schiedsrichter", saison))) return null;
-  const { schiedsrichter } = await getAccountEinwilligungen();
-  const today = dayIn(now());
-  // `givable` marks the live record: a retired one of the same address may keep its empty day for good.
-  if (schiedsrichter.some((entry) => entry.givable && (entry.schein_expires_on === null || entry.schein_expires_on < today)))
-    return { tone: "info", title: SERVER_COPY.area.schiedsrichter.schein, text: SERVER_COPY.schiedsrichterConfirmation.scheinShow };
-  return saison === null || (await isPastPublicSaison(saison)) ? null : spielTroubleOf();
-}
-
-export function SchiedsrichterOverview({ saison }: { saison: Promise<string | null> }) {
-  return (
-    <ListPage
-      head={{ scope: "area", title: { route: "schiedsrichterOverview" } }}
-      callout={calloutOf(saison)}
-      list={{ kind: "drawn", content: readSpiele(saison) }}
-    />
+    </ListPage>
   );
 }

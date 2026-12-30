@@ -1,5 +1,4 @@
 from fastapi import APIRouter, status
-from pymongo import ReturnDocument
 from pymongo.asynchronous.client_session import AsyncClientSession
 
 from app.api.grants.guard import ADMIN_TIER
@@ -14,6 +13,7 @@ from app.api.spielorte.schemas import (
     FLSpielorteSingleResponse,
 )
 from app.api.spielorte.services import compose_maps_query, find_spielort_name_refusal, find_spielort_retire_refusal
+from app.core.collections import Collection
 from app.core.concurrency import concurrently
 from app.core.crud import (
     GERMAN_COLLATION,
@@ -21,21 +21,14 @@ from app.core.crud import (
     aggregate_many_from_db,
     insert_live,
     is_held_elsewhere,
-    patch_one_in_db,
     pull_one_from_db,
     pull_whole_from_db,
     refuse,
     refuse_faults,
+    save_one_in_db,
     set_inactive_since,
 )
-from app.core.dependencies import (
-    DBClient,
-    GermanDay,
-    SpieleCollection,
-    SpieleReadCollection,
-    SpielorteCollection,
-    SpielorteReadCollection,
-)
+from app.core.dependencies import GermanDay, ReadDb, WriteDb
 from app.core.recording import record_act
 from app.core.routing import by_id
 from app.core.transactions import transact
@@ -51,11 +44,11 @@ router = APIRouter(
 
 
 @router.get("", summary="List Spielorte")
-async def get_spielorte(spielorte_collection: SpielorteReadCollection) -> FLSpielorteListResponse:
+async def get_spielorte(db: ReadDb) -> FLSpielorteListResponse:
     """Every venue in name order, the retired ones included, each with its `inactive_since`."""
 
     spielorte_raw = await pull_whole_from_db(
-        collection=spielorte_collection,
+        collection=db[Collection.SPIELORTE],
         db_filter={},
         sort_by=[("name", 1)],
         collation=GERMAN_COLLATION,
@@ -67,15 +60,14 @@ async def get_spielorte(spielorte_collection: SpielorteReadCollection) -> FLSpie
 @router.get(by_id("spielort_id"), summary="One Spielort")
 async def get_spielort(
     spielort_id: CustomObjectId,
-    spielorte_collection: SpielorteReadCollection,
-    spiele_collection: SpieleReadCollection,
+    db: ReadDb,
 ) -> FLSpielorteSingleResponse:
     """One venue, a retired one included, with the `version` its save sends back and the fixtures still to be played there."""
 
     spielort_raw, spiele_raw = await concurrently(
-        pull_one_from_db(collection=spielorte_collection, db_filter={"_id": spielort_id}),
+        pull_one_from_db(collection=db[Collection.SPIELORTE], db_filter={"_id": spielort_id}),
         aggregate_many_from_db(
-            collection=spiele_collection,
+            collection=db[Collection.SPIELE],
             pipeline=build_spiele_pipeline(
                 {"spielort.spielort_id": spielort_id, **unplayed_filter()}, sort_by=[("saison_id", 1), ("spiel_nr", 1)]
             ),
@@ -90,8 +82,7 @@ async def get_spielort(
 @router.post("", status_code=status.HTTP_201_CREATED, summary="Create a Spielort")
 async def post_spielort(
     spielort_data: FLPostSpielortPayload,
-    spielorte_collection: SpielorteCollection,
-    db: DBClient,
+    db: WriteDb,
 ) -> FLPostSpielortResponse:
     """Create a venue, its `maps_query` derived from the name and the address, answering its id.
 
@@ -99,19 +90,17 @@ async def post_spielort(
     """
 
     async def enter_the_spielort(session: AsyncClientSession) -> FLPostSpielortResponse:
-        taken = await is_held_elsewhere(collection=spielorte_collection, key="name", value=spielort_data.name, own_id=None, session=session)
+        taken = await is_held_elsewhere(collection=db[Collection.SPIELORTE], key="name", value=spielort_data.name, own_id=None, session=session)
         refuse_faults(find_spielort_name_refusal(taken=taken))
         created = await insert_live(
-            collection=spielorte_collection,
+            collection=db[Collection.SPIELORTE],
             document={
                 **spielort_data.model_dump(mode="json"),
                 "maps_query": compose_maps_query(spielort_data.name, spielort_data.address),
             },
             session=session,
         )
-        await record_act(
-            collection=spielorte_collection, action="spielort.created", record_id=created.inserted_id, label=spielort_data.name, session=session
-        )
+        await record_act(db=db, action="spielort.created", record_id=created.inserted_id, label=spielort_data.name, session=session)
 
         return FLPostSpielortResponse(id=created.inserted_id)
 
@@ -125,32 +114,28 @@ async def post_spielort(
 async def patch_spielort(
     spielort_id: CustomObjectId,
     spielort_data: FLPatchSpielortPayload,
-    spielorte_collection: SpielorteCollection,
-    db: DBClient,
+    db: WriteDb,
 ) -> FLVersionResponse:
     """Save a venue on the `version` it was read at, answering the version stored.
 
-    Every fixture at the venue shows its new name and `maps_query`, and keeps the `mietpreis` agreed for it.
+    Every fixture at the venue shows its new name, `maps_query` and `note`, and keeps the `mietpreis` agreed for it.
     """
 
     maps_query = compose_maps_query(spielort_data.name, spielort_data.address)
 
     async def save_the_spielort(session: AsyncClientSession) -> FLVersionResponse:
         taken = await is_held_elsewhere(
-            collection=spielorte_collection, key="name", value=spielort_data.name, own_id=spielort_id, session=session
+            collection=db[Collection.SPIELORTE], key="name", value=spielort_data.name, own_id=spielort_id, session=session
         )
         refuse_faults(find_spielort_name_refusal(taken=taken))
-        updated_document_raw = await patch_one_in_db(
-            collection=spielorte_collection,
+        updated_document_raw = await save_one_in_db(
+            collection=db[Collection.SPIELORTE],
             db_filter={"_id": spielort_id},
             update={"$set": {**spielort_data.model_dump(mode="json", exclude={"version"}), "maps_query": maps_query}},
             expected_version=spielort_data.version,
             session=session,
-            return_document=ReturnDocument.AFTER,
         )
-        await record_act(
-            collection=spielorte_collection, action="spielort.changed", record_id=spielort_id, label=spielort_data.name, session=session
-        )
+        await record_act(db=db, action="spielort.changed", record_id=spielort_id, label=spielort_data.name, session=session)
 
         return FLVersionResponse(version=updated_document_raw[VERSION_FIELD])
 
@@ -162,13 +147,7 @@ async def patch_spielort(
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Deactivate a Spielort (soft delete)",
 )
-async def delete_spielort(
-    spielort_id: CustomObjectId,
-    spielorte_collection: SpielorteCollection,
-    spiele_collection: SpieleCollection,
-    db: DBClient,
-    today: GermanDay,
-) -> None:
+async def delete_spielort(spielort_id: CustomObjectId, db: WriteDb, today: GermanDay) -> None:
     """Retire a venue, which stays readable for every match played there.
 
     Refused while an unplayed fixture is booked at it.
@@ -176,18 +155,16 @@ async def delete_spielort(
 
     async def retire_the_spielort(session: AsyncClientSession) -> None:
         booked = await pull_whole_from_db(
-            collection=spiele_collection,
+            collection=db[Collection.SPIELE],
             db_filter={"spielort.spielort_id": spielort_id, **unplayed_filter()},
             projection={"spiel_nr": 1},
             session=session,
         )
         refuse(find_spielort_retire_refusal(upcoming_spiel_nrs=sorted(int(row["spiel_nr"]) for row in booked)))
 
-        retired = await set_inactive_since(collection=spielorte_collection, db_filter={"_id": spielort_id}, when=today, session=session)
+        retired = await set_inactive_since(collection=db[Collection.SPIELORTE], db_filter={"_id": spielort_id}, when=today, session=session)
         if retired is not None:
-            await record_act(
-                collection=spielorte_collection, action="spielort.retired", record_id=spielort_id, label=str(retired["name"]), session=session
-            )
+            await record_act(db=db, action="spielort.retired", record_id=spielort_id, label=str(retired["name"]), session=session)
 
     # Soft, since a played match names the venue by id. A booking committing after the read above takes no anchor on the
     # venue and lands: the fixture it leaves on a retired venue is a fault the season's Übersicht names.
@@ -201,20 +178,13 @@ async def delete_spielort(
 )
 async def reactivate_spielort(
     spielort_id: CustomObjectId,
-    spielorte_collection: SpielorteCollection,
-    db: DBClient,
+    db: WriteDb,
 ) -> None:
     """Return a retired venue to every default read."""
 
     async def bring_the_spielort_back(session: AsyncClientSession) -> None:
-        revived = await set_inactive_since(collection=spielorte_collection, db_filter={"_id": spielort_id}, when=None, session=session)
+        revived = await set_inactive_since(collection=db[Collection.SPIELORTE], db_filter={"_id": spielort_id}, when=None, session=session)
         if revived is not None:
-            await record_act(
-                collection=spielorte_collection,
-                action="spielort.reactivated",
-                record_id=spielort_id,
-                label=str(revived["name"]),
-                session=session,
-            )
+            await record_act(db=db, action="spielort.reactivated", record_id=spielort_id, label=str(revived["name"]), session=session)
 
     await transact(db, bring_the_spielort_back)

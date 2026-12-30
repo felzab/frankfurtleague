@@ -1,12 +1,10 @@
 """One person holding a record of every kind an erasure takes, another mailbox at their local part, and the league around them."""
 
-from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
-from typing import Any, Final
+from typing import Any
 from zoneinfo import ZoneInfo
 
 from bson import ObjectId
-from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.registrierungen.services import compose_decline_update
@@ -15,8 +13,9 @@ from app.shared.tokens import hash_token
 from tests import documents
 from tests.config import ADMIN_KEY
 from tests.documents import (
-    SCHIEDSRICHTER_TEXT_VERSIONS,
-    SPIELER_TEXT_VERSIONS,
+    SCHIEDSRICHTER_TEXT_VERSION,
+    SPIELER_TEXT_VERSION,
+    action_log_document,
     aufstellung_document,
     bericht_document,
     bewerbung_document,
@@ -94,8 +93,7 @@ THEIR_GRANT_OID = ObjectId("6890a1b2c3d4e5f607b00071")
 MOVING_PUPIL_OID = ObjectId("6890a1b2c3d4e5f607b00081")
 # A pupil once entered under the person's address and corrected to another: the row is the other's.
 READDRESSED_PUPIL_OID = ObjectId("6890a1b2c3d4e5f607b00082")
-# Another mailbox at the person's local part, whose records every read narrowed by that local part reaches: the fold
-# after each read alone keeps them. Lower case, so no exact scan for the person's names finds it.
+# Another mailbox at the person's local part, which no read may take for theirs. Lower case, so no exact scan for the person's names finds it.
 ELSEWHERE = IDENTIFIER.replace("@example.org", "@anderswo.example.net")
 ELSEWHERE_REGISTRIERUNG_OID = ObjectId("6890a1b2c3d4e5f607b00091")
 ELSEWHERE_SCHIEDSRICHTER_OID = ObjectId("6890a1b2c3d4e5f607b00092")
@@ -119,12 +117,6 @@ OTHER_REASON = "Dienstreise nach Hamburg"
 SCHIEDSRICHTER_NAME = f"{FIRST_NAME} {LAST_NAME}"
 PAYMENT = 25
 
-# The licence of the other referee they looked at, beside the address their look stored.
-LOOKED_AT_LICENCE: Final[Mapping[str, Any]] = {
-    "schein_expires_on": "2127-03-31",
-    "schein_seen_at": datetime(2126, 3, 2, 16, 0, tzinfo=UTC),
-}
-
 
 def their_seat() -> dict[str, Any]:
     return kontaktperson_document(FIRST_NAME, confirmed_at="2126-03-21", last_name=LAST_NAME, email=IDENTIFIER, phone=PHONE)
@@ -136,7 +128,7 @@ def schiedsrichter(schiedsrichter_id: ObjectId, *, email: str, name: str, **fiel
         email=email,
         name=name,
         default_payment=PAYMENT,
-        einwilligung=own_einwilligung_document(text_versions=SCHIEDSRICHTER_TEXT_VERSIONS, confirmed_at="2126-03-01"),
+        einwilligung=own_einwilligung_document(text_version=SCHIEDSRICHTER_TEXT_VERSION, confirmed_at="2126-03-01"),
         **fields,
     )
 
@@ -159,7 +151,6 @@ def a_registrierung(registrierung_id: ObjectId, email: str, **fields: Any) -> di
 # The reports a referee sent, theirs and another referee's.
 THEIR_SPIELBERICHT_OID = ObjectId("6890a1b2c3d4e5f607b000b1")
 OTHER_SPIELBERICHT_OID = ObjectId("6890a1b2c3d4e5f607b000b2")
-OWED_CARRY_OID = ObjectId("6890a1b2c3d4e5f607b000d1")
 THEIR_REMARKS = "Flutlicht fiel in der 70. Minute aus."
 
 
@@ -266,7 +257,7 @@ async def a_person_holding_everything(database: AsyncDatabase) -> None:
             schule=new_schule_document("Alte"),
         )
     )
-    einwilligung = own_einwilligung_document(text_versions=SPIELER_TEXT_VERSIONS, confirmed_at="2126-03-02")
+    einwilligung = own_einwilligung_document(text_version=SPIELER_TEXT_VERSION, confirmed_at="2126-03-02")
     await database[Collection.SPIELER].insert_many(
         [
             spieler_document(READDRESSED_PUPIL_OID, "Hartwig", "Hartwig-Muster", email="hartwig@example.com", einwilligung=einwilligung),
@@ -300,15 +291,7 @@ async def a_person_holding_everything(database: AsyncDatabase) -> None:
                 birth_date=SCHIEDSRICHTER_BIRTH_DATE,
                 kontakt={"phone": PHONE, "email": IDENTIFIER},
             ),
-            # Another referee whose licence they looked at, as an administrator: the look names them on that row.
-            schiedsrichter(
-                OTHER_SCHIEDSRICHTER_OID,
-                email="kraus.bernd@example.com",
-                name="Bernd Kraus",
-                schein_expires_on=LOOKED_AT_LICENCE["schein_expires_on"],
-                schein_seen_by=IDENTIFIER,
-                schein_seen_at=LOOKED_AT_LICENCE["schein_seen_at"],
-            ),
+            schiedsrichter(OTHER_SCHIEDSRICHTER_OID, email="kraus.bernd@example.com", name="Bernd Kraus"),
         ]
     )
     await database[Collection.SPIELE].insert_many(
@@ -351,18 +334,6 @@ async def a_person_holding_everything(database: AsyncDatabase) -> None:
         (OTHER_SCHIEDSRICHTER_CHANGE_OID, "kraus.bernd@example.com", IDENTIFIER, "their-new-address", "2126-03-28"),
         (MOVING_PUPIL_CHANGE_OID, "gwendolyn@example.com", IDENTIFIER, "her-new-address", "2126-03-29"),
     )
-    # An account's carry still owed to them by an earlier change of theirs, ended, its record keeping the two addresses.
-    await database[Collection.ADDRESS_CHANGES].insert_one(
-        {
-            "_id": OWED_CARRY_OID,
-            **documents.address_change_document(address="vorher.zorbanax@example.org", email=IDENTIFIER, token_hash=None, day="2126-03-01"),
-            "address": None,
-            "email": None,
-            "ended": {"kind": "effective", "at": NOW},
-            "move": {"old": "vorher.zorbanax@example.org", "new": IDENTIFIER},
-        }
-    )
-
     await database[Collection.OUTBOX].insert_one(a_mail("spiel_request", to=IDENTIFIER))
     await their_spielbestaetigungen(database)
     await their_spielberichte(database)
@@ -429,7 +400,7 @@ async def a_mailbox_sharing_their_local_part(database: AsyncDatabase) -> None:
             "Ulla",
             "Ulla-Muster",
             email="ulla@example.com",
-            einwilligung=own_einwilligung_document(text_versions=SPIELER_TEXT_VERSIONS, confirmed_at="2126-03-02"),
+            einwilligung=own_einwilligung_document(text_version=SPIELER_TEXT_VERSION, confirmed_at="2126-03-02"),
         )
     )
     await pending_changes(
@@ -462,26 +433,14 @@ async def a_grant(database: AsyncDatabase, grant_id: ObjectId, address: str, adm
 
 
 def action_log_row(row_id: ObjectId, *, by: str, label: str | None = None) -> dict[str, Any]:
-    return {
-        "_id": row_id,
-        "at": NOW,
-        "by": by,
-        "team": None,
-        "action": "ban.added",
-        "record_id": None,
-        "saison_id": None,
-        "spiel_nr": None,
-        "label": label,
-        "count": None,
-        "trace_id": "t",
-    }
+    return action_log_document("ban.added", by=by, at=NOW, _id=row_id, label=label)
 
 
 def as_person(email: str) -> StampedHeaders:
     return StampedHeaders(email, ADMIN_KEY, lane="person")
 
 
-async def erased_by_the_handler(database: AsyncDatabase, client: AsyncMongoClient, *, identifier: str = IDENTIFIER, **replaced: Any) -> Any:
+async def erased_by_the_handler(database: AsyncDatabase, *, identifier: str = IDENTIFIER, **replaced: Any) -> Any:
     """The route's own function, outside a request: what a case needs to catch the driver's failure itself."""
 
-    return await erased(database, client, identifier, germany_now=NOW, **replaced)
+    return await erased(database, identifier, germany_now=NOW, **replaced)

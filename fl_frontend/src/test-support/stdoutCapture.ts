@@ -65,38 +65,22 @@ export async function documentsWrittenByAsync(run: () => Promise<unknown>): Prom
 export type LoggedLine = {
   readonly level: "INFO" | "WARNING" | "ERROR" | "CRITICAL";
   readonly message: string;
-  /** The fields the call passed, without `trace_id` and `error`, which the document writes beside them. */
+  /** The fields the call passed, without `trace_id`, which the document writes beside them. */
   readonly fields: Record<string, unknown>;
-  /** The error's stack, scrubbed as written; its first line names the error and its message. */
-  readonly stack: string | undefined;
   /** The line's trace, `SYSTEM` outside every request. */
   readonly traceId: string;
-  /** The error as written, an `Error` as its name, message and stack and any other value as itself, scrubbed, or absent. */
-  readonly error?: unknown;
   /** The chunk as written: what a case proving that a value never reached the stream searches. */
   readonly raw: string;
 };
 
 /** The JSON document the logger writes, its `timestamp` and `service` set aside. */
 function readDocument(raw: string): LoggedLine {
-  const {
-    level,
-    message,
-    error,
-    trace_id: traceId,
-    timestamp: _timestamp,
-    service: _service,
-    ...fields
-  } = JSON.parse(raw) as Record<string, unknown>;
-  const stack = typeof error === "object" && error !== null && "stack" in error ? String(error.stack) : undefined;
-  // The document holds no `undefined`: an `error` the call left out is a key the line does not carry.
+  const { level, message, trace_id: traceId, timestamp: _timestamp, service: _service, ...fields } = JSON.parse(raw) as Record<string, unknown>;
   return {
     level: level as LoggedLine["level"],
     message: String(message),
     fields,
-    stack,
     traceId: String(traceId),
-    ...(error === undefined ? {} : { error }),
     raw,
   };
 }
@@ -105,7 +89,12 @@ function readDocument(raw: string): LoggedLine {
  * Every line the application's logger really writes from this call to the end of the file, called at module level
  * before the subject's import, so a line written while the subject loads is caught too.
  */
-export function captureLog(): { lines(): readonly LoggedLine[]; clear(): void } {
+export function captureLog(): {
+  lines(): readonly LoggedLine[];
+  /** The error lines alone, each by its message and fields. */
+  errors(): Pick<LoggedLine, "message" | "fields">[];
+  clear(): void;
+} {
   const lines: LoggedLine[] = [];
   /** Whether a case's window is open, from the case's start to the capture's `afterEach`. */
   let inCase = false;
@@ -130,6 +119,7 @@ export function captureLog(): { lines(): readonly LoggedLine[]; clear(): void } 
 
   return {
     lines: () => [...lines],
+    errors: () => lines.filter(({ level }) => level === "ERROR").map(({ message, fields }) => ({ message, fields })),
     clear: () => void (lines.length = 0),
   };
 }

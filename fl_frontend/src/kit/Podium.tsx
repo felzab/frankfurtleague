@@ -11,7 +11,7 @@ import type { RecordText } from "@/core/copy";
 /** A placed club: its name and its Kürzel, its record's own data. */
 type Placed = { name: RecordText; plaque: RecordText };
 
-/** A decided place: its club, or `null` where the place is vacant, its club having left the season by then. */
+/** A place of a decided season: its club, or `null` where nobody took it. */
 export type Platz = Placed | null;
 
 const podium = tv({
@@ -71,7 +71,9 @@ export function Podium({ plaetze }: { plaetze: readonly [Platz, Platz, Platz, Pl
   const slots = podium();
   return (
     <div className={slots.root()}>
-      <ol className={slots.steps()}>
+      <ol
+        role="list"
+        className={slots.steps()}>
         {[first, second, third].map((team, index) => {
           const platz = (index + 1) as 1 | 2 | 3;
           const look = podium({ platz });

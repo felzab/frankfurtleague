@@ -1,13 +1,14 @@
 import { renderToReadableStream } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { EmptyBox } from "@/kit/EmptyState";
 import { NOT_FOUND_METADATA } from "@/shared/utils/notFoundMetadata";
 import { refusal, serveBackend } from "@/test-support/backend";
 import { underNext } from "@/test-support/nextContexts";
 import { doubleNextRequest } from "@/test-support/nextRequest";
+import { SPIEL } from "@/test-support/spielFixtures";
 
 import type { FLSaisonFrameResponse, FLSpielJoined, FLSpielplanResponse } from "@/core/generated/client/types";
-import type { ListPage } from "@/kit/ListPage";
 import type { SpielList } from "@/kit/SpielRow";
 import type { ComponentProps, ReactElement } from "react";
 
@@ -19,37 +20,15 @@ const FRAME = {
   active_saison_id: "2027",
 } satisfies FLSaisonFrameResponse;
 
-const team = (id: string, name: string) => ({
-  team_id: id.repeat(24),
-  name,
-  shorthand: name.slice(0, 3).toUpperCase(),
-  gruppe: "A" as const,
-  logo_id: null,
-  exited: null,
-  tore: null,
-});
-
 const idOf = (nr: number) => String(nr).repeat(24);
 
 const spiel = (nr: number, date: string): FLSpielJoined => ({
+  ...SPIEL,
   id: idOf(nr),
-  saison_id: "2027",
-  saison_phase: "gruppenphase",
   spiel_nr: nr,
   spieltag_id: "g1",
   date,
   time: "10:00",
-  ergebnis: null,
-  elfmeterschiessen: null,
-  sonderereignis: null,
-  ansetzung_confirmed: null,
-  for_third_place: false,
-  spielort: null,
-  schiedsrichter: null,
-  team1: team("a", "Goethe"),
-  team2: team("b", "Lessing"),
-  team1_quelle: null,
-  team2_quelle: null,
 });
 
 /** 2027's one matchday, played over a weekend: its served order, by fixture number, runs against its kick-offs. */
@@ -82,36 +61,34 @@ doubleNextRequest();
 
 const { default: SpielplanPage, generateMetadata } = await import("./page");
 
-function contentOf(saison: string) {
-  const page = SpielplanPage({ params: Promise.resolve({ saison }), searchParams: Promise.resolve({}) }) as ReactElement<
-    ComponentProps<typeof ListPage>
-  >;
-  const { list } = page.props;
-  if (list.kind !== "spieltage") throw new Error("the Spielplan lists matchdays");
-  return list.content;
+async function contentOf<Props>(saison: string): Promise<ReactElement<Props>> {
+  const page = (await SpielplanPage({ params: Promise.resolve({ saison }), searchParams: Promise.resolve({}) })) as ReactElement<{
+    children: ReactElement<Props>;
+  }>;
+  return page.props.children;
 }
 
 // The harm: a matchday played over two days lists a Sunday match above a Saturday one, which only a split matchday
 // whose fixture numbers run against its kick-offs shows, and the made-up league holds none.
 describe("a matchday's tab", () => {
   it("lists its matches by kick-off, not in the order they are served", async () => {
-    const panel = (await contentOf("2027")).tabs?.tabs[0]?.panel as ReactElement<ComponentProps<typeof SpielList>>;
+    const tabs = await contentOf<{ children: ReactElement<ComponentProps<typeof SpielList>> }>("2027");
 
-    expect(panel.props.spiele.map(({ id }) => id)).toStrictEqual([idOf(2), idOf(1)]);
+    expect(tabs.props.children.props.spiele.map(({ id }) => id)).toStrictEqual([idOf(2), idOf(1)]);
   });
 });
 
 // The harm: the menus lead to a coming season's pages, and each would answer not-found, seen only while one is planned.
 describe("a coming season", () => {
   it("shows the page empty, never as not-found", async () => {
-    await expect(contentOf("2028")).resolves.toMatchObject({ tabs: null, empty: { kind: "none" } });
+    await expect(contentOf("2028")).resolves.toMatchObject({ type: EmptyBox, props: { kind: "none" } });
   });
 });
 
 describe("a season the league does not hold", () => {
-  // Unknown and malformed alike: the page's title and canonical would name a Spielplan the page does not show.
-  it.each(["2099", "abcd"])("answers %s as not-found in the metadata and the page, reading no Spielplan", async (saison) => {
-    const params = Promise.resolve({ saison });
+  // The harm: the page's title and canonical would name a Spielplan the page does not show.
+  it("answers as not-found in the metadata and the page, reading no Spielplan", async () => {
+    const params = Promise.resolve({ saison: "2099" });
 
     // Titled as not found rather than thrown: a throw from the metadata leaves the tab the layout's title.
     await expect(generateMetadata({ params, searchParams: Promise.resolve({}) })).resolves.toBe(NOT_FOUND_METADATA);

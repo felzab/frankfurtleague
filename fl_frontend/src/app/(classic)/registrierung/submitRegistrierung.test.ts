@@ -5,7 +5,7 @@ import { IDEMPOTENCY_KEY_FIELD, IDEMPOTENCY_KEY_HEADER } from "@/core/idempotenc
 import { ROUTES } from "@/core/routes";
 import { TURNSTILE_FIELD } from "@/core/turnstileToken";
 import { serveBackend, serveHost } from "@/test-support/backend";
-import { doubleNextRequest, forgottenLinks } from "@/test-support/nextRequest";
+import { doubleNextRequest } from "@/test-support/nextRequest";
 import { posted } from "@/test-support/posted";
 import { thrownRedirect } from "@/test-support/thrownRedirect";
 
@@ -44,7 +44,7 @@ const BOXES: Readonly<Record<string, string>> = {
 describe("the registration a press sends", () => {
   // The harm: a press whose answer was lost, sent again under another key, is a second registration and a second mail;
   // an untouched optional box sent as "" is refused by the write's pattern, on a box the pupil never filled in.
-  it("sends the form's replay key and the boxes as the write spells them, forgets the link once done, and leads on", async () => {
+  it("sends the form's replay key and the boxes as the write spells them, and leads on", async () => {
     expect((await thrownRedirect(submitRegistrierung(posted(BOXES)))).address).toBe(ROUTES.registrierungDone.path());
 
     expect(siteverify).toHaveLength(1);
@@ -59,9 +59,6 @@ describe("the registration a press sends", () => {
       position: null,
       stufe: null,
     });
-    // The next person at a shared browser opening the plain address meets no earlier pupil's link: its cookie is
-    // deleted on the registration's own path, the path it was set on.
-    expect(forgottenLinks()).toStrictEqual([{ value: undefined, path: ROUTES.registrierung.path() }]);
   });
 
   // The harm: a press without the Spielordnung's tick registers the pupil, since the write asks nothing about it.

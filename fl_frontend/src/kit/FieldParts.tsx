@@ -51,7 +51,7 @@ function fieldMessage({ validationDetails, validationErrors }: ValidationResult,
   if ((validationDetails.typeMismatch || validationDetails.badInput) && constraints.example !== undefined) {
     return field.format(constraints.example);
   }
-  return validationDetails.customError ? validationErrors[0] : COPY.shared.failure.unexpected;
+  return validationDetails.customError ? validationErrors[0] : COPY.shared.failure.unnamed;
 }
 
 /**
@@ -62,14 +62,14 @@ function asksForValue(isRequired: boolean, isClosed: boolean, isLocked: boolean)
   return isRequired && !isClosed && !isLocked;
 }
 
-/** Hidden from assistive technology, which hears the field's required state instead. */
+/** Hidden from assistive technology, which hears the field's required state instead, and kept on the label's last line. */
 export function RequiredMark({ isRequired }: { isRequired: boolean }) {
   return (
     asksForValue(isRequired, useContext(FormClosed), false) && (
       <span
         aria-hidden
         className={requiredMark()}>
-        {" *"}
+        {"\u00A0*"}
       </span>
     )
   );

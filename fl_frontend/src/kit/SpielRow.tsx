@@ -224,10 +224,10 @@ const scoreCell = tv({
 });
 
 /**
- * When the match is played: on the one-line row's line with its chip beside it, and cut with „…“ on the card's one
- * date line.
+ * When the match is played, whole in both forms: on the card, under text a visitor's browser enlarges, it takes a second
+ * line rather than lose its time.
  */
-const whenWords = tv({ base: "min-w-0 font-numeric text-fg-muted", variants: { cut: { true: "max-w-full truncate" } } });
+const whenWords = "min-w-0 font-numeric text-fg-muted";
 
 /** A match in a list, the whole row a link to it, every row the same height with or without a shoot-out or a chip. */
 function SpielRow({ href, when, team1, team2, result, chip, muted, absent, prefetch }: SpielRowProps) {
@@ -241,7 +241,7 @@ function SpielRow({ href, when, team1, team2, result, chip, muted, absent, prefe
       <span className={form.line()}>
         {/* The chip under the date, the pair centred together, as „n. E.“ stands under the score. */}
         <span className="col-start-1 row-span-2 row-start-1 flex flex-col items-start justify-center gap-0.5 whitespace-nowrap">
-          <span className={whenWords()}>{when}</span>
+          <span className={whenWords}>{when}</span>
           {chip !== undefined && <Chip {...chip} />}
         </span>
         <span className="col-start-2 row-span-2 row-start-1">
@@ -285,7 +285,7 @@ function SpielRow({ href, when, team1, team2, result, chip, muted, absent, prefe
         {/* Over both columns, so a wide chip takes no room from the names, the chip under the date in a box under 28 rem,
             where the longest date and chip share no line. */}
         <span className="col-span-full grid min-h-5 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 text-xs text-fg-muted">
-          <span className={whenWords({ cut: true })}>{when}</span>
+          <span className={whenWords}>{when}</span>
           {/* „n. E.“ last, so it stays over the goals it qualifies; on the date's line once the chip stands under it. */}
           <span className="flex items-center gap-2 @max-md:contents @2xl/pairs:flex">
             {chip !== undefined && (

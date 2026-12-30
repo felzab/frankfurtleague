@@ -61,8 +61,7 @@ const TOUCHED: ReadonlyArray<readonly [string, () => Promise<unknown>]> = [
   ["a passkey's removal", () => passkeyActs.removePasskey({ id: "pk-1", holder: ADMIN_EMAIL })],
   ["an administrator's addition", () => grantActs.addAdministrator({ email: "neu@example.org", holder: ADMIN_EMAIL })],
   ["an administrator's removal", () => grantActs.removeAdministrator({ id: GRANT, holder: ADMIN_EMAIL })],
-  ["a handover's start", () => grantActs.startHandover({ grant_id: GRANT, holder: ADMIN_EMAIL })],
-  ["a handover's stop", () => grantActs.stopHandover({ id: GRANT, holder: ADMIN_EMAIL })],
+  ["a handover", () => grantActs.handOver({ grant_id: GRANT, holder: ADMIN_EMAIL })],
   ["an address's erasure", () => erasureActs.eraseAddress({ email: "max@example.org", reason: "Mail vom 3.11.2026", holder: ADMIN_EMAIL })],
   [
     "a lost-mailbox change's start",

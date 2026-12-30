@@ -48,8 +48,8 @@ async function ask(request: string, signal: AbortSignal): Promise<Answer> {
     status = response.status;
     body = await response.json();
   } catch (failed) {
-    // The name alone: a `TimeoutError` is the bound, a `SyntaxError` a body that is no JSON, anything else the network.
-    return { unanswered: { status, name: failed instanceof Error ? failed.name : "unknown" }, theirs: false };
+    // Told apart by its name: a `TimeoutError` is the bound, a `SyntaxError` a body that is no JSON, anything else the network.
+    return { unanswered: { status, failed }, theirs: false };
   }
 
   const answer = SiteverifyAnswerSchema.safeParse(body);
@@ -85,7 +85,7 @@ export async function turnstileRefusal(token: string | null): Promise<Copy | nul
   // Every judgement but a pass refuses alike, an empty list of codes included, which explains nothing.
   if ("passed" in answer) return answer.passed ? null : CONFIRM_HUMAN;
 
-  logger.error("turnstile.check_disrupted", undefined, answer.unanswered);
+  logger.error("turnstile.check_disrupted", answer.unanswered);
   // Nothing the visitor does repairs a check that did not run, so its refusal says no reason.
   return COPY.shared.failure.unexpected;
 }

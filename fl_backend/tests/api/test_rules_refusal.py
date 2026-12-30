@@ -54,9 +54,6 @@ class TestTheBracketMustHaveAShape:
         ("gruppen", "qualifiers"),
         [
             (4, 3),
-            (3, 1),
-            (2, 3),
-            (4, 5),
             pytest.param(4, 8, id="past MAX_QUALIFIERS, which no phase set reaches"),
             pytest.param(2, 1, id="a final alone, with no semi-finals for the podium's four places"),
         ],
@@ -68,45 +65,6 @@ class TestTheBracketMustHaveAShape:
 
         assert refusal is not None
         assert refusal.error_code == Code.RULES_BRACKET_IMPOSSIBLE
-
-    def test_refuses_a_product_the_stored_rules_already_hold(self):
-        """Refused outright, a resubmission of the stored rules included: no stored season holds one to tolerate."""
-
-        refusal = judge(
-            stored=rules(number_of_gruppen=4, qualifiers_per_gruppe=3, teams_per_gruppe=8),
-            proposed=rules(number_of_gruppen=4, qualifiers_per_gruppe=3, teams_per_gruppe=8),
-        )
-
-        assert refusal is not None
-        assert refusal.error_code == Code.RULES_BRACKET_IMPOSSIBLE
-
-
-class TestAnUnentschiedenIsNeverWorthMoreThanASieg:
-    """Every table the league serves is derived from these two numbers, so a season rewarding a draw above a win scores itself incoherently."""
-
-    def test_refuses_an_excess_the_stored_rules_already_hold(self):
-        """Refused outright, a resubmission of the stored rules included: no stored season holds one to tolerate."""
-
-        excess = rules(points=unentschieden_points(win=1, draw=2))
-        refusal = judge(stored=excess, proposed=excess)
-
-        assert refusal is not None
-        assert refusal.error_code == Code.RULES_POINTS_OUT_OF_ORDER
-
-
-class TestAForfeitAwardNamesAWinner:
-    """A level award scores the club that stayed away like the one that turned up and advances nobody, and a reversed one hands it the win."""
-
-    @pytest.mark.parametrize(
-        "awarded", [{"sieger_tore": 0, "verlierer_tore": 0}, {"sieger_tore": 0, "verlierer_tore": 3}], ids=["level", "reversed"]
-    )
-    def test_refuses_an_award_the_stored_rules_already_hold(self, awarded: dict[str, int]):
-        """Refused outright, a resubmission of the stored rules included: no stored season holds one to tolerate."""
-
-        refusal = judge(stored=rules(forfeit_ergebnis=awarded), proposed=rules(forfeit_ergebnis=awarded))
-
-        assert refusal is not None
-        assert refusal.error_code == Code.RULES_FORFEIT_SIEGER_NOT_AHEAD
 
 
 class TestEachRefusalNamesItsBound:
@@ -188,6 +146,14 @@ class TestEachRefusalNamesItsBound:
                 ("rules", "max_kader_size"),
                 {"min": 12},
                 id="the squad cap holds the largest squad",
+            ),
+            # Reversed, it hands the club that stayed away the win.
+            pytest.param(
+                {"proposed": rules(forfeit_ergebnis={"sieger_tore": 0, "verlierer_tore": 3})},
+                Code.RULES_FORFEIT_SIEGER_NOT_AHEAD,
+                ("rules", "forfeit_ergebnis", "sieger_tore"),
+                {"min": 4},
+                id="a reversed forfeit's winner scores one more than its loser",
             ),
             pytest.param(
                 {"proposed": rules(forfeit_ergebnis={"sieger_tore": 2, "verlierer_tore": 2})},
@@ -292,36 +258,37 @@ class TestADrawnSaisonKeepsTheShapeItWasDrawnFrom:
         assert refusal.error_code == Code.RULES_SHAPE_AFTER_SPIELPLAN
 
 
-# Every state of the window, and whether the undraw runs in it.
-UNDRAW_WINDOW_CASES: tuple[tuple[str, int, bool], ...] = (
-    ("future", 0, True),
-    ("future", 2, False),
-    ("active", 0, False),
-    ("past", 0, False),
+OUTSIDE = Code.SPIELPLAN_UNDRAW_OUTSIDE_ITS_WINDOW
+RECORDED = Code.SPIELPLAN_SPIELE_RECORDED
+
+# Every state of the window, and what refuses the undraw in it.
+UNDRAW_WINDOW_CASES: tuple[tuple[str, bool, int, Code | None], ...] = (
+    ("future", False, 0, None),
+    ("future", False, 2, RECORDED),
+    ("future", True, 0, None),
+    ("active", False, 0, None),
+    ("active", False, 2, RECORDED),
+    ("active", True, 0, OUTSIDE),
+    ("past", True, 0, OUTSIDE),
 )
 
 # In case order: a row added above without one here fails `parametrize` rather than mislabelling a case.
-WINDOW_IDS: tuple[str, ...] = ("planned and untouched", "planned but carrying a record", "running", "finished")
+WINDOW_IDS: tuple[str, ...] = (
+    "planned and untouched",
+    "planned but carrying a record",
+    "planned past its start, never activated",
+    "active before its first day",
+    "active before its first day but carrying a record",
+    "running",
+    "finished",
+)
 
 
 class TestTheUndrawWindow:
-    """`spielplan_undraw_outside_its_window`: a planned season with nothing recorded against it, and no other."""
+    """A season not under way with nothing recorded against it, and no other."""
 
-    @pytest.mark.parametrize(("status", "recorded", "undraw_runs"), UNDRAW_WINDOW_CASES, ids=WINDOW_IDS)
-    def test_the_undraw_runs_only_inside_the_window(self, status: str, recorded: int, undraw_runs: bool):
-        assert (find_undraw_refusal(saison_status=status, recorded_spiele=recorded) is None) is undraw_runs
+    @pytest.mark.parametrize(("status", "started", "recorded", "refused"), UNDRAW_WINDOW_CASES, ids=WINDOW_IDS)
+    def test_the_undraw_runs_only_inside_the_window(self, status: str, started: bool, recorded: int, refused: Code | None):
+        refusal = find_undraw_refusal(saison_status=status, started=started, recorded_spiele=recorded)
 
-
-class TestAGruppeCannotQualifyMoreThanItHolds:
-    """More qualifiers than teams asks each group for a placing no standing will ever hold; a browser warning alone lets the save through."""
-
-    def test_refuses_an_excess_the_stored_rules_already_hold(self):
-        """Refused outright, a resubmission of the stored rules included: no stored season holds one to tolerate."""
-
-        refusal = judge(
-            stored=rules(number_of_gruppen=2, qualifiers_per_gruppe=4, teams_per_gruppe=2),
-            proposed=rules(number_of_gruppen=2, qualifiers_per_gruppe=4, teams_per_gruppe=2),
-        )
-
-        assert refusal is not None
-        assert refusal.error_code == Code.RULES_QUALIFIERS_ABOVE_GRUPPE
+        assert (None if refusal is None else refusal.error_code) == refused

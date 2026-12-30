@@ -140,31 +140,21 @@ export function SearchStatus({
   );
 }
 
-/**
- * The list template's matches, each with the words a visitor may search it by, searched by the text its scope
- * holds; a search that empties the list says so.
- */
-export function ListSpiele({
-  spiele,
+/** What a list read whole holds, each item with the words a visitor may search it by. */
+type Searchable<Item> = { items: ReadonlyArray<Item & { words: string }>; empty: EmptyStateProps };
+
+/** A list searched by the text its scope holds, `children` drawing what is left; a search that empties the list says so. */
+function SearchedList<Item>({
+  items,
   empty,
-}: {
-  spiele: ReadonlyArray<{ row: SpielRowProps & { id: string }; words: string }>;
-  empty: EmptyStateProps;
-}) {
+  children,
+}: Searchable<Item> & { children: (shown: ReadonlyArray<Item & { words: string }>) => ReactNode }) {
   const { query } = useContext(ListQuery);
   const hold = useWordsHold();
-  const { isSearching, shown } = searched(spiele, query, (spiel) => spiel.words, hold);
+  const { isSearching, shown } = searched(items, query, (item) => item.words, hold);
   return (
     <>
-      {shown.length === 0 ? (
-        <EmptyBox {...(isSearching ? { ...empty, kind: "search" } : empty)} />
-      ) : (
-        <SpielList
-          // The search lists a whole season: more cards in view than a matchday's, none of them likelier than another.
-          spiele={shown.map((spiel) => ({ ...spiel.row, prefetch: false }))}
-          layout="cards"
-        />
-      )}
+      {shown.length === 0 ? <EmptyBox {...(isSearching ? { ...empty, kind: "search" } : empty)} /> : children(shown)}
       <SearchStatus
         count={shown.length}
         empty={empty}
@@ -173,27 +163,24 @@ export function ListSpiele({
   );
 }
 
-/**
- * The list template's school tiles, each with the words a visitor may search it by, searched by the text its
- * scope holds; a search that empties the list says so.
- */
-export function ListTiles({ tiles, empty }: { tiles: ReadonlyArray<{ tile: SchoolTile; words: string }>; empty: EmptyStateProps }) {
-  const { query } = useContext(ListQuery);
-  const hold = useWordsHold();
-  const { isSearching, shown } = searched(tiles, query, (tile) => tile.words, hold);
+/** The Spielsuche's matches. */
+export function ListSpiele(props: Searchable<{ row: SpielRowProps & { id: string } }>) {
   return (
-    <>
-      {shown.length === 0 ? (
-        <EmptyBox {...(isSearching ? { ...empty, kind: "search" } : empty)} />
-      ) : (
-        <SchoolTiles schools={shown.map((tile) => tile.tile)} />
+    <SearchedList {...props}>
+      {(shown) => (
+        <SpielList
+          // The search lists a whole season: more cards in view than a matchday's, none of them likelier than another.
+          spiele={shown.map(({ row }) => ({ ...row, prefetch: false }))}
+          layout="cards"
+        />
       )}
-      <SearchStatus
-        count={shown.length}
-        empty={empty}
-      />
-    </>
+    </SearchedList>
   );
+}
+
+/** Clubs as school tiles. */
+export function ListTiles(props: Searchable<{ tile: SchoolTile }>) {
+  return <SearchedList {...props}>{(shown) => <SchoolTiles schools={shown.map(({ tile }) => tile)} />}</SearchedList>;
 }
 
 /** A card of open work on the list template, its first five rows shown and the rest a press away. */
@@ -214,8 +201,8 @@ export function ListCard({
     <ActScope>
       <Card
         title={title}
-        {...(href === undefined ? {} : { href })}
-        {...(line === undefined ? {} : { line })}
+        href={href}
+        line={line}
         count={rows.length}>
         {rows.length === 0 ? (
           <EmptyState kind="clear" />

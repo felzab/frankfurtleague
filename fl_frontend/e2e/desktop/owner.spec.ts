@@ -12,7 +12,7 @@ import type { Locator, Page } from "@playwright/test";
 /** The one owner, whom no other journey signs in as. */
 const OWNER = PEOPLE.owner;
 
-/** The administrator the seed's handover names, and the one this journey hands over to again. */
+/** The administrator this journey hands the role to, whom no journey signs in as. */
 const SUCCESSOR = PEOPLE.administrators.successor;
 
 /** An address no record holds: an addition is stopped before it holds anything. */
@@ -31,21 +31,15 @@ async function stop(page: Page, row: Locator): Promise<void> {
   await expect(row).toHaveCount(0);
 }
 
-test("the owner stops what waits, adds an administrator and stops it, and hands over", async ({ page, context }) => {
+test("the owner adds an administrator, stops the addition, and hands the role over", async ({ page, context }) => {
   await signInWithCode(page, OWNER);
   await enrolPasskey(page, context);
   const touches = await assertionsSigned(context);
 
   await page.goto("/admin/administrators");
 
-  // What the seed left waiting, in „Angekündigt“, which opens while a change waits: a handover, which locks a second one,
-  // and a holder's own change, the owner's alone to see.
-  const seeded = waitingRow(page, "Übergabe der Leitung", SUCCESSOR);
-  await expect(seeded).toBeVisible();
+  // A holder's change that was started for them waits in „Angekündigt“, which opens while one does, the owner's alone to stop.
   await expect(waitingRow(page, "Neue E-Mail-Adresse", PEOPLE.administrators.moving)).toBeVisible();
-  const handOver = page.getByRole("button", { name: "Leitung übergeben" });
-  await expect(handOver).toHaveAccessibleDescription("Übergabe läuft schon");
-  await stop(page, seeded);
 
   // An addition: its person is told at the start and at the stop.
   const beforeTheAddition = await filedMessages();
@@ -62,27 +56,27 @@ test("the owner stops what waits, adds an administrator and stops it, and hands 
   await stop(page, added);
   await mailedMessage(ADDED, "Angekündigte Änderung zurückgezogen", beforeItsStop);
 
-  // A handover to a current administrator, now that none waits.
+  // A handover to a current administrator, at once.
   const beforeTheHandover = await filedMessages();
-  await handOver.click();
+  await page.getByRole("button", { name: "Leitung übergeben" }).click();
   const handover = await enteredDialog(page, "Leitung übergeben");
   await choose(page, handover, /^Neu/, SUCCESSOR);
   await handover.getByRole("button", { name: "Leitung übergeben" }).click();
   await expect(handover).toBeHidden();
-  const started = waitingRow(page, "Übergabe der Leitung", SUCCESSOR);
-  await expect(started).toBeVisible();
-  await mailedMessage(SUCCESSOR, "Übergabe der Leitung angekündigt", beforeTheHandover);
+  await mailedMessage(SUCCESSOR, "Übergabe der Leitung", beforeTheHandover);
 
-  // Read back from the server: the role stayed, and every press above took its own touch.
+  // Read back from the server: the role moved, its last holder stays an administrator, and every press took its own touch.
   await page.reload();
-  const ownerRow = page.getByRole("main").getByRole("row").filter({ hasText: OWNER });
-  await expect(chip(ownerRow, "Leitung")).toBeVisible();
-  expect(await assertionsSigned(context), "an act on Administratoren ran with no touch of its own").toBe(touches + 4);
+  const rowOf = (address: string) => page.getByRole("main").getByRole("row").filter({ hasText: address });
+  await expect(chip(rowOf(SUCCESSOR), "Leitung")).toBeVisible();
+  await expect(chip(rowOf(OWNER), "Verwaltung")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Administrator eintragen" })).toHaveAccessibleDescription("Nur für die Leitung");
+  expect(await assertionsSigned(context), "an act on Administratoren ran with no touch of its own").toBe(touches + 3);
 
   // The log names the owner by address, and the row by what it was about.
   await page.goto("/admin/log");
   await chooseWho(page, page.getByRole("main"), OWNER);
   const logged = page.getByRole("main").getByRole("row");
   await expect(logged.filter({ hasText: `Eintragung zurückgezogen · ${ADDED}` })).toBeVisible();
-  await expect(logged.filter({ hasText: `Übergabe gestartet · ${SUCCESSOR}` })).toBeVisible();
+  await expect(logged.filter({ hasText: `Leitung übergeben · ${SUCCESSOR}` })).toBeVisible();
 });

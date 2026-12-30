@@ -390,7 +390,7 @@ class TestTheOutgoingTeamHearsOfItsReplacement:
             # Handed out on the replacement's day, so a mail checked against the seats the write cleared would be dropped here.
             told = [
                 mail
-                for mail in await drained(database, database.client, now=clock.german_instant(REPLACED_ON, "12:00:00"))
+                for mail in await drained(database, now=clock.german_instant(REPLACED_ON, "12:00:00"))
                 if isinstance(mail.data, FLAustrittDepartedData)
             ]
 
@@ -399,6 +399,19 @@ class TestTheOutgoingTeamHearsOfItsReplacement:
         )
         expected = FLAustrittDepartedData(kind="austritt_departed", team=PLAYED_AS[WITHDRAWN][0], saison_id=SAISON_ID, austritt=None)
         assert [mail.data for mail in told] == [expected] * len(told)
+
+    async def test_a_club_whose_exit_told_them_is_not_told_twice_and_its_place_is_open_again(self, mongo_replica_set_url: str):
+        """An exit left on the row would show the arriving club as gone, its matches with it."""
+
+        async with on_a_seeded_saison(mongo_replica_set_url) as database:
+            austritt = {"type": "rueckzug", "reason": "Zu wenige Spieler", "date": "2026-02-01"}
+            await database[Collection.SAISON_TEAMS].update_one({"team_id": WITHDRAWN}, {"$set": {"austritt": austritt}})
+            await call_replace(database)
+            told = [mail for mail in await drained(database) if isinstance(mail.data, FLAustrittDepartedData)]
+            arrived = await row_of(database, INCOMING)
+
+        assert told == []
+        assert arrived is not None and arrived["austritt"] is None
 
     async def test_a_club_brought_back_and_replaced_again_is_told_again(self, mongo_replica_set_url: str):
         """Its place handed back to it by a second replacement, whose seats it then filled again, before a third hands it over once more."""
@@ -413,7 +426,7 @@ class TestTheOutgoingTeamHearsOfItsReplacement:
 
             told = [
                 mail.to
-                for mail in await drained(database, database.client, now=clock.german_instant(REPLACED_ON, "12:00:00"))
+                for mail in await drained(database, now=clock.german_instant(REPLACED_ON, "12:00:00"))
                 if isinstance(mail.data, FLAustrittDepartedData)
             ]
 
@@ -472,7 +485,7 @@ class TestAnApplicationTakesThePlace:
             row = await row_of(database, founded["_id"])
             zusagen = [
                 mail.to
-                for mail in await drained(database, database.client, now=clock.german_instant(REPLACED_ON, "12:00:00"))
+                for mail in await drained(database, now=clock.german_instant(REPLACED_ON, "12:00:00"))
                 if isinstance(mail.data, FLBewerbungZusageData)
             ]
 
@@ -516,7 +529,7 @@ class TestAnAbortTakesTheRetirementBack:
             with pytest.raises(OperationFailure):
                 await call_replace(
                     database,
-                    aufstellungen_collection=InterleavedCollection(database[Collection.AUFSTELLUNGEN], the_write_fails, before="delete_many"),
+                    aufstellungen=InterleavedCollection(database[Collection.AUFSTELLUNGEN], the_write_fails, before="delete_many"),
                 )
             kader = await kader_now(database)
 
@@ -552,7 +565,7 @@ class TestAStartMovedUnderTheReplacementIsJudgedAgain:
                 await database[Collection.SAISONS].update_one({"_id": SAISON_ID}, {"$set": {"start_date": REPLACED_ON}})
 
             saisons = SaisonsRunningARivalAfterTheSessionRead(database[Collection.SAISONS], move_the_start_to_the_replacement_day)
-            outcome = await outcome_of(call_replace(database, saisons_collection=saisons))
+            outcome = await outcome_of(call_replace(database, saisons=saisons))
 
             row = await row_of(database, WITHDRAWN)
 

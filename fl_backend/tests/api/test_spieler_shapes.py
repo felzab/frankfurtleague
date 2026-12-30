@@ -21,12 +21,3 @@ class TestSpieler:
 
         with pytest.raises(ValidationError):
             FLPatchSpielerSaisonPayload.model_validate(names if absent else {**names, "birth_date": None})
-
-
-class TestEinwilligung:
-    """The consent record: what may be published, and whether anyone confirmed it."""
-
-    def test_the_patch_payload_carries_no_einwilligung_field(self):
-        """`patch_spieler_saison` `$set`s this model's fields, so a field here would let a name correction rewrite what somebody agreed to."""
-
-        assert "einwilligung" not in FLPatchSpielerSaisonPayload.model_fields

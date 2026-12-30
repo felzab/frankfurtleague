@@ -1,19 +1,21 @@
 import { describe, expect, it } from "vitest";
 
+import { KONTAKT_LINK } from "@/core/brand";
 import { AREA_COPY } from "@/core/copy/area";
 import { COPY } from "@/core/copy/shared";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { serveBackend } from "@/test-support/backend";
 import { signedInRequest } from "@/test-support/session";
+import { SPIEL } from "@/test-support/spielFixtures";
 
 import type { FLAccountSchiedsrichterEinwilligung, FLSchiedsrichterSpiel } from "@/core/generated/client/types";
 import type { CalloutProps } from "@/kit/Callout";
 import type { ChipProps } from "@/kit/Chip";
 import type { ReactElement } from "react";
 
-type Held = Pick<FLAccountSchiedsrichterEinwilligung, "givable" | "schein_expires_on">;
-const SEEN: Held = { givable: true, schein_expires_on: "2126-12-31" };
+type Held = Pick<FLAccountSchiedsrichterEinwilligung, "givable" | "schein_expires_on"> & { einwilligung: { whatsapp: boolean } };
+const SEEN: Held = { givable: true, schein_expires_on: "2126-12-31", einwilligung: { whatsapp: false } };
 const held = { spiele: [] as FLSchiedsrichterSpiel[], records: [SEEN] };
 
 const SAISON_2027 = { id: "2027", start_date: "2026-09-01", end_date: "2027-07-31" };
@@ -30,38 +32,13 @@ serveBackend(({ method, path }) => {
 signedInRequest({ email: "pia@example.org", records: { schiedsrichter: [{ schiedsrichter_id: "5f00000000000000000000ee" }] } });
 const { SchiedsrichterOverview } = await import("./SchiedsrichterOverview");
 
-const side = (name: string, team_id: string) => ({
-  team_id,
-  name,
-  shorthand: name.slice(0, 3).toUpperCase(),
-  gruppe: "A" as const,
-  logo_id: null,
-  exited: null,
-  tore: null,
-});
-
 /** A booking still to answer, a fixture to come of the group phase's first matchday; each case moves what it is about. */
 const spiel = (overrides: Partial<FLSchiedsrichterSpiel>): FLSchiedsrichterSpiel => ({
-  id: "5f0000000000000000000001",
-  spiel_nr: 1,
-  saison_id: "2027",
-  saison_phase: "gruppenphase",
-  spieltag_id: "5f0000000000000000000d01",
+  ...SPIEL,
   spieltag_position: 1,
   count_spieltage_in_phase: 3,
-  team1: side("Ahorn", "5f0000000000000000000a01"),
-  team2: side("Eiche", "5f0000000000000000000a02"),
-  team1_quelle: null,
-  team2_quelle: null,
   date: "2026-11-17",
   time: "17:00",
-  spielort: null,
-  schiedsrichter: null,
-  ergebnis: null,
-  elfmeterschiessen: null,
-  sonderereignis: null,
-  ansetzung_confirmed: null,
-  for_third_place: false,
   spielbestaetigung_id: "5f0000000000000000000b01",
   state: "valid",
   officiates: true,
@@ -79,14 +56,8 @@ type ListedRow = { id: string; href?: string; chip?: ChipProps };
 async function drawnOf(...spiele: readonly FLSchiedsrichterSpiel[]): Promise<{ open: readonly OpenRow[]; listed: readonly ListedRow[] }> {
   held.spiele = [...spiele];
   type Drawn = [ReactElement<{ rows: OpenRow[] }>, ReactElement<{ groups?: ReadonlyArray<{ spiel: ListedRow }> }>];
-  const page = SchiedsrichterOverview({ saison: Promise.resolve("2027") }) as {
-    props: { list: { content: Promise<ReactElement<{ children: Drawn }>> } };
-  };
-  const {
-    props: {
-      children: [card, list],
-    },
-  } = await page.props.list.content;
+  const page = (await SchiedsrichterOverview({ saison: "2027" })) as ReactElement<{ children: Drawn }>;
+  const [card, list] = page.props.children;
   // The games' blocks, or the empty state where there are none, which holds no `groups`.
   return { open: card.props.rows, listed: (list.props.groups ?? []).map((group) => group.spiel) };
 }
@@ -94,13 +65,15 @@ async function drawnOf(...spiele: readonly FLSchiedsrichterSpiel[]): Promise<{ o
 /* Without a licence seen the league books the referee nowhere, so no season stands and the cards say „Nichts offen.“ while
    the referee alone could end the wait. */
 describe("the callout", () => {
+  const calloutOf = async (saison: string | null, ...records: Held[]) => {
+    held.records = records;
+    const page = (await SchiedsrichterOverview({ saison })) as ReactElement<{ callout: CalloutProps | null }>;
+    return page.props.callout;
+  };
+
   it("asks for the licence while the live record's is unseen or has run out, else says where to turn on a match's day", async () => {
-    const unseen = { givable: true, schein_expires_on: null };
-    const titleOf = async (saison: string | null, ...records: Held[]) => {
-      held.records = records;
-      const page = SchiedsrichterOverview({ saison: Promise.resolve(saison) }) as { props: { callout: Promise<CalloutProps | null> } };
-      return (await page.props.callout)?.title;
-    };
+    const unseen = { ...SEEN, schein_expires_on: null };
+    const titleOf = async (saison: string | null, ...records: Held[]) => (await calloutOf(saison, ...records))?.title;
 
     const { schein } = SERVER_COPY.area.schiedsrichter;
     expect([
@@ -109,6 +82,19 @@ describe("the callout", () => {
       await titleOf("2027", { ...unseen, schein_expires_on: "2020-12-31" }),
       await titleOf("2027", { ...unseen, givable: false }, SEEN),
     ]).toStrictEqual([schein, schein, schein, AREA_COPY.spielTrouble.title]);
+  });
+
+  // The harm: a referee pointed to a group they never joined, or past the one they are in, finds nobody there on the day.
+  it("names the WhatsApp group to a referee who allowed it, else the league's mailbox", async () => {
+    const allowed = await calloutOf("2027", { ...SEEN, einwilligung: { whatsapp: true } });
+    const refused = await calloutOf("2027", SEEN);
+    // Retired, their record's consent stands, and they have left the group.
+    const retired = await calloutOf("2027", { ...SEEN, einwilligung: { whatsapp: true }, givable: false }, SEEN);
+    expect([allowed?.text, refused?.text, retired?.text]).toStrictEqual([
+      [AREA_COPY.spielTrouble.inSchiedsrichterGroup],
+      AREA_COPY.spielTrouble.byMail(KONTAKT_LINK),
+      AREA_COPY.spielTrouble.byMail(KONTAKT_LINK),
+    ]);
   });
 });
 

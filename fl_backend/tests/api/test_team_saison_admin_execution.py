@@ -22,7 +22,6 @@ from tests.documents import (
     spiel_document,
     team_document,
 )
-from tests.handles import wired
 from tests.isolation import refused_code
 from tests.stored import the_row
 from tests.team_writes import create_the_team, enter_the_team, save_the_team
@@ -60,7 +59,7 @@ async def on_a_league(
 ) -> AsyncGenerator[AsyncDatabase]:
     """A season holding `ADLER` in A and `BIEBER` and `EULE` in B, one club outside it and one retired."""
 
-    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (_, database):
+    async with a_clean_database(url, DATABASE_NAME) as (_, database):
         await database[Collection.SAISONS].insert_one(saison_document(SAISON_ID, saison_status, rules=dict(RULES)))
         await database[Collection.TEAMS].insert_many(
             [
@@ -105,13 +104,13 @@ async def save(database: AsyncDatabase, **changes: Any) -> Any:
 
 
 async def editor(database: AsyncDatabase, team_id: ObjectId = ADLER) -> Any:
-    return await get_team_saison_admin(team_id=team_id, saison_id=SAISON_ID, **wired(get_team_saison_admin, database), today=TODAY)
+    return await get_team_saison_admin(team_id=team_id, saison_id=SAISON_ID, db=database, today=TODAY)
 
 
-async def listing(database: AsyncDatabase, *, state: FLTeamListState | None = None, gruppe: str | None = None) -> Any:
+async def listing(database: AsyncDatabase, *, state: FLTeamListState | None = None) -> Any:
     return await get_teams_admin(
-        **wired(get_teams_admin, database),
-        filters=FLTeamsAdminFilterParams.model_validate({"saison_id": SAISON_ID, "state": state, "gruppe": gruppe}),
+        db=database,
+        filters=FLTeamsAdminFilterParams.model_validate({"saison_id": SAISON_ID, "state": state, "gruppe": None}),
     )
 
 
@@ -123,8 +122,8 @@ async def team_now(database: AsyncDatabase) -> Mapping[str, Any]:
     return await the_row(database, Collection.TEAMS, {"_id": ADLER})
 
 
-async def row_now(database: AsyncDatabase, saison_id: str = SAISON_ID) -> Mapping[str, Any]:
-    return await the_row(database, Collection.SAISON_TEAMS, {"team_id": ADLER, "saison_id": saison_id})
+async def row_now(database: AsyncDatabase) -> Mapping[str, Any]:
+    return await the_row(database, Collection.SAISON_TEAMS, {"team_id": ADLER, "saison_id": SAISON_ID})
 
 
 class TestTheOneSave:
@@ -241,7 +240,7 @@ class TestTheRetirement:
 
         async with on_a_league(mongo_replica_set_url, saison_status="active") as database:
             code, retired_on = (
-                await refused_code(delete_team(team_id=ADLER, **wired(delete_team, database), db=database.client, today=TODAY)),
+                await refused_code(delete_team(team_id=ADLER, db=database, today=TODAY)),
                 (await team_now(database))["inactive_since"],
             )
 
@@ -400,4 +399,7 @@ class TestTheEditorRead:
             kontakte = (await editor(database)).model_dump(mode="json", by_alias=True)["membership"]["kontakte"]
 
         assert set(kontakte["trainer"]) == {"first_name", "last_name", "email", "phone", "einwilligung"}
-        assert kontakte["trainer"]["einwilligung"] == {"scope": "kontakt_data", "confirmed_at": "2026-04-01", "media": False}
+        assert kontakte["trainer"]["einwilligung"] == {
+            "confirmed_at": "2026-04-01",
+            **dict.fromkeys(("whatsapp", "website_media", "instagram_media"), False),
+        }

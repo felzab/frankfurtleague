@@ -12,6 +12,7 @@ import pymongo
 from pydantic import ValidationError
 from pymongo import AsyncMongoClient
 from pymongo.asynchronous.client_session import AsyncClientSession
+from pymongo.asynchronous.database import AsyncDatabase
 from pymongo.client_session_shared import _EmptyServerSession
 from pymongo.errors import OperationFailure, PyMongoError
 
@@ -114,11 +115,11 @@ async def transaction_session(client: AsyncMongoClient) -> AsyncGenerator[AsyncC
             raise
 
 
-async def transact[T](client: AsyncMongoClient, callback: Callable[[AsyncClientSession], Awaitable[T]]) -> T:
+async def transact[T](db: AsyncDatabase, callback: Callable[[AsyncClientSession], Awaitable[T]]) -> T:
     """`callback` in one transaction, which the driver runs again from its start on a write conflict or a transient error."""
 
     # A callback reads all it judges through `session`, and what every attempt must share, such as the press's instant, is made outside it.
-    async with transaction_session(client) as session:
+    async with transaction_session(db.client) as session:
         return await session.with_transaction(callback)
 
 
@@ -139,7 +140,7 @@ class Saved[T]:
 
 async def save_each[Row: Mapping[str, Any], T](
     *,
-    db: AsyncMongoClient,
+    db: AsyncDatabase,
     rows: Iterable[Row],
     # Run in a transaction of its own for each row, which it judges again there: the read naming the rows was taken
     # outside any.
@@ -168,15 +169,29 @@ async def save_each[Row: Mapping[str, Any], T](
     return saved
 
 
+async def run_steps[T](steps: Iterable[Callable[[], Awaitable[Saved[T]]]]) -> Saved[T]:
+    """One season's steps in turn, ending at the first the deadline cut, since every later one would meet the same deadline."""
+
+    walked: Saved[T] = Saved()
+    for step in steps:
+        saved = await step()
+        walked.answers += saved.answers
+        walked.failed += saved.failed
+        if saved.cut:
+            walked.cut = True
+            break
+
+    return walked
+
+
 async def pass_each[Row: Mapping[str, Any], T](
     *,
     rows: Iterable[Row],
     # Saves what it writes through `save_each` or a transaction of its own: this walk opens none.
     run: Callable[[Row], Awaitable[Saved[T]]],
-    what: str,
     clock: str,
 ) -> Saved[T]:
-    """Each row's own pass in turn, one that raises logged and passed over, and the first failure raised once the walk ends."""
+    """Each season's own pass in turn, one that raises logged and passed over, and the first failure raised once the walk ends."""
 
     walked: Saved[T] = Saved()
     failures: list[Exception] = []
@@ -185,7 +200,7 @@ async def pass_each[Row: Mapping[str, Any], T](
         try:
             saved = await run(row)
         except Exception as failure:
-            if _cut_by_the_deadline(failure, what=what, row_id=row["_id"], clock=clock):
+            if _cut_by_the_deadline(failure, what="Season", row_id=row["_id"], clock=clock):
                 walked.cut = True
                 break
             failures.append(failure)

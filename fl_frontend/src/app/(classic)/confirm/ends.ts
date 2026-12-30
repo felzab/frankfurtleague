@@ -14,22 +14,27 @@ import type { EndState, MailedState } from "@/kit/MailedPage";
 
 const WORDS = SERVER_COPY.entryConfirmation;
 
-export const LINK_INVALID: EndState = linkInvalid(TO_HOME);
+const TO_SIGN_IN = { label: COPY.shared.verb.signIn, href: ROUTES.signIn.path() };
+
+/** A contact person's or a referee's dead link: one who confirmed by it signs in, and nobody else can renew it but the league. */
+export const LINK_INVALID: EndState = linkInvalid(TO_SIGN_IN, WORDS.linkInvalid);
 
 export const LINK_INVALID_PAGE: MailedState = { state: "end", ...LINK_INVALID };
 
-export const TO_SIGN_IN = { label: COPY.shared.verb.signIn, href: ROUTES.signIn.path() };
+/** A pupil's dead link, an admitted pupil's among them, whose registration the admission deleted. */
+export const REGISTRIERUNG_LINK_INVALID: EndState = linkInvalid(TO_SIGN_IN, SERVER_COPY.registrierungConfirmation.linkInvalid);
 
 export const END = {
   confirmed: { tone: "success", title: WORDS.confirmed, next: TO_SIGN_IN },
   objected: { tone: "danger", title: COPY.shared.state.objected, next: TO_HOME },
 } as const satisfies Readonly<Record<string, EndState>>;
 
-/** The team's admission or decline reaches the pupil in a mail of its own, so the card says nothing of what follows. */
+/** The start page rather than the sign-in: until the team admits them, a pupil's account holds nothing to do. */
 export const REGISTRIERUNG_CONFIRMED = {
   tone: "success",
   title: SERVER_COPY.registrierungConfirmation.confirmed,
-  next: TO_SIGN_IN,
+  sentence: SERVER_COPY.registrierungConfirmation.teamDecides,
+  next: TO_HOME,
 } as const satisfies EndState;
 
 export type EntryAnswer = keyof typeof END;

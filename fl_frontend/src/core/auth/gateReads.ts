@@ -11,9 +11,7 @@ import type { SubjectSession } from "../subject";
 
 /** Logged where the grant was asked for: the error's name alone. */
 function logUnreadGrant(failed: unknown): void {
-  logger.error("auth.grant_unread", undefined, {
-    name: failed instanceof Error ? failed.name : "unknown",
-  });
+  logger.error("auth.grant_unread", { failed });
 }
 
 /**

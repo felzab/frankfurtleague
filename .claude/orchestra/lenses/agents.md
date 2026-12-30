@@ -11,13 +11,12 @@ every page address is English but for the league's own domain words, enforced at
 code's names; the test-seam bullet of `.claude/CLAUDE.md` section 3 keeps its wording; the lint rule
 keeping production code's network to `fetch`, and the scheduler's test on the real index build, the
 case "starts the sign-in store's connect at a production boot without waiting on it" in
-`fl_frontend/src/instrumentation.test.ts`, stay as built; `scripts/checks/check_public_routes.py`
-keeps its rule that every handler has an exact nginx rule, a recorded one or a reason, and
-`scripts/checks/check_compose_model.py` keeps every rule that holds a security fact; the backend's
-one address rule stands in `docs/backend/overview.md`, where the owner first ordered it held by a
-test and later ruled `fl_backend/tests/core/test_address_rule.py` removed; and the gate keeps its
-exit contract, every ending of the table in `docs/ops/spec.md` section 1.7, as the **exit codes**
-line of `docs/decisions.md` holds. Then each mechanism in the change.
+`fl_frontend/src/instrumentation.test.ts`, stay as built; `scripts/checks/check_compose_model.py`
+keeps every rule that holds a security fact; the backend's one address rule stands in
+`docs/backend/overview.md`, where the owner first ordered it held by a test and later ruled
+`fl_backend/tests/core/test_address_rule.py` removed; and the gate keeps its exit contract, every
+ending of the table in `docs/ops/spec.md` section 1.7, as the **exit codes** line of
+`docs/decisions.md` holds. Then each mechanism in the change.
 
 **Checklist.**
 

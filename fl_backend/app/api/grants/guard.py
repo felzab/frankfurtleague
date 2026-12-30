@@ -5,7 +5,7 @@ from fastapi import Depends
 
 from app.api.grants.crud import read_admin_tier_of
 from app.core.codes import Code
-from app.core.dependencies import GermanyNow, GrantsReadCollection, SnapshotSession
+from app.core.dependencies import GermanyNow, ReadDb, SnapshotSession
 from app.core.exceptions import APIError
 from app.core.security import SessionActor, bind_actor, refused_session, signed_in_since, verify_access_admin, verify_admin_actor
 from app.shared.folding import sign_in_identifier
@@ -14,16 +14,14 @@ from app.shared.folding import sign_in_identifier
 async def verify_actor_is_admin(
     # First, so a request naming nobody is refused before the grant read opens the database.
     actor: Annotated[SessionActor, Depends(verify_admin_actor)],
-    grants_collection: GrantsReadCollection,
+    db: ReadDb,
     session: SnapshotSession,
     germany_now: GermanyNow,
 ) -> None:
     """Refuse an actor who holds no grant in effect, read per request, or one who signed in before its date."""
 
     # Folded, as every grant is stored, or a mixed-case identifier locks an administrator out of the panel.
-    grant = await read_admin_tier_of(
-        grants_collection=grants_collection, address=sign_in_identifier(actor.email), now=germany_now, session=session
-    )
+    grant = await read_admin_tier_of(db=db, address=sign_in_identifier(actor.email), now=germany_now, session=session)
     if grant is None:
         raise APIError(HTTPStatus.FORBIDDEN, Code.ACTOR_NOT_ADMIN)
 

@@ -25,10 +25,11 @@ MSYS_RUNTIME: Final = "msys-2.0.dll"
 
 def base_env() -> dict[str, str]:
     """The environment a script-driving case must not inherit: a parent gate run's colour and Actions state."""
-    env = {name: value for name, value in os.environ.items() if not name.startswith("FL_GATE_")}
+    env = dict(os.environ)
+    env.pop("FORCE_COLOR", None)
     env.pop("GITHUB_ACTIONS", None)
     env.pop("VERBOSE", None)
-    env["FL_GATE_COLOR"] = "0"
+    env["NO_COLOR"] = "1"
     return env
 
 

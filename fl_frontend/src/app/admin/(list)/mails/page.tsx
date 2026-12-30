@@ -6,9 +6,10 @@ import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { CardActRow } from "@/kit/Card";
 import { CardFold } from "@/kit/CardFold";
+import { CardStacks } from "@/kit/CardGrid";
 import { EmptyBox } from "@/kit/EmptyState";
 import { filterValue } from "@/kit/filterValue";
-import { CardStacks, ListPage } from "@/kit/ListPage";
+import { ListPage } from "@/kit/ListPage";
 import { SearchStatus } from "@/kit/ListTable";
 import { runAdminRead } from "@/shared/utils/adminRead";
 import { pageMetadata } from "@/shared/utils/metadata";
@@ -88,30 +89,23 @@ export default async function MailsPage({ searchParams }: Props) {
   return (
     <ListPage
       head={{ scope: "area", title: { route: "adminMails" } }}
-      filters={Promise.resolve([
+      search={{ label: COPY.shared.search(ROUTES.adminMails.title), address: { name: SEARCH, value: q } }}
+      filters={[
         { name: "role", label: SERVER_COPY.adminMails.recipients, all: SERVER_COPY.saison.filter.all, options: ROLE_OPTIONS, value: role },
-      ])}
-      list={{
-        kind: "drawn",
-        search: { label: COPY.shared.search(ROUTES.adminMails.title), address: { name: SEARCH, value: q } },
-        content: Promise.resolve(
-          <>
-            {found.length === 0 ? (
-              <EmptyBox {...EMPTY} />
-            ) : (
-              <CardStacks
-                left={[...cardOf("saisonsAndSpiele", found, isNarrowed), ...cardOf("bewerbungen", found, isNarrowed)]}
-                right={[...cardOf("teams", found, isNarrowed), ...cardOf("accessAndPrivacy", found, isNarrowed)]}
-              />
-            )}
-            <SearchStatus
-              count={found.length}
-              empty={EMPTY}
-              served={q}
-            />
-          </>,
-        ),
-      }}
-    />
+      ]}>
+      {found.length === 0 ? (
+        <EmptyBox {...EMPTY} />
+      ) : (
+        <CardStacks
+          left={[...cardOf("saisonsAndSpiele", found, isNarrowed), ...cardOf("bewerbungen", found, isNarrowed)]}
+          right={[...cardOf("teams", found, isNarrowed), ...cardOf("accessAndPrivacy", found, isNarrowed)]}
+        />
+      )}
+      <SearchStatus
+        count={found.length}
+        empty={EMPTY}
+        served={q}
+      />
+    </ListPage>
   );
 }

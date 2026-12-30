@@ -2,7 +2,6 @@ from collections.abc import Mapping
 from typing import Annotated, Final, Literal
 
 from pydantic import (
-    AfterValidator,
     BaseModel,
     Field,
     StringConstraints,
@@ -28,15 +27,13 @@ from app.shared.schemas.custom import (
 )
 from app.shared.schemas.einwilligung import (
     FLEinwilligungEvidenceSet,
-    FLSeatTextVersions,
-    cite_their_kind,
+    FLSeatChoices,
 )
 from app.shared.schemas.kontakt import CustomEmail, CustomKontaktName, CustomStoredAddress
 from app.shared.schemas.literals import (
     GRUPPEN_NAMES,
     FLAustrittType,
     FLGruppenNames,
-    FLKontaktKenntnisnahmeScope,
     FLKontaktSeat,
     FLSaisonStatus,
     FLSchulform,
@@ -74,30 +71,26 @@ class FLAustritt(BaseModel):
 
 
 class FLAustrittPayload(FLAustritt, BasePayload):
-    """The exit as an administrator writes it, the reason bounded once the whitespace at its edges is stripped."""
+    """The exit as an administrator writes or corrects it, on the row's `version` the page read."""
 
     # Bounded on the write side alone, so a read takes a stored blank or a longer reason as it stands.
     reason: Annotated[str, StringConstraints(min_length=1, max_length=AUSTRITT_REASON_MAX_LENGTH, pattern=PARAGRAPH_PATTERN)]
+    version: CustomVersion
 
 
-class FLKontaktKenntnisnahme(BaseReadModel):
-    """The scope this person's record is held on, the day they were seated, and what they answered.
+class FLKontaktKenntnisnahme(FLSeatChoices, BaseReadModel):
+    """The day this person was seated, and what they answered.
 
-    Kenntnisnahme and not Einwilligung: the published basis is Art. 6(1)(f), the optional WhatsApp scope and the media
-    answer alone being consents under Art. 6(1)(a).
+    Kenntnisnahme and not Einwilligung: the published basis is Art. 6(1)(f), the three choices alone being consents under
+    Art. 6(1)(a).
     """
 
-    scope: FLKontaktKenntnisnahmeScope
     date: CustomDateString
     # The day this person confirmed the seat themselves; null until they do.
     confirmed_at: CustomOptionalDateString
-    # The one consent on this record, to photographs, video and interviews.
-    media: bool
     # Each choice's evidence, empty until the seat's person answers and never null: a choice's evidence is set dotted,
-    # and MongoDB sets no field under a null. A seat's wordings alone.
-    evidence: Annotated[FLEinwilligungEvidenceSet, AfterValidator(lambda evidence_set: cite_their_kind(evidence_set, FLSeatTextVersions))] = (
-        Field(default_factory=FLEinwilligungEvidenceSet)
-    )
+    # and MongoDB sets no field under a null.
+    evidence: FLEinwilligungEvidenceSet = Field(default_factory=FLEinwilligungEvidenceSet)
 
 
 class FLKontaktperson(BaseModel):
@@ -120,9 +113,9 @@ class FLSaisonTeamKontakte(BaseModel):
 
     # Nullable per seat: a person's erasure empties the seats naming them and must not reach the
     # two people beside them.
-    trainer: FLKontaktperson | None
     ansprechperson: FLKontaktperson | None
     stellvertretung: FLKontaktperson | None
+    trainer: FLKontaktperson | None
     # Which other seat the Trainer also holds, or nobody: one field so no row claims both, and stored, since two people
     # can share every field.
     trainer_is_also: FLTrainerAlso | None
@@ -137,9 +130,9 @@ class FLKontaktpersonRecord(FLKontaktperson):
 class FLSaisonTeamKontakteRecord(FLSaisonTeamKontakte):
     """The three seats as stored, for the record models alone, so a stray row is named by the read-back, never refusing a page."""
 
-    trainer: FLKontaktpersonRecord | None
     ansprechperson: FLKontaktpersonRecord | None
     stellvertretung: FLKontaktpersonRecord | None
+    trainer: FLKontaktpersonRecord | None
 
 
 # No `token_hashes`: the raw document key the link's lookup alone reads.
@@ -157,9 +150,9 @@ class FLSaisonTeamConfirmation(BaseModel):
 class FLSaisonTeamConfirmations(BaseModel):
     """The three seats' links, outside `kontakte` and mirroring its seats; nullable per seat, as the person beside each is."""
 
-    trainer: FLSaisonTeamConfirmation | None
     ansprechperson: FLSaisonTeamConfirmation | None
     stellvertretung: FLSaisonTeamConfirmation | None
+    trainer: FLSaisonTeamConfirmation | None
 
 
 class FLSaisonTeamConfirmationRecord(FLSaisonTeamConfirmation):
@@ -169,9 +162,9 @@ class FLSaisonTeamConfirmationRecord(FLSaisonTeamConfirmation):
 
 
 class FLSaisonTeamConfirmationsRecord(FLSaisonTeamConfirmations):
-    trainer: FLSaisonTeamConfirmationRecord | None
     ansprechperson: FLSaisonTeamConfirmationRecord | None
     stellvertretung: FLSaisonTeamConfirmationRecord | None
+    trainer: FLSaisonTeamConfirmationRecord | None
 
 
 class FLSaisonTeamRecord(Anchored):
@@ -203,9 +196,9 @@ class FLSaisonTeamConfirmationView(FLSaisonTeamConfirmation, BaseReadModel):
 
 
 class FLSaisonTeamConfirmationsView(BaseModel):
-    trainer: FLSaisonTeamConfirmationView | None
     ansprechperson: FLSaisonTeamConfirmationView | None
     stellvertretung: FLSaisonTeamConfirmationView | None
+    trainer: FLSaisonTeamConfirmationView | None
 
 
 # Private, apart from `FLKontaktperson` since Pydantic cannot un-inherit its birthdate and consent record, which no
@@ -382,13 +375,11 @@ class FLTeamPageTeam(_TeamWritable, BaseReadModel):
     logo_id: CustomObjectId | None
 
 
-class FLKontaktKenntnisnahmeAdmin(BaseReadModel):
-    """What a seat's person answered, as the team editor reads it: the day they confirmed and their two choices, never the evidence."""
+class FLKontaktKenntnisnahmeAdmin(FLSeatChoices, BaseReadModel):
+    """What a seat's person answered, as the team editor reads it: the day they confirmed and their choices, never the evidence."""
 
-    scope: FLKontaktKenntnisnahmeScope
     # Null until the person confirms the seat themselves.
     confirmed_at: CustomOptionalDateString
-    media: bool
 
 
 class FLKontaktpersonAdmin(BaseReadModel):
@@ -407,9 +398,9 @@ class FLKontaktpersonAdmin(BaseReadModel):
 class FLSaisonTeamKontakteAdmin(BaseReadModel):
     """The three seats as the team editor reads them, nullable per seat as stored."""
 
-    trainer: FLKontaktpersonAdmin | None
     ansprechperson: FLKontaktpersonAdmin | None
     stellvertretung: FLKontaktpersonAdmin | None
+    trainer: FLKontaktpersonAdmin | None
     trainer_is_also: FLTrainerAlso | None
 
 
@@ -547,6 +538,8 @@ class FLTeamsAdminListResponse(BaseReadModel):
     """One season's Teams list, and what its entry dialog offers."""
 
     teams: list[FLTeamsAdminRow]
+    # Every confirmed contact's address of the clubs still in the season, each once, whatever the filters left.
+    kontakt_emails: list[str]
     entry: FLTeamEntryOffer
 
 
@@ -586,7 +579,7 @@ class FLTeamSeat(BaseModel):
     only administrators seeing those.
     """
 
-    # The seats the entry's person holds: the Trainer's first, and the seat `trainer_is_also` names beside it.
+    # The seats the entry's person holds, the Trainer's beside the one `trainer_is_also` names.
     seats: list[FLKontaktSeat]
     # Null for an empty seat, which is answered rather than omitted: a missing line reads as a team
     # with two seats rather than one with a seat unfilled.

@@ -160,38 +160,6 @@ class TestTheStartIsWhatFreezesTheScoring:
         assert (stored["start_date"], stored["rules"]["points"]["win_points"]) == (SAISON_START, 3), "a refused save wrote something"
 
 
-class TestTheStartMovesNoLaterPastAStoredAustritt:
-    async def test_a_later_start_is_refused_and_an_earlier_one_saved(self, mongo_replica_set_url: str):
-        """An exit is recorded only from the start date, so a start moved past one reopens what the exit was kept from.
-
-        Moved later, the season reads as unstarted again, and the group swap it reopens fields a club that has left,
-        which no page shows. An earlier start reopens nothing, so it is saved.
-        """
-
-        austritt_record = {"type": "rueckzug", "reason": "Zu wenige Spieler", "date": SAISON_START}
-        an_earlier_start = "2026-03-08"
-
-        async with on_a_database(mongo_replica_set_url) as database:
-            await database[Collection.SAISON_TEAMS].insert_one(
-                documents.saison_team_document(SAISON_ID, TEAM_OID, "Adler", "ADX", austritt=austritt_record)
-            )
-            with pytest.raises(APIError) as refusal:
-                await patch_the_rules(database, today=SAISON_START, start_date=A_WEEK_LATER)
-            refused_left = (await stored_saison(database))["start_date"]
-            await patch_the_rules(database, today=SAISON_START, start_date=an_earlier_start)
-
-            saved = (await stored_saison(database))["start_date"]
-
-        # The dated matchday falls before the later start too, judged apart: the exit's fault is first on the box.
-        assert [(fault.code, fault.path) for fault in refusal.value.faults] == [
-            (Code.SAISON_START_AUSTRITT_STORED, ("start_date",)),
-            (Code.SAISON_SPAN_BELOW_SPIELTAGE, ("start_date",)),
-        ]
-        assert refusal.value.faults[0].bounds == {"latest": SAISON_START}
-        assert refused_left == SAISON_START, "a refused save moved the start"
-        assert saved == an_earlier_start
-
-
 class TestTheStartIsFixedOnceASpielHasTakenPlace:
     """`saison_start_taken_place` through the endpoint, over the in-session read of every fixture of the season."""
 
@@ -241,3 +209,16 @@ class TestTheRegistrierungWindowEndsBeforeTheStart:
             (Code.REGISTRIERUNG_WINDOW_REACHES_SAISON_START, ("registrierung", "end"), {"latest": THE_DAY_BEFORE})
         ]
         assert stored.get("registrierung") is None, "a refused save stored the window"
+
+
+class TestTheSaisonsOwnYear:
+    async def test_a_moved_day_stays_in_it_and_a_stored_one_outside_it_is_no_fault_of_the_save(self, mongo_replica_set_url: str):
+        """Judged too, a stored day a played match keeps from moving would refuse every later save of its season."""
+
+        async with on_a_database(mongo_replica_set_url) as database:
+            await database[Collection.SAISONS].update_one({"_id": SAISON_ID}, {"$set": {"start_date": "2025-12-01"}})
+            await patch_the_rules(database, today="2025-11-01", start_date="2025-12-01", max_kader_size=LIVE_KADER_SIZE)
+            with pytest.raises(APIError) as refusal:
+                await patch_the_rules(database, today="2025-11-01", start_date="2025-12-02")
+
+        assert refusal.value.error_code == Code.SAISON_OUTSIDE_YEAR

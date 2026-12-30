@@ -125,7 +125,7 @@ async def pull_whole_from_db(
 
 
 # Every document of an `EDITED_COLLECTIONS` member carries this count: 0 when created, and raised by every update
-# through the two patch helpers below. A save passes the count its form was read at as `expected_version`, and matches
+# through the patch helpers below. A save passes the count its form was read at as `expected_version`, and matches
 # only while the count stands there: MongoDB's documented pattern, "include the expected current value in the update
 # filter" (the manual's write-operations atomicity page), Mongoose's `optimisticConcurrency`.
 #
@@ -177,25 +177,39 @@ async def patch_one_in_db(
     collection: AsyncCollection,
     db_filter: Mapping[str, Any],
     update: Mapping[str, Any],
-    expected_version: int | None,
     session: AsyncClientSession | None,
-    return_document: bool,
 ) -> Mapping[str, Any]:
-    """One document's update, refused `version_stale` once another write has raised its `expected_version`; `None` checks nothing."""
-
-    if expected_version is not None:
-        if collection.name not in EDITED_COLLECTIONS:
-            raise ValueError(f"{collection.name} is in no EDITED_COLLECTIONS, so a write to it checks no {VERSION_FIELD}")
-        db_filter = {**db_filter, VERSION_FIELD: expected_version}
+    """One document's update, answering it as written; a form's save is `save_one_in_db`'s, which checks the version it read."""
 
     document = await collection.find_one_and_update(
-        filter=db_filter, update=_versioned(collection, update), session=session, return_document=return_document
+        filter=db_filter, update=_versioned(collection, update), session=session, return_document=ReturnDocument.AFTER
     )
     if document is None:
-        # A removed document reads as a changed one, as no second read tells the two apart.
-        raise DocumentNotFoundError() if expected_version is None else APIError(HTTPStatus.CONFLICT, Code.VERSION_STALE)
+        raise DocumentNotFoundError()
 
     return document
+
+
+async def save_one_in_db(
+    *,
+    collection: AsyncCollection,
+    db_filter: Mapping[str, Any],
+    update: Mapping[str, Any],
+    expected_version: int,
+    session: AsyncClientSession | None,
+) -> Mapping[str, Any]:
+    """`patch_one_in_db` for a form's save, refused `version_stale` once another write has raised the version the form read."""
+
+    if collection.name not in EDITED_COLLECTIONS:
+        raise ValueError(f"{collection.name} is in no EDITED_COLLECTIONS, so a write to it checks no {VERSION_FIELD}")
+
+    try:
+        return await patch_one_in_db(
+            collection=collection, db_filter={**db_filter, VERSION_FIELD: expected_version}, update=update, session=session
+        )
+    except DocumentNotFoundError as error:
+        # A removed document reads as a changed one, as no second read tells the two apart.
+        raise APIError(HTTPStatus.CONFLICT, Code.VERSION_STALE) from error
 
 
 def _changed_by(db_filter: Mapping[str, Any], update: Mapping[str, Any]) -> Mapping[str, Any]:
@@ -238,7 +252,7 @@ class Anchored(BaseModel):
 
 async def is_held_elsewhere(
     *,
-    collection: AsyncCollection,
+    collection: ReadCollection,
     key: str,
     value: Any,
     # The document the write saves, whose own value is no other's; `None` for a create.
@@ -266,12 +280,10 @@ async def patch_past_the_version_in_db(
 ) -> int:
     """Write fields no form saves onto the documents the filter names, each one's `version` left standing, and answer how many it matched.
 
-    A way past the count, for seven kinds of write: an anchor, which changes nothing a reader sees; a link's
+    A way past the count, for five kinds of write: an anchor, which changes nothing a reader sees; a link's
     hash, minted when its mail is handed out; a person's own press on their own block, a consent moved or a seat
     confirmed; an administrator's entry of a withdrawal its person asked for by mail, which moves what their press
-    moves; an erasure or an address change rewriting `schein_seen_by` where an erased or moved administrator stood as
-    who looked at a licence; the referees' pass clearing `schein_seen_by` once the licence it vouches for has run out; and a job
-    writing only bookkeeping no form saves, a reminder stamped, so no administrator's save is
+    moves; and a job writing only bookkeeping no form saves, a reminder stamped, so no administrator's save is
     refused over mail bookkeeping. A press names the state it moves in `db_filter`, or judges
     it on a read inside `session`, so a second press finds it moved: the count is not what holds a press.
 
@@ -421,8 +433,6 @@ async def set_inactive_since(
             db_filter={**db_filter, "inactive_since": {"$ne": None} if when is None else None},
             update={"$set": {"inactive_since": when}},
             session=session,
-            expected_version=None,
-            return_document=ReturnDocument.AFTER,
         )
     except DocumentNotFoundError:
         await pull_one_from_db(collection=collection, db_filter=db_filter, projection=["_id"], session=session)

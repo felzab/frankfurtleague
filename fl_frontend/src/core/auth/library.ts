@@ -17,7 +17,7 @@ import { authSecret, frontend_config } from "../config";
 import { COPY } from "../copy/shared";
 import { signInStore } from "../db";
 import { asSignInIdentifier } from "../emailAddress";
-import { identityPostAccountErasure } from "../generated/client/sdk";
+import { accountPostAddressChange, identityPostAccountErasure } from "../generated/client/sdk";
 import { logger } from "../logging";
 import { ERASURE_LINK_VALID_HOURS } from "../mail/erasureEmail";
 import { getRequestActor } from "../requestScope";
@@ -45,13 +45,13 @@ import {
   PASSKEY_FACTOR,
   REPLACED_SESSION_FIELD,
   SESSIONS_ENDED_FIELD,
-  stampsOf,
   withinLifetime,
 } from "./sessionStamps";
 import { CODE_ROW_PREFIX, deleteSignInRowsOf, mailCapped, nextCodeStamp } from "./signInRows";
 
 import type { BetterAuthOptions, GenericEndpointContext } from "better-auth";
 import type { MongoClient } from "mongodb";
+import type { FLOutboxSignInPayload } from "../generated/client/types";
 import type { EnrolmentRead } from "./enrolment";
 import type { AuthFactor } from "./sessionStamps";
 
@@ -67,8 +67,6 @@ const CODE_SIGN_IN_PATH = "/sign-in/email-otp";
 
 /** What the code check takes: the browser's client sends these two, and a name or an image is a hand-made request's. */
 const CODE_SIGN_IN_FIELDS: ReadonlySet<string> = new Set(["email", "otp"]);
-
-const CODE_SEND_PATH = "/email-otp/send-verification-otp";
 
 /** Mails a deletion link where called without a token; a press completes the link through `/delete-user/callback`. */
 const DELETE_USER_PATH = "/delete-user";
@@ -167,9 +165,9 @@ function refusedAtMint(returned: APIError): boolean {
   return code === SIGN_IN_REFUSED || returned.status === "SERVICE_UNAVAILABLE";
 }
 
-// The paths the default-deny hook lets a browser reach, spelled by the constants the guards compare, so a release
-// renaming one 404s the real call rather than letting it through unjudged.
-const BROWSER_PATHS: ReadonlySet<string> = new Set([
+// The paths a browser reaches, asked by the mounted route and by the hook below, spelled by the constants the guards
+// compare, so a release renaming one 404s the real call rather than letting it through unjudged.
+export const BROWSER_PATHS: ReadonlySet<string> = new Set([
   ...ENROLMENT_PATHS,
   PASSKEY_ASSERTION_OPTIONS_PATH,
   PASSKEY_ASSERTION_PATH,
@@ -178,49 +176,6 @@ const BROWSER_PATHS: ReadonlySet<string> = new Set([
   // and nothing more is at stake.
   "/sign-out",
 ]);
-
-// The library's own switch, refusing before a route is matched or a body read; it compares a path derived from the
-// URL, so the hook refuses the two parameterised routes, which cannot be named here.
-const DISABLED_PATHS: readonly string[] = [
-  "/account-info",
-  "/change-email",
-  "/change-password",
-  "/delete-user",
-  "/delete-user/callback",
-  "/email-otp/change-email",
-  "/email-otp/check-verification-otp",
-  "/email-otp/request-email-change",
-  "/email-otp/request-password-reset",
-  "/email-otp/reset-password",
-  CODE_SEND_PATH,
-  "/email-otp/verify-email",
-  "/error",
-  "/forget-password/email-otp",
-  "/get-access-token",
-  "/get-session",
-  "/link-social",
-  "/list-accounts",
-  "/list-sessions",
-  "/ok",
-  "/passkey/delete-passkey",
-  "/passkey/list-user-passkeys",
-  "/passkey/update-passkey",
-  "/refresh-token",
-  "/request-password-reset",
-  "/reset-password",
-  "/revoke-other-sessions",
-  "/revoke-session",
-  "/revoke-sessions",
-  "/send-verification-email",
-  "/sign-in/email",
-  "/sign-in/social",
-  "/sign-up/email",
-  "/unlink-account",
-  "/update-session",
-  "/update-user",
-  "/verify-email",
-  "/verify-password",
-];
 
 /** The passkey plugin's line for a registration that failed past its verifier, which its error names. */
 const REGISTRATION_FAILED = "Failed to verify registration";
@@ -303,6 +258,25 @@ async function eraseBeforeTheAccount(user: { id: string; email: string }): Promi
   await deleteSignInRowsOf(adapter, secret, user.email, user.id);
 }
 
+class AddressChangedOutsideItsPress extends Error {
+  override name = "AddressChangedOutsideItsPress";
+}
+
+/** The press `changeOwnAddress` runs the library's change of address under, naming the new address to the hook below. */
+export const ownAddressChange = new AsyncLocalStorage<{ readonly email: string }>();
+
+/**
+ * Runs once the new mailbox's code has passed and before the library writes the account, which would otherwise sign in
+ * at an address none of the league's records name.
+ */
+async function moveTheRecordsBeforeTheAccount(user: { email: string }): Promise<void> {
+  const press = ownAddressChange.getStore();
+  const actor = getRequestActor();
+  if (press === undefined || actor?.lane !== "person" || actor.email !== asSignInIdentifier(user.email))
+    throw new AddressChangedOutsideItsPress();
+  await accountPostAddressChange({ email: press.email });
+}
+
 /**
  * Host-bound over https, through the prefix: the library puts `__Secure-` ahead of any name while `useSecureCookies` is
  * on, and a `__Secure-__Host-` cookie is bound to no host.
@@ -325,6 +299,15 @@ export function sessionCookieOf(requestHeaders: Headers): string | null {
   return getSessionCookie(new Headers({ cookie: ownCookies }), { cookiePrefix: cookieNaming(new URL(frontend_config.AUTH_URL)).cookiePrefix });
 }
 
+/** Logged and never thrown: the library swallows a throw from its sender. */
+async function oweCode(email: string, data: FLOutboxSignInPayload["data"], otp: string): Promise<void> {
+  try {
+    await oweSignInMail(email, data, { value: otp, validMs: CODE_VALIDITY_SECONDS * 1000 });
+  } catch (failed) {
+    logger.error("auth.code_send_failed", { failed });
+  }
+}
+
 // `origin` gives both halves of the WebAuthn binding.
 const authOptions = (origin: URL, client: MongoClient) =>
   ({
@@ -338,6 +321,7 @@ const authOptions = (origin: URL, client: MongoClient) =>
 
     session: sessionOptions,
     user: userOptions,
+    emailVerification: { beforeEmailVerification: moveTheRecordsBeforeTheAccount },
 
     advanced: {
       // The session and its user in one `$lookup` rather than a second query: every guard reads the
@@ -430,7 +414,7 @@ const authOptions = (origin: URL, client: MongoClient) =>
             // Only a write moving `updatedAt` erases the gap; any other leaves the stamp to judge by.
             if (data.updatedAt === undefined) return;
             const prior = ctx?.context.session?.session;
-            // No row to judge is no window kept, as `withinLifetime` reads an unreadable stamp.
+            // No row to judge is no window kept.
             if (prior !== undefined && withinLifetime(prior, ADMIN_LIFETIME)) return;
             return { data: { ...data, adminLapsed: true } };
           },
@@ -441,8 +425,6 @@ const authOptions = (origin: URL, client: MongoClient) =>
     // Off: the edge meters these paths per network, and the library's rules key on an address it does not store and
     // reach no in-process call; `mailCapped` bounds each address instead.
     rateLimit: { enabled: false },
-
-    disabledPaths: [...DISABLED_PATHS],
 
     // Shaped rather than left to the library's default, which prints whole error objects and a
     // rejected `callbackURL` or `origin` value, both of them submitted.
@@ -461,13 +443,13 @@ const authOptions = (origin: URL, client: MongoClient) =>
           return;
         }
 
-        logger.error("auth.library_failed", undefined, { name: raised?.name ?? "unknown" });
+        logger.error("auth.library_failed", { name: raised?.name ?? "unknown" });
       },
     },
 
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
-        // The default-deny net behind the denylist above, first so a refused arrival writes no row: it reads `ctx.path`,
+        // The net behind the mounted route's own question, first so a refused arrival writes no row: it reads `ctx.path`,
         // the endpoint's declared route, and spares in-process calls, which the library marks by an absent `ctx.request`.
         if (ctx.request !== undefined && !BROWSER_PATHS.has(ctx.path)) throw APIError.fromStatus("NOT_FOUND");
 
@@ -511,7 +493,7 @@ const authOptions = (origin: URL, client: MongoClient) =>
           if (Reflect.get(ctx.query ?? {}, field) !== undefined) throw APIError.fromStatus("BAD_REQUEST");
         }
 
-        const caller = await getSessionFromCtx(ctx);
+        const caller = await getSessionFromCtx<{ [SESSIONS_ENDED_FIELD]?: Date | null }, { authFactor?: string | null }>(ctx);
 
         // Refused rather than left to the plugin's `freshSessionMiddleware`, which is mounted only while
         // `registration.requireSession` keeps its default: this judges nothing about a session it cannot read.
@@ -529,7 +511,7 @@ const authOptions = (origin: URL, client: MongoClient) =>
         await refuseEnrolment(
           ctx.context.adapter,
           caller.user.id,
-          stampsOf(caller.session),
+          caller.session,
           verifying ? ((await challengeIssuedAt(ctx)) ?? undefined) : undefined,
         );
 
@@ -580,9 +562,18 @@ const authOptions = (origin: URL, client: MongoClient) =>
         // Not "reuse", which moves a live code's expiry on every send, so a code asked for again every few minutes
         // never lapses.
         resendStrategy: "rotate",
+        // A person's own change of address proves the mailbox on file before the new one: a phone left unlocked holds the
+        // session, and the old mailbox alone tells its owner from whoever picked it up.
+        changeEmail: { enabled: true, verifyCurrentEmail: true },
         async sendVerificationOTP({ email, otp, type }) {
-          // The one type this application asks for: every endpoint minting another is refused over
-          // HTTP and never called in process.
+          if (type === "email-verification" || type === "change-email") {
+            // The library asks the mailbox on file under the one type and the new one under the other. The new one's cap is
+            // judged here, past the first code's check, so a mistyped first code spends nothing of it.
+            const mailbox = type === "change-email" ? "new" : "previous";
+            if (mailbox === "new" && (await codeMailCapped(email))) return;
+            await oweCode(email, { kind: "address_code", mailbox }, otp);
+            return;
+          }
           if (type !== "sign-in") return;
 
           // The refusal, whole: an address the gate refuses, for whatever reason, is mailed nothing
@@ -591,15 +582,7 @@ const authOptions = (origin: URL, client: MongoClient) =>
 
           // Awaited: the sign-in action, the one caller a stranger reaches, runs this whole send behind its
           // response, and the library's own send route is closed.
-          try {
-            await oweSignInMail(email, { kind: "sign_in_code" }, { value: otp, validMs: CODE_VALIDITY_SECONDS * 1000 });
-          } catch (failed) {
-            // Name only: a failure on this path routinely carries the submitted address, and the logger
-            // writes its message and stack, scrubbing the address alone.
-            logger.error("auth.code_send_failed", undefined, {
-              name: failed instanceof Error ? failed.name : "unknown",
-            });
-          }
+          await oweCode(email, { kind: "sign_in_code" }, otp);
         },
       }),
 

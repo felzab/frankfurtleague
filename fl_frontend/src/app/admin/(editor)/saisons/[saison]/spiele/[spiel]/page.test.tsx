@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { textOf } from "@/core/copy";
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
+import { dayOf } from "@/core/format";
 import { FLSonderereignis } from "@/core/generated/client/types";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { AnswerRows } from "@/kit/AnswerRows";
@@ -13,38 +14,20 @@ import { DraftUnsaved } from "@/kit/draftUnsaved";
 import { serveBackend } from "@/test-support/backend";
 import { renderUnderNext } from "@/test-support/nextContexts";
 import { signedInRequest } from "@/test-support/session";
+import { SPIEL } from "@/test-support/spielFixtures";
 
 import type { FLSpielbestaetigungEditorRow, FLSpieleAdminSingleResponse, FLSpielEditorBericht } from "@/core/generated/client/types";
 import type { ReactElement } from "react";
 import type { SpielEditor } from "./SpielEditor";
 
-const SPIEL_ID = "64b000000000000000000001";
-const TEAM1 = "64b000000000000000000003";
-const TEAM2 = "64b000000000000000000004";
+const SPIEL_ID = SPIEL.id;
+const TEAM1 = SPIEL.team1.team_id;
+const TEAM2 = SPIEL.team2.team_id;
+const SCHIEDSRICHTER = "64b000000000000000000005";
 
 /** A dated group match whose first side's club has stored a line-up and whose second side's has not. */
 const VIEW: FLSpieleAdminSingleResponse = {
-  spiel: {
-    id: SPIEL_ID,
-    spieltag_id: "64b000000000000000000002",
-    team1: { team_id: TEAM1, name: "Ahorn", shorthand: "AHO", gruppe: "A", logo_id: null, exited: null, tore: null },
-    team2: { team_id: TEAM2, name: "Eiche", shorthand: "EIC", gruppe: "A", logo_id: null, exited: null, tore: null },
-    team1_quelle: null,
-    team2_quelle: null,
-    date: "2026-11-14",
-    time: "16:00:00",
-    spielort: null,
-    schiedsrichter: null,
-    ergebnis: null,
-    elfmeterschiessen: null,
-    spiel_nr: 3,
-    sonderereignis: null,
-    saison_phase: "gruppenphase",
-    saison_id: "2027",
-    ansetzung_confirmed: null,
-    for_third_place: false,
-    version: 3,
-  },
+  spiel: { ...SPIEL, date: "2026-11-14", time: "16:00:00", spiel_nr: 3, version: 3 },
   aufstellungen: { team1: { count: 14, starters: 11 }, team2: null },
   aufstellung_marks: {
     team1: { stored: true, phase: "overdue", due_at: "2026-11-11T15:00:00Z", locks_at: "2026-11-14T14:00:00Z" },
@@ -53,7 +36,7 @@ const VIEW: FLSpieleAdminSingleResponse = {
   spieltag_start: "2026-11-13",
   spieltag_end: "2026-11-15",
   request_on: null,
-  stand_in_enterable: false,
+  schiedsrichter_request_on: null,
   saison_status: "active",
   saison_begun: true,
   elfmeterschiessen_in_gruppenphase: false,
@@ -73,7 +56,6 @@ serveBackend(({ method, path }) => (method === "GET" && path === `/spiele/${SPIE
 signedInRequest();
 
 const { default: SpielEditorPage } = await import("./page");
-const { enterStandInZusage } = await import("./enterStandInZusage");
 
 async function editorOver(view: FLSpieleAdminSingleResponse) {
   served = view;
@@ -168,9 +150,9 @@ describe("the match editor's report", () => {
   });
 
   // The harm: a report the knockout has since put other clubs beside lists the old club's pupils under the new sides'
-  // plaques, as if they had played for them.
-  it("draws none of the entries of a report naming other clubs, only that it does", async () => {
-    const { spielbericht, adoption } = await reportOver("sides_changed");
+  // plaques, as if they had played for them, also once the league declares the match lost and its state names that decision.
+  it.each(["sides_changed", "awarded"] as const)("draws none of the entries of a report naming other clubs, its state %s", async (state) => {
+    const { spielbericht, adoption } = await reportOver(state, ["team2"]);
 
     expect([spielbericht.rows, spielbericht.remarks, spielbericht.sidesChanged, adoption]).toStrictEqual([
       [],
@@ -180,52 +162,26 @@ describe("the match editor's report", () => {
     ]);
   });
 
-  // The harm: once the league declares such a match lost, or calls it off, its state names that decision, and the old
-  // club's pupils come back under the new sides' plaques.
-  it.each(["awarded", "cancelled"] as const)("draws none of the entries of a report naming other clubs whose state reads %s", async (state) => {
-    const { spielbericht } = await reportOver(state, ["team2"]);
-
-    expect([spielbericht.rows, spielbericht.remarks, spielbericht.sidesChanged]).toStrictEqual([
-      [],
-      null,
-      SERVER_COPY.overview.spielbericht.sides_changed,
-    ]);
-  });
-
   // The harm: a report the administrator set aside offered for „Übernehmen“, which a colleague presses and saves, so the
-  // referee's score replaces the one decided; or one differing offered no way to close it but changing the result.
-  it("offers „Übernehmen“ on an open report, „Verwerfen“ on a differing one alone, and neither once set aside", async () => {
+  // referee's score replaces the one decided; one differing offered no way to close it but changing the result; a report
+  // set aside drawn as agreeing with the result over it; or a goal corrected on an adopted one, whose goals and cards then
+  // leave the public page unannounced.
+  it("offers an open report's proposal, says one set aside, and hands on an adopted one's result, each in its own state alone", async () => {
     // One read at a time: the backend's stand-in serves the view set last.
-    const offered = [];
+    const shown = [];
     for (const state of ["proposed", "differing", "set_aside", "adopted"] as const) {
-      offered.push((await reportOver(state)).adoption?.differing ?? null);
-    }
-
-    expect(offered).toStrictEqual([false, true, null, null]);
-  });
-
-  // The harm: a result saved unlike the report stands over the report's goals as if they agreed, nothing saying the save
-  // set the report aside.
-  it("says what a report set aside proposed, and of no other report", async () => {
-    const lines = [];
-    for (const state of ["proposed", "differing", "set_aside", "adopted"] as const) {
-      lines.push((await reportOver(state)).spielbericht.setAside);
+      const { adoption, spielbericht, adoptedErgebnis } = await reportOver(state);
+      shown.push([adoption?.differing, spielbericht.setAside, adoptedErgebnis]);
     }
 
     const proposed = ADMIN_COPY.spiel.fromSpielbericht(COPY.spielplan.score({ team1: 1, team2: 0 }, null));
-    expect(lines).toStrictEqual([null, null, COPY.shared.line([proposed, COPY.shared.toast.done.discard]), null]);
-  });
-
-  // The harm: a goal corrected on a match whose report is public takes its goals and cards off the page unannounced; or a
-  // report set aside already is said to be dropped again.
-  it("hands the editor the result of an adopted report, and of no other", async () => {
-    const handed = [];
-    for (const state of ["proposed", "differing", "set_aside", "adopted"] as const) {
-      handed.push((await reportOver(state)).adoptedErgebnis);
-    }
-
     const result = { sonderereignis: "", hasErgebnis: true, tore1: "1", tore2: "0", elfmeterschiessen1: "", elfmeterschiessen2: "" };
-    expect(handed).toStrictEqual([undefined, undefined, undefined, result]);
+    expect(shown).toStrictEqual([
+      [false, null, undefined],
+      [true, null, undefined],
+      [undefined, COPY.shared.line([proposed, COPY.shared.toast.done.discard]), undefined],
+      [undefined, null, result],
+    ]);
   });
 
   describe("proposing a level abandoned group match", () => {
@@ -297,11 +253,10 @@ describe("the match editor before its season's start", () => {
 });
 
 describe("the booked referee", () => {
-  const schiedsrichterId = "64b000000000000000000005";
   const booked: FLSpieleAdminSingleResponse = {
     ...VIEW,
-    spiel: { ...VIEW.spiel, schiedsrichter: { schiedsrichter_id: schiedsrichterId, name: "Kiefer", payment: 25 } },
-    schiedsrichter: [{ id: schiedsrichterId, name: "Kiefer", default_payment: 25, refusal: { reason: "without_schein" } }],
+    spiel: { ...VIEW.spiel, schiedsrichter: { schiedsrichter_id: SCHIEDSRICHTER, name: "Kiefer", payment: 25 } },
+    schiedsrichter: [{ id: SCHIEDSRICHTER, name: "Kiefer", default_payment: 25, refusal: { reason: "without_schein" } }],
   };
 
   // The harm: a booking the next save moving the match's day would refuse stays unseen until then; or a played match is
@@ -320,28 +275,16 @@ describe("the booked referee", () => {
     expect(notes).toStrictEqual([COPY.shared.state.withoutSchein, COPY.shared.state.withoutSchein, undefined, undefined]);
   });
 
-  // The harm: a match-day stand-in's agreement the league cannot enter, so the match reads unconfirmed; or the act
-  // offered where a pass will still ask the referee, whose request mail the entry would then forestall.
-  it.each([
-    [true, null],
-    [false, null],
-    [true, "abgebrochen"],
-  ] as const)(
-    "is offered „Zusage eintragen“ without a request where the read serves it so: %s, on the event %s",
-    async (enterable, sonderereignis) => {
-      const spiel = { ...booked.spiel, sonderereignis };
-      const row = (await editorOver({ ...booked, spiel, stand_in_enterable: enterable })).props.answers.find(
-        ({ id }) => id === "schiedsrichter",
-      );
+  // The harm: a referee booked on the day read as never asked, so somebody calls them beside the mail.
+  it("names the day a referee is asked, apart from the teams', whom nobody asks on the day itself", async () => {
+    const { answers } = (await editorOver({ ...booked, request_on: null, schiedsrichter_request_on: "2026-11-14" })).props;
 
-      const act = row?.acts?.props as { parties?: { id: string }[]; run?: unknown } | undefined;
-      expect([
-        row?.line === SERVER_COPY.overview.withoutRequest,
-        act?.run === enterStandInZusage,
-        act?.parties?.map(({ id }) => id),
-      ]).toStrictEqual(enterable ? [true, true, [SPIEL_ID]] : [false, false, undefined]);
-    },
-  );
+    expect(answers.map(({ id, line }) => [id, line])).toStrictEqual([
+      ["team1", SERVER_COPY.overview.notAsked],
+      ["team2", SERVER_COPY.overview.notAsked],
+      ["schiedsrichter", SERVER_COPY.overview.requestOn(dayOf("2026-11-14"))],
+    ]);
+  });
 });
 
 describe("the match editor's answers", () => {
@@ -451,12 +394,11 @@ describe("the match editor's answers", () => {
       line: COPY.shared.onDay("2026-11-14"),
     },
   ])("dates the referee's answer $reads by the slot's day", async ({ fields, line }) => {
-    const schiedsrichterId = "64b000000000000000000005";
     const editor = await editorOver({
       ...VIEW,
-      spiel: { ...VIEW.spiel, schiedsrichter: { schiedsrichter_id: schiedsrichterId, name: "Kiefer", payment: 25 } },
+      spiel: { ...VIEW.spiel, schiedsrichter: { schiedsrichter_id: SCHIEDSRICHTER, name: "Kiefer", payment: 25 } },
       spielbestaetigungen: [
-        row("valid", { party: { kind: "schiedsrichter", schiedsrichter_id: schiedsrichterId }, due_by: "2026-11-14", ...fields }),
+        row("valid", { party: { kind: "schiedsrichter", schiedsrichter_id: SCHIEDSRICHTER }, due_by: "2026-11-14", ...fields }),
       ],
     });
 
@@ -466,13 +408,12 @@ describe("the match editor's answers", () => {
   // The harm: a decline empties the booking, so the league neither learns who declined nor why and books the same referee
   // again; or a decline of a day the match has left keeps a willing one away.
   it("names the referee who declined the slot the match holds, and why", async () => {
-    const schiedsrichterId = "64b000000000000000000005";
     const reason = { record: "Klausur am selben Tag" };
     const declined = row("declined", {
-      party: { kind: "schiedsrichter", schiedsrichter_id: schiedsrichterId },
+      party: { kind: "schiedsrichter", schiedsrichter_id: SCHIEDSRICHTER },
       answer: { ...agreement, kind: "declined", reason: reason.record },
     });
-    const live = { id: schiedsrichterId, name: "Kiefer", default_payment: 25, refusal: null };
+    const live = { id: SCHIEDSRICHTER, name: "Kiefer", default_payment: 25, refusal: null };
     const shownOver = async (fields: Partial<FLSpieleAdminSingleResponse>) =>
       (await editorOver({ ...VIEW, schiedsrichter: [live], spielbestaetigungen: [declined], ...fields })).props.answers
         .filter(({ id }) => id === "schiedsrichter")
@@ -487,16 +428,15 @@ describe("the match editor's answers", () => {
   // The harm: a party drawn as owing an answer on a match an event ended, which takes none; or an answer given before it
   // dropped, its reason the one trace of a Zusage given by telephone, so the league cannot tell whom to ring.
   it("draws the answers given on a match carrying any event, and those alone", async () => {
-    const schiedsrichterId = "64b000000000000000000005";
     const rows = [
       row("cancelled", { answer: { ...agreement, by: { kind: "admin" }, reason: "Telefonisch zugesagt" } }),
       row("declined", { party: { kind: "team", team_id: TEAM2 }, answer: { ...agreement, kind: "declined" } }),
-      row("expired", { party: { kind: "schiedsrichter", schiedsrichter_id: schiedsrichterId } }),
+      row("expired", { party: { kind: "schiedsrichter", schiedsrichter_id: SCHIEDSRICHTER } }),
     ];
     for (const sonderereignis of Object.values(FLSonderereignis)) {
       const editor = await editorOver({
         ...VIEW,
-        spiel: { ...VIEW.spiel, sonderereignis, schiedsrichter: { schiedsrichter_id: schiedsrichterId, name: "Kiefer", payment: 25 } },
+        spiel: { ...VIEW.spiel, sonderereignis, schiedsrichter: { schiedsrichter_id: SCHIEDSRICHTER, name: "Kiefer", payment: 25 } },
         spielbestaetigungen: rows,
       });
 
@@ -511,20 +451,19 @@ describe("the match editor's answers", () => {
   });
 
   // The harm: a party never asked drawn as „Offen · Noch nicht angefragt“, a request that can no longer come; or an
-  // answer given or lapsed dropped with it, or a stand-in, whose Zusage only the league can enter.
+  // answer given or lapsed dropped with it.
   it.each([
     { on: "a finished season's match", view: { saison_status: "past" as const }, kept: ["team1"] },
     {
-      on: "a match holding its result, and its stand-in",
+      on: "a match holding its result",
       view: {
         spiel: {
           ...VIEW.spiel,
           ergebnis: "1:0",
-          schiedsrichter: { schiedsrichter_id: "64b000000000000000000005", name: "Kiefer", payment: 25 },
+          schiedsrichter: { schiedsrichter_id: SCHIEDSRICHTER, name: "Kiefer", payment: 25 },
         },
-        stand_in_enterable: true,
       },
-      kept: ["team1", "schiedsrichter"],
+      kept: ["team1"],
     },
   ])("keeps only the answers given or lapsed on $on", async ({ view, kept }) => {
     const rows = [row("expired", { lapsed_on: "2026-11-10" }), row("cancelled", { party: { kind: "team", team_id: TEAM2 } })];

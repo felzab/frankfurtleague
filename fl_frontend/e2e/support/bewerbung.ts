@@ -5,11 +5,11 @@ import { PLANNED } from "./madeUpLeague";
 
 import type { Locator, Page } from "@playwright/test";
 
-const SEAT_TITLE = { trainer: "Trainerin oder Trainer", ansprechperson: "Ansprechperson", stellvertretung: "Stellvertretung" };
+const SEAT_TITLE = { ansprechperson: "Ansprechperson", stellvertretung: "Stellvertretung", trainer: "Trainer" };
 
 type Seat = keyof typeof SEAT_TITLE;
 
-export const SEATS = ["trainer", "ansprechperson", "stellvertretung"] as const satisfies readonly Seat[];
+export const SEATS = ["ansprechperson", "stellvertretung", "trainer"] as const satisfies readonly Seat[];
 
 type Person = { firstName: string; lastName: string; address: string; phone: string };
 
@@ -73,7 +73,7 @@ export async function apply(page: Page, school: string, { isListed }: { isListed
   const team = box(page, "Team");
   await choose(page, team, /^Wunschfarbe/, "Rot");
   await typeInto(team.getByRole("textbox", { name: /^Voraussichtliche Kadergröße/ }), "14");
-  await typeInto(team.getByRole("textbox", { name: /^Davon im Verein/ }), "3");
+  await typeInto(team.getByRole("textbox", { name: /^Davon ab Verbandsliga/ }), "3");
 
   await page.getByRole("main").getByRole("button", { name: "Bewerbung abschicken" }).click();
   await expect(page.getByRole("main").getByRole("heading", { name: /^Bewerbung abgeschickt$/ })).toBeVisible();

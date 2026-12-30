@@ -8,6 +8,7 @@ import { schiedsrichterChip } from "@/features/schiedsrichter/schiedsrichterChip
 import { schiedsrichterName } from "@/features/schiedsrichter/schiedsrichterName";
 import { schiedsrichterTeamOptions } from "@/features/teams/options";
 import { ListPage } from "@/kit/ListPage";
+import { ListTable } from "@/kit/ListTable";
 import { MailRow } from "@/kit/MailRow";
 import { pageMetadata } from "@/shared/utils/metadata";
 
@@ -36,11 +37,23 @@ function rowOf(schiedsrichter: FLSchiedsrichterAdminRow): TableRow {
   };
 }
 
-export default function SchiedsrichterPage() {
+const HEAD: TableHead = {
+  nameLabel: COPY.shared.name,
+  state: { label: COPY.shared.facts.state },
+  columns: [
+    { key: "email", label: COPY.shared.emailAddress, hideOnPhone: true, width: "line", cut: true },
+    { key: "phone", label: COPY.shared.facts.phone, hideOnPhone: true, width: "phone" },
+  ],
+};
+
+/** Retired included: the list is the one way into a retired referee's page, whose danger box brings them back. */
+export default async function SchiedsrichterPage() {
+  const [holder, { schiedsrichter, teams }] = await Promise.all([getAdminHolder(), getSchiedsrichter()]);
   return (
     <ListPage
       head={{ scope: "area", title: { route: "adminSchiedsrichter" } }}
-      create={Promise.all([getAdminHolder(), getSchiedsrichter()]).then(([holder, { teams }]) => ({
+      search={{ label: WORDS.search }}
+      create={{
         title: COPY.shared.withObject(OBJECT, "create"),
         act: { verb: "create", object: OBJECT },
         run: createSchiedsrichter,
@@ -53,29 +66,15 @@ export default function SchiedsrichterPage() {
             case="default"
           />
         ),
-      }))}
-      list={{ kind: "table", search: { label: WORDS.search }, head: HEAD, content: readSchiedsrichter() }}
-    />
+      }}>
+      <ListTable
+        table={{
+          ...HEAD,
+          label: ROUTES.adminSchiedsrichter.title,
+          rows: schiedsrichter.map(rowOf),
+          empty: { kind: "none", plural: ROUTES.adminSchiedsrichter.title, glyph: "schiedsrichter" },
+        }}
+      />
+    </ListPage>
   );
-}
-
-const HEAD: TableHead = {
-  nameLabel: COPY.shared.name,
-  state: { label: COPY.shared.facts.state },
-  columns: [
-    { key: "email", label: COPY.shared.emailAddress, hideOnPhone: true, width: "line", cut: true },
-    { key: "phone", label: COPY.shared.facts.phone, hideOnPhone: true, width: "phone" },
-  ],
-};
-
-async function readSchiedsrichter() {
-  // Retired included: the list is the one way into a retired referee's page, whose danger box brings them back.
-  const { schiedsrichter } = await getSchiedsrichter();
-  return {
-    table: {
-      label: ROUTES.adminSchiedsrichter.title,
-      rows: schiedsrichter.map(rowOf),
-      empty: { kind: "none", plural: ROUTES.adminSchiedsrichter.title, glyph: "schiedsrichter" } as const,
-    },
-  };
 }

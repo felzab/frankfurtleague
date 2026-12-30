@@ -228,10 +228,11 @@ class FLSpielortFieldRecord(_SpielortBooking):
 
 
 class FLSpielortFieldPublic(_SpielortBooking):
-    """The venue as the public reads serve it: which ground, its current name and where to find it, without the rent."""
+    """The venue as the public reads serve it: which ground, its current name, where to find it and what to know there, without the rent."""
 
     name: str = Field(min_length=1)
     maps_query: str = Field(min_length=1)
+    note: str | None
 
 
 class FLSpielortField(FLSpielortFieldPublic):
@@ -380,12 +381,12 @@ class FLBracketFaultWiring(_BracketFault):
 
 
 class FLBracketFaultSpiel(_BracketFault):
-    """One fixture whose two references resolve to the same club; the fixture keeps its stored sides."""
+    """One fixture keeping its stored sides: its two references resolve to one club, or its result stands where they name another."""
 
-    # It survives the write-path rule, which keys a source by identity, so two different sources
+    # `same_team` survives the write-path rule, which keys a source by identity, so two different sources
     # naming one club pass.
 
-    reason: Literal["same_team"]
+    reason: Literal["same_team", "result_stands"]
 
 
 class FLBracketFaultOccupant(_BracketFault):
@@ -428,7 +429,7 @@ class FLBracketFaultBooking(_BracketFault):
 
 
 class FLBracketFaultClash(_BracketFault):
-    """A venue or referee claimed less than four hours from another fixture's claim, one entry per claim."""
+    """A venue or referee claimed less than three hours from another fixture's claim, one entry per claim."""
 
     reason: Literal["double_booked"]
     # The faulted fixture's own season beside the other's: the read spans every season and `spiel_nr`
@@ -479,19 +480,6 @@ class FLSpielSlotHolder(FLSpielBooking):
 FLSpielSlotHolderListAdapter = TypeAdapter(list[FLSpielSlotHolder])
 
 
-class FLSpielVoidedErgebnis(BasePayload):
-    """A later fixture's stored result that a save deletes: its ground score, its shoot-out and a forfeit, each null where it held none."""
-
-    # Beside the number: a caller matching a number against a list it read before the save can match the wrong one.
-    spiel_id: CustomObjectId
-    spiel_nr: CustomSpielNr
-    voided_ergebnis: CustomErgebnisString | None
-    voided_elfmeterschiessen: FLSpielElfmeterschiessen | None
-    # Only ever a forfeit, a no-show or a match declared lost: `ausgefallen`, `annulliert` and `abgebrochen` name no
-    # side, so a replaced occupant leaves each of them true and none of them is cleared.
-    voided_sonderereignis: FLSonderereignis | None
-
-
 class FLPatchSpielDataPayload(BasePayload):
     # No `spiel_id`: the path names the match, the body describes the change (RFC 5789).
 
@@ -500,12 +488,7 @@ class FLPatchSpielDataPayload(BasePayload):
     team1: FLSpielTeamFieldPayload | None
     team2: FLSpielTeamFieldPayload | None
 
-    # Written wholesale with `$set`: a field the request omits is overwritten, so leaving these off
-    # would erase a bracket's wiring on the first edit of anything else.
-    team1_quelle: FLSpielQuelle | None
-    team2_quelle: FLSpielQuelle | None
-
-    # Required too, since the `$set` overwrites a field the request omits; the handler discards it unless the goals are
+    # Required, as every field here, since the `$set` overwrites a field the request omits; the handler discards it unless the goals are
     # level and the fixture is a knockout's or its season's group phase plays shoot-outs.
     elfmeterschiessen: FLSpielElfmeterschiessenPayload | None
 
@@ -518,15 +501,10 @@ class FLPatchSpielDataPayload(BasePayload):
     # (`version_stale`), a referee's decline emptying the slot among them.
     version: CustomVersion
 
-    # A precondition like `version`: every later result the save deletes, by its value, as the dry run answered it and
-    # the person confirmed. The write refuses where it would delete any other set (`voided_results_stale`), so the empty
-    # default deletes nothing unasked.
-    voided_ergebnisse: list[FLSpielVoidedErgebnis] = Field(default_factory=list)
 
-
-# What the wholesale save writes: the payload's fields, its two preconditions apart. `version` reaches the write from the
+# What a person states of a fixture: the payload's fields, its precondition apart. `version` reaches the write from the
 # payload alone: the composed fixture carries the stored one, against which every save would pass.
-SPIEL_PATCH_WRITTEN_FIELDS: Final = frozenset(FLPatchSpielDataPayload.model_fields) - {"version", "voided_ergebnisse"}
+SPIEL_PATCH_WRITTEN_FIELDS: Final = frozenset(FLPatchSpielDataPayload.model_fields) - {"version"}
 
 
 class FLSpielCommon(BaseReadModel):
@@ -648,14 +626,13 @@ FLSpielbestaetigungParty = Annotated[FLSpielbestaetigungPartyTeam | FLSpielbesta
 
 
 class FLPatchSpielDataResponse(BaseReadModel):
-    """The numbers of every fixture the save moved beyond its own edit, the results it destroyed, and the fixture's `version` after it.
+    """What the save moved beyond its own edit, and the fixture's `version` after it.
 
     `advanced_to` numbers the fixtures the bracket resolution rewrote and `released_sides` those that gave up a side for
-    this Spieltag; `voided_ergebnisse` is the set a save names back to delete those results.
+    this Spieltag, and `spieltag_ends` is the Spieltag's new last day where the fixture's day moved it.
     """
 
     advanced_to: list[CustomSpielNr]
     released_sides: list[CustomSpielNr]
-    # Every later result among those fixtures the save deletes, each once, in their numbers' order.
-    voided_ergebnisse: list[FLSpielVoidedErgebnis]
+    spieltag_ends: CustomOptionalDateString
     version: int

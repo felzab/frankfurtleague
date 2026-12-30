@@ -1,14 +1,13 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Query, status
 from pymongo.asynchronous.client_session import AsyncClientSession
 
-from app.api.account.services import AddressRecords, preview_withdrawal_at_address, withdraw_at_address
+from app.api.account.services import preview_withdrawal_at_address, withdraw_at_address
 from app.api.address_change.crud import others_naming
 from app.api.grants.crud import read_grants
 from app.api.grants.guard import ADMIN_TIER
 from app.api.identity.crud import count_spiele_to_come, erase_everything, resolve_subject
-from app.api.identity.lookup import ErasureHandles, SubjectLookup
 from app.api.identity.schemas import (
     FLEinwilligungWithdrawalPayload,
     FLEinwilligungWithdrawalReport,
@@ -23,14 +22,7 @@ from app.api.identity.services import (
     find_off_limits_refusal,
 )
 from app.core.crud import refuse, refuse_faults
-from app.core.dependencies import (
-    AddressChangeReadCollection,
-    DBClient,
-    GermanyNow,
-    GrantsReadCollection,
-    SnapshotSession,
-    SpieleReadCollection,
-)
+from app.core.dependencies import GermanyNow, ReadDb, SnapshotSession, WriteDb
 from app.core.journal import Journal
 from app.core.recording import record_act
 from app.core.routing import SAFE, SAFE_WHEN
@@ -50,14 +42,7 @@ router = APIRouter(
     openapi_extra=SAFE,
 )
 async def get_erasure_view(
-    view_data: FLErasureAddressPayload,
-    records: SubjectLookup,
-    spiele_collection: SpieleReadCollection,
-    grants_collection: GrantsReadCollection,
-    address_changes_collection: AddressChangeReadCollection,
-    session: SnapshotSession,
-    operator: ActorEmail,
-    germany_now: GermanyNow,
+    view_data: FLErasureAddressPayload, db: ReadDb, session: SnapshotSession, operator: ActorEmail, germany_now: GermanyNow
 ) -> FLErasureViewResponse:
     """Count what `POST /identity/erasure` would remove or empty for this address, by kind, naming nothing and storing nothing.
 
@@ -65,16 +50,10 @@ async def get_erasure_view(
     """
 
     identifier = sign_in_identifier(view_data.email)
-    grants = await read_grants(grants_collection=grants_collection, session=session)
+    grants = await read_grants(db=db, session=session)
     refuse_faults(find_off_limits_refusal(identifier=identifier, actor=operator, grants=grants, path=("email",)))
 
-    subject = await resolve_subject(
-        identifier,
-        records=records,
-        address_changes_collection=address_changes_collection,
-        grants_collection=grants_collection,
-        session=session,
-    )
+    subject = await resolve_subject(identifier, db=db, session=session)
     # A grant holder's change is left out wherever the erasure refuses it, the administrator's own included: counting it,
     # or refusing the question over it before the passkey touch, would answer whether a typed address is its new one.
     withheld = [
@@ -92,7 +71,7 @@ async def get_erasure_view(
         registrierung_rows=subject.registrierungen,
         address_change_rows=[row for row in subject.address_change if row not in withheld],
         grant_rows=subject.grants,
-        spiele=await count_spiele_to_come(subject, spiele_collection=spiele_collection, now=germany_now, session=session),
+        spiele=await count_spiele_to_come(subject, db=db, now=germany_now, session=session),
     )
 
 
@@ -101,13 +80,7 @@ async def get_erasure_view(
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Erase every record an address holds, on that person's request",
 )
-async def post_erasure(
-    erasure_data: FLErasurePayload,
-    collections: ErasureHandles,
-    db: DBClient,
-    operator: ActorEmail,
-    germany_now: GermanyNow,
-) -> None:
+async def post_erasure(erasure_data: FLErasurePayload, db: WriteDb, operator: ActorEmail, germany_now: GermanyNow) -> None:
     """Erase every record an address holds, on a request that person made by mail, at once and as one write, as their own erasure does.
 
     Nothing about the person's own state refuses it, and the sign-in account is the caller's to delete once this has answered.
@@ -119,16 +92,10 @@ async def post_erasure(
     @journal.attempted
     async def erase_the_address(session: AsyncClientSession) -> None:
         # Inside the attempt, so a grant landing before its retry is judged by that retry.
-        grants = await read_grants(grants_collection=collections.grants_collection, session=session)
+        grants = await read_grants(db=db, session=session)
         refuse_faults(find_off_limits_refusal(identifier=identifier, actor=operator, grants=grants, path=("email",)))
 
-        subject = await resolve_subject(
-            identifier,
-            records=collections.records,
-            address_changes_collection=collections.address_changes_collection,
-            grants_collection=collections.grants_collection,
-            session=session,
-        )
+        subject = await resolve_subject(identifier, db=db, session=session)
         # Only the owner discards a grant holder's change, judged after the address's own refusal, since this one names
         # changes an address off limits must not answer.
         refuse(
@@ -139,8 +106,8 @@ async def post_erasure(
             )
         )
 
-        erasure = await erase_everything(subject, collections=collections, now=germany_now, session=session)
-        await record_act(collection=collections.action_log_collection, action="erasure.on_request", label=erasure_data.reason, session=session)
+        erasure = await erase_everything(subject, db=db, now=germany_now, session=session)
+        await record_act(db=db, action="erasure.on_request", label=erasure_data.reason, session=session)
         journal.note("erasure", erasure.records, seats=erasure.seats, rows=erasure.rows)
 
     async with journal:
@@ -154,9 +121,7 @@ async def post_erasure(
 )
 async def post_withdrawal(
     withdrawal_data: FLEinwilligungWithdrawalPayload,
-    records: Annotated[AddressRecords, Depends()],
-    grants_collection: GrantsReadCollection,
-    db: DBClient,
+    db: WriteDb,
     session: SnapshotSession,
     operator: ActorEmail,
     germany_now: GermanyNow,
@@ -171,10 +136,10 @@ async def post_withdrawal(
     identifier = sign_in_identifier(withdrawal_data.email)
     # In the snapshot, not the entry's transaction: the entry writes no row a grant's addition writes, so judging inside
     # it would close no race.
-    grants = await read_grants(grants_collection=grants_collection, session=session)
+    grants = await read_grants(db=db, session=session)
     refuse_faults(find_off_limits_refusal(identifier=identifier, actor=operator, grants=grants, path=("email",)))
 
     if dry_run:
-        return await preview_withdrawal_at_address(identifier, choices=withdrawal_data.choices, records=records, session=session)
+        return await preview_withdrawal_at_address(identifier, choices=withdrawal_data.choices, db=db, session=session)
 
-    return await withdraw_at_address(identifier, choices=withdrawal_data.choices, records=records, db=db, now=germany_now)
+    return await withdraw_at_address(identifier, choices=withdrawal_data.choices, db=db, now=germany_now)

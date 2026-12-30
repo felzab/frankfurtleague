@@ -40,8 +40,6 @@ class Code(StrEnum):
     # The new address is a pupil's, an entry's or a grant's.
     ADDRESS_CHANGE_TAKEN = auto()
     ADDRESS_CHANGE_UNCHANGED = auto()
-    # A 429: a person's own start pressed again inside the interval its last mail stands for.
-    ADDRESS_CHANGE_STARTED_RECENTLY = auto()
     ADDRESS_CHANGE_NOTHING = auto()
     # A party's answer to a row that takes none, answered, closed, its Ansetzung left or decided, or its deadline gone by:
     # one code, the row as it stands saying which.
@@ -66,9 +64,7 @@ class Code(StrEnum):
     ADDRESS_BARRED = auto()
     # 403 and not 409: the refusal is about who asks, and a handover to the asker is what lifts it.
     GRANT_ONLY_OWNER = auto()
-    # 409: stopping the waiting handover is what lifts it.
-    GRANT_HANDOVER_WAITING = auto()
-    # 409: the addition's wait running out is what lifts it, so a handover waits its own days after the addition's.
+    # 409: the addition's wait running out is what lifts it.
     GRANT_NOT_IN_EFFECT = auto()
     BERICHT_NOT_PLAYED = auto()
     BERICHT_NOT_OFFICIATED = auto()
@@ -124,9 +120,8 @@ class Code(StrEnum):
     # The start every start lock reads, fixed once a fixture of the season has taken place: moved after play, it would
     # reopen the rules, the swap and the replacement on a season somebody already played.
     SAISON_START_TAKEN_PLACE = auto()
-    # A start moved later while a club's exit is stored: the season would read as not started again, reopening the group
-    # swap, which would field a departed club, on a season whose exits are recorded only once it has started.
-    SAISON_START_AUSTRITT_STORED = auto()
+    # A season's id is its year, which the deletion of what belongs to it reckons by.
+    SAISON_OUTSIDE_YEAR = auto()
     REGISTRIERUNG_WINDOW_REACHES_SAISON_START = auto()
     INVITATION_TEAM_NOT_ENTERED = auto()
     # A consent press whose page was served choices that have moved since, one code for every record of the account page.
@@ -204,24 +199,23 @@ class Code(StrEnum):
     SCHIEDSRICHTER_RETIRED = auto()
     SCHIEDSRICHTER_NO_ADDRESS = auto()
     SCHIEDSRICHTER_ADDRESS_ONLY_PER_CHANGE = auto()
-    BAN_LIST_NO_SAISON = auto()
     BAN_LIST_ADMIN = auto()
     SPIELPLAN_ALREADY_DRAWN = auto()
     # One code, because one repair reaches all three: every offered group holding exactly
     # `teams_per_gruppe`, short or over, and no club standing outside them.
     SPIELPLAN_GRUPPEN_OFF_RULES = auto()
-    # One code for both halves of the window -- `future`, and nothing recorded.
     SPIELPLAN_UNDRAW_OUTSIDE_ITS_WINDOW = auto()
-    # A code of its own beside the window's: a report is no field of a fixture.
+    # Codes of their own beside the window's, since each is put right by another act.
+    SPIELPLAN_SPIELE_RECORDED = auto()
     SPIELPLAN_BERICHTE_SUBMITTED = auto()
     SPIELTAG_OCCUPIED = auto()
     # Its own code beside `SPIELTAG_OCCUPIED`, because the repair differs and no side of this save named
     # the club: a resend answers the same, and the way out is the wiring the resolution followed or a
     # result that changes who advances.
     SPIELTAG_OCCUPIED_BY_THE_RESOLUTION = auto()
-    # A fixture's save deleting later results other than those its body confirms (`voided_ergebnisse`), judged inside its
-    # transaction: the question its dry run asked is of a season that has moved since, so no result goes unasked.
-    VOIDED_RESULTS_STALE = auto()
+    # A fixture's save changing who a later match is between while that match's result stands: the person removes the
+    # later result first, so no save deletes one as its side effect.
+    LATER_RESULT_STANDS = auto()
     # The same dangling reference `eligibility_team_not_in_saison` refuses on the match side.
     KADER_TEAM_NOT_IN_SAISON = auto()
     KADER_FULL = auto()
@@ -244,19 +238,13 @@ class Code(StrEnum):
     # what is refused, so a 422.
     SWAP_NOT_A_SWAP = auto()
     SWAP_SAISON_STARTED = auto()
-    # An exit recorded before the season's start date: before the start a club out of the season is replaced, so no
-    # fixture of an unstarted season, which the swap alone rewrites, fields a departed club.
-    AUSTRITT_BEFORE_SAISON_START = auto()
+    SWAP_TEAM_DEPARTED = auto()
+    # An exit recorded before the draw, when another club takes the place without anybody's match changing.
+    AUSTRITT_BEFORE_SPIELPLAN = auto()
     PAYLOAD_REFUSED = auto()
     # A body no field could be read from: malformed syntax, RFC 9110's 400, never a refused payload's 422.
     BODY_UNREADABLE = auto()
-    WIRING_UNSUPPORTED = auto()
-    # Apart from `wiring_unsupported` because nothing moves a fixture's round: the way out is a different source on that
-    # side, or a hand-set team.
-    WIRING_SEED_PAST_THE_OPENING_ROUND = auto()
-    # Its own code again: the picker offers only the season's groups, so this arriving means the season
-    # was redrawn narrower under the open form, and the repair is a reload rather than another source.
-    WIRING_GRUPPE_NOT_RUN = auto()
+    GRUPPE_SIDES_FIXED = auto()
     UNHANDLED_CRASH = auto()
     STORED_DATA_INVALID = auto()
 
@@ -328,14 +316,13 @@ type FieldCode = Literal[
     Code.RULES_CAPACITY_BELOW_USE,
     Code.RULES_KADER_BELOW_USE,
     Code.SAISON_SPAN_BELOW_SPIELPLAN,
-    Code.AUSTRITT_BEFORE_SAISON_START,
     Code.ANSETZUNG_VORSCHLAG_PAST,
-    Code.SAISON_START_AUSTRITT_STORED,
     Code.REGISTRIERUNG_WINDOW_REACHES_SAISON_START,
     Code.CONFIRMATION_AGE,
     Code.SPIEL_OUTSIDE_SPIELTAG,
     Code.SAISON_SPAN_BELOW_SPIELTAGE,
     Code.SAISON_START_TAKEN_PLACE,
+    Code.SAISON_OUTSIDE_YEAR,
     Code.SPIELTAG_OUTSIDE_SAISON,
     Code.SPIELTAG_SPAN_BELOW_SPIELE,
     Code.SPIELTAG_START_OUT_OF_ORDER,

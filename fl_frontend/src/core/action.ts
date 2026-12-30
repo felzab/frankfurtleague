@@ -9,7 +9,7 @@ import { getAccountSession, judgeAdminRequest, passesPasskeyTouch } from "./auth
 import { boxesOf, EVERY_ROW, rulesOf } from "./boxRules";
 import { COPY } from "./copy/shared";
 import { asSignInIdentifier, KONTAKT_EMAIL_MAX_LENGTH } from "./emailAddress";
-import { APIBadStatusError, loggedByBackend, requestOf } from "./errors";
+import { APIBadStatusError, loggedByBackend } from "./errors";
 import { logger } from "./logging";
 import { logRefused } from "./refused";
 import { getRequestActor, markDryRun, requestWriteMayStand } from "./requestScope";
@@ -23,8 +23,8 @@ import { fieldMessage } from "./zodGerman";
 
 import type { AdminRefusal, JudgedSession } from "./auth/guards";
 import type { Boxes, BoxRules } from "./boxRules";
-import type { Words as CatalogueWords, Copy } from "./copy";
-import type { Code, FieldCode, FLRefusedField } from "./generated/client/types";
+import type { Copy } from "./copy";
+import type { Code, FieldCode, FLPersonChoices, FLRefusedField, FLSchiedsrichterChoices, FLSeatChoices } from "./generated/client/types";
 import type { SubjectSession } from "./subject";
 
 /** What a server action answers its form: done with its value, or refused with each box's message and the status line's. */
@@ -56,11 +56,9 @@ type Said = {
   closed?: true;
 };
 
-/** A save the server holds back until the person confirms what it would set off beyond the record, such as later results. */
-export type SaveQuestion = {
+/** An act the server holds back until the person confirms what it would set off beyond the record, such as a ban of a seat's holder. */
+type SaveQuestion = {
   subject: Copy;
-  consequence?: Copy;
-  facts?: ReadonlyArray<{ readonly label: Copy; readonly value: CatalogueWords }>;
   /** Names what was confirmed, so a save that would now set off something else is asked about again. */
   confirm: string;
 };
@@ -156,6 +154,23 @@ export const blankIsNull = <Text extends z.ZodType>(rule: Text) => z.preprocess(
 
 /** A checkbox read as yes or no: a ticked box posts „on“, an unticked or unoffered one nothing. */
 export const ticked = z.preprocess((value) => value === "on", z.boolean());
+
+/** A pupil's consents as a form posts them, a referee's and a contact seat's, each a box of its own name. */
+export const PERSON_CONSENTS = {
+  website_name: ticked,
+  website_media: ticked,
+  instagram_name: ticked,
+  instagram_media: ticked,
+} as const satisfies Record<keyof FLPersonChoices, typeof ticked>;
+export const SCHIEDSRICHTER_CONSENTS = {
+  ...PERSON_CONSENTS,
+  whatsapp: ticked,
+} as const satisfies Record<keyof FLSchiedsrichterChoices, typeof ticked>;
+export const SEAT_CONSENTS = {
+  whatsapp: ticked,
+  website_media: ticked,
+  instagram_media: ticked,
+} as const satisfies Record<keyof FLSeatChoices, typeof ticked>;
 
 /** Declarable only over an input carrying `PAGE_HOLDER`, so no such act is posted without it. */
 type Held<Schema extends z.ZodType> = z.output<Schema> extends { readonly holder: string } ? unknown : never;
@@ -309,17 +324,10 @@ function fieldOf(path: readonly PropertyKey[]): Box | undefined {
 }
 
 /**
- * The fields a page fills from the build that drew it, a consent press's labels: one refused means a deploy moved the
- * words since, so the press answers as a stale page, read again showing the words the labels now name.
+ * The field a page fills from the build that drew it, a consent press's label: one refused means a deploy moved the
+ * words since, so the press answers as a stale page, read again showing the words the label now names.
  */
-const BUILT_INTO_THE_PAGE: ReadonlySet<PropertyKey> = new Set(["text_versions"]);
-
-/** A posted form with its page's unseen labels, `text_versions.scope` and `.media`, nested as a consent's write names them. */
-export const withPostedLabels = (raw: unknown): unknown => {
-  if (typeof raw !== "object" || raw === null) return raw;
-  const form = raw as Readonly<Record<string, unknown>>;
-  return { ...form, text_versions: { scope: form["text_versions.scope"], media: form["text_versions.media"] } };
-};
+const BUILT_INTO_THE_PAGE: ReadonlySet<PropertyKey> = new Set(["text_version"]);
 
 /** A declared box as the one a refusal lands on: each `*` takes the row the refused path names at its place. */
 function inRows(box: string, rows: readonly number[]): string | undefined {
@@ -500,7 +508,7 @@ function refused<Schema extends z.ZodType>(declared: Declared<Schema>, code: Cod
  */
 function logFailure(name: string, error: unknown): void {
   if (loggedByBackend(error)) return;
-  logger.error("action.failed", undefined, { action: name, name: error instanceof Error ? error.name : "unknown", ...requestOf(error) });
+  logger.error("action.failed", { action: name, failed: error });
 }
 
 /** A person with no session turned away, logged as a page's turn-away is. */

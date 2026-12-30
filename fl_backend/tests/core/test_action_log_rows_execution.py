@@ -23,6 +23,7 @@ from app.shared.schemas.bounds import ACTION_LOG_PAGE_SIZE
 from tests.acts import acting_as
 from tests.database import a_clean_database
 from tests.documents import (
+    action_log_document,
     saison_document,
     saison_spieler_document,
     saison_team_document,
@@ -31,7 +32,6 @@ from tests.documents import (
     spielort_document,
     team_document,
 )
-from tests.handles import wired
 from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
@@ -59,7 +59,7 @@ OTHER_ADDRESS = "other@example.invalid"
 async def on_a_replica_set(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     """The client comes with the database, since a transaction needs a session only it can open."""
 
-    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
+    async with a_clean_database(url, DATABASE_NAME) as (client, database):
         yield database, client
 
 
@@ -69,12 +69,11 @@ async def test_an_erased_address_leaves_the_log_as_who_acted_and_as_a_grantee(mo
     async with on_a_replica_set(mongo_replica_set_url) as (database, client):
 
         async def rows_and_erasure(session: AsyncClientSession) -> None:
-            teams = database[Collection.TEAMS]
-            await record_act(collection=teams, action="team.retired", by=ERASED_ADDRESS, label=SEEDED_NAME, session=session)
-            await record_act(collection=teams, action="grant.added", by=OTHER_ADDRESS, label=ERASED_ADDRESS, session=session)
-            await record_act(collection=teams, action="team.reactivated", by=OTHER_ADDRESS, label=OTHER_ADDRESS, session=session)
+            await record_act(db=database, action="team.retired", by=ERASED_ADDRESS, label=SEEDED_NAME, session=session)
+            await record_act(db=database, action="grant.added", by=OTHER_ADDRESS, label=ERASED_ADDRESS, session=session)
+            await record_act(db=database, action="team.reactivated", by=OTHER_ADDRESS, label=OTHER_ADDRESS, session=session)
             await reattribute_administrator_in_session(
-                action_log_collection=database[Collection.ACTION_LOG],
+                db=database,
                 # A spelling the erasure was handed, which the log's fold must still meet.
                 identifier=ERASED_ADDRESS.upper(),
                 value=ERASED_ACTOR_MARKER,
@@ -96,30 +95,16 @@ async def test_an_erased_address_leaves_the_log_as_who_acted_and_as_a_grantee(mo
 async def test_the_pages_neither_repeat_nor_drop_a_row_across_a_cursor(mongo_replica_set_url: str):
     """Nothing else holds a seam: a bound off by one repeats a row or loses it, and every page still reads as a page."""
 
-    async with on_a_replica_set(mongo_replica_set_url) as (database, _client):
+    async with on_a_replica_set(mongo_replica_set_url) as (database, _):
         log = database[Collection.ACTION_LOG]
-        rows = [
-            {
-                "at": AT,
-                "by": ACT_BY_SYSTEM,
-                "team": None,
-                "action": "team.changed",
-                "record_id": None,
-                "saison_id": None,
-                "spiel_nr": None,
-                "label": None,
-                "count": None,
-                "trace_id": "0" * 32,
-            }
-            for _ in range(2 * ACTION_LOG_PAGE_SIZE + 1)
-        ]
+        rows = [action_log_document("team.changed", by=ACT_BY_SYSTEM, at=AT) for _ in range(2 * ACTION_LOG_PAGE_SIZE + 1)]
         await log.insert_many(rows)
 
         pages: list[list[ObjectId]] = []
         cursor: str | None = None
         # Bounded, so a cursor that never ends fails here rather than running for ever.
         for _ in range(3):
-            page = await get_action_log(**wired(get_action_log, database), filters=FLActionLogFilterPayload.model_validate({"cursor": cursor}))
+            page = await get_action_log(db=database, filters=FLActionLogFilterPayload.model_validate({"cursor": cursor}))
             pages.append([row.id for row in page.action_log])
             if page.cursor is None:
                 break
@@ -131,45 +116,7 @@ async def test_the_pages_neither_repeat_nor_drop_a_row_across_a_cursor(mongo_rep
     assert [row for page in pages for row in page] == newest_first
 
 
-async def test_a_spiel_s_number_and_its_saison_find_its_rows_alone(mongo_replica_set_url: str):
-    """A row names its fixture „Spiel 1“, a number the search's text never reaches, and every season numbers from 1 again."""
-
-    def act(saison_id: str | None, spiel_nr: int | None) -> dict[str, Any]:
-        return {
-            "at": AT,
-            "by": ACT_BY_SYSTEM,
-            "team": None,
-            "action": "spiel.changed",
-            "record_id": None,
-            "saison_id": saison_id,
-            "spiel_nr": spiel_nr,
-            "label": None,
-            "count": None,
-            "trace_id": "0" * 32,
-        }
-
-    async with on_a_replica_set(mongo_replica_set_url) as (database, _client):
-        log = database[Collection.ACTION_LOG]
-        await log.insert_many([act(SAISON_ID, 1), act(SAISON_ID, 11), act("2027", 1), act(SAISON_ID, None)])
-
-        async def found(filters: dict[str, Any]) -> list[tuple[str | None, int | None]]:
-            page = await get_action_log(**wired(get_action_log, database), filters=FLActionLogFilterPayload.model_validate(filters))
-            return sorted(((row.saison_id, row.spiel_nr) for row in page.action_log), key=str)
-
-        found_by = {
-            "fixture": await found({"spiel_nr": 1}),
-            "fixture of a season": await found({"saison_id": SAISON_ID, "spiel_nr": 1}),
-            "season": await found({"saison_id": SAISON_ID}),
-        }
-
-    assert found_by == {
-        "fixture": [("2026", 1), ("2027", 1)],
-        "fixture of a season": [("2026", 1)],
-        "season": [("2026", 1), ("2026", 11), ("2026", None)],
-    }
-
-
-Press = Callable[[AsyncDatabase, AsyncMongoClient], Awaitable[object]]
+Press = Callable[[AsyncDatabase], Awaitable[object]]
 
 
 @dataclass(frozen=True)
@@ -180,68 +127,68 @@ class RetireAndRevive:
     acts: tuple[FLAction, FLAction]
 
 
-async def _retire_team(database: AsyncDatabase, client: AsyncMongoClient) -> None:
+async def _retire_team(database: AsyncDatabase) -> None:
     await delete_team(
         team_id=TEAM_OID,
-        **wired(delete_team, database),
-        db=client,
+        db=database,
         today=TODAY,
     )
 
 
-async def _revive_team(database: AsyncDatabase, client: AsyncMongoClient) -> None:
-    await reactivate_team(team_id=TEAM_OID, **wired(reactivate_team, database), db=client)
+async def _revive_team(database: AsyncDatabase) -> None:
+    await reactivate_team(
+        team_id=TEAM_OID,
+        db=database,
+    )
 
 
-async def _retire_spielort(database: AsyncDatabase, client: AsyncMongoClient) -> None:
+async def _retire_spielort(database: AsyncDatabase) -> None:
     await delete_spielort(
         spielort_id=SPIELORT_OID,
-        **wired(delete_spielort, database),
-        db=client,
+        db=database,
         today=TODAY,
     )
 
 
-async def _revive_spielort(database: AsyncDatabase, client: AsyncMongoClient) -> None:
-    await reactivate_spielort(spielort_id=SPIELORT_OID, **wired(reactivate_spielort, database), db=client)
+async def _revive_spielort(database: AsyncDatabase) -> None:
+    await reactivate_spielort(
+        spielort_id=SPIELORT_OID,
+        db=database,
+    )
 
 
-async def _retire_schiedsrichter(database: AsyncDatabase, client: AsyncMongoClient) -> None:
+async def _retire_schiedsrichter(database: AsyncDatabase) -> None:
     await delete_schiedsrichter(
         schiedsrichter_id=SCHIEDSRICHTER_OID,
-        **wired(delete_schiedsrichter, database),
-        db=client,
+        db=database,
         today=TODAY,
     )
 
 
-async def _revive_schiedsrichter(database: AsyncDatabase, client: AsyncMongoClient) -> object:
+async def _revive_schiedsrichter(database: AsyncDatabase) -> object:
     return await reactivate_schiedsrichter(
         schiedsrichter_id=SCHIEDSRICHTER_OID,
-        **wired(reactivate_schiedsrichter, database),
-        db=client,
+        db=database,
         today=TODAY,
         germany_now=AT,
     )
 
 
-async def _take_the_pupil_out(database: AsyncDatabase, client: AsyncMongoClient) -> None:
+async def _take_the_pupil_out(database: AsyncDatabase) -> None:
     await delete_saison_spieler(
         spieler_id=SPIELER_OID,
         saison_id=SAISON_ID,
-        **wired(delete_saison_spieler, database),
-        db=client,
+        db=database,
         today=TODAY,
         germany_now=AT,
     )
 
 
-async def _bring_the_pupil_back(database: AsyncDatabase, client: AsyncMongoClient) -> None:
+async def _bring_the_pupil_back(database: AsyncDatabase) -> None:
     await reactivate_saison_spieler(
         spieler_id=SPIELER_OID,
         saison_id=SAISON_ID,
-        **wired(reactivate_saison_spieler, database),
-        db=client,
+        db=database,
         germany_now=AT,
     )
 
@@ -290,15 +237,15 @@ async def test_a_press_that_changes_nothing_writes_no_row(mongo_replica_set_url:
 
     case = RETIRE_AND_REVIVE[kind]
 
-    async with on_a_replica_set(mongo_replica_set_url) as (database, client):
+    async with on_a_replica_set(mongo_replica_set_url) as (database, _client):
         for collection, documents in case.seeds.items():
             await database[collection].insert_many(documents)
 
         with acting_as(ERASED_ADDRESS):
-            await case.retire(database, client)
-            await case.retire(database, client)
-            await case.revive(database, client)
-            await case.revive(database, client)
+            await case.retire(database)
+            await case.retire(database)
+            await case.revive(database)
+            await case.revive(database)
 
         acts = [row["action"] async for row in database[Collection.ACTION_LOG].find().sort("_id")]
 

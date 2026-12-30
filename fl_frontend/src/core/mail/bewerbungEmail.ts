@@ -25,8 +25,9 @@ const toBewerbung = (origin: string) => ({
   href: `${origin}${ROUTES.bewerbungRoot.path()}`,
 });
 
-/** The application's last day as it stands, set semibold. */
-const deadlineSentence = (deadline: string): Sentence => WORDS.deadline(formatDateLong(dayOf(deadline)));
+/** The last day to confirm, set semibold, and what goes after it: the application, or a Trainer's own entry alone. */
+const deadlineSentence = ({ deadline, seats }: FLBewerbungLinkData): Sentence =>
+  (seats.every((seat) => seat === "trainer") ? SERVER_COPY.entryConfirmation.mailDeadline : WORDS.deadline)(formatDateLong(dayOf(deadline)));
 
 /** What an accepted application is told, each person naming the seats they were entered for. */
 export function buildBewerbungZusageEmail(
@@ -62,7 +63,7 @@ export function buildBewerbungZusageEmail(
   };
 }
 
-/** The decision and the reason it was given, unabridged and last: the one thing the mail exists to hand over. */
+/** The decision and the reason it was given, unabridged and last; the backend withholds it from an unconfirmed address. */
 export function buildBewerbungAbsageEmail({ team, saison_id, seats, reason }: FLBewerbungAbsageData, { origin }: MailOrigin): Mail {
   return {
     audience: "notice",
@@ -74,7 +75,7 @@ export function buildBewerbungAbsageEmail({ team, saison_id, seats, reason }: FL
       facts: [
         // Identification rather than a verdict: it says why the mail reached this reader.
         { label: WORDS.registeredAs, value: COPY.team.seatsHeld(seats) },
-        { label: COPY.shared.reason, value: reason },
+        ...(reason === null ? [] : [{ label: COPY.shared.reason, value: reason }]),
       ],
     },
   };
@@ -90,7 +91,12 @@ export function buildBewerbungConfirmationEmail(data: FLBewerbungLinkData, { ori
     audience: "firstContact",
     subjectLine: WORDS.link.subject(data.saison_id),
     origin,
-    paragraphs: [[openingOf(data), SERVER_COPY.entryConfirmation.confirmOrOppose], [deadlineSentence(data.deadline)]],
+    paragraphs: [
+      [openingOf(data), SERVER_COPY.entryConfirmation.confirmOrOppose],
+      [SERVER_COPY.kontaktConfirmation.duty(data.seats)],
+      [deadlineSentence(data)],
+      [SERVER_COPY.mail.guide(`${origin}${ROUTES.guideKontakt.path()}`)],
+    ],
     button: { label: COPY.page.entryConfirmation, href: mailedLinkTo(origin, ROUTES.kontaktConfirmation, token) },
   };
 }
@@ -100,7 +106,11 @@ export function buildBewerbungReminderEmail(data: FLBewerbungLinkData, { origin,
     audience: "firstContact",
     subjectLine: WORDS.reminder.subject(data.saison_id),
     origin,
-    paragraphs: [[openingOf(data), SERVER_COPY.entryConfirmation.confirmOrOppose], [deadlineSentence(data.deadline)]],
+    paragraphs: [
+      [openingOf(data), SERVER_COPY.entryConfirmation.confirmOrOppose],
+      [SERVER_COPY.kontaktConfirmation.duty(data.seats)],
+      [deadlineSentence(data)],
+    ],
     // A fresh link, minted beside the first one rather than in place of it: a reminder that voided
     // the link somebody is still looking at would punish the reader it is chasing.
     button: { label: COPY.page.entryConfirmation, href: mailedLinkTo(origin, ROUTES.kontaktConfirmation, token) },
@@ -138,7 +148,7 @@ export function buildBewerbungObjectionEmail({ saison_id, seats, declined, deadl
     origin,
     paragraphs: [
       [WORDS.objection.lead(COPY.team.seatsHeld(declined))],
-      [WORDS.objection.replace, WORDS.objection.until(formatDateLong(dayOf(deadline)))],
+      [WORDS.objection.replace, deadline === null ? WORDS.objection.stands : WORDS.objection.until(formatDateLong(dayOf(deadline)))],
     ],
     block: { title: COPY.shared.saisonName(saison_id), facts: [{ label: WORDS.registeredAs, value: COPY.team.seatsHeld(seats) }] },
   };

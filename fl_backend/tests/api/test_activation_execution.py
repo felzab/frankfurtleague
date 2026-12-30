@@ -15,6 +15,7 @@ from tests.database import DOCUMENT_VALIDATION_FAILED, a_clean_database, refuse_
 from tests.documents import saison_document, spiel_document
 from tests.isolation import refused_code
 from tests.saison_routes import call_activate
+from tests.stored import statuses_now
 from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
@@ -83,14 +84,6 @@ async def on_a_league(
         yield database, client
 
 
-async def statuses_now(database: AsyncDatabase) -> dict[str, str]:
-    """Read outside any transaction -- what a later request would see."""
-
-    rows = await database[Collection.SAISONS].find({}).to_list(length=None)
-
-    return {row["_id"]: row["status"] for row in rows}
-
-
 class TestTheRolloverLeavesExactlyOneActiveSaison:
     async def test_the_incumbent_is_demoted_and_the_target_promoted(self, mongo_replica_set_url: str):
         """A `past` season beside them, which the demotion's filter must leave where it is."""
@@ -103,8 +96,8 @@ class TestTheRolloverLeavesExactlyOneActiveSaison:
                 saison_document(TARGET, "future"),
             ],
             spiele=[spiel(TARGET, ergebnis=None)],
-        ) as (database, client):
-            await call_activate(database, client, TARGET)
+        ) as (database, _):
+            await call_activate(database, TARGET)
             statuses = await statuses_now(database)
 
         active = [saison_id for saison_id, status in statuses.items() if status == "active"]
@@ -121,11 +114,11 @@ class TestAMidFlightFailureTakesTheDemotionBack:
             saisons=[saison_document(INCUMBENT, "active"), saison_document(TARGET, "future")],
             spiele=[spiel(TARGET, ergebnis=None)],
             mutates_schema=True,
-        ) as (database, client):
+        ) as (database, _):
             await refuse_writes_breaking(database, Collection.SAISONS, {"properties": {"status": {"enum": ["past", "future"]}}})
 
             with pytest.raises(OperationFailure) as failure:
-                await call_activate(database, client, TARGET)
+                await call_activate(database, TARGET)
 
             statuses = await statuses_now(database)
 
@@ -151,8 +144,8 @@ class TestTheRolloverRefusesAnUndatedSpieltag:
                 spieltag(TARGET, 1, start=f"{TARGET}-03-01"),
                 spieltag(TARGET, 2, start=None),
             ],
-        ) as (database, client):
-            code = await refused_code(call_activate(database, client, TARGET))
+        ) as (database, _):
+            code = await refused_code(call_activate(database, TARGET))
             statuses = await statuses_now(database)
 
         assert code == Code.ACTIVATE_SPIELTAGE_UNDATED
@@ -172,8 +165,8 @@ async def test_a_level_knockout_match_refuses_the_rollover(mongo_replica_set_url
         mongo_replica_set_url,
         saisons=[saison_document(INCUMBENT, "active"), saison_document(TARGET, "future")],
         spiele=[spiel(TARGET, ergebnis=None), level],
-    ) as (database, client):
-        assert await refused_code(call_activate(database, client, TARGET)) == Code.ACTIVATE_SAISON_UNFINISHED
+    ) as (database, _):
+        assert await refused_code(call_activate(database, TARGET)) == Code.ACTIVATE_SAISON_UNFINISHED
         statuses = await statuses_now(database)
 
     assert statuses[INCUMBENT] == "active"

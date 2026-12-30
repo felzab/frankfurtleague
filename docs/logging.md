@@ -109,5 +109,5 @@ its stage: `route_type`, `render_source` and, for a revalidation, `revalidate_re
 
 ## Read next
 
-- [`ops/overview.md`](ops/overview.md) — the containers and the edge that write these streams
+- [`ops/spec.md`](ops/spec.md) — the containers and the edge that write these streams
 - [`backend/overview.md`](backend/overview.md) — the failure body a code arrives in

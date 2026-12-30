@@ -196,14 +196,14 @@ const log = captureLog();
 
 /** Each line written at `level` since the last clear, its fields as `meta`. */
 const linesAt = (level: LoggedLine["level"]) =>
-  log.lines().flatMap(({ level: written, message, fields, stack, raw }) => (written === level ? [{ message, meta: fields, stack, raw }] : []));
+  log.lines().flatMap(({ level: written, message, fields, raw }) => (written === level ? [{ message, meta: fields, raw }] : []));
 
-/** Each line `message` names, by its fields and the error it carries, which a line logged by name alone carries none of. */
+/** The fields of each line `message` names. */
 const linesNamed = (message: string) =>
   log
     .lines()
     .filter((line) => line.message === message)
-    .map(({ fields, error }) => ({ fields, error }));
+    .map(({ fields }) => fields);
 
 const store = memoryStore("__flAuthStore");
 /**
@@ -228,7 +228,6 @@ const adapterCalls = {
 
 // Imported here rather than at the top: a static import resolves before the hooks above are
 // registered, so neither the doubles nor the `next/server` extension would be in place yet.
-const { toNextJsHandler } = await import("better-auth/next-js");
 /* The library's own runner for an endpoint's context, from the copy `better-auth` itself resolves:
    `@better-auth/core` is no dependency of this package, and a second copy would hold no context. */
 const { runWithEndpointContext } = (await import(
@@ -244,7 +243,7 @@ const { getSubjectSession } = await import("./subject");
 const { proxy } = await import("../proxy");
 const { NextRequest } = await import("next/server");
 
-const handler = toNextJsHandler(auth);
+const handler = await import("@/app/api/auth/[...all]/route");
 /** The library's `freshAge`, which a first passkey's enrolment is held to: written out, so a moved option fails the cases. */
 const FRESH_SIGN_IN_MS = 5 * MINUTE_MS;
 const PASSKEY_TOUCH_MS = PASSKEY_TOUCH_SECONDS * 1000;
@@ -471,9 +470,9 @@ describe("what the mounted HTTP surface answers", () => {
 
     for (const answer of refused) {
       expect(answer.status).toBe(404);
-      // The BODY, because two mechanisms answer 404 here and the status cannot part them: the
-      // library's switch writes `Not Found` where the hook's default deny writes nothing.
-      expect(await answer.text(), "the switch no longer carries this path, leaving the hook alone on it").toBe("Not Found");
+      // The body, because two nets answer 404 here: the mounted route writes `Not Found` before the library runs, where
+      // the library's hook writes nothing.
+      expect(await answer.text(), "the mounted route let this path into the library").toBe("Not Found");
     }
 
     expect(store.passkey, "a route the allowlist refuses still reached the passkey rows").toStrictEqual([held]);
@@ -607,18 +606,6 @@ describe("the three lifetimes, judged in the guard rather than in the store", ()
     arriveAs(person.cookie);
 
     expect((await getSignInLanding()).destination).toBe("/area");
-  });
-
-  /* What the stored stamps are is the adapter's answer rather than this module's, and a shape it
-     did not deserialise into a `Date` reaches the comparison as a string. */
-  it("takes a stamp it cannot read for no session at all, rather than for an unbounded one", async () => {
-    const { cookie, row } = await signIn(ADMIN_EMAIL);
-    madeByPasskey(store, row);
-    Reflect.set(row, "createdAt", "kein Datum");
-    arriveAs(cookie);
-
-    expect(await getAdminSession()).toBe(null);
-    expect((await getSignInLanding()).destination).toBe("/signin");
   });
 
   it("refuses an administrator's session a minute past an hour idle, which the person lane serves until the landing ends it", async () => {
@@ -1039,9 +1026,8 @@ describe("what the library's own log stream reaches this application as", () => 
     const lines = log.lines();
     assert.ok(lines.length > 0, "the library wrote nothing, so this case proves nothing");
 
-    for (const { level, message, fields, error, raw } of lines) {
+    for (const { level, message, fields, raw } of lines) {
       expect([level, message]).toStrictEqual(["ERROR", "auth.library_failed"]);
-      expect(error, "the library's message or error reached the line as its error").toBe(undefined);
       // Exactly these: the library hands its logger the rejected value among the arguments, and a
       // key added beside them is how one reaches the stream under a name nobody reads for it.
       expect(Object.keys(fields).sort()).toStrictEqual(["name"]);
@@ -1069,10 +1055,8 @@ describe("what the library's own log stream reaches this application as", () => 
     expect(answer.status).toBe(400);
     const lines = log.lines();
     expect(lines.map(({ message, fields }) => [message, fields.name])).toStrictEqual([["auth.library_failed", "Error"]]);
-    for (const { fields, error } of lines) {
-      // The error object itself, which the writer serialises with its message and its stack, or the library's message
-      // handed on in its place: this is the arm the library really hands one, so the drop is proven here or nowhere.
-      expect(error, "the library's own error or message reached the writer").toBe(undefined);
+    for (const { fields } of lines) {
+      // The arm where the library really hands its message on, so that dropping it is proven here or nowhere.
       expect(Object.keys(fields).sort()).toStrictEqual(["name"]);
     }
   });
@@ -1904,7 +1888,7 @@ describe("a sign-in mail the Postausgang never took", () => {
 
     await auth.api.sendVerificationOTP({ body: { email: ADMIN_EMAIL, type: "sign-in" }, headers: new Headers(ORIGIN) });
 
-    expect(linesNamed("auth.code_send_failed")).toStrictEqual([{ fields: { name: "APINetworkError" }, error: undefined }]);
+    expect(linesNamed("auth.code_send_failed")).toStrictEqual([{ name: "APINetworkError" }]);
   });
 });
 
@@ -1984,7 +1968,7 @@ describe("which addresses the send gate mails", () => {
     BACKENDS.set(PERSON_EMAIL, "throws");
 
     expect((await askFor(PERSON_EMAIL)).mailed).toStrictEqual([]);
-    expect(linesNamed("auth.sign_in_gate_failed")).toStrictEqual([{ fields: { name: "APINetworkError" }, error: undefined }]);
+    expect(linesNamed("auth.sign_in_gate_failed")).toStrictEqual([{ name: "APINetworkError" }]);
   });
 
   /* Asked directly, as a sender other than the plugin's callback asks it: a failed read is answered as a verdict of

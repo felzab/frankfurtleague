@@ -8,6 +8,7 @@ import {
   SpielbestaetigungenAdoptSpielbestaetigungParams,
   SpielbestaetigungenDiscardSpielbestaetigungParams,
 } from "@/core/generated/zod/inputs";
+import { movedBy } from "@/features/spiele/movedBy";
 
 import { sweepBehindTheResponse } from "./sweep";
 
@@ -20,10 +21,10 @@ export const adoptVorschlag = action({
   name: "adoptVorschlag",
   input: z.object({ id: SpielbestaetigungenAdoptSpielbestaetigungParams.shape.spielbestaetigung_id }),
   run: async ({ id }) => {
-    await spielbestaetigungenAdoptSpielbestaetigung(id);
+    const written = await spielbestaetigungenAdoptSpielbestaetigung(id);
     // Whatever the day, since neither the row's id nor the answer names one, and a pass run twice mails nothing twice.
     sweepBehindTheResponse();
-    return { ok: true, value: undefined };
+    return { ok: true, value: undefined, ...movedBy(written).note };
   },
 });
 

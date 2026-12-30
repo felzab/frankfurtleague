@@ -1,4 +1,4 @@
-import { beforeEach } from "vitest";
+import { beforeEach, onTestFinished } from "vitest";
 
 import { asSignInIdentifier } from "@/core/emailAddress";
 import {
@@ -16,7 +16,7 @@ import { arriveWith, doubleNextRequest } from "@/test-support/nextRequest";
 import { NO_RECORDS } from "@/test-support/subjectFixtures";
 
 import type { SubjectSession } from "@/core/subject";
-import type { MemoryStore } from "@/test-support/authDoubles";
+import type { MemoryStore, StoreFault } from "@/test-support/authDoubles";
 import type { LookupFixture } from "@/test-support/subjectFixtures";
 
 /**
@@ -47,14 +47,19 @@ export function signedInRequest(visitor: Visitor = ADMINISTRATOR): {
    * writes each table it touched anew, so a table or a row held from before it is stale.
    */
   store: MemoryStore;
+  /** The store failing what `fault` names for the rest of the case, as one gone away fails it. */
+  failStore: (fault: StoreFault) => void;
   /** Every sign-in mail the code owed through the Postausgang since the case began, rendered as the drain sends it. */
   outbox: ReturnType<typeof registerAuthDoubles>;
 } {
   let current: Visitor = visitor;
+  let failing: StoreFault | undefined;
   // The visitor's own address alone: any other read goes on to the case's answer, which names it.
   answerTheLookup((email) => (current !== null && email === asSignInIdentifier(current.email) ? fixtureOf(current) : undefined));
   doubleNextRequest();
-  const outbox = registerAuthDoubles({ specifiers: { "@better-auth/mongo-adapter": memoryAdapterDouble(STORE) } });
+  const outbox = registerAuthDoubles({
+    specifiers: { "@better-auth/mongo-adapter": memoryAdapterDouble(STORE, (operation, query) => failing?.(operation, query)) },
+  });
   const store = memoryStore(STORE);
 
   const arriveAs = async (next: Visitor): Promise<void> => {
@@ -78,5 +83,12 @@ export function signedInRequest(visitor: Visitor = ADMINISTRATOR): {
     await arriveAs(visitor);
   }, 30_000);
 
-  return { arriveAs, store, outbox };
+  const failStore = (fault: StoreFault): void => {
+    failing = fault;
+    onTestFinished(() => {
+      failing = undefined;
+    });
+  };
+
+  return { arriveAs, store, failStore, outbox };
 }

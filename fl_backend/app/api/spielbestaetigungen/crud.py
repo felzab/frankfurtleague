@@ -1,35 +1,29 @@
 from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Final
 
 from pymongo.asynchronous.client_session import AsyncClientSession
-from pymongo.asynchronous.collection import AsyncCollection
+from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.outbox.services import enqueue_mails
 from app.api.spielbestaetigungen.services import (
     ANSETZUNG_QUELLEN,
-    CLOSE_FIELDS,
     AnsetzungState,
-    SpielChange,
-    ToldNotice,
     austritt_notices_of,
-    austritte_of,
     build_austritt_spiele_filter,
     build_saison_reasons_filter,
-    junction_names_of,
-    told_notice_data_of,
-    told_notices_of,
-    told_of_the_change,
 )
+from app.api.spiele.schemas import team_id_of
 from app.api.spiele.services import build_named_spiele_pipeline
+from app.core.collections import Collection
 from app.core.crud import (
-    VERSION_FIELD,
     aggregate_many_from_db,
     anchor_in_db,
     patch_many_in_db,
     pull_whole_from_db,
 )
-from app.core.readonly import ReadCollection
+from app.core.readonly import ReadDatabase
 from app.core.recording import ACT_BY_SYSTEM, record_act
 from app.shared.schemas.literals import SIDES
 
@@ -37,16 +31,27 @@ from app.shared.schemas.literals import SIDES
 JUDGED_SPIEL_FIELDS: Mapping[str, int] = {
     "_id": 1,
     **dict.fromkeys(ANSETZUNG_QUELLEN.values(), 1),
-    **dict.fromkeys(("team1.name", "team2.name", "team1.tore", "team2.tore", "spielort.name", "spielort.maps_query"), 1),
+    **dict.fromkeys(("team1.name", "team2.name", "team1.tore", "team2.tore", "spielort.name", "spielort.maps_query", "spielort.note"), 1),
     **dict.fromkeys(("spiel_nr", "ergebnis", "sonderereignis", "schiedsrichter.schiedsrichter_id"), 1),
 }
 
 ASKED_SPIEL_FIELDS: Final[Mapping[str, int]] = {**JUDGED_SPIEL_FIELDS, "spielort.mietpreis": 1, "schiedsrichter.payment": 1}
 
 
+@dataclass(frozen=True, kw_only=True)
+class PassCount:
+    """What one step did in one transaction."""
+
+    closed: int = 0
+    asked: int = 0
+    reminded: int = 0
+    # One per recipient.
+    mails: int = 0
+
+
 async def pull_named_spiele(
     *,
-    spiele_collection: ReadCollection,
+    db: ReadDatabase,
     db_filter: Mapping[str, Any],
     projection: Mapping[str, Any],
     sort_by: Sequence[tuple[str, int]] | None = None,
@@ -56,7 +61,7 @@ async def pull_named_spiele(
     """Through the name join: the stored fixture holds no name, so a reader naming a side or the ground reads it here, never by `find`."""
 
     return await aggregate_many_from_db(
-        collection=spiele_collection,
+        collection=db[Collection.SPIELE],
         pipeline=build_named_spiele_pipeline(db_filter, projection=projection, sort_by=sort_by, limit=limit),
         session=session,
     )
@@ -71,23 +76,18 @@ JUNCTION_FIELDS: Final[Mapping[str, int]] = {**JUDGED_JUNCTION_FIELDS, "name": 1
 
 
 async def pull_ansetzung_state(
-    *,
-    spiele_collection: ReadCollection,
-    saison_teams_collection: ReadCollection,
-    spielbestaetigung_raw: Mapping[str, Any],
-    junction_projection: Mapping[str, Any],
-    session: AsyncClientSession | None = None,
+    *, db: ReadDatabase, spielbestaetigung_raw: Mapping[str, Any], junction_projection: Mapping[str, Any], session: AsyncClientSession | None
 ) -> AnsetzungState | None:
     """`None` where the fixture is gone: an undraw removes it with its rows, so a row read outside a transaction can outlive it."""
 
     # The stored fixture whole, which a judgement validates as `FLSpiel` and which names nothing.
-    spiel = await spiele_collection.find_one({"_id": spielbestaetigung_raw["spiel_id"]}, session=session)
+    spiel = await db[Collection.SPIELE].find_one({"_id": spielbestaetigung_raw["spiel_id"]}, session=session)
     if spiel is None:
         return None
 
     snapshot = spielbestaetigung_raw["ansetzung"]
     junctions = await pull_whole_from_db(
-        collection=saison_teams_collection,
+        collection=db[Collection.SAISON_TEAMS],
         db_filter={"saison_id": spielbestaetigung_raw["saison_id"], "team_id": {"$in": [snapshot["team1_id"], snapshot["team2_id"]]}},
         projection=junction_projection,
         session=session,
@@ -101,9 +101,9 @@ async def pull_ansetzung_state(
 ADMIN_ROW_FIELDS: Final = ["party", "ansetzung", "deadline", "asked_at", "answer", "closed"]
 
 
-async def pull_admin_rows(*, spielbestaetigungen_collection: ReadCollection, db_filter: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+async def pull_admin_rows(*, db: ReadDatabase, db_filter: Mapping[str, Any]) -> list[Mapping[str, Any]]:
     return await pull_whole_from_db(
-        collection=spielbestaetigungen_collection,
+        collection=db[Collection.SPIELBESTAETIGUNGEN],
         db_filter=db_filter,
         # Rows carry no creation stamp; an ObjectId's leading bytes are its insert time.
         sort_by=[("_id", -1)],
@@ -125,15 +125,15 @@ OWN_ROW_FIELDS: Mapping[str, int] = {
 
 async def strip_the_saisons_spielbestaetigungen(
     *,
-    spielbestaetigungen_collection: AsyncCollection,
+    db: AsyncDatabase,
     saison_id: str,
-    # The caller has judged the season after ended, outside this session: a past season never reopens, so that still holds.
+    # The caller has judged the season due by the date, which no later write takes back.
     session: AsyncClientSession,
 ) -> int:
-    """Once the season after has ended, clear every reason left on the season's rows, answering how many rows that took."""
+    """Clear every reason left on the season's rows, answering how many rows that took."""
 
     reasons = await patch_many_in_db(
-        collection=spielbestaetigungen_collection,
+        collection=db[Collection.SPIELBESTAETIGUNGEN],
         db_filter=build_saison_reasons_filter(saison_id),
         update={"$set": {"answer.reason": None}},
         session=session,
@@ -141,186 +141,53 @@ async def strip_the_saisons_spielbestaetigungen(
 
     stripped = reasons.modified_count
     if stripped:
-        await record_act(
-            collection=spielbestaetigungen_collection,
-            action="retention.spielbestaetigungen",
-            by=ACT_BY_SYSTEM,
-            saison_id=saison_id,
-            count=stripped,
-            session=session,
-        )
+        await record_act(db=db, action="retention.spielbestaetigungen", by=ACT_BY_SYSTEM, saison_id=saison_id, count=stripped, session=session)
 
     return stripped
 
 
 async def anchor_the_schiedsrichter_told(
     *,
-    schiedsrichter_collection: AsyncCollection,
+    db: AsyncDatabase,
     schiedsrichter_ids: Sequence[Any],
     # Committed on its own, the anchor conflicts with no erasure.
     session: AsyncClientSession,
 ) -> None:
     """Write the referees a step tells: an erasure deletes only the rows its snapshot holds, never the mint's insert beside it."""
 
-    await anchor_in_db(collection=schiedsrichter_collection, db_filter={"_id": {"$in": list(schiedsrichter_ids)}}, session=session)
+    await anchor_in_db(collection=db[Collection.SCHIEDSRICHTER], db_filter={"_id": {"$in": list(schiedsrichter_ids)}}, session=session)
 
 
 async def anchor_the_spiele_acted_on(
     *,
-    spiele_collection: AsyncCollection,
+    db: AsyncDatabase,
     spiel_ids: Iterable[Any],
     # Committed on its own, the anchor conflicts with no save.
     session: AsyncClientSession,
 ) -> None:
     """Write the fixtures a write judged, so a save moving one conflicts and the retry judges it, never mailing a slot it left."""
 
-    await anchor_in_db(collection=spiele_collection, db_filter={"_id": {"$in": sorted(set(spiel_ids), key=str)}}, session=session)
+    await anchor_in_db(collection=db[Collection.SPIELE], db_filter={"_id": {"$in": sorted(set(spiel_ids), key=str)}}, session=session)
 
 
-# What a write reads of a fixture it changes, to tell the parties told and not asked since: what the told rule judges and a
-# notice names, and the `version` a save keys its notices by.
-TOLD_SPIEL_FIELDS: Final[Mapping[str, int]] = {**JUDGED_SPIEL_FIELDS, "saison_id": 1, VERSION_FIELD: 1}
-
-
-async def pull_told_spiele(
-    *, spiele_collection: ReadCollection, db_filter: Mapping[str, Any], session: AsyncClientSession
+async def pull_junctions(
+    *, db: ReadDatabase, saison_id: str, team_ids: Iterable[Any], session: AsyncClientSession
 ) -> dict[Any, Mapping[str, Any]]:
-    """The fixtures `db_filter` selects as a write telling the parties told and not asked since reads them, named through the join, by id."""
-
-    found = await pull_named_spiele(spiele_collection=spiele_collection, db_filter=db_filter, projection=TOLD_SPIEL_FIELDS, session=session)
-
-    return {spiel["_id"]: spiel for spiel in found}
-
-
-async def pull_told_notices(
-    *,
-    changes: Sequence[SpielChange],
-    # The season of every fixture `changes` holds, which the rows' index leads with.
-    saison_id: str,
-    spielbestaetigungen_collection: ReadCollection,
-    saison_teams_collection: ReadCollection,
-    schiedsrichter_collection: ReadCollection,
-    now: datetime,
-    session: AsyncClientSession,
-) -> list[ToldNotice]:
-    """Every notice a write making `changes` owes the parties told and not asked since, the one read of each such write."""
-
-    if not changes:
-        return []
+    """The season rows of these clubs, by club: the name and the seats a mail reads, and the exit a judgement does."""
 
     rows = await pull_whole_from_db(
-        collection=spielbestaetigungen_collection,
-        db_filter={"saison_id": saison_id, "spiel_id": {"$in": [change.spiel_id for change in changes]}},
-        projection=CLOSE_FIELDS,
+        collection=db[Collection.SAISON_TEAMS],
+        db_filter={"saison_id": saison_id, "team_id": {"$in": list(set(team_ids) - {None})}},
+        projection=["team_id", "name", "kontakte", "austritt"],
         session=session,
     )
-    by_spiel: dict[Any, list[Mapping[str, Any]]] = {}
-    for row in rows:
-        by_spiel.setdefault(row["spiel_id"], []).append(row)
-    told = [(change, told_of_the_change(rows=by_spiel.get(change.spiel_id, []), change=change, now=now)) for change in changes]
 
-    teams = [each.row for _, rows_told in told for each in rows_told if each.row["party"]["kind"] == "team"]
-    seats = (
-        await pull_whole_from_db(
-            collection=saison_teams_collection,
-            db_filter={"$or": [{"saison_id": row["saison_id"], "team_id": row["party"]["team_id"]} for row in teams]},
-            projection=["team_id", "kontakte"],
-            session=session,
-        )
-        if teams
-        else []
-    )
-    schiedsrichter_ids = sorted(
-        {
-            each.row["party"]["schiedsrichter_id"]
-            for _, rows_told in told
-            for each in rows_told
-            if each.row["party"]["kind"] == "schiedsrichter"
-        },
-        key=str,
-    )
-    schiedsrichter = (
-        await pull_whole_from_db(
-            collection=schiedsrichter_collection, db_filter={"_id": {"$in": schiedsrichter_ids}}, projection=["kontakt.email"], session=session
-        )
-        if schiedsrichter_ids
-        else []
-    )
-    kontakte = {row["team_id"]: row.get("kontakte") for row in seats}
-    addresses = {record["_id"]: record["kontakt"]["email"] for record in schiedsrichter}
-
-    return [
-        notice
-        for change, rows_told in told
-        for notice in told_notices_of(change=change, told=rows_told, kontakte=kontakte, schiedsrichter_addresses=addresses)
-    ]
-
-
-async def owe_the_told_notices_in_session(
-    *,
-    changes: Sequence[SpielChange],
-    # The season of every fixture `changes` holds.
-    saison_id: str,
-    spielbestaetigungen_collection: ReadCollection,
-    saison_teams_collection: ReadCollection,
-    schiedsrichter_collection: AsyncCollection,
-    outbox_collection: AsyncCollection,
-    now: datetime,
-    # The write's own, so its changes and their notices commit or fail together.
-    session: AsyncClientSession,
-) -> None:
-    """Owe each party told and not asked since what a write making `changes` tells it, each change's `changed` read through the name join."""
-
-    notices = await pull_told_notices(
-        changes=changes,
-        saison_id=saison_id,
-        spielbestaetigungen_collection=spielbestaetigungen_collection,
-        saison_teams_collection=saison_teams_collection,
-        schiedsrichter_collection=schiedsrichter_collection,
-        now=now,
-        session=session,
-    )
-    if not notices:
-        return
-
-    schiedsrichter_ids = sorted({notice.party["schiedsrichter_id"] for notice in notices if notice.party["kind"] == "schiedsrichter"}, key=str)
-    if schiedsrichter_ids:
-        # The referees whose addresses were read, so an erasure or an address moved beside this write conflicts with it
-        # rather than leaving the address it left told.
-        await anchor_the_schiedsrichter_told(
-            schiedsrichter_collection=schiedsrichter_collection, schiedsrichter_ids=schiedsrichter_ids, session=session
-        )
-
-    # The clubs a notice about a row's slot names, off their season rows as the close names them.
-    clubs = {(notice.told.row["saison_id"], notice.told.row["ansetzung"][key]) for notice in notices for key in ("team1_id", "team2_id")}
-    junctions = await pull_whole_from_db(
-        collection=saison_teams_collection,
-        db_filter={"$or": [{"saison_id": saison_id, "team_id": club} for saison_id, club in sorted(clubs, key=str)]},
-        projection=["team_id", "name"],
-        session=session,
-    )
-    mails = [
-        notice.mailbox.owed(
-            told_notice_data_of(
-                told=notice.told,
-                spiel=notice.spiel,
-                names=junction_names_of(
-                    spielbestaetigung_raw=notice.told.row, ansetzung_state=AnsetzungState(spiel=notice.spiel, junctions=junctions)
-                ),
-            )
-        )
-        for notice in notices
-    ]
-    await enqueue_mails(outbox_collection=outbox_collection, session=session, mails=mails, now=now)
+    return {row["team_id"]: row for row in rows}
 
 
 async def owe_the_austritt_notices_in_session(
     *,
-    spiele_collection: ReadCollection,
-    saison_teams_collection: ReadCollection,
-    spielbestaetigungen_collection: ReadCollection,
-    schiedsrichter_collection: AsyncCollection,
-    outbox_collection: AsyncCollection,
+    db: AsyncDatabase,
     saison_id: str,
     team_id: Any,
     austritt_day: str,
@@ -328,47 +195,17 @@ async def owe_the_austritt_notices_in_session(
     # The exit and its notices commit or fail together.
     session: AsyncClientSession,
 ) -> None:
-    """Owe each opponent of a club leaving the season its notice, and each party told and not asked since the one the close would send."""
+    """Owe each opponent of a club leaving the season its notice."""
 
-    # Through the join, which the notices to the parties told and not asked since name the fixture by; the opponents' come off the season rows.
-    spiele = await pull_named_spiele(
-        spiele_collection=spiele_collection,
+    spiele = await pull_whole_from_db(
+        collection=db[Collection.SPIELE],
         db_filter=build_austritt_spiele_filter(saison_id=saison_id, team_id=team_id, austritt_day=austritt_day),
-        projection=TOLD_SPIEL_FIELDS,
+        projection=["team1", "team2", "date", "time", "ergebnis", "sonderereignis"],
         session=session,
     )
-    sides = {(spiel.get(side) or {}).get("team_id") for spiel in spiele for side in SIDES}
-    junctions = await pull_whole_from_db(
-        collection=saison_teams_collection,
-        db_filter={"saison_id": saison_id, "team_id": {"$in": list({team_id, *sides} - {None})}},
-        projection=["team_id", "name", "kontakte", "austritt"],
-        session=session,
+    junctions = await pull_junctions(
+        db=db, saison_id=saison_id, team_ids=[team_id, *(team_id_of(spiel, side) for spiel in spiele for side in SIDES)], session=session
     )
 
-    notices = austritt_notices_of(
-        saison_id=saison_id, team_id=team_id, spiele=spiele, junctions={row["team_id"]: row for row in junctions}, now=now
-    )
-    if notices:
-        await enqueue_mails(
-            outbox_collection=outbox_collection, session=session, mails=[mail for mails in notices.values() for mail in mails], now=now
-        )
-
-    # A party told and not asked since holds no row the close reads, so the exit tells it, keyed by the club whose exit is written once;
-    # an exit owes that notice to a referee alone, so no opponent is told twice.
-    before = {club: day for club, day in austritte_of(junctions).items() if club != team_id}
-    after = {**before, team_id: austritt_day}
-    await owe_the_told_notices_in_session(
-        changes=[
-            SpielChange(
-                spiel_id=spiel["_id"], stored=spiel, changed=spiel, stored_austritte=before, changed_austritte=after, write=str(team_id)
-            )
-            for spiel in spiele
-        ],
-        saison_id=saison_id,
-        spielbestaetigungen_collection=spielbestaetigungen_collection,
-        saison_teams_collection=saison_teams_collection,
-        schiedsrichter_collection=schiedsrichter_collection,
-        outbox_collection=outbox_collection,
-        now=now,
-        session=session,
-    )
+    notices = austritt_notices_of(saison_id=saison_id, team_id=team_id, spiele=spiele, junctions=junctions, now=now)
+    await enqueue_mails(db=db, session=session, mails=[mail for mails in notices.values() for mail in mails], now=now)

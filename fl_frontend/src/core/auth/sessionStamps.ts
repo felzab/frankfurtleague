@@ -25,17 +25,15 @@ export const REPLACED_SESSION_FIELD = "replacedSession";
 export const SESSIONS_ENDED_FIELD = "sessionsEndedAt";
 
 /** As much of a session as the passkey touch judges: when it was made, and by which factor. */
-export type SessionStamps = { readonly createdAt: Date | string; readonly authFactor?: unknown };
+export type SessionStamps = { readonly createdAt: Date; readonly authFactor?: unknown };
 
 /**
  * Whether a session is the passkey touch as of `at`, now unless a caller judges an earlier moment: made by a passkey
  * sign-in no longer than `PASSKEY_TOUCH_SECONDS` before it, and not after it.
  */
 export function isPasskeyTouch(session: SessionStamps, at: Date = now()): boolean {
-  const created = new Date(session.createdAt).getTime();
-  const elapsed = at.getTime() - created;
-  // An unreadable stamp is no touch.
-  return session.authFactor === PASSKEY_FACTOR && Number.isFinite(elapsed) && elapsed >= 0 && elapsed < PASSKEY_TOUCH_SECONDS * 1000;
+  const elapsed = at.getTime() - session.createdAt.getTime();
+  return session.authFactor === PASSKEY_FACTOR && elapsed >= 0 && elapsed < PASSKEY_TOUCH_SECONDS * 1000;
 }
 
 /**
@@ -43,43 +41,25 @@ export function isPasskeyTouch(session: SessionStamps, at: Date = now()): boolea
  * judgement of it, so a page offers the enrolment exactly where the library takes it.
  */
 export function isFreshForEnrolment(session: SessionStamps): boolean {
-  const created = new Date(session.createdAt).getTime();
-  return Number.isFinite(created) && now().getTime() - created < FRESH_SIGN_IN_SECONDS * 1000;
-}
-
-/**
- * The stamps sit on the stored row and on neither arm's declared type, the library typing both to
- * its own base shape: read through `Reflect` rather than cast, so nothing here claims they are there.
- */
-export function stampsOf(session: object): SessionStamps {
-  return { createdAt: Reflect.get(session, "createdAt") as Date | string, authFactor: Reflect.get(session, "authFactor") };
+  return now().getTime() - session.createdAt.getTime() < FRESH_SIGN_IN_SECONDS * 1000;
 }
 
 /** Whether the account's sessions were ended at or after this one was made, whatever deleted or kept its row. */
-export function endedByItsAccount({ user, session }: { user: object; session: object }): boolean {
-  // Through `Reflect`: the library types a ceremony's read to its own base shape.
-  const stamp: unknown = Reflect.get(user, SESSIONS_ENDED_FIELD);
-  if (stamp === null || stamp === undefined) return false;
-
-  const created = new Date(Reflect.get(session, "createdAt") as Date | string).getTime();
-  const ended = new Date(stamp as Date | string).getTime();
-
-  // An unreadable instant on either side serves nothing.
-  return !Number.isFinite(created) || !Number.isFinite(ended) || created <= ended;
+export function endedByItsAccount({
+  user,
+  session,
+}: {
+  user: { readonly [SESSIONS_ENDED_FIELD]?: Date | null };
+  session: { readonly createdAt: Date };
+}): boolean {
+  const ended = user[SESSIONS_ENDED_FIELD];
+  // Turned round, so a date no comparison can read counts as ended.
+  return ended !== null && ended !== undefined && !(session.createdAt > ended);
 }
 
 export function withinLifetime(session: { createdAt: Date; updatedAt: Date }, lifetime: Lifetime): boolean {
-  // Re-read through `Date` rather than trusting the declared type: what reaches here is whatever
-  // the adapter deserialised, and a string carries no `getTime` at all.
-  const created = new Date(session.createdAt).getTime();
-  const updated = new Date(session.updatedAt).getTime();
-
-  // An unreadable stamp is no session rather than an unbounded one. Stated rather than left to
-  // NaN's own answer, which the next comparison added here would not inherit.
-  if (!Number.isFinite(created) || !Number.isFinite(updated)) return false;
-
   const at = now().getTime();
-  return at - updated < lifetime.idle && at - created < lifetime.absolute;
+  return at - session.updatedAt.getTime() < lifetime.idle && at - session.createdAt.getTime() < lifetime.absolute;
 }
 
 export function isWithinPersonLifetime(session: { createdAt: Date; updatedAt: Date }): boolean {

@@ -27,8 +27,8 @@ LAST_NAME = "Müller"
 INITIAL = "M."
 
 # Outside `FLEinwilligung`'s Literal, and stored anyway: the predicate is read against documents, so
-# a scope no enum holds is a state it has to answer rather than one it may assume away.
-UNKNOWN_SCOPE = "kader"
+# a value of the shape before is a state it has to answer rather than one it may assume away.
+UNKNOWN = "kader_public"
 
 # A key the document does not carry, which is what `$type` answering "missing" is. `FLEinwilligung`
 # requires both keys, so no save stores a record short of either; a hand edit or a migration can.
@@ -43,28 +43,28 @@ class EinwilligungCase(NamedTuple):
     published: bool
 
 
-def _record(scope: Any, confirmed_at: Any) -> dict[str, Any]:
-    record = {"scope": scope, "confirmed_at": confirmed_at}
+def _record(website_name: Any, confirmed_at: Any) -> dict[str, Any]:
+    record = {"website_name": website_name, "confirmed_at": confirmed_at}
 
     return {key: value for key, value in record.items() if value is not ABSENT}
 
 
 # Written by hand, since one derived from the rule would compare it with itself, over the three inputs it reads: the
-# record's presence, its `scope`, and whether `confirmed_at` is stamped, each key's own absence among its states.
+# record's presence, its `website_name`, and whether `confirmed_at` is stamped, each key's own absence among its states.
 NAME_IS_PUBLIC: Final[tuple[EinwilligungCase, ...]] = (
     EinwilligungCase("no record at all", None, False),
-    EinwilligungCase("public, confirmed", _record("kader_public", CONFIRMED), True),
-    EinwilligungCase("public, unconfirmed", _record("kader_public", None), False),
-    EinwilligungCase("public, no stamp key", _record("kader_public", ABSENT), False),
-    EinwilligungCase("internal, confirmed", _record("internal", CONFIRMED), False),
-    EinwilligungCase("internal, unconfirmed", _record("internal", None), False),
-    EinwilligungCase("internal, no stamp key", _record("internal", ABSENT), False),
-    EinwilligungCase("an unknown scope, confirmed", _record(UNKNOWN_SCOPE, CONFIRMED), False),
-    EinwilligungCase("an unknown scope, unconfirmed", _record(UNKNOWN_SCOPE, None), False),
-    EinwilligungCase("an unknown scope, no stamp key", _record(UNKNOWN_SCOPE, ABSENT), False),
-    EinwilligungCase("no scope key, confirmed", _record(ABSENT, CONFIRMED), False),
-    EinwilligungCase("no scope key, unconfirmed", _record(ABSENT, None), False),
-    EinwilligungCase("no scope key, no stamp key", _record(ABSENT, ABSENT), False),
+    EinwilligungCase("given, confirmed", _record(True, CONFIRMED), True),
+    EinwilligungCase("given, unconfirmed", _record(True, None), False),
+    EinwilligungCase("given, no stamp key", _record(True, ABSENT), False),
+    EinwilligungCase("withheld, confirmed", _record(False, CONFIRMED), False),
+    EinwilligungCase("withheld, unconfirmed", _record(False, None), False),
+    EinwilligungCase("withheld, no stamp key", _record(False, ABSENT), False),
+    EinwilligungCase("no boolean, confirmed", _record(UNKNOWN, CONFIRMED), False),
+    EinwilligungCase("no boolean, unconfirmed", _record(UNKNOWN, None), False),
+    EinwilligungCase("no boolean, no stamp key", _record(UNKNOWN, ABSENT), False),
+    EinwilligungCase("no name key, confirmed", _record(ABSENT, CONFIRMED), False),
+    EinwilligungCase("no name key, unconfirmed", _record(ABSENT, None), False),
+    EinwilligungCase("no name key, no stamp key", _record(ABSENT, ABSENT), False),
 )
 
 CASE_IDS = [case.case for case in NAME_IS_PUBLIC]

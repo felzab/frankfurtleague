@@ -1,11 +1,16 @@
+import { formatNumber } from "@/core/format";
+
 import { Callout } from "./Callout";
+import { cardSurface } from "./cardStyles";
 import { ClassicPage, PageHead } from "./ClassicPage";
 import { Contents } from "./Contents";
-import { Link, Run } from "./Link";
+import { LandingSection } from "./LandingSection";
+import { Run } from "./Link";
+import { boxHead, SectionTitle } from "./Section";
+import { checkpoint } from "./Timeline";
 import { tv } from "./tv";
 
 import type { Copy } from "@/core/copy";
-import type { Route } from "next";
 import type { ComponentProps, ReactElement } from "react";
 import type { CalloutProps } from "./Callout";
 import type { ProseText } from "./Link";
@@ -14,21 +19,37 @@ export type ProseBlock =
   | { kind: "paragraph"; text: ProseText }
   /** `ordered` where the text cites its points by number, as an agreement's clauses are. */
   | { kind: "list"; items: ReadonlyArray<ProseText>; ordered?: true }
-  | { kind: "links"; links: ReadonlyArray<{ href: Route; label: Copy }> }
-  /** The kit's `Table` with `prose` or `stack`, placed by the page, so a text holding no table ships none of the table's client code. */
-  | { kind: "table"; table: ReactElement }
+  /** What a reader does in turn, each point numbered on one line, as a season's stages are. */
+  | { kind: "steps"; items: ReadonlyArray<ProseText> }
+  /** A kit part the page places, the `Table` with `prose` or `stack` or the `QuestionFolds`, so a text without one ships none of its client code. */
+  | {
+      kind: "placed";
+      part: ReactElement;
+      /** A `bare` table, whose hairlines reach the edges of its section's box, under its head. */ flush?: true;
+    }
   | { kind: "callout"; callout: CalloutProps };
 
-export type ProseSection = { heading: Copy; blocks: ReadonlyArray<ProseBlock> };
+export type ProseSection = {
+  heading: Copy;
+  blocks: ReadonlyArray<ProseBlock>;
+  /** Heads the section as About heads its own, for a part standing on both, such as the questions. */
+  eyebrow?: Copy;
+};
 
 const prose = tv({
+  extend: checkpoint,
   slots: {
-    text: "grid min-w-0 gap-6 text-base text-fg",
-    section: "grid gap-4 pt-6 first:pt-0",
-    heading: "max-w-measure text-xl font-semibold",
+    // On paper the blocks stand in plain flow, since Chromium lays a grid's rows over each other where a page ends.
+    text: "grid min-w-0 gap-6 text-base text-fg print:block",
+    section: "grid gap-4 pt-6 first:pt-0 print:block print:*:mb-4",
     paragraph: "max-w-measure",
+    // On paper whole on one page, its blocks in plain flow as the text's are.
+    box: "scroll-mt-6 break-inside-avoid print:mb-6",
+    content: "gap-4 print:block print:*:mb-4 print:*:last:mb-0",
+    flush: "-mx-4 -mt-4 border-b border-border last:-mb-4 last:border-b-0",
     list: "grid max-w-measure gap-2 ps-6 marker:text-fg-muted",
-    links: "grid max-w-measure gap-1",
+    steps: "max-w-measure",
+    line: "relative grid break-inside-avoid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-4 pb-4 before:top-7 before:bottom-1 before:left-[calc(0.75rem-1px)] last:pb-0 last:before:hidden",
   },
   variants: {
     ordered: {
@@ -60,23 +81,29 @@ function Block({ block }: { block: ProseBlock }) {
         </List>
       );
     }
-    case "links":
+    case "steps":
       return (
-        <ul className={slots.links()}>
-          {block.links.map((link) => (
-            <li key={link.href}>
-              <Link
-                href={link.href}
-                placement="standalone"
-                label={link.label}
-                prefetch={false}
-              />
+        <ol
+          role="list"
+          className={slots.steps()}>
+          {block.items.map((item, index) => (
+            <li
+              key={index}
+              className={slots.line()}>
+              <span
+                aria-hidden
+                className={slots.point()}>
+                {formatNumber(index + 1)}
+              </span>
+              <p>
+                <Run text={item} />
+              </p>
             </li>
           ))}
-        </ul>
+        </ol>
       );
-    case "table":
-      return block.table;
+    case "placed":
+      return block.flush === true ? <div className={slots.flush()}>{block.part}</div> : block.part;
     case "callout":
       // In a box of the text's own size, so the measure counts the text's characters, as a paragraph's does.
       return (
@@ -112,52 +139,68 @@ function identified(sections: ReadonlyArray<ProseSection>) {
   });
 }
 
+/** Each section in a box of its own, each block of words at a line's measure and a table across the box. */
 function Text({ sections }: { sections: ReturnType<typeof identified> }) {
   const slots = prose();
   return (
     <div className={slots.text()}>
-      {sections.map(({ id, heading, blocks }) => (
-        // Unnamed, so a long text's sections do not bury the page's own landmarks.
-        <section
-          key={id}
-          id={id}
-          className={slots.section()}>
-          <h2 className={slots.heading()}>{heading}</h2>
-          {blocks.map((block, place) => (
-            <Block
-              key={place}
-              block={block}
-            />
-          ))}
-        </section>
-      ))}
+      {sections.map(({ id, heading, eyebrow, blocks }) => {
+        const body = blocks.map((block, place) => (
+          <Block
+            key={place}
+            block={block}
+          />
+        ));
+        if (eyebrow !== undefined)
+          return (
+            <div
+              key={id}
+              className={slots.section()}>
+              <LandingSection
+                anchor={id}
+                eyebrow={eyebrow}
+                title={heading}>
+                {body}
+              </LandingSection>
+            </div>
+          );
+        const box = boxHead({ ruled: true });
+        return (
+          // Unnamed, so a long text's sections do not bury the page's own landmarks.
+          <section
+            key={id}
+            id={id}
+            className={cardSurface({ class: slots.box() })}>
+            <div className={box.head()}>
+              <SectionTitle text={heading} />
+            </div>
+            <div className={box.content({ class: slots.content() })}>{body}</div>
+          </section>
+        );
+      })}
     </div>
   );
 }
 
-/** A text's sections, parted by space alone, each block of words at a line's measure and a table across the column. */
+/** A short text's sections, which need no contents list. */
 export function Prose({ sections }: { sections: ReadonlyArray<ProseSection> }) {
   return <Text sections={identified(sections)} />;
 }
 
 /**
- * A long legal text's page, its column of 43.5 rem past the 39.25-rem line of running text, since the retention table
- * takes its table form only from 42 rem of its box.
+ * A long text's page, its contents list beside it. Its column of 43.5 rem is past the 39.25-rem line of running text,
+ * since the retention table takes its table form only from 42 rem of its box.
  */
 export function ReadingPage({ sections, ...head }: { sections: ReadonlyArray<ProseSection> } & ComponentProps<typeof PageHead>) {
   const text = identified(sections);
   return (
     <ClassicPage width="frame">
       <PageHead {...head} />
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,43.5rem)_minmax(0,1fr)] lg:gap-x-12">
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,43.5rem)_minmax(0,1fr)] lg:gap-x-12 print:block">
         {/* The rail takes the second column's first row, so the text, placed after it, takes the first column's. */}
         <Contents entries={text.map(({ id, heading }) => ({ id, title: heading }))} />
         <Text sections={text} />
       </div>
     </ClassicPage>
   );
-}
-
-export async function ProseOnceRead({ sections }: { sections: Promise<ReadonlyArray<ProseSection>> }) {
-  return <Prose sections={await sections} />;
 }

@@ -1,6 +1,5 @@
 """A mail the provider reported undeliverable, seeded straight into the Postausgang."""
 
-from datetime import datetime
 from typing import Any
 
 from pymongo import AsyncMongoClient
@@ -22,12 +21,10 @@ def _bouncing_mail(*, bewerbung_id: Any, seat: FLKontaktSeat, to: str) -> OwedMa
     )
 
 
-async def a_mail_that_bounced(
-    database: AsyncDatabase, client: AsyncMongoClient, *, bewerbung_id: Any, seat: FLKontaktSeat, to: str, now: datetime = MAIL_NOW
-) -> None:
+async def a_mail_that_bounced(database: AsyncDatabase, client: AsyncMongoClient, *, bewerbung_id: Any, seat: FLKontaktSeat, to: str) -> None:
     """One mail about an application's seat, owed, sent and then reported undeliverable, as the drain and the provider leave it."""
 
     mail = _bouncing_mail(bewerbung_id=bewerbung_id, seat=seat, to=to)
     async with client.start_session() as session:
-        await enqueue_mails(outbox_collection=database[Collection.OUTBOX], session=session, mails=[mail], now=now)
+        await enqueue_mails(db=database, session=session, mails=[mail], now=MAIL_NOW)
     await database[Collection.OUTBOX].update_one({"key": mail.key}, {"$set": {"state": "sent", "delivery": {"state": "undeliverable"}}})

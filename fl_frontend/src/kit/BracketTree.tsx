@@ -100,6 +100,7 @@ function Row({ label, spiele, width, fed }: { label: Copy; spiele: ReadonlyArray
         {label}
       </h2>
       <ol
+        role="list"
         aria-labelledby={name}
         className={row()}>
         {spiele.map(({ id, ...spiel }) => (

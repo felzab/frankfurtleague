@@ -94,9 +94,9 @@ function rebuildOnRecovery(): void {
  * deploy finds an unbuilt index by this event's name, so a rename reads there as every index built.
  */
 function logUnbuilt(index: string, failed: unknown): void {
-  logger.error("auth.index_unbuilt", undefined, {
+  logger.error("auth.index_unbuilt", {
     index,
-    name: failed instanceof Error ? failed.name : "unknown",
+    failed,
     code: failed instanceof MongoError ? failed.code : undefined,
     codeName: failed instanceof MongoError ? Reflect.get(failed, "codeName") : undefined,
   });

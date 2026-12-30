@@ -8,6 +8,7 @@ import { nextSaisonOf } from "@/features/saisons/nextSaison";
 import { getAdminSaisons } from "@/features/saisons/queries";
 import { saisonChipOf } from "@/features/saisons/saisonChipOf";
 import { ListPage } from "@/kit/ListPage";
+import { ListTable } from "@/kit/ListTable";
 import { pageMetadata } from "@/shared/utils/metadata";
 
 import { CreateFields } from "./CreateFields";
@@ -15,7 +16,6 @@ import { createSaison } from "./createSaison";
 
 import type { Copy } from "@/core/copy";
 import type { Code, FLSaisonAdminListed } from "@/core/generated/client/types";
-import type { ListCreate } from "@/kit/ListPage";
 import type { TableHead, TableRow } from "@/kit/Table";
 
 const WORDS = ADMIN_COPY.saison;
@@ -37,17 +37,6 @@ const rowOf = (saison: FLSaisonAdminListed): TableRow => ({
   },
 });
 
-export default function SaisonsPage() {
-  const read = getAdminSaisons();
-  return (
-    <ListPage
-      head={{ scope: "area", title: { route: "adminSaisons" } }}
-      create={readCreate(read)}
-      list={{ kind: "table", head: HEAD, content: readSaisons(read) }}
-    />
-  );
-}
-
 /**
  * Words the refusal the read serves, never a rule of the page's own; a code the table holds no phrase for, or a planning
  * window's, which locks a draw, means a page older than the API.
@@ -56,20 +45,6 @@ function lockedOf(code: Code): Copy {
   if (!ownKeyOf(WORDS.locks, code)) return WORDS.lockedOtherwise;
   const lock = WORDS.locks[code];
   return typeof lock === "function" ? WORDS.lockedOtherwise : lock;
-}
-
-async function readCreate(read: ReturnType<typeof getAdminSaisons>): Promise<ListCreate> {
-  const { saisons, next_saison_id, refusals } = await read;
-  const name = COPY.shared.saisonName(next_saison_id);
-  return {
-    title: COPY.shared.withObject(name, "create"),
-    act: { verb: "create", object: name },
-    run: createSaison,
-    rules: boxRulesOf(createSaison),
-    // Read newest first, the order `getAdminSaisons` serves.
-    children: <CreateFields next={nextSaisonOf(saisons.at(0))} />,
-    ...(refusals.create === null ? {} : { locked: lockedOf(refusals.create) }),
-  };
 }
 
 const HEAD: TableHead = {
@@ -83,13 +58,28 @@ const HEAD: TableHead = {
   ],
 };
 
-async function readSaisons(read: ReturnType<typeof getAdminSaisons>) {
-  const { saisons } = await read;
-  return {
-    table: {
-      label: ROUTES.adminSaisons.title,
-      rows: saisons.map(rowOf),
-      empty: { kind: "none", plural: ROUTES.adminSaisons.title, glyph: "saisons" } as const,
-    },
-  };
+export default async function SaisonsPage() {
+  const { saisons, refusals } = await getAdminSaisons();
+  return (
+    <ListPage
+      head={{ scope: "area", title: { route: "adminSaisons" } }}
+      create={{
+        title: COPY.shared.withObject(COPY.shared.saison, "create"),
+        act: { verb: "create", object: COPY.shared.saison },
+        run: createSaison,
+        rules: boxRulesOf(createSaison),
+        // Read newest first, the order `getAdminSaisons` serves.
+        children: <CreateFields next={nextSaisonOf(saisons.at(0))} />,
+        locked: refusals.create === null ? undefined : lockedOf(refusals.create),
+      }}>
+      <ListTable
+        table={{
+          ...HEAD,
+          label: ROUTES.adminSaisons.title,
+          rows: saisons.map(rowOf),
+          empty: { kind: "none", plural: ROUTES.adminSaisons.title, glyph: "saisons" },
+        }}
+      />
+    </ListPage>
+  );
 }

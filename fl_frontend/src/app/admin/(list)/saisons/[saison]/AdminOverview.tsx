@@ -11,8 +11,8 @@ import { vorschlagActs, zusageAct } from "@/features/spielbestaetigungen/answerA
 import { adminSpielName } from "@/features/spiele/blocks";
 import { saveSpiel } from "@/features/spiele/saveSpiel";
 import { releaseKader } from "@/features/teams/kaderActs";
-import { KONTAKT_SEATS } from "@/features/teams/team";
 import { ListPage } from "@/kit/ListPage";
+import { OverviewCards } from "@/kit/OverviewCards";
 import { PressAct } from "@/kit/PressAct";
 import { DECLINED_CHIP, EXPIRED_CHIP } from "@/kit/stateChips";
 
@@ -44,7 +44,8 @@ function faultLine(fault: FLOverviewFault): Copy {
     case "tie_unresolved":
       return words[fault.reason](fault.gruppe, fault.platz);
     case "wiring":
-      return words.wiring;
+    case "result_stands":
+      return words[fault.reason];
     case "departed_occupant":
       return words.departed_occupant(
         { record: fault.team_name },
@@ -128,7 +129,7 @@ function rowOf(row: FLOverviewRow, card: FLOverviewCardName, saison: string, bew
         id: row.bewerbung_id,
         href: ROUTES.adminBewerbung.path(bewerbungenSaison, row.bewerbung_id),
         name: { record: row.name },
-        line: WORDS.seatsConfirmed(row.seats_confirmed, KONTAKT_SEATS.length),
+        line: WORDS.seatsConfirmed(row.seats_confirmed, row.seats_asked),
       };
     // Its clubs, among which „Team eintragen“ stands.
     case "gruppe_short":
@@ -178,35 +179,29 @@ function rowOf(row: FLOverviewRow, card: FLOverviewCardName, saison: string, bew
     id: row.spiel.id,
     href: ROUTES.adminSpiel.path(saison, row.spiel.id),
     name: adminSpielName(row.spiel),
-    ...(chip === undefined ? {} : { chip }),
+    chip,
     line: COPY.shared.line([day, line]),
-    ...(acts === undefined ? {} : { acts }),
+    acts,
   };
 }
 
 /** With no season held, the season list is where the first one is created. */
-async function readOverview(of: Promise<string | null>) {
-  const saison = await of;
+export async function AdminOverview({ saison }: { saison: string | null }) {
   if (saison === null) redirect(ROUTES.adminSaisons.path());
   const read = await getSaisonOverview(saison);
   if (read === null) notFound();
   const bewerbungenSaison = read.bewerbungen_saison_id;
-  return {
-    cards: read.cards.map(({ card, rows }) => ({
-      id: card,
-      title: WORDS.card[card],
-      // The applications' list, which the title leads to whichever season's they are.
-      ...(card === "bewerbungen" ? { href: ROUTES.adminBewerbungen.path(bewerbungenSaison) } : {}),
-      rows: rows.map((row) => rowOf(row, card, saison, bewerbungenSaison)),
-    })),
-  };
-}
-
-export function AdminOverview({ saison }: { saison: Promise<string | null> }) {
   return (
-    <ListPage
-      head={{ scope: "area", title: { route: "adminOverview" } }}
-      list={{ kind: "cards", content: readOverview(saison) }}
-    />
+    <ListPage head={{ scope: "area", title: { route: "adminOverview" } }}>
+      <OverviewCards
+        cards={read.cards.map(({ card, rows }) => ({
+          id: card,
+          title: WORDS.card[card],
+          // The applications' list, which the title leads to whichever season's they are.
+          href: card === "bewerbungen" ? ROUTES.adminBewerbungen.path(bewerbungenSaison) : undefined,
+          rows: rows.map((row) => rowOf(row, card, saison, bewerbungenSaison)),
+        }))}
+      />
+    </ListPage>
   );
 }

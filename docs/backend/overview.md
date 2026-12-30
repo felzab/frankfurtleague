@@ -54,28 +54,19 @@ since the session names it. **The tier is marked only where two tiers answer one
 address**, the administration's address then ending in `/admin`
 (`/aufstellungen/spiele/{spiel_id}/teams/{team_id}/admin` beside the seat holder's): FastAPI serves
 one route per method and path, and the first mounted would answer both. An id naming what the call
-addresses is a path segment, and a filter of a list a query
-([the decisions record](../decisions.md)'s **routing** line on a malformed id).
+addresses is a path segment, whose malformed id answers 404, and a filter of a list a query, which
+answers 422 (`fl_backend/tests/api/test_malformed_ids.py`).
 
 ## Write answers
 
-**A write answers 204 with no body where its caller needs nothing back**, since a served field no
-caller reads still has to be kept true. A write that answers something answers what its caller reads
-next:
+**A write answers 204 with no body where its caller needs nothing back**, since a served field
+nobody reads still has to be kept true. Otherwise it answers what its caller reads next: an editor's
+save its new version, a pass its counts.
 
-- An editor's save answers `FLVersionResponse`.
-- A dry run or a pass answers the report its caller shows or counts, and a dry run whose caller
-  reads only whether the write would be refused answers 204.
-- An operation whose dry run answers a report answers it on its write too, where its caller may
-  discard it, since its caller reads the report: the fixture save
-  (`fl_backend/app/api/spiele/admin_router.py :: patch_spiel`), the withdrawal
-  (`fl_backend/app/api/identity/admin_router.py :: post_withdrawal`) and the ban
-  (`fl_backend/app/api/ban_list/admin_router.py :: post_ban_list_entry`).
-- A write behind the passkey touch whose typed input the backend judges is sent dry before the
-  touch, so its refusal stands on a field while the input does, and its dry run answers 204
-  (`fl_backend/app/core/routing.py :: DRY_RUN_PASSED`), or the report the person confirms before the
-  touch, as the ban's. A touched write with no typed input, such as a removal or a re-send, takes no
-  dry run, since its refusal has no field to stand on and no input to keep.
+**A write behind the passkey touch is asked dry first where the backend judges what was typed**, so
+a refusal stands on its field before anybody touches a key
+(`fl_backend/app/core/routing.py :: DRY_RUN_PASSED`). A touched write with nothing typed, such as a
+removal, takes no dry run.
 
 The shared models are in `fl_backend/app/shared/schemas/responses.py`.
 
@@ -154,13 +145,13 @@ found, a caller not allowed or a closed season. A gate judging a value the boxes
 them: a club's answer to a fixture asks whether its proposed day has gone by before whether that day
 is free, and a save that reads no version up front refuses a stale one in the write's own filter. A
 gate is an `APIError` (`fl_backend/app/core/exceptions.py`), and names at most the one field its
-sentence reads, such as the record a retirement names in its path. A gate that turns one boolean its
-one caller computed is raised where it is judged, `if taken: raise APIError(...)`. The judge hands
-every independent check of a box to one `refuse_faults` call, which raises one refusal naming each
-fault as its own entry. A box's fault is a `FieldFault`, which nothing raises alone, and its code is
-one of `FieldCode`'s, each of which the frontend words on its box. A check that means nothing once
-another failed sits in the same call behind a guard on that check. The collected answer's code and
-status are its first fault's.
+sentence reads, such as the record a retirement names in its path. A gate that turns one boolean is
+raised where it is judged, `if row is None: raise link_invalid()`, its error from a small function
+where several raise it. The judge hands every independent check of a box to one `refuse_faults`
+call, which raises one refusal naming each fault as its own entry. A box's fault is a `FieldFault`,
+which nothing raises alone, and its code is one of `FieldCode`'s, each of which the frontend words
+on its box. A check that means nothing once another failed sits in the same call behind a guard on
+that check. The collected answer's code and status are its first fault's.
 
 A `find_*_refusal` function, mostly in a slice's `services.py`, returns a gate or `None`, or the
 faults it finds: one or `None`, or several, empty where it finds none. It exists where it judges
@@ -200,4 +191,4 @@ tables in `tests/shared/` as well, so both sides are held to one set of cases.
   neighbours
 - [`../glossary.md`](../glossary.md) — the German domain vocabulary
 - [`../frontend/overview.md`](../frontend/overview.md) — the client behind every application route
-- [`../ops/overview.md`](../ops/overview.md) — the container this runs in
+- [`../ops/spec.md`](../ops/spec.md) — the container this runs in

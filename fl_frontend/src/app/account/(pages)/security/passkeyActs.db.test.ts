@@ -2,14 +2,22 @@ import { randomUUID } from "node:crypto";
 
 import { assert, beforeEach, describe, expect, it } from "vitest";
 
-import { ADMIN_EMAIL, configDouble, cookieHeader, ORIGIN, overriding, registerAuthDoubles, signInByCode } from "@/test-support/authDoubles";
+import {
+  ADMIN_EMAIL,
+  configDouble,
+  cookieHeader,
+  faultingAdapter,
+  ORIGIN,
+  overriding,
+  registerAuthDoubles,
+  signInByCode,
+} from "@/test-support/authDoubles";
 import { emptyStore } from "@/test-support/emptyStore";
 import { arriveWith, cacheCalls, doubleNextRequest } from "@/test-support/nextRequest";
 import { replicaSetUrl, startReplicaSet } from "@/test-support/replicaSet";
 import { signInIndexesForTheFile } from "@/test-support/signInIndexes";
-import { captureLog } from "@/test-support/stdoutCapture";
 
-import type { MongoClient } from "mongodb";
+import type { mongodbAdapter } from "@better-auth/mongo-adapter";
 
 // A replica set: the property under test is a transaction's.
 const { mongod, closing } = await startReplicaSet();
@@ -17,62 +25,27 @@ const { mongod, closing } = await startReplicaSet();
 // The set advertises its container-internal address, which topology discovery would follow and find nothing.
 const MONGO_URL = replicaSetUrl(mongod);
 
-// The auth doubles replace this module by default, and the client under test is the one it builds.
-const PRODUCTION_DB = "@/core/db";
+/** Runs ahead of the removal's sign-out, inside its transaction. */
+let signingOut: () => Error | undefined = () => undefined;
 
-type Method = (...args: unknown[]) => unknown;
+type AdapterFactory = typeof mongodbAdapter;
 
-const bound = (target: object, value: unknown): unknown => (typeof value === "function" ? (value as Method).bind(target) : value);
-
-let productionClient: unknown;
-
-const wrapCollection = (name: string, collection: object): object =>
-  new Proxy(collection, {
-    get(target, prop) {
-      const value: unknown = Reflect.get(target, prop, target);
-      if (name === "session" && prop === "deleteMany") {
-        return async (...args: unknown[]) => {
-          await signingOut();
-          return (value as Method).apply(target, args);
-        };
-      }
-      return bound(target, value);
-    },
-  });
-
-const wrapDb = (db: object): object =>
-  new Proxy(db, {
-    get(target, prop) {
-      const value: unknown = Reflect.get(target, prop, target);
-      if (prop === "collection")
-        return (name: string, options?: unknown) => wrapCollection(name, (value as Method).call(target, name, options) as object);
-      return bound(target, value);
-    },
-  });
-
-/* The real client, whose session `deleteMany` runs `signingOut` first, inside the removal's transaction. */
-const DB_DOUBLE = overriding(PRODUCTION_DB, {
-  signInStore: (db) => {
-    productionClient = (db.signInStore as () => object)();
-    const wrapped = new Proxy(productionClient as object, {
-      get(target, prop) {
-        const value: unknown = Reflect.get(target, prop, target);
-        if (prop === "db") return (name: string, options?: unknown) => wrapDb((value as Method).call(target, name, options) as object);
-        return bound(target, value);
-      },
-    });
-    return () => wrapped;
-  },
+/* The real adapter over the real client, whose deletion of sessions a case may fail. */
+const ADAPTER_DOUBLE = overriding("@better-auth/mongo-adapter", {
+  mongodbAdapter:
+    ({ mongodbAdapter: real }) =>
+    (...given: Parameters<AdapterFactory>) =>
+    (options: Parameters<ReturnType<AdapterFactory>>[0]) =>
+      faultingAdapter((real as AdapterFactory)(...given)(options), (operation, { model }) =>
+        operation === "deleteMany" && model === "session" ? signingOut() : undefined,
+      ),
 });
 
 doubleNextRequest();
-registerAuthDoubles({ core: { config: configDouble({}, { mongodbUri: () => MONGO_URL }), db: DB_DOUBLE } });
-
-const log = captureLog();
-
-const warnings = (): string[] => log.lines().flatMap((line) => (line.level === "WARNING" ? [line.message] : []));
-
-let signingOut: () => Promise<unknown> = async () => undefined;
+registerAuthDoubles({
+  core: { config: configDouble({}, { mongodbUri: () => MONGO_URL }), db: overriding("@/core/db") },
+  specifiers: { "@better-auth/mongo-adapter": ADAPTER_DOUBLE },
+});
 
 // Imported here rather than at the top: `vi.doMock` reaches only the modules imported after it.
 const { auth } = await import("@/core/auth/library");
@@ -80,14 +53,14 @@ const authIndexes = await import("@/core/authIndexes");
 const { MONGO_DB_NAME } = authIndexes;
 const { removePasskey } = await import("./passkeyActs");
 
-const realClient = productionClient as MongoClient;
+const realClient = (await import("@/core/db")).signInStore();
 closing(() => realClient.close());
 const authDb = () => realClient.db(MONGO_DB_NAME);
 
 signInIndexesForTheFile(authIndexes, mongod);
 
 beforeEach(async () => {
-  signingOut = async () => undefined;
+  signingOut = () => undefined;
   await emptyStore(authDb());
 });
 
@@ -197,9 +170,7 @@ describe("the sessions a removal ends, against a real database", () => {
     const [first] = await seedPasskeys(own.userId, 2, [REMOVED]);
     assert.ok(first);
     arriveWith({ ...ORIGIN, cookie: own.cookie });
-    signingOut = async () => {
-      throw new Error("planted");
-    };
+    signingOut = () => new Error("planted");
 
     const answer = await removePasskey({ id: first, holder: ADMIN_EMAIL });
 
@@ -207,7 +178,6 @@ describe("the sessions a removal ends, against a real database", () => {
       answer,
       rows: (await passkeyRows()).length,
       open: [await opens(other.cookie), await opens(own.cookie)],
-      warnings: warnings(),
-    }).toStrictEqual({ answer: UNEXPECTED, rows: 2, open: [true, true], warnings: [] });
+    }).toStrictEqual({ answer: UNEXPECTED, rows: 2, open: [true, true] });
   });
 });

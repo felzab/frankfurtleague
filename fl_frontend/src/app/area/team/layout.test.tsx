@@ -3,7 +3,7 @@ import { Suspense } from "react";
 
 import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { AREA_COPY } from "@/core/copy/area";
 import { COPY } from "@/core/copy/shared";
@@ -11,6 +11,7 @@ import { formatPeriod } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { serveBackend } from "@/test-support/backend";
 import { renderUnderNext } from "@/test-support/nextContexts";
+import { atRailWidth } from "@/test-support/railWidth";
 import { signedInRequest } from "@/test-support/session";
 import { seat, SEAT } from "@/test-support/subjectFixtures";
 
@@ -71,10 +72,7 @@ const hrefsOf = (name: string) => new Set(screen.getAllByRole("link", { name }).
 
 const saisonButtons = () => screen.queryAllByRole("button", { name: new RegExp(COPY.shared.saisonName("")) });
 
-beforeEach(() => {
-  // The rail's width, where a menu opens as a popover: jsdom has none of the observers the phone's sheet uses.
-  vi.spyOn(window, "matchMedia").mockImplementation((media) => Object.assign(new EventTarget(), { media, matches: true }) as MediaQueryList);
-});
+beforeEach(atRailWidth);
 
 // The layout is handed neither the team nor the season, so a frame that took the person's first team, or every season
 // they hold anywhere, still draws links, a season button and an account row that read as some team's.

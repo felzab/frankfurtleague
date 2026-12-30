@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 
 import { z } from "zod";
 
-import { action, ticked, withPostedLabels } from "@/core/action";
+import { action, SEAT_CONSENTS } from "@/core/action";
 import { refusedAs } from "@/core/errors";
 import { bewerbungenGetConfirmationView, bewerbungenPostConfirmation } from "@/core/generated/client/sdk";
 import { BewerbungenPostConfirmationBody } from "@/core/generated/zod/inputs";
@@ -21,20 +21,16 @@ import type { DoneEnd, EntryAnswer } from "../ends";
 const [given, declined] = BewerbungenPostConfirmationBody.options;
 
 /** The objection posts the token alone, whatever the fields hold, since an objection hands nothing over. */
-const Answer = z.preprocess(
-  withPostedLabels,
-  z.discriminatedUnion("act", [
-    z.object({
-      act: z.literal("primary"),
-      token: given.shape.token,
-      birth_date: given.shape.birth_date,
-      whatsapp: ticked,
-      media: ticked,
-      text_versions: given.shape.text_versions,
-    }),
-    z.object({ act: z.literal("secondary"), token: declined.shape.token }),
-  ]),
-);
+const Answer = z.discriminatedUnion("act", [
+  z.object({
+    act: z.literal("primary"),
+    token: given.shape.token,
+    birth_date: given.shape.birth_date,
+    text_version: given.shape.text_version,
+    ...SEAT_CONSENTS,
+  }),
+  z.object({ act: z.literal("secondary"), token: declined.shape.token }),
+]);
 
 /** The refusal saying the seat's person answered already, in another tab or on another device. */
 const ANSWERED: ReadonlySet<Code> = new Set<Code>(["bewerbung_seat_already_answered"]);
@@ -79,8 +75,8 @@ export const answerKontakt = action({
   boxes: ["birth_date"],
   run: async (answer) => {
     if (answer.act === "secondary") return ended({ answer: "declined", token: answer.token }, "objected");
-    const { token, birth_date: birthDate, whatsapp, media, text_versions } = answer;
-    return ended({ answer: "given", token, birth_date: birthDate, whatsapp, media, text_versions }, "confirmed");
+    const { act: _, ...confirmation } = answer;
+    return ended({ answer: "given", ...confirmation }, "confirmed");
   },
 });
 

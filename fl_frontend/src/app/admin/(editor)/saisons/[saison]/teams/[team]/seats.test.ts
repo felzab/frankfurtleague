@@ -12,7 +12,7 @@ const person = (first_name: string, confirmed_at: string | null = null): FLKonta
   last_name: "Muster",
   email: `${first_name.toLowerCase()}@example.com`,
   phone: "069 90009123",
-  einwilligung: { scope: "kontakt_data", confirmed_at, media: false },
+  einwilligung: { confirmed_at, whatsapp: false, website_media: false, instagram_media: false },
 });
 
 const link = (overrides: Partial<FLSaisonTeamConfirmationView>): FLSaisonTeamConfirmationView => ({
@@ -72,11 +72,12 @@ describe("a seat's consent answers", () => {
 
   it("reads a confirmed person's WhatsApp and photographs answers", () => {
     const anna = person("Anna", "2026-10-02");
-    const given: FLKontaktpersonAdmin = { ...anna, einwilligung: { ...anna.einwilligung, scope: "kontakt_data_whatsapp", media: true } };
+    const given: FLKontaktpersonAdmin = { ...anna, einwilligung: { ...anna.einwilligung, whatsapp: true, website_media: true } };
 
     expect(factsOf(given)).toStrictEqual([
-      { label: EINWILLIGUNG.whatsapp, value: EINWILLIGUNG.yes },
-      { label: EINWILLIGUNG.media, value: EINWILLIGUNG.yes },
+      { label: EINWILLIGUNG.choice.website_media, value: EINWILLIGUNG.yes },
+      { label: EINWILLIGUNG.choice.instagram_media, value: EINWILLIGUNG.no },
+      { label: EINWILLIGUNG.choice.whatsapp, value: EINWILLIGUNG.yes },
     ]);
   });
 

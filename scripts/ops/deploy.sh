@@ -40,6 +40,8 @@ TAG_RE='^sha-[0-9a-f]{7}$'
 # a service's own healthcheck judges it before the wait gives up on it.
 WAIT_S=180
 
+SITE=https://frankfurtleague.de
+
 tag=""
 for arg in "$@"; do
   case "$arg" in
@@ -203,7 +205,7 @@ read_failure() {
   fi
 }
 
-# The check below reports on a build already judged live, so it warns and never ends the run.
+# The checks below report on a build already judged live, so they warn and never end the run.
 
 # The frontend serves over an index of the sign-in store it could not build, logging an
 # `auth.index_unbuilt` line only a reader of its log sees.
@@ -219,6 +221,17 @@ docs/ops/runbooks.md section 14."
   warn "the frontend serves without an index of the sign-in store it could not build. Each line's code
 says what to do in docs/ops/runbooks.md section 14:
 ${unbuilt}"
+}
+
+# Two pages as a visitor meets them, through Cloudflare: container health says nothing of a page.
+warn_unopened_pages() {
+  local missing page
+  missing="$(pages_not_whole "$SITE")"
+  if [[ -z "$missing" ]]; then ok "the start page and the season's open"; return 0; fi
+  while IFS= read -r page; do
+    warn "Did not open whole: ${page}. Open it in a browser: where it fails there too, docs/ops/runbooks.md
+section 1, When a run fails, says how to go on. The build stays live."
+  done <<<"$missing"
 }
 
 step "Starting ${tag}"
@@ -271,6 +284,10 @@ loads and fails on."
         pin "$tag" || die "${tag} is live and healthy under this checkout's nginx configuration, but .env could not be
 written, its account above, so a later failing run would not name it as the way back. Once the cause is
 fixed, deploy it again to pin it:  ./scripts/ops/deploy.sh ${tag}"
+        # After the pin, since the look can take minutes and an interrupt in it must not leave the
+        # build before pinned under this one.
+        step "Two pages, as a visitor opens them"
+        warn_unopened_pages
         ok "${tag} is live.${prev:+ The build before it was ${prev}.}"
         exit 0
       fi

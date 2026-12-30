@@ -3,28 +3,20 @@ import { screen } from "@testing-library/react";
 import { describe, expect, it, onTestFinished } from "vitest";
 
 import { ROUTES } from "@/core/routes";
-import { ListQueryScope, ListSpiele } from "@/kit/ListTable";
+import { ListQueryScope } from "@/kit/ListTable";
 import { serveBackend } from "@/test-support/backend";
 import { renderUnderNext } from "@/test-support/nextContexts";
 import { doubleNextRequest } from "@/test-support/nextRequest";
+import { FRAME_2027, side, SPIEL } from "@/test-support/spielFixtures";
 
-import type { FLSaisonFrameResponse, FLSpielJoined, FLSpielplanResponse } from "@/core/generated/client/types";
+import type { FLSpielJoined, FLSpielplanResponse } from "@/core/generated/client/types";
 import type { ListPage } from "@/kit/ListPage";
 import type { ComponentProps, ReactElement } from "react";
 
-const team = (id: string, name: string) => ({
-  team_id: id.repeat(24),
-  name,
-  shorthand: name.slice(0, 3).toUpperCase(),
-  gruppe: "A" as const,
-  logo_id: null,
-  exited: null,
-  tore: null,
-});
-const GOETHE = team("a", "Goethe");
-const HELMHOLTZ = team("b", "Helmholtz");
-const LESSING = team("c", "Lessing");
-const KLEIST = team("d", "Kleist");
+const GOETHE = side("a".repeat(24), "Goethe");
+const HELMHOLTZ = side("b".repeat(24), "Helmholtz");
+const LESSING = side("c".repeat(24), "Lessing");
+const KLEIST = side("d".repeat(24), "Kleist");
 
 const spiel = (
   nr: number,
@@ -33,24 +25,13 @@ const spiel = (
   team1: typeof GOETHE,
   team2: typeof GOETHE,
 ): FLSpielJoined => ({
-  id: String(nr).repeat(24).slice(0, 24),
-  saison_id: "2027",
+  ...SPIEL,
+  id: String(nr).repeat(24),
   saison_phase: phase,
   spiel_nr: nr,
   spieltag_id: spieltag,
-  date: null,
-  time: null,
-  ergebnis: null,
-  elfmeterschiessen: null,
-  sonderereignis: null,
-  ansetzung_confirmed: null,
-  for_third_place: false,
-  spielort: null,
-  schiedsrichter: null,
   team1,
   team2,
-  team1_quelle: null,
-  team2_quelle: null,
 });
 
 /** The final's matches are served by fixture number, against the order of their kick-offs. */
@@ -71,12 +52,7 @@ const SPIELPLAN = {
   ].map((spieltag) => ({ ...spieltag, saison_id: "2027", start: null, end: null, version: 1 })),
 } as FLSpielplanResponse;
 
-const FRAME = {
-  saisons: [{ id: "2027", start_date: "2026-09-01", end_date: "2027-06-30", status: "active" }],
-  active_saison_id: "2027",
-} satisfies FLSaisonFrameResponse;
-
-const ANSWERS: Readonly<Record<string, unknown>> = { "/saisons/frame": FRAME, "/saisons/2027/spielplan": SPIELPLAN };
+const ANSWERS: Readonly<Record<string, unknown>> = { "/saisons/frame": FRAME_2027, "/saisons/2027/spielplan": SPIELPLAN };
 
 serveBackend(({ method, path }) => (method === "GET" ? ANSWERS[path] : undefined));
 doubleNextRequest();
@@ -84,16 +60,10 @@ doubleNextRequest();
 const { default: SpielSearchPage } = await import("./page");
 
 async function found(typed: string) {
-  const page = SpielSearchPage({ params: Promise.resolve({ saison: "2027" }), searchParams: Promise.resolve({}) }) as ReactElement<
+  const page = (await SpielSearchPage({ params: Promise.resolve({ saison: "2027" }), searchParams: Promise.resolve({}) })) as ReactElement<
     ComponentProps<typeof ListPage>
   >;
-  const { list } = page.props;
-  if (list.kind !== "spiele") throw new Error("the Spielsuche lists matches");
-  const { unmount } = renderUnderNext(
-    <ListQueryScope initial={typed}>
-      <ListSpiele {...await list.content} />
-    </ListQueryScope>,
-  );
+  const { unmount } = renderUnderNext(<ListQueryScope initial={typed}>{page.props.children}</ListQueryScope>);
   onTestFinished(unmount);
   return screen.getAllByRole("link").map((card) => card.getAttribute("href"));
 }

@@ -1,17 +1,18 @@
 import { CardFold } from "./CardFold";
-import { Link } from "./Link";
+import { Run } from "./Link";
 
-import type { Copy, TextLink } from "@/core/copy";
+import type { Copy } from "@/core/copy";
+import type { ProseText } from "./Link";
 
 type Question = {
   question: Copy;
-  answer: ReadonlyArray<Copy | TextLink>;
+  answer: ProseText;
 };
 
 /** A section's questions, each folding its answer on its own, so opening one never moves the one just pressed. */
 export function QuestionFolds({ items }: { items: ReadonlyArray<Question> }) {
   return (
-    <div className="grid gap-3">
+    <div className="grid gap-3 print:block print:*:mb-3">
       {items.map(({ question, answer }) => (
         <CardFold
           key={question}
@@ -19,18 +20,7 @@ export function QuestionFolds({ items }: { items: ReadonlyArray<Question> }) {
           level={3}>
           {/* The padding is the paragraph's, since a folded body still draws its own. */}
           <p className="max-w-measure p-4 text-sm">
-            {answer.map((part) =>
-              typeof part === "string" ? (
-                part
-              ) : (
-                <Link
-                  key={part.href}
-                  href={part.href}
-                  placement="text"
-                  label={part.label}
-                />
-              ),
-            )}
+            <Run text={answer} />
           </p>
         </CardFold>
       ))}

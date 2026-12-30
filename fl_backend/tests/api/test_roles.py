@@ -14,7 +14,7 @@ from tests.database import held_corpus, shared_client
 from tests.documents import (
     AUSTRITT,
     EINWILLIGUNG,
-    SCHIEDSRICHTER_TEXT_VERSIONS,
+    SCHIEDSRICHTER_TEXT_VERSION,
     kontaktperson_document,
     own_einwilligung_document,
     saison_team_document,
@@ -22,7 +22,6 @@ from tests.documents import (
     school_year_saison_document,
     spieler_document,
 )
-from tests.records import record_collections
 from tests.worker import worker_database
 
 DATABASE_NAME = worker_database("fl_roles_test")
@@ -124,7 +123,7 @@ def _schiedsrichter(schiedsrichter_id: ObjectId, email: str, name: str, **fields
 
 
 # A referee's record as their own confirmation leaves it.
-CONFIRMED: dict[str, Any] = own_einwilligung_document(text_versions=SCHIEDSRICHTER_TEXT_VERSIONS, confirmed_at=STAMP)
+CONFIRMED: dict[str, Any] = own_einwilligung_document(text_version=SCHIEDSRICHTER_TEXT_VERSION, confirmed_at=STAMP)
 
 
 async def _seed(database: AsyncDatabase) -> None:
@@ -223,7 +222,7 @@ async def seeded_league(mongo_replica_set_url: str) -> AsyncIterator[str]:
 
 
 async def _ask(database: AsyncDatabase, email: str, session: AsyncClientSession) -> FLSubject:
-    return await roles_of(email, record_collections(database), session=session)
+    return await roles_of(email, database, session=session)
 
 
 async def answered(url: str, email: str) -> FLSubject:

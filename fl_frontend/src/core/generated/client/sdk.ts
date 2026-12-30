@@ -19,7 +19,6 @@ import type {
   FLAcceptBewerbungPayload,
   FLAccountAddressChangeResponse,
   FLAccountEinwilligungenResponse,
-  FLAccountEinwilligungPayload,
   FLAccountErasureViewResponse,
   FLActionLogByOptionsResponse,
   FLActionLogFilterPayload,
@@ -30,9 +29,6 @@ import type {
   FLAddressChangeAdminPayload,
   FLAddressChangeAnswerPayload,
   FLAddressChangeAnswerResponse,
-  FLAddressChangeMovesDonePayload,
-  FLAddressChangeMovesResponse,
-  FLAddressChangeStopResponse,
   FLAddressChangeSweepResponse,
   FLAddressChangeViewEnded,
   FLAddressChangeViewNew,
@@ -61,12 +57,10 @@ import type {
   FLErasurePayload,
   FLErasureSweepResponse,
   FLErasureViewResponse,
-  FLGrantHandoverPassResponse,
   FLGrantRemovedResponse,
   FLGrantsListResponse,
   FLInvitationMailPayload,
   FLInvitationMailResponse,
-  FLInvitationMintResponse,
   FLInvitationsMailResponse,
   FLInvitationViewResponse,
   FLKaderResponse,
@@ -77,6 +71,7 @@ import type {
   FLOpenRegistrierungenResponse,
   FLOutboxEventPayload,
   FLOutboxEventResponse,
+  FLOutboxHandoutPayload,
   FLOutboxHandoutResponse,
   FLOutboxResultPayload,
   FLOutboxResultResponse,
@@ -123,10 +118,10 @@ import type {
   FLSaisonsAdminListResponse,
   FLSaisonStagesResponse,
   FLSaisonTeamsResponse,
-  FLSchiedsrichterAccountEinwilligungPayload,
   FLSchiedsrichterConfirmationPayload,
   FLSchiedsrichterConfirmationViewConfirmed,
   FLSchiedsrichterConfirmationViewValid,
+  FLSchiedsrichterEinwilligungPayload,
   FLSchiedsrichterListResponse,
   FLSchiedsrichterReactivateResponse,
   FLSchiedsrichterSingleResponse,
@@ -142,6 +137,7 @@ import type {
   FLSpielbestaetigungTeamAnswerPayload,
   FLSpieleAdminSingleResponse,
   FLSpielerAdminListResponse,
+  FLSpielerEinwilligungPayload,
   FLSpielerSaisonAdminResponse,
   FLSpielerSaisonSelfResponse,
   FLSpieleSpielplanAdminResponse,
@@ -197,30 +193,13 @@ const getHeaders = (
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit["headers"], Record<string, unknown>>;
 };
 
-export const getAccountDeleteAddressChangeUrl = () => {
-  return `/api/account/address_change`;
-};
-
-/**
- * Stop the change pending on the signed-in address at any step, its new address going; a holder's change in its wait tells every holder.
- * @summary Stop the address change pending on the signed-in person
- */
-export const accountDeleteAddressChange = async (options?: Parameters<typeof adminKeyTransport>[1]): Promise<void> => {
-  return adminKeyTransport<void>(getAccountDeleteAddressChangeUrl(), {
-    ...options,
-    method: "DELETE",
-  });
-};
-
 export const getAccountGetAddressChangeUrl = () => {
   return `/api/account/address_change`;
 };
 
 /**
- * The change pending on the signed-in address, null where none is.
- *
- * The pending address is served whole only where the person typed it, and masked where an administrator started the change.
- * @summary The address change pending on a signed-in person
+ * The change an administrator started for the signed-in address, its new address masked; null where none runs.
+ * @summary The address change an administrator started for a signed-in person
  */
 export const accountGetAddressChange = async (options?: Parameters<typeof adminKeyTransport>[1]): Promise<FLAccountAddressChangeResponse> => {
   return adminKeyTransport<FLAccountAddressChangeResponse>(getAccountGetAddressChangeUrl(), {
@@ -236,12 +215,11 @@ export const getAccountPostAddressChangeUrl = (params?: AccountPostAddressChange
 };
 
 /**
- * Start a change of the address the person signs in on: the address on file is mailed a link, and its confirmation mails the new one.
+ * Move everything the signed-in address holds to a new one at once, ending any change an administrator started for it.
  *
- * Everything the address holds moves once the new address confirms, after a wait where it holds a grant; declining
- * either link ends the change, and a live change of the address is replaced. A `dry_run` is refused as the start would
- * be, and writes nothing where it would land.
- * @summary Start a change of the signed-in person's address
+ * The caller has proved both mailboxes by a code sent to each. A `dry_run` writes nothing and leaves out whether the new
+ * address is taken, which only its proven mailbox may learn.
+ * @summary Move a signed-in person to a new address
  */
 export const accountPostAddressChange = async (
   fLEmailPayload: FLEmailPayload,
@@ -384,8 +362,7 @@ export const getAddressChangePostAddressChangeAnswerUrl = () => {
 /**
  * Record whether the mailbox this link was sent to is the person's: `confirmed` confirms it, `declined` ends the change.
  *
- * The new mailbox's confirmation moves everything the address holds unless the change waits, as `effective` and
- * `effective_from` say; the address on file's confirmation of the person's own change only mails the new mailbox its link.
+ * A confirmed change takes effect once its waiting period ends, at `effective_from`; the address on file's link only stops it.
  * @summary Confirm or decline a pending address
  */
 export const addressChangePostAddressChangeAnswer = async (
@@ -406,15 +383,13 @@ export const getAddressChangePostAddressChangeStopUrl = () => {
 
 /**
  * Stop the change the address on file was mailed about, its new address going, at any time until the change ends.
- *
- * The person's own change offers this link no stop until its address on file confirmed it.
  * @summary Stop a pending address change
  */
 export const addressChangePostAddressChangeStop = async (
   fLTokenPayload: FLTokenPayload,
   options?: Parameters<typeof baseKeyTransport>[1],
-): Promise<FLAddressChangeStopResponse> => {
-  return baseKeyTransport<FLAddressChangeStopResponse>(getAddressChangePostAddressChangeStopUrl(), {
+): Promise<void> => {
+  return baseKeyTransport<void>(getAddressChangePostAddressChangeStopUrl(), {
     ...options,
     method: "POST",
     headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
@@ -465,45 +440,6 @@ export const addressChangeSweepAddressChange = async (
   return systemKeyPassTransport<FLAddressChangeSweepResponse>(getAddressChangeSweepAddressChangeUrl(), {
     ...options,
     method: "POST",
-  });
-};
-
-export const getAddressChangeGetAddressChangeMovesUrl = () => {
-  return `/api/address_change/sweep/moves`;
-};
-
-/**
- * The ended changes still owing to carry a sign-in account to their new address, oldest first and a page at a time.
- *
- * The caller reports the ones it moved to `POST /address_change/sweep/moves/done`, and the next call lists the rest again.
- * @summary List the sign-in accounts the effects still owe to carry
- */
-export const addressChangeGetAddressChangeMoves = async (
-  options?: Parameters<typeof systemKeyTransport>[1],
-): Promise<FLAddressChangeMovesResponse> => {
-  return systemKeyTransport<FLAddressChangeMovesResponse>(getAddressChangeGetAddressChangeMovesUrl(), {
-    ...options,
-    method: "GET",
-  });
-};
-
-export const getAddressChangePostAddressChangeMovesDoneUrl = () => {
-  return `/api/address_change/sweep/moves/done`;
-};
-
-/**
- * Take the owed carry off each named change; an id owing none is left alone.
- * @summary Take the carries done off their changes
- */
-export const addressChangePostAddressChangeMovesDone = async (
-  fLAddressChangeMovesDonePayload: FLAddressChangeMovesDonePayload,
-  options?: Parameters<typeof systemKeyTransport>[1],
-): Promise<void> => {
-  return systemKeyTransport<void>(getAddressChangePostAddressChangeMovesDoneUrl(), {
-    ...options,
-    method: "POST",
-    headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
-    body: JSON.stringify(fLAddressChangeMovesDonePayload),
   });
 };
 
@@ -642,7 +578,7 @@ export const getBanListGetBanListEntriesUrl = () => {
 };
 
 /**
- * Every ban, newest first, with the address, why, on which day and the last season it covers.
+ * Every ban, newest first, with the address, why, since which day and until which.
  * @summary List the banned addresses
  */
 export const banListGetBanListEntries = async (options?: Parameters<typeof adminKeyTransport>[1]): Promise<FLBanListResponse> => {
@@ -661,7 +597,7 @@ export const getBanListPostBanListEntryUrl = (params?: BanListPostBanListEntryPa
 /**
  * Ban an address: it cannot sign in, and no mail leaves for it but the ban's own notice, sent where `notify` is set.
  *
- * The ban runs a fixed number of seasons past the running one, and it and its reason outlive the person's erasure.
+ * The ban runs a fixed number of years, to 31 December, and it and its reason outlive the person's erasure.
  * @summary Ban an email address
  */
 export const banListPostBanListEntry = async (
@@ -848,7 +784,7 @@ export const getBewerbungenAcceptBewerbungUrl = (bewerbungId: string) => {
 /**
  * Accept an application once every contact person confirmed their seat, entering its club into the season and creating it for a new school.
  *
- * It cannot be undone, as an entered club leaves only by an `austritt`, and every person of the application is mailed
+ * It cannot be undone: an entered club leaves only by an `austritt` or a replacement. Every person of the application is mailed
  * the acceptance, with the note verbatim where one is given.
  * @summary Accept a Bewerbung and enter the school into the season
  */
@@ -870,7 +806,7 @@ export const getBewerbungenDeclineBewerbungUrl = (bewerbungId: string) => {
 };
 
 /**
- * Decline an application with the reason given, mailed verbatim to each person the application mailed.
+ * Decline an application, mailing each person it mailed, and the reason verbatim to those who confirmed their seat.
  *
  * What the school submitted stays as it was, the record the decision was taken against.
  * @summary Decline a Bewerbung
@@ -893,8 +829,8 @@ export const getBewerbungenPatchEinwilligungUrl = (bewerbungId: string) => {
 };
 
 /**
- * Withdraw the signed-in person's WhatsApp and media consents on every seat they hold on this pending application; a grant is refused.
- * @summary Withdraw a seat holder's own WhatsApp and media consent on a pending Bewerbung
+ * Withdraw the consents the signed-in person moved, on every seat they hold on this pending application; a grant is refused.
+ * @summary Withdraw a seat holder's own consents on a pending Bewerbung
  */
 export const bewerbungenPatchEinwilligung = async (
   bewerbungId: string,
@@ -965,9 +901,7 @@ export const getGrantsGetGrantsUrl = () => {
 };
 
 /**
- * Every grant by address: its tier, when it holds, and when a handover to it completes.
- *
- * A future `effective_from` is an addition still waiting, and `owner_from` a handover still waiting.
+ * Every grant by address: its tier and when it holds, a future `effective_from` being an addition still waiting.
  * @summary List who may enter the administration
  */
 export const grantsGetGrants = async (options?: Parameters<typeof adminKeyTransport>[1]): Promise<FLGrantsListResponse> => {
@@ -1003,23 +937,6 @@ export const grantsPostGrant = async (
   });
 };
 
-export const getGrantsPostHandoverPassUrl = () => {
-  return `/api/grants/handover`;
-};
-
-/**
- * Move the owner role to the row whose `owner_from` has passed, the old owner staying an administrator, and tell every holder.
- *
- * Late rather than early where a pass is missed: nothing moves until one runs, and a quiet pass writes nothing.
- * @summary Complete a handover whose wait has ended
- */
-export const grantsPostHandoverPass = async (options?: Parameters<typeof systemKeyTransport>[1]): Promise<FLGrantHandoverPassResponse> => {
-  return systemKeyTransport<FLGrantHandoverPassResponse>(getGrantsPostHandoverPassUrl(), {
-    ...options,
-    method: "POST",
-  });
-};
-
 export const getGrantsDeleteGrantUrl = (grantId: string) => {
   return `/api/grants/${encodeURIComponent(String(grantId))}`;
 };
@@ -1040,21 +957,6 @@ export const grantsDeleteGrant = async (
   });
 };
 
-export const getGrantsDeleteHandoverUrl = (grantId: string) => {
-  return `/api/grants/${encodeURIComponent(String(grantId))}/handover`;
-};
-
-/**
- * Stop a waiting handover, the role staying with the owner; only the owner stops one, and every holder in effect is told.
- * @summary Stop a waiting handover
- */
-export const grantsDeleteHandover = async (grantId: string, options?: Parameters<typeof adminKeyTransport>[1]): Promise<void> => {
-  return adminKeyTransport<void>(getGrantsDeleteHandoverUrl(grantId), {
-    ...options,
-    method: "DELETE",
-  });
-};
-
 export const getGrantsPostHandoverUrl = (grantId: string, params?: GrantsPostHandoverParams) => {
   const stringifiedParams = serializeQuery(params);
 
@@ -1064,10 +966,9 @@ export const getGrantsPostHandoverUrl = (grantId: string, params?: GrantsPostHan
 };
 
 /**
- * Start handing the owner role to an administrator in effect, completing once its wait has passed; the owner stays the owner until then.
+ * Hand the owner role to an administrator in effect, at once, the old owner staying an administrator; every holder is told.
  *
- * Only the owner starts one, and every holder in effect is told the date it completes on. A `dry_run` is refused as
- * the handover would be, and writes nothing.
+ * Only the owner hands it over. A `dry_run` is refused as the handover would be, and writes nothing.
  * @summary Hand the owner role over to an administrator
  */
 export const grantsPostHandover = async (
@@ -1108,10 +1009,10 @@ export const getIdentitySweepErasureUrl = () => {
 };
 
 /**
- * Delete the pupils whose last squad season is over by a whole season, one at a time, and answer what went.
+ * Delete each pupil once the year after their last squad season has ended, one at a time, and answer what went.
  *
  * A pupil whose erasure fails is counted in `failed` and stays due, and those the call's deadline leaves are the next pass's.
- * @summary Delete the pupils the season-after rule makes due
+ * @summary Delete the pupils whose last squad season and the year after it are over
  */
 export const identitySweepErasure = async (options?: Parameters<typeof systemKeyPassTransport>[1]): Promise<FLErasureSweepResponse> => {
   return systemKeyPassTransport<FLErasureSweepResponse>(getIdentitySweepErasureUrl(), {
@@ -1187,8 +1088,7 @@ export const getIdentityGetAccountErasureViewUrl = () => {
 /**
  * What `POST /identity/self/erasure` would remove or empty for the signed-in address, by kind and by name, and nothing else.
  *
- * Another address's pending change naming this one is counted and not named once its link has reached this mailbox,
- * since its records are not this address's until it takes effect.
+ * Another address's pending change naming this one is counted and not named, since its records are not this address's until it takes effect.
  * @summary Show what an erasure of the signed-in address would remove
  */
 export const identityGetAccountErasureView = async (
@@ -1301,13 +1201,18 @@ export const getOutboxPostHandoutUrl = () => {
  * Claim a page of the mails owed now, the sign-in library's first, and hand each out with the link minted for it.
  *
  * The caller sends each under the idempotency key its `attempt` names and reports every outcome with `lease` before the
- * lease lapses, after which the next claim hands the mail out again.
+ * lease lapses, after which the next claim hands the mail out again. A mail handed back after `began_at` is left out.
  * @summary Claim the mails owed now and hand them out
  */
-export const outboxPostHandout = async (options?: Parameters<typeof systemKeyTransport>[1]): Promise<FLOutboxHandoutResponse> => {
+export const outboxPostHandout = async (
+  fLOutboxHandoutPayload: FLOutboxHandoutPayload,
+  options?: Parameters<typeof systemKeyTransport>[1],
+): Promise<FLOutboxHandoutResponse> => {
   return systemKeyTransport<FLOutboxHandoutResponse>(getOutboxPostHandoutUrl(), {
     ...options,
     method: "POST",
+    headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
+    body: JSON.stringify(fLOutboxHandoutPayload),
   });
 };
 
@@ -1318,9 +1223,9 @@ export const getOutboxPostResultUrl = () => {
 /**
  * Settle the named mail by its send's outcome where the named claim still holds it, answering `ignored` for a mail it does not hold.
  *
- * `held` reports a deployment that sends no mail, `abandon` a refusal every send would meet (any 4xx but a 429), and
- * `retry` a 429, a 5xx or a send that never reached the provider, which hands the mail back unless it is a sign-in
- * code, a deletion link or past its deadline.
+ * `held` reports a deployment that sends no mail, `abandon` a refusal this mail would meet on every send, and `retry` a
+ * failure of the account or the way to the provider (a 401, a 403, a 429, a 5xx or no answer), which hands the mail back
+ * unless it is a sign-in code, a deletion link or past its deadline.
  * @summary Settle one mail a claim handed out
  */
 export const outboxPostResult = async (
@@ -1663,11 +1568,11 @@ export const getRegistrierungenSweepRegistrierungenUrl = () => {
 };
 
 /**
- * Erase each season's due registrations, as of today in Europe/Berlin.
+ * Erase each season's due registrations, as of today in Europe/Berlin, and remind the teams a pupil waits on.
  *
  * A declined one goes once its wait after the decision has run out, an unconfirmed one past its deadline, and every one
- * still undecided once the season is `past`; a clock whose erasure fails is counted in `failed` and met again next pass.
- * @summary Run every season's registration retention clocks
+ * still undecided once the season is `past` or its year over; a clock whose erasure fails is counted in `failed` and met again next pass.
+ * @summary Run every season's registration clocks
  */
 export const registrierungenSweepRegistrierungen = async (
   options?: Parameters<typeof systemKeyPassTransport>[1],
@@ -1756,21 +1661,21 @@ export const getRegistrierungenPatchEinwilligungUrl = (registrierungId: string) 
 };
 
 /**
- * Withdraw the publication scope or the media consent the signed-in pupil gave on their own pending registration.
+ * Withdraw the consents the signed-in pupil moved on their own pending registration.
  *
- * A grant is refused, and a request moving neither choice writes nothing.
- * @summary Withdraw a pupil's own publication and media consent on their pending registration
+ * A grant is refused, and a request moving no choice writes nothing.
+ * @summary Withdraw a pupil's own consents on their pending registration
  */
 export const registrierungenPatchEinwilligung = async (
   registrierungId: string,
-  fLAccountEinwilligungPayload: FLAccountEinwilligungPayload,
+  fLSpielerEinwilligungPayload: FLSpielerEinwilligungPayload,
   options?: Parameters<typeof adminKeyTransport>[1],
 ): Promise<void> => {
   return adminKeyTransport<void>(getRegistrierungenPatchEinwilligungUrl(registrierungId), {
     ...options,
     method: "PATCH",
     headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
-    body: JSON.stringify(fLAccountEinwilligungPayload),
+    body: JSON.stringify(fLSpielerEinwilligungPayload),
   });
 };
 
@@ -1781,8 +1686,7 @@ export const getSaisonsGetSaisonsAdminUrl = () => {
 /**
  * Every season, the newest first and the `future` ones included, each with its start, play and decision states and its counts.
  *
- * `next_saison_id` is the id the next create mints, and `refusals.create` the code that create would be refused with
- * now, or null.
+ * `refusals.create` is the code a create would be refused with now, or null.
  * @summary Every Saison for the admin surfaces
  */
 export const saisonsGetSaisonsAdmin = async (options?: Parameters<typeof adminKeyTransport>[1]): Promise<FLSaisonsAdminListResponse> => {
@@ -1799,7 +1703,7 @@ export const getSaisonsPostSaisonUrl = () => {
 /**
  * Create the next season, always `future`, from its two days.
  *
- * Its id follows the newest stored season's and its rules carry on from it, its two windows start closed, and a league
+ * Its id is their year, after every stored season's, its rules carry on from the newest, its two windows start closed, and a league
  * holds at most one planned season.
  * @summary Create a Saison
  */
@@ -1852,12 +1756,11 @@ export const getSaisonsSweepSaisonRetentionUrl = () => {
 };
 
 /**
- * Clear each season's contact blocks once a later season has ended, and each seat past its own day unconfirmed before.
+ * Delete each ban past its last day, each season's personal data once the year after it ends, and each seat past its own day unconfirmed.
  *
- * Once a later season has ended, its fixture answers and match reports keep the league's record alone and its match
- * pictures are deleted. A row or a season that cannot be written is passed over, counted in `failed` and met again by
- * the next pass.
- * @summary Run every season's retention clocks over its season rows, fixture answers, match reports and match pictures
+ * A season's contact blocks, registration links and match pictures go, and its fixture answers and match reports keep the
+ * league's record alone. What cannot be written is counted in `failed` and met again by the next pass.
+ * @summary Run the bans' clock and every season's over what it holds of people
  */
 export const saisonsSweepSaisonRetention = async (
   options?: Parameters<typeof systemKeyPassTransport>[1],
@@ -1897,7 +1800,7 @@ export const getSaisonsPatchSaisonUrl = (saisonId: string) => {
  * Save a season's dates and rules on the `version` it was read at, answering the version stored.
  *
  * What a started or drawn season has fixed is refused, as is a rule narrowed below what it holds; the start date is
- * fixed once a fixture has taken place, and moves later only while no club's exit is stored.
+ * fixed once a fixture has taken place.
  * @summary Update a Saison's dates and rules
  */
 export const saisonsPatchSaison = async (
@@ -1938,7 +1841,7 @@ export const getSaisonsSwapGruppenUrl = (saisonId: string) => {
  * Exchange the groups of two clubs entered in this season, as one write.
  *
  * Every group fixture fielding either club has that side rewritten with it, so each group stays a round robin; neither
- * `tore` nor `austritt` moves. Each party a lifted call-off told a fixture is on is told what the exchange means for it.
+ * `tore` nor `austritt` moves.
  * @summary Exchange two teams' groups
  */
 export const saisonsSwapGruppen = async (
@@ -2039,9 +1942,10 @@ export const getSaisonsDeleteSpielplanUrl = (saisonId: string) => {
 };
 
 /**
- * Return the season to undrawn: its matchdays and fixtures, their confirmations, reports, line-ups and pictures, and the draw's day.
+ * Return the season to undrawn: its matchdays and fixtures with their bookings, confirmations, line-ups and pictures, and the draw's day.
  *
- * Undoing the draw reopens the shape rules to an edit and the groups to an entry.
+ * Refused from an active season's first day on, and while a match holds a result, a call-off, a side set by hand or a
+ * report. Undoing the draw reopens the shape rules to an edit and the groups to an entry.
  * @summary Undraw this Saison's Spielplan
  */
 export const saisonsDeleteSpielplan = async (saisonId: string, options?: Parameters<typeof adminKeyTransport>[1]): Promise<void> => {
@@ -2335,11 +2239,11 @@ export const getSchiedsrichterSweepSchiedsrichterUrl = () => {
 };
 
 /**
- * Clear who looked at each licence past its last day, then erase each referee entry nobody confirmed once its link's last day is over.
+ * Erase each entry nobody confirmed in time and each referee no kept season books.
  *
  * Each goes as a person's own erasure takes a referee entry, one at a time, and one whose erasure fails is counted in
  * `failed` and stays due for the next pass, as do those the call's deadline leaves.
- * @summary Erase the referee entries whose link lapsed unanswered, and who looked at a lapsed licence
+ * @summary Erase the referees due
  */
 export const schiedsrichterSweepSchiedsrichter = async (
   options?: Parameters<typeof systemKeyPassTransport>[1],
@@ -2473,21 +2377,21 @@ export const getSchiedsrichterPatchEinwilligungUrl = (schiedsrichterId: string) 
 };
 
 /**
- * Set the two choices of one of the signed-in referee's own consent records: the publication scope and the media consent.
+ * Set the consents the signed-in referee moved on one of their own records.
  *
- * The public fixture list reads the scope off this row, so the caller drops its cached copy after a successful answer.
- * @summary Change a signed-in referee's own publication and media consent
+ * The public fixture list reads the name's consent off this row, so the caller drops its cached copy after a successful answer.
+ * @summary Change a signed-in referee's own consents
  */
 export const schiedsrichterPatchEinwilligung = async (
   schiedsrichterId: string,
-  fLSchiedsrichterAccountEinwilligungPayload: FLSchiedsrichterAccountEinwilligungPayload,
+  fLSchiedsrichterEinwilligungPayload: FLSchiedsrichterEinwilligungPayload,
   options?: Parameters<typeof adminKeyTransport>[1],
 ): Promise<void> => {
   return adminKeyTransport<void>(getSchiedsrichterPatchEinwilligungUrl(schiedsrichterId), {
     ...options,
     method: "PATCH",
     headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
-    body: JSON.stringify(fLSchiedsrichterAccountEinwilligungPayload),
+    body: JSON.stringify(fLSchiedsrichterEinwilligungPayload),
   });
 };
 
@@ -2556,38 +2460,15 @@ export const spielberichtePutSpielberichtBericht = async (
   });
 };
 
-export const getSpielbestaetigungenEnterStandInZusageUrl = (spielId: string) => {
-  return `/api/spielbestaetigungen/spiele/${encodeURIComponent(String(spielId))}/enter`;
-};
-
-/**
- * Record that the referee booked on a fixture no pass will ask them about, a match-day stand-in, agreed elsewhere.
- *
- * The row about the Ansetzung as it stands is minted answered, the reason saying how it was given, and nobody is mailed.
- * @summary Record the booked referee's Zusage where no request asks them
- */
-export const spielbestaetigungenEnterStandInZusage = async (
-  spielId: string,
-  fLSpielbestaetigungEnterPayload: FLSpielbestaetigungEnterPayload,
-  options?: Parameters<typeof adminKeyTransport>[1],
-): Promise<void> => {
-  return adminKeyTransport<void>(getSpielbestaetigungenEnterStandInZusageUrl(spielId), {
-    ...options,
-    method: "POST",
-    headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
-    body: JSON.stringify(fLSpielbestaetigungEnterPayload),
-  });
-};
-
 export const getSpielbestaetigungenSweepSpielbestaetigungenUrl = () => {
   return `/api/spielbestaetigungen/sweep`;
 };
 
 /**
- * Close, mint and remind each running season's fixture confirmations as of today, owing each mail with its row, and count what it did.
+ * Ask each running season's parties about their fixtures, tell each one what has changed since it was last told, and send the reminders.
  *
- * Each step saves one row or fixture at a time, one that fails passed over and counted in `failed`, and those the call's
- * deadline leaves stay due for the next pass; the `active` seasons alone are walked, each apart.
+ * Each fixture is saved by itself, one that fails passed over and counted in `failed`, and those the call's deadline
+ * leaves stay due for the next pass.
  * @summary Run every running season's fixture confirmation pass
  */
 export const spielbestaetigungenSweepSpielbestaetigungen = async (
@@ -2613,8 +2494,8 @@ export const getSpielbestaetigungenAdoptSpielbestaetigungUrl = (spielbestaetigun
 export const spielbestaetigungenAdoptSpielbestaetigung = async (
   spielbestaetigungId: string,
   options?: Parameters<typeof adminKeyTransport>[1],
-): Promise<void> => {
-  return adminKeyTransport<void>(getSpielbestaetigungenAdoptSpielbestaetigungUrl(spielbestaetigungId), {
+): Promise<FLPatchSpielDataResponse> => {
+  return adminKeyTransport<FLPatchSpielDataResponse>(getSpielbestaetigungenAdoptSpielbestaetigungUrl(spielbestaetigungId), {
     ...options,
     method: "POST",
   });
@@ -2766,17 +2647,16 @@ export const getSpielePatchSpielUrl = (spielId: string, params?: SpielePatchSpie
 /**
  * Save one Spiel wholesale and resolve the season's bracket, answering every fixture the save moved beyond it.
  *
- * A `dry_run` writes nothing and answers the same report, with the later results it would delete, which the save's
- * `voided_ergebnisse` must name back.
+ * A change to who plays a later match is refused while that match's result stands.
  * @summary Update a Spiel
  */
 export const spielePatchSpiel = async (
   spielId: string,
   fLPatchSpielDataPayload: FLPatchSpielDataPayload,
   params?: SpielePatchSpielParams,
-  options?: Parameters<typeof adminKeyDryRunTransport>[1],
+  options?: Parameters<typeof adminKeyTransport>[1],
 ): Promise<FLPatchSpielDataResponse> => {
-  return adminKeyDryRunTransport<FLPatchSpielDataResponse>(getSpielePatchSpielUrl(spielId, params), {
+  return adminKeyTransport<FLPatchSpielDataResponse>(getSpielePatchSpielUrl(spielId, params), {
     ...options,
     method: "PATCH",
     headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
@@ -2811,21 +2691,21 @@ export const getSpielerPatchEinwilligungUrl = () => {
 };
 
 /**
- * Set the two choices of the signed-in address's own pupil consent record: the publication scope and the media consent.
+ * Set the consents the signed-in pupil moved on their own record.
  *
  * Each moved choice is written with its evidence, and the caller drops its cached squad lists after a success, since
- * the scope decides whether a name is served.
- * @summary Change a signed-in pupil's own publication and media consent
+ * the name's consent decides whether it is served.
+ * @summary Change a signed-in pupil's own consents
  */
 export const spielerPatchEinwilligung = async (
-  fLAccountEinwilligungPayload: FLAccountEinwilligungPayload,
+  fLSpielerEinwilligungPayload: FLSpielerEinwilligungPayload,
   options?: Parameters<typeof adminKeyTransport>[1],
 ): Promise<void> => {
   return adminKeyTransport<void>(getSpielerPatchEinwilligungUrl(), {
     ...options,
     method: "PATCH",
     headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
-    body: JSON.stringify(fLAccountEinwilligungPayload),
+    body: JSON.stringify(fLSpielerEinwilligungPayload),
   });
 };
 
@@ -3125,7 +3005,7 @@ export const getSpielortePatchSpielortUrl = (spielortId: string) => {
 /**
  * Save a venue on the `version` it was read at, answering the version stored.
  *
- * Every fixture at the venue shows its new name and `maps_query`, and keeps the `mietpreis` agreed for it.
+ * Every fixture at the venue shows its new name, `maps_query` and `note`, and keeps the `mietpreis` agreed for it.
  * @summary Update a Spielort
  */
 export const spielortePatchSpielort = async (
@@ -3351,12 +3231,12 @@ export const getTeamsPutAustrittUrl = (teamId: string, saisonId: string) => {
 };
 
 /**
- * Record how a team left the season, once: an exit is never lifted and never replaced.
+ * Record how a team left the season, or correct the record that stands, which nothing lifts but a replacement.
  *
- * An exit is taken from the season's start date on, before which the replacement takes a club out, and never on a
- * finished season. The club's confirmed seats and the pupils of its live squad are told, each opponent in a fixture it
- * reaches is told, and each referee told of a match and not asked since is told the booking is lifted.
- * @summary Record a team's exit from a season
+ * An exit is taken from the draw on, before which the replacement takes a club out, and never on a finished season. The
+ * club's open registrations end; its confirmed seats, the pupils of its live squad, those whose confirmed registration
+ * ended and each opponent in a fixture it reaches are told. A correction tells nobody.
+ * @summary Record a team's exit from a season, or correct it
  */
 export const teamsPutAustritt = async (
   teamId: string,
@@ -3377,11 +3257,10 @@ export const getTeamsPatchEinwilligungUrl = (teamId: string, saisonId: string) =
 };
 
 /**
- * Set the signed-in person's two consents on every seat they hold on this team's season row: WhatsApp and media.
+ * Set the consents the signed-in person moved, on every seat they hold on this team's season row.
  *
- * Each choice moves only where it differs from the row as the page served it, so seats answered apart keep their
- * answers to a choice not changed.
- * @summary Change a seat holder's own WhatsApp and media consent on one team's season
+ * A choice sent as null stays as each seat answered it, so seats answered apart keep their answers.
+ * @summary Change a seat holder's own consents on one team's season
  */
 export const teamsPatchEinwilligung = async (
   teamId: string,
@@ -3425,16 +3304,15 @@ export const getTeamsPostInvitationUrl = (teamId: string, saisonId: string) => {
 /**
  * Mint the link a team's players register through, revoking whatever link that team held for this season.
  *
- * The raw link is in this answer and in no other, the row storing only its hash, and it opens for as long as the season's
- * registration window does, judged afresh at each opening.
+ * It opens for as long as the season's registration window does, judged afresh at each opening.
  * @summary Mint this team's registration link for a season
  */
 export const teamsPostInvitation = async (
   teamId: string,
   saisonId: string,
   options?: Parameters<typeof adminKeyTransport>[1],
-): Promise<FLInvitationMintResponse> => {
-  return adminKeyTransport<FLInvitationMintResponse>(getTeamsPostInvitationUrl(teamId, saisonId), {
+): Promise<void> => {
+  return adminKeyTransport<void>(getTeamsPostInvitationUrl(teamId, saisonId), {
     ...options,
     method: "POST",
   });
@@ -3447,8 +3325,7 @@ export const getTeamsPostInvitationMailUrl = (teamId: string, saisonId: string) 
 /**
  * Owe this team's live registration link to every seat whose own person has confirmed it, one mail each, `mailed` counting them.
  *
- * Each mail mints a link of its own at its hand-out, so a copied link stays valid beside them, and a second press on
- * one day owes nothing again.
+ * A second press on one day owes nothing again.
  * @summary Mail this team's live registration link to its confirmed contact seats
  */
 export const teamsPostInvitationMail = async (
@@ -3570,9 +3447,8 @@ export const getTeamsReplaceSaisonTeamUrl = (teamId: string, saisonId: string) =
  * Hand this season's row, and every fixture on it, to another club, keeping the schedule.
  *
  * The row's links are cleared, and its colour and contacts too except where the payload names an application, which
- * brings its people and a colour the payload picks. The outgoing club's live squad rows are retired, and its confirmed
- * seats, those pupils and each party a lifted call-off told its match is on are told what the change of club means
- * for them.
+ * brings its people and a colour the payload picks. The outgoing club's live squad rows are retired and its open
+ * registrations end, and its confirmed seats and those pupils are told that the club is out.
  * @summary Replace a club in a season, keeping its schedule
  */
 export const teamsReplaceSaisonTeam = async (

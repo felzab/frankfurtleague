@@ -11,7 +11,7 @@ import { renderUnderNext } from "@/test-support/nextContexts";
 
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Filters } from "./Filters";
-import { ListCard, ListQueryScope, ListSearchField, ListSpiele, ListTable, ListTiles } from "./ListTable";
+import { ListCard, ListQueryScope, ListSearchField, ListSpiele, ListTable } from "./ListTable";
 
 import type { ActionAnswer } from "@/core/action";
 import type { ReactNode } from "react";
@@ -85,17 +85,6 @@ describe("a list's search", () => {
     expect(screen.queryByText("Goethe-Halle")).toBe(null);
   });
 
-  it("says a search emptied the list, in the list's own plural, rather than that nothing is there yet", async () => {
-    render(
-      <Searched>
-        <ListTable table={TABLE} />
-      </Searched>,
-    );
-    await userEvent.type(screen.getByRole("searchbox"), "Riedberg");
-    expect(screen.getByText(COPY.shared.empty.search(COPY.shared.saison))).toBeTruthy();
-    expect(screen.queryByText(COPY.shared.empty.none(COPY.shared.saison))).toBe(null);
-  });
-
   // The harm: a team's squad, one record by its own noun, reads „Keine Kader für diese Suche.“ where nobody matched.
   it("names the rows a search missed where the list names itself by one noun", async () => {
     const empty = { kind: "none", plural: COPY.shared.kader, one: true, searchPlural: COPY.shared.spieler } as const;
@@ -127,19 +116,19 @@ describe("a list past one read's cap", () => {
     return load;
   };
 
-  it("stays inside the page's filters on the next page, and a filter's change restarts from the first", async () => {
+  it("stays inside the page's filters and its search on the next page, and a filter's change restarts from the first", async () => {
     const load = loading(answered("Zweite Seite"), answered("Dritte Seite"));
     const { rerender } = render(
       <Searched>
         <ListTable
           table={TABLE}
-          more={{ cursor: "2", query: "", carry: { by: "kontakt" }, load }}
+          more={{ cursor: "2", query: "Ost", carry: { by: "kontakt" }, load }}
         />
       </Searched>,
     );
 
     await userEvent.click(screen.getByRole("button", { name: COPY.shared.loadMore }));
-    expect(load).toHaveBeenLastCalledWith({ by: "kontakt", query: "", cursor: "2" });
+    expect(load).toHaveBeenLastCalledWith({ by: "kontakt", query: "Ost", cursor: "2" });
     expect(await screen.findByText("Zweite Seite")).toBeTruthy();
 
     // A filter's change is a new render of the page: its first page, its cursor, its values.
@@ -183,35 +172,10 @@ describe("a list past one read's cap", () => {
     expect(screen.getByText("Sportpark Ost")).toBeTruthy();
     expect(screen.getByRole("button", { name: COPY.shared.loadMore })).toBeTruthy();
   });
-
-  // A next page read past the search would run on with rows the search left out.
-  it("reads its next page inside the search its page read from the address", async () => {
-    const load = loading(answered("Zweite Seite"));
-    render(
-      <Searched>
-        <ListTable
-          table={TABLE}
-          more={{ cursor: "2", query: "Ost", load }}
-        />
-      </Searched>,
-    );
-
-    await userEvent.click(screen.getByRole("button", { name: COPY.shared.loadMore }));
-    expect(load).toHaveBeenLastCalledWith({ query: "Ost", cursor: "2" });
-  });
 });
 
 describe("a list searched in its address", () => {
   const ADDRESS = { name: "q", value: "" };
-  // Next's router, inert but for the replace each case records.
-  const ROUTER = {
-    back: () => undefined,
-    forward: () => undefined,
-    refresh: () => undefined,
-    push: () => undefined,
-    prefetch: () => undefined,
-    bfcacheId: "",
-  };
 
   /** The field over a list searched on the server, under Next's router at `/admin/log?by=…`, its replaces recorded. */
   function drawn(initial = "") {
@@ -223,7 +187,7 @@ describe("a list searched in its address", () => {
           address={{ ...ADDRESS, value: initial }}
         />
       </ListQueryScope>,
-      { router: { ...ROUTER, replace }, pathname: "/admin/log", search: "by=abc" },
+      { router: { replace }, pathname: "/admin/log", search: "by=abc" },
     );
     return replace;
   }
@@ -270,7 +234,7 @@ describe("a list searched in its address", () => {
       options: [{ id: "ban", label: COPY.shared.kader }],
       value: null,
     };
-    renderUnderNext(<Filters filters={[filter]} />, { router: { ...ROUTER, replace }, pathname: "/admin/log", search: "q=Birke" });
+    renderUnderNext(<Filters filters={[filter]} />, { router: { replace }, pathname: "/admin/log", search: "q=Birke" });
 
     // The desktop's row of selects comes first; the phone's sheet holds the same ones.
     const [select] = screen.getAllByRole("button", { name: new RegExp(COPY.shared.saison) });
@@ -319,6 +283,21 @@ describe("the focus once a card's row act takes its own row away", () => {
   });
 });
 
+describe("a card of open work holding more than five rows", () => {
+  // The harm: the card's count stops saying how many are open once the rows are cut to five.
+  it("shows the count of all of them over the five it draws", () => {
+    const rows = Array.from({ length: 15 }, (_, index) => ({ id: String(index), name: { record: `Spiel ${String(index + 1)}` } }));
+    renderUnderNext(
+      <ListCard
+        title={COPY.page.spiele}
+        rows={rows}
+      />,
+    );
+
+    expect(screen.getByText("15")).toBeTruthy();
+  });
+});
+
 /** A match card of the Spielsuche: its row, and the words beyond its two clubs a visitor finds it by. */
 const spiel = (id: string, team1: string, team2: string, words: string) => ({
   row: {
@@ -337,7 +316,7 @@ describe("the Spielsuche's matches", () => {
     render(
       <Searched>
         <ListSpiele
-          spiele={[spiel("s1", "Ahorn", "Kastanie", "Sportplatz Ahornweg Anna Ahrens"), spiel("s2", "Birke", "Linde", "Kunstrasen Eichenhain")]}
+          items={[spiel("s1", "Ahorn", "Kastanie", "Sportplatz Ahornweg Anna Ahrens"), spiel("s2", "Birke", "Linde", "Kunstrasen Eichenhain")]}
           empty={{ kind: "none", plural: COPY.page.spiele }}
         />
       </Searched>,
@@ -353,35 +332,5 @@ describe("the Spielsuche's matches", () => {
 
     await userEvent.type(screen.getByRole("searchbox"), "x");
     expect(screen.getByText(COPY.shared.empty.search(COPY.page.spiele))).toBeTruthy();
-  });
-});
-
-describe("Teams' tiles", () => {
-  const tile = (id: string, name: string, shorthand: string) => ({
-    tile: { name: { record: name }, plaque: { record: shorthand }, logo: null, href: `/saisons/2027/teams/${id}` as const },
-    words: `${name} ${shorthand}`,
-  });
-
-  // A club is known by its Kürzel as much as by its name: the plaques on every match row show the Kürzel alone.
-  it("finds a club by its name or its Kürzel, and says so in the list's words where none holds them", async () => {
-    render(
-      <Searched>
-        <ListTiles
-          tiles={[tile("1", "Elisabethenschule", "ELS"), tile("2", "Birken-Schule", "BKS")]}
-          empty={{ kind: "none", plural: COPY.page.teams }}
-        />
-      </Searched>,
-    );
-
-    await userEvent.type(screen.getByRole("searchbox"), "bks");
-    expect(screen.getByRole("link", { name: /Birken-Schule/ })).toBeTruthy();
-    expect(screen.queryByRole("link", { name: /Elisabethenschule/ })).toBe(null);
-
-    await userEvent.clear(screen.getByRole("searchbox"));
-    await userEvent.type(screen.getByRole("searchbox"), "Elisa");
-    expect(screen.getByRole("link", { name: /Elisabethenschule/ })).toBeTruthy();
-
-    await userEvent.type(screen.getByRole("searchbox"), "x");
-    expect(screen.getByText(COPY.shared.empty.search(COPY.page.teams))).toBeTruthy();
   });
 });

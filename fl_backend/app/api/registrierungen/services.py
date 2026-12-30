@@ -7,12 +7,12 @@ from typing import Any, Final
 from app.api.outbox.schemas import FLOutboxLink, FLOutboxReference, FLRegistrierungLinkData
 from app.api.outbox.services import OwedMail
 from app.api.saisons.services import entry_is_a_nominee
-from app.core.clock import days_after
+from app.core.clock import days_after, end_of_day
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.exceptions import APIError, link_invalid
 from app.shared.einwilligung import is_confirmed
-from app.shared.einwilligung_evidence import TextVersions, compose_initial, compose_renewed
+from app.shared.einwilligung_evidence import FLEinwilligungChoice, compose_initial, compose_renewed
 from app.shared.folding import person_name_key, sign_in_identifier
 from app.shared.links import deadline_passed
 from app.shared.mailbox import mailbox_pattern
@@ -142,6 +142,7 @@ def confirmation_mail(*, registrierung_id: Any, key: str, address: str, team: st
         data=FLRegistrierungLinkData(kind="registrierung_confirmation", team=team, saison_id=saison_id, deadline=deadline),
         reference=registrierung_reference(registrierung_id),
         link=REGISTRIERUNG_LINK,
+        valid_until=end_of_day(deadline),
     )
 
 
@@ -176,8 +177,8 @@ def build_confirmation_filter(*, token_hash: str) -> Mapping[str, Any]:
     return {"confirmation.token_hashes": token_hash}
 
 
-# What the link's view and its answer read: an inclusion, so this base-tier read serves no name, address or hash, a hash
-# no handler reads being a credential carried for nothing.
+# What the link's view and its answer both read: an inclusion, so neither read carries a hash, which no handler reads and
+# which would be a credential carried for nothing.
 CONFIRMATION_FIELDS: Mapping[str, int] = {
     "confirmation.deadline": 1,
     "status": 1,
@@ -186,6 +187,12 @@ CONFIRMATION_FIELDS: Mapping[str, int] = {
     # The stamp alone: nothing the pupil answered reaches the link's view.
     "einwilligung.confirmed_at": 1,
 }
+
+
+def published_name(*, first_name: str, last_name: str) -> str:
+    """The name as the public squad shows it once its pupil consents, the surname its initial (`PUBLIC_PICTURED_PERSON`)."""
+
+    return f"{first_name} {last_name[:1]}."
 
 
 def link_is_over(*, confirmation: Mapping[str, Any], status: Any, departed: bool, today: str) -> bool:
@@ -232,22 +239,13 @@ def person_name(raw: Mapping[str, Any]) -> tuple[str, ...] | None:
 
 
 def compose_confirmation_update(
-    *, birth_date: str, scope: str, media: bool, text_versions: TextVersions, today: str, at: str
+    *, birth_date: str, chosen: Mapping[FLEinwilligungChoice, bool], text_version: str, today: str, at: str
 ) -> Mapping[str, Any]:
     """The one `$set` a confirmation is, the consent record beside the date, so no row holds a birthdate nobody consented to keeping."""
 
     # Born whole rather than moved: the submission stores no record and a second press is refused, so
     # no earlier choice stands on this block; the admission carries its evidence onto the person.
-    record = compose_initial(
-        block={
-            "scope": scope,
-            # This press is both the giving of the consent and the confirming of it.
-            "confirmed_at": today,
-            "media": media,
-        },
-        at=at,
-        text_versions=text_versions,
-    )
+    record = compose_initial(confirmed_at=today, chosen=chosen, at=at, text_version=text_version)
 
     return {"$set": {"birth_date": birth_date, "einwilligung": record}}
 
@@ -383,7 +381,7 @@ def nummern_in_kader(rows: Iterable[Mapping[str, Any]]) -> frozenset[str]:
 def names_in_kader(rows: Iterable[Mapping[str, Any]]) -> frozenset[tuple[str, ...]]:
     """The live squad's persons by `person_name`, so a registration under an address no person holds still meets its namesake."""
 
-    return frozenset(name for row in rows for person in row["person"] if (name := person_name(person)) is not None)
+    return frozenset(name for row in rows if (name := person_name(row["person"])) is not None)
 
 
 def _person_fields(*, registrierung_raw: Mapping[str, Any], address: str) -> dict[str, Any]:

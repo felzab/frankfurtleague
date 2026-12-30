@@ -4,8 +4,6 @@ import { enteredDialog, save, saveBar, scrollsSideways, typeInto } from "../supp
 import { ADMINISTRATOR_STATE, test } from "../support/journey";
 import { PEOPLE, RUNNING } from "../support/madeUpLeague";
 
-import type { Page } from "@playwright/test";
-
 test.use({ storageState: ADMINISTRATOR_STATE });
 
 /** The seed's longest venue name, which no width of the page may break. */
@@ -22,15 +20,6 @@ const RESCHEDULED = PEOPLE.matchEditor.rescheduled;
 const SPIELTAG = "gruppenphase-2";
 // The match card's link is named by all its words, the date and the plaques among them, as the Spielplan's is.
 const PAARUNG = new RegExp(RESCHEDULED.replace(" vs. ", ".*"));
-
-/** The match's id, read off its card on its matchday's tab of the season's Spiele list, whose link opens its editor. */
-async function spielId(page: Page): Promise<string> {
-  await page.goto(`/admin/saisons/${RUNNING}/spiele?tab=${SPIELTAG}`);
-  const href = await page.getByRole("main").getByRole("link", { name: PAARUNG }).getAttribute("href");
-  const id = new RegExp(`^/admin/saisons/${RUNNING}/spiele/([0-9a-f]{24})$`).exec(href ?? "")?.[1];
-  if (id === undefined) throw new Error(`no editor link for ${PAARUNG} on the Spiele list's ${SPIELTAG} tab`);
-  return id;
-}
 
 test("an administrator creates a venue over the Spielorte list, moves a match's kick-off in its editor and opens its matchday's", async ({
   page,
@@ -60,8 +49,8 @@ test("an administrator creates a venue over the Spielorte list, moves a match's 
 
   // --- The match editor --------------------------------------------------------------------------
 
-  const editor = `/admin/saisons/${RUNNING}/spiele/${await spielId(page)}`;
-  await page.goto(editor);
+  await page.goto(`/admin/saisons/${RUNNING}/spiele?tab=${SPIELTAG}`);
+  await page.getByRole("main").getByRole("link", { name: PAARUNG }).click();
   await expect(page.getByRole("main").getByRole("heading", { level: 1, name: RESCHEDULED })).toBeVisible();
 
   // The kick-off's hour, then its minutes: the segmented field moves on by itself after two digits.

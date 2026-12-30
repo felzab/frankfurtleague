@@ -52,23 +52,12 @@ export interface FetchOptions extends RequestInit {
   pass?: true;
 }
 
-const getFetchHeaders = (type: FetchOptions["authType"]): Record<string, string> => {
-  const headers: Record<string, string> = {};
-
-  switch (type) {
-    case "system":
-      headers["Authorization"] = `Bearer ${internalApiKeySystem()}`;
-      break;
-    case "admin":
-      headers["Authorization"] = `Bearer ${internalApiKeyAdmin()}`;
-      break;
-    case "base":
-      headers["Authorization"] = `Bearer ${internalApiKeyBase()}`;
-      break;
-  }
-
-  return headers;
-};
+/** Each tier's key, read only as a request of that tier is sent. */
+const TIER_KEY = {
+  base: internalApiKeyBase,
+  system: internalApiKeySystem,
+  admin: internalApiKeyAdmin,
+} as const satisfies Record<FetchOptions["authType"], () => string>;
 
 /**
  * Whether a failure body's code is one the contract publishes, judged here once so every reader compares a `Code`, and a
@@ -139,7 +128,7 @@ async function callBackend(endpoint: string, options: FetchOptions) {
 
   // Headers, never a spread: `RequestInit` admits a `Headers` or a `string[][]`, and spreading
   // either loses it silently -- `{...new Headers({a: "1"})}` is `{}`.
-  const headers = new Headers(getFetchHeaders(authType));
+  const headers = new Headers({ Authorization: `Bearer ${TIER_KEY[authType]()}` });
   // Before the trace and the actor below, never after: a caller's `traceparent` would file this hop under a trace the edge
   // never issued, and a caller's actor would name a person who did not make the call.
   new Headers(customOptions.headers).forEach((value, key) => headers.set(key, value));

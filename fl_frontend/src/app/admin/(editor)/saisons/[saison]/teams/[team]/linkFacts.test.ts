@@ -2,12 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import { ADMIN_COPY } from "@/core/copy/admin";
 
-import { linkFactsOf, sendLockOf } from "./linkFacts";
+import { linkFactsOf } from "./linkFacts";
 
 import type { FLTeamLinkState } from "@/core/generated/client/types";
 
 const SENT: FLTeamLinkState = {
-  invitation: { id: "6890a1b2c3d4e5f607260011", sent_at: "2026-09-02" },
+  invitation: { id: "6890a1b2c3d4e5f607260011", token: "Token", sent_at: "2026-09-02" },
   running: true,
   paused: false,
   skipped: "already_sent",
@@ -33,18 +33,6 @@ describe("the link box's state where the season takes no registration", () => {
 
     expect(running?.value).toBe(ADMIN_COPY.saison.noRegistrierungWindow);
     expect(planned?.value).toStrictEqual(ADMIN_COPY.saison.linkSentOn("2026-09-02"));
-  });
-});
-
-/* Sent while the season takes no registration, the link opens on a closed page, and nobody tells the club. */
-describe("the link's send", () => {
-  it.each([
-    { state: "no window", end: null, status: "future", paused: false, reason: ADMIN_COPY.saison.noRegistrierungWindow },
-    { state: "planned", end: "2026-09-30", status: "future", paused: true, reason: ADMIN_COPY.saison.sendUntilActive },
-    { state: "paused", end: "2026-09-30", status: "active", paused: true, reason: ADMIN_COPY.saison.registrierungPaused },
-    { state: "open", end: "2026-09-30", status: "active", paused: false, reason: undefined },
-  ] as const)("is locked by the first reason that holds ($state)", ({ end, status, paused, reason }) => {
-    expect(sendLockOf({ paused }, { registrierung_end: end, status })).toBe(reason);
   });
 });
 

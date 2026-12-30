@@ -17,12 +17,9 @@ from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.teams.person_router import patch_einwilligung
 from app.core.collections import Collection
-from app.shared.einwilligung_evidence import evidence_state_of
 from app.shared.schemas.einwilligung import FLSeatEinwilligungPayload
 from tests import documents
 from tests.database import a_clean_database
-from tests.handles import wired
-from tests.records import record_collections
 from tests.team_writes import write_the_seat
 from tests.worker import worker_database
 
@@ -36,7 +33,7 @@ NOW = datetime(2026, 4, 1, 12, 30, tzinfo=ZoneInfo("Europe/Berlin"))
 TEAM = ObjectId("6890a1b2c3d4e5f607a10001")
 
 # Theo confirmed the Trainer's seat granting both choices, and withdraws them.
-THEO = documents.kontaktperson_document("Theo", confirmed_at="2026-03-21", einwilligung={"scope": "kontakt_data_whatsapp", "media": True})
+THEO = documents.kontaktperson_document("Theo", confirmed_at="2026-03-21", einwilligung={"whatsapp": True, "website_media": True})
 
 
 def person(seat: dict[str, Any]) -> dict[str, Any]:
@@ -47,7 +44,7 @@ def person(seat: dict[str, Any]) -> dict[str, Any]:
 
 @asynccontextmanager
 async def on_a_row(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
-    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
+    async with a_clean_database(url, DATABASE_NAME) as (client, database):
         await database[Collection.SAISONS].insert_one(documents.saison_document(SAISON_ID, "active"))
         await database[Collection.TEAMS].insert_one(documents.team_document(TEAM, "Zorbanax", "ZOX"))
         await database[Collection.SAISON_TEAMS].insert_one(
@@ -57,7 +54,7 @@ async def on_a_row(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoCl
         yield database, client
 
 
-async def pressed_then_saved(database: AsyncDatabase, client: AsyncMongoClient) -> tuple[int, Mapping[str, Any], Mapping[str, Any]]:
+async def pressed_then_saved(database: AsyncDatabase) -> tuple[int, Mapping[str, Any], Mapping[str, Any]]:
     """The version the editor opened on, the row after Theo's press, and the row after the editor's save on that version."""
 
     row = await database[Collection.SAISON_TEAMS].find_one({"team_id": TEAM})
@@ -68,18 +65,9 @@ async def pressed_then_saved(database: AsyncDatabase, client: AsyncMongoClient) 
     await patch_einwilligung(
         team_id=TEAM,
         saison_id=SAISON_ID,
-        einwilligung_data=FLSeatEinwilligungPayload.model_validate(
-            {
-                "scope": "kontakt_data",
-                "media": False,
-                "text_versions": dict(documents.SEAT_TEXT_VERSIONS),
-                "evidence_state": evidence_state_of(blocks=[THEO["einwilligung"]]),
-            }
-        ),
+        einwilligung_data=FLSeatEinwilligungPayload.model_validate(documents.seat_press(whatsapp=False, website_media=False)),
         identifier=THEO["email"],
-        **wired(patch_einwilligung, database),
-        records=record_collections(database),
-        db=client,
+        db=database,
         germany_now=NOW,
     )
     pressed = await database[Collection.SAISON_TEAMS].find_one({"team_id": TEAM})
@@ -94,14 +82,12 @@ async def pressed_then_saved(database: AsyncDatabase, client: AsyncMongoClient) 
 
 class TestASeatHoldersEinwilligungPressAndTheTeamEditor:
     async def test_an_editor_opened_before_the_press_saves_and_the_press_stands(self, mongo_replica_set_url: str):
-        async with on_a_row(mongo_replica_set_url) as (database, client):
-            opened_on, pressed, saved = await pressed_then_saved(database, client)
+        async with on_a_row(mongo_replica_set_url) as (database, _):
+            opened_on, pressed, saved = await pressed_then_saved(database)
 
         # The premise: the press moved both choices and left the count where the editor read it.
-        assert (pressed["kontakte"]["trainer"]["einwilligung"]["scope"], pressed["kontakte"]["trainer"]["einwilligung"]["media"]) == (
-            "kontakt_data",
-            False,
-        )
+        answers = pressed["kontakte"]["trainer"]["einwilligung"]
+        assert (answers["whatsapp"], answers["website_media"]) == (False, False)
         assert pressed.get("version", 0) == opened_on
         # The save on that version took, and kept the press's record whole.
         assert saved.get("version", 0) == opened_on + 1

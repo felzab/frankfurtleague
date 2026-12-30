@@ -85,42 +85,17 @@ describe("the focus once a question's act is done", () => {
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: STAYS })));
   });
 
-  it("goes there too where a touched act removed the button after its question closed", async () => {
+  it("goes to the part around its own where a touched act took that part's last control", async () => {
     const touch = Promise.withResolvers<{ data: null; error: null }>();
     onTestFinished(() => touch.resolve({ data: null, error: null }));
     passkey.prompt.mockImplementationOnce(() => touch.promise);
-    renderUnderNext(<LeavingQuestion touch />);
+    renderUnderNext(<LeavingQuestion inner />);
     await retireThroughTheQuestion();
     // The question closed before the touch, so React Aria gave the focus back to the button, which still stands.
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: COPY.shared.verb.retire })));
 
     await act(async () => touch.resolve({ data: null, error: null }));
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: STAYS })));
-  });
-
-  it("goes to the part around its own where a touched act took that part's last control", async () => {
-    const touch = Promise.withResolvers<{ data: null; error: null }>();
-    onTestFinished(() => touch.resolve({ data: null, error: null }));
-    passkey.prompt.mockImplementationOnce(() => touch.promise);
-    renderUnderNext(
-      <LeavingQuestion
-        touch
-        inner
-      />,
-    );
-    await retireThroughTheQuestion();
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: COPY.shared.verb.retire })));
-
-    await act(async () => touch.resolve({ data: null, error: null }));
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: STAYS })));
-  });
-
-  it("goes back to the question's button on „Zurück“", async () => {
-    renderUnderNext(<LeavingQuestion />);
-    await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.retire }));
-    await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: COPY.shared.back }));
-
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: COPY.shared.verb.retire })));
   });
 
   it("stays on the question's button as its act locks it", async () => {
@@ -134,16 +109,16 @@ describe("the focus once a question's act is done", () => {
 });
 
 /**
- * A retirement's question in a part holding one more control, the act taking the question's button away, or in an inner
- * part of its own, which keeps no control once it has.
+ * A retirement's question in a part holding one more control, the act taking the question's button away, or behind
+ * the touch in an inner part of its own, which keeps no control once it has.
  */
-function LeavingQuestion({ touch = false, locked = false, inner = false }: { touch?: boolean; locked?: boolean; inner?: boolean }) {
+function LeavingQuestion({ locked = false, inner = false }: { locked?: boolean; inner?: boolean }) {
   const [shown, setShown] = useState(true);
   const question = shown && (
     <ConfirmDialog
       question={{ verb: "retire", subject: NAME, consequence: COPY.kader.deregisterConsequence, tone: "danger" }}
       trigger={{ label: COPY.shared.verb.retire, ...(locked ? { locked: true } : {}) }}
-      {...(touch ? { touch: true } : {})}
+      {...(inner ? { touch: true } : {})}
       onConfirm={async () => {
         setShown(false);
         return DONE;

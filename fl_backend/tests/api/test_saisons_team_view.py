@@ -9,7 +9,6 @@ from app.api.saisons.public_router import get_team, get_teams
 from app.core.collections import Collection
 from tests import documents
 from tests.database import held_corpus, shared_client
-from tests.handles import wired
 from tests.worker import worker_database
 
 DATABASE_NAME = worker_database("fl_saisons_team_view_test")
@@ -40,7 +39,7 @@ def spiel(spiel_nr: int, home: str, away: str, ergebnis: str | None = None) -> d
 
 
 def pupil(first_name: str) -> dict[str, Any]:
-    published = documents.own_einwilligung_document(text_versions=documents.SPIELER_TEXT_VERSIONS, confirmed_at="2026-01-20")
+    published = documents.own_einwilligung_document(text_version=documents.SPIELER_TEXT_VERSION, confirmed_at="2026-01-20")
     return documents.spieler_document(ObjectId(), first_name, "Müller", einwilligung=published)
 
 
@@ -81,14 +80,14 @@ async def seeded_url(mongo_replica_set_url: str) -> AsyncIterator[str]:
 
 @pytest.mark.db
 async def test_the_teams_page_lists_the_saison_s_teams_by_name_each_departure_marked(seeded_url: str):
-    response = await get_teams(saison_id=SAISON, **wired(get_teams, shared_client(seeded_url)[DATABASE_NAME]))
+    response = await get_teams(saison_id=SAISON, db=shared_client(seeded_url)[DATABASE_NAME])
 
     assert [(team.name, team.austritt_type) for team in response.teams] == [("Alpha", None), ("Beta", "disqualifikation"), ("Delta", None)]
 
 
 @pytest.mark.db
 async def test_the_team_page_holds_its_own_row_spiele_and_kader(seeded_url: str):
-    response = await get_team(saison_id=SAISON, team_id=TEAMS["Delta"], **wired(get_team, shared_client(seeded_url)[DATABASE_NAME]))
+    response = await get_team(saison_id=SAISON, team_id=TEAMS["Delta"], db=shared_client(seeded_url)[DATABASE_NAME])
 
     assert response.standing is not None
     assert (response.team.name, response.standing.id, response.standing.platz) == ("Delta", TEAMS["Delta"], 2)

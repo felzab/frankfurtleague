@@ -107,4 +107,13 @@ describe("an answer once the page is left", () => {
     await leaveAndReturn();
     expect(result.current.answer).toStrictEqual({ ok: true, value: undefined });
   });
+  // The harm: a refusal or a „Gespeichert“ of an earlier visit greets the person who comes back and reads as the present.
+  it("goes where the form still stands", async () => {
+    const { result, leaveAndReturn } = onAPage(true);
+
+    await act(async () => result.current.submit(undefined));
+    expect(result.current.answer).not.toBeNull();
+    await leaveAndReturn();
+    expect(result.current.answer).toBeNull();
+  });
 });

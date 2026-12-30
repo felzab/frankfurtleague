@@ -31,8 +31,18 @@ export function RailError({ error, retry, scope }: { error: unknown; retry: () =
   return (
     <StatusPage
       scope={scope}
-      title={COPY.shared.failure.unexpected}
+      title={COPY.shared.failure.unnamed}
       card={{ tone: "danger", next: { retry } }}
+    />
+  );
+}
+
+/** The `error.tsx` of every signed-in area. */
+export function AreaError(failed: { error: unknown; retry: () => void }) {
+  return (
+    <RailError
+      {...failed}
+      scope="area"
     />
   );
 }

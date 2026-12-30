@@ -9,7 +9,8 @@ from app.api.bewerbungen.services import (
     person_of,
     row_takes_confirmations,
 )
-from app.api.outbox.schemas import FLKontaktLinkData, FLOutboxLink, FLOutboxReference, FLOutboxStatus
+from app.api.kontakte.services import seat_link, seat_reference
+from app.api.outbox.schemas import FLKontaktLinkData, FLOutboxStatus
 from app.api.outbox.services import OwedMail
 from app.api.saisons.schemas import FLSaisonRules
 from app.api.spiele.schemas import (
@@ -27,9 +28,10 @@ from app.api.teams.schemas import (
     FLTeamsAdminRow,
     FLTeamStatistik,
 )
+from app.core.clock import end_of_day
 from app.core.codes import Code
 from app.core.collections import Collection
-from app.core.exceptions import APIError, FieldFault
+from app.core.exceptions import APIError
 from app.shared.einwilligung import seat_is_confirmed
 from app.shared.folding import name_of, person_name_key, sign_in_identifier
 from app.shared.links import confirmation_deadline_from, deadline_passed
@@ -445,12 +447,6 @@ def compose_confirmations_with(*, stored_confirmations: Mapping[str, Any] | None
     return {seat: minted[seat] if seat in minted else stored_links.get(seat) for seat in KONTAKT_SEATS}
 
 
-def kontakt_reference(saison_team_id: Any, seats: Sequence[FLKontaktSeat]) -> FLOutboxReference:
-    """The season row and the person's seat a delivery is read by: the one the Trainer mirrors, where they hold two."""
-
-    return FLOutboxReference(collection=Collection.SAISON_TEAMS, id=saison_team_id, seat=min(seats, key=lambda seat: seat == "trainer"))
-
-
 def owed_kontakt_link(
     *,
     row: Mapping[str, Any],
@@ -476,13 +472,9 @@ def owed_kontakt_link(
                 seats=list(seats),
                 deadline=deadline,
             ),
-            reference=kontakt_reference(row["_id"], seats),
-            link=FLOutboxLink(
-                paths=[f"confirmations.{seat}.token_hashes" for seat in seats],
-                # Minted only while each seat still holds the address, so a save moving the seat on before the hand-out drops the mail.
-                addresses=[f"kontakte.{seat}.email" for seat in seats],
-                replaced=True,
-            ),
+            reference=seat_reference(Collection.SAISON_TEAMS, row["_id"], seats),
+            link=seat_link(seats, replaced=True),
+            valid_until=end_of_day(deadline),
         ),
         FLKontaktMint(seats=list(seats), email=email),
     )
@@ -650,11 +642,7 @@ def find_gruppe_move_refusal(*, drawn: bool) -> APIError | None:
 
 
 def find_austritt_standing_refusal(*, stored: Mapping[str, Any] | None) -> APIError | None:
-    """`version_stale`: this row's exit stands, so the page offering another was read before it.
-
-    An exit is never lifted, and its notices and closed confirmations have gone out, so nothing replaces it, whatever
-    the write carries. The record's presence is the whole comparison: the write sends no version.
-    """
+    """`version_stale`: this row's exit stands, so the page offering an act on a club still playing was read before it."""
 
     if stored is None:
         return None
@@ -662,19 +650,16 @@ def find_austritt_standing_refusal(*, stored: Mapping[str, Any] | None) -> APIEr
     return APIError(HTTPStatus.CONFLICT, Code.VERSION_STALE)
 
 
-def find_austritt_refusal(*, start_date: str, started: bool) -> FieldFault | None:
-    """Why recording this exit must be refused, or `None`: the season has not started, and the replacement swaps its club out instead.
+def find_austritt_refusal(*, drawn: bool, started: bool) -> APIError | None:
+    """Why recording this exit must be refused, or `None`: the club stands in no match yet, so another takes its place.
 
-    Judged on the act, whatever day the exit is dated: while the season has not started the group swap stays open, and an
-    exit standing then would leave the swap fielding a departed club. The season save refuses moving the start past a
-    stored exit, so an exit never stands on a season that reads as unstarted again. The refusal names the exit's `date`,
-    and `earliest` is the first day an exit may be recorded.
+    A season started without its draw takes one, since nothing replaces a club from the start on.
     """
 
-    if started:
+    if drawn or started:
         return None
 
-    return FieldFault(path=("date",), code=Code.AUSTRITT_BEFORE_SAISON_START, status=HTTPStatus.CONFLICT, bounds={"earliest": start_date})
+    return APIError(HTTPStatus.CONFLICT, Code.AUSTRITT_BEFORE_SPIELPLAN)
 
 
 def find_entry_saison_refusal(*, saison_status: str) -> APIError | None:

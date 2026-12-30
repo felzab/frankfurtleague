@@ -8,7 +8,6 @@ from zoneinfo import ZoneInfo
 
 import pytest
 from bson import ObjectId
-from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.core.collections import Collection
@@ -39,7 +38,7 @@ TEAM_OID = ObjectId("6890a1b2c3d4e5f607e10001")
 
 PHONE = "+49 69 90009202"
 
-Rival = Callable[[AsyncDatabase, AsyncMongoClient], Awaitable[Any]]
+Rival = Callable[[AsyncDatabase], Awaitable[Any]]
 
 
 async def a_league(database: AsyncDatabase) -> None:
@@ -51,11 +50,11 @@ async def a_league(database: AsyncDatabase) -> None:
 
 
 @asynccontextmanager
-async def on_a_league(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
-    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
+async def on_a_league(url: str) -> AsyncGenerator[AsyncDatabase]:
+    async with a_clean_database(url, DATABASE_NAME) as (_client, database):
         await a_league(database)
 
-        yield database, client
+        yield database
 
 
 # The erased person in the club's trainer seat, and somebody a save seats beside them, each as the editor sends a seat.
@@ -64,7 +63,7 @@ SEATED = {
     "last_name": "Quillfeather",
     "email": TYPED,
     "phone": PHONE,
-    "einwilligung": {"scope": "kontakt_data", "date": "2026-03-01"},
+    "einwilligung": {"whatsapp": False, "date": "2026-03-01"},
 }
 BESIDE = {**SEATED, "first_name": "Ottilie", "last_name": "Andere", "email": "ottilie.andere@example.com", "phone": "+49 69 90009404"}
 
@@ -73,11 +72,11 @@ async def junction_row(database: AsyncDatabase) -> Mapping[str, Any]:
     return await the_row(database, Collection.SAISON_TEAMS, {"team_id": TEAM_OID, "saison_id": SAISON_ID}, "the seeded row is gone")
 
 
-async def kontakte_saved(database: AsyncDatabase, client: AsyncMongoClient, kontakte: Any, version: int) -> Any:
+async def kontakte_saved(database: AsyncDatabase, kontakte: Any, version: int) -> Any:
     return await write_the_block(database, kontakte, team_id=TEAM_OID, saison_id=SAISON_ID, version=version, today=TODAY, germany_now=MAIL_NOW)
 
 
-async def junction_patched(database: AsyncDatabase, client: AsyncMongoClient, values: dict[str, Any]) -> Any:
+async def junction_patched(database: AsyncDatabase, values: dict[str, Any]) -> Any:
     return await save_the_team(database, team_id=TEAM_OID, saison_id=SAISON_ID, **values)
 
 
@@ -85,35 +84,35 @@ def junction_values(row: Mapping[str, Any], **changed: Any) -> dict[str, Any]:
     return {"gruppe": row["gruppe"], "trikot_farbe": row.get("trikot_farbe"), **changed}
 
 
-async def the_block_it_was_served(database: AsyncDatabase, client: AsyncMongoClient) -> Rival:
+async def the_block_it_was_served(database: AsyncDatabase) -> Rival:
     version = (await junction_row(database))["version"]
 
-    return lambda database, client: kontakte_saved(database, client, kontakte_document(trainer=SEATED), version)
+    return lambda database: kontakte_saved(database, kontakte_document(trainer=SEATED), version)
 
 
-async def another_seat_filled(database: AsyncDatabase, client: AsyncMongoClient) -> Rival:
+async def another_seat_filled(database: AsyncDatabase) -> Rival:
     version = (await junction_row(database))["version"]
 
-    return lambda database, client: kontakte_saved(database, client, kontakte_document(trainer=SEATED, ansprechperson=BESIDE), version)
+    return lambda database: kontakte_saved(database, kontakte_document(trainer=SEATED, ansprechperson=BESIDE), version)
 
 
-async def the_row_as_it_stands(database: AsyncDatabase, client: AsyncMongoClient) -> Rival:
+async def the_row_as_it_stands(database: AsyncDatabase) -> Rival:
     # Sent once ahead, so the row already holds what the same save writes.
-    await junction_patched(database, client, junction_values(await junction_row(database)))
+    await junction_patched(database, junction_values(await junction_row(database)))
     values = junction_values(await junction_row(database))
 
-    return lambda database, client: junction_patched(database, client, values)
+    return lambda database: junction_patched(database, values)
 
 
-async def another_trikot_farbe(database: AsyncDatabase, client: AsyncMongoClient) -> Rival:
+async def another_trikot_farbe(database: AsyncDatabase) -> Rival:
     values = junction_values(await junction_row(database), trikot_farbe="gruen")
 
-    return lambda database, client: junction_patched(database, client, values)
+    return lambda database: junction_patched(database, values)
 
 
 # Each write an administrator can make to the club's row keeping the erased person's seat; one leaving the row unchanged
 # writes nothing the erasure writes, so no conflict stops it.
-KEEPING_WRITES: dict[str, Callable[[AsyncDatabase, AsyncMongoClient], Awaitable[Rival]]] = {
+KEEPING_WRITES: dict[str, Callable[[AsyncDatabase], Awaitable[Rival]]] = {
     "a contacts save sending the block it was served": the_block_it_was_served,
     "a contacts save filling another seat": another_seat_filled,
     "a team save sending the row as it stands": the_row_as_it_stands,
@@ -128,19 +127,19 @@ class TestAWriteKeepingTheirSeatInsideTheErasureLeavesNothing:
     async def test_nothing_holds_the_address(self, mongo_replica_set_url: str, write: str):
         prepare = KEEPING_WRITES[write]
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as database:
             # Saved twice, the first minting the person's link, so the stored block is what a later send of it composes.
-            await kontakte_saved(database, client, kontakte_document(trainer=SEATED), 0)
-            await kontakte_saved(database, client, kontakte_document(trainer=SEATED), (await junction_row(database))["version"])
-            keeping = await prepare(database, client)
+            await kontakte_saved(database, kontakte_document(trainer=SEATED), 0)
+            await kontakte_saved(database, kontakte_document(trainer=SEATED), (await junction_row(database))["version"])
+            keeping = await prepare(database)
             written: list[str] = []
 
             async def keep_the_seat() -> None:
-                written.append(await outcome_of(keeping(database, client)))
+                written.append(await outcome_of(keeping(database)))
 
             # After the erasure's first read: its snapshot is open, and it has written nothing.
             grants = InterleavedCollection(database[Collection.GRANTS], keep_the_seat, after="aggregate")
-            outcome = await outcome_of(erased(database, client, TYPED, germany_now=NOW, grants_collection=grants))
+            outcome = await outcome_of(erased(database, TYPED, germany_now=NOW, grants=grants))
 
             trainer, held = (await junction_row(database))["kontakte"]["trainer"], await where_folded_to(database, IDENTIFIER)
 

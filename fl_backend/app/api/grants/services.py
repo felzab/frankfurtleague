@@ -35,12 +35,6 @@ def holds_an_owners_power(*, actor: str, grants: Sequence[Mapping[str, Any]]) ->
     return admin_tier_of(actor, grants) == OWNER
 
 
-def handover_due(grants: Sequence[Mapping[str, Any]], now: datetime) -> Mapping[str, Any] | None:
-    """The row whose waiting handover has reached its date: at most one, a second being refused at its start."""
-
-    return next((grant for grant in grants if grant.get("owner_from") is not None and grant["owner_from"] <= now.astimezone(UTC)), None)
-
-
 def find_exists_refusal(*, address: str, grants: Sequence[Mapping[str, Any]]) -> FieldFault | None:
     """`grant_exists`: a grant already holds the address, of either tier, a waiting one included."""
 
@@ -59,8 +53,8 @@ def find_only_owner_refusal(*, actor: str, auth_time: int, grants: Sequence[Mapp
     # Here and never in `holds_an_owners_power`, whose other caller judges the owner's own erasure, which no session's
     # age may let through.
     own = next(grant for grant in grants if grant["address"] == actor)
-    # A handover completing between the guard's read and this transaction dates the row anew, and a session older than
-    # it holds nothing of the role.
+    # A handover landing between the guard's read and this transaction dates the row anew, and a session older than it
+    # holds nothing of the role.
     if not signed_in_since(auth_time, own["effective_from"]):
         return refused_session()
 
@@ -86,11 +80,8 @@ def find_owner_row_refusal(*, grant: Mapping[str, Any]) -> APIError | None:
     return APIError(HTTPStatus.CONFLICT, Code.GRANT_OWNER)
 
 
-def find_handover_refusal(*, grant: Mapping[str, Any], grants: Sequence[Mapping[str, Any]], now: datetime) -> APIError | None:
-    """`grant_handover_waiting` while any row waits on one, `grant_not_in_effect` for a row whose own wait still runs."""
-
-    if any(row.get("owner_from") is not None for row in grants):
-        return APIError(HTTPStatus.CONFLICT, Code.GRANT_HANDOVER_WAITING)
+def find_handover_refusal(*, grant: Mapping[str, Any], now: datetime) -> APIError | None:
+    """`grant_not_in_effect`: a row whose own wait still runs takes no role."""
 
     if not in_effect(grant, now):
         return APIError(HTTPStatus.CONFLICT, Code.GRANT_NOT_IN_EFFECT)
@@ -130,12 +121,3 @@ def compose_notice(
         owner=False,
     )
     return Notice(grant_id=grant_id, data=data, concerned=address if concerned is None else concerned)
-
-
-def compose_handover_end(grant: Mapping[str, Any], *, address: str | None) -> list[Notice]:
-    """The withdrawal's notice of a handover a row's end takes with it, whose holders hold a date; none where none waits."""
-
-    if grant.get("owner_from") is None:
-        return []
-
-    return [compose_notice(grant_id=grant["_id"], change="handover", stage="withdrawn", address=address)]

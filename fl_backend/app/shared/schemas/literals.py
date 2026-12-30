@@ -73,19 +73,19 @@ type FLTrikotFarbe = Literal[
     "rosa",
 ]
 
-# The three seats as a closed set, in the order a season team's contact block declares them.
-type FLKontaktSeat = Literal["trainer", "ansprechperson", "stellvertretung"]
+# The three seats as a closed set, in the order every surface lists them: the two who sign, then the optional Trainer.
+type FLKontaktSeat = Literal["ansprechperson", "stellvertretung", "trainer"]
 
 # The one spelling of the seat set every module iterates, so a fourth seat is added in one place.
 KONTAKT_SEATS: Final[tuple[FLKontaktSeat, ...]] = get_args(FLKontaktSeat.__value__)
 
+# The two seats whose people sign the participation agreement for the team: only they confirm a fixture, which binds the
+# team to its costs, and admit a pupil, while the Trainer, who may be a minor and signed nothing, binds the team to nothing.
+SIGNATORY_SEATS: Final[tuple[FLKontaktSeat, ...]] = ("ansprechperson", "stellvertretung")
+
 # A season row as a link minted on it sees it: open, or closed by its season ending, which outranks its
 # team having left it.
 type FLKontaktRow = Literal["open", "saison_past", "exited"]
-
-# Wider than the administrative payload's: the WhatsApp scope is the person's own, which an administrator's payload
-# offering it would transcribe.
-type FLKontaktKenntnisnahmeScope = Literal["kontakt_data", "kontakt_data_whatsapp"]
 
 # In the order a squad sheet lists them, which a club's public squad is served in.
 type FLSpielerPosition = Literal["Tor", "Abwehr", "Mittelfeld", "Angriff"]
@@ -98,9 +98,6 @@ type FLAufstellungFormation = Literal["3-4-3", "3-5-2", "4-3-3", "4-4-2", "4-5-1
 # season contains would refuse an entry as the year turns.
 type FLSpielerStufe = Literal["E1", "E2", "Q1", "Q2", "Q3", "Q4"]
 
-# What a pupil or a referee agreed may be published about them.
-type FLEinwilligungScope = Literal["kader_public", "internal"]
-
 # Two members and not three: an admission deletes the row, its content having become the person and the
 # squad row, so a state naming an admitted registration would be one no document is ever read in.
 type FLRegistrierungStatus = Literal["submitted", "declined"]
@@ -112,17 +109,12 @@ type FLConfirmationState = Literal["valid", "confirmed", "expired"]
 # `owner` holds every power `administration` does, and is reached only by a handover, never by a grant.
 type FLAdminTier = Literal["owner", "administration"]
 
-# How an address change takes effect: the person's own, or an administrator's for a person who lost the address on
-# file, waiting after its confirmation; whoever can still sign in there changes it themselves.
-type FLAddressChangeWay = Literal["account", "waiting_period"]
-
 # Why the address tool refuses this reader an address's change: `own_address` their own address, `admin_address`
 # a grant holder's without an owner's power.
 type FLAddressChangeViewableDenied = Literal["own_address", "admin_address"]
 
-# What the change waits on: the address on file's confirmation of the person's own change through the link it was
-# mailed, the new mailbox's link, or its waiting time.
-type FLAddressChangeWaitsOn = Literal["previous_address", "new_address", "waiting_period"]
+# What an administrator's address change waits on: the new mailbox's link, or the waiting period after it.
+type FLAddressChangeWaitsOn = Literal["new_address", "waiting_period"]
 
 # How a change ended. `discarded` is every discard: an administrator's, the pass's refusal when due,
 # nothing left to move, and an erasure's.

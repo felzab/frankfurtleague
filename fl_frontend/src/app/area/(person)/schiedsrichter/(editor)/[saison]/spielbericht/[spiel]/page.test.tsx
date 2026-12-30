@@ -54,6 +54,7 @@ serveBackend(({ method, path }) => {
   if (method !== "GET") return undefined;
   if (path === `/spielberichte/spiele/${SPIEL_ID}`) return READ;
   if (path === "/saisons/frame") return { active_saison_id: null, saisons: [] };
+  if (path === "/account/einwilligungen") return { schiedsrichter: [] };
   return undefined;
 });
 // A referee, signed in by a typed code.

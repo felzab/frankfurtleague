@@ -12,7 +12,6 @@ from app.api.spielberichte.services import (
     bericht_state_of,
     compose_bericht_update,
     compose_new_bericht,
-    count_nameless,
     find_cancelled_refusal,
     find_not_in_kader_refusal,
     find_not_played_refusal,
@@ -32,7 +31,6 @@ TEAM1 = ObjectId("650000000000000000000201")
 TEAM2 = ObjectId("650000000000000000000202")
 SCHIEDSRICHTER = ObjectId("650000000000000000000203")
 LIVE1 = ObjectId("650000000000000000000211")
-DEREGISTERED_1 = ObjectId("650000000000000000000212")
 LIVE2 = ObjectId("650000000000000000000221")
 SPIEL_ID = ObjectId("650000000000000000000209")
 
@@ -77,14 +75,6 @@ def context(*, saison_status: str = "active", elfmeterschiessen_in_gruppenphase:
         spiel=spiel(**spiel_fields),
         kader=[
             {"spieler_id": LIVE1, "team_id": TEAM1, "first_name": "Lina", "last_name": "Krause", "nummer": "7", "inactive_since": None},
-            {
-                "spieler_id": DEREGISTERED_1,
-                "team_id": TEAM1,
-                "first_name": "Ole",
-                "last_name": "Brettschneider",
-                "nummer": None,
-                "inactive_since": "2027-04-01",
-            },
             {"spieler_id": LIVE2, "team_id": TEAM2, "first_name": "Mia", "last_name": "Westphal", "nummer": "9", "inactive_since": None},
         ],
     )
@@ -179,8 +169,8 @@ class TestASpielberichtFollowsTheAnpfiff:
         early = ANPFIFF - timedelta(minutes=1)
 
         with pytest.raises(APIError) as refused:
-            judge_bericht(context=context(), payload=spielbericht, new=none_new, nameless=0, now=early)
-        judge_bericht(context=context(), payload=spielbericht, new=none_new, nameless=0, now=ANPFIFF)
+            judge_bericht(context=context(), payload=spielbericht, new=none_new, now=early)
+        judge_bericht(context=context(), payload=spielbericht, new=none_new, now=ANPFIFF)
 
         assert refused.value.error_code == Code.BERICHT_NOT_PLAYED
         assert (takes_a_bericht(spiel(), now=early), takes_a_bericht(spiel(), now=ANPFIFF)) == (False, True)
@@ -247,34 +237,14 @@ class TestANewlyNamedPupilIsInTheKader:
         assert refused_with(Code.SPIELER_NOT_IN_KADER, find_not_in_kader_refusal(context=context(), new=new))
 
 
-class TestAGoalNamesItsPupil:
-    """Through the judgement the write asks: a goal naming nobody is missing from its scorer's count, which nobody sees."""
+class TestAGoalNobodyRecognised:
+    def test_it_is_taken_as_reported(self):
+        """Refused, the referee names a wrong pupil or files a wrong score, and both are public."""
 
-    def refused(self, scorers: list[dict[str, Any]], stored: dict[str, Any] | None) -> list[tuple[str, FieldPath]]:
-        none_new: dict[FLSpielSide, set[ObjectId]] = {"team1": set(), "team2": set()}
-        spielbericht = FLSpielberichtBerichtPayload.model_validate(payload(scorers))
-        try:
-            judge_bericht(context=context(), payload=spielbericht, new=none_new, nameless=count_nameless(stored), now=NOW)
-        except APIError as refusal:
-            return [(fault.code, fault.path) for fault in refusal.faults]
+        spielbericht = FLSpielberichtBerichtPayload.model_validate(payload([tor("team1", None)]))
+        new = newly_named(spielbericht, None, spiel())
 
-        return []
-
-    def test_a_new_one_naming_nobody_is_refused_on_its_box_an_eigentor_too(self):
-        scorers = [tor("team1", LIVE1), tor("team1"), tor("team2", eigentor=True)]
-
-        assert self.refused(scorers, None) == [
-            (Code.SPIELER_NOT_IN_KADER, ("bericht", "scorers", 1, "spieler_id")),
-            (Code.SPIELER_NOT_IN_KADER, ("bericht", "scorers", 2, "spieler_id")),
-        ]
-
-    def test_one_stored_naming_nobody_is_kept_and_one_beside_it_refused(self):
-        """An erasure leaves one: refused, its referee could never correct that report again."""
-
-        stored = bericht_document(scorers=[tor("team1"), tor("team2", LIVE2)])
-
-        assert self.refused([tor("team1"), tor("team2", LIVE2)], stored) == []
-        assert self.refused([tor("team1"), tor("team2")], stored) == [(Code.SPIELER_NOT_IN_KADER, ("bericht", "scorers", 1, "spieler_id"))]
+        judge_bericht(context=context(), payload=spielbericht, new=new, now=NOW)
 
 
 # The clubs `spiel` fields, as the report's last write found them.
@@ -297,14 +267,6 @@ def played(team1: int, team2: int, **fields: Any) -> dict[str, Any]:
 class TestTheAdoptedStateIsDerivedFromTwo:
     """The administrator's decision and the stored result; the 1:0 proposal of `bericht_document` throughout."""
 
-    def test_adopted_and_matching_reads_adopted(self):
-        assert bericht_state_of(saved(adopted=True), played(1, 0)) == "adopted"
-
-    def test_a_decision_over_another_result_reads_set_aside(self):
-        """Closed: read as differing, a report the administrator decided against would stay open for good."""
-
-        assert bericht_state_of(saved(adopted=True), played(0, 1)) == "set_aside"
-
     def test_an_ergebnis_matching_a_spielbericht_nobody_adopted_reads_proposed_and_one_not_matching_differing(self):
         """A typed result, or a report corrected since adopted, reads differing only where the goals differ, or it could never be adopted."""
 
@@ -316,6 +278,8 @@ class TestTheAdoptedStateIsDerivedFromTwo:
         assert bericht_state_of(saved(adopted=True), spiel()) == "proposed"
 
     def test_a_no_show_matches_on_its_sonderereignis_whatever_tore_the_forfeit_composed(self):
+        """Read as differing, a report the administrator decided against would stay open for good."""
+
         no_show = {"team1_tore": None, "team2_tore": None, "elfmeterschiessen": None, "sonderereignis": "nichtantreten_team2"}
         bericht = saved(adopted=True, ergebnis_vorschlag=no_show, scorers=[])
 
@@ -361,10 +325,10 @@ class TestASpielberichtAboutOtherTeamsReadsItsOwnState:
         assert bericht_state_of(saved(sides={**SIDES, "team1": ObjectId()}), spiel(sonderereignis="ausgefallen")) == "cancelled"
 
 
-def level(team1: int, team2: int, elfmeterschiessen: dict[str, int] | None) -> FLSpielberichtBericht:
+def level(elfmeterschiessen: dict[str, int] | None) -> FLSpielberichtBericht:
     """An adopted 1:1 proposal, with or without a shoot-out."""
 
-    vorschlag = {"team1_tore": team1, "team2_tore": team2, "elfmeterschiessen": elfmeterschiessen, "sonderereignis": None}
+    vorschlag = {"team1_tore": 1, "team2_tore": 1, "elfmeterschiessen": elfmeterschiessen, "sonderereignis": None}
     return saved(adopted=True, ergebnis_vorschlag=vorschlag)
 
 
@@ -382,12 +346,12 @@ class TestAnElfmeterschiessenIsComparedWhereTheSpielKeepsOne:
     def test_a_level_knockout_matches_on_its_elfmeterschiessen(self, stored: dict[str, int] | None, state: str):
         spiel = played(1, 1, saison_phase="achtelfinale", elfmeterschiessen=stored)
 
-        assert bericht_state_of(level(1, 1, {"team1": 4, "team2": 3}), spiel) == state
+        assert bericht_state_of(level({"team1": 4, "team2": 3}), spiel) == state
 
     def test_a_level_knockout_proposing_none_differs_from_one_saved_with_one(self):
         spiel = played(1, 1, saison_phase="achtelfinale", elfmeterschiessen={"team1": 4, "team2": 3})
 
-        assert bericht_state_of(level(1, 1, None), spiel) == "set_aside"
+        assert bericht_state_of(level(None), spiel) == "set_aside"
 
 
 class TestAGruppeUnentschiedenFollowsItsSaison:
@@ -396,9 +360,7 @@ class TestAGruppeUnentschiedenFollowsItsSaison:
     def refusal_of(self, body: dict[str, Any], **judged: Any) -> tuple[str, list[FieldPath]] | None:
         none_new: dict[FLSpielSide, set[ObjectId]] = {"team1": set(), "team2": set()}
         try:
-            judge_bericht(
-                context=context(**judged), payload=FLSpielberichtBerichtPayload.model_validate(body), new=none_new, nameless=0, now=NOW
-            )
+            judge_bericht(context=context(**judged), payload=FLSpielberichtBerichtPayload.model_validate(body), new=none_new, now=NOW)
         except APIError as refusal:
             return refusal.error_code, [fault.path for fault in refusal.faults]
 

@@ -20,7 +20,6 @@ from app.api.bewerbungen.person_router import router as bewerbungen_person_route
 from app.api.bewerbungen.public_router import router as bewerbungen_public_router
 from app.api.bewerbungen.system_router import router as bewerbungen_system_router
 from app.api.grants.admin_router import router as grants_admin_router
-from app.api.grants.system_router import router as grants_system_router
 from app.api.identity.admin_router import router as identity_admin_router
 from app.api.identity.person_router import router as identity_person_router
 from app.api.identity.system_router import router as identity_system_router
@@ -63,11 +62,12 @@ from app.shared.schemas.bounds import (
     ADDRESS_CHANGE_BOUNDS,
     AGE_AND_CONFIRMATION_BOUNDS,
     GRANT_BOUNDS,
+    GUIDE_BOUNDS,
     RETENTION_BOUNDS,
     SESSION_BOUNDS,
     FLActionLogPageSize,
     FLAufstellungStartersMax,
-    FLBanDurationSaisons,
+    FLBanDurationYears,
     FLKontaktEmailMaxLength,
     FLTeamShorthandLength,
 )
@@ -80,7 +80,7 @@ ROUTERS: Mapping[str, tuple[APIRouter, ...]] = {
     "address_change": (address_change_public_router, address_change_admin_router, address_change_system_router),
     "action_log": (action_log_admin_router,),
     "aufstellungen": (aufstellungen_admin_router, aufstellungen_person_router),
-    "grants": (grants_admin_router, grants_system_router),
+    "grants": (grants_admin_router,),
     "bewerbungen": (bewerbungen_admin_router, bewerbungen_public_router, bewerbungen_person_router, bewerbungen_system_router),
     "identity": (identity_system_router, identity_admin_router, identity_person_router),
     "account": (account_person_router,),
@@ -148,6 +148,7 @@ type FLMailTimeoutMs = Literal[15000]
 MIRRORED_CONSTANTS: Final = (
     *ADDRESS_CHANGE_BOUNDS,
     *GRANT_BOUNDS,
+    *GUIDE_BOUNDS,
     *AGE_AND_CONFIRMATION_BOUNDS,
     *RETENTION_BOUNDS,
     *SESSION_BOUNDS,
@@ -155,7 +156,7 @@ MIRRORED_CONSTANTS: Final = (
     FLActorRole,
     FLAufstellungStartersMax,
     FLAuthFactor,
-    FLBanDurationSaisons,
+    FLBanDurationYears,
     FLEinwilligungTextVersion,
     FLErasedActorMarker,
     FLFetchTimeoutMs,

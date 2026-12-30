@@ -87,6 +87,7 @@ export function AnswerRows({ label, rows, empty }: { label: Copy; rows: Readonly
   if (rows.length === 0) return <EmptyState {...empty} />;
   return (
     <ul
+      role="list"
       aria-label={label}
       className={s.root()}>
       {rows.map((row) => (

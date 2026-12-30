@@ -1,7 +1,9 @@
+import { dayOf, timeOf } from "@/core/format";
+
 import { admitsElfmeterschiessen, isForfeit, needsElfmeterschiessen } from "./ergebnis";
 
 import type { CalendarDay, TimeOfDay } from "@/core/format";
-import type { FLSaisonPhase, FLSonderereignis, FLSpielJoinedAdmin } from "@/core/generated/client/types";
+import type { FLSaisonPhase, FLSpielJoinedAdmin } from "@/core/generated/client/types";
 
 /**
  * The referee field's entry for a booking naming nobody, which a played match keeps with its fee once its referee was
@@ -39,9 +41,24 @@ type Figure = string | number | null;
 /** The match's values `requiredOf` judges, a figure as typed or as read, no event as `null` or `""`. */
 export type RequiredValues = Pick<SpielValues, "team1" | "team2" | "spielort" | "schiedsrichter" | "hasErgebnis"> & {
   readonly [Box in "mietpreis" | "payment" | "tore1" | "tore2" | "elfmeterschiessen1" | "elfmeterschiessen2"]: Figure;
-} & { readonly sonderereignis: FLSonderereignis | "" | null };
+} & { readonly sonderereignis: string | null };
 
 const isBlank = (value: Figure) => value === null || value === "";
+
+/**
+ * What of a result these values carry: whether the match takes one, which neither a forfeit, whose goals the write
+ * composes, nor a match called off or annulled does, whether it holds one, and whether that one takes a shoot-out.
+ */
+export function ergebnisOf(values: RequiredValues, saisonPhase: FLSaisonPhase, elfmeterschiessenInGruppenphase: boolean) {
+  const { sonderereignis } = values;
+  const takesErgebnis = !isForfeit(sonderereignis) && !takesNoErgebnis(sonderereignis);
+  const scored = takesErgebnis && values.hasErgebnis;
+  const sideOf = (team: string | null, tore: Figure) => (team === null ? null : { tore: scored && !isBlank(tore) ? Number(tore) : null });
+  const [team1, team2] = [sideOf(values.team1, values.tore1), sideOf(values.team2, values.tore2)];
+  // One typed before the goals moved off level is dropped, as the write drops it.
+  const takesElfmeterschiessen = admitsElfmeterschiessen(saisonPhase, elfmeterschiessenInGruppenphase, team1, team2, sonderereignis);
+  return { takesErgebnis, scored, takesElfmeterschiessen };
+}
 
 /**
  * The empty boxes a save needs filled, judged on the fixture's values with the editor's changes over them, which the
@@ -52,17 +69,7 @@ export function requiredOf(
   saisonPhase: FLSaisonPhase,
   elfmeterschiessenInGruppenphase: boolean,
 ): readonly (keyof RequiredValues)[] {
-  const sonderereignis = values.sonderereignis === "" ? null : values.sonderereignis;
-  const scored = values.hasErgebnis && !isForfeit(sonderereignis) && !takesNoErgebnis(sonderereignis);
-  const sideOf = (team: string | null, tore: Figure) => (team === null ? null : { tore: scored && !isBlank(tore) ? Number(tore) : null });
-  // One typed before the goals moved off level is dropped, as the write drops it, so it is judged only where it stands.
-  const takesElfmeterschiessen = admitsElfmeterschiessen(
-    saisonPhase,
-    elfmeterschiessenInGruppenphase,
-    sideOf(values.team1, values.tore1),
-    sideOf(values.team2, values.tore2),
-    sonderereignis,
-  );
+  const { scored, takesElfmeterschiessen } = ergebnisOf(values, saisonPhase, elfmeterschiessenInGruppenphase);
   const elfmeterschiessenNeeded =
     takesElfmeterschiessen &&
     (needsElfmeterschiessen(saisonPhase) || !isBlank(values.elfmeterschiessen1) || !isBlank(values.elfmeterschiessen2));
@@ -102,9 +109,8 @@ export function valuesOf(spiel: FLSpielJoinedAdmin): SpielValues {
   return {
     team1: spiel.team1?.team_id ?? null,
     team2: spiel.team2?.team_id ?? null,
-    // Both already parsed as a calendar day and a time of day by the read's schema.
-    date: spiel.date as SpielValues["date"],
-    time: spiel.time as SpielValues["time"],
+    date: dayOf(spiel.date),
+    time: timeOf(spiel.time),
     spielort: spiel.spielort?.spielort_id ?? null,
     mietpreis: figure(spiel.spielort?.mietpreis),
     schiedsrichter: spiel.schiedsrichter === null ? null : (spiel.schiedsrichter.schiedsrichter_id ?? NOBODY),

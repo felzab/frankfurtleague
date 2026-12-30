@@ -58,9 +58,7 @@ export async function mayReceiveSignIn(identifier: string): Promise<SignInVerdic
     // Closed, for an administrator too: a sign-in past a failed read would defeat the ban. The person
     // cannot tell this from an unknown address, so the line is the only signal, carrying the name alone.
     const refused = refusedAs(failed, PAYLOAD_REFUSED);
-    logger.error(refused ? "auth.sign_in_gate_address_refused" : "auth.sign_in_gate_failed", undefined, {
-      name: failed instanceof Error ? failed.name : "unknown",
-    });
+    logger.error(refused ? "auth.sign_in_gate_address_refused" : "auth.sign_in_gate_failed", { failed });
     return "failed";
   }
 

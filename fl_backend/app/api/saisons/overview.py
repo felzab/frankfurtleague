@@ -10,15 +10,14 @@ from app.api.aufstellungen.services import aufstellung_marks, aufstellung_stands
 from app.api.bewerbungen.services import (
     build_bewerbungen_sort,
     pending_seats,
+    seat_counts_of,
 )
-from app.api.identity.services import SIGNATORY_SEATS
 from app.api.saisons.services import entry_is_a_nominee, lacks_its_winner
 from app.api.schiedsrichter.services import LISTED_NAME
 from app.api.spielberichte.schemas import FLSpielberichtBericht
 from app.api.spielberichte.services import FLSpielberichtOpenState, bericht_state_of, build_state_pipeline, is_open
 from app.api.spielbestaetigungen.schemas import FLSpielbestaetigungAppointment
 from app.api.spielbestaetigungen.services import (
-    CLOSE_FIELDS,
     build_triage_rows_filter,
     due_by_of,
     joined_decision_of,
@@ -46,12 +45,12 @@ from app.api.teams.services import offered_gruppen
 from app.core import clock
 from app.core.collections import Collection
 from app.shared.schemas.custom import CustomDateString, CustomNonEmptyString, CustomObjectId, CustomOptionalDateString
-from app.shared.schemas.literals import KONTAKT_SEATS, SIDES, FLAustrittType, FLGruppenNames
+from app.shared.schemas.literals import KONTAKT_SEATS, SIDES, SIGNATORY_SEATS, FLAustrittType, FLGruppenNames
 from app.shared.schemas.responses import BaseReadModel
 
-# The four cards, in the urgency order the page shows them: what is due by a deadline, the results, the fixtures'
+# The cards, in the urgency order the page shows them: what is due by a deadline, the results, the clubs, the fixtures'
 # slots and casts, then the applications.
-type FLOverviewCardName = Literal["due", "ergebnisse", "dates", "bewerbungen"]
+type FLOverviewCardName = Literal["due", "ergebnisse", "teams", "dates", "bewerbungen"]
 
 # A missing referee is one kind, since nobody booked and a decline ask the same act.
 type FLOverviewGapKind = Literal[
@@ -85,13 +84,12 @@ CARD_OF: Final[Mapping[FLOverviewKind, FLOverviewCardName]] = {
     # A report to adopt before a result missing: on a fixture played without one, the report is how the result comes.
     "spielbericht_open": "ergebnisse",
     "ergebnis_missing": "ergebnisse",
-    # A group short of clubs before the draw it holds up.
-    "gruppe_short": "dates",
+    # The clubs before the fixtures: a group short of clubs holds up the draw, nobody of a club without a confirmed seat
+    # may agree to a match or admit a pupil, and no line-up may name a pupil the league has not released.
+    "gruppe_short": "teams",
+    "kontakt_missing": "teams",
+    "kader_waiting": "teams",
     "spielplan_missing": "dates",
-    # Before a fixture's gaps: nobody of its club may agree to a match or admit a pupil.
-    "kontakt_missing": "dates",
-    # Before a fixture too: no line-up may name a waiting pupil until the league releases them.
-    "kader_waiting": "dates",
     "vorschlag_open": "dates",
     "appointment_missing": "dates",
     "spielort_missing": "dates",
@@ -186,9 +184,9 @@ class FLOverviewFaultPlatz(BaseModel):
 
 
 class FLOverviewFaultWiring(BaseModel):
-    """Wiring of the bracket the season cannot hold, whatever its shape."""
+    """Wiring of the bracket the season cannot hold, whatever its shape, or a result standing where the bracket names another club."""
 
-    reason: Literal["wiring"]
+    reason: Literal["wiring", "result_stands"]
 
 
 class FLOverviewFaultDeparted(BaseModel):
@@ -227,7 +225,7 @@ def fault_line(fault: FLBracketFault) -> FLOverviewFault:
     if isinstance(fault, FLBracketFaultGruppe):
         return FLOverviewFaultPlatz(reason=fault.reason, gruppe=fault.gruppe, platz=fault.platz)
     if isinstance(fault, FLBracketFaultWiring | FLBracketFaultSpiel):
-        return FLOverviewFaultWiring(reason="wiring")
+        return FLOverviewFaultWiring(reason="result_stands" if fault.reason == "result_stands" else "wiring")
     if isinstance(fault, FLBracketFaultOccupant):
         return FLOverviewFaultDeparted(
             reason=fault.reason, team_name=fault.team_name, austritt_type=fault.austritt_type, exited_since=fault.exited_since
@@ -285,6 +283,8 @@ class FLOverviewBewerbungRow(BaseModel):
     # The club the applicant picked, or the new school it proposed.
     name: str
     seats_confirmed: int
+    # The seats it waits on or that have confirmed: every seat but an emptied Trainer's.
+    seats_asked: int
 
 
 type FLOverviewRow = Annotated[
@@ -313,7 +313,7 @@ class FLOverviewCard(BaseModel):
 
 
 class FLSaisonOverviewResponse(BaseReadModel):
-    # All four cards in `CARDS`' order, an empty one included, so the page keeps one shape every day.
+    # Every card in `CARDS`' order, an empty one included, so the page keeps one shape every day.
     cards: list[FLOverviewCard]
     # The season the applications card counts: the planned one wherever one stands, its applications being the open
     # ones, else this one.
@@ -368,7 +368,7 @@ def build_overview_pipeline(*, saison_id: str, today: str) -> list[Mapping[str, 
                     {"$match": build_triage_rows_filter(saison_id=saison_id, today=today)},
                     # An inclusion of what the close's judgement and the cards read, so nothing else a row stores reaches
                     # this handler.
-                    {"$project": dict.fromkeys([*CLOSE_FIELDS, ROW_ANSWER, "deadline"], 1)},
+                    {"$project": dict.fromkeys(["spiel_id", "party", "ansetzung", "asked_at", "closed", "deadline", ROW_ANSWER], 1)},
                     *build_party_name_stages(saison_id=saison_id),
                 ],
                 "as": QUEUE_ROWS_AS,
@@ -544,7 +544,7 @@ def overview_of(
     faults: Sequence[FLBracketFault],
     now: datetime,
 ) -> FLSaisonOverviewResponse:
-    """The four cards from the season's one document, its fixtures validated, and their faults."""
+    """The cards from the season's one document, its fixtures validated, and their faults."""
 
     today = clock.german_day(now)
 
@@ -614,7 +614,7 @@ def overview_of(
     rows.extend(
         FLOverviewKontaktRow(kind="kontakt_missing", team_id=team["team_id"], name=team["name"])
         for team in read[SAISON_TEAMS_AS]
-        if SIGNATORY_SEATS.issubset(pending_seats(kontakte=team.get("kontakte")))
+        if set(SIGNATORY_SEATS).issubset(pending_seats(kontakte=team.get("kontakte")))
     )
 
     # The league releases a squad whole once its registration has ended; a season with no window has no end to wait for.
@@ -634,7 +634,7 @@ def overview_of(
                 kind="bewerbung",
                 bewerbung_id=bewerbung["_id"],
                 name=picked[0]["name"] if picked else bewerbung["schule"]["team_name"],
-                seats_confirmed=len(KONTAKT_SEATS) - len(pending_seats(kontakte=bewerbung.get("kontakte"))),
+                **seat_counts_of(kontakte=bewerbung.get("kontakte"), confirmations=None),
             )
         )
 

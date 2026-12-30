@@ -117,8 +117,13 @@ export const ROUTES = {
   terms: { path: () => "/terms" as const, title: COPY.page.terms, crawl: "index" },
   /** The participation agreement's Anlage 1, which a pupil accepts on registering. */
   spielordnung: { path: () => "/spielordnung" as const, title: COPY.page.spielordnung, crawl: "index" },
-  /** The site's pages for a person; `/sitemap.xml` is the crawler's list. */
-  sitemap: { path: () => "/sitemap" as const, title: COPY.page.sitemap, crawl: "index" },
+  /**
+   * What a team's contact people and its pupils do on the site and how, linked from the menus of their areas and
+   * from the mails and pages that lead there, so no search engine need list them.
+   */
+  guideKontakt: { path: () => "/guide/kontakt" as const, title: COPY.page.guideKontakt, crawl: "noindex" },
+  guideSpieler: { path: () => "/guide/spieler" as const, title: COPY.page.guideSpieler, crawl: "noindex" },
+  guideSchiedsrichter: { path: () => "/guide/schiedsrichter" as const, title: COPY.page.guideSchiedsrichter, crawl: "noindex" },
   /**
    * A coming season's application form. Never listed, in the sitemap or by a search engine, whatever its window: the
    * sitemap's one season is the season the site is on and not the one taking applications.
@@ -489,3 +494,7 @@ export const TOKEN_PARAMETER = "token";
 export function mailedLinkTo(origin: string, route: MailedLinkRoute, token: string): string {
   return `${origin}${route.path()}?${TOKEN_PARAMETER}=${encodeURIComponent(token)}`;
 }
+
+/** A team's registration link, which its people pass on, so the token stays in the address and a pupil can open it twice. */
+export const registrierungLinkTo = (origin: string, token: string) =>
+  `${origin}${ROUTES.registrierung.path()}?${TOKEN_PARAMETER}=${encodeURIComponent(token)}`;

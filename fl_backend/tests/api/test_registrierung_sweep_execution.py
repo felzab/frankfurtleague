@@ -1,6 +1,6 @@
 from collections.abc import AsyncGenerator, Mapping
 from contextlib import asynccontextmanager
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -10,6 +10,7 @@ from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.registrierungen.system_router import sweep_registrierungen
+from app.core.clock import german_day
 from app.core.collections import Collection
 from app.shared.tokens import hash_token
 from tests.acts import deletions_of
@@ -17,14 +18,14 @@ from tests.app_client import app_client, app_under_test
 from tests.config import SYSTEM_AUTH, build_test_config
 from tests.database import a_clean_database, refuse_writes_breaking
 from tests.documents import (
-    SPIELER_TEXT_VERSIONS,
+    SPIELER_TEXT_VERSION,
+    kontaktperson_document,
     own_einwilligung_document,
     rules_document,
     saison_document,
     saison_team_document,
     team_document,
 )
-from tests.handles import wired
 from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
@@ -53,7 +54,7 @@ TEAM_NAME = "Adler"
 
 
 def einwilligung(*, confirmed_at: str = MAILED_ON_THE_MARK) -> dict[str, Any]:
-    stored = own_einwilligung_document(text_versions=SPIELER_TEXT_VERSIONS, confirmed_at=MAILED_ON_THE_MARK)
+    stored = own_einwilligung_document(text_version=SPIELER_TEXT_VERSION, confirmed_at=MAILED_ON_THE_MARK)
 
     return {**stored, "confirmed_at": confirmed_at}
 
@@ -132,7 +133,7 @@ async def on_a_league(
 ) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     """The shipped indexes, the seasons, the club and the corpus."""
 
-    async with a_clean_database(url, DATABASE_NAME, constraints=True, mutates_schema=mutates_schema) as (client, database):
+    async with a_clean_database(url, DATABASE_NAME, mutates_schema=mutates_schema) as (client, database):
         await database[Collection.SAISONS].insert_many([saison(SAISON_ID, status), saison(OTHER_SAISON_ID, "past")])
         await database[Collection.TEAMS].insert_one(team_document(TEAM_OID, TEAM_NAME, "ADX", website_url=None, schulform="gymnasium_g9"))
         await database[Collection.SAISON_TEAMS].insert_one(saison_team_document(SAISON_ID, TEAM_OID, TEAM_NAME, "ADX"))
@@ -141,8 +142,8 @@ async def on_a_league(
         yield database, client
 
 
-async def sweep(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
-    return await sweep_registrierungen(**wired(sweep_registrierungen, database), db=client, today=TODAY)
+async def sweep(database: AsyncDatabase, *, now: datetime = NOW) -> Any:
+    return await sweep_registrierungen(db=database, today=german_day(now), germany_now=now)
 
 
 async def stored(database: AsyncDatabase, registrierung_id: ObjectId) -> Mapping[str, Any] | None:
@@ -159,8 +160,8 @@ class TestTheDeadlineClock:
     async def test_a_running_saisons_pass_takes_exactly_the_rows_past_their_day(self, mongo_replica_set_url: str):
         """Each clock's filter judges its own season: the deadline's own day still answers, and a decision's days end on the fourteenth."""
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
-            await sweep(database, client)
+        async with on_a_league(mongo_replica_set_url) as (database, _):
+            await sweep(database)
 
             left = await standing(database)
 
@@ -176,8 +177,8 @@ class TestTheDeadlineClock:
 
 class TestTheSaisonsOwnEnd:
     async def test_it_takes_every_undecided_row_whatever_the_pupil_answered(self, mongo_replica_set_url: str):
-        async with on_a_league(mongo_replica_set_url, status="past") as (database, client):
-            await sweep(database, client)
+        async with on_a_league(mongo_replica_set_url, status="past") as (database, _):
+            await sweep(database)
 
             erasures = await deletions_of(database, "retention.registrierungen")
             left = await standing(database)
@@ -189,17 +190,41 @@ class TestTheSaisonsOwnEnd:
         assert left == [DECIDED_INSIDE_OID, DECIDED_UNDATED_OID]
 
 
+class TestTheTeamsReminder:
+    async def test_the_two_signatories_are_told_after_three_days_and_then_once_a_week(self, mongo_replica_set_url: str):
+        """Sent every hour, or never, nothing else shows it: the pass runs unwatched and a pupil waiting says nothing."""
+
+        seats = {
+            seat: kontaktperson_document(
+                seat.capitalize(), email=f"{seat}@example.org", phone="+49 69 90009111", confirmed_at=MAILED_ON_THE_MARK
+            )
+            for seat in ("trainer", "ansprechperson", "stellvertretung")
+        }
+        async with on_a_league(mongo_replica_set_url) as (database, _):
+            await database[Collection.SAISON_TEAMS].update_one(
+                {"team_id": TEAM_OID}, {"$set": {"kontakte": {**seats, "trainer_is_also": None}}}
+            )
+            owed = []
+            for now in (NOW - timedelta(days=1), NOW, NOW + timedelta(hours=1), NOW + timedelta(days=6), NOW + timedelta(days=7)):
+                await sweep(database, now=now)
+                owed.append(await database[Collection.OUTBOX].count_documents({"kind": "registrierung_reminder"}))
+            told = await database[Collection.OUTBOX].distinct("to")
+
+        assert owed == [0, 2, 2, 2, 4]
+        assert told == ["ansprechperson@example.org", "stellvertretung@example.org"]
+
+
 class TestOneRowHoldsBackNoOther:
     """One case per write the call makes: with the site's isolation gone the whole call raises, every hour."""
 
     async def test_a_refused_retention_row_leaves_its_rows_and_stops_no_later_clock(self, mongo_replica_set_url: str):
         """No deletion stands without its row, and a clock that raised would end the pass ahead of every clock behind it."""
 
-        async with on_a_league(mongo_replica_set_url, mutates_schema=True) as (database, client):
+        async with on_a_league(mongo_replica_set_url, mutates_schema=True) as (database, _):
             await refuse_writes_breaking(
                 database, Collection.ACTION_LOG, {"properties": {"action": {"not": {"enum": ["retention.registrierungen"]}}}}
             )
-            answer = await sweep(database, client)
+            answer = await sweep(database)
 
             left = await standing(database)
 

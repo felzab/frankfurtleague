@@ -12,5 +12,4 @@ banned-api = {}
 [lint.per-file-ignores]
 # Command-line programs, whose output is their `print`.
 "checks/check_compose_model.py" = ["T20"]
-"checks/check_public_routes.py" = ["T20"]
 "lib/checker_kernel.py" = ["T20"]

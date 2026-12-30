@@ -8,7 +8,7 @@ import { useHoldLeave } from "./LeaveGuard";
 import { answerLine, statusOf, useFormAction } from "./useFormAction";
 import { useUnsavedChangesWarning } from "./useUnsavedChangesWarning";
 
-import type { ActionAnswer, SaveQuestion } from "@/core/action";
+import type { ActionAnswer } from "@/core/action";
 import type { FormStatus } from "./useFormAction";
 
 /** One record of a list an editor's field holds, such as a goal of a Spielbericht: each of its fields one value. */
@@ -39,15 +39,13 @@ export type EditorRecord<Values extends Record<string, EditorValue>, Version ext
 /**
  * What a save sends: the record, the version the draft was made on, and only the fields that differ from
  * it. The server refuses the save as stale once the stored record's version is another, and a save sent on `null`
- * once any record is stored. A save the server held back for its question is sent again, once the person confirms,
- * with the question's `confirm` token.
+ * once any record is stored.
  */
 export type EditorSave<Values extends Record<string, EditorValue>, Version extends EditorVersion = number> = {
   id: string;
   /** The read's version, or the number this editor's own save stored since. */
   version: Version | number;
   changes: Partial<Values>;
-  confirm?: string;
 };
 
 const CHANGES = "changes.";
@@ -187,7 +185,6 @@ export function useEditor<Values extends Record<string, EditorValue>, Version ex
 
   useUnsavedChangesWarning(count > 0);
 
-  const [declined, setDeclined] = useState<ActionAnswer | null>(null);
   const { answer } = form;
   const refused = answer !== null && !answer.ok && current.editCount === current.sentEditCount ? answer : null;
   const blocked = current.blockedEditCount === current.editCount;
@@ -199,14 +196,12 @@ export function useEditor<Values extends Record<string, EditorValue>, Version ex
   // One object while the refusal stands: React Aria shows a box's server message afresh whenever the object changes.
   const refusedFields = refused?.fieldErrors;
   const fieldErrors = useMemo(() => (refusedFields === undefined ? undefined : byBox(refusedFields)), [refusedFields]);
-  // A held-back save's question, until the person answers it or edits: an answer once declined is not asked again.
-  const question: SaveQuestion | null = refused !== null && refused !== declined ? (refused.ask ?? null) : null;
 
-  const send = (confirm?: string) => {
+  const submit = () => {
     // An edit equal to the stored value holds no change, so it goes, and the field shows what the save serves back even
     // where the write moved it for another field's sake.
     setHeld((state) => ({ ...state, edits: changesOf(record.values, state.edits), sentEditCount: state.editCount }));
-    form.submit({ id: record.id, version: current.base, changes, ...(confirm === undefined ? {} : { confirm }) });
+    form.submit({ id: record.id, version: current.base, changes });
   };
 
   return {
@@ -217,21 +212,16 @@ export function useEditor<Values extends Record<string, EditorValue>, Version ex
     /** How many changes the draft holds: the fields differing from the stored record, or what `countOf` counts. */
     count,
     status,
-    /** The server's message for each field it refused, by the field's `name`. */
-    fieldErrors,
-    /** Saves the whole record: its changed fields, on the version the draft was made on. */
-    submit: () => send(),
-    /** The question the server held the last save back for, standing over the draft it was asked about; `null` else. */
-    question,
-    /** The person confirmed the question: the same save again, carrying its token. */
-    confirm: () => {
-      if (question !== null) send(question.confirm);
+    /**
+     * What the editor's `HeldForm` takes, whose press saves the whole record: its changed fields, on the version the draft
+     * was made on. A second save mid-flight would go on the version the first stores past, so none goes while one is.
+     */
+    form: {
+      fieldErrors,
+      onBlock: () => setHeld((state) => ({ ...state, blockedEditCount: state.editCount })),
+      isBusy: form.isPending,
+      onSend: submit,
     },
-    /** The person declined the question: nothing is sent, and the question goes. */
-    decline: () => setDeclined(refused),
-    /** The browser kept the save back for a field's own rule: the status line points at the fields. */
-    block: () => setHeld((state) => ({ ...state, blockedEditCount: state.editCount })),
-    isPending: form.isPending,
   };
 }
 

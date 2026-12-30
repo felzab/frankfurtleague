@@ -8,6 +8,8 @@ import { signedInRequest } from "@/test-support/session";
 
 import type { FLBewerbungListRow } from "@/core/generated/client/types";
 import type { ChipProps } from "@/kit/Chip";
+import type { ListTable } from "@/kit/ListTable";
+import type { ComponentProps, ReactElement } from "react";
 
 const state = { read: null as unknown };
 
@@ -25,6 +27,7 @@ const row = (overrides: Partial<FLBewerbungListRow>) =>
     status: "submitted",
     submitted_at: "2026-11-01",
     seats_confirmed: 2,
+    seats_asked: 3,
     duplicate: false,
     unmailed: false,
     undeliverable: false,
@@ -33,11 +36,10 @@ const row = (overrides: Partial<FLBewerbungListRow>) =>
 
 async function chips(...rows: readonly FLBewerbungListRow[]): Promise<ReadonlyArray<ChipProps | undefined>> {
   state.read = { bewerbungen: rows, saison: { status: "future" } };
-  const page = BewerbungenPage({ params: Promise.resolve({ saison: "2028" }), searchParams: Promise.resolve({}) }) as {
-    props: { list: { content: Promise<{ table: { rows: ReadonlyArray<{ chip?: ChipProps }> } }> } };
+  const page = (await BewerbungenPage({ params: Promise.resolve({ saison: "2028" }), searchParams: Promise.resolve({}) })) as {
+    props: { children: ReactElement<ComponentProps<typeof ListTable>> };
   };
-  const { table } = await page.props.list.content;
-  return table.rows.map(({ chip }) => chip);
+  return page.props.children.props.table.rows.map(({ chip }) => chip);
 }
 
 describe("a row's chip", () => {

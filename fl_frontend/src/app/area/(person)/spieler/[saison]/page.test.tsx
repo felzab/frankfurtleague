@@ -7,6 +7,7 @@ import { serveBackend } from "@/test-support/backend";
 import { underNext } from "@/test-support/nextContexts";
 import { drawnOnServer } from "@/test-support/server";
 import { signedInRequest } from "@/test-support/session";
+import { SPIEL } from "@/test-support/spielFixtures";
 
 import type { FLSpielerSaisonSelfResponse, FLSpielerSaisonSelfSpiel } from "@/core/generated/client/types";
 
@@ -24,32 +25,18 @@ serveBackend(({ method, path }) => {
 signedInRequest({ email: "pia@example.org", records: { spieler: { spieler_id: "64b0000000000000000000ee" } } });
 const { default: SpielerOverviewPage } = await import("./page");
 
-const SPIEL: FLSpielerSaisonSelfSpiel = {
+const TO_COME: FLSpielerSaisonSelfSpiel = {
+  ...SPIEL,
   ansetzung_confirmed: true,
   count_spieltage_in_phase: 3,
   date: "2027-03-13",
-  elfmeterschiessen: null,
-  ergebnis: null,
-  for_third_place: false,
-  id: "64b000000000000000000001",
-  saison_id: "2027",
-  saison_phase: "gruppenphase",
-  schiedsrichter: null,
-  sonderereignis: null,
-  spiel_nr: 1,
-  spielort: null,
-  spieltag_id: "64b000000000000000000002",
   spieltag_position: 1,
   starts: true,
-  team1: { team_id: "64b000000000000000000003", name: "Ahorn", shorthand: "AHO", gruppe: "A", logo_id: null, exited: null, tore: null },
-  team1_quelle: null,
-  team2: { team_id: "64b000000000000000000004", name: "Kastanie", shorthand: "KAS", gruppe: "A", logo_id: null, exited: null, tore: null },
-  team2_quelle: null,
   time: "18:00",
   version: 1,
 };
 
-async function landed(inactive_since: string | null, spiel: FLSpielerSaisonSelfSpiel = SPIEL) {
+async function landed(inactive_since: string | null) {
   own.read = {
     saison_id: "2027",
     kader: {
@@ -65,7 +52,7 @@ async function landed(inactive_since: string | null, spiel: FLSpielerSaisonSelfS
       team_name: "Ahorn",
       tore: 2,
     },
-    spiele: [spiel],
+    spiele: [TO_COME],
   };
   const page = await drawnOnServer(
     underNext(

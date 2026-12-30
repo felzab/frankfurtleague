@@ -18,9 +18,7 @@ from app.core.codes import Code
 from app.core.collections import Collection
 from tests import documents
 from tests.database import a_clean_database
-from tests.handles import wired
 from tests.isolation import outcome_of
-from tests.records import record_collections
 from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
@@ -121,7 +119,7 @@ async def seed(database: AsyncDatabase, *, saison_status: str) -> None:
     )
     await database[Collection.SPIELORTE].insert_one(documents.spielort_document(SPIELORT, "Halle Ost"))
     await database[Collection.SPIELTAGE].insert_one(documents.spieltag_document(SPIELTAG, SAISON_ID, 1))
-    einwilligung = documents.own_einwilligung_document(text_versions=documents.SCHIEDSRICHTER_TEXT_VERSIONS, confirmed_at="2027-04-01")
+    einwilligung = documents.own_einwilligung_document(text_version=documents.SCHIEDSRICHTER_TEXT_VERSION, confirmed_at="2027-04-01")
     await database[Collection.SCHIEDSRICHTER].insert_many(
         [
             documents.schiedsrichter_document(schiedsrichter_id, email=email, name=name, default_payment=20, einwilligung=einwilligung)
@@ -158,8 +156,7 @@ async def own_spiele(database: AsyncDatabase, client: AsyncMongoClient, identifi
         return await get_self_spiele(
             saison_id=SAISON_ID,
             identifier=identifier,
-            **wired(get_self_spiele, database),
-            records=record_collections(database),
+            db=database,
             session=session,
             germany_now=NOW,
         )
@@ -167,9 +164,7 @@ async def own_spiele(database: AsyncDatabase, client: AsyncMongoClient, identifi
 
 async def own_saisons(database: AsyncDatabase, client: AsyncMongoClient, identifier: str) -> FLOwnSaisonsResponse:
     async with client.start_session(snapshot=True) as session:
-        return await get_self_saisons(
-            identifier=identifier, **wired(get_self_saisons, database), records=record_collections(database), session=session
-        )
+        return await get_self_saisons(identifier=identifier, db=database, session=session)
 
 
 class TestTheSaisonsSpiele:

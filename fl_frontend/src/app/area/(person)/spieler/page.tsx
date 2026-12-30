@@ -6,6 +6,6 @@ import { SpielerOverview } from "./[saison]/SpielerOverview";
 
 export const metadata = pageMetadata(ROUTES.areaSpieler);
 
-export default function SpielerPage() {
-  return <SpielerOverview saison={standardSaison("spieler")} />;
+export default async function SpielerPage() {
+  return <SpielerOverview saison={await standardSaison("spieler")} />;
 }

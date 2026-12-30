@@ -33,7 +33,9 @@ export function StepsLine({ items }: { items: readonly LineStep[] }) {
   const slots = line();
   return (
     <BlockBox>
-      <ol className={slots.list()}>
+      <ol
+        role="list"
+        className={slots.list()}>
         {items.map((item, index) => (
           <li
             key={item.title}

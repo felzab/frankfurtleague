@@ -138,9 +138,7 @@ async def _seed(database: AsyncDatabase) -> None:
             for address, confirmed in ((REGISTERED, True), (REGISTERED_OPEN, False))
         ]
     )
-    await database[Collection.BAN_LIST].insert_many(
-        [ban_document(BARRED_SCHIEDSRICHTER, until=ACTIVE_SAISON), ban_document(BARRED, until=ACTIVE_SAISON)]
-    )
+    await database[Collection.BAN_LIST].insert_many([ban_document(BARRED_SCHIEDSRICHTER), ban_document(BARRED)])
     granted = datetime(2026, 1, 1, tzinfo=UTC)
     await database[Collection.GRANTS].insert_many(
         [
@@ -181,7 +179,7 @@ class TestALeagueWithoutAnOwner:
     """An empty or foreign database answers every address unreferenced, and the sweep would delete every account on it."""
 
     async def test_the_whole_batch_is_refused(self, mongo_replica_set_url: str):
-        async with a_clean_database(mongo_replica_set_url, EMPTY_DATABASE, constraints=True):
+        async with a_clean_database(mongo_replica_set_url, EMPTY_DATABASE):
             status, body = await _ask(mongo_replica_set_url, [NOBODY, SEAT_OPEN], database_name=EMPTY_DATABASE)
 
         assert (status, body["error_code"]) == (409, Code.NO_OWNER), body

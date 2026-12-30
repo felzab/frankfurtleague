@@ -9,6 +9,7 @@ import { SERVER_COPY } from "@/core/serverCopy";
 import { getAddressChanges } from "@/features/address-change/queries";
 import { deliveryChip } from "@/features/outbox/deliveryChip";
 import { ListPage } from "@/kit/ListPage";
+import { ListTable } from "@/kit/ListTable";
 import { MailRow } from "@/kit/MailRow";
 import { EXPIRED_CHIP } from "@/kit/stateChips";
 import { pageMetadata } from "@/shared/utils/metadata";
@@ -20,7 +21,6 @@ import { StartFields } from "./StartFields";
 import type { FLAddressChangeAdminOpen, FLAddressChangeWaitsOn } from "@/core/generated/client/types";
 import type { ChipProps } from "@/kit/Chip";
 import type { Fact } from "@/kit/Facts";
-import type { ListCreate } from "@/kit/ListPage";
 import type { TableHead, TableRow } from "@/kit/Table";
 
 const WORDS = ADMIN_COPY.addressChange;
@@ -29,13 +29,7 @@ const START = COPY.shared.withObject(COPY.shared.addressChange.change, "enter");
 
 export const metadata = pageMetadata(ROUTES.adminAddressChanges);
 
-async function readChanges() {
-  const [{ changes }, holder] = await Promise.all([getAddressChanges(), getAdminHolder()]);
-  return { changes, holder };
-}
-
 const WAITS_ON_TONE: Readonly<Record<FLAddressChangeWaitsOn, ChipProps["tone"]>> = {
-  previous_address: "warn",
   new_address: "warn",
   waiting_period: "info",
 };
@@ -70,7 +64,7 @@ function rowOf(change: FLAddressChangeAdminOpen, holder: string): TableRow {
     name: { record: change.address, address: true },
     chip: chipOf(change),
     ...(delivery === null ? {} : { delivery }),
-    ...(until === undefined ? {} : { line: until }),
+    line: until,
     cells: { after: { record: change.email, address: true } },
     acts: (
       <ChangeActs
@@ -105,12 +99,12 @@ const HEAD: TableHead = {
 };
 
 /** The server answers a holder's change for the owner alone, and an administrator's own change never. */
-export default function AddressChangesPage() {
-  const read = readChanges();
+export default async function AddressChangesPage() {
+  const [{ changes }, holder] = await Promise.all([getAddressChanges(), getAdminHolder()]);
   return (
     <ListPage
       head={{ scope: "area", title: { route: "adminAddressChanges" } }}
-      create={read.then(({ changes, holder }): ListCreate => ({
+      create={{
         title: START,
         act: { verb: "enter", object: COPY.shared.addressChange.change },
         run: startLostMailboxChange,
@@ -124,18 +118,15 @@ export default function AddressChangesPage() {
           />
         ),
         children: <StartFields running={changes.map(({ address }) => address)} />,
-      }))}
-      list={{
-        kind: "table",
-        head: HEAD,
-        content: read.then(({ changes, holder }) => ({
-          table: {
-            label: ROUTES.adminAddressChanges.title,
-            rows: changes.map((change) => rowOf(change, holder)),
-            empty: { kind: "none", plural: ROUTES.adminAddressChanges.title, glyph: "email" } as const,
-          },
-        })),
-      }}
-    />
+      }}>
+      <ListTable
+        table={{
+          ...HEAD,
+          label: ROUTES.adminAddressChanges.title,
+          rows: changes.map((change) => rowOf(change, holder)),
+          empty: { kind: "none", plural: ROUTES.adminAddressChanges.title, glyph: "email" },
+        }}
+      />
+    </ListPage>
   );
 }

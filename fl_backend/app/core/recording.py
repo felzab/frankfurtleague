@@ -5,13 +5,13 @@ from typing import Final, Literal
 
 from bson import ObjectId
 from pymongo.asynchronous.client_session import AsyncClientSession
-from pymongo.asynchronous.collection import AsyncCollection
+from pymongo.asynchronous.database import AsyncDatabase
 
 from app.core import clock
 from app.core.collections import Collection
 from app.core.crud import post_one_to_db, pull_one_from_db
 from app.core.logging import trace_id_var
-from app.core.readonly import ReadCollection
+from app.core.readonly import ReadDatabase
 
 # Stands where an erased person's address stood, fixed so it singles nobody out, and with no `@`, so no address equals it.
 type FLErasedActorMarker = Literal["ERASED"]
@@ -50,6 +50,7 @@ type FLAction = Literal[
     "team.retired",
     "team.reactivated",
     "team.austritt_entered",
+    "team.austritt_corrected",
     "team.seat_changed",
     "team.seat_objected",
     "team.seat_einwilligung_withdrawn",
@@ -73,6 +74,7 @@ type FLAction = Literal[
     "spieler.einwilligung_withdrawn",
     "schiedsrichter.created",
     "schiedsrichter.changed",
+    "schiedsrichter.schein_seen",
     "schiedsrichter.retired",
     "schiedsrichter.reactivated",
     "schiedsrichter.objected",
@@ -84,8 +86,6 @@ type FLAction = Literal[
     "grant.added",
     "grant.removed",
     "grant.addition_withdrawn",
-    "grant.handover_started",
-    "grant.handover_withdrawn",
     "grant.handover_completed",
     "grant.address_change_started",
     "grant.address_switched",
@@ -143,7 +143,7 @@ ACT_BY_PERSON: Final[FLActorRole] = "person"
 
 async def record_act(
     *,
-    collection: AsyncCollection,
+    db: AsyncDatabase,
     action: FLAction,
     # Left out on an administrator's route, which records the address it bound; a route binding none and naming nobody
     # raises inside its transaction rather than recording the wrong who.
@@ -164,9 +164,8 @@ async def record_act(
 ) -> None:
     """Append the one row of an act, inside its transaction."""
 
-    # The target's own database handle, not an injected one, so an act needs no dependency of its own.
     await post_one_to_db(
-        collection=collection.database[Collection.ACTION_LOG],
+        collection=db[Collection.ACTION_LOG],
         document={
             # A BSON date on the real clock, never a request's substitutable now, the key a TTL index expires on.
             "at": clock.now(),
@@ -185,18 +184,18 @@ async def record_act(
     )
 
 
-async def seat_team_name(saison_teams_collection: ReadCollection, *, team_id: ObjectId, saison_id: str, session: AsyncClientSession) -> str:
+async def seat_team_name(db: ReadDatabase, *, team_id: ObjectId, saison_id: str, session: AsyncClientSession) -> str:
     """A club's name in one season, off its season row."""
 
     junction = await pull_one_from_db(
-        collection=saison_teams_collection, db_filter={"team_id": team_id, "saison_id": saison_id}, projection=["name"], session=session
+        collection=db[Collection.SAISON_TEAMS], db_filter={"team_id": team_id, "saison_id": saison_id}, projection=["name"], session=session
     )
 
     return str(junction["name"])
 
 
 def bound_administrator() -> str:
-    """The administrator this request acts for, read by the log and by every field storing who acted, so the two agree."""
+    """The administrator this request acts for, whom the log names."""
 
     address = actor_var.get()
     if address is None:

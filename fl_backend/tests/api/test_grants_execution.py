@@ -13,16 +13,15 @@ from pymongo import AsyncMongoClient
 from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.api.grants.admin_router import delete_grant, delete_handover, post_grant, post_handover
+from app.api.grants.admin_router import delete_grant, post_grant, post_handover
 from app.api.grants.crud import move_the_grant_in_session, owe_in_session
 from app.api.grants.services import compose_notice
-from app.api.grants.system_router import post_handover_pass
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.crud import ANCHOR_FIELD
-from app.core.exceptions import APIError, DocumentNotFoundError
+from app.core.exceptions import APIError
 from app.core.security import PASSKEY_FACTOR, SessionActor
-from app.shared.schemas.bounds import GRANT_WAIT_HOURS, OWNER_WAIT_DAYS
+from app.shared.schemas.bounds import GRANT_WAIT_HOURS
 from app.shared.schemas.kontakt import FLEmailPayload
 from tests import acts
 from tests.app_client import app_client, app_under_test
@@ -30,7 +29,7 @@ from tests.bans import ban_through_the_route
 from tests.config import ADMIN_KEY
 from tests.database import a_clean_database
 from tests.documents import address_change_document, ban_document, grant_document, rules_document, saison_document
-from tests.handles import wired
+from tests.handles import replacing
 from tests.isolation import COMMITTED, GrantsRunningARivalAfterTheFirstRead, InterleavedCollection, outcome_of, refused_code
 from tests.session_headers import StampedHeaders, session_headers
 from tests.stored import the_row
@@ -87,7 +86,7 @@ def the_three_grants() -> list[dict[str, Any]]:
 async def on_a_league(url: str, *, grants: list[dict[str, Any]] | None = None) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     """The shipped indexes, a season running, and the grants."""
 
-    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
+    async with a_clean_database(url, DATABASE_NAME) as (client, database):
         await database[Collection.SAISONS].insert_one(
             saison_document(RUNNING, "active", rules=rules_document(number_of_gruppen=2, allowed_stufen=["E1"]))
         )
@@ -120,8 +119,7 @@ async def add(
         async with client.start_session(snapshot=True) as session:
             await post_grant(
                 payload=FLEmailPayload(email=email),
-                **wired(post_grant, database, **replaced),
-                db=client,
+                db=replacing(database, **replaced),
                 operator=acting_as,
                 signed_in=session_of(acting_as, signed_in_at),
                 germany_now=now,
@@ -131,7 +129,6 @@ async def add(
 
 async def remove(
     database: AsyncDatabase,
-    client: AsyncMongoClient,
     grant_id: ObjectId,
     *,
     acting_as: str = OWNER,
@@ -141,8 +138,7 @@ async def remove(
     with acts.acting_as(acting_as):
         await delete_grant(
             grant_id=grant_id,
-            **wired(delete_grant, database, **replaced),
-            db=client,
+            db=replacing(database, **replaced),
             operator=acting_as,
             signed_in=session_of(acting_as, signed_in_at),
             germany_now=NOW,
@@ -163,42 +159,12 @@ async def hand_over(
         async with client.start_session(snapshot=True) as session:
             await post_handover(
                 grant_id=grant_id,
-                **wired(post_handover, database, **replaced),
-                db=client,
+                db=replacing(database, **replaced),
                 operator=acting_as,
                 signed_in=session_of(acting_as, signed_in_at),
                 germany_now=now,
                 session=session,
             )
-
-
-async def stop(
-    database: AsyncDatabase, client: AsyncMongoClient, grant_id: ObjectId = ANNA_ID, *, acting_as: str = OWNER, signed_in_at: int = SIGNED_IN
-) -> None:
-    with acts.acting_as(acting_as):
-        await delete_handover(
-            grant_id=grant_id,
-            **wired(delete_handover, database),
-            db=client,
-            operator=acting_as,
-            signed_in=session_of(acting_as, signed_in_at),
-            germany_now=NOW,
-        )
-
-
-async def pass_at(
-    database: AsyncDatabase,
-    client: AsyncMongoClient,
-    now: datetime = NOW + timedelta(days=OWNER_WAIT_DAYS),
-    **replaced: Any,
-) -> int:
-    answer = await post_handover_pass(
-        **wired(post_handover_pass, database, **replaced),
-        db=client,
-        germany_now=now,
-    )
-
-    return answer.handed_over
 
 
 async def tiers(database: AsyncDatabase) -> dict[str, str]:
@@ -295,13 +261,12 @@ class TestAnAddition:
         """A transaction retried after a conflict runs its enqueue again under the instant it was first handed."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
-            notice = compose_notice(grant_id=ANNA_ID, change="handover", stage="started", address=ANNA, effective_from=NOW)
+            notice = compose_notice(grant_id=ANNA_ID, change="handover", stage="completed", address=ANNA)
 
             async def owe(session: AsyncClientSession) -> None:
                 await owe_in_session(
                     [notice],
-                    outbox_collection=database[Collection.OUTBOX],
-                    grants_collection=database[Collection.GRANTS],
+                    db=database,
                     now=NOW,
                     session=session,
                 )
@@ -319,7 +284,7 @@ class TestAnAddition:
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
             with pytest.raises(RuntimeError):
-                await add(database, client, outbox_collection=InterleavedCollection(database[Collection.OUTBOX], abort, after="insert_many"))
+                await add(database, client, outbox=InterleavedCollection(database[Collection.OUTBOX], abort, after="insert_many"))
 
             found = await database[Collection.GRANTS].count_documents({"address": NORA}), await database[Collection.OUTBOX].count_documents({})
 
@@ -327,21 +292,15 @@ class TestAnAddition:
 
 
 class TestAWaitCountsHours:
-    async def test_both_waits_run_their_whole_length_across_a_clock_change(self, mongo_replica_set_url: str):
+    async def test_an_addition_waits_its_whole_length_across_a_clock_change(self, mongo_replica_set_url: str):
         """Added to a Berlin value the hours would be the wall clock's, and this wait would run 25 of them."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
             await add(database, client, now=BEFORE_THE_CLOCK_FALLS_BACK)
-            await hand_over(database, client, now=BEFORE_THE_CLOCK_FALLS_BACK)
 
-            effective_from, owner_from = (
-                (await the_row(database, Collection.GRANTS, {"address": NORA}))["effective_from"],
-                (await the_row(database, Collection.GRANTS, ANNA_ID))["owner_from"],
-            )
+            effective_from = (await the_row(database, Collection.GRANTS, {"address": NORA}))["effective_from"]
 
-        started = stored(BEFORE_THE_CLOCK_FALLS_BACK)
-        assert effective_from == started + timedelta(hours=GRANT_WAIT_HOURS)
-        assert owner_from == started + timedelta(days=OWNER_WAIT_DAYS)
+        assert effective_from == stored(BEFORE_THE_CLOCK_FALLS_BACK) + timedelta(hours=GRANT_WAIT_HOURS)
 
 
 class TestOnlyTheOwnerActs:
@@ -349,10 +308,9 @@ class TestOnlyTheOwnerActs:
         "act",
         [
             pytest.param(lambda database, client: add(database, client, acting_as=ANNA), id="an addition"),
-            pytest.param(lambda database, client: remove(database, client, BERND_ID, acting_as=ANNA), id="a removal"),
+            pytest.param(lambda database, client: remove(database, BERND_ID, acting_as=ANNA), id="a removal"),
             pytest.param(lambda database, client: hand_over(database, client, BERND_ID, acting_as=ANNA), id="a handover"),
-            pytest.param(lambda database, client: stop(database, client, BERND_ID, acting_as=ANNA), id="a stop"),
-            pytest.param(lambda database, client: remove(database, client, ObjectId(), acting_as=ANNA), id="before the target is answered"),
+            pytest.param(lambda database, client: remove(database, ObjectId(), acting_as=ANNA), id="before the target is answered"),
         ],
     )
     async def test_an_administrator_is_refused_and_nothing_moves(self, mongo_replica_set_url: str, act: Act):
@@ -365,17 +323,15 @@ class TestOnlyTheOwnerActs:
         "act",
         [
             pytest.param(lambda database, client: add(database, client, acting_as=ANNA), id="an addition"),
-            pytest.param(lambda database, client: remove(database, client, BERND_ID, acting_as=ANNA), id="a removal"),
+            pytest.param(lambda database, client: remove(database, BERND_ID, acting_as=ANNA), id="a removal"),
             pytest.param(lambda database, client: hand_over(database, client, BERND_ID, acting_as=ANNA), id="a handover"),
-            pytest.param(lambda database, client: stop(database, client, BERND_ID, acting_as=ANNA), id="a stop"),
         ],
     )
     async def test_a_session_older_than_the_handover_holds_no_owners_act(self, mongo_replica_set_url: str, act: Act):
-        """A handover completing after the guard admitted the session dates the new owner's row past it, which the act reads."""
+        """A handover landing after the guard admitted the session dates the new owner's row past it, which the act reads."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
-            await hand_over(database, client)
-            await pass_at(database, client)
+            await hand_over(database, client, now=NOW + timedelta(minutes=1))
             owed_before = await database[Collection.OUTBOX].count_documents({})
 
             found = await refused_code(act(database, client)), await database[Collection.OUTBOX].count_documents({}) - owed_before
@@ -385,8 +341,8 @@ class TestOnlyTheOwnerActs:
 
 class TestARemoval:
     async def test_it_ends_the_grant_at_once_and_tells_who_remains_and_the_person(self, mongo_replica_set_url: str):
-        async with on_a_league(mongo_replica_set_url) as (database, client):
-            await remove(database, client, BERND_ID)
+        async with on_a_league(mongo_replica_set_url) as (database, _):
+            await remove(database, BERND_ID)
 
             held, notices, acts = await addresses(database), await owed(database), await acts_on(database, BERND_ID)
 
@@ -397,8 +353,8 @@ class TestARemoval:
     async def test_a_waiting_row_is_withdrawn_by_the_same_press(self, mongo_replica_set_url: str):
         """Mailed as a withdrawal: „hat keinen Zugang mehr“ would tell the person they once held one."""
 
-        async with on_a_league(mongo_replica_set_url, grants=[WAITING]) as (database, client):
-            await remove(database, client, NORA_ID)
+        async with on_a_league(mongo_replica_set_url, grants=[WAITING]) as (database, _):
+            await remove(database, NORA_ID)
 
             notices, logged = (
                 await owed(database),
@@ -408,35 +364,18 @@ class TestARemoval:
         assert notices == [("granted", "withdrawn", NORA, sorted([*EVERY_HOLDER, NORA]), None)]
         assert logged == 1
 
-    async def test_a_handover_waiting_on_the_row_is_withdrawn_in_words(self, mongo_replica_set_url: str):
-        """The holders hold a date for the handover, and a removal's own mail says nothing of it."""
-
-        async with on_a_league(mongo_replica_set_url) as (database, client):
-            await hand_over(database, client)
-            await database[Collection.OUTBOX].delete_many({})
-            await remove(database, client, ANNA_ID)
-
-            found = await owed(database)
-
-        assert found == [
-            ("revoked", "completed", ANNA, EVERY_HOLDER, None),
-            ("handover", "withdrawn", ANNA, EVERY_HOLDER, None),
-        ]
-
     async def test_the_owners_row_goes_by_no_removal(self, mongo_replica_set_url: str):
-        async with on_a_league(mongo_replica_set_url) as (database, client):
-            found = await refused_code(remove(database, client, OWNER_ID))
+        async with on_a_league(mongo_replica_set_url) as (database, _):
+            found = await refused_code(remove(database, OWNER_ID))
 
         assert found == Code.GRANT_OWNER
 
     async def test_a_removal_that_aborts_at_its_notice_leaves_the_grant(self, mongo_replica_set_url: str):
         """A notice written outside its change's transaction would survive the change's abort, and the other way about."""
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _):
             with pytest.raises(RuntimeError):
-                await remove(
-                    database, client, BERND_ID, outbox_collection=InterleavedCollection(database[Collection.OUTBOX], abort, after="insert_many")
-                )
+                await remove(database, BERND_ID, outbox=InterleavedCollection(database[Collection.OUTBOX], abort, after="insert_many"))
 
             found = await database[Collection.GRANTS].count_documents({"_id": BERND_ID}), await database[Collection.OUTBOX].count_documents({})
 
@@ -444,22 +383,35 @@ class TestARemoval:
 
 
 class TestAHandover:
-    async def test_it_dates_the_row_and_tells_every_holder_while_the_tier_stays(self, mongo_replica_set_url: str):
+    async def test_the_role_moves_at_once_under_the_index_and_everyone_is_told(self, mongo_replica_set_url: str):
+        """Demoting first is what `uniq_grant_owner` asks: it is checked at each write, inside the transaction too."""
+
         async with on_a_league(mongo_replica_set_url) as (database, client):
             await hand_over(database, client)
 
-            owner_from, held, notices, acts = (
-                (await the_row(database, Collection.GRANTS, ANNA_ID))["owner_from"],
+            held, row, notices, acts = (
                 await tiers(database),
+                await the_row(database, Collection.GRANTS, ANNA_ID),
                 await owed(database),
                 await acts_on(database, ANNA_ID),
             )
 
-        assert owner_from == stored(NOW + timedelta(days=OWNER_WAIT_DAYS))
+        assert (held[OWNER], held[ANNA], held[BERND]) == ("administration", "owner", "administration")
+        # The new owner's older sessions hold nothing of the role.
+        assert row["effective_from"] == stored(NOW)
+        assert notices == [("handover", "completed", ANNA, EVERY_HOLDER, None)]
+        assert acts == [("grant.handover_completed", OWNER, ANNA)]
+
+    async def test_the_swap_is_one_transaction(self, mongo_replica_set_url: str):
+        """Half a swap leaves a league with no owner, which nothing in the application can repair."""
+
+        async with on_a_league(mongo_replica_set_url) as (database, client):
+            with pytest.raises(RuntimeError):
+                await hand_over(database, client, outbox=InterleavedCollection(database[Collection.OUTBOX], abort, after="insert_many"))
+
+            held = await tiers(database)
+
         assert (held[OWNER], held[ANNA]) == ("owner", "administration")
-        # The date is all a holder has to stop the handover by.
-        assert notices == [("handover", "started", ANNA, EVERY_HOLDER, "2126-04-08T10:30:00Z")]
-        assert acts == [("grant.handover_started", OWNER, ANNA)]
 
     async def test_each_copy_says_whether_it_reaches_the_person_concerned_or_the_owner(self, mongo_replica_set_url: str):
         """Every copy is built from one notice, so these two facts alone tell the person's lead and the owner's missing warning apart."""
@@ -470,9 +422,9 @@ class TestAHandover:
             rows = database[Collection.OUTBOX].find({"kind": "grant"})
             copies = {str(row["to"]): (row["data"]["concerned"], row["data"]["owner"]) async for row in rows}
 
-        assert copies == {OWNER: (False, True), ANNA: (True, False), BERND: (False, False)}
+        assert copies == {OWNER: (False, False), ANNA: (True, True), BERND: (False, False)}
 
-    async def test_a_row_still_waiting_is_refused_so_an_addition_then_a_handover_waits_both(self, mongo_replica_set_url: str):
+    async def test_a_row_still_waiting_is_refused(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url, grants=[WAITING]) as (database, client):
             found = await refused_code(hand_over(database, client, NORA_ID))
 
@@ -480,91 +432,11 @@ class TestAHandover:
 
     async def test_the_owners_own_row_and_a_banned_address_are_refused(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url) as (database, client):
-            await database[Collection.BAN_LIST].insert_one(ban_document(BERND, until="2999"))
+            await database[Collection.BAN_LIST].insert_one(ban_document(BERND))
 
             found = [await refused_code(hand_over(database, client, OWNER_ID)), await refused_code(hand_over(database, client, BERND_ID))]
 
         assert found == [Code.GRANT_OWNER, Code.GRANT_BARRED]
-
-    async def test_a_stop_takes_the_date_off_and_tells_every_holder(self, mongo_replica_set_url: str):
-        async with on_a_league(mongo_replica_set_url) as (database, client):
-            await hand_over(database, client)
-            await stop(database, client)
-
-            row, handed_over, notices, acts = (
-                await the_row(database, Collection.GRANTS, ANNA_ID),
-                await pass_at(database, client),
-                await owed(database),
-                await acts_on(database, ANNA_ID),
-            )
-
-        assert "owner_from" not in row
-        assert handed_over == 0
-        assert notices[-1] == ("handover", "withdrawn", ANNA, EVERY_HOLDER, None)
-        assert acts[-1] == ("grant.handover_withdrawn", OWNER, ANNA)
-
-    async def test_a_row_waiting_on_no_handover_has_nothing_to_stop(self, mongo_replica_set_url: str):
-        async with on_a_league(mongo_replica_set_url) as (database, client):
-            with pytest.raises(DocumentNotFoundError):
-                await stop(database, client)
-
-
-class TestThePass:
-    async def test_before_its_date_it_moves_nothing_and_writes_nothing(self, mongo_replica_set_url: str):
-        async with on_a_league(mongo_replica_set_url) as (database, client):
-            await hand_over(database, client)
-            before = (await the_row(database, Collection.GRANTS, ANNA_ID))[ANCHOR_FIELD]
-            handed_over = await pass_at(database, client, NOW + timedelta(days=OWNER_WAIT_DAYS) - timedelta(seconds=1))
-
-            held, anchors = await tiers(database), (await the_row(database, Collection.GRANTS, ANNA_ID))[ANCHOR_FIELD] - before
-
-        assert (handed_over, held[OWNER], anchors) == (0, "owner", 0)
-
-    async def test_at_its_date_the_role_moves_under_the_index_and_everyone_is_told(self, mongo_replica_set_url: str):
-        """Demoting first is what `uniq_grant_owner` asks: it is checked at each write, inside the transaction too."""
-
-        moment = NOW + timedelta(days=OWNER_WAIT_DAYS)
-
-        async with on_a_league(mongo_replica_set_url) as (database, client):
-            await hand_over(database, client)
-            handed_over = await pass_at(database, client, moment)
-            logged = await the_row(database, Collection.ACTION_LOG, {"action": "grant.handover_completed"})
-
-            held, row, notice = await tiers(database), await the_row(database, Collection.GRANTS, ANNA_ID), (await owed(database))[-1]
-
-        assert handed_over == 1
-        assert (held[OWNER], held[ANNA], held[BERND]) == ("administration", "owner", "administration")
-        assert row["effective_from"] == stored(moment)
-        assert "owner_from" not in row
-        assert notice == ("handover", "completed", ANNA, EVERY_HOLDER, None)
-        assert (logged["by"], logged["label"], logged["record_id"]) == ("system", ANNA, ANNA_ID)
-
-    async def test_the_swap_is_one_transaction(self, mongo_replica_set_url: str):
-        """Half a swap leaves a league with no owner, which nothing in the application can repair."""
-
-        async with on_a_league(mongo_replica_set_url) as (database, client):
-            await hand_over(database, client)
-            with pytest.raises(RuntimeError):
-                await pass_at(
-                    database, client, outbox_collection=InterleavedCollection(database[Collection.OUTBOX], abort, after="insert_many")
-                )
-
-            held = await tiers(database)
-
-        assert (held[OWNER], held[ANNA]) == ("owner", "administration")
-
-    async def test_a_stop_landing_beside_the_pass_keeps_the_role_with_the_owner(self, mongo_replica_set_url: str):
-        """The rival is the owner's stop in the last hour: judged outside the transaction, the role moves after the owner stopped it."""
-
-        async with on_a_league(mongo_replica_set_url) as (database, client):
-            await hand_over(database, client)
-            racing = GrantsRunningARivalAfterTheFirstRead(database[Collection.GRANTS], lambda: stop(database, client))
-            await pass_at(database, client, grants_collection=racing)
-            racing.assert_landed_inside(serially=1)
-
-            outcome, held = racing.rival_outcome, await tiers(database)
-
-        assert (outcome, held[OWNER]) == (COMMITTED, "owner")
 
 
 async def ban(database: AsyncDatabase, client: AsyncMongoClient, email: str = NORA_TYPED, *, grants: Any = None) -> None:
@@ -574,20 +446,20 @@ async def ban(database: AsyncDatabase, client: AsyncMongoClient, email: str = NO
 class TestTheAnchorClosesEachRace:
     """Each outcome equals a serial order of the pair: with the list anchor gone, both commit."""
 
-    async def test_two_handovers_do_not_both_wait(self, mongo_replica_set_url: str):
+    async def test_the_second_of_two_handovers_meets_a_former_owner(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url) as (database, client):
             racing = GrantsRunningARivalAfterTheFirstRead(database[Collection.GRANTS], lambda: hand_over(database, client, BERND_ID))
-            outcome = await outcome_of(hand_over(database, client, grants_collection=racing))
+            outcome = await outcome_of(hand_over(database, client, grants=racing))
             racing.assert_landed_inside(serially=1)
 
-            found = racing.rival_outcome, outcome, await database[Collection.GRANTS].count_documents({"owner_from": {"$exists": True}})
+            found = racing.rival_outcome, outcome, (await tiers(database))[BERND]
 
-        assert found == (COMMITTED, Code.GRANT_HANDOVER_WAITING, 1)
+        assert found == (COMMITTED, Code.GRANT_ONLY_OWNER, "owner")
 
     async def test_a_ban_landing_beside_an_addition_of_its_address_refuses_the_addition(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url) as (database, client):
             racing = GrantsRunningARivalAfterTheFirstRead(database[Collection.GRANTS], lambda: ban(database, client))
-            outcome = await outcome_of(add(database, client, grants_collection=racing))
+            outcome = await outcome_of(add(database, client, grants=racing))
             racing.assert_landed_inside(serially=1)
 
             found = racing.rival_outcome, outcome, await addresses(database)
@@ -606,13 +478,12 @@ class TestTheAnchorClosesEachRace:
 
         assert found == (COMMITTED, Code.BAN_LIST_ADMIN, 0)
 
-    async def test_a_removal_landing_beside_the_pass_is_refused(self, mongo_replica_set_url: str):
-        """The pass demotes the owner under the removal's first read: unanchored, a former owner still removes an administrator."""
+    async def test_a_removal_landing_beside_a_handover_is_refused(self, mongo_replica_set_url: str):
+        """The handover demotes the owner under the removal's first read: unanchored, a former owner still removes an administrator."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
-            await hand_over(database, client)
-            racing = GrantsRunningARivalAfterTheFirstRead(database[Collection.GRANTS], lambda: pass_at(database, client))
-            outcome = await outcome_of(remove(database, client, BERND_ID, grants_collection=racing))
+            racing = GrantsRunningARivalAfterTheFirstRead(database[Collection.GRANTS], lambda: hand_over(database, client))
+            outcome = await outcome_of(remove(database, BERND_ID, grants=racing))
             racing.assert_landed_inside(serially=1)
 
             found = racing.rival_outcome, outcome, BERND in await addresses(database)
@@ -630,14 +501,14 @@ class TestAMove:
                 await move_the_grant_in_session(
                     await the_row(database, Collection.GRANTS, NORA_ID),
                     new_address="nora@neu.example.org",
-                    grants_collection=database[Collection.GRANTS],
+                    db=database,
                     now=NOW,
                     session=session,
                 )
                 await move_the_grant_in_session(
                     await the_row(database, Collection.GRANTS, ANNA_ID),
                     new_address="anna@neu.example.org",
-                    grants_collection=database[Collection.GRANTS],
+                    db=database,
                     now=NOW,
                     session=session,
                 )
@@ -689,11 +560,10 @@ class TestTheMountedRouteReadsTheGrants:
 
         assert found == (status, error_code)
 
-    async def test_a_handover_gives_the_role_at_the_pass_and_to_a_later_sign_in_alone(self, mongo_replica_set_url: str):
-        """Waiting, the named administrator holds no owner's act; once it completed, their older session holds nothing."""
+    async def test_a_handover_gives_the_role_to_a_later_sign_in_alone(self, mongo_replica_set_url: str):
+        """The new owner's older session holds nothing, and the old owner's no owner's act."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
-            await database[Collection.GRANTS].update_one({"_id": ANNA_ID}, {"$set": {"owner_from": at_most(-5)}})
             older = int(time.time()) - 60
             async with app_client(mongo_replica_set_url, app=app_under_test(DATABASE_NAME)) as http:
 
@@ -703,20 +573,10 @@ class TestTheMountedRouteReadsTheGrants:
                     # A removal answers the address it took the grant from; a refusal names its code.
                     return response.status_code, answer.get("error_code", answer.get("address"))
 
-                waiting = await removing(ANNA, older)
-                await pass_at(database, client, datetime.now(UTC))
-                gone = await removing(ANNA, older)
-                demoted = await removing(OWNER, older)
-                fresh = await removing(ANNA, int(time.time()) + 1)
+                await hand_over(database, client, now=datetime.now(UTC))
+                found = [await removing(ANNA, older), await removing(OWNER, older), await removing(ANNA, int(time.time()) + 1)]
 
-            found = [waiting, gone, demoted, fresh]
-
-        assert found == [
-            (403, Code.GRANT_ONLY_OWNER),
-            (401, Code.SESSION_REFUSED),
-            (403, Code.GRANT_ONLY_OWNER),
-            (200, BERND),
-        ]
+        assert found == [(401, Code.SESSION_REFUSED), (403, Code.GRANT_ONLY_OWNER), (200, BERND)]
 
     async def test_a_removed_administrator_is_refused_on_the_very_next_request(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url):

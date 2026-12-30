@@ -57,14 +57,17 @@ test("a new school applies, every seat confirms, and the administration accepts 
   await expect(administration.getByRole("main").getByRole("heading", { level: 1, name: school })).toBeVisible();
 });
 
-test("a listed school is rejected, and every seat reads the reason", async ({ page, administration, applicants }) => {
+test("a listed school is rejected, and who proved their address reads the reason", async ({ page, administration, applicants }) => {
   const school = applicants.declined;
   const reason = "Die Saison ist schon voll.";
 
   await page.goto(`/bewerbung/${PLANNED}`);
+  const before = await filedMessages();
   await apply(page, school, { isListed: true });
+  const confirmed = personOf(school, "ansprechperson").address;
+  await confirmSeat(page, await mailedLink(confirmed, SUBJECT.seat, before));
 
-  // A rejection waits for no confirmation.
+  // A rejection waits for no further confirmation.
   await openBewerbung(administration, school);
   const decided = await filedMessages();
   await administration.getByRole("main").getByRole("button", { name: "Ablehnen", exact: true }).click();
@@ -75,7 +78,8 @@ test("a listed school is rejected, and every seat reads the reason", async ({ pa
   await expect(strip(administration).getByText("Abgelehnt", { exact: true })).toBeVisible();
 
   for (const seat of SEATS) {
-    const mail = await mailedMessage(personOf(school, seat).address, SUBJECT.declined, decided);
-    expect(mail.join("\n"), `the rejection mailed to the ${seat}`).toContain(reason);
+    const { address } = personOf(school, seat);
+    const mail = await mailedMessage(address, SUBJECT.declined, decided);
+    expect(mail.join("\n").includes(reason), `the reason in the mail to the ${seat}`).toBe(address === confirmed);
   }
 });

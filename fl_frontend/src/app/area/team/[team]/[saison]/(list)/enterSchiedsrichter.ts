@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 
-import { action, blankIsNull } from "@/core/action";
+import { action } from "@/core/action";
 import { COPY } from "@/core/copy/shared";
 import { schiedsrichterPostClubSchiedsrichter } from "@/core/generated/client/sdk";
 import { SchiedsrichterPostClubSchiedsrichterBody, SchiedsrichterPostClubSchiedsrichterParams } from "@/core/generated/zod/inputs";
@@ -13,7 +13,7 @@ export const enterSchiedsrichter = action({
   name: "enterSchiedsrichter",
   input: z.object({
     ...SchiedsrichterPostClubSchiedsrichterParams.shape,
-    email: blankIsNull(SchiedsrichterPostClubSchiedsrichterBody.shape.email),
+    email: SchiedsrichterPostClubSchiedsrichterBody.shape.email,
   }),
   boxes: ["email"],
   run: async ({ team_id, saison_id, email }) => {

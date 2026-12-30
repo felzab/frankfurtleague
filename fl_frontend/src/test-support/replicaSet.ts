@@ -9,7 +9,7 @@ import type { StartedMongoDBContainer } from "@testcontainers/mongodb";
 const messageOf = (failure: unknown): string => (failure instanceof Error ? failure.message : String(failure));
 
 /**
- * Every client of a db file's replica set polls, as the backend's tier does, since on Windows a streaming monitor's close
+ * Every client that dials the container itself polls, as the backend's tier does, since on Windows a streaming monitor's close
  * reuses its port at once and WSL's loopback relay then stalls a connect under load.
  */
 export const replicaSetUrl = (mongod: StartedMongoDBContainer): string =>
@@ -49,7 +49,7 @@ const STARTED_WITHIN_MS = HEALTHY_WITHIN_MS + 40_000;
  * `work` as it settles, or a failure saying `overdue` once `withinMs` has passed, for a wait that would otherwise end on
  * no bound at all or on Vitest's, which names the hook it stands in rather than the step.
  */
-export async function settledWithin<T>(work: Promise<T>, withinMs: number, overdue: string): Promise<T> {
+async function settledWithin<T>(work: Promise<T>, withinMs: number, overdue: string): Promise<T> {
   let timer: NodeJS.Timeout | undefined;
   const late = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
@@ -62,6 +62,26 @@ export async function settledWithin<T>(work: Promise<T>, withinMs: number, overd
     clearTimeout(timer);
   }
 }
+
+// What a timer firing late on a loaded machine adds to a bound.
+const LATENESS_MS = 2000;
+
+/**
+ * The most a visitor waits on one stage, which the store module gives every stage alike, never read off the client, where
+ * a removed option reads as the driver's 30 s or as none, and so would the bound.
+ */
+export const STAGE_BOUND = 3000;
+
+/**
+ * What `run` settled with, its failure included, or the case fails at its bound, since an operation whose bound is gone
+ * never ends while the server's heartbeats still pass the relay.
+ */
+export const endedWithin = (bound: number, what: string, run: () => Promise<unknown>): Promise<unknown> =>
+  settledWithin(
+    run().catch((error: unknown) => error),
+    bound + LATENESS_MS,
+    `${what} had not settled ${String(bound + LATENESS_MS)} ms in`,
+  );
 
 const LOCAL_STACK = path.resolve(import.meta.dirname, "..", "..", "..", "docker-compose.local.yml");
 

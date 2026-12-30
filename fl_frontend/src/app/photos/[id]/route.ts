@@ -16,11 +16,13 @@ export function GET(request: Request, { params }: RouteContext<"/photos/[id]">):
     const picture = await orMissing(readFromBackend(address, { authType: "base", headers: held === null ? {} : { "If-None-Match": held } }));
     if (picture === null) return notFound();
 
+    // The backend's word on how long the browser draws it unasked: a photo never, so a removed one is gone at the next view.
+    const headers = new Headers({ "Cache-Control": picture.headers.get("Cache-Control") ?? "private, no-cache" });
     const etag = picture.headers.get("ETag");
-    // The browser asks again before each use, so a removed picture is gone at the next view, and a standing one costs a 304.
-    const headers = { "Cache-Control": "private, no-cache", ...(etag === null ? {} : { ETag: etag }) };
+    if (etag !== null) headers.set("ETag", etag);
     if (picture.status === 304) return new Response(null, { status: 304, headers });
     // Read whole before it is sent on, since the call's deadline bounds its body and a slow phone would be cut mid-picture.
-    return new Response(await picture.arrayBuffer(), { headers: { ...headers, "Content-Type": "image/jpeg" } });
+    headers.set("Content-Type", "image/jpeg");
+    return new Response(await picture.arrayBuffer(), { headers });
   });
 }

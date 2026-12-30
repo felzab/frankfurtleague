@@ -2,7 +2,6 @@ import "server-only";
 
 import { afterTheResponse } from "@/core/afterResponse";
 import { frontend_config } from "@/core/config";
-import { requestOf } from "@/core/errors";
 import { spielbestaetigungenSweepSpielbestaetigungen } from "@/core/generated/client/sdk";
 import { logger } from "@/core/logging";
 
@@ -23,11 +22,8 @@ export function sweepBehindTheResponse(): void {
     try {
       await runSpielbestaetigungSweep();
     } catch (failed) {
-      // The name and the call's facts, never a person: the hourly pass does what this one left.
-      logger.error("spielbestaetigungen.sweep_failed", undefined, {
-        name: failed instanceof Error ? failed.name : "unknown",
-        ...requestOf(failed),
-      });
+      // The hourly pass does what this one left.
+      logger.error("spielbestaetigungen.sweep_failed", { failed });
     }
   });
 }

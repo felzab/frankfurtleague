@@ -9,6 +9,7 @@ export type SpielortValues = {
   district: string;
   city: string;
   default_mietpreis: string;
+  note: string;
 };
 
 export function valuesOf(spielort: FLSpielort): SpielortValues {
@@ -21,5 +22,6 @@ export function valuesOf(spielort: FLSpielort): SpielortValues {
     district: address.district,
     city: address.city,
     default_mietpreis: String(spielort.default_mietpreis),
+    note: spielort.note ?? "",
   };
 }

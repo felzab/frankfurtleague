@@ -14,6 +14,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return metadataFor(getSaisonOverview(saison), () => pageMetadata(ROUTES.adminOverview, ROUTES.adminOverview.path(saison)));
 }
 
-export default function OverviewPage({ params }: Props) {
-  return <AdminOverview saison={params.then(({ saison }) => saison)} />;
+export default async function OverviewPage({ params }: Props) {
+  return <AdminOverview saison={(await params).saison} />;
 }

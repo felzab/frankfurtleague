@@ -5,19 +5,22 @@ import { hydrated, test } from "../support/journey";
 import { RUNNING } from "../support/madeUpLeague";
 
 /** The landing's one heading, its tagline. */
-const TAGLINE = "Frankfurts Abi-Jahrgänge spielen um den Titel";
+const TAGLINE = "Die Fußballliga der Frankfurter Abi-\u2060Jahrgänge";
 
 /** A match's page of the running season, as the landing's card and the Spielplan link it, by its whole pathname. */
 const SPIEL_PATH = new RegExp(`^/saisons/${RUNNING}/spiele/[0-9a-f]{24}$`);
 
-test("the landing's first act leads to the season's Übersicht, and a landing match opens as the pop-up", async ({ page }) => {
+test("the landing's first act leads to the season's Spielplan, and a landing match opens as the pop-up", async ({ page }) => {
   let ready = hydrated(page);
   await page.goto("/");
   await expect(page.getByRole("main").getByRole("heading", { level: 1, name: TAGLINE })).toBeVisible();
   await ready;
 
-  await page.getByRole("main").getByRole("link", { name: "Zur Saison", exact: true }).click();
-  await expect(page).toHaveURL((url) => url.pathname === `/saisons/${RUNNING}`);
+  await page.getByRole("main").getByRole("link", { name: "Zum Spielplan", exact: true }).click();
+  await expect(page).toHaveURL((url) => url.pathname === `/saisons/${RUNNING}/spielplan`);
+  await expect(page.getByRole("main").getByRole("heading", { level: 1, name: "Spielplan" })).toBeVisible();
+
+  await page.goto(`/saisons/${RUNNING}`);
   await expect(page.getByRole("main").getByRole("heading", { level: 1, name: "Übersicht" })).toBeVisible();
   // The season's line marks the matchday the seed plays today.
   await expect(page.getByRole("main").locator("li[aria-current='step']")).toContainText("2. Spieltag");

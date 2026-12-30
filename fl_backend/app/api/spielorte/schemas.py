@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field, StringConstraints
 from app.api.spiele.schemas import FLSpielJoinedAdmin
 from app.shared.schemas.addresses import FLAddress, FLAddressPayload
 from app.shared.schemas.bounds import TEAM_FULL_NAME_MAX_LENGTH
-from app.shared.schemas.custom import CustomNonEmptyString, CustomObjectId, CustomOptionalDateString, CustomVersion
+from app.shared.schemas.custom import PARAGRAPH_PATTERN, CustomNonEmptyString, CustomObjectId, CustomOptionalDateString, CustomVersion
 from app.shared.schemas.responses import BasePayload, BaseReadModel
 
 
@@ -17,10 +17,13 @@ class _SpielortWritable(BaseModel):
     # No default: the patch writes the payload back wholesale, so one would overwrite a real rent
     # with 0.
     default_mietpreis: int = Field(ge=0)
+    # What everybody coming has to know, such as the one gate that is open; the public pages and the mails show it.
+    note: str | None
 
 
 # A ground's name, which every fixture at it shows and `maps_query` composes, takes a school's full name's width.
 SPIELORT_NAME_MAX_LENGTH: Final = TEAM_FULL_NAME_MAX_LENGTH
+SPIELORT_NOTE_MAX_LENGTH: Final = 300
 
 
 # No `id` on any payload: the path names the venue, the body describes the change (RFC 5789). The
@@ -28,6 +31,7 @@ SPIELORT_NAME_MAX_LENGTH: Final = TEAM_FULL_NAME_MAX_LENGTH
 class _SpielortPayload(_SpielortWritable, BasePayload):
     address: FLAddressPayload
     name: Annotated[str, StringConstraints(min_length=1, max_length=SPIELORT_NAME_MAX_LENGTH)]
+    note: Annotated[str, StringConstraints(min_length=1, max_length=SPIELORT_NOTE_MAX_LENGTH, pattern=PARAGRAPH_PATTERN)] | None
 
 
 class FLPatchSpielortPayload(_SpielortPayload):

@@ -53,8 +53,7 @@ const TITLE = { route: "spielerOverview" } as const;
 
 const SPIELE = { title: COPY.page.spiele, kind: "spiele", empty: { kind: "none", plural: COPY.page.spiele, glyph: "spielplan" } } as const;
 
-async function readSaison(of: Promise<string | null>): Promise<ReadRecord> {
-  const saison = await of;
+async function readSaison(saison: string | null): Promise<ReadRecord> {
   if (saison === null) return { title: TITLE, groups: [{ ...SPIELE, spiele: [] }] };
   const read = await saisonOf(saison);
   if (read === null) notFound();
@@ -83,12 +82,12 @@ async function readSaison(of: Promise<string | null>): Promise<ReadRecord> {
 }
 
 /** A pupil's own Übersicht of one season, with no act, since what a pupil may change is Konto's. */
-export function SpielerOverview({ saison }: { saison: Promise<string | null> }) {
+export async function SpielerOverview({ saison }: { saison: string | null }) {
   return (
     <ReadPage
       scope="area"
       width="content"
-      record={readSaison(saison)}
+      {...await readSaison(saison)}
     />
   );
 }

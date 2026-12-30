@@ -101,11 +101,11 @@ async function readRecord({ params, searchParams }: Props): Promise<ReadRecord> 
   };
 }
 
-export default function MailPage(props: Props) {
+export default async function MailPage(props: Props) {
   return (
     <ReadPage
       scope="area"
-      record={readRecord(props)}
+      {...await readRecord(props)}
     />
   );
 }

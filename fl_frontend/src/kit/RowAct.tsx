@@ -50,15 +50,15 @@ export function RowAct({
           label: COPY.shared.verb[verb],
           tone: "danger",
           isBusy: isActing,
-          ...(locked === undefined ? {} : { locked }),
+          locked,
           onPress: () => setAsking(true),
         },
       ]}>
       <ConfirmDialog
-        question={{ verb, subject, consequence, facts, mail, tone: "danger" }}
+        question={isAsking ? { verb, subject, consequence, facts, mail, tone: "danger" } : null}
         touch
         onConfirm={() => run({ id, holder })}
-        open={{ isOpen: isAsking, onOpenChange: setAsking }}
+        onClose={() => setAsking(false)}
         transition={acting}
       />
     </SideActs>

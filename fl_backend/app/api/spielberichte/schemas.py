@@ -55,7 +55,7 @@ class FLSpielberichtVorschlag(BaseModel):
 
 
 class FLSpielberichtScorer(BaseModel):
-    """One goal, a null `spieler_id` naming nobody, as an erasure leaves it; a write sends no more such goals than the stored report holds."""
+    """One goal; a null `spieler_id` names nobody, a scorer the referee did not recognise or one erased since."""
 
     side: FLSpielSide
     spieler_id: CustomObjectId | None
@@ -67,7 +67,7 @@ class FLSpielberichtScorer(BaseModel):
 class FLSpielberichtCard(BaseModel):
     """One card: who was shown it, when, and its colour.
 
-    A null `spieler_id` names nobody: a side whose club holds no squad still takes cards.
+    A null `spieler_id` names nobody, as a goal's does; a side whose club holds no squad still takes cards.
     """
 
     side: FLSpielSide

@@ -162,31 +162,30 @@ describe("a page of the Spielplan's, in a menu that also holds the season's own 
 /** Where each link of the rail, the bar and its sheet leads. */
 const hrefs = () => screen.getAllByRole("link").map((link) => link.getAttribute("href"));
 
+/** The rail's entries in a scope over the seasons `ids`, 2026 the standard one. */
+function menusOf(...ids: string[]) {
+  const saisons = Promise.resolve<Saisons>({ entries: ids.map((id) => ({ id, span: "" })), standard: "2026" });
+  return (
+    <Suspense fallback={null}>
+      <SaisonScope value={{ saisons, home: "adminOverview", withoutSaison: ROUTES.adminSaisons.path(), pages: [] }}>
+        <RailEntries groups={GROUPS} />
+      </SaisonScope>
+    </Suspense>
+  );
+}
+
 // A page whose address names no season, such as the Spielorte, keeps the season the person last chose: one that fell back
 // to the standard would send their next press into another season's pages, which looks right on every page alone.
 describe("the season a page whose address names none works in", () => {
   it("is the one the last address named, while the frame stays mounted", async () => {
-    const saisons = Promise.resolve<Saisons>({
-      entries: [
-        { id: "2026", span: "" },
-        { id: "2025", span: "" },
-      ],
-      standard: "2026",
-    });
-    const menus = () => (
-      <Suspense fallback={null}>
-        <SaisonScope value={{ saisons, home: "adminOverview", withoutSaison: ROUTES.adminSaisons.path(), pages: [] }}>
-          <RailEntries groups={GROUPS} />
-        </SaisonScope>
-      </Suspense>
-    );
+    const menus = menusOf("2026", "2025");
     address.path = ROUTES.adminSpiele.path("2025");
     address.saison = "2025";
-    const { rerender } = await act(async () => renderUnderNext(menus(), atAddress));
+    const { rerender } = await act(async () => renderUnderNext(menus, atAddress));
 
     address.path = ROUTES.adminSpielorte.path();
     address.saison = undefined;
-    await act(async () => rerender(menus()));
+    await act(async () => rerender(menus));
 
     expect(hrefs()).toEqual([
       ROUTES.adminOverview.path("2025"),
@@ -199,27 +198,14 @@ describe("the season a page whose address names none works in", () => {
   // A role's root draws the standard season's Übersicht, so a frame keeping the season chosen before there names 2025
   // around a page showing 2026, and marks no entry for the page the person is on.
   it("is the standard at the role's root, whose Übersicht is the entry marked, whatever was chosen before", async () => {
-    const saisons = Promise.resolve<Saisons>({
-      entries: [
-        { id: "2026", span: "" },
-        { id: "2025", span: "" },
-      ],
-      standard: "2026",
-    });
-    const menus = () => (
-      <Suspense fallback={null}>
-        <SaisonScope value={{ saisons, home: "adminOverview", withoutSaison: ROUTES.adminSaisons.path(), pages: [] }}>
-          <RailEntries groups={GROUPS} />
-        </SaisonScope>
-      </Suspense>
-    );
+    const menus = menusOf("2026", "2025");
     address.path = ROUTES.adminSpiele.path("2025");
     address.saison = "2025";
-    const { rerender } = await act(async () => renderUnderNext(menus(), atAddress));
+    const { rerender } = await act(async () => renderUnderNext(menus, atAddress));
 
     address.path = ROUTES.admin.path();
     address.saison = undefined;
-    await act(async () => rerender(menus()));
+    await act(async () => rerender(menus));
 
     expect(hrefs()).toEqual([
       ROUTES.adminOverview.path("2026"),
@@ -233,20 +219,7 @@ describe("the season a page whose address names none works in", () => {
   // Back to such a page showing the season chosen since names one the page never showed, and its rail leads there, which
   // looks right on the page alone.
   it("is the one its history entry showed on Back, and the standard in a scope opened afresh", async () => {
-    const saisons = Promise.resolve<Saisons>({
-      entries: [
-        { id: "2027", span: "" },
-        { id: "2026", span: "" },
-      ],
-      standard: "2026",
-    });
-    const menus = () => (
-      <Suspense fallback={null}>
-        <SaisonScope value={{ saisons, home: "adminOverview", withoutSaison: ROUTES.adminSaisons.path(), pages: [] }}>
-          <RailEntries groups={GROUPS} />
-        </SaisonScope>
-      </Suspense>
-    );
+    const menus = menusOf("2027", "2026");
     // The browser's entries, which jsdom has no Navigation API for: Next renders a pushed page before it writes the
     // entry, and a traversal moves the entry before Next renders the page.
     const navigation = Object.assign(new EventTarget(), { currentEntry: { key: "", url: "" } });
@@ -260,11 +233,11 @@ describe("the season a page whose address names none works in", () => {
     address.path = ROUTES.adminOverview.path("2027");
     address.saison = "2027";
     enter("overview", address.path);
-    const { rerender, unmount } = await act(async () => renderUnderNext(menus(), atAddress));
+    const { rerender, unmount } = await act(async () => renderUnderNext(menus, atAddress));
     const show = async (path: string, saison?: string) => {
       address.path = path;
       address.saison = saison;
-      await act(async () => rerender(menus()));
+      await act(async () => rerender(menus));
     };
     await show(ROUTES.adminSaisons.path());
     enter("saisons", ROUTES.adminSaisons.path());
@@ -282,7 +255,7 @@ describe("the season a page whose address names none works in", () => {
     ]);
 
     unmount();
-    await act(async () => renderUnderNext(menus(), atAddress));
+    await act(async () => renderUnderNext(menus, atAddress));
 
     expect(hrefs()).toEqual([
       ROUTES.adminOverview.path("2026"),

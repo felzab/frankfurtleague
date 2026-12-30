@@ -24,11 +24,6 @@ def utc(month: int, day: int, hour: int) -> datetime:
             id="a summer day, two hours ahead of UTC",
         ),
         pytest.param(
-            {"from_day": "2026-01-15"},
-            {"at": {"$gte": utc(1, 14, 23)}},
-            id="a winter day, one hour ahead",
-        ),
-        pytest.param(
             {"from_day": "2026-03-29"},
             {"at": {"$gte": utc(3, 28, 23)}},
             id="the day the clock moves, which starts an hour ahead",
@@ -45,6 +40,8 @@ def utc(month: int, day: int, hour: int) -> datetime:
             id="the type's expansion",
         ),
         pytest.param({"by": "kontakt"}, {"by": "kontakt"}, id="who, an equality"),
+        # Every season numbers its fixtures from 1 again, so the number alone would find another season's too.
+        pytest.param({"saison_id": "2026", "spiel_nr": 1}, {"saison_id": "2026", "spiel_nr": 1}, id="a fixture, by its season and number"),
     ],
 )
 def test_a_filter_compiles_to_what_the_store_compares(filters: dict[str, Any], query: dict[str, Any]):

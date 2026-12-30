@@ -8,20 +8,16 @@ from app.api.outbox.schemas import FLOutboxKind, FLOutboxReference, FLOutboxStat
 from app.api.outbox.services import reference_filter
 from app.core.collections import Collection
 from app.core.crud import aggregate_many_from_db
-from app.core.readonly import ReadCollection
+from app.core.readonly import ReadDatabase
 
 
 async def delivery_of(
-    *,
-    outbox_collection: ReadCollection,
-    reference: FLOutboxReference,
-    kind: FLOutboxKind | None = None,
-    session: AsyncClientSession | None = None,
+    *, db: ReadDatabase, reference: FLOutboxReference, kind: FLOutboxKind | None = None, session: AsyncClientSession | None = None
 ) -> FLOutboxStatus | None:
     """What became of the last mail about one record and seat, as an editor serves it; `None` where none was ever owed."""
 
     # Equality on the reference's three keys and the sort on the rest, the shape the `outbox_reference` index serves.
-    newest = await outbox_collection.find_one(
+    newest = await db[Collection.OUTBOX].find_one(
         reference_filter(reference) if kind is None else {**reference_filter(reference), "kind": kind},
         {"state": 1, "delivery": 1},
         sort=[("recorded_at", DESCENDING), ("_id", DESCENDING)],
@@ -32,7 +28,7 @@ async def delivery_of(
 
 
 async def deliveries_of(
-    *, outbox_collection: ReadCollection, collection: Collection, ids: Sequence[Any], session: AsyncClientSession | None = None
+    *, db: ReadDatabase, collection: Collection, ids: Sequence[Any], session: AsyncClientSession | None = None
 ) -> dict[tuple[Any, str | None], FLOutboxStatus]:
     """`delivery_of` for every seat of many records of one collection in one read, keyed by record id and seat."""
 
@@ -40,7 +36,7 @@ async def deliveries_of(
         return {}
 
     rows = await aggregate_many_from_db(
-        collection=outbox_collection,
+        collection=db[Collection.OUTBOX],
         pipeline=[
             {"$match": {"reference.collection": str(collection), "reference.id": {"$in": list(ids)}}},
             # On the whole of `outbox_reference`, so the index hands the group its first row per record and seat.

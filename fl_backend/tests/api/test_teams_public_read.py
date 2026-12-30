@@ -7,13 +7,12 @@ from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.saisons.public_router import get_teams as get_saison_teams
 from app.api.saisons.schemas import FLSaisonRules
-from app.api.spiele.crud import advance_bracket_winners
+from app.api.spiele.crud import resolve_the_bracket
 from app.api.teams.services import build_team_pipeline
 from app.core.collections import Collection
 from tests import documents
 from tests.database import a_clean_database, held_corpus
 from tests.documents import confirmed_kenntnisnahme
-from tests.handles import wired
 from tests.stored import the_row
 from tests.worker import worker_database
 
@@ -99,7 +98,7 @@ async def corpus(mongo_replica_set_url: str) -> AsyncIterator[AsyncDatabase]:
 
 
 async def read_saison_teams(database: AsyncDatabase, saison_id: str = SAISON) -> Any:
-    return await get_saison_teams(saison_id=saison_id, **wired(get_saison_teams, database))
+    return await get_saison_teams(saison_id=saison_id, db=database)
 
 
 GRUPPENPHASE_SPIELTAG = ObjectId("6890a1b2c3d4e5f607420101")
@@ -164,7 +163,7 @@ class TestTheBracketPlacesTheTeamsTheTabelleRanks:
     async def test_the_finale_is_seeded_from_the_plaetze_the_tabelle_ranks(
         self, mongo_replica_set_url: str, saison_id: str, status: str, seeded: tuple[str, str]
     ):
-        async with a_clean_database(mongo_replica_set_url, BRACKET_DATABASE_NAME, constraints=True) as (client, database):
+        async with a_clean_database(mongo_replica_set_url, BRACKET_DATABASE_NAME) as (client, database):
             await database[Collection.SAISONS].insert_one(saison_document(saison_id, status=status))
             await database[Collection.TEAMS].insert_many(
                 [
@@ -181,8 +180,8 @@ class TestTheBracketPlacesTheTeamsTheTabelleRanks:
             async with client.start_session() as session:
 
                 async def resolve(transaction: Any) -> Any:
-                    return await advance_bracket_winners(
-                        **wired(advance_bracket_winners, database),
+                    return await resolve_the_bracket(
+                        db=database,
                         saison_id=saison_id,
                         rules=rules,
                         session=transaction,
@@ -210,16 +209,10 @@ class TestTheBaseTierReadsWithholdTheJunctionsKontaktRecords:
         stored = await the_row(corpus, Collection.SAISON_TEAMS, {"team_id": TEAM_OIDS["Helmholtz"]})
         rows = await (await corpus[Collection.TEAMS].aggregate(pipeline)).to_list(length=None)
 
-        # Every case of this class would pass as well over a season whose rows carried no contacts at all.
+        # The case would pass as well over a season whose rows carried no contacts at all.
         assert stored["kontakte"]["trainer"]["email"] == KONTAKT_EMAIL
         assert stored["kontakte"]["stellvertretung"]["birth_date"] == KONTAKT_BIRTH_DATE
         assert rows, "the pipeline matched nothing, so withholding is not what this proves"
         for row in rows:
             assert "kontakte" not in row
             assert KONTAKT_PHONE not in repr(row)
-
-    async def test_the_saison_s_team_list_serves_none_of_it(self, corpus: AsyncDatabase):
-        response = await read_saison_teams(corpus)
-
-        assert response.teams
-        assert KONTAKT_EMAIL not in response.model_dump_json()

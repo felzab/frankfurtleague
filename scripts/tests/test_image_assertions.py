@@ -17,8 +17,6 @@ VERIFY: Final = SCRIPTS / "gate" / "verify.sh"
 CASE_VAR: Final = "FL_IMAGE_CASE"
 ONLY_VAR: Final = "FL_IMAGE_ONLY"
 
-# The `-c` argument -- what the container was asked to run -- tells the probes apart.
-
 # A case answers for every image, or for the one `FL_IMAGE_ONLY` names alone, so a check handed the
 # wrong list meets a clean image.
 STUB: Final = """#!/usr/bin/env bash
@@ -51,12 +49,6 @@ for arg in "$@"; do
 done
 FL_IMAGE_CASE="$(case_for "$image")"
 case "$cmd" in
-  *instrumentation.js*)
-    case "${FL_IMAGE_CASE:-clean}" in
-      instrumentation_unreadable) exit 125 ;;
-      instrumentation_missing) exit 1 ;;
-      *) exit 0 ;;
-    esac ;;
   "id -u")
     case "${FL_IMAGE_CASE:-clean}" in
       user_unreadable) exit 125 ;;
@@ -87,17 +79,15 @@ class Case:
 
 
 CASES: Final[tuple[Case, ...]] = (
-    # One per image each check reads: the caller names its images itself, so a list losing one is
+    # One per image the check reads: the caller names its images itself, so a list losing one is
     # caught only where that image alone carries the defect.
-    Case("instrumentation_missing", 1, "instrumentation.js is MISSING", only="frontend"),
     Case("user_root", 1, "An image runs as root", only="frontend"),
     Case("user_root", 1, "An image runs as root", only="backend"),
     Case("build_failed", 1, "failed to build"),
     Case("clean", 0, "Green"),
     Case("clean", 0, "Green", built=True),
-    Case("instrumentation_missing", 1, "instrumentation.js is MISSING", built=True),
+    Case("user_root", 1, "An image runs as root", built=True),
     # Docker's own 125, which a flag it does not hold answers as well as the daemon failing, is a crash.
-    Case("instrumentation_unreadable", 3, "Crashed after", "instrumentation.js is MISSING"),
     Case("user_unreadable", 3, "Crashed after", "An image runs as root"),
 )
 
@@ -128,7 +118,7 @@ def _run(case: Case, scratch: Path) -> tuple[int, str]:
 
 @pytest.mark.parametrize("case", CASES, ids=[case.label for case in CASES])
 def test_each_answer_the_image_assertions_can_give_ends_the_run_its_own_way(case: Case, tmp_path: Path) -> None:
-    """A build proves neither promise, so a wrong grading here ships behind a green gate."""
+    """A build does not prove it, so a wrong grading here ships behind a green gate."""
     code, output = _run(case, tmp_path)
     wrong: list[str] = []
     if code != case.code:

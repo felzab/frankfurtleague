@@ -24,7 +24,7 @@ def consent(**fields: Any) -> dict[str, Any]:
     """A pupil's record publishing their name and granting the media consent, unless `fields` says otherwise."""
 
     return documents.own_einwilligung_document(
-        text_versions=documents.SPIELER_TEXT_VERSIONS, confirmed_at="2026-01-20", **{"media": True, **fields}
+        text_version=documents.SPIELER_TEXT_VERSION, confirmed_at="2026-01-20", **{"website_media": True, **fields}
     )
 
 
@@ -35,9 +35,9 @@ class PhotoCase(NamedTuple):
 
 
 SHOWN: Final = PhotoCase("both consents", consent(), True)
-WITHHELD: Final = PhotoCase("the name withheld", consent(scope="internal"), False)
+WITHHELD: Final = PhotoCase("the name withheld", consent(website_name=False), False)
 
-CASES: Final = (SHOWN, WITHHELD, PhotoCase("media false", consent(media=False), False))
+CASES: Final = (SHOWN, WITHHELD, PhotoCase("media false", consent(website_media=False), False))
 
 
 def photo_id_of(case: PhotoCase) -> ObjectId:
@@ -79,10 +79,12 @@ async def test_the_public_read_answers_the_table(seeded_url: str, case: PhotoCas
 
 @pytest.mark.parametrize(("case", "status"), [pytest.param(SHOWN, 304, id="shown"), pytest.param(WITHHELD, 404, id="withheld since")])
 async def test_a_photo_the_caller_holds_is_not_sent_again_while_it_shows(seeded_url: str, case: PhotoCase, status: int):
-    """The second arm is a browser holding a photo since withheld, which a 304 would go on showing."""
+    """The second arm is a browser holding a photo since withheld, which a 304 or a lifetime of its own would go on showing."""
 
     etag = (await read(seeded_url, SHOWN)).headers["etag"].replace(str(photo_id_of(SHOWN)), str(photo_id_of(case)))
 
     response = await read(seeded_url, case, **{"If-None-Match": etag})
 
     assert response.status_code == status
+    if status == 304:
+        assert response.headers["cache-control"] == "private, no-cache"

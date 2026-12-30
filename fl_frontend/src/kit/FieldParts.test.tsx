@@ -15,14 +15,10 @@ import { FormClosed } from "./formClosed";
 import { Select } from "./Select";
 import { TextField as KitTextField } from "./TextField";
 
-import type { ComponentProps } from "react";
-
 /** An address box whose native check, `type="email"`, its constraints leave unworded: it names no example. */
-function Addressed({ validationErrors }: Pick<ComponentProps<typeof Form>, "validationErrors">) {
+function Addressed() {
   return (
-    <Form
-      validationErrors={validationErrors}
-      onSubmit={(event) => event.preventDefault()}>
+    <Form onSubmit={(event) => event.preventDefault()}>
       <TextField
         name="adresse"
         type="email"
@@ -57,7 +53,7 @@ describe("a field's label", () => {
       </>,
     );
     expect([...container.querySelectorAll("label")].map((label) => label.textContent)).toStrictEqual([
-      `${COPY.shared.emailAddress} *`,
+      `${COPY.shared.emailAddress}\u00A0*`,
       COPY.shared.emailAddress,
     ]);
   });
@@ -147,6 +143,6 @@ describe("a field's message line", () => {
     render(<Addressed />);
     await userEvent.type(screen.getByRole("textbox"), "lena");
     await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.save }));
-    expect(screen.getByText(COPY.shared.failure.unexpected)).toBeTruthy();
+    expect(screen.getByText(COPY.shared.failure.unnamed)).toBeTruthy();
   });
 });

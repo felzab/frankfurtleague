@@ -77,7 +77,7 @@ describe("the report's save", () => {
       ["GET", `/spielberichte/spiele/${SPIEL_ID}`],
       ["PUT", `/spielberichte/spiele/${SPIEL_ID}`],
     ]);
-    expect(sentPayload()?.version).toBe(3);
+    expect(sentPayload()).toMatchObject({ version: 3, bericht: { remarks: "Zehn Minuten zu spät" } });
   });
 });
 
@@ -112,6 +112,7 @@ describe("each row the save sends", () => {
       { side: "team2", spieler_id: LENA, minute: "58", eigentor: true },
     ]);
     expect(sentPayload()?.bericht.cards).toStrictEqual([{ side: "team2", spieler_id: LENA, minute: "40", colour: "gelb" }]);
+    expect(sentPayload()?.bericht.remarks).toBe("Pünktlich");
   });
 
   it("sends no row whose player is not chosen, saying so on that row's box", async () => {
@@ -143,7 +144,7 @@ describe("each row the save sends", () => {
   });
 });
 
-// The harm: refused where an erasure took the player, the referee could never correct that report again.
+// The harm: refused, a referee who recognised nobody names a wrong pupil in public.
 describe("a goal naming nobody", () => {
   const MIAS = { side: "team1", spieler_id: MIA, minute: "12", eigentor: false } as const;
 

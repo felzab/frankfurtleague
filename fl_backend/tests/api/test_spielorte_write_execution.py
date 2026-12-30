@@ -74,7 +74,7 @@ class TestASecondRetireKeepsTheDayTheSpielortLeft:
 
 
 def spielort_payload(name: str, **fields: Any) -> dict[str, Any]:
-    return {"name": name, "address": dict(ADDRESS), "default_mietpreis": 120, **fields}
+    return {"name": name, "address": dict(ADDRESS), "default_mietpreis": 120, "note": None, **fields}
 
 
 async def sent(url: str, method: str, path: str, payload: Mapping[str, Any]) -> Response:

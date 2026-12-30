@@ -1,17 +1,23 @@
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from http import HTTPStatus
+from typing import Any
 
 from app.api.identity.schemas import FLSubjectSeat
 from app.core.codes import Code
-from app.core.exceptions import APIError, FieldFault
-from app.shared.schemas.bounds import BAN_DURATION_SAISONS
+from app.core.exceptions import FieldFault
+from app.shared.schemas.bounds import BAN_DURATION_YEARS
 
 
-def compose_barred_until_saison_id(*, running_saison_id: str) -> str:
-    """The last season a ban entered now still covers, `BAN_DURATION_SAISONS` past the running season."""
+def last_day_of(created_at: str) -> str:
+    """The last day of a ban entered on this one, inclusive: the year's last, `BAN_DURATION_YEARS` on."""
 
-    # The activation's lapse orders two of these as strings, which holds while every id is four ASCII digits.
-    return str(int(running_saison_id) + BAN_DURATION_SAISONS)
+    return f"{int(created_at[:4]) + BAN_DURATION_YEARS}-12-31"
+
+
+def build_lapsed_bans_filter(*, today: str) -> Mapping[str, Any]:
+    """Every ban whose `last_day_of` is behind `today`."""
+
+    return {"created_at": {"$lt": f"{int(today[:4]) - BAN_DURATION_YEARS}-01-01"}}
 
 
 def seat_teams(seats: Iterable[FLSubjectSeat]) -> list[str]:
@@ -20,15 +26,6 @@ def seat_teams(seats: Iterable[FLSubjectSeat]) -> list[str]:
     names = {seat.team_id: seat.team_name for seat in seats}
 
     return list(names.values())
-
-
-def find_no_saison_refusal(*, running_saison_id: str | None) -> APIError | None:
-    """`ban_list_no_saison`: while no season is running there is nothing to count `BAN_DURATION_SAISONS` seasons from."""
-
-    if running_saison_id is not None:
-        return None
-
-    return APIError(HTTPStatus.CONFLICT, Code.BAN_LIST_NO_SAISON)
 
 
 def find_admin_refusal(*, address: str, administrators: Iterable[str], incoming: bool) -> FieldFault | None:

@@ -6,6 +6,7 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import { KONTAKT_LINK } from "@/core/brand";
 import { AREA_COPY } from "@/core/copy/area";
 import { COPY } from "@/core/copy/shared";
+import { formatEuro } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { UNCONFIRMED_CHIP } from "@/kit/stateChips";
@@ -32,7 +33,11 @@ const TEAM = "6af32ed4205642a3fd5ee7e1";
 const stored = { read: undefined as FLTeamOverviewResponse | undefined };
 
 // The person's seats as Konto serves them, each club season's WhatsApp choice alone.
-const account = { seats: [] as ReadonlyArray<Pick<FLAccountSeatEinwilligung, "team_id" | "saison_id" | "scope">> };
+const account = {
+  seats: [] as ReadonlyArray<
+    Pick<FLAccountSeatEinwilligung, "team_id" | "saison_id"> & { einwilligung: Pick<FLAccountSeatEinwilligung["einwilligung"], "whatsapp"> }
+  >,
+};
 
 // The league's calendar day the deadlines and the decline's proposal are judged by, set before the session is made so
 // its stamps share the clock.
@@ -68,8 +73,9 @@ const spielbestaetigung = (overrides: Partial<FLTeamPanelSpielbestaetigung>): FL
   state: "valid",
   deadline: "2026-11-12",
   spieltag_start: "2026-11-09",
-  spieltag_end: "2026-11-29",
+  saison_end: "2026-11-29",
   vorschlag: null,
+  kostenanteil: { mietpreis: 40, payment: 25 },
   ...overrides,
 });
 
@@ -91,9 +97,9 @@ async function pageOf(held: Partial<Pick<FLTeamOverviewResponse, "spielbestaetig
   const page = (await TeamOverviewPage({ params: Promise.resolve({ team: TEAM, saison: "2027" }) } as Parameters<
     typeof TeamOverviewPage
   >[0])) as {
-    props: { list: { content: Promise<{ cards: ReadonlyArray<{ id: string; rows: Rows }>; seats: { foot: { text: ProseText } } }> } };
+    props: { children: ReactElement<{ cards: ReadonlyArray<{ id: string; rows: Rows }>; seats: { foot: { text: ProseText } } }> };
   };
-  return page.props.list.content;
+  return page.props.children.props;
 }
 
 async function rowsOf(card: string, held: Parameters<typeof pageOf>[0]): Promise<Rows> {
@@ -111,14 +117,14 @@ describe("the pointer for trouble at a match", () => {
   };
 
   it("names the WhatsApp group to a contact who allowed it on this club's season, else the league's mailbox", async () => {
-    const allowed = await pointerOf([{ team_id: TEAM, saison_id: "2027", scope: "kontakt_data_whatsapp" }]);
+    const allowed = await pointerOf([{ team_id: TEAM, saison_id: "2027", einwilligung: { whatsapp: true } }]);
     const elsewhere = await pointerOf([
-      { team_id: TEAM, saison_id: "2027", scope: "kontakt_data" },
-      { team_id: OTHER_TEAM, saison_id: "2027", scope: "kontakt_data_whatsapp" },
-      { team_id: TEAM, saison_id: "2026", scope: "kontakt_data_whatsapp" },
+      { team_id: TEAM, saison_id: "2027", einwilligung: { whatsapp: false } },
+      { team_id: OTHER_TEAM, saison_id: "2027", einwilligung: { whatsapp: true } },
+      { team_id: TEAM, saison_id: "2026", einwilligung: { whatsapp: true } },
     ]);
 
-    expect([allowed, elsewhere]).toStrictEqual([[AREA_COPY.spielTrouble.inGroup], AREA_COPY.spielTrouble.byMail(KONTAKT_LINK)]);
+    expect([allowed, elsewhere]).toStrictEqual([[AREA_COPY.spielTrouble.inSeatGroup], AREA_COPY.spielTrouble.byMail(KONTAKT_LINK)]);
   });
 });
 
@@ -180,12 +186,30 @@ describe("a date's answer", () => {
   });
 });
 
-// The backend refuses every answer to these, so a button on them would end on a refusal the person cannot repair.
-describe("a date the team cannot answer", () => {
-  it("carries no act past its deadline or once declined", async () => {
-    const rows = await spielbestaetigungen(spielbestaetigung({ state: "expired" }), spielbestaetigung({ state: "declined" }));
+// The harm: an acceptance binds the club to its costs, and the mail stating them is deleted or never opened, so the person
+// pressing has read no sum anywhere.
+describe("the costs of an open date", () => {
+  it("stand on its row, the fixed sum included, and as a least sum while no referee is booked", async () => {
+    const rows = await spielbestaetigungen(
+      spielbestaetigung({ kostenanteil: { mietpreis: 40, payment: 25 } }),
+      spielbestaetigung({ kostenanteil: { mietpreis: 40, payment: null } }),
+    );
 
-    expect(rows.map(({ acts }) => acts)).toStrictEqual([undefined, undefined]);
+    expect(rows.map((row) => row.line)).toStrictEqual([
+      expect.stringContaining(`Kosten ${formatEuro(90)}`),
+      expect.stringContaining(`Kosten mindestens ${formatEuro(65)}`),
+    ]);
+  });
+});
+
+// The backend refuses the rest, so a button for it would end on a refusal the person cannot repair.
+describe("a date past the team's own word", () => {
+  it("still takes the agreement past its deadline, and nothing once declined", async () => {
+    const [expired, declined] = await spielbestaetigungen(spielbestaetigung({ state: "expired" }), spielbestaetigung({ state: "declined" }));
+    renderUnderNext(expired?.acts as ReactElement);
+
+    expect(screen.getAllByRole("button").map(({ textContent }) => textContent)).toStrictEqual([COPY.shared.verb.agree]);
+    expect(declined?.acts).toBeUndefined();
   });
 });
 

@@ -13,12 +13,9 @@ const WORDS = SERVER_COPY.mail.grant;
 const NOT_YOU = SERVER_COPY.mail.notYou.security;
 
 function subjectOf({ change, stage }: FLGrantData): Copy {
-  if (change === "revoked") return WORDS.subject.revoked;
   if (stage === "withdrawn") return WORDS.subject.withdrawn;
-  // No pass runs when an addition's wait ends, so the backend never completes one: its lead keeps the start's words too.
-  if (stage === "started" || change === "granted") return WORDS.subject[change];
 
-  return WORDS.subject.completed[change];
+  return change === "address" && stage === "completed" ? WORDS.subject.addressCompleted : WORDS.subject[change];
 }
 
 /** The lead to the person the notice is about, who reads of their own access or address. */
@@ -32,18 +29,15 @@ function concernedLeadOf({ change, stage, new_address }: FLGrantData): Copy {
     case "granted":
       return stage === "withdrawn" ? own.withdrawn.granted : own.granted;
     case "handover":
-      if (stage === "completed") return own.completed.handover;
-      return stage === "withdrawn" ? own.withdrawn.handover : own.handover;
+      return own.handover;
     case "address":
-      if (stage === "completed") return own.completed.address(next);
+      if (stage === "completed") return own.addressCompleted(next);
       return stage === "withdrawn" ? own.withdrawn.address : own.address(next);
   }
 }
 
 function leadOf({ change, stage, address, new_address }: FLGrantData): Copy {
   const named = address ?? WORDS.unnamedAddress;
-  // The lead's object, after „an“: an erased address reads lower-case there.
-  const object = address ?? WORDS.unnamedTarget;
   // An address change's alone, and masked: a holder learns which mailbox moves, and not all of where to.
   const next = new_address ?? WORDS.unnamedNewAddress;
 
@@ -53,10 +47,9 @@ function leadOf({ change, stage, address, new_address }: FLGrantData): Copy {
     case "granted":
       return stage === "withdrawn" ? WORDS.lead.withdrawn.granted(named) : WORDS.lead.granted(named);
     case "handover":
-      if (stage === "completed") return WORDS.lead.completed.handover(named);
-      return stage === "withdrawn" ? WORDS.lead.withdrawn.handover(object) : WORDS.lead.handover(object);
+      return WORDS.lead.handover(named);
     case "address":
-      if (stage === "completed") return WORDS.lead.completed.address(named, next);
+      if (stage === "completed") return WORDS.lead.addressCompleted(named, next);
       if (stage !== "withdrawn") return WORDS.lead.address(named, next);
       return new_address === null ? WORDS.lead.withdrawn.addressKept(named) : WORDS.lead.withdrawn.address(named, new_address);
   }
@@ -68,8 +61,9 @@ function leadOf({ change, stage, address, new_address }: FLGrantData): Copy {
  */
 export function buildGrantEmail(data: FLGrantData, { origin }: MailOrigin): Mail {
   const { effective_from: effectiveFrom, concerned, owner } = data;
-  const takesEffect: Paragraph[] = effectiveFrom === null ? [] : [[WORDS.effectiveFrom(effectiveFrom)]];
   const firstContact = data.change === "granted" && data.stage === "started" && concerned;
+  const effectWords = firstContact ? WORDS.opensFrom : WORDS.effectiveFrom;
+  const takesEffect: Paragraph[] = effectiveFrom === null ? [] : [[effectWords(effectiveFrom)]];
   const closing: Paragraph[] = firstContact ? [[WORDS.instruction]] : owner ? [] : [[NOT_YOU]];
 
   return {

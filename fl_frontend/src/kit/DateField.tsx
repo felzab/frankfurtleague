@@ -16,6 +16,7 @@ import {
   Group,
   Popover,
 } from "react-aria-components/DatePicker";
+import { Dialog } from "react-aria-components/Dialog";
 import { Heading } from "react-aria-components/Heading";
 
 import { FieldLabel, MessageLine, useFieldLock } from "./FieldParts";
@@ -41,7 +42,7 @@ function MonthCalendar() {
     <Calendar
       data-kit-focus
       className="flex flex-col gap-2">
-      <header className="flex items-center justify-between">
+      <div className="flex items-center justify-between">
         <AriaButton
           data-kit-focus="ring"
           slot="previous"
@@ -61,7 +62,7 @@ function MonthCalendar() {
             size={16}
           />
         </AriaButton>
-      </header>
+      </div>
       <CalendarGrid data-kit-focus>
         <CalendarGridHeader>{(day) => <CalendarHeaderCell className={calendarHead()}>{day}</CalendarHeaderCell>}</CalendarGridHeader>
         <CalendarGridBody>
@@ -182,7 +183,10 @@ export function DateField({
           data-kit-focus
           offset={4}
           className={menuPopover({ fit: "content" })}>
-          <MonthCalendar />
+          {/* The picker names its dialog by the field, a name the popover alone would not carry. */}
+          <Dialog data-kit-focus>
+            <MonthCalendar />
+          </Dialog>
         </Popover>
       )}
     </DatePicker>

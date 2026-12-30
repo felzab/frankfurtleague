@@ -1,144 +1,39 @@
-"""A ban's five-season bound, from the season the write counts it from to the activation that removes the row, pinned on both sides."""
-
-from collections.abc import AsyncGenerator
-from contextlib import asynccontextmanager
-from typing import Any
+"""A ban's end on 31 December five years on, from the day the write stores to the pass that removes the row."""
 
 import pytest
-from bson import ObjectId
-from pymongo import AsyncMongoClient
-from pymongo.asynchronous.database import AsyncDatabase
 
-from app.core.codes import Code
+from app.api.ban_list.services import last_day_of
+from app.api.saisons.system_router import sweep_saison_retention
 from app.core.collections import Collection
-from tests import documents
-from tests.bans import ban_through_the_route
-from tests.config import grants_for_the_suite
 from tests.database import a_clean_database
-from tests.isolation import refused_code
-from tests.saison_routes import call_activate
+from tests.documents import ban_document
 from tests.worker import worker_database
-
-pytestmark = pytest.mark.db
 
 DATABASE_NAME = worker_database("fl_ban_list_lapse_test")
 
-TODAY = "2026-04-01"
-
-ADMIN = "admin@frankfurtleague.de"
-
-BANNED = "Zorbanax@Beispielschule.example.org"
-OTHER = "quillhilde@beispielschule.example.org"
-
-BAN_REASON = "Falsches Geburtsdatum bei der Anmeldung"
-
-# The season a ban entered under 2026 covers through, and the one after it. Spelled rather than
-# computed: a case reading the arithmetic it exists to pin would follow the code wherever it went.
-ENTERED_UNDER = "2026"
-LAST_COVERED = "2031"
-FIRST_CLEAR = "2032"
-
-TEAM_ID = ObjectId("6890a1b2c3d4e5f607250001")
-# A drawn fixture names a matchday whether or not one is seeded; nothing checks that the row exists.
-SPIELTAG_ID = ObjectId("6890a1b2c3d4e5f6072500a1")
+LAST_DAY = "2031-12-31"
 
 
-def saison_document(saison_id: str, status: str) -> dict[str, Any]:
-    """The span and the rules are what the season's record model requires; `status` is what this suite varies."""
-
-    return documents.saison_document(saison_id, status, rules=documents.rules_document(number_of_gruppen=2, allowed_stufen=["E1"]))
+def test_a_ban_runs_to_the_last_day_of_the_fifth_year_on():
+    assert [last_day_of(day) for day in ("2026-01-01", "2026-12-31")] == [LAST_DAY, LAST_DAY]
 
 
-async def a_drawn_target(database: AsyncDatabase, saison_id: str) -> None:
-    """A `future` season and the one fixture that makes it activatable, with no matchday row, since a season holding none owes no date."""
+@pytest.mark.db
+async def test_the_pass_after_its_last_day_removes_a_ban_and_names_nobody(mongo_replica_set_url: str):
+    """The same day on both sides of the page's promise: barred through it, and gone with the next."""
 
-    await database[Collection.SAISONS].insert_one(saison_document(saison_id, "future"))
-    await database[Collection.SPIELE].insert_one(
-        documents.spiel_document(
-            spiel_id=ObjectId(),
-            saison_id=saison_id,
-            spiel_nr=1,
-            spieltag_id=SPIELTAG_ID,
-            team1={"team_id": TEAM_ID, "tore": None},
+    async with a_clean_database(mongo_replica_set_url, DATABASE_NAME) as (_, database):
+        await database[Collection.BAN_LIST].insert_many(
+            [
+                ban_document("zorbanax@example.org", created_at="2026-12-31"),
+                ban_document("quillhilde@example.org", created_at="2027-01-01"),
+            ]
         )
-    )
+        standing = []
+        for today in (LAST_DAY, "2032-01-01"):
+            await sweep_saison_retention(db=database, today=today)
+            standing.append(sorted(await database[Collection.BAN_LIST].distinct("address")))
+        rows = await database[Collection.ACTION_LOG].find({"action": "retention.bans"}).to_list(None)
 
-
-@asynccontextmanager
-async def on_a_league(url: str, saisons: list[dict[str, Any]]) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
-    """The shipped unique index, so a duplicate production would refuse fails here too."""
-
-    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
-        # The ban re-judges its actor's grant inside its transaction.
-        await database[Collection.GRANTS].insert_many(grants_for_the_suite())
-        if saisons:
-            await database[Collection.SAISONS].insert_many(saisons)
-
-        yield database, client
-
-
-async def ban(database: AsyncDatabase, client: AsyncMongoClient, *, email: str = BANNED) -> Any:
-    return await ban_through_the_route(database, client, email=email, ban_reason=BAN_REASON, by=ADMIN, today=TODAY)
-
-
-class TestALeagueWithNoSaisonRunning:
-    @pytest.mark.parametrize(
-        "saisons",
-        [
-            pytest.param([saison_document("2027", "future")], id="before its first activation"),
-            pytest.param([saison_document(ENTERED_UNDER, "past")], id="holding only an ended season"),
-        ],
-    )
-    async def test_the_ban_is_refused_and_nothing_is_written(self, mongo_replica_set_url: str, saisons: list[dict[str, Any]]):
-        """Driven through the endpoint, so the refusal is shown to stand before the insert rather than beside it."""
-
-        async with on_a_league(mongo_replica_set_url, saisons) as (database, client):
-            assert await refused_code(ban(database, client)) == Code.BAN_LIST_NO_SAISON
-
-            found = await database[Collection.BAN_LIST].count_documents({})
-
-        assert found == 0
-
-
-class TestTheSweepAtAnActivation:
-    async def test_a_lapsed_ban_goes_and_a_covered_one_stands(self, mongo_replica_set_url: str):
-        """Both rows through one activation: a sweep taking the collection passes a case asserting only that the lapsed row went."""
-
-        async with on_a_league(mongo_replica_set_url, [saison_document(ENTERED_UNDER, "active")]) as (database, client):
-            await ban(database, client)
-            await a_drawn_target(database, FIRST_CLEAR)
-            # Counted from the running season like the row above, then moved to the season the
-            # activation reaches, which covers it.
-            await ban(database, client, email=OTHER)
-            await database[Collection.BAN_LIST].update_one(
-                {"address": OTHER},
-                {"$set": {"barred_until_saison_id": FIRST_CLEAR}},
-            )
-
-            await call_activate(database, client, FIRST_CLEAR)
-
-            found = [str(row["barred_until_saison_id"]) async for row in database[Collection.BAN_LIST].find()]
-
-        assert found == [FIRST_CLEAR]
-
-    @pytest.mark.parametrize(
-        ("target", "recorded"),
-        [
-            pytest.param("2040", [("system", "2040", 2, None)], id="a lapse"),
-            pytest.param(LAST_COVERED, [], id="an activation lapsing nothing"),
-        ],
-    )
-    async def test_a_lapse_writes_one_nameless_row_counting_what_it_took(self, mongo_replica_set_url: str, target: str, recorded: list[Any]):
-        """No deletion stands without its row, and the row names no one."""
-
-        async with on_a_league(mongo_replica_set_url, [saison_document(ENTERED_UNDER, "active")]) as (database, client):
-            await ban(database, client)
-            await ban(database, client, email=OTHER)
-            await a_drawn_target(database, target)
-            await call_activate(database, client, target)
-
-            rows = database[Collection.ACTION_LOG].find({"action": "retention.bans"})
-
-            found = [(row["by"], row["saison_id"], row["count"], row["record_id"]) async for row in rows]
-
-        assert found == recorded
+    assert standing == [["quillhilde@example.org", "zorbanax@example.org"], ["quillhilde@example.org"]]
+    assert [(row["by"], row["count"], row["record_id"]) for row in rows] == [("system", 1, None)]

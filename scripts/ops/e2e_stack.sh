@@ -97,3 +97,10 @@ step "The rest of the stack"
 quietly docker compose up -d --no-build --remove-orphans --wait --wait-timeout 240 \
   || die "the stack came up unhealthy; compose's own account is above."
 ok "every service is healthy"
+
+step "The pages a deploy looks at"
+missing="$(pages_not_whole http://localhost:3000)"
+[[ -z "$missing" ]] || die "not opened whole, as scripts/lib/_lib.sh :: pages_not_whole judges it:
+${missing}
+Mend the page, or the words that function looks for where the page was reworded."
+ok "each opens whole"

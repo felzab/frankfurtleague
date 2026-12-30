@@ -27,7 +27,7 @@ export function DeclineDialog({
   id: string;
   spiel: Words;
   earliest: CalendarDay;
-  latest: CalendarDay | null;
+  latest: CalendarDay;
   locked: Copy | undefined;
 }) {
   return (
@@ -48,7 +48,7 @@ export function DeclineDialog({
             label={COPY.spielplan.fact.date}
             name="date"
             minValue={earliest}
-            {...(latest === null ? {} : { maxValue: latest })}
+            maxValue={latest}
           />
           <TimeField
             label={COPY.spielplan.fact.time}

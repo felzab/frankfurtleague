@@ -67,7 +67,7 @@ def spiel(spiel_id: ObjectId, spiel_nr: int, team1: ObjectId, team2: ObjectId, d
 
 @asynccontextmanager
 async def on_a_league(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
-    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
+    async with a_clean_database(url, DATABASE_NAME) as (client, database):
         await database[Collection.SAISONS].insert_one(documents.saison_document(SAISON_ID, "active"))
         await database[Collection.SAISON_TEAMS].insert_many(
             [documents.saison_team_document(SAISON_ID, team_id, name, name[:3].upper()) for team_id, name in NAMES.items()]
@@ -101,7 +101,7 @@ class TestAnAustrittLandingMidSaveIsJudgedAgain:
     ):
         """Drop the season's fixtures' anchor from `put_austritt` and this fails: both commit."""
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _):
             stored = await database[Collection.SPIELE].find_one({"_id": spiel_id})
             assert stored is not None
             spiel_data = await payload_for(database, spiel_id, **overrides)
@@ -111,7 +111,7 @@ class TestAnAustrittLandingMidSaveIsJudgedAgain:
 
             # Just before the fixture's write, after every read the judgement makes.
             spiele = InterleavedCollection(database[Collection.SPIELE], the_austritt, before="find_one_and_update")
-            outcome = await outcome_of(call_patch(database, client, spiel_id, spiel_data, confirming=[], now=NOW, spiele=spiele))
+            outcome = await outcome_of(call_patch(database, spiel_id, spiel_data, now=NOW, spiele=spiele))
             row = await database[Collection.SAISON_TEAMS].find_one({"saison_id": SAISON_ID, "team_id": DEPARTED})
             assert row is not None
 

@@ -1,24 +1,21 @@
 from collections.abc import Mapping
-from functools import partial
 from typing import Any
 
 from bson import ObjectId
 from fastapi import APIRouter, status
-from pymongo import ReturnDocument
 from pymongo.asynchronous.client_session import AsyncClientSession
-from pymongo.asynchronous.collection import AsyncCollection
 
 from app.api.account.services import (
     club_named_with,
     end_the_photo_in_session,
+    ended_by_a_holder,
     press_own_einwilligung,
     tell_the_holders_of_the_withdrawal_in_session,
     withdrawal_line,
-    withdrawn_by_hand,
 )
 from app.api.identity.crud import refuse_without_a_seat, refuse_without_a_signatory_seat
-from app.api.identity.lookup import RecordCollections, SubjectLookup
 from app.api.identity.services import is_own_registrierung
+from app.api.invitations.services import build_live_team_filter
 from app.api.outbox.schemas import FLKaderNoticeData, FLRegistrierungAbsageData
 from app.api.outbox.services import OwedMail, enqueue_mails, final_update, reference_filter
 from app.api.registrierungen.crud import (
@@ -51,6 +48,7 @@ from app.api.registrierungen.services import (
     person_deviates,
     person_name,
     registrierung_reference,
+    saison_takes_registrierungen,
 )
 from app.api.saisons.schemas import FLSaisonRules
 from app.api.spieler.crud import owe_the_kader_notice, pull_kader_room, refuse_a_full_kader
@@ -64,23 +62,9 @@ from app.core.crud import (
     pull_one_from_db,
     refuse,
 )
-from app.core.dependencies import (
-    DBClient,
-    GermanDay,
-    GermanyNow,
-    OutboxCollection,
-    RegistrierungenCollection,
-    RegistrierungenReadCollection,
-    SaisonsCollection,
-    SaisonSpielerCollection,
-    SaisonSpielerReadCollection,
-    SaisonsReadCollection,
-    SaisonTeamsCollection,
-    SnapshotSession,
-    SpielerCollection,
-    SpielerReadCollection,
-)
+from app.core.dependencies import GermanDay, GermanyNow, ReadDb, SnapshotSession, WriteDb
 from app.core.exceptions import DocumentNotFoundError
+from app.core.readonly import ReadDatabase
 from app.core.recording import ACT_BY_KONTAKT, record_act, seat_team_name
 from app.core.routing import by_id
 from app.core.security import PERSON_TIER, PersonIdentifier
@@ -89,7 +73,7 @@ from app.shared.einwilligung import is_confirmed
 from app.shared.einwilligung_evidence import CHOICES, FLEinwilligungChoice
 from app.shared.folding import name_of
 from app.shared.schemas.custom import CustomObjectId
-from app.shared.schemas.einwilligung import FLAccountEinwilligungPayload
+from app.shared.schemas.einwilligung import FLSpielerEinwilligungPayload
 
 # A person's route in place of `bind_actor`: a seat holder signs in by code and holds no grant, so the
 # administrator's actor check would refuse every one of them.
@@ -101,15 +85,7 @@ router = APIRouter(prefix="/registrierungen", dependencies=PERSON_TIER)
     summary="A team's pending registrations for one season",
 )
 async def get_open_registrierungen(
-    team_id: CustomObjectId,
-    saison_id: str,
-    identifier: PersonIdentifier,
-    registrierungen_collection: RegistrierungenReadCollection,
-    saison_spieler_collection: SaisonSpielerReadCollection,
-    saisons_collection: SaisonsReadCollection,
-    spieler_collection: SpielerReadCollection,
-    records: SubjectLookup,
-    session: SnapshotSession,
+    team_id: CustomObjectId, saison_id: str, identifier: PersonIdentifier, db: ReadDb, session: SnapshotSession
 ) -> FLOpenRegistrierungenResponse:
     """Every pending registration of this team's season, newest first, each marked by whether its pupil confirmed it.
 
@@ -121,33 +97,30 @@ async def get_open_registrierungen(
 
     # A snapshot rather than a transaction: this writes nothing, and one point in time keeps the
     # seat, the rows and the persons they resolve to from straddling a commit.
-    await refuse_without_a_seat(identifier, records, team_id=team_id, saison_id=saison_id, session=session)
+    await refuse_without_a_seat(identifier, db, team_id=team_id, saison_id=saison_id, session=session)
 
-    served = await pull_open_registrierungen(
-        registrierungen_collection=registrierungen_collection, saison_id=saison_id, team_id=team_id, session=session
-    )
+    served = await pull_open_registrierungen(db=db, saison_id=saison_id, team_id=team_id, session=session)
     confirmed = [row for row in served if is_confirmed(row.get("einwilligung"))]
 
-    persons = await persons_at(
-        spieler_collection=spieler_collection,
-        addresses=[str(row["email"]) for row in confirmed],
-        session=session,
-    )
+    persons = await persons_at(db=db, addresses=[str(row["email"]) for row in confirmed], session=session)
     by_address = {person["email"]: person for person in persons}
 
-    live = await live_kader_rows(saison_spieler_collection=saison_spieler_collection, saison_id=saison_id, team_id=team_id, session=session)
+    live = await live_kader_rows(db=db, saison_id=saison_id, team_id=team_id, session=session)
     worn = nummern_in_kader(live)
     namesakes = names_in_kader(live)
 
     # What the admission judges the cap by, read as it reads them: the season's rules and window, the squad's count,
     # and each resolved person's row of the season for a stored Nachnominierung mark.
     saison_raw = await pull_one_from_db(
-        collection=saisons_collection, db_filter={"_id": saison_id}, projection=["rules", "registrierung"], session=session
+        collection=db[Collection.SAISONS], db_filter={"_id": saison_id}, projection=["rules", "registrierung", "status"], session=session
     )
+    running = saison_takes_registrierungen(saison_status=saison_raw["status"], registrierung=saison_raw["registrierung"])
+    link = build_live_team_filter(saison_id=saison_id, team_id=team_id)
+    invitation_raw = await db[Collection.INVITATIONS].find_one(link, session=session) if running else None
     # Nobody excluded: the one a row resolves to has no capped row here, or the admission refuses them as already in
     # a squad before it reaches the cap.
     room = await pull_kader_room(
-        saison_spieler_collection=saison_spieler_collection,
+        db=db,
         saison_id=saison_id,
         team_id=team_id,
         rules=FLSaisonRules.model_validate(saison_raw["rules"]),
@@ -156,12 +129,7 @@ async def get_open_registrierungen(
     )
     kader_by_person = {
         kader["spieler_id"]: kader
-        for kader in await kader_rows_of(
-            saison_spieler_collection=saison_spieler_collection,
-            saison_id=saison_id,
-            spieler_ids=[person["_id"] for person in persons],
-            session=session,
-        )
+        for kader in await kader_rows_of(db=db, saison_id=saison_id, spieler_ids=[person["_id"] for person in persons], session=session)
     }
 
     def as_served(row: Mapping[str, Any]) -> FLOpenRegistrierung:
@@ -203,25 +171,19 @@ async def get_open_registrierungen(
         team_id=team_id,
         saison_id=saison_id,
         kader_room=room,
+        invitation_token=None if invitation_raw is None else invitation_raw["token"],
         registrierungen=[as_served(row) for row in served],
     )
 
 
 async def _pull_the_teams_open_row(
-    *,
-    registrierungen_collection: AsyncCollection,
-    registrierung_id: Any,
-    identifier: str,
-    records: RecordCollections,
-    session: AsyncClientSession,
+    *, db: ReadDatabase, registrierung_id: Any, identifier: str, session: AsyncClientSession
 ) -> Mapping[str, Any]:
     """The pending registration a signatory's press names, `role_not_held` alike for an unknown id and another team's row."""
 
-    registrierung_raw = await pull_registrierung(
-        registrierungen_collection=registrierungen_collection, registrierung_id=registrierung_id, session=session
-    )
+    registrierung_raw = await pull_registrierung(db=db, registrierung_id=registrierung_id, session=session)
     await refuse_without_a_signatory_seat(
-        identifier, records, team_id=registrierung_raw["team_id"], saison_id=str(registrierung_raw["saison_id"]), session=session
+        identifier, db, team_id=registrierung_raw["team_id"], saison_id=str(registrierung_raw["saison_id"]), session=session
     )
     # After the seat, so only the row's own team learns that it decided the row.
     if registrierung_raw["status"] != SUBMITTED:
@@ -239,14 +201,7 @@ async def admit(
     registrierung_id: CustomObjectId,
     admit_data: FLRegistrierungAdmitPayload,
     identifier: PersonIdentifier,
-    registrierungen_collection: RegistrierungenCollection,
-    saison_spieler_collection: SaisonSpielerCollection,
-    saison_teams_collection: SaisonTeamsCollection,
-    saisons_collection: SaisonsCollection,
-    spieler_collection: SpielerCollection,
-    outbox_collection: OutboxCollection,
-    records: SubjectLookup,
-    db: DBClient,
+    db: WriteDb,
     germany_now: GermanyNow,
 ) -> None:
     """Admit one confirmed registration: the person holding its address, or a new one, joins the team's squad.
@@ -257,13 +212,7 @@ async def admit(
     """
 
     async def admit_the_pupil(session: AsyncClientSession) -> None:
-        registrierung_raw = await _pull_the_teams_open_row(
-            registrierungen_collection=registrierungen_collection,
-            registrierung_id=registrierung_id,
-            identifier=identifier,
-            records=records,
-            session=session,
-        )
+        registrierung_raw = await _pull_the_teams_open_row(db=db, registrierung_id=registrierung_id, identifier=identifier, session=session)
         saison_id = str(registrierung_raw["saison_id"])
         team_id = registrierung_raw["team_id"]
 
@@ -271,20 +220,20 @@ async def admit(
 
         # The one read of the season: its rules for the level and the cap, its window for the Nachnominierung marker.
         saison_raw = await pull_one_from_db(
-            collection=saisons_collection, db_filter={"_id": saison_id}, projection=["rules", "registrierung"], session=session
+            collection=db[Collection.SAISONS], db_filter={"_id": saison_id}, projection=["rules", "registrierung"], session=session
         )
         rules = FLSaisonRules.model_validate(saison_raw["rules"])
         refuse(find_stufe_refusal(stufe=registrierung_raw.get("stufe"), allowed_stufen=rules.allowed_stufen))
 
         address = str(registrierung_raw["email"])
-        resolved = await persons_at(spieler_collection=spieler_collection, addresses=[address], session=session)
+        resolved = await persons_at(db=db, addresses=[address], session=session)
         address_raw = resolved[0] if resolved else None
         refuse(find_person_refusal(registrierung_raw=registrierung_raw, address_raw=address_raw, spieler_id=admit_data.spieler_id))
         person_raw = address_raw
         spieler_id = person_raw["_id"] if person_raw is not None else ObjectId()
 
         kader_raw = (
-            await saison_spieler_collection.find_one({"spieler_id": spieler_id, "saison_id": saison_id}, session=session)
+            await db[Collection.SAISON_SPIELER].find_one({"spieler_id": spieler_id, "saison_id": saison_id}, session=session)
             if person_raw is not None
             else None
         )
@@ -296,19 +245,12 @@ async def admit(
         )
 
         await refuse_a_full_kader(
-            saison_spieler_collection=saison_spieler_collection,
-            saisons_collection=saisons_collection,
-            saison_id=saison_id,
-            rules=rules,
-            team_id=team_id,
-            spieler_id=spieler_id,
-            nominee=nominee,
-            session=session,
+            db=db, saison_id=saison_id, rules=rules, team_id=team_id, spieler_id=spieler_id, nominee=nominee, session=session
         )
 
         if person_raw is None:
             await post_one_to_db(
-                collection=spieler_collection,
+                collection=db[Collection.SPIELER],
                 document=compose_person(spieler_id=spieler_id, registrierung_raw=registrierung_raw, address=address),
                 session=session,
             )
@@ -316,30 +258,22 @@ async def admit(
             # Read here, never by the address lookup, so a consent choice the person moved after confirming stands, as does a
             # pending address change of theirs, asked over the address this admission proves again.
             saved = await pull_one_from_db(
-                collection=spieler_collection, db_filter={"_id": spieler_id}, projection=["einwilligung"], session=session
+                collection=db[Collection.SPIELER], db_filter={"_id": spieler_id}, projection=["einwilligung"], session=session
             )
             update = compose_person_update(registrierung_raw=registrierung_raw, saved=saved["einwilligung"], address=address)
-            await patch_one_in_db(
-                collection=spieler_collection,
-                db_filter={"_id": spieler_id},
-                update=update,
-                session=session,
-                expected_version=None,
-                return_document=ReturnDocument.BEFORE,
-            )
-            renewed: dict[FLEinwilligungChoice, Any] = {
+            await patch_one_in_db(collection=db[Collection.SPIELER], db_filter={"_id": spieler_id}, update=update, session=session)
+            renewed: dict[FLEinwilligungChoice, bool] = {
                 choice: update["$set"][f"einwilligung.{choice}"] for choice in CHOICES if f"einwilligung.{choice}" in update["$set"]
             }
-            ended = withdrawal_line(blocks=[saved["einwilligung"]], chosen=renewed) or ()
-            if ended:
-                await end_the_photo_in_session(collection=spieler_collection, spieler_id=spieler_id, session=session)
+            if ended := withdrawal_line(blocks=[saved["einwilligung"]], chosen=renewed):
+                await end_the_photo_in_session(ended=ended, db=db, spieler_id=spieler_id, session=session)
                 await tell_the_holders_of_the_withdrawal_in_session(
-                    collection=spieler_collection,
+                    db=db,
                     about=f"{Collection.SPIELER}/{spieler_id}",
                     name=name_of(registrierung_raw),
                     # Ahead of this season's squad row below: the name and the pictures stand with the squad they were shown in.
-                    seat=await club_named_with(Collection.SPIELER, {"_id": spieler_id}, database=spieler_collection.database, session=session),
-                    withdrawn=withdrawn_by_hand(ended, scope="name"),
+                    seat=await club_named_with(Collection.SPIELER, {"_id": spieler_id}, db=db, session=session),
+                    withdrawn=ended_by_a_holder(ended),
                     erased=False,
                     now=germany_now,
                     session=session,
@@ -352,7 +286,7 @@ async def admit(
         )
         if kader_raw is None:
             await post_one_to_db(
-                collection=saison_spieler_collection,
+                collection=db[Collection.SAISON_SPIELER],
                 document={"spieler_id": spieler_id, "saison_id": saison_id, **kader_fields},
                 session=session,
             )
@@ -360,24 +294,19 @@ async def admit(
             # The retired row and never a second one: `uniq_spieler_id_saison_id` keeps one row per
             # player per season, a retired one included.
             await patch_one_in_db(
-                collection=saison_spieler_collection,
-                db_filter={"_id": kader_raw["_id"]},
-                update={"$set": kader_fields},
-                session=session,
-                expected_version=None,
-                return_document=ReturnDocument.BEFORE,
+                collection=db[Collection.SAISON_SPIELER], db_filter={"_id": kader_raw["_id"]}, update={"$set": kader_fields}, session=session
             )
 
         # Every other pending row of the address this season goes too, whichever team it was for: each would be refused
         # as already in a squad.
         erased = await delete_many_from_db(
-            collection=registrierungen_collection,
+            collection=db[Collection.REGISTRIERUNGEN],
             db_filter=build_admission_erasure_filter(registrierung_id=registrierung_id, saison_id=saison_id, address=address),
             session=session,
         )
-        team = await seat_team_name(saison_teams_collection, team_id=team_id, saison_id=saison_id, session=session)
+        team = await seat_team_name(db, team_id=team_id, saison_id=saison_id, session=session)
         await record_act(
-            collection=registrierungen_collection,
+            db=db,
             action="registrierung.admitted",
             by=ACT_BY_KONTAKT,
             team=team,
@@ -388,10 +317,9 @@ async def admit(
             session=session,
         )
         await owe_the_kader_notice(
-            spieler_collection=spieler_collection,
-            outbox_collection=outbox_collection,
+            db=db,
             spieler_id=spieler_id,
-            data=FLKaderNoticeData(kind="kader_admitted", team=team, saison_id=saison_id),
+            data=FLKaderNoticeData(kind="kader_admitted", team=team, saison_id=saison_id, released=False),
             # A registration is admitted once: this transaction erases the row it read.
             key=f"{Collection.REGISTRIERUNGEN}/{registrierung_id}/admitted",
             now=germany_now,
@@ -411,11 +339,7 @@ async def decline(
     registrierung_id: CustomObjectId,
     decline_data: FLRegistrierungDeclinePayload,
     identifier: PersonIdentifier,
-    registrierungen_collection: RegistrierungenCollection,
-    saison_teams_collection: SaisonTeamsCollection,
-    outbox_collection: OutboxCollection,
-    records: SubjectLookup,
-    db: DBClient,
+    db: WriteDb,
     today: GermanDay,
     germany_now: GermanyNow,
 ) -> None:
@@ -426,40 +350,25 @@ async def decline(
     """
 
     async def decline_for_the_team(session: AsyncClientSession) -> None:
-        registrierung_raw = await _pull_the_teams_open_row(
-            registrierungen_collection=registrierungen_collection,
-            registrierung_id=registrierung_id,
-            identifier=identifier,
-            records=records,
-            session=session,
-        )
+        registrierung_raw = await _pull_the_teams_open_row(db=db, registrierung_id=registrierung_id, identifier=identifier, session=session)
         saison_id = str(registrierung_raw["saison_id"])
         team_id = registrierung_raw["team_id"]
 
         await patch_one_in_db(
-            collection=registrierungen_collection,
+            collection=db[Collection.REGISTRIERUNGEN],
             # By `_id` alone: a decision landing after the read conflicts with this write, and the retry's
             # read finds nothing pending, so no status term is reached.
             db_filter={"_id": registrierung_id},
             update=compose_decline_update(reason=decline_data.reason, today=today),
             session=session,
-            expected_version=None,
-            return_document=ReturnDocument.BEFORE,
         )
 
-        team = await seat_team_name(saison_teams_collection, team_id=team_id, saison_id=saison_id, session=session)
-        await record_act(
-            collection=registrierungen_collection,
-            action="registrierung.declined",
-            by=ACT_BY_KONTAKT,
-            team=team,
-            record_id=registrierung_id,
-            session=session,
-        )
+        team = await seat_team_name(db, team_id=team_id, saison_id=saison_id, session=session)
+        await record_act(db=db, action="registrierung.declined", by=ACT_BY_KONTAKT, team=team, record_id=registrierung_id, session=session)
 
         # A confirmation mail still owed is dropped, its link one the confirmation refuses on a declined row.
         await patch_many_in_db(
-            collection=outbox_collection,
+            collection=db[Collection.OUTBOX],
             db_filter={**reference_filter(registrierung_reference(registrierung_id)), "kind": "registrierung_confirmation", "state": "open"},
             update=final_update("dropped", now=germany_now),
             session=session,
@@ -467,7 +376,7 @@ async def decline(
 
         if is_confirmed(registrierung_raw.get("einwilligung")):
             await enqueue_mails(
-                outbox_collection=outbox_collection,
+                db=db,
                 session=session,
                 mails=[
                     OwedMail(
@@ -492,32 +401,31 @@ async def decline(
 @router.patch(
     f"{by_id('registrierung_id')}/einwilligung",
     status_code=status.HTTP_204_NO_CONTENT,
-    summary="Withdraw a pupil's own publication and media consent on their pending registration",
+    summary="Withdraw a pupil's own consents on their pending registration",
 )
 async def patch_einwilligung(
     registrierung_id: CustomObjectId,
-    einwilligung_data: FLAccountEinwilligungPayload,
+    einwilligung_data: FLSpielerEinwilligungPayload,
     identifier: PersonIdentifier,
-    registrierungen_collection: RegistrierungenCollection,
-    db: DBClient,
+    db: WriteDb,
     germany_now: GermanyNow,
 ) -> None:
-    """Withdraw the publication scope or the media consent the signed-in pupil gave on their own pending registration.
+    """Withdraw the consents the signed-in pupil moved on their own pending registration.
 
-    A grant is refused, and a request moving neither choice writes nothing.
+    A grant is refused, and a request moving no choice writes nothing.
     """
 
     await press_own_einwilligung(
         einwilligung_data=einwilligung_data,
         kind=Collection.REGISTRIERUNGEN,
-        collection=registrierungen_collection,
         # By the id alone: the predicate judges the status, the fold, the confirmation and the choices.
         own_entry={"_id": registrierung_id},
+        identifier=identifier,
         projection={"status": 1, "email": 1, "einwilligung": 1},
         owns=lambda row: is_own_registrierung(row, identifier),
         # Withdraw-only: a pending registration grants no panel to answer a grant against.
         may_give=None,
-        write=partial(patch_one_in_db, expected_version=None, return_document=ReturnDocument.BEFORE),
+        write=patch_one_in_db,
         db=db,
         now=germany_now,
     )

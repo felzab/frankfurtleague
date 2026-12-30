@@ -1,5 +1,5 @@
 import json
-from collections.abc import AsyncGenerator, Iterator, Mapping
+from collections.abc import AsyncGenerator, Mapping
 from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Any
@@ -10,7 +10,7 @@ from bson import ObjectId
 from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.api.account.services import compose_person_move
+from app.api.account.services import compose_press
 from app.api.outbox.services import row_of
 from app.api.registrierungen import person_router
 from app.api.registrierungen.crud import OPEN_REGISTRIERUNGEN_CAP
@@ -29,21 +29,19 @@ from app.api.registrierungen.services import (
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.exceptions import APIError, DocumentNotFoundError
-from app.shared.einwilligung_evidence import evidence_state_of
-from app.shared.schemas.einwilligung import FLAccountEinwilligungPayload, FLSpielerTextVersions
+from app.shared.schemas.einwilligung import FLSpielerEinwilligungPayload
 from app.shared.tokens import hash_token
 from tests import documents
 from tests.acts import acts_of
 from tests.app_client import app_client, app_under_test
 from tests.config import ADMIN_KEY, grants_for_the_suite
 from tests.database import a_clean_database
-from tests.documents import SPIELER_TEXT_VERSIONS
-from tests.handles import wired
+from tests.documents import SPIELER_TEXT_VERSION
+from tests.handles import replacing
 from tests.isolation import COMMITTED, InterleavedCollection, outcome_of, refused_code
 from tests.outbox import MAIL_NOW, drained
-from tests.records import record_collections
 from tests.session_headers import StampedHeaders
-from tests.stored import the_row
+from tests.stored import keys_anywhere, the_row
 from tests.whole_database import everything_in, where_held
 from tests.worker import worker_database
 
@@ -78,7 +76,6 @@ NORA = "nora@example.com"
 FOLDED_EMAIL = "thessaly.okonkwo@beispielschule.example.org"
 BIRTH_DATE = "2009-05-04"
 # The label of the media wording a press withdrawing it is given under.
-MEDIA_LABEL = SPIELER_TEXT_VERSIONS["media"]
 TOKEN = "hwGqQ4kP6yJr3VnZbT8sXeM2dLuF9aCwR1oY5iN7pKg"
 
 RULES: Mapping[str, Any] = documents.rules_document(max_kader_size=3, allowed_stufen=["Q1", "Q2"])
@@ -101,7 +98,7 @@ def kontakte(*, ansprechperson: str, stellvertretung: str | None = None, trainer
 async def on_a_league(url: str, *, kader_size: int = 0, registrierung: Any = None) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     """Two clubs in one active season, each with seats, and `kader_size` live rows on the first, which plays the next season too."""
 
-    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
+    async with a_clean_database(url, DATABASE_NAME) as (client, database):
         await database[Collection.SAISONS].insert_one(
             documents.saison_document(SAISON_ID, "active", start_date=AFTER_TODAY, rules=dict(RULES), registrierung=registrierung)
         )
@@ -130,8 +127,12 @@ async def on_a_league(url: str, *, kader_size: int = 0, registrierung: Any = Non
         )
 
         if kader_size:
+            players = [ObjectId() for _ in range(kader_size)]
+            await database[Collection.SPIELER].insert_many(
+                [a_stored_person(player, email=f"kader{seat}@example.org", first_name=f"Kader{seat}") for seat, player in enumerate(players)]
+            )
             await database[Collection.SAISON_SPIELER].insert_many(
-                [documents.saison_spieler_document(ObjectId(), SAISON_ID, TEAM_OID, nummer=str(seat)) for seat in range(kader_size)]
+                [documents.saison_spieler_document(player, SAISON_ID, TEAM_OID, nummer=str(seat)) for seat, player in enumerate(players)]
             )
 
         yield database, client
@@ -171,9 +172,8 @@ def registrierung_document(
         if not confirmed
         else {
             "birth_date": birth_date,
-            "scope": "internal",
-            "media": False,
-            "text_versions": SPIELER_TEXT_VERSIONS,
+            "chosen": documents.person_choices(),
+            "text_version": SPIELER_TEXT_VERSION,
             "today": "2026-03-31",
             "at": "2026-03-31T08:00:00+00:00",
         },
@@ -189,7 +189,6 @@ async def seed(database: AsyncDatabase, document: Mapping[str, Any]) -> ObjectId
 
 async def admit(
     database: AsyncDatabase,
-    client: AsyncMongoClient,
     registrierung_id: Any,
     *,
     spieler_id: Any = None,
@@ -199,36 +198,28 @@ async def admit(
 ) -> Any:
     """`saisons` and `spieler` stand in for the two collections a race case interleaves a rival at."""
 
-    stand_ins = {"saisons_collection": saisons, "spieler_collection": spieler}
-    handles = wired(person_router.admit, database, **{name: stand_in for name, stand_in in stand_ins.items() if stand_in is not None})
     return await person_router.admit(
         registrierung_id=registrierung_id,
         admit_data=FLRegistrierungAdmitPayload(spieler_id=spieler_id),
         identifier=identifier,
-        **handles,
-        records=record_collections(database, spieler_collection=handles["spieler_collection"]),
-        db=client,
+        db=replacing(database, saisons=saisons, spieler=spieler),
         germany_now=NOW,
     )
 
 
 async def decline(
     database: AsyncDatabase,
-    client: AsyncMongoClient,
     registrierung_id: Any,
     *,
     reason: Any = None,
     identifier: str = ANNA,
     registrierungen: Any = None,
 ) -> Any:
-    replaced = {} if registrierungen is None else {"registrierungen_collection": registrierungen}
     return await person_router.decline(
         registrierung_id=registrierung_id,
         decline_data=FLRegistrierungDeclinePayload(reason=reason),
         identifier=identifier,
-        **wired(person_router.decline, database, **replaced),
-        records=record_collections(database),
-        db=client,
+        db=replacing(database, registrierungen=registrierungen),
         today=TODAY,
         germany_now=MAIL_NOW,
     )
@@ -244,8 +235,7 @@ async def read(database: AsyncDatabase, client: AsyncMongoClient, *, identifier:
             team_id=team_id,
             saison_id=SAISON_ID,
             identifier=identifier,
-            **wired(get_open_registrierungen, database),
-            records=record_collections(database),
+            db=database,
             session=session,
         )
 
@@ -278,20 +268,20 @@ def a_stored_person(spieler_id: ObjectId, *, email: str | None = FOLDED_EMAIL, *
 
 # A person's record as their own earlier confirmation left it, both choices granted, and the evidence each choice left.
 STORED_AT = "2026-01-20T11:00:00+00:00"
-STORED_GRANT = {choice: {"at": STORED_AT, "text_version": label} for choice, label in SPIELER_TEXT_VERSIONS.items()}
+STORED_GRANT = {"at": STORED_AT, "text_version": SPIELER_TEXT_VERSION}
 
 
 def granted_by_an_earlier_registrierung() -> dict[str, Any]:
     return documents.own_einwilligung_document(
-        text_versions=documents.SPIELER_TEXT_VERSIONS, confirmed_at="2026-01-20", at=STORED_AT, media=True
+        text_version=documents.SPIELER_TEXT_VERSION, confirmed_at="2026-01-20", at=STORED_AT, website_media=True
     )
 
 
 class TestWhatAnAdmissionWrites:
     async def test_a_new_person_is_written_with_the_folded_address_and_the_registrierungs_record(self, mongo_replica_set_url: str):
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _client):
             registrierung_id = await seed(database, registrierung_document())
-            await admit(database, client, registrierung_id)
+            await admit(database, registrierung_id)
             stored = await persons(database)
 
             rows = await kader_rows(database, spieler_id=stored[0]["_id"])
@@ -306,7 +296,7 @@ class TestWhatAnAdmissionWrites:
             "Okonkwo-Brandt",
             BIRTH_DATE,
         )
-        assert person["einwilligung"]["confirmed_at"] == "2026-03-31" and person["einwilligung"]["scope"] == "internal"
+        assert person["einwilligung"]["confirmed_at"] == "2026-03-31" and person["einwilligung"]["website_name"] is False
         assert len(rows) == 1
         assert {key: rows[0][key] for key in ("team_id", "saison_id", "nummer", "position", "stufe", "rolle", "inactive_since")} == {
             "team_id": TEAM_OID,
@@ -321,22 +311,17 @@ class TestWhatAnAdmissionWrites:
     async def test_the_registrierung_is_gone_and_its_values_survive_nowhere(self, mongo_replica_set_url: str):
         """The as-typed address and the link's hash exist in the registration alone; the name and the birthdate became the person."""
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _client):
             registrierung_id = await seed(database, registrierung_document(confirmed=False))
             await post_confirmation(
-                answer_data=FLRegistrierungConfirmationPayload(
-                    token=TOKEN,
-                    birth_date=BIRTH_DATE,
-                    scope="internal",
-                    media=False,
-                    text_versions=FLSpielerTextVersions.model_validate(SPIELER_TEXT_VERSIONS),
+                answer_data=FLRegistrierungConfirmationPayload.model_validate(
+                    {"token": TOKEN, "birth_date": BIRTH_DATE, "text_version": SPIELER_TEXT_VERSION, **documents.person_choices()}
                 ),
-                **wired(post_confirmation, database),
-                db=client,
+                db=database,
                 today=TODAY,
                 germany_now=NOW,
             )
-            await admit(database, client, registrierung_id)
+            await admit(database, registrierung_id)
 
             remaining = await database[Collection.REGISTRIERUNGEN].count_documents({})
 
@@ -347,10 +332,10 @@ class TestWhatAnAdmissionWrites:
         assert held == {hash_token(TOKEN): []}
 
     async def test_it_writes_nothing_beyond_the_person_the_kader_row_the_anchor_the_log_and_the_pupils_mail(self, mongo_replica_set_url: str):
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _client):
             registrierung_id = await seed(database, registrierung_document())
             before = await everything_in(database)
-            await admit(database, client, registrierung_id)
+            await admit(database, registrierung_id)
 
             after = await everything_in(database)
 
@@ -374,8 +359,8 @@ class TestTheLateEntry:
         ids=("submitted past the end", "submitted on the last day"),
     )
     async def test_the_marker_is_derived_at_the_admission(self, mongo_replica_set_url: str, window: Any, flagged: bool):
-        async with on_a_league(mongo_replica_set_url, registrierung=window) as (database, client):
-            await admit(database, client, await seed(database, registrierung_document()))
+        async with on_a_league(mongo_replica_set_url, registrierung=window) as (database, _client):
+            await admit(database, await seed(database, registrierung_document()))
 
             marked = (await admitted_row(database))["is_nachnominiert"]
 
@@ -386,12 +371,12 @@ class TestTheLateEntry:
 
         stored_id = ObjectId()
 
-        async with on_a_league(mongo_replica_set_url, registrierung={"open": True, "end": SUBMITTED_AT}) as (database, client):
+        async with on_a_league(mongo_replica_set_url, registrierung={"open": True, "end": SUBMITTED_AT}) as (database, _client):
             await database[Collection.SPIELER].insert_one(a_stored_person(stored_id))
             await database[Collection.SAISON_SPIELER].insert_one(
                 documents.saison_spieler_document(stored_id, SAISON_ID, TEAM_OID, is_nachnominiert=True, inactive_since="2026-03-01")
             )
-            await admit(database, client, await seed(database, registrierung_document()))
+            await admit(database, await seed(database, registrierung_document()))
 
             marked = (await admitted_row(database))["is_nachnominiert"]
 
@@ -402,10 +387,10 @@ class TestTheStufe:
     async def test_a_stufe_the_saison_no_longer_offers_is_refused_and_writes_nothing(self, mongo_replica_set_url: str):
         """Seeded past the submission's own refusal, which is how a season narrowed after the pupil registered reaches the admission."""
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _client):
             registrierung_id = await seed(database, registrierung_document(stufe="Q4"))
             before = await everything_in(database)
-            code = await refused_code(admit(database, client, registrierung_id))
+            code = await refused_code(admit(database, registrierung_id))
 
             after = await everything_in(database)
 
@@ -415,10 +400,10 @@ class TestTheStufe:
 
 class TestTheKaderCap:
     async def test_the_registrierung_past_the_cap_is_refused_and_every_collection_stays(self, mongo_replica_set_url: str):
-        async with on_a_league(mongo_replica_set_url, kader_size=3) as (database, client):
+        async with on_a_league(mongo_replica_set_url, kader_size=3) as (database, _client):
             registrierung_id = await seed(database, registrierung_document())
             before = await everything_in(database)
-            code = await refused_code(admit(database, client, registrierung_id))
+            code = await refused_code(admit(database, registrierung_id))
 
             after = await everything_in(database)
 
@@ -428,15 +413,15 @@ class TestTheKaderCap:
     async def test_a_rival_admission_landing_inside_takes_the_last_place(self, mongo_replica_set_url: str):
         """The count reads the snapshot before the rival's row, so only the anchor's conflict lets the retry count it and refuse."""
 
-        async with on_a_league(mongo_replica_set_url, kader_size=2) as (database, client):
+        async with on_a_league(mongo_replica_set_url, kader_size=2) as (database, _client):
             first = await seed(database, registrierung_document())
             second = await seed(database, registrierung_document(email="zweite@beispielschule.example.org", first_name="Zweite"))
 
             async def the_rival_takes_the_place() -> None:
-                await admit(database, client, second)
+                await admit(database, second)
 
             saisons = InterleavedCollection(database[Collection.SAISONS], the_rival_takes_the_place, before="update_many")
-            outcome = await outcome_of(admit(database, client, first, saisons=saisons))
+            outcome = await outcome_of(admit(database, first, saisons=saisons))
             # Serially the refused admission reaches the anchor once; landing inside, its retry reaches it again.
             saisons.assert_landed_inside(serially=1)
 
@@ -475,7 +460,7 @@ class TestTheKaderCap:
             (row,) = listed.registrierungen
 
             marked = (row.kader_full, row.is_nachnominiert)
-            outcome = await outcome_of(admit(database, client, registrierung_id))
+            outcome = await outcome_of(admit(database, registrierung_id))
 
         assert (marked, outcome) == ((full, nominee), Code.KADER_FULL if full else COMMITTED)
         # The count the page shows beside the lock, the retired nominee of another club counted nowhere.
@@ -493,10 +478,10 @@ class TestAnUnconfirmedRegistrierung:
         assert (row.admissible, row.person) == (False, None)
 
     async def test_the_admission_refuses_it_and_writes_nothing(self, mongo_replica_set_url: str):
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _client):
             registrierung_id = await seed(database, registrierung_document(confirmed=False))
             before = await everything_in(database)
-            code = await refused_code(admit(database, client, registrierung_id))
+            code = await refused_code(admit(database, registrierung_id))
 
             after = await everything_in(database)
 
@@ -520,9 +505,9 @@ class TestThePersonAnAdmissionNames:
             registrierung_id = await seed(database, registrierung_document())
             listed = await read(database, client)
             before = await everything_in(database)
-            code = await refused_code(admit(database, client, registrierung_id))
+            code = await refused_code(admit(database, registrierung_id))
             untouched = await everything_in(database) == before
-            await admit(database, client, registrierung_id, spieler_id=stored_id)
+            await admit(database, registrierung_id, spieler_id=stored_id)
 
             person = listed.registrierungen[0].person
             rows = await kader_rows(database, spieler_id=stored_id)
@@ -542,7 +527,7 @@ class TestThePersonAnAdmissionNames:
             await database[Collection.SPIELER].insert_one(a_stored_person(stored_id, first_name="THESSALY"))
             registrierung_id = await seed(database, registrierung_document())
             listed = await read(database, client)
-            await admit(database, client, registrierung_id)
+            await admit(database, registrierung_id)
 
             person = listed.registrierungen[0].person
             rows = await kader_rows(database, spieler_id=stored_id)
@@ -557,24 +542,24 @@ class TestThePersonAnAdmissionNames:
 
         stored_id = ObjectId()
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _client):
             await database[Collection.SPIELER].insert_one(
-                a_stored_person(stored_id, einwilligung={**granted_by_an_earlier_registrierung(), "media": False})
+                a_stored_person(stored_id, einwilligung={**granted_by_an_earlier_registrierung(), "website_media": False})
             )
             registrierung_id = await seed(database, registrierung_document())
             fresh = (await database[Collection.REGISTRIERUNGEN].find_one({"_id": registrierung_id}) or {})["einwilligung"]
-            await admit(database, client, registrierung_id)
+            await admit(database, registrierung_id)
 
             einwilligung = (await persons(database))[0]["einwilligung"]
 
         assert fresh["evidence"], "the registration carries no evidence, so nothing proves it was carried"
-        # The narrowed scope names the grant the stored record held, which its own confirmation evidenced.
-        assert fresh["scope"] == "internal", "the registration narrows nothing, so no grant ends here"
+        # The name withheld names the grant the stored record held, which its own confirmation evidenced.
+        assert fresh["website_name"] is False, "the registration narrows nothing, so no grant ends here"
         assert einwilligung == {
             **fresh,
             "evidence": {
                 **fresh["evidence"],
-                "scope": {**fresh["evidence"]["scope"], "given_before": STORED_GRANT["scope"]},
+                "website_name": {**fresh["evidence"]["website_name"], "given_before": STORED_GRANT},
             },
         }
 
@@ -584,45 +569,47 @@ class TestThePersonAnAdmissionNames:
         stored_id = ObjectId()
         confirmed = compose_confirmation_update(
             birth_date=BIRTH_DATE,
-            scope="internal",
-            media=True,
-            text_versions=SPIELER_TEXT_VERSIONS,
+            chosen=documents.person_choices(website_media=True),
+            text_version=SPIELER_TEXT_VERSION,
             today="2026-03-31",
             at="2026-03-31T08:00:00+00:00",
         )["$set"]["einwilligung"]
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _client):
             await database[Collection.SPIELER].insert_one(a_stored_person(stored_id, einwilligung=granted_by_an_earlier_registrierung()))
             registrierung_id = await seed(database, registrierung_document(einwilligung=confirmed))
             stored = (await database[Collection.SPIELER].find_one({"_id": stored_id}) or {})["einwilligung"]
             # The account page's own composer over the stored block, so the case drives what that write leaves.
-            press = compose_person_move(
-                saved=stored, chosen={"media": False}, at="2026-04-01T09:00:00+00:00", text_versions=SPIELER_TEXT_VERSIONS
+            press = compose_press(
+                blocks={"einwilligung": stored},
+                chosen={"website_media": False},
+                at="2026-04-01T09:00:00+00:00",
+                text_version=SPIELER_TEXT_VERSION,
             )
             assert press is not None, "the press moved nothing, so this case proves nothing"
             await database[Collection.SPIELER].update_one({"_id": stored_id}, press)
-            await admit(database, client, registrierung_id)
+            await admit(database, registrierung_id)
 
             einwilligung = (await persons(database))[0]["einwilligung"]
 
         # The withdrawal is newer than the registration's grant, so it stands with its own evidence,
         # naming the stored grant it ended.
-        assert (einwilligung["media"], einwilligung["evidence"]["media"]) == (
+        assert (einwilligung["website_media"], einwilligung["evidence"]["website_media"]) == (
             False,
             {
                 "at": "2026-04-01T09:00:00+00:00",
-                "text_version": MEDIA_LABEL,
-                "given_before": STORED_GRANT["media"],
+                "text_version": SPIELER_TEXT_VERSION,
+                "given_before": STORED_GRANT,
             },
         )
-        # The scope set at the registration is newer than the person's stored grant, so it is renewed,
+        # The name's answer at the registration is newer than the person's stored grant, so it is renewed,
         # naming that grant.
-        assert (einwilligung["scope"], einwilligung["evidence"]["scope"]) == (
-            "internal",
+        assert (einwilligung["website_name"], einwilligung["evidence"]["website_name"]) == (
+            False,
             {
                 "at": "2026-03-31T08:00:00+00:00",
-                "text_version": SPIELER_TEXT_VERSIONS["scope"],
-                "given_before": STORED_GRANT["scope"],
+                "text_version": SPIELER_TEXT_VERSION,
+                "given_before": STORED_GRANT,
             },
         )
         assert einwilligung["confirmed_at"] == "2026-03-31"
@@ -633,43 +620,36 @@ class TestThePersonAnAdmissionNames:
         stored_id = ObjectId()
         confirmed = compose_confirmation_update(
             birth_date=BIRTH_DATE,
-            scope="internal",
-            media=True,
-            text_versions=SPIELER_TEXT_VERSIONS,
+            chosen=documents.person_choices(website_media=True),
+            text_version=SPIELER_TEXT_VERSION,
             today="2026-03-31",
             at="2026-03-31T08:00:00+00:00",
         )["$set"]["einwilligung"]
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _client):
             await database[Collection.SPIELER].insert_one(a_stored_person(stored_id, einwilligung=granted_by_an_earlier_registrierung()))
             registrierung_id = await seed(database, registrierung_document(einwilligung=confirmed))
             await patch_registrierung_einwilligung(
                 registrierung_id=registrierung_id,
-                einwilligung_data=FLAccountEinwilligungPayload.model_validate(
-                    {
-                        "scope": "internal",
-                        "media": False,
-                        "text_versions": dict(SPIELER_TEXT_VERSIONS),
-                        "evidence_state": evidence_state_of(blocks=[confirmed]),
-                    }
+                einwilligung_data=FLSpielerEinwilligungPayload.model_validate(
+                    documents.person_press(SPIELER_TEXT_VERSION, shown=[], website_media=False)
                 ),
                 identifier=FOLDED_EMAIL,
-                **wired(patch_registrierung_einwilligung, database),
-                db=client,
+                db=database,
                 germany_now=WITHDRAWN_AT,
             )
-            await admit(database, client, registrierung_id)
+            await admit(database, registrierung_id)
 
             einwilligung = (await persons(database))[0]["einwilligung"]
 
         # Carried onto the person, the withdrawal ends the grant the person's record held, as the account
         # page's own press on it would.
-        assert (einwilligung["media"], einwilligung["evidence"]["media"]) == (
+        assert (einwilligung["website_media"], einwilligung["evidence"]["website_media"]) == (
             False,
             {
                 "at": "2026-04-01T07:00:00+00:00",
-                "text_version": MEDIA_LABEL,
-                "given_before": STORED_GRANT["media"],
+                "text_version": SPIELER_TEXT_VERSION,
+                "given_before": STORED_GRANT,
             },
         )
 
@@ -678,7 +658,7 @@ class TestThePersonAnAdmissionNames:
 
         stored_id = ObjectId()
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _client):
             await database[Collection.GRANTS].insert_many(grants_for_the_suite())
             await database[Collection.SPIELER].insert_one(a_stored_person(stored_id, einwilligung=granted_by_an_earlier_registrierung()))
             await database[Collection.PICTURES].insert_one(documents.picture_document("spieler", stored_id))
@@ -686,7 +666,7 @@ class TestThePersonAnAdmissionNames:
             await database[Collection.SAISON_SPIELER].insert_one(
                 documents.saison_spieler_document(stored_id, SAISON_ID, OTHER_TEAM_OID, inactive_since="2026-03-01")
             )
-            await admit(database, client, await seed(database, registrierung_document()))
+            await admit(database, await seed(database, registrierung_document()))
 
             photos = await database[Collection.PICTURES].count_documents({})
             owed = await database[Collection.OUTBOX].find({}, {"_id": 0, "to": 1, "data": 1}).to_list(length=None)
@@ -694,13 +674,15 @@ class TestThePersonAnAdmissionNames:
         notice = {
             "kind": "withdrawal_notice",
             "name": "Thessaly Okonkwo-Brandt",
+            "as_schiedsrichter": False,
+            "whatsapp_elsewhere": False,
             "seat": {"team": "Quillhilde", "saison_id": SAISON_ID},
             "phone": None,
-            "withdrawn": ["name", "media"],
+            "withdrawn": ["website_media"],
             "erased": False,
             "withdrawn_on": "2026-04-01",
         }
-        admitted = {"kind": "kader_admitted", "team": "Zorbanax", "saison_id": SAISON_ID}
+        admitted = {"kind": "kader_admitted", "team": "Zorbanax", "saison_id": SAISON_ID, "released": False}
         assert {mail["to"]: mail["data"] for mail in owed} == {
             **{grant["address"]: notice for grant in grants_for_the_suite()},
             FOLDED_EMAIL: admitted,
@@ -710,13 +692,13 @@ class TestThePersonAnAdmissionNames:
     async def test_a_returning_pupil_who_grants_both_again_keeps_the_photo(self, mongo_replica_set_url: str):
         stored_id = ObjectId()
         again = documents.own_einwilligung_document(
-            text_versions=documents.SPIELER_TEXT_VERSIONS, confirmed_at="2026-03-31", at="2026-03-31T08:00:00+00:00", media=True
+            text_version=documents.SPIELER_TEXT_VERSION, confirmed_at="2026-03-31", at="2026-03-31T08:00:00+00:00", website_media=True
         )
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _client):
             await database[Collection.SPIELER].insert_one(a_stored_person(stored_id, einwilligung=granted_by_an_earlier_registrierung()))
             await database[Collection.PICTURES].insert_one(documents.picture_document("spieler", stored_id))
-            await admit(database, client, await seed(database, registrierung_document(einwilligung=again)))
+            await admit(database, await seed(database, registrierung_document(einwilligung=again)))
             einwilligung = (await persons(database))[0]["einwilligung"]
             photos = await database[Collection.PICTURES].count_documents({})
 
@@ -725,13 +707,13 @@ class TestThePersonAnAdmissionNames:
     async def test_a_body_naming_anyone_but_the_address_match_is_refused(self, mongo_replica_set_url: str):
         other_id = ObjectId()
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _client):
             await database[Collection.SPIELER].insert_many(
                 [a_stored_person(ObjectId()), a_stored_person(other_id, email="andere@beispielschule.example.org")]
             )
             registrierung_id = await seed(database, registrierung_document())
 
-            code = await refused_code(admit(database, client, registrierung_id, spieler_id=other_id))
+            code = await refused_code(admit(database, registrierung_id, spieler_id=other_id))
 
         assert code == Code.REGISTRIERUNG_PERSON_NOT_NAMED
 
@@ -740,11 +722,11 @@ class TestThePersonAnAdmissionNames:
 
         named = a_stored_person(ObjectId(), email="andere@beispielschule.example.org")
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _client):
             await database[Collection.SPIELER].insert_one(dict(named))
             registrierung_id = await seed(database, registrierung_document())
             before = await everything_in(database)
-            code = await refused_code(admit(database, client, registrierung_id, spieler_id=named["_id"]))
+            code = await refused_code(admit(database, registrierung_id, spieler_id=named["_id"]))
 
             after = await everything_in(database)
 
@@ -761,12 +743,12 @@ class TestARetiredRow:
 
         stored_id = ObjectId()
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _client):
             await database[Collection.SPIELER].insert_one(a_stored_person(stored_id))
             await database[Collection.SAISON_SPIELER].insert_one(
                 documents.saison_spieler_document(stored_id, SAISON_ID, team_id, nummer="9", rolle="kapitaen", inactive_since="2026-03-01")
             )
-            await admit(database, client, await seed(database, registrierung_document()))
+            await admit(database, await seed(database, registrierung_document()))
 
             rows = await kader_rows(database, spieler_id=stored_id)
 
@@ -786,13 +768,13 @@ class TestAPersonAlreadyInAKader:
     async def test_a_live_row_this_saison_refuses_the_admission(self, mongo_replica_set_url: str, team_id: ObjectId):
         stored_id = ObjectId()
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _client):
             await database[Collection.SPIELER].insert_one(a_stored_person(stored_id))
             await database[Collection.SAISON_SPIELER].insert_one(documents.saison_spieler_document(stored_id, SAISON_ID, team_id, nummer="9"))
             registrierung_id = await seed(database, registrierung_document())
             before = await everything_in(database)
             with pytest.raises(APIError) as refused:
-                await admit(database, client, registrierung_id)
+                await admit(database, registrierung_id)
 
             after = await everything_in(database)
 
@@ -827,8 +809,8 @@ class TestTheAddressesOtherPendingRows:
                     token="Qm3vB7xL1cR9sT4yN6wK2pD8fJ5hG0aZ3eU1iO7kXbc",
                 ),
             )
-            await admit(database, client, admitted)
-            code = await refused_code(decline(database, client, other, identifier=seat))
+            await admit(database, admitted)
+            code = await refused_code(decline(database, other, identifier=seat))
 
             listed = [row.registrierung_id for row in (await read(database, client, identifier=seat, team_id=team_id)).registrierungen]
             stored = [row["_id"] for row in await database[Collection.REGISTRIERUNGEN].find({}, {"_id": 1}).to_list(length=None)]
@@ -847,17 +829,17 @@ class TestOneAddressAdmittedTwiceAtOnce:
     async def test_a_rival_admission_of_the_address_landing_inside_leaves_one_person(self, mongo_replica_set_url: str):
         """The rival's person conflicts with this admission's insert, and the retry admits into it."""
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _client):
             first = await seed(database, registrierung_document())
             # Two seasons, so the address alone is shared.
             second = await seed(database, registrierung_document(saison_id=NEXT_SAISON_ID, token="Zt5rYb8nK2wQ7xM4jL9cV6sD1fH3gP0aU5eI7oT2mXk"))
 
             async def the_rival_writes_the_person() -> None:
-                await admit(database, client, second)
+                await admit(database, second)
 
             # Before the new person's insert, after the address was read and found nobody.
             spieler = InterleavedCollection(database[Collection.SPIELER], the_rival_writes_the_person, before="insert_one")
-            outcome = await outcome_of(admit(database, client, first, spieler=spieler))
+            outcome = await outcome_of(admit(database, first, spieler=spieler))
             # Serially the address resolves before any insert; landing inside, the first attempt reaches it.
             spieler.assert_landed_inside(serially=0)
 
@@ -874,10 +856,10 @@ class TestASeatGrantingNothingHereIsRefused:
     async def test_an_id_no_registrierung_holds_answers_as_another_teams_row(self, mongo_replica_set_url: str):
         """A seat holder learns nothing of which ids exist: the answer is the seat check's, never a 404."""
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _client):
             await seed(database, registrierung_document())
             before = await everything_in(database)
-            code = await refused_code(admit(database, client, ObjectId(), identifier=ANNA))
+            code = await refused_code(admit(database, ObjectId(), identifier=ANNA))
 
             after = await everything_in(database)
 
@@ -899,8 +881,8 @@ class TestASeatGrantingNothingHereIsRefused:
             before = await everything_in(database)
             call = {
                 "read": lambda: read(database, client, identifier=identifier),
-                "admit": lambda: admit(database, client, registrierung_id, identifier=identifier),
-                "decline": lambda: decline(database, client, registrierung_id, identifier=identifier),
+                "admit": lambda: admit(database, registrierung_id, identifier=identifier),
+                "decline": lambda: decline(database, registrierung_id, identifier=identifier),
             }[operation]
             code = await refused_code(call())
 
@@ -914,16 +896,16 @@ class TestTheDecline:
     async def test_a_rival_decision_landing_after_its_read_makes_it_retry_and_miss(self, mongo_replica_set_url: str):
         """The rival's decision stands: the decline's write conflicts with it, and the retry's read finds nothing pending."""
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _client):
             registrierung_id = await seed(database, registrierung_document())
 
             async def the_rival_declines() -> None:
-                await decline(database, client, registrierung_id, reason="other_person", identifier=STELLA)
+                await decline(database, registrierung_id, reason="other_person", identifier=STELLA)
 
             # After the decline read the pending registration, before it writes.
             registrierungen = InterleavedCollection(database[Collection.REGISTRIERUNGEN], the_rival_declines, after="find_one")
             with pytest.raises(DocumentNotFoundError):
-                await decline(database, client, registrierung_id, registrierungen=registrierungen)
+                await decline(database, registrierung_id, registrierungen=registrierungen)
 
             stored = await database[Collection.REGISTRIERUNGEN].find_one({"_id": registrierung_id})
 
@@ -932,10 +914,10 @@ class TestTheDecline:
 
     @pytest.mark.parametrize("reason", [None, "other_person"])
     async def test_it_writes_the_state_and_the_decision_and_nothing_else(self, mongo_replica_set_url: str, reason: str | None):
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _client):
             registrierung_id = await seed(database, registrierung_document())
             before = await the_row(database, Collection.REGISTRIERUNGEN, registrierung_id)
-            await decline(database, client, registrierung_id, reason=reason, identifier=STELLA)
+            await decline(database, registrierung_id, reason=reason, identifier=STELLA)
 
             after = await the_row(database, Collection.REGISTRIERUNGEN, registrierung_id)
             owed = await notes_owed(database)
@@ -947,13 +929,13 @@ class TestTheDecline:
         assert [(row["to"], row["data"]["team"], row["data"]["reason"]) for row in owed] == [(FOLDED_EMAIL, "Zorbanax", reason)]
 
     async def test_a_decided_registrierung_answers_404_to_either_press(self, mongo_replica_set_url: str):
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _client):
             registrierung_id = await seed(database, registrierung_document())
-            await decline(database, client, registrierung_id)
+            await decline(database, registrierung_id)
             before = await everything_in(database)
             for press in (decline, admit):
                 with pytest.raises(DocumentNotFoundError):
-                    await press(database, client, registrierung_id)
+                    await press(database, registrierung_id)
 
             after = await everything_in(database)
 
@@ -962,8 +944,8 @@ class TestTheDecline:
     async def test_an_unconfirmed_registrierung_may_be_declined_and_owes_nobody_a_note(self, mongo_replica_set_url: str):
         """An unconfirmed address is anybody's typing, and a note to it tells a stranger about a team's decision."""
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
-            await decline(database, client, await seed(database, registrierung_document(confirmed=False)))
+        async with on_a_league(mongo_replica_set_url) as (database, _client):
+            await decline(database, await seed(database, registrierung_document(confirmed=False)))
 
             owed = await notes_owed(database)
 
@@ -972,7 +954,7 @@ class TestTheDecline:
     async def test_its_confirmation_still_owed_goes_with_it_and_no_other_does(self, mongo_replica_set_url: str):
         """Left owed, the mail goes out after the decision with a link the confirmation refuses on a declined row."""
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _client):
             declined = await seed(database, registrierung_document(confirmed=False))
             pending = await seed(
                 database, registrierung_document(confirmed=False, email="zweite@beispielschule.example.org", first_name="Zweite")
@@ -987,21 +969,11 @@ class TestTheDecline:
                     deadline="2026-04-06",
                 )
                 await database[Collection.OUTBOX].insert_one(row_of(owed, now=MAIL_NOW, secret=None, valid_until=None))
-            await decline(database, client, declined)
+            await decline(database, declined)
 
-            sent = [(mail.to, mail.data.kind) for mail in await drained(database, client)]
+            sent = [(mail.to, mail.data.kind) for mail in await drained(database)]
 
         assert sent == [("zweite@beispielschule.example.org", "registrierung_confirmation")]
-
-
-def keys_at_every_depth(value: Any) -> Iterator[str]:
-    if isinstance(value, Mapping):
-        for key, inner in value.items():
-            yield key
-            yield from keys_at_every_depth(inner)
-    elif isinstance(value, list):
-        for inner in value:
-            yield from keys_at_every_depth(inner)
 
 
 class TestThePendingReadServesTheShirtNumbers:
@@ -1107,7 +1079,7 @@ class TestThePendingReadServesNoAddress:
 
         assert status == 200
         assert len(served["registrierungen"]) == 3
-        assert "person" in keys_at_every_depth(served)
-        assert not {"email", "phone", "birth_date", "einwilligung"} & set(keys_at_every_depth(served))
+        assert "person" in keys_anywhere(served)
+        assert not {"email", "phone", "birth_date", "einwilligung"} & keys_anywhere(served)
         text = json.dumps(served)
         assert not any(value in text for value in ("beispielschule.example.org", BIRTH_DATE, "@"))

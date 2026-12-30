@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { COPY } from "@/core/copy/shared";
 import { serveHost } from "@/test-support/backend";
 import { renderUnderNext, underNext } from "@/test-support/nextContexts";
+import { atRailWidth } from "@/test-support/railWidth";
 import { drawnOnServer } from "@/test-support/server";
 
 import { useHoldLeave } from "./LeaveGuard";
@@ -67,8 +68,7 @@ async function openMenu() {
 }
 
 beforeEach(() => {
-  // The rail's width, where a menu opens as a popover: jsdom has none of the observers the phone's sheet uses.
-  vi.spyOn(window, "matchMedia").mockImplementation((media) => Object.assign(new EventTarget(), { media, matches: true }) as MediaQueryList);
+  atRailWidth();
   vi.clearAllMocks();
 });
 

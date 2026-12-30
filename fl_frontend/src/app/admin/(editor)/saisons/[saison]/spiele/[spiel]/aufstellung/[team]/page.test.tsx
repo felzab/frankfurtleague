@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { COPY } from "@/core/copy/shared";
 import { AUFSTELLUNG_WORDS } from "@/features/aufstellungen/spieler";
 import { serveBackend } from "@/test-support/backend";
 import { renderUnderNext } from "@/test-support/nextContexts";
+import { atRailWidth } from "@/test-support/railWidth";
 import { signedInRequest } from "@/test-support/session";
 
 import type { FLAufstellungPhase, FLAufstellungResponse } from "@/core/generated/client/types";
@@ -66,24 +67,22 @@ const backend = serveBackend(({ method, path }) => {
 // An administrator's session, made by passkey, which the read's guard admits.
 signedInRequest();
 
-beforeEach(() => {
-  // A rail's width, where a spot's list opens as a pop-over: jsdom has none of the observers the phone's sheet uses.
-  vi.spyOn(window, "matchMedia").mockImplementation((media) => Object.assign(new EventTarget(), { media, matches: true }) as MediaQueryList);
-});
+beforeEach(atRailWidth);
 
 const { default: AdminAufstellungPage } = await import("./page");
+
+/** The page over the line-up the backend answers. */
+async function drawn(read = AUFSTELLUNG) {
+  answered = read;
+  const params = { saison: "2027", spiel: SPIEL, team: TEAM };
+  return renderUnderNext(await AdminAufstellungPage({ params: Promise.resolve(params), searchParams: Promise.resolve({}) }), AT_ADDRESS);
+}
 
 describe("a club's line-up at the league's address", () => {
   // The harm: a save sent for the other club of the match, or another match, which writes that line-up unseen and
   // answers „Gespeichert“; past the team's lock, too, the league's editor stands open.
   it("saves for the match and the club the page read, on the version it read, the team's lock past", async () => {
-    renderUnderNext(
-      await AdminAufstellungPage({
-        params: Promise.resolve({ saison: "2027", spiel: SPIEL, team: TEAM }),
-        searchParams: Promise.resolve({}),
-      }),
-      AT_ADDRESS,
-    );
+    await drawn();
 
     // The squad's one pupil, on the keeper's spot of the formation a new line-up opens on.
     const keeper = within(screen.getByRole("group", { name: "Tor" }));
@@ -100,11 +99,8 @@ describe("a club's line-up at the league's address", () => {
   // The harm: a pupil who played and left the club since drops out of the match's public record, by a warning that has an
   // administrator remove him or a choice for his spot that leaves him in no list, and no save can put him back.
   it("warns of a pupil who left the squad before the team's lock, and past it draws him plain and keeps him in reach", async () => {
-    onTestFinished(() => {
-      answered = AUFSTELLUNG;
-    });
     const markIn = async (phase: FLAufstellungPhase) => {
-      answered = {
+      const { unmount } = await drawn({
         ...AUFSTELLUNG,
         kader: AUFSTELLUNG.kader.map((row) => ({ ...row, spieler_id: OTHER_PUPIL, first_name: "Max", last_name: "Roth", nummer: "8" })),
         named: AUFSTELLUNG.kader,
@@ -112,14 +108,7 @@ describe("a club's line-up at the league's address", () => {
         spieler: [{ spieler_id: PUPIL, starts: true, slot: 0 }],
         version: 3,
         marks: { stored: true, phase, due_at: "2026-11-13T15:00:00Z", locks_at: "2026-11-14T14:00:00Z" },
-      };
-      const { unmount } = renderUnderNext(
-        await AdminAufstellungPage({
-          params: Promise.resolve({ saison: "2027", spiel: SPIEL, team: TEAM }),
-          searchParams: Promise.resolve({}),
-        }),
-        AT_ADDRESS,
-      );
+      });
       const mark = screen.getByRole("button", { name: /Lea Bauer/ });
       const shown = {
         reason: document.getElementById(mark.getAttribute("aria-describedby") ?? "")?.textContent,
@@ -142,23 +131,7 @@ describe("a club's line-up at the league's address", () => {
   // The harm: a match owing no line-up, such as one against a club that has left, is served no marks before the lock, and
   // read as one without an hour it would shut the league out of a line-up it may still correct.
   it("shows the stored line-up of a match owing none", async () => {
-    answered = {
-      ...AUFSTELLUNG,
-      formation: "4-4-2",
-      spieler: [{ spieler_id: PUPIL, starts: true, slot: 0 }],
-      version: 3,
-      marks: null,
-    };
-    onTestFinished(() => {
-      answered = AUFSTELLUNG;
-    });
-    renderUnderNext(
-      await AdminAufstellungPage({
-        params: Promise.resolve({ saison: "2027", spiel: SPIEL, team: TEAM }),
-        searchParams: Promise.resolve({}),
-      }),
-      AT_ADDRESS,
-    );
+    await drawn({ ...AUFSTELLUNG, formation: "4-4-2", spieler: [{ spieler_id: PUPIL, starts: true, slot: 0 }], version: 3, marks: null });
 
     expect(screen.getByRole("button", { name: /Lea Bauer/ })).toBeTruthy();
   });
@@ -166,17 +139,7 @@ describe("a club's line-up at the league's address", () => {
   // The harm: „Noch kein Kader.“ on a finished season promises a squad that cannot come, and so rare a state never
   // meets a look at the page.
   it("says no squad and no line-up were recorded in a finished season, where none can come", async () => {
-    answered = { ...AUFSTELLUNG, kader: [], saison_status: "past" };
-    onTestFinished(() => {
-      answered = AUFSTELLUNG;
-    });
-    renderUnderNext(
-      await AdminAufstellungPage({
-        params: Promise.resolve({ saison: "2027", spiel: SPIEL, team: TEAM }),
-        searchParams: Promise.resolve({}),
-      }),
-      AT_ADDRESS,
-    );
+    await drawn({ ...AUFSTELLUNG, kader: [], saison_status: "past" });
 
     expect(screen.getByText(COPY.shared.empty.unrecordedOne(COPY.shared.kader))).toBeTruthy();
     expect(screen.getByText(COPY.shared.empty.unrecorded(AUFSTELLUNG_WORDS.title))).toBeTruthy();

@@ -109,12 +109,8 @@ const PATTERNED = {
   rules_kader_below_use: atLeast,
   // A season too short for the matchdays its rules draw, on its end: `earliest` is the first end that holds them all.
   saison_span_below_spielplan: notBefore,
-  // An exit dated before the season's start, when the replacement is the route: the season's start is the earliest day.
-  austritt_before_saison_start: notBefore,
   // A proposed day gone by: `earliest` is today.
   ansetzung_vorschlag_past: notBefore,
-  // A start moved later than a stored exit allows, an exit recorded since the start the season had: `latest` is that start.
-  saison_start_austritt_stored: notAfter,
   // The confirmation pages' birthdate, refused for an age outside the range the write names.
   confirmation_age: ageRange,
   // A fixture's date outside its matchday, by the side of the span it falls past.
@@ -133,6 +129,7 @@ const PATTERNED = {
   spieltag_span_below_spiele: withinSpan,
   spieltag_start_out_of_order: withinSpan,
   saison_start_taken_place: withinSpan,
+  saison_outside_year: withinSpan,
   saison_ends_before_start: notBeforeStart,
   bewerbung_window_ends_before_start: notBeforeStart,
   spieltag_ends_before_start: notBeforeStart,

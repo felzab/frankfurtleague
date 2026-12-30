@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { COPY } from "@/core/copy/shared";
 import { renderUnderNext } from "@/test-support/nextContexts";
+import { atRailWidth } from "@/test-support/railWidth";
 
 import { SideActs } from "./SideActs";
 
@@ -12,10 +13,7 @@ const SEND = COPY.shared.withObject(COPY.shared.link, "send");
 const DISCARD = COPY.shared.verb.discard;
 const MORE = COPY.template.more;
 
-beforeEach(() => {
-  // A rail's width, where a menu opens as a popover: jsdom has none of the observers the phone's sheet uses.
-  vi.spyOn(window, "matchMedia").mockImplementation((media) => Object.assign(new EventTarget(), { media, matches: true }) as MediaQueryList);
-});
+beforeEach(atRailWidth);
 
 describe("a row's side acts folded", () => {
   // The harm: a locked act's entry is one the keys pass over, as a disabled entry is, so nobody on a keyboard reaches

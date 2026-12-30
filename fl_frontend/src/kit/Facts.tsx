@@ -46,11 +46,11 @@ const facts = tv({
         // row's whole width, so that no empty cell stands beside it.
         row: `${stacked()} px-3 py-2 @lg:odd:not-last:border-e @lg:odd:last:col-span-2 @lg:nth-2:border-t-0`,
       },
-      // Inside a card or a pop-up, two pairs a row at every width, a lone pair taking the whole row so that its value
+      // Inside a card or a pop-up, two pairs a row at every width, an odd last pair taking the whole row so that its value
       // never wraps in half a phone's column beside nothing.
       free: {
         list: "grid grid-cols-2 gap-x-4 gap-y-3",
-        row: "min-w-0 only:col-span-2",
+        row: "min-w-0 odd:last:col-span-2",
       },
     },
     figures: {

@@ -4,34 +4,29 @@ import { formatDate, formatInstant, formatList, formatNumber } from "../format";
 import type { Copy, RecordText, Words } from "../copy";
 import type { FLKontaktSeat } from "../generated/client/types";
 
-const NEW_ADDRESS = "Die neue Adresse ";
 const teamSaison = (team: Words, saison: Copy) => `${textOf(team)}, ${saison}`;
 
 /** The words of a person's own Konto, at `/account`, and of the mailed pages acting on its address and its erasure. */
 export const ACCOUNT_COPY = catalogue({
   address: {
     description: "Mit dieser Adresse meldest du dich an.",
-    /** The pending change, around its new address, which the box sets semibold. */
-    pending: {
-      previous: (address: RecordText, until: string | null) =>
-        [
-          NEW_ADDRESS,
-          address,
-          until === null
-            ? " wartet auf die Bestätigung deiner bisherigen Adresse."
-            : ` wartet bis ${formatInstant(until)} auf die Bestätigung deiner bisherigen Adresse.`,
-        ] as const,
-      new: (address: RecordText, until: string | null) =>
-        [
-          NEW_ADDRESS,
-          address,
-          until === null ? " wartet auf ihre Bestätigung." : ` wartet bis ${formatInstant(until)} auf ihre Bestätigung.`,
-        ] as const,
-      /** Both addresses have confirmed and the wait runs. */
-      waiting: (address: RecordText, moment: string) => [NEW_ADDRESS, address, ` gilt ab ${formatInstant(moment)}.`] as const,
+    /** Around the mailbox a code goes to; the new one is mailed none where an account stands there already. */
+    codeSent: {
+      previous: (address: RecordText) => ["Gib den Code ein, den wir an ", address, " geschickt haben."] as const,
+      new: (address: RecordText) => ["Falls zu ", address, " noch kein Konto gehört, ist dorthin ein zweiter Code unterwegs."] as const,
     },
-    /** The step the change waits on lapsed; the hourly pass ends it. */
-    lapsed: "Die Änderung ist abgelaufen.",
+    sent: "Code gesendet",
+    changed: "E-Mail-Adresse geändert",
+    /** A change an administrator started, naming its new address masked. */
+    pending: {
+      new: (address: string, until: string | null) =>
+        until === null
+          ? `Die Verwaltung hat ${address} als neue Adresse eingetragen.`
+          : `Die Verwaltung hat ${address} als neue Adresse eingetragen. Sie wartet bis ${formatInstant(until)} auf ihre Bestätigung.`,
+      /** The new address has confirmed and the wait runs. */
+      waiting: (address: string, moment: string) =>
+        `Die Verwaltung hat ${address} als neue Adresse eingetragen. Sie gilt ab ${formatInstant(moment)}.`,
+    },
     stop: "Änderung stoppen",
   },
   erasure: {
@@ -61,8 +56,8 @@ export const ACCOUNT_COPY = catalogue({
     allOthers: "Alle anderen",
   },
   photo: {
-    /** Read before a withdrawal too, which deletes the photo, whichever of the two consents it ends. */
-    description: "Mit beiden Einwilligungen, sonst gelöscht",
+    /** Read before a withdrawal too, which deletes the photo, whichever of the website's two consents it ends. */
+    description: "Mit beiden Einwilligungen für die Website, sonst gelöscht",
   },
   /** Each record an address holds, as Deine Einträge boxes it. */
   entries: {
@@ -88,7 +83,7 @@ export const ACCOUNT_COPY = catalogue({
     /** The deletion list's labels, each the person's part in the records it names. */
     spieler: "Als Spielerin oder Spieler",
     schiedsrichter: "Als Schiedsrichterin oder Schiedsrichter",
-    /** The seats a contact person holds on one row, as one phrase in the seats' order: „Als Trainerin oder Trainer und Ansprechperson“. */
+    /** The seats a contact person holds on one row, as one phrase in the seats' order: „Als Ansprechperson und Trainerin oder Trainer“. */
     seats: (seats: readonly FLKontaktSeat[]) => `Als ${seatsText(seats)}`,
     bewerbung: (saison: Copy) => `Bewerbung für die ${saison}`,
     /** A pupil's registration, by its team where the team still stands. */

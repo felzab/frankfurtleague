@@ -1,35 +1,48 @@
-from collections.abc import Mapping
-from typing import Any, Final, Literal, TypeAliasType, get_args, get_origin
+from typing import Literal
 
 from pydantic import BaseModel
 
-from app.core.exceptions import rule_refusal
-from app.shared.einwilligung_evidence import CHOICES, FLEinwilligungChoice, TextVersions
-from app.shared.schemas.literals import FLEinwilligungScope, FLKontaktKenntnisnahmeScope
+from app.shared.einwilligung_evidence import CHOICES, FLEinwilligungChoice
 from app.shared.schemas.responses import BasePayload, BaseReadModel
 
-# Each consent's current wording, the only one a press may name.
-type FLWhatsappTextVersion = Literal["2026-12-whatsapp-2"]
-type FLMediaTextVersion = Literal["2026-11-media-1"]
-type FLNameTextVersion = Literal["2026-12-name-2"]
-
-# A pupil's name asked for the website alone: no press names it, and a stored yes under it stays good for the website.
-type FLNameKaderWebsiteTextVersion = Literal["2026-11-name-kader-1"]
+# Each kind's current wording, one label for the whole form its person saw and the only one a press may name, so a press
+# from a page loaded before a rewording is refused, a withdrawal's as well.
+type FLSpielerTextVersion = Literal["2027-01-spieler-1"]
+type FLSchiedsrichterTextVersion = Literal["2027-01-schiedsrichter-1"]
+type FLSeatTextVersion = Literal["2027-01-kontakt-1"]
 
 # Every label any record cites: the frontend's `EINWILLIGUNG_WORDINGS` keys their words by it, checked against it through
 # the published contract.
-type FLEinwilligungTextVersion = FLWhatsappTextVersion | FLNameTextVersion | FLNameKaderWebsiteTextVersion | FLMediaTextVersion
+type FLEinwilligungTextVersion = (
+    FLSpielerTextVersion
+    | FLSchiedsrichterTextVersion
+    | FLSeatTextVersion
+    # Shown before 2027, one label per choice: no press names one.
+    | Literal["2026-12-whatsapp-2", "2026-11-media-1", "2026-12-name-2", "2026-11-name-kader-1"]
+)
 
 
-def labels_of(alias: Any) -> frozenset[str]:
-    """Every label a label alias admits, through the aliases and unions it is built of."""
+class FLPersonChoices(BaseModel):
+    """What a pupil lets the league publish, and where: four answers, each given and withdrawn alone."""
 
-    if isinstance(alias, TypeAliasType):
-        return labels_of(alias.__value__)
-    if get_origin(alias) is Literal:
-        return frozenset(get_args(alias))
+    website_name: bool
+    website_media: bool
+    instagram_name: bool
+    instagram_media: bool
 
-    return frozenset().union(*(labels_of(member) for member in get_args(alias)))
+
+class FLSchiedsrichterChoices(FLPersonChoices):
+    """A referee's five answers: a pupil's four, and WhatsApp, on which the league reaches a referee on a match's day."""
+
+    whatsapp: bool
+
+
+class FLSeatChoices(BaseModel):
+    """A contact seat's three answers; the seat itself is held on Art. 6(1)(f) and asks none for the name."""
+
+    whatsapp: bool
+    website_media: bool
+    instagram_media: bool
 
 
 class FLEinwilligungReceipt(BaseModel):
@@ -37,8 +50,7 @@ class FLEinwilligungReceipt(BaseModel):
 
     # An instant in UTC, where the block carries a day: two acts on one day are ordered by it.
     at: str
-    # The words the person was shown for this choice. Any record's label on a read, and its own kind's and choice's on
-    # the record model the read-back judges (`cite_their_kind`).
+    # The words the person was shown.
     text_version: FLEinwilligungTextVersion
 
 
@@ -60,127 +72,54 @@ class FLEinwilligungEvidenceSet(BaseReadModel):
     """Each choice's evidence, null until its person sets it: a record no person has answered carries none."""
 
     # Told apart by their required keys, `text_version` and `via`, which neither shape holds of the other.
-    scope: FLEinwilligungEvidence | FLEinwilligungMailWithdrawal | None = None
-    media: FLEinwilligungEvidence | FLEinwilligungMailWithdrawal | None = None
+    website_name: FLEinwilligungEvidence | FLEinwilligungMailWithdrawal | None = None
+    website_media: FLEinwilligungEvidence | FLEinwilligungMailWithdrawal | None = None
+    instagram_name: FLEinwilligungEvidence | FLEinwilligungMailWithdrawal | None = None
+    instagram_media: FLEinwilligungEvidence | FLEinwilligungMailWithdrawal | None = None
+    whatsapp: FLEinwilligungEvidence | FLEinwilligungMailWithdrawal | None = None
 
 
-class FLEinwilligungState(BaseModel):
-    """Each choice's state where the account page was served, null where the record carried no evidence for it.
+class _PressPayload(BasePayload):
+    """A press on a person's own consents: the choices they moved, null for every other, and what their page showed.
 
-    A consent PATCH's precondition, echoed back as served, never a secret.
+    A page showing anything but what is stored is refused, since a box left alone on it says nothing: it may show a
+    withdrawn consent still ticked, or one given, whose answer was lost, as never given.
     """
 
-    # Required with no default: an omitted precondition judges nothing.
-    scope: str | None
-    media: str | None
+    # The choices the page showed as given.
+    shown: list[FLEinwilligungChoice]
 
 
-# As a press echoes it. Forbidden rather than ignored: a key the precondition does not compare would
-# read as judged.
-class FLEinwilligungStatePayload(FLEinwilligungState, BasePayload):
-    pass
+class _PersonPressPayload(_PressPayload):
+    website_name: bool | None
+    website_media: bool | None
+    instagram_name: bool | None
+    instagram_media: bool | None
 
 
-# The labels a press was given under, one model per kind of record and both on every press, each field admitting its
-# choice's current label alone, so a press from a page loaded before a rewording is refused, a withdrawal's as well.
-class _TextVersions(BasePayload):
-    pass
+class FLSpielerEinwilligungPayload(_PersonPressPayload):
+    """A pupil's press on their own record, or on their registration's."""
+
+    text_version: FLSpielerTextVersion
 
 
-class FLSeatTextVersions(_TextVersions):
-    """A contact seat's two wordings: the WhatsApp switch and the media switch."""
+class FLSchiedsrichterEinwilligungPayload(_PersonPressPayload):
+    """A referee's press on their own record."""
 
-    scope: FLWhatsappTextVersion
-    media: FLMediaTextVersion
-
-
-class FLSpielerTextVersions(_TextVersions):
-    """A pupil's two wordings: the name and the media switch."""
-
-    scope: FLNameTextVersion
-    media: FLMediaTextVersion
+    whatsapp: bool | None
+    text_version: FLSchiedsrichterTextVersion
 
 
-class FLSchiedsrichterTextVersions(_TextVersions):
-    """A referee's two wordings: the name and the media switch."""
+class FLSeatEinwilligungPayload(_PressPayload):
+    """A seat holder's press for every seat they hold on one row."""
 
-    scope: FLNameTextVersion
-    media: FLMediaTextVersion
-
-
-type PressTextVersions = FLSeatTextVersions | FLSpielerTextVersions | FLSchiedsrichterTextVersions
-
-
-def by_choice(text_versions: PressTextVersions) -> TextVersions:
-    """A press's labels keyed by the choice each evidences, as the evidence writers take them."""
-
-    return {"scope": text_versions.scope, "media": text_versions.media}
+    whatsapp: bool | None
+    website_media: bool | None
+    instagram_media: bool | None
+    text_version: FLSeatTextVersion
 
 
-# The labels a kind's stored choice may cite beside its current one, each shown for it before a rewording.
-_SHOWN_BEFORE: Final[Mapping[tuple[type[_TextVersions], FLEinwilligungChoice], frozenset[str]]] = {
-    (FLSpielerTextVersions, "scope"): labels_of(FLNameKaderWebsiteTextVersion),
-}
+def chosen_in(answer: BaseModel) -> dict[FLEinwilligungChoice, bool]:
+    """The choices an answer or a press carries, by name: every one on a confirmation, the moved ones alone on a press."""
 
-
-def cite_their_kind(evidence_set: FLEinwilligungEvidenceSet, kind: type[_TextVersions]) -> FLEinwilligungEvidenceSet:
-    """Refuse evidence citing a label `kind` never showed for that choice, a mail withdrawal's ended grant included."""
-
-    for choice in CHOICES:
-        evidence = getattr(evidence_set, choice)
-        receipts = [] if evidence is None else [evidence, evidence.given_before]
-        cited = labels_of(kind.model_fields[choice].annotation) | _SHOWN_BEFORE.get((kind, choice), frozenset())
-        if any(isinstance(receipt, FLEinwilligungReceipt) and receipt.text_version not in cited for receipt in receipts):
-            raise rule_refusal("text_version_of_another_wording", "the evidence cites a wording its choice never shows", {"choice": choice})
-
-    return evidence_set
-
-
-class _OwnEinwilligungPayload(BasePayload):
-    # Both choices on every press, and no member defaulted: a default would let a page that forgot one
-    # reset the person's other choice.
-    scope: FLEinwilligungScope
-    media: bool
-    # The record's `evidence_state` as the page was served it.
-    evidence_state: FLEinwilligungStatePayload
-
-
-class FLAccountEinwilligungPayload(_OwnEinwilligungPayload):
-    """A pupil's or a registration's own two choices on their record."""
-
-    text_versions: FLSpielerTextVersions
-
-
-class FLSchiedsrichterAccountEinwilligungPayload(_OwnEinwilligungPayload):
-    """A referee's own two choices on their record."""
-
-    text_versions: FLSchiedsrichterTextVersions
-
-
-class FLSeatEinwilligungPayload(BasePayload):
-    """A seat holder's own two choices for every seat they hold on one row.
-
-    Both choices on every press: a page that sent one alone would leave the other judged by nothing.
-    """
-
-    scope: FLKontaktKenntnisnahmeScope
-    media: bool
-    text_versions: FLSeatTextVersions
-    # The row's `evidence_state` as the page was served it.
-    evidence_state: FLEinwilligungStatePayload
-
-
-# What a person withdraws by mail, in their words rather than a record's, since an address holds records whose `scope`
-# means the name on some and WhatsApp on a seat.
-type FLWithdrawalChoice = Literal["name", "whatsapp", "media"]
-
-# Each withdrawal choice as the record choice it withholds and the value it sets there, a choice a kind holds no
-# consent for being absent; a seat's withheld scope is the acknowledgement alone.
-WITHHELD_BY_A_PERSON: Final[Mapping[FLWithdrawalChoice, tuple[FLEinwilligungChoice, FLEinwilligungScope | bool]]] = {
-    "name": ("scope", "internal"),
-    "media": ("media", False),
-}
-WITHHELD_ON_A_SEAT: Final[Mapping[FLWithdrawalChoice, tuple[FLEinwilligungChoice, FLKontaktKenntnisnahmeScope | bool]]] = {
-    "whatsapp": ("scope", "kontakt_data"),
-    "media": ("media", False),
-}
+    return {choice: value for choice in CHOICES if isinstance(value := getattr(answer, choice, None), bool)}

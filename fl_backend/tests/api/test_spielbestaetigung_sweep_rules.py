@@ -6,15 +6,12 @@ from bson import ObjectId
 
 from app.api.spielbestaetigungen.services import (
     AnsetzungState,
-    asked_with_its_move,
     compose_ansetzung,
-    compose_spielbestaetigung,
+    deadline_of,
     kostenanteil_of,
-    notice_owed,
+    parties_due,
     reason_to_close,
-    request_is_due,
     team_state_of,
-    teams_asked_as_it_stands,
 )
 from app.core import clock
 from app.core.clock import days_after
@@ -74,13 +71,7 @@ class TestTheDeadline:
         ],
     )
     def test_a_short_notice_row_is_due_tomorrow_and_never_on_match_day(self, days_out: int, due_in: int):
-        """Read off the row the mint writes, so the deadline it stores is the one judged."""
-
-        minted = compose_spielbestaetigung(
-            row_id=ObjectId(), saison_id="2026", spiel=spiel(date=days_after(day=TODAY, days=days_out)), party=TEAM, today=TODAY, asked=True
-        )
-
-        assert minted["deadline"] == days_after(day=TODAY, days=due_in)
+        assert deadline_of(date=days_after(day=TODAY, days=days_out), today=TODAY) == days_after(day=TODAY, days=due_in)
 
 
 class TestATeamsKostenanteil:
@@ -106,55 +97,32 @@ class TestATeamsKostenanteil:
         assert kostenanteil_of(spiel=asked_about, asked_on=TODAY) == kostenanteil
 
 
-class TestAChangedShareReachesTheTeamsAskedAboutTheSpielAsItStands:
-    """Told besides, a club reads costs of a slot its match has left, or of a match that is off or played."""
-
-    @pytest.mark.parametrize(
-        ("overrides", "told"),
-        [
-            pytest.param({}, {ALPHA, BETA}, id="as asked"),
-            pytest.param({"date": days_after(day=TODAY, days=8)}, set(), id="moved in the same save"),
-        ],
-    )
-    def test_whom_it_reaches(self, overrides: dict[str, Any], told: set[ObjectId]):
-        asked = [row(TEAM), row({"kind": "team", "team_id": BETA}), row(SCHIEDSRICHTER_PARTY)]
-
-        assert teams_asked_as_it_stands(rows=asked, spiel=spiel(**overrides), austritte={}, now=NOW) == told
-
-
 class TestTheMintFirstAsksInsideItsWindow:
-    def test_a_spiel_today_is_not_asked(self):
-        """The floor's edge is a day and not the kick-off: a request's deadline lies before the day, so a match today is asked of nobody."""
+    def test_a_spiel_today_is_asked_of_its_referee_alone_until_the_kick_off(self):
+        """A stand-in booked in the morning is asked by mail as anybody; a club's deadline lies before the day."""
 
-        assert request_is_due(spiel=spiel(date=TODAY), austritte={}, now=NOW, asked_before=False) is False
+        today = spiel(date=TODAY)
+        before, after = (clock.german_instant(TODAY, time) for time in ("00:00:00", "23:59:00"))
+        due = [parties_due(spiel=today, austritte={}, now=now, asked_before=False) for now in (before, after)]
+
+        assert due == [[SCHIEDSRICHTER_PARTY], []]
 
     def test_a_team_gone_after_the_spiel_is_still_asked(self):
         """Its exit the day after the fixture, the club still plays it: only an exit by the fixture's day shuts the row."""
 
-        assert request_is_due(spiel=spiel(), austritte={ALPHA: days_after(day=spiel()["date"], days=1)}, now=NOW, asked_before=False) is True
+        assert parties_due(spiel=spiel(), austritte={ALPHA: days_after(day=spiel()["date"], days=1)}, now=NOW, asked_before=False)
 
     def test_a_team_gone_on_the_spiels_day_is_not_asked(self):
         """The next close shuts a row its club left by the fixture's day, so a request here would be minted afresh every pass."""
 
-        assert request_is_due(spiel=spiel(), austritte={ALPHA: spiel()["date"]}, now=NOW, asked_before=False) is False
+        assert parties_due(spiel=spiel(), austritte={ALPHA: spiel()["date"]}, now=NOW, asked_before=False) == []
 
-    def test_a_spiel_past_the_window_is_not_asked_first(self):
-        assert request_is_due(spiel=spiel(date=days_after(day=TODAY, days=60)), austritte={}, now=NOW, asked_before=False) is False
+    def test_a_spiel_is_first_asked_twenty_one_days_ahead(self):
+        """A deadline a week before the match, and two weeks to answer."""
 
+        ahead = [spiel(date=days_after(day=TODAY, days=days)) for days in (21, 22)]
 
-class TestAPartyAskedIsAskedAboutAMoveAtOnce:
-    """Left to the window, a party told only of the move hears of no later move, call-off or exit until the window reaches it."""
-
-    @pytest.mark.parametrize(
-        ("moved_to", "asked"),
-        [
-            pytest.param(days_after(day=TODAY, days=60), True, id="past the window"),
-            # Nobody is asked about a match on its own day, so the move is told with no promise.
-            pytest.param(TODAY, False, id="onto today"),
-        ],
-    )
-    def test_its_row_is_the_mints_to_close(self, moved_to: str, asked: bool):
-        assert asked_with_its_move(row=row(TEAM, asked_at=TODAY), spiel=spiel(date=moved_to), austritte={}, now=NOW) is asked
+        assert [bool(parties_due(spiel=each, austritte={}, now=NOW, asked_before=False)) for each in ahead] == [True, False]
 
 
 class TestWhyARowCloses:
@@ -270,59 +238,19 @@ class TestADiscardEndsWhereAnAgreementWouldEnd:
 # `spiel()`'s kick-off, on the zone the request's clock reads, as the report's own rule converts it.
 ANPFIFF = clock.german_instant(spiel()["date"], spiel()["time"]).astimezone(clock.GERMANY)
 
-A_MINUTE_BEFORE_AND_AT_THE_ANPFIFF = (ANPFIFF - timedelta(minutes=1), ANPFIFF)
-
-
-class TestANoticeIsAboutASlotStillToCome:
-    """Judged by the day instead, a party would be told of a match already under way, or not, by the hour the next pass ran."""
-
-    def test_a_call_off_entered_after_the_anpfiff_tells_nobody(self):
-        asked = row(TEAM, asked_at=TODAY)
-        called_off = spiel(sonderereignis="ausgefallen")
-
-        owed = [notice_owed(row=asked, reason="cancelled", spiel=called_off, now=now) for now in A_MINUTE_BEFORE_AND_AT_THE_ANPFIFF]
-
-        assert owed == [True, False]
-
-    @pytest.mark.parametrize(
-        ("now", "moved_to", "told"),
-        [
-            pytest.param(THE_DAY_AFTER, days_after(day=spiel()["date"], days=7), True, id="off a day gone by"),
-            pytest.param(NOW, days_after(day=TODAY, days=-1), True, id="onto a day gone by"),
-            pytest.param(THE_DAY_AFTER, TODAY, False, id="from one day gone by to another"),
-        ],
-    )
-    def test_a_move_is_told_while_either_day_is_to_come(self, now: datetime, moved_to: str, told: bool):
-        """Its slot left void and the fixture's asked afresh, a party is told of either while it still lies ahead."""
-
-        asked = row(TEAM, asked_at=TODAY)
-
-        assert notice_owed(row=asked, reason="ansetzung_changed", spiel=spiel(date=moved_to), now=now) is told
-
-    def test_a_party_never_mailed_is_told_nothing(self):
-        """A row no request was owed for: its party never heard of the match, so its call-off is no news to them."""
-
-        assert notice_owed(row=row(TEAM, asked_at=None), reason="cancelled", spiel=spiel(sonderereignis="ausgefallen"), now=NOW) is False
-
-    def test_a_closing_other_than_a_move_is_about_the_slot_its_row_asked(self):
-        """The referee change ranks ahead of the move, so its notice would be about a slot gone by: the referee is told nothing."""
-
-        asked = row(SCHIEDSRICHTER_PARTY, asked_at=TODAY)
-        moved_and_taken_off = spiel(schiedsrichter=None, date=days_after(day=spiel()["date"], days=7))
-
-        # The premise: the close shuts the row for the referee change, not the move.
-        assert reason_to_close(row=asked, spiel=moved_and_taken_off, austritte={}, now=ANPFIFF) == "schiedsrichter_switched"
-        assert notice_owed(row=asked, reason="schiedsrichter_switched", spiel=moved_and_taken_off, now=ANPFIFF) is False
-
 
 class TestATeamsPagesDropARowItsSpielDecided:
     @pytest.mark.parametrize(
         "decided",
-        [pytest.param({"ergebnis": "2:1"}, id="a result"), pytest.param({"sonderereignis": "nichtantreten_team2"}, id="a no-show")],
+        [
+            pytest.param({}, id="the kick-off alone"),
+            pytest.param({"ergebnis": "2:1"}, id="a result"),
+            pytest.param({"sonderereignis": "nichtantreten_team2"}, id="a no-show"),
+        ],
     )
     @pytest.mark.parametrize("answer", [pytest.param(None, id="unanswered"), pytest.param({"kind": "agreed"}, id="agreed")])
     def test_before_the_pass_closes_it(self, decided: dict[str, Any], answer: dict[str, Any] | None):
-        """Kept until the hourly close, an unanswered row reads „Abgelaufen“ and „Die Liga entscheidet“ about a match decided."""
+        """Kept until the hourly close, an unanswered row offers a yes to a match under way or decided."""
 
         unclosed = row(TEAM, deadline=TODAY, answer=answer, closed=None)
         state = AnsetzungState(spiel=spiel(**decided), junctions=[])

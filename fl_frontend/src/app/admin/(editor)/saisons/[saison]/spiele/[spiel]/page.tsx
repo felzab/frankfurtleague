@@ -8,8 +8,7 @@ import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { AUFSTELLUNG_CHIP, STARTERS_MAX } from "@/features/aufstellungen/constants";
 import { vorschlagActs, zusageAct } from "@/features/spielbestaetigungen/answerActs";
-import { ZusageDialog } from "@/features/spielbestaetigungen/ZusageDialog";
-import { adminSpielName, previewOf, quelleWords, sonderereignisCalloutOf, spielStateChipOf, whenOf } from "@/features/spiele/blocks";
+import { adminSpielName, previewOf, quelleWords, sonderereignisCalloutOf, spielStateChipOf } from "@/features/spiele/blocks";
 import { byMinute, creditedSide, isNoShow } from "@/features/spiele/ergebnis";
 import { getAdminSpiel } from "@/features/spiele/queries";
 import { saveSpiel } from "@/features/spiele/saveSpiel";
@@ -22,7 +21,6 @@ import { adminIdParamOf } from "@/shared/utils/adminRead";
 import { pageMetadata } from "@/shared/utils/metadata";
 import { metadataFor } from "@/shared/utils/notFoundMetadata";
 
-import { enterStandInZusage } from "./enterStandInZusage";
 import { SpielEditor } from "./SpielEditor";
 
 import type { Copy, Words } from "@/core/copy";
@@ -242,26 +240,18 @@ function actsOf(row: FLSpielbestaetigungEditorRow | undefined, name: Words, spie
 /** By each party's newest row, a closed one too, which still holds the answer or that it lapsed. */
 function answerRows(view: FLSpieleAdminSingleResponse, closed: boolean): AnswerRow[] {
   const { spiel, spielbestaetigungen: rows } = view;
-  const party = (id: string, name: Words, plaque: string | null, row: FLSpielbestaetigungEditorRow | undefined, standIn = false) => {
-    // An event ends every question still owed, so only an answer given before it shows, and a stand-in's, whose Zusage
-    // the read serves as enterable where the match was played all the same.
-    if (spiel.sonderereignis !== null && !standIn && (row === undefined || row.answer === null)) return [];
-    // Nobody is asked any more in a finished season or about a match holding its result, so a party never asked shows no
-    // row, save a stand-in, whose Zusage the league may still enter.
-    if ((closed || spiel.ergebnis !== null) && !standIn && notAsked(row, spiel)) return [];
-    const shown = answerRow(id, name, plaque, row, spiel, view.request_on);
-    // A booking no pass will ask, a match-day stand-in's, whose Zusage the league enters itself.
-    if (standIn) {
-      const acts = (
-        <ZusageDialog
-          parties={[{ id: spiel.id, name }]}
-          spiel={{ name: adminSpielName(spiel), when: whenOf(spiel) }}
-          run={enterStandInZusage}
-          rules={boxRulesOf(enterStandInZusage)}
-        />
-      );
-      return [{ ...shown, line: SERVER_COPY.overview.withoutRequest, acts }];
-    }
+  const party = (
+    id: string,
+    name: Words,
+    plaque: string | null,
+    row: FLSpielbestaetigungEditorRow | undefined,
+    requestOn: string | null,
+  ): AnswerRow[] => {
+    // An event ends every question still owed, so only an answer given before it shows.
+    if (spiel.sonderereignis !== null && (row === undefined || row.answer === null)) return [];
+    // Nobody is asked any more in a finished season or about a match holding its result, so a party never asked shows no row.
+    if ((closed || spiel.ergebnis !== null) && notAsked(row, spiel)) return [];
+    const shown = answerRow(id, name, plaque, row, spiel, requestOn);
     const acts = closed ? undefined : actsOf(row, name, spiel);
     return [{ ...shown, ...(acts === undefined ? {} : { acts }) }];
   };
@@ -274,6 +264,7 @@ function answerRows(view: FLSpieleAdminSingleResponse, closed: boolean): AnswerR
           { record: team.name },
           team.shorthand,
           rows.find((row) => row.party.kind === "team" && row.party.team_id === team.team_id),
+          view.request_on,
         );
   const booked = spiel.schiedsrichter;
   // A referee's decline takes the booking off, so while nobody is booked the newest one of the match's slot stands there.
@@ -293,7 +284,7 @@ function answerRows(view: FLSpieleAdminSingleResponse, closed: boolean): AnswerR
   const schiedsrichter =
     name === null || (booked === null && schiedsrichterRow === undefined)
       ? []
-      : party("schiedsrichter", name, null, schiedsrichterRow, view.stand_in_enterable);
+      : party("schiedsrichter", name, null, schiedsrichterRow, view.schiedsrichter_request_on);
   return [...teamRows("team1", spiel.team1), ...teamRows("team2", spiel.team2), ...schiedsrichter];
 }
 

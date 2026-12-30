@@ -56,6 +56,7 @@ export function StageLine({ label, stages, open }: { label: Copy; stages: readon
   return (
     <StageFolds open={open}>
       <ol
+        role="list"
         aria-label={label}
         className={line().list()}>
         {stages.map(({ id, state, title, detail, status, card }) => {

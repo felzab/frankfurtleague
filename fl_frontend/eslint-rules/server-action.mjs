@@ -26,7 +26,8 @@ const serverAction = {
     messages: {
       notBuilt: 'Every export of a "use server" module is `export const <name> = action(...)`, the builder from @/core/action.',
       inline: 'A function-level "use server" is an action no builder made: export it from a "use server" module, built by `action`.',
-      route: "A route handler stands only in the kept files. A browser's form posts through a server action built by `action`.",
+      route:
+        "A browser's form posts through a server action built by `action`. A handler that has to stand is a public address: give it a limit of its own in nginx/shared/site.conf, or say there why it needs none, then add it to the kept files.",
     },
   },
 

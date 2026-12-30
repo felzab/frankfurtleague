@@ -9,7 +9,7 @@ import {
   GRANT,
   GRUPPE,
   K_O_RUNDE,
-  KONTAKT_SEAT_LONG_FORM,
+  KONTAKT_SEAT_LABEL,
   KONTAKTPERSONEN,
   lineOf,
   LOCK,
@@ -79,6 +79,8 @@ const PHOTO = "Foto";
 const ofTotal = (count: number, total: number) => `${formatNumber(count)} von ${formatNumber(total)}`;
 const onDay = (day: CalendarDay) => `am ${formatDate(day)}`;
 
+const SOMETHING_WRONG = "Etwas ist schiefgelaufen";
+
 /** The words more than one audience reads. */
 export const COPY = catalogue({
   shared: {
@@ -125,12 +127,13 @@ export const COPY = catalogue({
 
     /** What a refusal the catalogue words no sentence for reads, and every failure that is no refusal. */
     failure: {
-      /** The edge's outage page types it by hand, so a rewording here is made there too. */
-      unexpected: "Etwas ist schiefgelaufen",
-      stale: "Die Seite ist nicht mehr aktuell.",
-      signInExpired: "Deine Anmeldung ist abgelaufen.",
-      /** Any limit on tries; the edge's refusal page types it by hand, so a rewording here is made there too. */
-      tooManyAttempts: "Zu viele Versuche",
+      /** An error page's title and a box's message; the edge's outage page types it by hand, so a rewording is made there too. */
+      unnamed: SOMETHING_WRONG,
+      unexpected: `${SOMETHING_WRONG}. Versuch es erneut.`,
+      stale: "Die Seite ist nicht mehr aktuell. Lade sie neu.",
+      signInExpired: "Deine Anmeldung ist abgelaufen. Melde dich neu an.",
+      /** Any limit on tries, whose first sentence the edge's refusal page types by hand. */
+      tooManyAttempts: "Zu viele Versuche. Versuch es später erneut.",
       accessGone: "Dein Zugang zur Verwaltung besteht nicht mehr.",
     },
     saved: SAVED,
@@ -240,10 +243,9 @@ export const COPY = catalogue({
         withdraw: "Zurückgezogen",
         discard: "Verworfen",
         delete: DELETED,
-        activate: "Umgestellt",
+        activate: "Aktiviert",
         enter: "Eingetragen",
-        // A handover only starts its wait, as its row under „Angekündigt“ says.
-        handOver: "Übergabe angekündigt",
+        handOver: "Übergeben",
         replace: "Ersetzt",
         upload: "Hochgeladen",
         report: "Gemeldet",
@@ -320,7 +322,7 @@ export const COPY = catalogue({
     /** Between a pairing's two sides where no score stands between them: a glyph, not a word. */
     versus: "–",
     overview: "Übersicht",
-    switchRole: "Funktion wechseln",
+    switchRole: "Ansicht wechseln",
     loadMore: `Weitere ${50 satisfies FLActionLogPageSize} laden`,
     kORunde: K_O_RUNDE,
     kOBaum: "K.-o.-Baum",
@@ -393,6 +395,8 @@ export const COPY = catalogue({
     },
 
     help: "Hilfe",
+    /** The ⓘ beside a card's title, which tells one card's from the next to a screen reader. */
+    helpOn: (subject: Words) => `Hilfe zu ${textOf(subject)}`,
     /** A combo box's button opening its list, whether or not the box takes free text. */
     showSuggestions: "Vorschläge anzeigen",
     filter: FILTER,
@@ -423,7 +427,9 @@ export const COPY = catalogue({
     terms: "Nutzungsbedingungen",
     /** The rules page's footer entry and tab, its heading being the agreement's own, „Wettbewerbs- und Fußballordnung“. */
     spielordnung: "Spielordnung",
-    sitemap: "Sitemap",
+    guideKontakt: "Leitfaden für Kontaktpersonen",
+    guideSpieler: "Leitfaden für Spielerinnen und Spieler",
+    guideSchiedsrichter: "Leitfaden für Schiedsrichterinnen und Schiedsrichter",
     signIn: VERB.signIn,
     accountSignIn: SIGN_IN,
     accountSecurity: "Sicherheit",
@@ -456,11 +462,13 @@ export const COPY = catalogue({
   /** A club's fields, one word each wherever a person meets them. */
   team: {
     kontakte: KONTAKTPERSONEN,
-    seatName: KONTAKT_SEAT_LONG_FORM,
+    seatName: KONTAKT_SEAT_LABEL,
     seat: "Sitz",
+    /** To their holder, or of them in a sentence. */
     seatsHeld: (seats: readonly FLKontaktSeat[]) => seatsText(seats),
-    /** An emptied seat holds no address, an erased one no day. */
-    seatLine: (seats: readonly FLKontaktSeat[], address: string | null, day: Copy | null) => lineOf([seatsText(seats), address, day]),
+    /** A row's line or a dialog's lead. An emptied seat holds no address, an erased one no day. */
+    seatLine: (seats: readonly FLKontaktSeat[], address: string | null = null, day: Copy | null = null) =>
+      lineOf([seatsText(seats, KONTAKT_SEAT_LABEL), address, day]),
     seatEmpty: "Niemand",
     teamName: "Teamname",
     fullName: "Vollständiger Name",
@@ -515,7 +523,7 @@ export const COPY = catalogue({
     stufengroesse: "Größe der Stufe",
     trikotSet: "Vorhandene Trikotsätze",
     expectedKader: "Voraussichtliche Kadergröße",
-    goodSpieler: "Davon im Verein",
+    goodSpieler: "Davon ab Verbandsliga",
     wunschgegner: "Wunschgegner",
     /** The select in the Trainer's box, whose two other entries are `seatName`'s. */
     trainerAlso: {
@@ -530,6 +538,8 @@ export const COPY = catalogue({
     spieltage: "Spieltage",
     /** The referee's remarks in a match's report. */
     remarks: "Bemerkungen",
+    /** A match without a day that something befell, which no day will come for. */
+    neverDated: "Ohne Termin",
     when: (day: CalendarDay | null, time: TimeOfDay | null) =>
       day === null ? DATE_OPEN : time === null ? formatDateWithWeekday(day) : lineOf([formatDateWithWeekday(day), formatTime(time)]),
 
@@ -570,6 +580,7 @@ export const COPY = catalogue({
       date: "Datum",
       time: "Uhrzeit",
       spielort: "Spielort",
+      spielortNote: "Hinweise zum Spielort",
       schiedsrichter: SCHIEDSRICHTER,
     },
     /** A match by its `spiel_nr`, „Spiel 35“. */
@@ -660,6 +671,7 @@ export const COPY = catalogue({
   },
 
   template: {
+    toContent: "Zum Inhalt",
     more: "Mehr",
     less: "Weniger",
     showAll: "Alle anzeigen",
@@ -673,6 +685,8 @@ export const COPY = catalogue({
     sidebar: { collapse: "Seitenleiste einklappen", expand: "Seitenleiste ausklappen" },
 
     contents: "Inhalt",
+    guide: "Leitfaden",
+    savePdf: "Als PDF speichern",
 
     liga: "Liga",
     legal: "Rechtliches",
@@ -697,6 +711,8 @@ export const COPY = catalogue({
 
     /** A page a mail opened whose link no longer holds: one title for an expired, mistyped or tampered link alike. */
     linkInvalid: "Link nicht mehr gültig",
+    /** The page opened without the link its mail holds, which still works. */
+    linkMissing: "Öffne den Link in deiner E-\u2060Mail",
   },
 
   brand: {

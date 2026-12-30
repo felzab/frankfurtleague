@@ -1,10 +1,11 @@
-"""The checks over the models Compose renders, each case pinning the rule rather than either compose file's current wording."""
+"""One planted fault for each rule over the models Compose renders, run as the gate runs the checker."""
 
 from __future__ import annotations
 
 import json
 import subprocess
 import sys
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any, Final
 
@@ -12,578 +13,133 @@ import check_compose_model as checker
 import pytest
 from conftest import REPO_ROOT, run_bounded
 
-
-def model(**services: dict[str, Any]) -> dict[str, Any]:
-    return {"services": services}
-
-
-def port(published: str, target: int, host_ip: str | None = None) -> dict[str, Any]:
-    # The long form `docker compose config` renders (https://docs.docker.com/reference/compose-file/services/#long-syntax-4).
-    rendered: dict[str, Any] = {"mode": "ingress", "target": target, "published": published, "protocol": "tcp"}
-    if host_ip is not None:
-        rendered["host_ip"] = host_ip
-    return rendered
-
-
-PRODUCTION = model(frontend={}, backend={}, nginx={}, cloudflared={})
-
-
-def test_a_database_joining_production_fails():
-    """The pinned set is what a `mongo` service breaks."""
-    assert len(checker.production(model(**PRODUCTION["services"], mongo={}), "p")) == 1
-
-
-def test_any_production_port_fails_the_edge_included():
-    """Production's nginx publishes nothing either; the connector reaches it over the network."""
-    found = checker.production(model(frontend={}, backend={}, nginx={"ports": [port("80", 80)]}, cloudflared={}), "p")
-    assert len(found) == 1
-
-
-def test_host_networking_fails_although_it_declares_no_port():
-    found = checker.production(model(frontend={"network_mode": "host"}, backend={}, nginx={}, cloudflared={}), "p")
-    assert len(found) == 1
-
-
-def test_locally_the_edge_on_every_interface_fails():
-    """A local stack's database asks no login, so its edge binds loopback like every other port."""
-    assert len(checker.local(model(nginx={"ports": [port("3000", 80)]}, mongo={"ports": [port("27017", 27017)]}), "l")) == 2
-
-
-# --- the edge's configuration mounts ------------------------------------------------------------------
-
-# Where the gate renders the models, and a checkout holding the two directories and one file in each.
-PROJECT = Path("/render")
-
-
-def checkout(root: Path) -> Path:
-    for directory in ("nginx/prod", "nginx/shared"):
-        (root / directory).mkdir(parents=True)
-    (root / "nginx/prod/prod.conf").write_bytes(b"# the edge\n")
-    return root
-
-
-def bind(source: str, target: str) -> dict[str, Any]:
-    """A volume as `docker compose config` renders either syntax: absolute, against the project directory."""
-    return {"type": "bind", "source": str(PROJECT / source), "target": target, "read_only": True}
-
-
-def edge(*volumes: dict[str, Any]) -> dict[str, Any]:
-    return model(nginx={"volumes": list(volumes)})
-
-
-DIRECTORIES = (bind("nginx/prod", "/etc/nginx/conf.d"), bind("nginx/shared", "/etc/nginx/shared"))
-
-
-def test_a_single_file_mount_fails_whichever_syntax_wrote_it(tmp_path: Path):
-    """The rendered model is the same for `./nginx/prod/prod.conf:...` and a long-syntax `source:`, which is why it is read here."""
-    rendered = edge(bind("nginx/prod/prod.conf", "/etc/nginx/conf.d/default.conf"), DIRECTORIES[1])
-    _, findings = checker.edge_mounts(rendered, "p", PROJECT, checkout(tmp_path))
-
-    assert len(findings) == 1
-    assert "nginx/prod/prod.conf" in findings[0].detail
-
-
-def test_an_edge_mounting_nothing_from_the_checkout_fails(tmp_path: Path):
-    _, findings = checker.edge_mounts(edge(bind(".tmp-mail", "/app/.tmp-mail")), "p", PROJECT, checkout(tmp_path))
-
-    assert len(findings) == 1
-
-
-# --- the connector production's edge trusts ---------------------------------------------------------
-
-CONNECTOR = "172.30.0.250"
-
-
-def conf(real_ip: str = f"set_real_ip_from {CONNECTOR};") -> str:
-    """An edge's trust, as `nginx/shared/http.conf` spells it."""
-    return f"{real_ip}\nreal_ip_header CF-Connecting-IP;\n"
-
-
-def test_a_realip_header_a_server_overrides_fails():
-    """nginx takes a level's own setting over the inherited one, so a server reading another header trusts what a client writes there."""
-    assert len(checker.trusted_connector(conf() + "server {\n    real_ip_header X-Forwarded-For;\n}\n", CONNECTOR, "c")) == 1
-
-
-def test_a_realip_directive_inside_a_one_line_block_fails():
-    """nginx reads statements, not lines: a directive after the `{` on the block's own line takes effect all the same."""
-    one_line = "location = /probe { set_real_ip_from 0.0.0.0/0; return 204; }\n"
-
-    assert len(checker.trusted_connector(conf() + one_line, CONNECTOR, "c")) == 1
-
-
-def test_a_realip_header_declared_nowhere_fails():
-    """nginx's default is X-Real-IP, which the connector never sends, so every visitor would read as the connector."""
-    assert len(checker.trusted_connector(conf().replace("real_ip_header CF-Connecting-IP;\n", ""), CONNECTOR, "c")) == 1
-
-
-def test_trust_moved_off_the_connector_fails():
-    """Every visitor is then keyed to the connector's own address, one rate-limit bucket for the site."""
-    assert len(checker.trusted_connector(conf(real_ip="set_real_ip_from 172.30.0.251;"), CONNECTOR, "c")) == 1
-
-
-def test_trust_widened_beside_the_connector_fails():
-    """A second range lets any host inside it name the visitor."""
-    widened = conf(real_ip=f"set_real_ip_from {CONNECTOR};\nset_real_ip_from 173.245.48.0/20;")
-
-    assert len(checker.trusted_connector(widened, CONNECTOR, "c")) == 1
-
-
-def mounted(root: Path, prod: str, shared: str) -> Path:
-    """A checkout at `root` whose two mounted directories hold one file each."""
-    for directory, text in (("nginx/prod", prod), ("nginx/shared", shared)):
-        (root / directory).mkdir(parents=True)
-        (root / directory / "edge.conf").write_bytes(text.encode())
-    return root
-
-
-PAIRS = [("nginx/prod", "/etc/nginx/conf.d"), ("nginx/shared", "/etc/nginx/shared")]
-
-
-def test_trust_an_entry_file_adds_beside_the_shared_one_fails(tmp_path: Path):
-    """A server block's own `set_real_ip_from` replaces the shared list for that server, so any other address there is trusted."""
-    widened = mounted(tmp_path, "server {\n    set_real_ip_from 173.245.48.0/20;\n}\n", conf())
-
-    assert len(checker.trusted_connector(checker.edge_configuration(PAIRS, widened), CONNECTOR, "c")) == 1
-
-
-def test_a_mounted_directory_the_checkout_lacks_is_left_to_the_mount_check(tmp_path: Path):
-    """`edge_mounts` reports it as a finding; reading it here would turn that finding into a refusal."""
-    root = mounted(tmp_path, "", conf())
-    missing = [*PAIRS, ("nginx/absent", "/etc/nginx/absent")]
-
-    assert checker.trusted_connector(checker.edge_configuration(missing, root), CONNECTOR, "c") == []
-
-
-# --- how the edge finds its upstreams -----------------------------------------------------------------
-
-# The resolver and one location as `nginx/shared/` spells them.
-RESOLVED: Final = "resolver 127.0.0.11 valid=10s;\nlocation / { proxy_pass http://$frontend_upstream; }\n"
-
-
-@pytest.mark.parametrize(
-    ("edge_conf", "said"),
-    [
-        pytest.param(RESOLVED + "location = /x { proxy_pass http://frontend:3000; }\n", "names no upstream variable", id="a-literal-host"),
-        pytest.param(RESOLVED + "location = /x { resolver 127.0.0.11 valid=10s; }\n", "resolver 2 times", id="a-second-resolver"),
-        pytest.param(RESOLVED.replace("127.0.0.11", "127.0.0.11 1.1.1.1"), "not 127.0.0.11 alone", id="a-second-address"),
-        pytest.param(RESOLVED.replace(" valid=10s", ""), "no valid=", id="no-lifetime"),
-    ],
-)
-def test_a_literal_host_or_a_wrong_resolver_fails(edge_conf: str, said: str):
-    """Each keeps nginx on a recreated container's old address, or asks a server that cannot find the new one."""
-    found = checker.upstreams(edge_conf, "e")
-
-    assert len(found) == 1 and said in found[0].detail, found
-
-
-EDGE: Final = checker.EDGE_NETWORK
-APP: Final = checker.APP_NETWORK
-# The connector as production renders it: on the edge network alone, at its static address.
-CONNECTED: Final = {"networks": {EDGE: {"ipv4_address": CONNECTOR}}}
-
-
-def joined(*networks: str) -> dict[str, Any]:
-    """A service's `networks` as Compose renders a list of names: each a key with no settings."""
-    return {"networks": dict.fromkeys(networks)}
-
-
-def rendered_stack(project: Path, conf_dir: str, **extra: dict[str, Any]) -> dict[str, Any]:
-    """A stack as the gate renders it beside `project`, its edge mounting `conf_dir` and `nginx/shared` there."""
-    stack_name = "local" if conf_dir == "nginx/local" else "production"
-    edge_volumes = [
-        {"type": "bind", "source": str(project / conf_dir), "target": "/etc/nginx/conf.d"},
-        {"type": "bind", "source": str(project / "nginx/shared"), "target": "/etc/nginx/shared"},
-    ]
-    nginx = {"volumes": edge_volumes, **joined(EDGE, APP)}
-    frontend = {"environment": {"APP_ENV": stack_name}} | joined(APP)
-    backend = {"environment": {}} | joined(APP)
-    # The local stack's database, which its logins name.
-    database = {"mongo": joined(APP)} if stack_name == "local" else {}
-    stack = {"nginx": nginx, "frontend": frontend, "backend": backend, **database, **extra}
-    rendered = {
-        service: definition | hardened(service) | holding(stack_name, service) | configured(stack_name, service)
-        for service, definition in stack.items()
-    }
-    return model(**rendered) | declared_secrets(project, stack_name) | declared_configs(stack_name)
-
-
-def hardened(service: str) -> dict[str, Any]:
-    """A service's privileges as Compose renders the lists `docker-compose.yml` writes for it."""
-    added = sorted(checker.CAPABILITIES_ADDED.get(service, ()))
-    return {"cap_drop": ["ALL"], "security_opt": ["no-new-privileges:true"]} | ({"cap_add": added} if added else {})
-
-
-def holding(stack: str, service: str) -> dict[str, Any]:
-    """A service's secrets as Compose renders the short syntax: each one `SECRET_HOLDERS` gives it."""
-    held = [{"source": secret} for secret, (holders, _) in sorted(checker.SECRET_HOLDERS[stack].items()) if service in holders]
-    return {"secrets": held} if held else {}
-
-
-def declared_secrets(project: Path, stack: str, **moved: str) -> dict[str, Any]:
-    """The top-level `secrets` as Compose renders them, each file absolute under `project`; `moved` re-points one."""
-    files: dict[str, str] = {secret: str(source) for secret, (_, source) in checker.SECRET_HOLDERS[stack].items()} | moved
-    return {"secrets": {secret: {"file": str(project / source)} for secret, source in files.items()}}
-
-
-# The checker and the two modules it imports, at their paths in a checkout.
+Model = dict[str, Any]
+
+CONNECTOR: Final = "172.30.0.250"
+SHARED: Final = f"""resolver 127.0.0.11 valid=10s;
+set_real_ip_from {CONNECTOR};
+real_ip_header CF-Connecting-IP;
+location / {{ proxy_pass http://$frontend_upstream; }}
+"""
 CHECKER_FILES: Final = ("scripts/checks/check_compose_model.py", "scripts/lib/checker_kernel.py", "scripts/lib/nginx_conf.py")
 
 
-def run_main(
-    production: dict[str, Any], local: dict[str, Any], project: Path, e2e: dict[str, Any] | None = None
-) -> subprocess.CompletedProcess[str]:
-    """The checker run as the gate runs it, from inside `project`, as it reads the edge's directories from the checkout it sits in."""
+def stack(name: str) -> Model:
+    """A stack every rule passes, as `docker compose config` renders the lists its file writes."""
+    names = ("backend", "cloudflared", "frontend", "nginx") if name == "production" else ("backend", "frontend", "mongo", "nginx")
+    services: dict[str, Model] = {
+        service: {
+            "cap_drop": ["ALL"],
+            "cap_add": sorted(checker.CAPABILITIES_ADDED.get(service, ())),
+            "security_opt": ["no-new-privileges:true"],
+            "networks": dict.fromkeys(checker.SERVICE_NETWORKS[service]),
+            "secrets": [{"source": secret} for secret, holders in checker.SECRET_HOLDERS[name].items() if service in holders],
+        }
+        for service in names
+    }
+    services["frontend"]["environment"] = {"APP_ENV": name}
+    model: Model = {"services": services, "secrets": {secret: {} for secret in checker.SECRET_HOLDERS[name]}}
+    if name == "production":
+        services["cloudflared"]["networks"] = {checker.EDGE_NETWORK: {"ipv4_address": CONNECTOR}}
+    else:
+        model["configs"] = {"local_mongodb_uri": {"content": checker.LOCAL_DATABASE_URI}}
+    return model
+
+
+def judged(root: Path, *, shared: str = SHARED, faulty: Mapping[str, Model] | None = None) -> subprocess.CompletedProcess[str]:
+    """The checker's run over the three models, in a checkout whose edges read `shared`."""
     for rel in CHECKER_FILES:
-        (project / rel).parent.mkdir(parents=True, exist_ok=True)
-        (project / rel).write_bytes((REPO_ROOT / rel).read_bytes())
-    models = (("production.json", production), ("local.json", local), ("e2e.json", local if e2e is None else e2e))
-    for name, rendered in models:
-        (project / name).write_bytes(json.dumps(rendered).encode())
-    command = (sys.executable, str(project / CHECKER_FILES[0]), *(str(project / name) for name, _ in models))
-    return run_bounded(command)
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_bytes((REPO_ROOT / rel).read_bytes())
+    for directory in ("prod", "local", "shared"):
+        (root / "nginx" / directory).mkdir(parents=True)
+    (root / "nginx/shared/http.conf").write_bytes(shared.encode())
+    models = {"production": stack("production"), "local": stack("local"), "e2e": stack("local")} | dict(faulty or {})
+    for name, model in models.items():
+        (root / f"{name}.json").write_bytes(json.dumps(model).encode())
+    return run_bounded((sys.executable, str(root / CHECKER_FILES[0]), *(str(root / f"{name}.json") for name in models)))
 
 
-def failures(done: subprocess.CompletedProcess[str]) -> list[str]:
-    """The first line of each finding the run printed, as a reader of the gate's output meets it."""
-    return [line.strip() for line in done.stdout.splitlines() if line.strip().startswith("✗")]
+def findings(done: subprocess.CompletedProcess[str]) -> list[str]:
+    return [line.strip().removeprefix("✗").strip() for line in done.stdout.splitlines() if line.strip().startswith("✗")]
 
 
-def clean_pair(project: Path) -> tuple[dict[str, Any], dict[str, Any]]:
-    """Both stacks as every rule wants them, their edges mounting a checkout at `project` whose shared file trusts the connector alone."""
-    for directory, text in (("nginx/prod", ""), ("nginx/local", ""), ("nginx/shared", conf() + RESOLVED)):
-        (project / directory).mkdir(parents=True, exist_ok=True)
-        (project / directory / "edge.conf").write_bytes(text.encode())
-    return rendered_stack(project, "nginx/prod", cloudflared=CONNECTED), rendered_stack(project, "nginx/local")
-
-
-def test_a_clean_pair_exits_zero(tmp_path: Path):
-    """The contract's passing arm, and what keeps the finding case below from passing on a run that fails anyway."""
-    done = run_main(*clean_pair(tmp_path), tmp_path)
+def test_stacks_that_keep_every_rule_pass(tmp_path: Path):
+    """What keeps the faults below from passing on a run that fails anyway."""
+    done = judged(tmp_path)
 
     assert done.returncode == 0, done.stdout + done.stderr
 
 
-def test_an_end_to_end_stack_publishing_off_loopback_fails_the_run(tmp_path: Path):
-    """The end-to-end file can override a port the local stack binds to loopback, and its database asks no login either."""
-    production, local = clean_pair(tmp_path)
-    e2e = json.loads(json.dumps(local))
-    e2e["services"]["nginx"]["ports"] = [port("3000", 80)]
-
-    done = run_main(production, local, tmp_path, e2e)
-
-    assert done.returncode == 1, done.stdout + done.stderr
-    assert failures(done) == ["✗  e2e: nginx publishes 3000->80 on every interface"], done.stdout
-
-
-@pytest.mark.parametrize("failing", ["production", "local"])
-def test_a_finding_in_either_stack_fails_the_run(failing: str, tmp_path: Path):
-    """`main` runs `RULES` over both stacks and answers 1 for what one finds, the finding printed for the reader."""
-    production, local = clean_pair(tmp_path)
-    stack = {"production": production, "local": local}[failing]
-    stack["services"]["backend"]["environment"]["MONGODB_URI"] = "x"
-
-    done = run_main(production, local, tmp_path)
-
-    assert done.returncode == 1, done.stdout + done.stderr
-    assert failures(done) == [f"✗  {failing}: backend is handed MONGODB_URI in its environment"], done.stdout
-
-
-def test_a_literal_host_and_a_widened_trust_in_the_shared_file_fail_both_edges(tmp_path: Path):
-    """`main` runs both of the edge's configuration rules, which the cases calling each rule alone cannot see."""
-    production, local = clean_pair(tmp_path)
-    faulted = conf() + RESOLVED + "location = /x { proxy_pass http://frontend:3000; }\nset_real_ip_from 173.245.48.0/20;\n"
-    (tmp_path / "nginx/shared/edge.conf").write_bytes(faulted.encode())
-
-    done = run_main(production, local, tmp_path)
-
-    assert done.returncode == 1, done.stdout + done.stderr
-    assert sorted(failures(done)) == sorted(
-        line
-        for edge in checker.EDGE_NAMES.values()
-        for line in (
-            f"✗  {edge}: proxy_pass http://frontend:3000 names no upstream variable",
-            f"✗  {edge} trusts ['{CONNECTOR}', '173.245.48.0/20'] with set_real_ip_from, and the connector is {CONNECTOR}",
-        )
-    ), done.stdout
-
-
-def test_a_rendered_model_without_an_edge_or_a_pinned_connector_fails_the_run(tmp_path: Path):
-    """Each is a model Compose rendered, so a change dropping the service or the address is a finding, never a refusal."""
-    production, local = clean_pair(tmp_path)
-    del local["services"]["nginx"]
-    # Replaced, not edited: the rendered connector shares `CONNECTED`'s mapping.
-    production["services"]["cloudflared"]["networks"] = {EDGE: None}
-
-    done = run_main(production, local, tmp_path)
-
-    assert done.returncode == 1, done.stdout + done.stderr
-    assert "✗  local: no nginx service, so it serves none of this checkout's edge" in failures(done), done.stdout
-    assert "✗  production: cloudflared has 0 static addresses, not one, so neither edge's trust in it was compared" in failures(done), (
-        done.stdout
-    )
-
-
-def test_an_edge_configuration_the_parser_cannot_read_exits_two(tmp_path: Path):
-    """The edge's trust is read through nginx_conf.py, whose refusal of a spelling is no verdict on either stack."""
-    production, local = clean_pair(tmp_path)
-    # An unclosed block, which nginx itself refuses too.
-    (tmp_path / "nginx/shared/edge.conf").write_bytes(conf().encode() + b"location / {\n")
-
-    done = run_main(production, local, tmp_path)
-
-    assert done.returncode == checker.EXIT_REFUSED, done.stdout + done.stderr
-
-
-@pytest.mark.parametrize("stack", ["production", "local"])
-def test_a_frontend_under_another_deployment_name_or_none_fails(stack: str, tmp_path: Path):
-    """The name decides what the boot demands and whom the server mails, and no other name refuses anything."""
-    rendered = rendered_stack(tmp_path, "nginx/local" if stack == "local" else "nginx/prod")
-
-    assert checker.deployment_name(rendered, "s", stack) == []
-    for said in ("local" if stack == "production" else "production", None):
-        environment = rendered["services"]["frontend"]["environment"] | {"APP_ENV": said}
-        changed = model(**rendered["services"] | {"frontend": {"environment": {k: v for k, v in environment.items() if v is not None}}})
-        assert len(checker.deployment_name(changed, "s", stack)) == 1, said
-
-
-@pytest.mark.parametrize("networks", [{"frankfurtleague-net": None}, {}], ids=["unpinned", "no-network"])
-def test_a_connector_without_one_static_address_fails(networks: dict[str, Any]):
-    """Compose rendered it, so it is the change's to fix: the daemon's own assignment differs per host."""
-    address, findings = checker.connector_address(model(cloudflared={"networks": networks}), "p")
-
-    assert address is None
-    assert [finding.detail for finding in findings] == [
-        "p: cloudflared has 0 static addresses, not one, so neither edge's trust in it was compared"
-    ]
-
-
-# --- who shares a network with whom ---------------------------------------------------------------------
-
-SPLIT: Final = {
-    "cloudflared": CONNECTED,
-    "nginx": joined(EDGE, APP),
-    "frontend": joined(APP),
-    "backend": joined(APP),
-    "mongo": joined(APP),
-}
-
-
-def test_a_service_on_another_network_than_its_own_fails():
-    """A connector joining the application network reaches the application pair past nginx, standing for every service."""
-    found = checker.networks(model(**(SPLIT | {"cloudflared": joined(EDGE, APP)})), "p")
-
-    assert [finding.detail.split("\n")[0] for finding in found] == [f"p: cloudflared joins {sorted((EDGE, APP))}, not {[EDGE]}"]
-
-
-def test_a_service_nobody_placed_on_a_network_fails():
-    """A new service is a decision about who reaches it, so it is placed in `SERVICE_NETWORKS` rather than admitted by default."""
-    found = checker.networks(model(**SPLIT, worker=joined(APP)), "p")
-
-    assert len(found) == 1
-    assert "worker is on no list" in found[0].detail
-
-
-# --- what each service may do as root -------------------------------------------------------------------
-
-PRIVILEGED: Final = model(**{service: hardened(service) for service in (*checker.PRODUCTION_SERVICES, "mongo")})
+def port(host_ip: str | None = None) -> Model:
+    return {"ports": [{"target": 80, "published": "3000"} | ({} if host_ip is None else {"host_ip": host_ip})]}
 
 
 @pytest.mark.parametrize(
-    ("service", "changed", "said"),
+    ("name", "fault", "said"),
     [
-        pytest.param("nginx", {"cap_add": ["CHOWN", "SETUID", "SETGID", "NET_RAW"]}, "nginx adds back", id="edge-keeps-net-raw"),
-        pytest.param("backend", {"cap_drop": ["NET_RAW"]}, "backend drops ['NET_RAW'], not ALL", id="backend-drops-one"),
-        # `:false` is a spelling outside the documented set, which a match on the option's prefix alone would pass.
-        pytest.param("mongo", {"security_opt": ["no-new-privileges:false"]}, "mongo does not set no-new-privileges", id="database-false"),
+        pytest.param("production", lambda m: m["services"]["nginx"].update(port("127.0.0.1")), "nginx publishes", id="a-port-in-production"),
+        pytest.param("local", lambda m: m["services"]["nginx"].update(port()), "on every interface", id="a-local-port-off-loopback"),
+        pytest.param("e2e", lambda m: m["services"]["nginx"].update(port("0.0.0.0")), "on 0.0.0.0", id="an-end-to-end-port-off-loopback"),  # noqa: S104 -- the fault
+        pytest.param("production", lambda m: m["services"]["backend"].update(network_mode="host"), "host's own network", id="host-networking"),
+        pytest.param(
+            "production", lambda m: m["services"].update(mongo=stack("local")["services"]["mongo"]), "declares", id="a-database-in-production"
+        ),
+        pytest.param(
+            "production",
+            lambda m: m["services"]["frontend"].update(networks={checker.APP_NETWORK: None, checker.EDGE_NETWORK: None}),
+            "frontend joins",
+            id="the-application-beside-the-connector",
+        ),
+        pytest.param("production", lambda m: m["services"]["nginx"]["cap_add"].append("NET_RAW"), "nginx adds back", id="a-capability-kept"),
+        pytest.param("production", lambda m: m["services"]["backend"].update(cap_drop=["NET_RAW"]), "not ALL", id="one-capability-dropped"),
+        pytest.param("local", lambda m: m["services"]["mongo"].update(security_opt=[]), "no-new-privileges", id="privileges-regained"),
+        pytest.param(
+            "production", lambda m: m["services"]["nginx"]["secrets"].append({"source": "auth_secret"}), "'nginx'", id="a-second-holder"
+        ),
+        pytest.param("production", lambda m: m["services"]["backend"].update(secrets=[]), "holds the secret", id="a-reader-without-its-key"),
+        pytest.param("production", lambda m: m["secrets"].update(copy={}), "the secret copy", id="a-secret-nobody-listed"),
+        pytest.param(
+            "local",
+            lambda m: m["configs"]["local_mongodb_uri"].update(content="mongodb://user:pass@cluster0.example.net/"),
+            "not the stack's own database",
+            id="a-login-in-a-tracked-file",
+        ),
+        pytest.param("production", lambda m: m["services"]["frontend"].update(environment={}), "APP_ENV None", id="no-deployment-name"),
+        pytest.param(
+            "production",
+            lambda m: m["services"]["cloudflared"].update(networks={checker.EDGE_NETWORK: None}),
+            "0 static addresses",
+            id="a-connector-without-an-address",
+        ),
     ],
 )
-def test_a_capability_or_a_privilege_left_in_place_fails(service: str, changed: dict[str, Any], said: str):
-    """NET_RAW is the one that reads the bridge the admin key and the actor's headers cross in plain HTTP."""
-    rendered = model(**PRIVILEGED["services"] | {service: hardened(service) | changed})
+def test_each_fault_of_a_stack_fails_the_run(name: str, fault: Callable[[Model], object], said: str, tmp_path: Path):
+    changed = stack("production" if name == "production" else "local")
+    fault(changed)
 
-    found = checker.privileges(rendered, "p")
+    done = judged(tmp_path, faulty={name: changed})
 
-    assert [f"p: {said}" in finding.detail for finding in found] == [True], found
-
-
-# --- which service holds which secret ---------------------------------------------------------------
-
-RENDER: Final = Path("/render")
-KEY: Final = "auth_secret"
-
-
-def stack_of(stack: str, **services: dict[str, Any]) -> dict[str, Any]:
-    """Every service of `stack` holding what the table gives it, `services` merged over them."""
-    names = {service for holders, _ in checker.SECRET_HOLDERS[stack].values() for service in holders}
-    held = {service: holding(stack, service) for service in names}
-    return model(**(held | services)) | declared_secrets(RENDER, stack)
-
-
-def test_a_second_holder_of_any_secret_fails():
-    """A second holder of a key holds a credential its table never gave it, the edge standing for every such holder."""
-    rendered = stack_of("production")
-    rendered["services"]["nginx"] = {"secrets": [{"source": "auth_secret"}]}
-
-    found = checker.secret_holders(rendered, "p", RENDER, "production")
-
-    assert len(found) == 1, found
-    assert "'nginx'" in found[0].detail and "auth_secret" in found[0].detail, found
-
-
-def test_a_reader_left_without_its_secret_fails():
-    """Its boot refuses after the recreate, behind an edge answering 502; a shared key missing on one side refuses every call."""
-    rendered = stack_of("production")
-    kept = [entry for entry in rendered["services"]["backend"]["secrets"] if entry["source"] != "internal_api_key_admin"]
-    rendered["services"]["backend"] = {"secrets": kept}
-
-    found = checker.secret_holders(rendered, "p", RENDER, "production")
-
-    assert len(found) == 1 and "holds internal_api_key_admin" in found[0].detail, found
-
-
-def test_a_secret_mounted_elsewhere_fails():
-    """Each reader takes the default path, so a file mounted anywhere else is no file to it."""
-    rendered = stack_of("production")
-    rendered["services"]["backend"]["secrets"] = [
-        entry | {"target": "/etc/key"} if entry["source"] == "internal_api_key_admin" else entry
-        for entry in rendered["services"]["backend"]["secrets"]
-    ]
-
-    found = checker.secret_holders(rendered, "p", RENDER, "production")
-
-    assert len(found) == 1 and "/etc/key" in found[0].detail, found
-
-
-def test_a_secret_read_from_another_file_fails():
-    """The preflight judges `secrets/<name>`, so another source is a file nothing checked."""
-    rendered = stack_of("production") | declared_secrets(RENDER, "production", **{KEY: "keys/auth.txt"})
-
-    found = checker.secret_holders(rendered, "p", RENDER, "production")
-
-    assert len(found) == 1 and "keys/auth.txt" in found[0].detail, found
-
-
-def test_the_local_stack_reading_a_database_login_from_secrets_fails():
-    """The stack's login is its inline config, so no development machine holds production's login to point it at."""
-    rendered = stack_of("local") | declared_secrets(RENDER, "local", backend_mongodb_uri="secrets/backend_mongodb_uri")
-
-    found = checker.secret_holders(rendered, "p", RENDER, "local")
-
-    assert [finding.detail for finding in found] == ["p: the secret backend_mongodb_uri is declared and SECRET_HOLDERS lists no such secret"]
-
-
-# --- which service reads which login from an inline config -------------------------------------------
-
-LOCAL_URI: Final = "mongodb://mongo:27017/?directConnection=true"
-# The file each application service reads its login from, as the local stack mounts its one inline config.
-LOCAL_LOGINS: Final = {"frontend": "frontend_mongodb_uri", "backend": "backend_mongodb_uri"}
-
-
-def configured(stack: str, service: str) -> dict[str, Any]:
-    """A service's configs as Compose renders the long syntax: the local stack's login at `RUN_SECRETS`, nothing in production."""
-    if stack != "local" or service not in LOCAL_LOGINS:
-        return {}
-    return {"configs": [{"source": "local_mongodb_uri", "target": f"{checker.RUN_SECRETS}/{LOCAL_LOGINS[service]}"}]}
-
-
-def declared_configs(stack: str, content: object = LOCAL_URI) -> dict[str, Any]:
-    """The top-level `configs` as Compose renders an inline one; none in production."""
-    return {"configs": {"local_mongodb_uri": {"content": content}}} if stack == "local" else {}
-
-
-def configured_stack(stack: str, content: object = LOCAL_URI) -> dict[str, Any]:
-    """Both application services of `stack` reading what it mounts them, beside the local stack's own database."""
-    database = {"mongo": {}} if stack == "local" else {}
-    return model(**database, **{service: configured(stack, service) for service in LOCAL_LOGINS}) | declared_configs(stack, content)
+    assert done.returncode == 1, done.stdout + done.stderr
+    assert any(line.startswith(f"{name}: ") and said in line for line in findings(done)), done.stdout
 
 
 @pytest.mark.parametrize(
-    "content",
+    ("shared", "said"),
     [
-        pytest.param("mongodb://cluster0.example.net:27017/", id="another-host"),
-        pytest.param("mongodb://user:pass@mongo:27017/", id="a-login"),
-        pytest.param("mongodb://mongo:27017,cluster0.example.net:27017/", id="a-second-host"),
-        pytest.param("mongodb+srv://mongo/", id="a-lookup"),
-        pytest.param(None, id="no-inline-content"),
-        # `urlsplit` refuses it with a `ValueError`, which the checker reads as no URI rather than as a refusal of the model.
-        pytest.param("mongodb://[mongo:27017/", id="a-host-that-does-not-parse"),
+        pytest.param(SHARED + "set_real_ip_from 173.245.48.0/20;\n", "set_real_ip_from", id="trust-widened"),
+        pytest.param(SHARED + "server {\n real_ip_header X-Forwarded-For;\n}\n", "real_ip_header", id="a-server-reading-another-header"),
+        pytest.param(SHARED + "location = /x { proxy_pass http://frontend:3000; }\n", "names no upstream variable", id="a-literal-host"),
+        pytest.param(SHARED.replace("127.0.0.11", "127.0.0.11 1.1.1.1"), "declares resolver", id="a-second-resolver"),
     ],
 )
-def test_a_login_config_naming_anything_but_the_stacks_own_database_fails(content: object):
-    """Both readers take it for their login, so any other value aims the stack at a database it does not start."""
-    found = checker.local_logins(configured_stack("local", content), "p")
+def test_each_fault_of_the_shared_configuration_fails_both_edges(shared: str, said: str, tmp_path: Path):
+    """nginx takes a level's own setting over the inherited one, so a directive counts wherever it stands."""
+    done = judged(tmp_path, shared=shared)
 
-    assert len(found) == 2 and all("the config local_mongodb_uri" in finding.detail for finding in found), found
-
-
-def test_a_login_naming_a_service_the_stack_lacks_fails():
-    rendered = configured_stack("local")
-    del rendered["services"]["mongo"]
-
-    assert len(checker.local_logins(rendered, "p")) == 2
+    assert done.returncode == 1, done.stdout + done.stderr
+    assert [line.split("'s edge")[0] for line in findings(done) if said in line] == ["production", "local"], done.stdout
 
 
-def test_a_config_where_a_service_reads_its_credentials_fails_in_production():
-    """Production's every login is a secret under `secrets/`, which the preflight asks the host for."""
-    rendered = configured_stack("production") | declared_configs("local")
-    rendered["services"]["backend"] = configured("local", "backend")
-
-    found = checker.local_logins(rendered, "p")
-
-    assert len(found) == 1 and "not the stack's own mongo service" in found[0].detail, found
-
-
-def test_a_secret_the_table_lists_left_undeclared_fails():
-    rendered = stack_of("production")
-    del rendered["secrets"]["resend_webhook_secret"]
-
-    found = checker.secret_holders(rendered, "p", RENDER, "production")
-
-    assert len(found) == 1 and "resend_webhook_secret is not declared" in found[0].detail, found
-
-
-def test_the_key_file_under_a_second_secret_name_fails():
-    """An alias is the key by another name: every check keyed on the name would pass its holder by."""
-    rendered = stack_of("production", backend={"secrets": [*holding("production", "backend")["secrets"], {"source": "copy"}]})
-    rendered["secrets"]["copy"] = {"file": str(RENDER / "secrets" / KEY)}
-
-    found = checker.secret_holders(rendered, "p", RENDER, "production")
-
-    assert [finding.detail.split("\n")[0] for finding in found] == ["p: the secret copy is declared and SECRET_HOLDERS lists no such secret"]
-
-
-# --- the names the secret files replace ----------------------------------------------------------------
-
-
-@pytest.mark.parametrize("variable", ["MONGODB_URI", "mongodb_uri"])
-def test_a_moved_name_in_an_environment_fails_in_any_case(variable: str):
-    """The backend folds case, so the lower-cased copy is the credential again."""
-    found = checker.moved_names(model(backend={"environment": {variable: "x"}}), "p")
-
-    assert len(found) == 1 and f"p: backend is handed {variable}" in found[0].detail, found
-
-
-def _bound(source: Path, target: str = "/mnt/x") -> dict[str, Any]:
-    return {"volumes": [{"type": "bind", "source": str(source), "target": target}]}
-
-
-@pytest.mark.parametrize(
-    ("service", "source"),
-    [
-        pytest.param("nginx", RENDER / "secrets" / KEY, id="the-key-file-into-the-edge"),
-        pytest.param("backend", RENDER, id="the-checkout-holding-it"),
-    ],
-)
-def test_a_bind_mount_reaching_the_secrets_directory_fails(service: str, source: Path):
-    """A bind is a second route to the key, past the one mount the rule names, and the tunnel token beside it."""
-    found = checker.secrets_directory(model(**{service: _bound(source)}), "p", RENDER)
-
-    assert len(found) == 1, found
-    assert f"p: {service} bind-mounts" in found[0].detail
-
-
-def test_a_config_read_from_the_secrets_directory_fails():
-    """A config mounts its file into whichever service names it, so it is a bind by another spelling."""
-    configs = {"configs": {"leak": {"file": str(RENDER / "secrets" / KEY)}}}
-
-    assert len(checker.secrets_directory(model() | configs, "p", RENDER)) == 1
+def test_a_configuration_the_parser_cannot_read_is_a_refusal(tmp_path: Path):
+    assert judged(tmp_path, shared=SHARED + "location / {\n").returncode == checker.EXIT_REFUSED

@@ -15,20 +15,3 @@ export function filterValue<Id extends string>(named: string | string[] | undefi
  * link to a tab reads the same wherever it points.
  */
 export const TAB_PARAM = "tab";
-
-/**
- * The tab a page renders chosen, read on the server, so a tab pressed before the page hydrates, which loads the
- * address as a whole document, opens on the tab it named.
- */
-export function chosenTab(
-  searchParams: Readonly<Record<string, string | string[] | undefined>>,
-  ids: readonly string[],
-  fallback: string,
-): string {
-  return (
-    filterValue(
-      searchParams[TAB_PARAM],
-      ids.map((id) => ({ id })),
-    ) ?? fallback
-  );
-}

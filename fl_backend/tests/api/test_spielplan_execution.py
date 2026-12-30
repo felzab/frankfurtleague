@@ -7,8 +7,6 @@ from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 from pymongo.errors import OperationFailure
 
-from app.api.saisons.schedule import gruppe_spieltage
-from app.api.saisons.schemas import FLSaisonRules
 from app.core.codes import Code
 from app.core.collections import Collection
 from tests.database import DOCUMENT_VALIDATION_FAILED, refuse_writes_breaking
@@ -36,48 +34,20 @@ def on_a_seeded_saison(
     return on_a_named_database(url, DATABASE_NAME, seed=seed, mutates_schema=mutates_schema)
 
 
-def bracket_rounds(rules: FLSaisonRules) -> tuple[int, ...]:
-    """How many matches each knockout round holds, halving the qualifier product, the Finale's adding third place after semi-finals."""
-
-    # `rules_bracket_impossible` refuses a product that is no power of two, so the halving always lands on 1.
-    remaining = rules.number_of_gruppen * rules.qualifiers_per_gruppe
-
-    sizes: list[int] = []
-    while remaining >= 2:
-        sizes.append(remaining // 2)
-        remaining //= 2
-
-    return (*sizes[:-1], sizes[-1] + 1) if len(sizes) > 1 else tuple(sizes)
-
-
-def gruppenphase_count(rules: FLSaisonRules) -> int:
-    """Every group-phase fixture these rules imply: `C(n, 2)` per group."""
-
-    return rules.number_of_gruppen * (rules.teams_per_gruppe * (rules.teams_per_gruppe - 1) // 2)
-
-
-def expected_counts(rules: FLSaisonRules) -> tuple[int, int]:
-    """How many matchdays and fixtures these rules imply, by arithmetic, so neither half can agree with the draw by sharing a helper."""
-
-    bracket = bracket_rounds(rules)
-    spieltage = gruppe_spieltage(rules.teams_per_gruppe) + len(bracket)
-
-    return spieltage, gruppenphase_count(rules) + sum(bracket)
-
-
 class TestACleanSpielplanWritesTheWholeSaison:
     async def test_it_stores_the_counts_each_gruppes_round_robin_and_each_side(self, mongo_replica_set_url: str):
         """Read off the database, which is what the draw wrote rather than what it meant to; the other shapes are the pure draw's to judge."""
 
-        async with on_a_seeded_saison(mongo_replica_set_url) as (database, client):
-            await call_draw(database, client)
+        async with on_a_seeded_saison(mongo_replica_set_url) as (database, _):
+            await call_draw(database)
             spieltage = await database[Collection.SPIELTAGE].find({}).to_list(length=None)
             spiele = await database[Collection.SPIELE].find({}).to_list(length=None)
 
         # The seed's own rows, which interleave the groups: a draw pairing by list position writes the right number of wrong fixtures.
         gruppe_of = {row["team_id"]: row["gruppe"] for row in entry_rows()}
 
-        assert (len(spieltage), len(spiele)) == expected_counts(FLSaisonRules.model_validate(rules_document()))
+        # Four groups of four, two qualifying: three matchdays and three rounds, 24 group matches, then 4, 2 and 2 with the third place.
+        assert (len(spieltage), len(spiele)) == (6, 32)
 
         played: dict[str, list[frozenset[Any]]] = {}
         for row in spiele:
@@ -122,8 +92,8 @@ class TestEachRefusalIsReachedThroughTheRoute:
         ],
     )
     async def test_a_saison_that_cannot_be_drawn_is_refused_and_nothing_is_written(self, mongo_replica_set_url: str, code: str, seed: Seed):
-        async with on_a_seeded_saison(mongo_replica_set_url, seed=seed) as (database, client):
-            refused = await refused_code(call_draw(database, client))
+        async with on_a_seeded_saison(mongo_replica_set_url, seed=seed) as (database, _):
+            refused = await refused_code(call_draw(database))
             counts = await counts_now(database)
             watermark = await watermark_now(database)
 
@@ -164,11 +134,11 @@ class TestAFailedSpielplanLeavesNothingBehind:
     async def test_neither_collection_keeps_a_document_nor_the_saison_a_watermark(
         self, mongo_replica_set_url: str, narrowed: Collection, refused_field: str
     ):
-        async with on_a_seeded_saison(mongo_replica_set_url, mutates_schema=True) as (database, client):
+        async with on_a_seeded_saison(mongo_replica_set_url, mutates_schema=True) as (database, _):
             await refuse_writes_breaking(database, narrowed, NARROWED_VALIDATORS[narrowed])
 
             with pytest.raises(OperationFailure) as failure:
-                await call_draw(database, client)
+                await call_draw(database)
 
             counts = await counts_now(database)
             watermark = await watermark_now(database)

@@ -179,23 +179,16 @@ export function EditorPage<Values extends Record<string, EditorValue>>({
           <EditorBar
             status={editor.status}
             text={barText}
-            isPending={editor.isPending}
-            question={{ asked: editor.question, confirm: editor.confirm, decline: editor.decline }}
+            isPending={editor.form.isBusy}
             onSave={() => form.current?.requestSubmit()}
           />
         ) : undefined
       }>
       <HeldForm
         ref={form}
-        fieldErrors={editor.fieldErrors}
+        {...editor.form}
         rules={boxRules}
         required={required}
-        // The browser judges each field's own rules first; a field it keeps back points the status line at it.
-        onBlock={() => editor.block()}
-        // A second save mid-flight would go on the version the first stores past, its refusal standing over a save that
-        // went through.
-        isBusy={editor.isPending}
-        onSend={() => editor.submit()}
         className={formColumn()}>
         {/* The lines under the title, the Vorschau and the lock, one step apart as a box's title and its line are. */}
         <div className={editorHead()}>

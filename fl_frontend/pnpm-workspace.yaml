@@ -30,15 +30,6 @@ minimumReleaseAge: 1440
 # a bump stops here and someone reads the patch. The comment above an entry names its upstream issue
 # and what removes it.
 patchedDependencies:
-  # https://github.com/vercel/next.js/issues/88986 -- a link to the fragment the address already
-  # holds never scrolls; patched, it scrolls as HTML's does, while a refresh or a server action
-  # leaves the page where it is. A release fixing the issue removes this.
-  # Only `dist/client/`, the copy the browser's bundle takes, is patched; the server runtimes carry
-  # their own and run no client navigation. Read which copy a bumped release's build takes before
-  # moving the key.
-  # A security release of Next moves without this patch; the entry and its file go, and come back
-  # re-read and re-keyed.
-  next@16.5.2: patches/next@16.5.2.patch
   # https://github.com/adobe/react-spectrum/issues/10937 -- an enter frame at the viewport's edge
   # reports ratio 0 while intersecting, so a sheet resting below ratio 1 never counts as entered.
   # A release no longer reading `intersectionRatio > 0` there removes this. Patched, a sheet as

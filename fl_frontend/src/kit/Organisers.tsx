@@ -28,7 +28,9 @@ export function Organisers({ people }: { people: readonly Organiser[] }) {
   const slots = row();
   return (
     <BlockBox>
-      <ul className={slots.root()}>
+      <ul
+        role="list"
+        className={slots.root()}>
         {people.map((person) => (
           <li
             key={person.name.record}

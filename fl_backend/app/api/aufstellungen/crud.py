@@ -5,9 +5,8 @@ from datetime import datetime
 from typing import Any
 
 from bson import ObjectId
-from pymongo import ReturnDocument
 from pymongo.asynchronous.client_session import AsyncClientSession
-from pymongo.asynchronous.collection import AsyncCollection
+from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.aufstellungen.schemas import FLAufstellungEntry
 from app.api.spiele.schemas import is_played
@@ -15,7 +14,6 @@ from app.core.collections import Collection
 from app.core.crud import (
     aggregate_many_from_db,
     anchor_in_db,
-    delete_many_from_db,
     patch_many_in_db,
     patch_one_in_db,
     post_one_to_db,
@@ -28,8 +26,7 @@ from app.shared.schemas.literals import FLAufstellungFormation
 
 async def write_aufstellung(
     *,
-    aufstellungen_collection: AsyncCollection,
-    saisons_collection: AsyncCollection,
+    db: AsyncDatabase,
     saison_id: str,
     spiel_id: ObjectId,
     team_id: ObjectId,
@@ -38,8 +35,6 @@ async def write_aufstellung(
     # The stored line-up as the caller read it in `session`, None where none stands: the caller has judged the payload's
     # `version` against it.
     saved: Mapping[str, Any] | None,
-    # Required with no default: the `version` the screen was served, null where it showed no line-up.
-    version: int | None,
     # Who saves, as `record_act` takes it: `ACT_BY_KONTAKT` beside the club's name at the save for a seat, and both null
     # on an administrator's route, whose request bound them.
     by: str | None,
@@ -52,39 +47,29 @@ async def write_aufstellung(
     """One club's line-up for one fixture written whole and recorded, created by its first save or replaced, answering it as written."""
 
     key = {"spiel_id": spiel_id, "team_id": team_id}
-    entries = [entry.model_dump(context={"keep_oid": True}) for entry in spieler]
+    entries = [entry.model_dump() for entry in spieler]
 
     # A save committing after the caller's read conflicts with this write, two first saves on the unique index, and the retry judges again.
     if saved is None:
         await post_one_to_db(
-            collection=aufstellungen_collection,
+            collection=db[Collection.AUFSTELLUNGEN],
             document={"saison_id": saison_id, **key, "formation": formation, "spieler": entries},
             session=session,
         )
-        written = await pull_one_from_db(collection=aufstellungen_collection, db_filter=key, session=session)
+        written = await pull_one_from_db(collection=db[Collection.AUFSTELLUNGEN], db_filter=key, session=session)
     else:
-        # `AFTER`: the screen's next save sends the count this write left.
         written = await patch_one_in_db(
-            collection=aufstellungen_collection,
+            collection=db[Collection.AUFSTELLUNGEN],
             db_filter={"_id": saved["_id"]},
             update={"$set": {"formation": formation, "spieler": entries}},
-            expected_version=version,
             session=session,
-            return_document=ReturnDocument.AFTER,
         )
     # On every save, so the season's status the save judged holds through its commit: a draw's removal and the
     # activation ending the season write the season too, and then conflict with this save.
-    await anchor_in_db(collection=saisons_collection, db_filter={"_id": saison_id}, session=session)
+    await anchor_in_db(collection=db[Collection.SAISONS], db_filter={"_id": saison_id}, session=session)
 
     await record_act(
-        collection=aufstellungen_collection,
-        action="aufstellung.saved",
-        by=by,
-        team=team,
-        record_id=written["_id"],
-        saison_id=saison_id,
-        spiel_nr=spiel_nr,
-        session=session,
+        db=db, action="aufstellung.saved", by=by, team=team, record_id=written["_id"], saison_id=saison_id, spiel_nr=spiel_nr, session=session
     )
 
     return written
@@ -95,7 +80,7 @@ _SPIEL_AS = "spiel"
 
 async def erase_pupil_from_aufstellungen_in_session(
     *,
-    aufstellungen_collection: AsyncCollection,
+    db: AsyncDatabase,
     spieler_id: CustomObjectId,
     # The erasing request's clock, which judges each fixture played or still to come.
     now: datetime,
@@ -110,7 +95,7 @@ async def erase_pupil_from_aufstellungen_in_session(
     """
 
     naming = await aggregate_many_from_db(
-        collection=aufstellungen_collection,
+        collection=db[Collection.AUFSTELLUNGEN],
         pipeline=[
             {"$match": {"spieler.spieler_id": spieler_id}},
             {
@@ -139,7 +124,7 @@ async def erase_pupil_from_aufstellungen_in_session(
         # Narrowed to the line-ups holding an entry to change, since an array-filtered update reaches
         # `patch_many_in_db` unnarrowed (the manual's "$[<identifier>]" page).
         await patch_many_in_db(
-            collection=aufstellungen_collection,
+            collection=db[Collection.AUFSTELLUNGEN],
             db_filter={"_id": {"$in": sorted(played, key=str)}, "spieler.spieler_id": spieler_id},
             update={"$set": {"spieler.$[entry].spieler_id": None}},
             array_filters=[{"entry.spieler_id": spieler_id}],
@@ -147,7 +132,7 @@ async def erase_pupil_from_aufstellungen_in_session(
         )
     if to_come:
         await patch_many_in_db(
-            collection=aufstellungen_collection,
+            collection=db[Collection.AUFSTELLUNGEN],
             db_filter={"_id": {"$in": to_come}},
             update={"$pull": {"spieler": {"spieler_id": spieler_id}}},
             session=session,
@@ -156,7 +141,7 @@ async def erase_pupil_from_aufstellungen_in_session(
 
 async def drop_nameless_entries(
     *,
-    aufstellungen_collection: AsyncCollection,
+    db: AsyncDatabase,
     spiel_id: ObjectId,
     # The fixture's save, whose re-dating is what puts the match back among those to come.
     session: AsyncClientSession,
@@ -165,27 +150,11 @@ async def drop_nameless_entries(
 
     # Every line-up of the fixture written, not only those this snapshot finds an entry naming nobody in: a pupil's erasure
     # judging the match played beside this save then conflicts with it, and whichever commits second judges it to come.
-    await anchor_in_db(collection=aufstellungen_collection, db_filter={"spiel_id": spiel_id}, session=session)
+    await anchor_in_db(collection=db[Collection.AUFSTELLUNGEN], db_filter={"spiel_id": spiel_id}, session=session)
     # `$type`, never a null equality, which also matches an entry lacking the key.
     await patch_many_in_db(
-        collection=aufstellungen_collection,
+        collection=db[Collection.AUFSTELLUNGEN],
         db_filter={"spiel_id": spiel_id, "spieler.spieler_id": {"$type": "null"}},
         update={"$pull": {"spieler": {"spieler_id": {"$type": "null"}}}},
         session=session,
     )
-
-
-async def remove_the_saisons_aufstellungen(
-    *,
-    aufstellungen_collection: AsyncCollection,
-    saison_id: str,
-    # One club's alone where it is named: a replaced club's line-ups go with its place in the season.
-    team_id: ObjectId | None = None,
-    # The removal is one half of what its caller does in its transaction.
-    session: AsyncClientSession,
-) -> int:
-    """Remove the line-ups naming fixtures or a club the season no longer holds."""
-
-    db_filter: dict[str, Any] = {"saison_id": saison_id} if team_id is None else {"saison_id": saison_id, "team_id": team_id}
-
-    return (await delete_many_from_db(collection=aufstellungen_collection, db_filter=db_filter, session=session)).deleted_count

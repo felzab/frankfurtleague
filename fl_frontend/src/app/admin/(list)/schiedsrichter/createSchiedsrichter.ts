@@ -11,7 +11,7 @@ const { shape } = SchiedsrichterPostSchiedsrichterBody;
 
 /** The league's entry: the address, the club and the fee. */
 const SchiedsrichterForm = z.object({
-  email: blankIsNull(shape.email),
+  email: shape.email,
   // The empty choice is a referee of no club.
   team_id: blankIsNull(shape.team_id),
   default_payment: numberBox(shape.default_payment),

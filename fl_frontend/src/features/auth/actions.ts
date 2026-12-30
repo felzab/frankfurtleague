@@ -51,8 +51,7 @@ export const handleSignIn = action({
         // server-action origin check, which refuses an `Origin` other than the page's host.
         await sendSignInCode(email, requestHeaders);
       } catch (failed) {
-        // Name only: an error on this path routinely carries the submitted address.
-        logger.error("auth.sign_in_failed", undefined, { name: failed instanceof Error ? failed.name : "unknown" });
+        logger.error("auth.sign_in_failed", { failed });
       }
     });
 

@@ -7,7 +7,8 @@ import { signedInRequest } from "@/test-support/session";
 
 import type { FLActionLogByOptionsResponse, FLActionLogFilterPayload, FLActionLogListResponse } from "@/core/generated/client/types";
 import type { ListMore, ListSearch } from "@/kit/ListTable";
-import type { TableBody } from "@/kit/Table";
+import type { TableProps } from "@/kit/Table";
+import type { ReactElement } from "react";
 
 const state = { answer: null as unknown };
 
@@ -30,21 +31,14 @@ const answer = (overrides: Partial<FLActionLogListResponse>): FLActionLogListRes
   ...overrides,
 });
 
-type Drawn = {
-  props: {
-    filters: Promise<unknown>;
-    list: { search: ListSearch; content: Promise<{ table: TableBody; more: ListMore }> };
-  };
-};
+type Drawn = { props: { search: ListSearch; children: ReactElement<{ table: TableProps; more: ListMore }> } };
 
 const pageOf = async (searchParams: Record<string, string | string[]>) =>
   (await ActionLogPage({ params: Promise.resolve({}), searchParams: Promise.resolve(searchParams) })) as unknown as Drawn;
 
 async function read(searchParams: Record<string, string | string[]>) {
-  const page = await pageOf(searchParams);
-  // Both, as the list template awaits both: the toolbar's filters and the list come of one read.
-  const [, content] = await Promise.all([page.props.filters, page.props.list.content]);
-  return { ...content, search: page.props.list.search };
+  const { search, children } = (await pageOf(searchParams)).props;
+  return { ...children.props, search };
 }
 
 const askedFor = () => backend.sent.flatMap(({ path, body }) => (path === "/action_log/view" ? [body as FLActionLogFilterPayload] : []));

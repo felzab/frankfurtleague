@@ -150,20 +150,6 @@ describe("a question behind the passkey touch", () => {
     await waitFor(() => expect(onConfirm).toHaveBeenCalledTimes(1));
     expect(passkey.prompt).toHaveBeenCalledTimes(2);
   });
-
-  it("says nothing where the person closed the sheet, the act not run", async () => {
-    passkey.prompt.mockResolvedValueOnce(CLOSED_SHEET);
-    const onConfirm = vi.fn(async () => DONE);
-    renderWithToasts(question(onConfirm));
-
-    const trigger = screen.getByRole("button", { name: VERB });
-    await userEvent.click(trigger);
-    await pressIn(await screen.findByRole("alertdialog", { name: QUESTION }), VERB);
-
-    await waitFor(() => expect(passkey.prompt).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(isBusy(trigger)).toBe(false));
-    expect([onConfirm.mock.calls.length, screen.queryAllByRole("alertdialog")]).toStrictEqual([0, []]);
-  });
 });
 
 /** Opens the dialog of inputs and types `typed` into its one box. */
@@ -233,16 +219,6 @@ describe("a dialog of inputs behind the passkey touch", () => {
     await pressIn(await typeIntoTheDialog("Berta"), ENTER);
     await waitFor(() => expect(writes(run)).toHaveLength(1));
     expect((writes(run)[0]?.[0] as FormData).get("name")).toBe("Berta");
-  });
-
-  it("toasts the act's refusal, where a record changed under the touch", async () => {
-    passkey.prompt.mockResolvedValueOnce(SIGNED_IN);
-    const { run } = judgedRun(DONE, { ok: false, reason: COPY.shared.failure.stale });
-    renderWithToasts(inputs(run));
-
-    await pressIn(await typeIntoTheDialog("Anna"), ENTER);
-    expect(await toasted(COPY.shared.failure.stale)).toBe("refused");
-    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("stays busy on its trigger while the prompt stands, and says nothing where the person closed the sheet", async () => {

@@ -1,12 +1,12 @@
 import { getAdminSession } from "@/core/auth/guards";
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
-import { dayOf, formatPeriod } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { getSubjectSession } from "@/core/subject";
 import { readAccount } from "@/features/account/account";
 import { getAdminSaisons } from "@/features/saisons/queries";
 import { selectSaison } from "@/features/saisons/resolvers";
+import { saisonEntryOf } from "@/features/saisons/saisonEntryOf";
 import { GuardedRailFrame } from "@/kit/GuardedRailFrame";
 
 import type { Copy } from "@/core/copy";
@@ -108,7 +108,7 @@ async function readSaisons(session: Session): Promise<Saisons | null> {
   const standard = selectSaison(saisons);
   if (standard === undefined) return null;
   return {
-    entries: saisons.map((entry) => ({ id: entry.id, span: formatPeriod(dayOf(entry.start_date), dayOf(entry.end_date)) })),
+    entries: saisons.map(saisonEntryOf),
     standard: standard.id,
   };
 }

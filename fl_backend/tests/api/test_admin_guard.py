@@ -95,16 +95,11 @@ SYSTEM_WRITES = [
     ("/api/identity/subject", "post"),
     ("/api/identity/sign_in", "post"),
     ("/api/identity/references", "post"),
-    # The grants' comparison: the hourly pass holds no session, and a change made in the database directly has no
-    # administrator to attribute it to.
-    ("/api/grants/handover", "post"),
-    # The season-after rule, the lapsed address's clock and the unconfirmed referee's, whichever caller runs them: a
-    # timer holds no session, and an activation's press deletes nobody in the administrator's name.
+    # The pupils' deletion, the lapsed address's clock and the unconfirmed referee's, whichever caller runs them: a
+    # timer holds no session.
     ("/api/identity/erasure/sweep", "post"),
     ("/api/address_change/sweep", "post"),
     ("/api/schiedsrichter/sweep", "post"),
-    # The sign-in accounts the address changes still owe to carry, reported carried by the frontend, which holds the store.
-    ("/api/address_change/sweep/moves/done", "post"),
     # The Postausgang's drain, the sign-in library's mails and the provider's events: none holds a session.
     ("/api/outbox/handout", "post"),
     ("/api/outbox/result", "post"),
@@ -209,7 +204,6 @@ PERSON_OPERATIONS: frozenset[tuple[str, str]] = frozenset(
         ("/api/spielberichte/spiele/{spiel_id}", "put"),
         ("/api/account/address_change", "get"),
         ("/api/account/address_change", "post"),
-        ("/api/account/address_change", "delete"),
         ("/api/photos/self", "put"),
         ("/api/photos/self", "delete"),
         ("/api/photos/teams/{team_id}/saisons/{saison_id}", "put"),
@@ -261,10 +255,6 @@ def test_a_public_write_is_unreachable_without_the_base_key():
     assert response.json()["error_code"] == MISSING_BEARER_TOKEN
 
 
-# Read by the frontend's server alone: each owed carry names two addresses.
-SYSTEM_READS = [("/api/address_change/sweep/moves", "get")]
-
-
 # The reads a visitor's page makes, which are therefore not admin-guarded: enumerated as the public
 # writes are, since nothing about a GET tells which tier it belongs to.
 BASE_READS = [
@@ -289,7 +279,7 @@ def test_every_read_is_admin_guarded_unless_the_inventory_names_it():
     # One list rather than a parameter, so one failure names every misplaced read.
     misplaced = []
     for path, method in PUBLISHED_OPERATIONS:
-        if method != "get" or path in UNGUARDED_BY_DESIGN or (path, method) in SYSTEM_READS:
+        if method != "get" or path in UNGUARDED_BY_DESIGN:
             continue
         tier, expected = ("base", verify_access_base) if (path, method) in BASE_READS else ("admin", verify_access_admin)
         if guards_of(ROUTES_BY_OPERATION[(path, method)]) != {expected}:
@@ -299,7 +289,7 @@ def test_every_read_is_admin_guarded_unless_the_inventory_names_it():
     assert (misplaced, unmounted) == ([], [])
 
 
-@pytest.mark.parametrize(("path", "method"), [*SYSTEM_WRITES, *SYSTEM_READS], ids=lambda value: value)
+@pytest.mark.parametrize(("path", "method"), SYSTEM_WRITES, ids=lambda value: value)
 def test_a_system_write_is_system_tier(path: str, method: str):
     """An equality, as the public exemption's is: a sweep endpoint that fell to the base key would erase applications for anyone."""
 

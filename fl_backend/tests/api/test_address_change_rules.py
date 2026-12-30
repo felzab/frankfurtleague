@@ -12,7 +12,7 @@ from app.api.address_change.schemas import (
     FLAddressChangeViewPrevious,
 )
 from app.api.address_change.services import compose_confirmation_update, masked_address
-from app.shared.schemas.bounds import OWNER_WAIT_DAYS
+from app.shared.schemas.bounds import ADDRESS_CHANGE_WAITING_PERIOD_DAYS
 
 
 class TestTheMask:
@@ -20,9 +20,10 @@ class TestTheMask:
         ("email", "masked"),
         [
             pytest.param("Max.Mustermann@Postamt.example.org", "m•••@p•••.org", id="folded before it is cut"),
-            pytest.param("a@b.example.org", "a•••@b•••.org", id="a one-letter part shows the letter and its three bullets"),
             pytest.param(
-                "x@mail.schule.co.example", "x•••@m•••.example", id="a subdomain and a two-label suffix show the leftmost and the last"
+                "x@mail.schule.co.example",
+                "x•••@m•••.example",
+                id="one letter keeps its three bullets, and of the labels the leftmost and the last show",
             ),
         ],
     )
@@ -35,22 +36,22 @@ class TestAWaitCountsHours:
         """Added to a Berlin value the days would be the wall clock's, and this wait would run an hour long."""
 
         before_the_clock_falls_back = datetime(2026, 10, 24, 12, 30, tzinfo=ZoneInfo("Europe/Berlin"))
-        wait = timedelta(days=OWNER_WAIT_DAYS)
+        wait = timedelta(days=ADDRESS_CHANGE_WAITING_PERIOD_DAYS)
 
-        update = compose_confirmation_update(wait=wait, now=before_the_clock_falls_back)
+        update = compose_confirmation_update(now=before_the_clock_falls_back)
 
         assert update["$set"]["effective_from"] == before_the_clock_falls_back.astimezone(UTC) + wait
 
 
 class TestWhatALeakedLinkLearns:
-    """A forwarded link's page learns only its side, state, way, days and the new address, masked on an administrator's start."""
+    """A forwarded link's page learns only its side, state, days and the new address, masked on the address on file's."""
 
     @pytest.mark.parametrize(
         ("model", "fields"),
         [
-            pytest.param(FLAddressChangeViewNew, {"side", "state", "effective_from", "way", "email", "confirmed_on"}, id="new"),
-            pytest.param(FLAddressChangeViewPrevious, {"side", "state", "effective_from", "way", "email", "released_on"}, id="on file"),
-            pytest.param(FLAddressChangeViewEnded, {"side", "state", "kind", "ended_on", "way", "released_on", "confirmed_on"}, id="ended"),
+            pytest.param(FLAddressChangeViewNew, {"side", "state", "effective_from", "email", "confirmed_on"}, id="new"),
+            pytest.param(FLAddressChangeViewPrevious, {"side", "state", "effective_from", "email"}, id="on file"),
+            pytest.param(FLAddressChangeViewEnded, {"side", "state", "kind", "ended_on", "confirmed_on"}, id="ended"),
         ],
     )
     def test_each_view_declares_exactly_its_side_its_state_and_its_instants(self, model: type[BaseModel], fields: set[str]):

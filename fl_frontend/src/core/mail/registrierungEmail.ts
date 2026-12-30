@@ -5,7 +5,13 @@ import { dayOf, formatDateLong } from "../format";
 import { mailedLinkTo, ROUTES } from "../routes";
 import { SERVER_COPY } from "../serverCopy";
 
-import type { FLKaderNoticeData, FLKaderReleaseData, FLRegistrierungAbsageData, FLRegistrierungLinkData } from "../generated/client/types";
+import type {
+  FLKaderNoticeData,
+  FLKaderReleaseData,
+  FLRegistrierungAbsageData,
+  FLRegistrierungLinkData,
+  FLRegistrierungReminderData,
+} from "../generated/client/types";
 import type { Mail, Paragraph } from "./emailShell";
 import type { MailLink, MailOrigin } from "./mailKinds";
 
@@ -28,8 +34,23 @@ export function buildRegistrierungConfirmationEmail(
     paragraphs: [
       [SERVER_COPY.registrierungConfirmation.opening({ record: team }, saisonId)],
       [WORDS.confirmation.deadline(formatDateLong(dayOf(deadline)))],
+      [SERVER_COPY.mail.guide(`${origin}${ROUTES.guideSpieler.path()}`)],
     ],
     button: { label: COPY.page.registrierungConfirmation, href: mailedLinkTo(origin, ROUTES.registrierungConfirmation, token) },
+  };
+}
+
+/** To the two people who may answer; no token, since they answer on the team's own page, signed in. */
+export function buildRegistrierungReminderEmail(
+  { team, team_id: teamId, saison_id: saison, waiting }: FLRegistrierungReminderData,
+  { origin }: MailOrigin,
+): Mail {
+  return {
+    audience: "notice",
+    subjectLine: WORDS.reminder.subject(team),
+    origin,
+    paragraphs: [[WORDS.reminder.waiting(team, waiting), WORDS.reminder.act]],
+    button: { label: COPY.page.registrierungen, href: `${origin}${ROUTES.teamRegistrierungen.path(teamId, saison)}` },
   };
 }
 
@@ -56,14 +77,14 @@ export function buildRegistrierungAbsageEmail({ team, saison_id: saisonId, reaso
 }
 
 /** No button: the place itself is the news, and the pupil's own pages show it to them signed in. */
-export function buildKaderNoticeEmail({ kind, team, saison_id: saisonId }: FLKaderNoticeData, { origin }: MailOrigin): Mail {
+export function buildKaderNoticeEmail({ kind, team, saison_id: saisonId, released }: FLKaderNoticeData, { origin }: MailOrigin): Mail {
   const words = SERVER_COPY.mail.kader;
 
   return {
     audience: "notice",
     subjectLine: words.subject[kind](team),
     origin,
-    paragraphs: [[words.lead[kind](team, saisonId)]],
+    paragraphs: [[words.lead[kind](team, saisonId), ...(kind === "kader_admitted" && !released ? [words.awaitsRelease] : [])]],
   };
 }
 

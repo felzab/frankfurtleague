@@ -1,7 +1,4 @@
-import { GRANT_WAIT, OWNER_WAIT } from "./grant";
-
-import type { Wait } from "./copy";
-import type { FLAddressChangeValidHours, FLAddressChangeWaitingPeriodDays, FLAdminTier } from "./generated/client/types";
+import type { FLAddressChangeValidHours, FLAddressChangeWaitingPeriodDays } from "./generated/client/types";
 
 /**
  * How long an address change's link stays open, held by `satisfies` to the backend's published bound, as the wait below
@@ -11,6 +8,3 @@ export const ADDRESS_CHANGE_VALID_HOURS = 24 satisfies FLAddressChangeValidHours
 
 /** How long a lost-mailbox change waits after its confirmation, so the address on file can still stop it. */
 export const ADDRESS_CHANGE_WAITING_PERIOD = { days: 7 } as const satisfies { days: FLAddressChangeWaitingPeriodDays };
-
-/** How long a holder's own change waits once both addresses confirmed, by their tier: what taking the tier waits. */
-export const HOLDER_WAIT: Readonly<Record<FLAdminTier, Wait>> = { administration: GRANT_WAIT, owner: OWNER_WAIT };

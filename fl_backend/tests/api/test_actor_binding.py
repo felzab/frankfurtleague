@@ -7,7 +7,7 @@ from typing import Any, cast
 import pytest
 from fastapi.testclient import TestClient
 from pymongo.asynchronous.client_session import AsyncClientSession
-from pymongo.asynchronous.collection import AsyncCollection
+from pymongo.asynchronous.database import AsyncDatabase
 
 from app.core.codes import Code
 from app.core.collections import Collection
@@ -46,8 +46,8 @@ def answer(response: Any) -> tuple[int, str]:
     return response.status_code, response.json()["error_code"]
 
 
-def signed_in_before(age_s: int, *, email: str = ACTOR, factor: FLAuthFactor = PASSKEY_FACTOR) -> dict[str, str]:
-    return {**ADMIN_KEY, **actor_headers(email, signed_in_before_s=age_s, factor=factor)}
+def signed_in_before(age_s: int, *, factor: FLAuthFactor = PASSKEY_FACTOR) -> dict[str, str]:
+    return {**ADMIN_KEY, **actor_headers(ACTOR, signed_in_before_s=age_s, factor=factor)}
 
 
 def test_an_administrator_s_session_beside_the_base_key_is_refused_at_the_key():
@@ -121,11 +121,10 @@ async def test_the_administrator_is_bound_folded_for_the_request_alone():
 
 
 class _LogDouble:
-    """A collection as `record_act` reaches it: the target's own database handle, and one insert."""
+    """The log's collection as `record_act` reaches it: one insert."""
 
     def __init__(self) -> None:
         self.rows: list[Mapping[str, Any]] = []
-        self.database = {Collection.ACTION_LOG: self}
 
     async def insert_one(self, document: Mapping[str, Any], session: Any = None) -> None:
         self.rows.append(document)
@@ -137,7 +136,7 @@ async def test_an_act_on_a_route_binding_no_administrator_names_who_acted_or_fai
     log = _LogDouble()
 
     with pytest.raises(LookupError):
-        await record_act(collection=cast(AsyncCollection, log), action="team.retired", session=cast(AsyncClientSession, None))
+        await record_act(db=cast(AsyncDatabase, {Collection.ACTION_LOG: log}), action="team.retired", session=cast(AsyncClientSession, None))
 
     assert log.rows == []
 
@@ -149,8 +148,8 @@ MIXED_CASE = "Anna@BeispielSchule.EXAMPLE.ORG"
 PERSON_READ_PATH = "/api/spieler/self/saisons"
 
 
-def as_person(email: str = KNOWN_IDENTIFIER, *, age_s: int = SESSION_AGE_S, factor: FLAuthFactor = "code") -> dict[str, str]:
-    return {**ADMIN_KEY, **actor_headers(email, signed_in_before_s=age_s, factor=factor)}
+def as_person(*, age_s: int = SESSION_AGE_S) -> dict[str, str]:
+    return {**ADMIN_KEY, **actor_headers(KNOWN_IDENTIFIER, signed_in_before_s=age_s, factor="code")}
 
 
 class TestThePersonsSession:

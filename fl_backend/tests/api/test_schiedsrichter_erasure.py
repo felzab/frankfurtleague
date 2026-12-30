@@ -15,9 +15,8 @@ from app.api.spiele.schemas import (
 )
 from app.core.collections import Collection
 from app.shared.folding import name_of
-from app.shared.tokens import hash_token
 from tests.database import a_clean_database
-from tests.documents import SCHIEDSRICHTER_TEXT_VERSIONS, own_einwilligung_document, saison_document, schiedsrichter_document, spiel_document
+from tests.documents import SCHIEDSRICHTER_TEXT_VERSION, own_einwilligung_document, saison_document, schiedsrichter_document, spiel_document
 from tests.erasure import erased
 from tests.worker import worker_database
 
@@ -44,11 +43,6 @@ TODAY = "2026-04-01"
 
 # The day the seeded links were minted.
 MINTED_ON = "2026-03-02"
-BIRTH_DATE = "1984-05-09"
-
-TOKEN_HASHES = {oid: hash_token(f"raw-token-for-{oid}") for oid in SCHIEDSRICHTER_NAMES}
-
-
 # Two fixtures for the erased referee, so an erasure stopping at the first row fails, and one for the
 # other, so one ignoring its filter fails too.
 SPIEL_OIDS: dict[ObjectId, tuple[ObjectId, ...]] = {
@@ -84,12 +78,11 @@ def seeded_schiedsrichter(schiedsrichter_id: ObjectId) -> dict[str, Any]:
         email=KONTAKT[schiedsrichter_id]["email"],
         name=SCHIEDSRICHTER_NAMES[schiedsrichter_id],
         default_payment=DEFAULT_PAYMENT,
-        einwilligung=own_einwilligung_document(text_versions=SCHIEDSRICHTER_TEXT_VERSIONS, confirmed_at=MINTED_ON, media=True),
+        einwilligung=own_einwilligung_document(text_version=SCHIEDSRICHTER_TEXT_VERSION, confirmed_at=MINTED_ON, website_media=True),
         kontakt=dict(KONTAKT[schiedsrichter_id]),
         # Seeded because the erasure adds no `$set` for any of the three: a row carrying none of
         # them would let a nulling write pass every case below.
-        confirmation={**compose_confirmation(today=MINTED_ON), "token_hashes": [TOKEN_HASHES[schiedsrichter_id]]},
-        birth_date=BIRTH_DATE,
+        confirmation=compose_confirmation(today=MINTED_ON),
     )
 
 
@@ -142,7 +135,7 @@ async def an_archived_spiel(database: AsyncDatabase) -> None:
 async def on_a_league(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     """The shipped indexes."""
 
-    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
+    async with a_clean_database(url, DATABASE_NAME) as (client, database):
         await database[Collection.SAISONS].insert_one(saison_document(SAISON_ID, "active"))
         await database[Collection.SCHIEDSRICHTER].insert_many([seeded_schiedsrichter(oid) for oid in SCHIEDSRICHTER_NAMES])
         await database[Collection.SPIELE].insert_many(spiel_documents())
@@ -150,10 +143,10 @@ async def on_a_league(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMong
         yield database, client
 
 
-async def erase_the_schiedsrichter(database: AsyncDatabase, client: AsyncMongoClient) -> None:
+async def erase_the_schiedsrichter(database: AsyncDatabase) -> None:
     """The erasure of the referee's address: the erasure is keyed on a mailbox, never on an id."""
 
-    await erased(database, client, KONTAKT[SCHIEDSRICHTER_OID]["email"], germany_now=NOW)
+    await erased(database, KONTAKT[SCHIEDSRICHTER_OID]["email"], germany_now=NOW)
 
 
 # A day after `NOW`, and one before it.
@@ -176,12 +169,12 @@ async def stored_schiedsrichter(database: AsyncDatabase) -> dict[Any, Mapping[st
 async def test_one_erasure_takes_the_schiedsrichter_and_their_name_off_every_spiel_they_officiated(mongo_replica_set_url: str):
     """The case the endpoint exists for, each facet beside the control that keeps it from passing on a wider write."""
 
-    async with on_a_league(mongo_replica_set_url) as (database, client):
+    async with on_a_league(mongo_replica_set_url) as (database, _):
         await an_archived_spiel(database)
         await database[Collection.SPIELE].update_one({"_id": AGREED_FEE_SPIEL_OID}, {"$set": {"schiedsrichter.payment": 45}})
         # Another referee's match still owing its result, which their erasure must leave booked.
         await database[Collection.SPIELE].update_one({"_id": OTHER_SPIEL_OID}, {"$set": {"ergebnis": None}})
-        await erase_the_schiedsrichter(database, client)
+        await erase_the_schiedsrichter(database)
 
         schiedsrichter, spiele = await stored_schiedsrichter(database), await stored_spiele(database)
 
@@ -224,14 +217,14 @@ OWING_AN_ERGEBNIS: dict[ObjectId, tuple[str, str | None, Any]] = {
 async def test_a_spiel_to_come_does_not_stop_the_erasure_and_loses_the_booking_by_its_anpfiff(mongo_replica_set_url: str):
     """`DELETE` owes `schiedsrichter_still_assigned` and this does not: a request to be forgotten is not something a booking may block."""
 
-    async with on_a_league(mongo_replica_set_url) as (database, client):
+    async with on_a_league(mongo_replica_set_url) as (database, _):
         await database[Collection.SPIELE].insert_many(
             [
                 booked_spiel_document(SCHIEDSRICHTER_OID, spiel_id, spiel_nr, date=date, ergebnis=None, sonderereignis=sonderereignis)
                 for spiel_nr, (spiel_id, (date, sonderereignis, _)) in enumerate(OWING_AN_ERGEBNIS.items(), start=len(spiel_documents()) + 1)
             ]
         )
-        await erase_the_schiedsrichter(database, client)
+        await erase_the_schiedsrichter(database)
 
         spiele, schiedsrichter = await stored_spiele(database), await stored_schiedsrichter(database)
 

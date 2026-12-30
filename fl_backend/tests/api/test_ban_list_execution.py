@@ -22,13 +22,11 @@ from tests.documents import (
     address_change_document,
     kontakte_document,
     kontaktperson_document,
-    rules_document,
     saison_document,
     saison_team_document,
     spieler_document,
 )
 from tests.erasure import erased
-from tests.handles import wired
 from tests.isolation import refused_code
 from tests.stored import the_row
 from tests.worker import worker_database
@@ -53,19 +51,18 @@ INCOMING = "neue.adresse@beispielschule.example.org"
 
 BAN_REASON = "Falsches Geburtsdatum bei der Anmeldung"
 
-# The running season a ban needs to exist at all, and the one every case here counts from.
 ACTIVE_SAISON_ID = "2026"
-# The fifth season after it, the last a ban entered then covers.
-BARRED_UNTIL = "2031"
+# The last day of a ban entered on `TODAY`.
+BARRED_UNTIL = "2131-12-31"
 
-SAISON_DOCUMENT: dict[str, Any] = saison_document(ACTIVE_SAISON_ID, "active", rules=rules_document(number_of_gruppen=2, allowed_stufen=["E1"]))
+SAISON_DOCUMENT: dict[str, Any] = saison_document(ACTIVE_SAISON_ID, "active")
 
 
 @asynccontextmanager
 async def on_a_clean_list(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     """The shipped unique index, so a duplicate production would refuse fails here too."""
 
-    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
+    async with a_clean_database(url, DATABASE_NAME) as (client, database):
         # The ban re-judges its actor's grant inside its transaction.
         await database[Collection.GRANTS].insert_many(grants_for_the_suite())
         await database[Collection.SAISONS].insert_one(dict(SAISON_DOCUMENT))
@@ -79,10 +76,9 @@ async def ban(
     *,
     email: str = BANNED,
     ban_reason: str = BAN_REASON,
-    by: str = ADMIN,
     notify: bool = False,
 ) -> None:
-    await ban_through_the_route(database, client, email=email, ban_reason=ban_reason, by=by, today=TODAY, notify=notify)
+    await ban_through_the_route(database, client, email=email, ban_reason=ban_reason, by=ADMIN, today=TODAY, notify=notify)
 
 
 async def id_of(database: AsyncDatabase, address: str) -> ObjectId:
@@ -91,9 +87,12 @@ async def id_of(database: AsyncDatabase, address: str) -> ObjectId:
     return (await the_row(database, Collection.BAN_LIST, {"address": address}))["_id"]
 
 
-async def lift(database: AsyncDatabase, client: AsyncMongoClient, ban_list_entry_id: ObjectId) -> None:
+async def lift(database: AsyncDatabase, ban_list_entry_id: ObjectId) -> None:
     with acting_as(ADMIN):
-        await delete_ban_list_entry(ban_list_entry_id=ban_list_entry_id, **wired(delete_ban_list_entry, database), db=client)
+        await delete_ban_list_entry(
+            ban_list_entry_id=ban_list_entry_id,
+            db=database,
+        )
 
 
 async def rows_of(database: AsyncDatabase) -> list[Mapping[str, Any]]:
@@ -182,10 +181,10 @@ class TestTheList:
         async with on_a_clean_list(mongo_replica_set_url) as (database, client):
             await ban(database, client)
             await ban(database, client, email=OTHER, ban_reason="Bleibt stehen")
-            listed = (await get_ban_list_entries(**wired(get_ban_list_entries, database))).ban_list
+            listed = (await get_ban_list_entries(db=database)).ban_list
             first, second, rows = await id_of(database, BANNED_RETYPED), await id_of(database, OTHER), listed
 
-        assert sorted((row.id, row.address, row.ban_reason, row.created_at, row.barred_until_saison_id) for row in rows) == sorted(
+        assert sorted((row.id, row.address, row.ban_reason, row.created_at, row.last_day) for row in rows) == sorted(
             [(second, OTHER, "Bleibt stehen", TODAY, BARRED_UNTIL), (first, BANNED_RETYPED, BAN_REASON, TODAY, BARRED_UNTIL)]
         )
 
@@ -198,7 +197,7 @@ class TestTheBansOwnMail:
         async with on_a_clean_list(mongo_replica_set_url) as (database, client):
             await ban(database, client, notify=notify)
             rows = database[Collection.OUTBOX].find({"kind": "ban"})
-            found = [(row["to"], row["data"]["ban_reason"], row["data"]["barred_until_saison_id"]) async for row in rows]
+            found = [(row["to"], row["data"]["ban_reason"], row["data"]["last_day"]) async for row in rows]
 
         assert found == owed
 
@@ -211,7 +210,7 @@ class TestTheCheckASignInAsks:
             await ban(database, client)
 
             found = [
-                await address_is_barred(ban_list_collection=database[Collection.BAN_LIST], address=typed)
+                await address_is_barred(db=database, address=typed)
                 for typed in (BANNED, BANNED_RETYPED, "Zorbanax@BEISPIELSCHULE.EXAMPLE.ORG  ", OTHER)
             ]
 
@@ -226,7 +225,7 @@ class TestLiftingABan:
             await ban(database, client)
             await ban(database, client, email=OTHER, ban_reason="Bleibt stehen")
 
-            await lift(database, client, await id_of(database, BANNED_RETYPED))
+            await lift(database, await id_of(database, BANNED_RETYPED))
 
             found = [str(row["ban_reason"]) for row in await rows_of(database)]
 
@@ -239,7 +238,7 @@ class TestLiftingABan:
             await ban(database, client)
 
             with pytest.raises(DocumentNotFoundError):
-                await lift(database, client, ObjectId("6890a1b2c3d4e5f60794ffff"))
+                await lift(database, ObjectId("6890a1b2c3d4e5f60794ffff"))
 
             found = await database[Collection.BAN_LIST].count_documents({})
 
@@ -253,7 +252,7 @@ class TestTheLogOfABan:
         async with on_a_clean_list(mongo_replica_set_url) as (database, client):
             await ban(database, client)
             banned = await id_of(database, BANNED_RETYPED)
-            await lift(database, client, banned)
+            await lift(database, banned)
 
             rows = await database[Collection.ACTION_LOG].find().sort("_id", 1).to_list(None)
 
@@ -276,7 +275,7 @@ class TestAnErasureLeavesTheListStanding:
             # route that made one.
             pupil = spieler_document(ObjectId(), "Zorbanax", "Mustermann", email=BANNED_RETYPED, birth_date="2009-05-09")
             await database[Collection.SPIELER].insert_one(pupil)
-            await erased(database, client, BANNED, germany_now=NOW)
+            await erased(database, BANNED, germany_now=NOW)
 
             pupils_left, after = await database[Collection.SPIELER].count_documents({"_id": pupil["_id"]}), await rows_of(database)
 

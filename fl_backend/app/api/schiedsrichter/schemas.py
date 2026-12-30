@@ -1,7 +1,7 @@
 from datetime import datetime
-from typing import Annotated, Literal, Self
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field
 
 from app.api.outbox.schemas import FLOutboxStatus
 from app.api.saisons.schemas import FLTeamPageSpiel
@@ -19,10 +19,14 @@ from app.shared.schemas.custom import (
     CustomOptionalDateString,
     CustomVersion,
 )
-from app.shared.schemas.einwilligung import FLSchiedsrichterTextVersions, cite_their_kind
+from app.shared.schemas.einwilligung import FLSchiedsrichterChoices, FLSchiedsrichterTextVersion
 from app.shared.schemas.kontakt import CustomEmail, CustomKontaktName, CustomStoredAddress, FLKontakt, FLKontaktPayload
-from app.shared.schemas.literals import FLConfirmationState, FLEinwilligungScope
+from app.shared.schemas.literals import FLConfirmationState
 from app.shared.schemas.responses import BasePayload, BaseReadModel
+
+
+class FLSchiedsrichterEinwilligung(FLSchiedsrichterChoices, FLEinwilligung):
+    """What a referee agreed to, WhatsApp beside what may be published about them."""
 
 
 class _SchiedsrichterWritable(BaseModel):
@@ -73,10 +77,6 @@ class FLSchiedsrichter(_SchiedsrichterWritable, BaseReadModel):
     id: CustomObjectId = Field(validation_alias="_id", serialization_alias="id")
     # Null while the league has set no fee, as a club's entry holds none.
     default_payment: Annotated[int, Field(ge=0)] | None
-    # On no payload: the save stamps who looked and when on every save moving `schein_expires_on`, and the referees' pass
-    # clears who looked once that day has passed.
-    schein_seen_by: str | None
-    schein_seen_at: datetime | None
     # On no payload: the club whose seat entered the referee, null for the league's entry; a correction keeps it.
     entered_by_team_id: CustomObjectId | None
     # On no payload: deactivation goes through the delete endpoint, which stamps the date itself.
@@ -85,7 +85,7 @@ class FLSchiedsrichter(_SchiedsrichterWritable, BaseReadModel):
     confirmation: FLConfirmation
     # On no payload, each stored null until it holds a value: the create stores no record or birthdate before
     # confirmation.
-    einwilligung: FLEinwilligung | None
+    einwilligung: FLSchiedsrichterEinwilligung | None
     birth_date: CustomOptionalDateString
     # The writes counted so far, which the editor's save sends back.
     version: int
@@ -120,12 +120,6 @@ class FLSchiedsrichterRecord(FLSchiedsrichter, Anchored):
     kontakt: FLSchiedsrichterKontaktRecord
     confirmation: FLSchiedsrichterConfirmationRecord
 
-    @model_validator(mode="after")
-    def _cites_a_schiedsrichters_wordings(self) -> Self:
-        if self.einwilligung is not None:
-            cite_their_kind(self.einwilligung.evidence, FLSchiedsrichterTextVersions)
-        return self
-
 
 type FLScheinState = Literal["valid", "missing"]
 
@@ -151,12 +145,10 @@ class FLSchiedsrichterAdminRow(BaseReadModel):
     schein_state: FLScheinState
 
 
-class FLSchiedsrichterAnswer(BaseReadModel):
-    """What a referee answered through their link, as the administration reads it: the day and the two choices, never the evidence."""
+class FLSchiedsrichterAnswer(FLSchiedsrichterChoices, BaseReadModel):
+    """What a referee answered through their link, as the administration reads it: the day and the choices, never the evidence."""
 
     confirmed_at: CustomDateString
-    scope: FLEinwilligungScope
-    media: bool
 
 
 class FLSchiedsrichterAdmin(FLSchiedsrichterAdminRow):
@@ -170,9 +162,6 @@ class FLSchiedsrichterAdmin(FLSchiedsrichterAdminRow):
     last_name: str | None
     team_id: CustomObjectId | None
     schein_expires_on: CustomOptionalDateString
-    # Who looked at the licence and when, which the editor shows and its save stamps.
-    schein_seen_by: str | None
-    schein_seen_at: datetime | None
     default_payment: int | None
     # The writes counted so far, which the editor's save sends back.
     version: int
@@ -249,19 +238,15 @@ FLSchiedsrichterConfirmationViewResponse = Annotated[
 ]
 
 
-class FLSchiedsrichterConfirmationPayload(BasePayload):
+# Its choices required rather than defaulted: a page omitting one would store this model's answer in place of the person's.
+class FLSchiedsrichterConfirmationPayload(FLSchiedsrichterChoices, BasePayload):
     token: CustomToken
     # The referee's own name and number, which nobody else typed: the entry holds only the address before this answer.
     first_name: CustomKontaktName
     last_name: CustomKontaktName
     phone: str = Field(pattern=PHONE_REGEX)
     birth_date: CustomDateString
-    scope: FLEinwilligungScope
-    # Required rather than defaulted: a page that omitted it would store the model's answer in place
-    # of the person's, and an off switch is an answer.
-    media: bool
-    # The wordings the page showed beside the two choices.
-    text_versions: FLSchiedsrichterTextVersions
+    text_version: FLSchiedsrichterTextVersion
 
 
 class FLSchiedsrichterSingleResponse(BaseReadModel):
@@ -281,7 +266,7 @@ class FLSchiedsrichterSelfPerson(BaseReadModel):
     schiedsrichter_id: CustomObjectId
     # The two names joined: a record served here is confirmed, so it holds both.
     name: CustomNonEmptyString
-    # Their licence's last day as the league saw it, and never who looked.
+    # Their licence's last day as the league saw it.
     schein_expires_on: CustomOptionalDateString
     kontakt: FLKontakt
     birth_date: CustomOptionalDateString = None

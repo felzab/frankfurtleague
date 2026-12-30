@@ -265,9 +265,8 @@ class TestEachKindLandsOnItsCard:
                 ("aufstellung_missing", UNPLAYED),
             ],
             "ergebnisse": [("spielbericht_open", REPORTED), ("ergebnis_missing", UNPLAYED)],
+            "teams": [("kontakt_missing", "Schiller"), ("kader_waiting", "Goethe")],
             "dates": [
-                ("kontakt_missing", "Schiller"),
-                ("kader_waiting", "Goethe"),
                 # The fixtures by day, whatever each lacks.
                 ("vorschlag_open", PROPOSED),
                 # The referee's own decline is a referee missing, one row.

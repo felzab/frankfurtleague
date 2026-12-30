@@ -7,7 +7,7 @@ import {
   buildAddressChangeEmail,
   buildAddressChangeNoticeEmail,
 } from "./addressChangeEmail";
-import { buildCodeEmail } from "./authEmail";
+import { buildAddressCodeEmail, buildCodeEmail } from "./authEmail";
 import { buildBanEmail } from "./banListEmail";
 import {
   buildBewerbungAbsageEmail,
@@ -28,6 +28,7 @@ import {
   buildKaderReleaseEmail,
   buildRegistrierungAbsageEmail,
   buildRegistrierungConfirmationEmail,
+  buildRegistrierungReminderEmail,
 } from "./registrierungEmail";
 import { buildPictureRemovedEmail, buildReportEmail, buildReportNoticeEmail } from "./reportEmail";
 import { buildSchiedsrichterConfirmationEmail } from "./schiedsrichterEmail";
@@ -39,8 +40,7 @@ import {
   buildSpielAwardedEmail,
   buildSpielEinteilungEmail,
   buildSpielEinteilungLiftedEmail,
-  buildSpielErgebnisVoidedEmail,
-  buildSpielKostenbeitragEmail,
+  buildSpielKostenanteilEmail,
   buildSpielNoticeEmail,
   buildSpielReinstatedEmail,
   buildSpielRequestEmail,
@@ -102,13 +102,14 @@ function minted({ token, origin }: Handout): MailLink {
  */
 const MAIL_KINDS: { [A in OutboxKind]: MailBuilder<A> } = {
   sign_in_code: (_data, { secret, origin }) => buildCodeEmail(secretOf(secret), origin),
+  address_code: (data, { secret, origin }) => buildAddressCodeEmail(data, secretOf(secret), origin),
   passkey_added: buildPasskeyEmail,
   passkey_erased: buildPasskeyEmail,
   account_erasure: (_data, { secret, origin }) => buildErasureEmail({ origin, token: secretOf(secret) }),
   schiedsrichter_confirmation: (data, handout) => buildSchiedsrichterConfirmationEmail(data, minted(handout)),
   spiel_request: buildSpielRequestEmail,
   spiel_reminder: buildSpielRequestEmail,
-  spiel_kostenbeitrag: buildSpielKostenbeitragEmail,
+  spiel_kostenanteil: buildSpielKostenanteilEmail,
   spiel_einteilung: buildSpielEinteilungEmail,
   spiel_moved: buildSpielNoticeEmail,
   spiel_cancelled: buildSpielNoticeEmail,
@@ -118,22 +119,21 @@ const MAIL_KINDS: { [A in OutboxKind]: MailBuilder<A> } = {
   aufstellung_reminder: buildAufstellungReminderEmail,
   bericht_reminder: buildBerichtReminderEmail,
   spiel_awarded: buildSpielAwardedEmail,
-  spiel_ergebnis_voided: buildSpielErgebnisVoidedEmail,
   austritt_notice: buildAustrittNoticeEmail,
   austritt_departed: buildAustrittDepartedEmail,
   registrierung_confirmation: (data, handout) => buildRegistrierungConfirmationEmail(data, minted(handout)),
+  registrierung_reminder: buildRegistrierungReminderEmail,
   registrierung_absage: buildRegistrierungAbsageEmail,
   kader_admitted: buildKaderNoticeEmail,
   kader_retired: buildKaderNoticeEmail,
   kader_released: buildKaderReleaseEmail,
-  invitation: (data, handout) => buildInvitationEmail(data, minted(handout)),
+  invitation: buildInvitationEmail,
   kontakt_confirmation: (data, handout) => buildKontaktConfirmationEmail(data, minted(handout)),
   ban: buildBanEmail,
   grant: buildGrantEmail,
   withdrawal_notice: buildWithdrawalNoticeEmail,
-  address_change_link: (data, handout) => buildAddressChangeEmail(data, minted(handout)),
-  // The stop link, minted into the change's `stop.token_hashes`.
-  address_change_notice: (data, handout) => buildAddressChangeNoticeEmail(data, minted(handout)),
+  address_change_link: (_data, handout) => buildAddressChangeEmail(minted(handout)),
+  address_change_notice: (_data, handout) => buildAddressChangeNoticeEmail(minted(handout)),
   address_change_effective: buildAddressChangeEffectiveEmail,
   address_change_discarded: buildAddressChangeDiscardedEmail,
   bewerbung_confirmation: (data, handout) => buildBewerbungConfirmationEmail(data, minted(handout)),

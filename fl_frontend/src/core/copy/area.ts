@@ -1,4 +1,4 @@
-import { catalogue, lineOf, seatsText, textOf } from "../copy";
+import { catalogue, KONTAKT_SEAT_LABEL, lineOf, seatsText, textOf } from "../copy";
 import { formatNumber } from "../format";
 import { COPY } from "./shared";
 
@@ -17,17 +17,21 @@ export const AREA_COPY = catalogue({
   spielTrouble: {
     title: "Probleme am Spieltag?",
     /** For a contact who allowed WhatsApp, whom the league adds to its groups by hand, so the code holds no link to one. */
-    inGroup: "Schreib in die WhatsApp-Gruppe deiner Gruppe.",
+    inSeatGroup: "Schreib in die WhatsApp-Gruppe deiner Gruppe.",
+    /** The same for a referee, who officiates in every Gruppe. */
+    inSchiedsrichterGroup: "Schreib in die WhatsApp-Gruppe der Liga.",
     /** Around the league's address, which the page sets as its link. */
     byMail: (league: TextLink<Words>) => ["Schreib an ", league, "."] as const,
   },
 
   team: {
-    accountLine: (shorthand: Words, seats: readonly FLKontaktSeat[]) => lineOf([textOf(shorthand), seatsText(seats)]),
+    accountLine: (shorthand: Words, seats: readonly FLKontaktSeat[]) => lineOf([textOf(shorthand), seatsText(seats, KONTAKT_SEAT_LABEL)]),
     /** A team's proposal moves nothing until the league saves a date. */
     declineConsequence: `${LEAGUE_DECIDES}.`,
-    /** A lapsed answer's and a waiting proposal's line: the date and its line-up deadline hold until the league moves it. */
+    /** A waiting proposal's line: the date and its line-up deadline hold until the league moves it. */
     leagueDecides: LEAGUE_DECIDES,
+    /** A lapsed answer's line, whose row still holds „Zusagen“. */
+    lateAgreement: "Zusage noch bis zum Anpfiff möglich",
     /** Why a match answer and an admission stay locked to the Trainer's seat alone: the two seats signing for the team act. */
     signatoriesOnly: `Nur für ${seatsText(["ansprechperson", "stellvertretung"])}`,
     /** The squad's rows the cap counts, against the cap. */
@@ -37,6 +41,7 @@ export const AREA_COPY = catalogue({
 
     registrierung: {
       search: COPY.shared.search(COPY.page.registrierungen),
+      copyLink: "Registrierungslink kopieren",
       /** Around the league's address, which the page sets as its link. */
       linkFromLeague: (league: TextLink<Words>) => ["Den Registrierungslink schickt die Liga, erreichbar unter ", league, "."] as const,
       /** The registration's address is a stored person's, of the same name and birthdate. */
@@ -65,6 +70,8 @@ export const AREA_COPY = catalogue({
       colour: { gelb: "Gelb", gelb_rot: "Gelb-Rot", rot: "Rot" } satisfies Record<FLCardColour, string>,
       /** A goal's or a card's side as its column head: the player's own club, an own goal's too. */
       spielerTeam: "Team des Spielers",
+      /** The choice, last in the list, for a goal or a card whose player nobody recognised. */
+      notRecognised: "Nicht erkannt",
       /** The save's note in the place of „Gespeichert“. */
       withLeague: "Liegt der Liga vor",
       /** A goal's or a card's row, counting the rows from 1. */

@@ -4,6 +4,7 @@ import { useRef, useState, useTransition } from "react";
 
 import { COPY } from "@/core/copy/shared";
 
+import { AddressWords, addressWords } from "./AddressWords";
 import { Button } from "./Button";
 import { cardSurface, rowHeight, stacked } from "./cardStyles";
 import { ConfirmDialog } from "./ConfirmDialog";
@@ -18,7 +19,7 @@ import { boxHead, dangerEdge, SectionTitle } from "./Section";
 import { SideActs } from "./SideActs";
 import { toastAnswer } from "./Toast";
 import { tv } from "./tv";
-import { statusOf, useFormAction } from "./useFormAction";
+import { useFormAction } from "./useFormAction";
 import { usePasskeyTouch } from "./usePasskeyTouch";
 
 import type { ActionAnswer, DryRunAction } from "@/core/action";
@@ -56,6 +57,8 @@ type AccountAct = (
   rules?: BoxRules;
   /** The toast's title once it is done, where its answer brings no note. */
   done: Copy;
+  /** What the box shows next once it is done, by what it posted. */
+  after?: (posted: FormData) => void;
   /** Why the act cannot run on the box's present state, the button saying why. */
   locked?: Copy;
 } & (
@@ -78,60 +81,44 @@ type AccountAct = (
       }
   );
 
-function carried({ run, carry, touch }: Pick<AccountAct, "run" | "carry" | "touch">): Run {
-  const posted = touch === undefined ? carry : { ...carry, holder: touch.holder };
-  return async (formData, dryRun) => {
-    for (const [name, value] of Object.entries(posted ?? {})) formData.set(name, value);
-    return dryRun === true ? run(formData, dryRun) : run(formData);
-  };
-}
+/** Sends the box's act, whose every field and carried value the form holds. */
+const sending =
+  ({ run }: Pick<AccountAct, "run">): Run =>
+  (formData, dryRun) =>
+    dryRun === true ? run(formData, dryRun) : run(formData);
 
 /** A done act says itself in a toast, and a passing dry run says nothing, as the act has yet to run. */
-function runOf(act: Pick<AccountAct, "run" | "carry" | "touch" | "done">): Run {
-  const run = carried(act);
+function runOf(act: Pick<AccountAct, "run" | "done" | "after">): Run {
   return async (formData, dryRun) => {
-    const answered = await run(formData, dryRun);
+    const answered = await sending(act)(formData, dryRun);
     // A refusal stands in the box's line.
-    if (answered.ok && dryRun !== true) toastAnswer(answered, act.done);
+    if (answered.ok && dryRun !== true) {
+      toastAnswer(answered, act.done);
+      act.after?.(formData);
+    }
     return answered;
   };
 }
 
-function useAct(act: AccountAct) {
-  const touched = usePasskeyTouch(act.touch !== undefined);
-  const { answer, submit, block, isBlocked, isPending } = useFormAction(
-    touched(runOf(act), act.dryRun === true ? { dryRunFirst: true } : undefined),
-    { resetOnLeave: true },
-  );
-  const status = statusOf(answer, isBlocked, isPending);
-  return { send: submit, block, status, answer, isBusy: isPending };
-}
-
-const box = tv({
-  slots: {
-    root: cardSurface({ class: "overflow-hidden" }),
-    description: "text-sm text-fg-muted",
-  },
-});
+const box = tv({ base: cardSurface({ class: "overflow-hidden" }) });
 
 /**
  * One box of a Konto page, whose footer's line holds a refusal alone, a done act saying itself in a toast so that the
  * line takes no row a phone's page would move by.
  */
 export function AccountBox(props: { title: Words; description: Copy; act: AccountAct | undefined; children?: ReactNode }) {
-  const slots = box();
+  const held = boxHead({ ruled: props.children !== undefined });
   const danger = props.act !== undefined && "confirm" in props.act.button && props.act.button.confirm.tone === "danger";
   const words = (
     <>
       <SectionTitle
         text={props.title}
-        {...(danger ? { tone: "danger" } : {})}
+        tone={danger ? "danger" : undefined}
       />
-      <p className={slots.description()}>{props.description}</p>
+      <p className={held.description()}>{props.description}</p>
     </>
   );
 
-  const held = boxHead({ ruled: props.children !== undefined });
   const part = useRef<HTMLElement>(null);
   return (
     // A row's act that removes its row leaves the focus on the box's first control, and on its title where the act took
@@ -140,7 +127,7 @@ export function AccountBox(props: { title: Words; description: Copy; act: Accoun
       {props.act === undefined ? (
         <section
           ref={part}
-          className={slots.root()}>
+          className={box()}>
           <div className={held.head()}>{words}</div>
           {props.children !== undefined && (
             <div className={held.content()}>
@@ -174,29 +161,30 @@ function ActBox({
   danger: boolean;
   children?: ReactNode;
 }) {
-  const slots = box();
   // The footer's own hairline parts a box with nothing under its head from the footer.
   const held = boxHead({ ruled: children !== undefined });
-  const { send, block, status, answer, isBusy } = useAct(act);
-  const form = useRef<HTMLFormElement>(null);
+  const touched = usePasskeyTouch(act.touch !== undefined);
+  const { form, status, isPending } = useFormAction(touched(runOf(act), act.dryRun === true ? { dryRunFirst: true } : undefined), {
+    resetOnLeave: true,
+  });
+  const element = useRef<HTMLFormElement>(null);
   const locked = useLocked(act.locked);
 
   // A question's act runs inside the question, which shows its refusal, words a throw and raises the one toast of a
   // done act: its note, else the box's word.
-  const confirmed = () => carried(act)(new FormData(form.current ?? undefined));
+  const confirmed = () => sending(act)(new FormData(element.current ?? undefined));
 
   return (
     <section
       ref={ref}
-      className={slots.root(danger ? { class: dangerEdge() } : {})}>
+      className={box(danger ? { class: dangerEdge() } : {})}>
       <HeldForm
-        ref={form}
-        fieldErrors={answer !== null && !answer.ok ? answer.fieldErrors : undefined}
+        {...form}
+        ref={element}
         rules={act.rules ?? {}}
-        onBlock={block}
+        carry={{ ...act.carry, ...act.touch }}
         // A locked act's button is a plain one, but Enter in a lone field submits a form with no submit button.
-        isBusy={isBusy || locked !== undefined}
-        onSend={send}>
+        isBusy={isPending || locked !== undefined}>
         <div className={held.head()}>{words}</div>
         {children !== undefined && (
           <div className={held.content()}>
@@ -211,7 +199,7 @@ function ActBox({
               variant={act.button.variant ?? "secondary"}
               type="submit"
               label={act.button.label}
-              isBusy={isBusy}
+              isBusy={isPending}
               locked={locked}
             />
           ) : (
@@ -219,7 +207,7 @@ function ActBox({
               question={act.button.confirm}
               onConfirm={confirmed}
               done={act.done}
-              trigger={{ label: COPY.shared.withObject(act.button.confirm.subject, act.button.confirm.verb), isBusy, locked }}
+              trigger={{ label: COPY.shared.withObject(act.button.confirm.subject, act.button.confirm.verb), isBusy: isPending, locked }}
             />
           )}
         </FormFooter>
@@ -228,12 +216,14 @@ function ActBox({
   );
 }
 
-/** A box's sentence around a record's own value, such as an address, which it sets semibold. */
+/** A box's sentence around an address, which it sets semibold. */
 export function AccountSentence({ sentence: [before, record, after] }: { sentence: readonly [Copy, RecordText, Copy] }) {
   return (
     <p className="text-sm text-fg">
       {before}
-      <strong className="font-semibold break-all">{record.record}</strong>
+      <strong className={addressWords({ class: "font-semibold" })}>
+        <AddressWords address={record.record} />
+      </strong>
       {after}
     </p>
   );
@@ -301,7 +291,7 @@ function Row({ record }: { record: AccountRow }) {
       label: COPY.shared.verb[remove.verb],
       tone: "danger",
       isBusy: isRemoving,
-      ...(remove.locked === undefined ? {} : { locked: remove.locked }),
+      locked: remove.locked,
       onPress: () => setAsking(true),
     },
   ];
@@ -326,17 +316,21 @@ function Row({ record }: { record: AccountRow }) {
           </Dialog>
         )}
         <ConfirmDialog
-          question={{
-            verb: remove.verb,
-            subject: remove.subject,
-            consequence: remove.consequence,
-            // The row itself, its name over its grey line, so that a press in the wrong row is seen before it deletes.
-            facts: [{ label: remove.subject, value: { record: `${record.name.record}\n${record.detail}` } }],
-            tone: "danger",
-          }}
-          {...(remove.touch === undefined ? {} : { touch: true })}
+          question={
+            isAsking
+              ? {
+                  verb: remove.verb,
+                  subject: remove.subject,
+                  consequence: remove.consequence,
+                  // The row itself, its name over its grey line, so that a press in the wrong row is seen before it deletes.
+                  facts: [{ label: remove.subject, value: { record: `${record.name.record}\n${record.detail}` } }],
+                  tone: "danger",
+                }
+              : null
+          }
+          touch={remove.touch}
           onConfirm={remove.run}
-          open={{ isOpen: isAsking, onOpenChange: setAsking }}
+          onClose={() => setAsking(false)}
           transition={removing}
         />
       </SideActs>

@@ -6,7 +6,6 @@ from typing import Any
 from app.api.bewerbungen.services import form_window_state
 from app.api.saisons.schedule import knockout_phases_for, qualifier_count, schedule_for
 from app.api.saisons.schemas import (
-    FIRST_SAISON_YEAR,
     MAX_TEAMS_PER_GRUPPE,
     MIN_TEAMS_PER_GRUPPE,
     FLLandingOpeningSpiel,
@@ -22,7 +21,7 @@ from app.api.saisons.schemas import (
     FLStagesSpieltag,
     saison_start,
 )
-from app.api.spiele.schemas import KNOCKOUT_PHASES, FLSpielCommon, FLSpielJoinedInternal, FLSpielTeamFieldJoinedInternal
+from app.api.spiele.schemas import KNOCKOUT_PHASES, FLSpielCommon, FLSpielJoinedInternal, FLSpielTeamFieldJoinedInternal, is_unplayed
 from app.api.spiele.services import podium_of, winner_and_loser
 from app.api.spieltage.schemas import FLSpieltag
 from app.api.spieltage.services import find_next_spieltag, order_spieltage
@@ -128,13 +127,14 @@ type DecidedPodium = tuple[
 
 
 def decided_podium(finale: Sequence[FLSpielJoinedInternal]) -> DecidedPodium | None:
-    """A season's four places once all four are in, else `None`, a place decided after its club left holding a `None` side."""
+    """A season's four places once the final has its winner and nothing of the Finale is left to play, a vacant place holding `None`."""
 
-    match [side for _, side in podium_of(finale)]:
-        case [first_place, second_place, third_place, fourth_place]:
-            return (first_place, second_place, third_place, fourth_place)
-        case _:
-            return None
+    places = dict(podium_of(finale))
+    # The final alone names the champion, so a match for third place called off or left level leaves its two places vacant.
+    if 1 not in places or any(is_unplayed(ergebnis=spiel.ergebnis, sonderereignis=spiel.sonderereignis) for spiel in finale):
+        return None
+
+    return (places[1], places[2], places.get(3), places.get(4))
 
 
 def public_podium(finale: Sequence[FLSpielJoinedInternal]) -> FLPodium | None:
@@ -155,6 +155,7 @@ def find_stage_now(
     # Finished, or its four places in.
     over: bool,
     bewerbung: FLStagesBewerbung | None,
+    drawn: bool,
     # `None` where no match is left to play.
     next_spieltag: FLSpieltag | None,
     today: str,
@@ -177,6 +178,10 @@ def find_stage_now(
     # A registration never opened is still ahead until the start, where the first matchday would read as it being over.
     if registrierung is None and not has_started(start_date=saison.start_date, today=today):
         return FLStageNow(stage="registrierung", running=False)
+
+    if not drawn:
+        # A draw taken back is still ahead, and no answer would read as a season played to its end.
+        return FLStageNow(stage="spieltag", running=False)
 
     if next_spieltag is None:
         return None
@@ -213,7 +218,7 @@ def compose_stages(
     over = saison.status == "past" or reached is not None
     open_ids = set() if over else {spieltag_id for spieltag_id, day in unplayed if day is None or today <= day}
     next_spieltag = find_next_spieltag(shown, unplayed=unplayed, today=today)
-    now = find_stage_now(saison=saison, over=over, bewerbung=bewerbung, next_spieltag=next_spieltag, today=today)
+    now = find_stage_now(saison=saison, over=over, bewerbung=bewerbung, drawn=bool(shown), next_spieltag=next_spieltag, today=today)
     now_id = next_spieltag.id if next_spieltag is not None and now is not None and now.stage == "spieltag" else None
 
     return FLSaisonStagesResponse(
@@ -238,12 +243,6 @@ def compose_stages(
     )
 
 
-def next_saison_id(newest_id: str | None) -> str:
-    """The id the create mints: the year after the newest stored season's, or the league's first where none is stored."""
-
-    return str(FIRST_SAISON_YEAR) if newest_id is None else str(int(newest_id) + 1)
-
-
 def find_saison_create_refusal(*, future_stands: bool) -> APIError | None:
     """`create_saison_future_stands`, with no path: a planned season stands, so the next one is already made."""
 
@@ -251,6 +250,28 @@ def find_saison_create_refusal(*, future_stands: bool) -> APIError | None:
         return None
 
     return APIError(HTTPStatus.CONFLICT, Code.CREATE_SAISON_FUTURE_STANDS)
+
+
+def find_saison_year_refusal(
+    *, start_date: str, end_date: str, first_year: int, last_year: int, kept: Sequence[str] = ()
+) -> tuple[FieldFault, ...]:
+    """`saison_outside_year` on each day outside these years, save on a box of `kept`, whose stored day the save leaves.
+
+    A season's id is the year it is played in, and what belongs to it is deleted by that year, so its two days stand in it.
+    """
+
+    def fault(box: str, bounds: dict[str, Bound]) -> FieldFault:
+        return FieldFault(path=(box,), code=Code.SAISON_OUTSIDE_YEAR, status=HTTPStatus.UNPROCESSABLE_CONTENT, bounds=bounds)
+
+    earliest, latest = f"{first_year}-01-01", f"{last_year}-12-31"
+
+    return faults_of(
+        (
+            fault("start_date", {"earliest": earliest}) if start_date < earliest and "start_date" not in kept else None,
+            fault("start_date", {"latest": latest}) if start_date > latest and "start_date" not in kept else None,
+            fault("end_date", {"latest": latest}) if end_date > latest and "end_date" not in kept else None,
+        )
+    )
 
 
 def find_saison_start_refusal(*, stored_start_date: str, proposed_start_date: str, taken_place: bool) -> FieldFault | None:
@@ -262,22 +283,6 @@ def find_saison_start_refusal(*, stored_start_date: str, proposed_start_date: st
     bounds: dict[str, Bound] = {"latest": stored_start_date} if proposed_start_date > stored_start_date else {"earliest": stored_start_date}
 
     return FieldFault(path=("start_date",), code=Code.SAISON_START_TAKEN_PLACE, status=HTTPStatus.CONFLICT, bounds=bounds)
-
-
-def find_saison_start_austritt_refusal(*, stored_start_date: str, proposed_start_date: str, austritt_stored: bool) -> FieldFault | None:
-    """Why moving this season's start later must be refused, or `None`: a club's exit is stored.
-
-    An exit is recorded only from the start date (`austritt_before_saison_start`); a start moved later would make the
-    season read as unstarted again and reopen the group swap, which would then field a club that has left. An earlier
-    start, or the stored one resubmitted, passes. `latest` is the latest start the save may set: the stored one.
-    """
-
-    if not austritt_stored or proposed_start_date <= stored_start_date:
-        return None
-
-    return FieldFault(
-        path=("start_date",), code=Code.SAISON_START_AUSTRITT_STORED, status=HTTPStatus.CONFLICT, bounds={"latest": stored_start_date}
-    )
 
 
 def find_saison_past_refusal(*, saison_status: str) -> APIError | None:
@@ -561,9 +566,10 @@ RECORDED_FACT_FIELDS: tuple[str, ...] = (
     "team2_quelle",
     "ergebnis",
     "sonderereignis",
-    "spielort.spielort_id",
-    "schiedsrichter.schiedsrichter_id",
 )
+
+# The projection `holds_a_booking` reads.
+BOOKING_FIELDS: tuple[str, ...] = ("spielort.spielort_id", "schiedsrichter.schiedsrichter_id")
 
 # The one phase the draw fills the sides of; every other it wires and leaves empty.
 DRAWN_HOLDING_ITS_SIDES: FLSaisonPhase = "gruppenphase"
@@ -585,7 +591,7 @@ def _a_side_is_off_the_spielplan(spiel: Mapping[str, Any]) -> bool:
 
 
 def holds_a_recorded_fact(spiel: Mapping[str, Any]) -> bool:
-    """Whether anything but a date has been entered against this fixture since the draw wrote it."""
+    """Whether anything but a date or a booking has been entered against this fixture since the draw wrote it."""
 
     if spiel.get("ergebnis") is not None or spiel.get("sonderereignis") is not None:
         return True
@@ -594,12 +600,15 @@ def holds_a_recorded_fact(spiel: Mapping[str, Any]) -> bool:
     if (spiel.get("team1") or {}).get("tore") is not None or (spiel.get("team2") or {}).get("tore") is not None:
         return True
 
-    if _a_side_is_off_the_spielplan(spiel):
-        return True
+    return _a_side_is_off_the_spielplan(spiel)
 
-    # A referee's booking by its block, never its id: one naming nobody keeps a played match's fee once its referee was
-    # erased, and is a record all the same.
-    return (spiel.get("spielort") or {}).get("spielort_id") is not None or spiel.get("schiedsrichter") is not None
+
+def holds_a_booking(spiel: Mapping[str, Any]) -> bool:
+    """Whether this fixture books a ground or a referee, which an undraw gives up with it."""
+
+    return (spiel.get("spielort") or {}).get("spielort_id") is not None or (
+        (spiel.get("schiedsrichter") or {}).get("schiedsrichter_id") is not None
+    )
 
 
 def lacks_its_winner(spiel: FLSpielCommon) -> bool:
@@ -681,14 +690,21 @@ def find_berichte_refusal(*, berichte: int) -> APIError | None:
     return APIError(HTTPStatus.CONFLICT, Code.SPIELPLAN_BERICHTE_SUBMITTED)
 
 
-def find_undraw_refusal(*, saison_status: str, recorded_spiele: int) -> APIError | None:
-    """Why removing this season's Spielplan must be refused, or `None`: the season is not `future`, or something is recorded against it."""
+def find_undraw_refusal(*, saison_status: str, started: bool, recorded_spiele: int) -> APIError | None:
+    """Why removing this season's Spielplan must be refused, or `None`: the season is under way or over, or a match of it is recorded.
+
+    A booked ground or referee is no record: it goes with the match, and who was told of the match is told so.
+    """
+
+    # A planned season is under way on no day: nothing of it was asked or played before its activation.
+    if saison_status == "past" or (saison_status == "active" and started):
+        return APIError(HTTPStatus.CONFLICT, Code.SPIELPLAN_UNDRAW_OUTSIDE_ITS_WINDOW)
+
+    if recorded_spiele > 0:
+        return APIError(HTTPStatus.CONFLICT, Code.SPIELPLAN_SPIELE_RECORDED)
 
     # A season already undrawn passes and removes nothing, rather than refusing.
-    if saison_status == "future" and recorded_spiele == 0:
-        return None
-
-    return APIError(HTTPStatus.CONFLICT, Code.SPIELPLAN_UNDRAW_OUTSIDE_ITS_WINDOW)
+    return None
 
 
 def find_gruppe_swap_refusal(
@@ -700,12 +716,12 @@ def find_gruppe_swap_refusal(
     # way a fixture is a record of who played it. Before the start the save refuses a result
     # (`ergebnis_before_saison_start`), which keeps records out of what the rewrite moves.
     started: bool,
+    departed: bool,
 ) -> APIError | None:
     """Why exchanging these two clubs' groups must be refused, or `None`.
 
-    **The order is the argument**: it narrows from "not a swap" through the season. The season's start is the one lock,
-    an exit is recorded only from it (`austritt_before_saison_start`) and the start never moves later past a stored one
-    (`saison_start_austritt_stored`), so the fixtures an exchange rewrites never field a club that has left.
+    **The order is the argument**: it narrows from "not a swap" through the season to its clubs. One that has left keeps
+    its group, or the matches the exchange rewrites would field it against clubs its exit never told.
     """
 
     # A side in no group is no swap, and nor is one club named on both sides, which reads its one group twice.
@@ -717,5 +733,8 @@ def find_gruppe_swap_refusal(
 
     if started:
         return APIError(HTTPStatus.CONFLICT, Code.SWAP_SAISON_STARTED)
+
+    if departed:
+        return APIError(HTTPStatus.CONFLICT, Code.SWAP_TEAM_DEPARTED)
 
     return None

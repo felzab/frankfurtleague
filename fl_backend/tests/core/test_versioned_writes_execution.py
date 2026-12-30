@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 from bson import ObjectId
-from pymongo import AsyncMongoClient, ReturnDocument
+from pymongo import AsyncMongoClient
 from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.database import AsyncDatabase
 
@@ -20,6 +20,7 @@ from app.core.crud import (
     patch_past_the_version_in_db,
     post_one_to_db,
     pull_and_anchor_one_in_db,
+    save_one_in_db,
 )
 from app.core.exceptions import APIError
 from app.core.transactions import transaction_session
@@ -61,23 +62,22 @@ async def stored(database: AsyncDatabase, spiel_id: ObjectId) -> Mapping[str, An
     return await the_row(database, Collection.SPIELE, {"_id": spiel_id})
 
 
-async def save(database: AsyncDatabase, update: dict[str, Any], *, expected_version: int | None = None) -> None:
-    await patch_one_in_db(
-        collection=database[Collection.SPIELE],
-        db_filter={"_id": FIRST},
-        update=update,
-        expected_version=expected_version,
-        session=None,
-        return_document=ReturnDocument.AFTER,
-    )
+async def write(database: AsyncDatabase, time: str) -> None:
+    await patch_one_in_db(collection=database[Collection.SPIELE], db_filter={"_id": FIRST}, update={"$set": {"time": time}}, session=None)
 
 
 class TestASaveNamingItsVersion:
     async def test_a_save_on_a_version_another_write_raised_is_refused_and_writes_nothing(self, mongo_replica_set_url: str):
         async with on_two_spiele(mongo_replica_set_url) as database:
-            await save(database, {"$set": {"time": "18:00:00"}})
+            await write(database, "18:00:00")
             with pytest.raises(APIError) as refused:
-                await save(database, {"$set": {"time": "19:00:00"}}, expected_version=0)
+                await save_one_in_db(
+                    collection=database[Collection.SPIELE],
+                    db_filter={"_id": FIRST},
+                    update={"$set": {"time": "19:00:00"}},
+                    expected_version=0,
+                    session=None,
+                )
 
             after = await stored(database, FIRST)
 
@@ -86,9 +86,9 @@ class TestASaveNamingItsVersion:
 
 
 class TestEveryOtherWrite:
-    async def test_a_save_naming_no_version_writes_and_raises_it(self, mongo_replica_set_url: str):
+    async def test_a_write_naming_no_version_writes_and_raises_it(self, mongo_replica_set_url: str):
         async with on_two_spiele(mongo_replica_set_url) as database:
-            await save(database, {"$set": {"time": "18:00:00"}})
+            await write(database, "18:00:00")
 
             after = await stored(database, FIRST)
 
@@ -122,8 +122,8 @@ PRESSES = {
     "a consent press": (
         Collection.SPIELER,
         documents.spieler_document(PUPIL, "Lina", "Albers", version=0),
-        {"einwilligung.media": False},
-        {"einwilligung.media": True},
+        {"einwilligung.website_media": False},
+        {"einwilligung.website_media": True},
         {"first_name": "Lina-Marie"},
     ),
     "a seat's confirmation": (
@@ -159,13 +159,8 @@ class TestAWritePastTheVersion:
             read_at = record[VERSION_FIELD]
             # Pressed again, the press matches nothing, its filter naming the state the first one moved.
             pressed = [await press(client, database), await press(client, database)]
-            saved = await patch_one_in_db(
-                collection=database[name],
-                db_filter={"_id": record["_id"]},
-                update={"$set": edited},
-                expected_version=read_at,
-                session=None,
-                return_document=ReturnDocument.AFTER,
+            saved = await save_one_in_db(
+                collection=database[name], db_filter={"_id": record["_id"]}, update={"$set": edited}, expected_version=read_at, session=None
             )
 
         def at(path: str) -> Any:

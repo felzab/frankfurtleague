@@ -11,7 +11,6 @@ import type { NextRequest } from "next/server";
 
 const MAILED_LINK_ROUTES = [
   ROUTES.accountErasure,
-  ROUTES.registrierung,
   ROUTES.addressChangeConfirmation,
   ROUTES.kontaktConfirmation,
   ROUTES.schiedsrichterConfirmation,
@@ -22,7 +21,7 @@ const MAILED_LINK_ROUTES = [
 export type MailedLinkRoute = (typeof MAILED_LINK_ROUTES)[number];
 
 /**
- * Every page whose address carries a token, a mailed link's or a team's registration link handed on. Each carries a
+ * Every page a mail opens for one person. Each link carries a
  * live token that the browser's history, a referrer, the sign-in's return address or Turnstile's script would otherwise
  * keep or pass on. The proxy swaps the token for a cookie on the first request, so no address such a page renders
  * under holds it. The proxy's `config` spells the same paths in its matcher, which takes literals alone.

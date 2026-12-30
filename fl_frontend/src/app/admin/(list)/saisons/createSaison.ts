@@ -13,7 +13,7 @@ const CreateSaisonForm = z.object({
   end_date: shape.end_date,
 });
 
-/** The backend names the season and carries on the newest one's rules, so the form sends its two days alone. */
+/** The backend names the season by its days' year and carries on the newest one's rules, so the form sends its two days alone. */
 export const createSaison = action({
   lane: "admin",
   name: "createSaison",

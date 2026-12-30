@@ -2,6 +2,7 @@ import { catalogue, spieltagName } from "../copy";
 import { COPY } from "./shared";
 
 import type { RecordText, TextLink } from "../copy";
+import type { FLKontaktSeat } from "../generated/client/types";
 
 const SIGN_IN_WITH_PASSKEY = "Mit Passkey anmelden";
 // Konto's set-up composes the same words, so one act reads one label on both pages.
@@ -16,11 +17,23 @@ export const PUBLIC_COPY = catalogue({
     stufengroesseDescription: "Wie viele im Abi-Jahrgang sind",
     /** Each seat confirms for one person, which a shared inbox would let one person do for two. */
     ownAddress: "Die eigene Adresse der Person",
-    seatCovered: "Übernimmt die Trainerin oder der Trainer.",
+    /** Who coaches the team: somebody named here, or one of the two named above it. */
+    trainer: {
+      label: "Wer trainiert das Team?",
+      another: "Eine weitere Person",
+      ansprechperson: "Die Ansprechperson",
+      stellvertretung: "Die Stellvertretung",
+    },
+    /** Under a seat's name: what whoever is named there takes on, which the form's sender may not know. */
+    seatDuty: {
+      ansprechperson: "Unterschreibt den Vertrag, sagt Spiele zu und nimmt Spielerinnen und Spieler auf.",
+      stellvertretung: "Unterschreibt mit und hat dieselben Aufgaben wie die Ansprechperson.",
+      trainer: "Bekommt die E-Mails des Teams und kann seine Aufstellungen eintragen.",
+    } satisfies Record<FLKontaktSeat, string>,
     /** A promise the form makes, which the privacy record states. */
     addressPublic: "Steht nach der Zusage öffentlich auf der Teamseite",
     trikotSetDescription: "Anzahl und Farbe",
-    goodSpielerDescription: "Aktiv, mindestens Verbandsliga",
+    goodSpielerDescription: "Aktive Vereinsspielerinnen und -spieler",
     wunschgegnerDescription: `Für den ${spieltagName(1)}`,
     /** The sentence above the submit, around the privacy notice's link. */
     notice: (link: TextLink) => ["Jede Kontaktperson bestätigt ihren Eintrag per E-Mail, mehr unter ", link, "."] as const,
@@ -63,6 +76,8 @@ export const PUBLIC_COPY = catalogue({
     /** A barred address and one holding no record meet one sentence, so nobody can probe the ban list. */
     refusal: {
       codeWrong: "Falsch oder nicht mehr gültig",
+      /** The code itself is used up, so waiting helps nobody. */
+      codeSpent: "Zu viele Versuche. Fordere einen neuen Code an.",
       noRecord: "Mit dieser Adresse ist keine Anmeldung möglich.",
     },
   },

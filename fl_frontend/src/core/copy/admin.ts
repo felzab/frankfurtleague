@@ -10,7 +10,7 @@ import {
   GRANT,
   GRUPPE,
   K_O_RUNDE,
-  KONTAKT_SEAT_LONG_FORM,
+  KONTAKT_SEAT_LABEL,
   KONTAKTPERSONEN,
   lineOf,
   LOCK,
@@ -31,12 +31,12 @@ import {
   VALID_UNTIL,
   waitWords,
 } from "../copy";
-import { formatEuro, formatInstantShort, formatList, formatNumber, formatPeriod } from "../format";
+import { formatDate, formatEuro, formatInstantShort, formatList, formatNumber, formatPeriod } from "../format";
 import { COPY } from "./shared";
 
 import type { Copy, Wait, Words } from "../copy";
 import type { CalendarDay } from "../format";
-import type { Code, FLAction, FLAddressChangeWaitsOn, FLKontaktSeat, FLWithdrawalChoice } from "../generated/client/types";
+import type { Code, FLAction, FLAddressChangeWaitsOn, FLEinwilligungChoice, FLKontaktSeat } from "../generated/client/types";
 
 const RETIREMENT = "Stilllegung";
 const CONFIRMATIONS = "Bestätigungen";
@@ -48,9 +48,6 @@ const WITHDRAWAL_ENTERED = "Widerruf eingetragen";
 const SEAT_CHANGED = "Sitz geändert";
 const PHOTO_REMOVED = "Foto entfernt";
 const LOGO_REMOVED = "Logo entfernt";
-const NAMING = "Namensnennung";
-const MEDIA = "Fotos und Videos";
-const WHATSAPP = "WhatsApp";
 // A state's day as a label, „Bestätigt am“, the day standing in the value beside it.
 const labelOnDay = (state: Copy) => `${state} am`;
 const LOG_ENTRIES = "Einträge";
@@ -58,8 +55,6 @@ const PERIOD = "Zeitraum";
 const UNENTSCHIEDEN = "Unentschieden";
 // The season settings' box that replaces a club, which an exit locked before the start names.
 const REPLACEMENT = "Ersatz";
-// The seats in a tooltip's five words, the Trainer's in the masculine a tight label allows.
-const SEAT_SHORT_FORM = { ...KONTAKT_SEAT_LONG_FORM, trainer: "Trainer" } as const satisfies Record<FLKontaktSeat, string>;
 
 /** The administration's own words, which no page outside it reads. */
 export const ADMIN_COPY = catalogue({
@@ -73,13 +68,12 @@ export const ADMIN_COPY = catalogue({
     zusage: "Zusage",
     /** Which of the row's open parties agreed: one segment each. */
     zusageFrom: "Zusage von",
-    /** A fixture's save that would delete a later match's result, a question only the match editor asks. */
-    voidsLater: "Das löscht ein späteres Ergebnis.",
   },
 
   spielort: {
     /** The record as a danger box's sentence names it. */
     withArticle: "Der Spielort",
+    noteDescription: "Ohne Namen, denn der Text steht auf der Seite jedes Spiels hier und in den E-Mails dazu.",
     search: COPY.shared.search(COPY.page.adminSpielorte),
     /** Under the rent once changed while matches to come are booked there: each keeps the rent it was booked at. */
     mietpreisReach: "Angesetzte Spiele behalten ihren Mietpreis",
@@ -132,7 +126,7 @@ export const ADMIN_COPY = catalogue({
   /** The day a link's last mail went. */
   sentOn: labelOnDay(COPY.shared.state.linkSent),
   /** Named by the act that closes it, since the season's chip still reads „Geplant“ between the switch and its start. */
-  onlyPlanned: "Nur vor der Umstellung",
+  onlyPlanned: "Nur vor der Aktivierung",
   departed: "Aus der Saison ausgeschieden",
   /** Why a squad row cannot return: a replacement took its club out of the season. */
   teamNotInSaison: "Team nicht in der Saison",
@@ -151,8 +145,6 @@ export const ADMIN_COPY = catalogue({
     scheinValidUntil: VALID_UNTIL,
     /** Why the day is typed rather than a picture uploaded: only the app's live view proves the licence. */
     scheinSeenLive: "Live in der DFBnet-App gesehen, kein Screenshot",
-    /** The look's day and the administrator who looked, the value beside it. */
-    scheinSeen: "Gesehen",
   },
 
   saison: {
@@ -170,9 +162,9 @@ export const ADMIN_COPY = catalogue({
     gruppentausch: "Gruppentausch",
     replacement: REPLACEMENT,
     invitations: "Registrierungslinks",
+    activation: "Aktivierung",
     /** Never „Spielplan“, which titles the box above it, nor the bare „Löschung“, a person's erasure. */
-    dangerBox: (spielplan: boolean, activation: boolean) =>
-      spielplan && activation ? "Spielplanlöschung und Umstellung" : spielplan ? "Spielplanlöschung" : "Umstellung",
+    spielplanDeletion: "Spielplanlöschung",
 
     winPoints: SIEG,
     drawPoints: UNENTSCHIEDEN,
@@ -199,6 +191,8 @@ export const ADMIN_COPY = catalogue({
     bewerbungPaused: "Bewerbung pausiert",
 
     deleteConsequence: "Alle Spieltage und Spiele werden gelöscht.",
+    /** The matches a deletion takes a booking from, their count beside it. */
+    spieleBooked: "Mit Spielort oder Schiedsrichter",
 
     outgoing: "Ausscheidendes Team",
     incoming: "Nachrückendes Team",
@@ -224,9 +218,8 @@ export const ADMIN_COPY = catalogue({
     /** The registration end's warn-hue consequence while it is today or past, by the day after the end. */
     registrierungEndsToday: COPY.shared.nomineeFrom,
 
-    onto: (saison: string) => `Auf ${saisonNameBound(saison)}`,
-    /** By the season the switch closes for good, after which a pupil whose last squad is older falls due for erasure. */
-    activateConsequence: (left: string) => `Die ${saisonNameBound(left)} ist dann abgeschlossen, und wer zuletzt davor spielte, wird gelöscht.`,
+    /** By the season the activation closes for good. */
+    activateConsequence: (left: string) => `Die ${saisonNameBound(left)} ist dann abgeschlossen.`,
 
     /** Why a season's act is locked, as its tooltip says it, by the refusal its write would answer, which the read serves. */
     locks: {
@@ -236,9 +229,11 @@ export const ADMIN_COPY = catalogue({
       spielplan_berichte_submitted: "Spielberichte liegen vor",
       // A group too full or one the season does not run is refused before it is stored, so a short group is the one case.
       spielplan_gruppen_off_rules: "Erst mit vollen Gruppen",
-      spielplan_undraw_outside_its_window: (planned: boolean) => (planned ? "Spiele sind schon bearbeitet" : "Schon auf der Website gezeigt"),
+      spielplan_undraw_outside_its_window: "Nur vor Saisonbeginn",
+      // A side set by hand is the third, the bracket's place given to a club before its group decided it.
+      spielplan_spiele_recorded: "Ergebnis, Absage oder Team eingetragen",
       create_saison_future_stands: "Eine Saison ist schon geplant",
-    } satisfies Partial<Record<Code, string | ((planned: boolean) => string)>>,
+    } satisfies Partial<Record<Code, string>>,
     /** A season's act locked by a refusal `locks` holds no phrase for, which only a page older than the API meets. */
     lockedOtherwise: "Zurzeit gesperrt",
   },
@@ -249,8 +244,12 @@ export const ADMIN_COPY = catalogue({
     ansetzung: "Ansetzung",
     /** The choice declaring a match lost for a side, by that side's name. */
     spielverlust: (team: Words) => `Spielverlust ${textOf(team)}`,
-    /** Where the write moved other matches too, by their numbers. */
-    alsoChanged: (spiele: readonly number[]) => `Auch ${spieleNamed(spiele)} geändert`,
+    /** Where the write moved more than its match: other matches, by their numbers, and the matchday's last day. */
+    alsoMoved: (spiele: readonly number[], spieltagEnds: CalendarDay | null) =>
+      [
+        ...(spiele.length === 0 ? [] : [`Auch ${spieleNamed(spiele)} geändert`]),
+        ...(spieltagEnds === null ? [] : [`${COPY.spielplan.fact.spieltag} endet jetzt am ${formatDate(spieltagEnds)}`]),
+      ].join(", "),
 
     begegnung: "Begegnung",
     span: (start: CalendarDay | null, end: CalendarDay | null) => (start === null || end === null ? DATE_OPEN : formatPeriod(start, end)),
@@ -268,10 +267,10 @@ export const ADMIN_COPY = catalogue({
     event: "Ereignis",
     /** An answer's line in a day's place, where an administrator entered it for its party. */
     enteredByLeague: "Von der Verwaltung eingetragen",
-    /** A save voiding later matches' results, which it asks before, its rows naming each match and the result it loses. */
-    voids: (count: number) => (count === 1 ? "Ein späteres Ergebnis wird gelöscht." : "Spätere Ergebnisse werden gelöscht."),
     photosMax: (max: number) => `Ein Spiel hat höchstens ${boundBy(formatNumber(max), "Fotos")}.`,
     withoutEinwilligung: "Ohne Einwilligung",
+    /** Under a person who agreed to one of the two places alone. */
+    einwilligungOnly: { website: "Nur Website", instagram: "Nur Instagram" },
     /** Why a referee is not choosable: their own club plays the match. */
     ownTeamPlays: "Eigenes Team spielt",
     /** A club's share of rent and fee past the contract's cap, which the fixed Kostenbeitrag is no part of. */
@@ -300,7 +299,7 @@ export const ADMIN_COPY = catalogue({
     /** An undecided application's last day, after which the deletion pass takes it unless every seat confirmed. */
     validUntil: VALID_UNTIL,
     /** Why „Annehmen“ is locked while seats are unconfirmed, naming them in the seats' order: „Unbestätigt: Trainer“. */
-    unconfirmedSeats: (seats: readonly FLKontaktSeat[]) => `${COPY.shared.state.unconfirmed}: ${seatsText(seats, SEAT_SHORT_FORM)}`,
+    unconfirmedSeats: (seats: readonly FLKontaktSeat[]) => `${COPY.shared.state.unconfirmed}: ${seatsText(seats, KONTAKT_SEAT_LABEL)}`,
     /** Why „Annehmen“ is locked while every group of the season is full. */
     allGruppenFull: "Alle Gruppen voll",
     toBewerbungen: "Zu den Bewerbungen",
@@ -325,26 +324,34 @@ export const ADMIN_COPY = catalogue({
     description: "Beschreibung",
     austrittFrom: "Wirksam ab",
     registrierungLink: "Registrierungslink",
+    copyEmails: "Adressen kopieren",
+    emailsCopied: "Kopiert, in „Bcc“ einfügen",
     /** The link box's day from which an entry through the link is a Nachnominierung, the link opening on until the season ends. */
     nomineeFrom: NOMINEE_FROM,
-    linkOnce: "Der Link ist nur jetzt zu sehen.",
     linkVoidConsequence: COPY.team.linkVoidConsequence,
     dangerBox: (austritt: boolean, retirement: boolean) =>
       austritt && retirement ? `Austritt und ${RETIREMENT}` : austritt ? "Austritt" : RETIREMENT,
     austrittAct: "Austritt eintragen",
-    austrittConsequence: "Das Team scheidet endgültig aus der Saison aus.",
-    /** Why an exit is locked before the season's start, naming the settings' box that replaces the club instead. */
-    austrittUntilStart: `Vor Saisonbeginn nur ${REPLACEMENT}`,
+    /** Its open matches too, since nothing scores them by itself and an unscored one leaves its opponent short of points. */
+    austrittConsequence: "Das Team scheidet endgültig aus der Saison aus. Offene Gruppenspiele wertest du danach einzeln.",
+    /** Why an exit is locked before the draw, naming the settings' box that replaces the club instead. */
+    austrittUntilSpielplan: `Vor dem Spielplan nur ${REPLACEMENT}`,
+    austritt: "Austritt",
+    austrittCorrectionTells: "Darüber geht keine E-Mail hinaus.",
     /** The write calls no fixture off, so the line says only what it ends. */
     austrittLine: "Offene Anfragen zu Spielen ab diesem Tag enden, Aufstellungen trägt die Liga ein.",
     retireLocked: "Spielt noch in einer Saison",
   },
 
-  /** A person's consent answers as facts, the name's in the words of the option chosen and the others' as yes or no. */
+  /** A person's consents, each a fact answered by yes or no, and a withdrawal's boxes. */
   einwilligung: {
-    naming: NAMING,
-    whatsapp: WHATSAPP,
-    media: MEDIA,
+    choice: {
+      website_name: "Name auf der Website",
+      website_media: "Fotos und Videos auf der Website",
+      instagram_name: "Name auf Instagram",
+      instagram_media: "Fotos und Videos auf Instagram",
+      whatsapp: "WhatsApp",
+    } satisfies Record<FLEinwilligungChoice, string>,
     yes: "Ja",
     no: "Nein",
   },
@@ -355,6 +362,7 @@ export const ADMIN_COPY = catalogue({
     einwilligung: "Einwilligung",
     confirmedOn: labelOnDay(COPY.shared.state.confirmed),
     kaderEntry: "Kadereintrag",
+    unnamedOnInstagram: "Kein Name auf Instagram",
   },
 
   administrators: {
@@ -362,20 +370,16 @@ export const ADMIN_COPY = catalogue({
     tier: GRANT,
     pending: "Angekündigt",
     since: SINCE,
-    pendingKind: { addition: "Neuer Administrator", handover: `Übergabe der ${OWNER_TIER}` },
+    pendingAddition: "Neuer Administrator",
     pendingLine: (kind: Copy, address: string | null, moment: string) =>
       lineOf([kind, address, `${EFFECTIVE_FROM} ${formatInstantShort(moment)}`]),
     additionConsequence: (wait: Wait) => `Der Zugang gilt ${waitWords(wait).after}.`,
     removeConsequence: "Der Zugang endet sofort.",
-    handoverConsequence: (wait: Wait) => `Die ${OWNER_TIER} geht ${waitWords(wait).after} über, und du bleibst in der Verwaltung.`,
-    handoverRunning: "Übergabe läuft schon",
+    handoverConsequence: `Die ${OWNER_TIER} geht sofort über, und du bleibst in der Verwaltung.`,
     noAdministrator: "Noch kein Administrator",
     ownerOnly: `Nur für die ${OWNER_TIER}`,
-    /** A withdrawal's sentence, by what waited. */
-    withdrawConsequence: {
-      addition: "Die Adresse bekommt keinen Zugang.",
-      handover: `Die ${OWNER_TIER} bleibt bei dir.`,
-    },
+    /** A waiting addition's withdrawal. */
+    withdrawConsequence: "Die Adresse bekommt keinen Zugang.",
   },
 
   banList: {
@@ -388,7 +392,7 @@ export const ADMIN_COPY = catalogue({
     seatOf: (teams: readonly Words[]) => `Kontaktperson von ${formatList(teams.map(textOf))}`,
     duration: "Dauer",
     until: VALID_UNTIL,
-    durationSaisons: (count: number) => (count === 1 ? "1\u00A0Saison" : boundBy(formatNumber(count), "Saisons")),
+    durationYears: (count: number) => `${boundBy(formatNumber(count), "Jahre")}, bis Jahresende`,
     liftConsequence: "Die Adresse kann sich wieder anmelden.",
   },
 
@@ -412,17 +416,13 @@ export const ADMIN_COPY = catalogue({
 
   withdrawal: {
     object: "Widerruf",
-    choice: { name: NAMING, whatsapp: WHATSAPP, media: MEDIA } satisfies Record<FLWithdrawalChoice, string>,
     ended: (kinds: readonly Copy[]) => formatList(kinds),
     /** What no press of the administration undoes: no administrative write grants a consent. */
     consequence: "Nur die Person kann wieder einwilligen.",
   },
 
   addressChange: {
-    waitsOn: { previous_address: "Bisherige offen", new_address: "Neue offen", waiting_period: "Wartezeit" } satisfies Record<
-      FLAddressChangeWaitsOn,
-      string
-    >,
+    waitsOn: { new_address: "Neue offen", waiting_period: "Wartezeit" } satisfies Record<FLAddressChangeWaitsOn, string>,
     until: (moment: string) => `bis ${formatInstantShort(moment)}`,
     from: (moment: string) => `ab ${formatInstantShort(moment)}`,
     /** The typed address matching a listed row. */
@@ -463,7 +463,7 @@ export const ADMIN_COPY = catalogue({
     action: {
       "saison.created": "Saison angelegt",
       "saison.changed": "Saison geändert",
-      "saison.activated": "Saison umgestellt",
+      "saison.activated": "Saison aktiviert",
       "saison.gruppen_swapped": "Gruppen getauscht",
       "saison.spielplan_created": "Spielplan angelegt",
       "saison.spielplan_deleted": "Spielplan gelöscht",
@@ -487,6 +487,7 @@ export const ADMIN_COPY = catalogue({
       "team.retired": "Team stillgelegt",
       "team.reactivated": "Team reaktiviert",
       "team.austritt_entered": "Austritt eingetragen",
+      "team.austritt_corrected": "Austritt korrigiert",
       "team.seat_changed": SEAT_CHANGED,
       "team.seat_objected": ENTRY_OBJECTED,
       "team.seat_einwilligung_withdrawn": WITHDRAWAL_ENTERED,
@@ -510,6 +511,7 @@ export const ADMIN_COPY = catalogue({
       "registrierung.einwilligung_withdrawn": WITHDRAWAL_ENTERED,
       "schiedsrichter.created": "Schiedsrichter angelegt",
       "schiedsrichter.changed": "Schiedsrichter geändert",
+      "schiedsrichter.schein_seen": `${SCHIEDSRICHTERSCHEIN} gesehen`,
       "schiedsrichter.retired": "Schiedsrichter stillgelegt",
       "schiedsrichter.reactivated": "Schiedsrichter reaktiviert",
       "schiedsrichter.objected": ENTRY_OBJECTED,
@@ -521,9 +523,7 @@ export const ADMIN_COPY = catalogue({
       "grant.added": "Administrator eingetragen",
       "grant.removed": "Administrator entfernt",
       "grant.addition_withdrawn": "Eintragung zurückgezogen",
-      "grant.handover_started": "Übergabe gestartet",
-      "grant.handover_withdrawn": "Übergabe zurückgezogen",
-      "grant.handover_completed": "Übergabe abgeschlossen",
+      "grant.handover_completed": `${OWNER_TIER} übergeben`,
       // A holder's change once confirmed, as its wait begins: an administrator's start of one is `address_change.started`.
       "grant.address_change_started": "Adressänderung bestätigt",
       "grant.address_switched": "Adresse gewechselt",

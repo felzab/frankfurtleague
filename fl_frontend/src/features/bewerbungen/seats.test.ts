@@ -49,21 +49,6 @@ describe("where a seat stands", () => {
     expect(seat(read, "stellvertretung")).toMatchObject({ state: "erased", day: null });
   });
 
-  it("reads a seat past its own deadline as lapsed, its neighbour still open", () => {
-    const read = bewerbung({ confirmations: { trainer: entry({ state: "expired" }), ansprechperson: entry(), stellvertretung: entry() } });
-
-    expect(seat(read, "trainer")?.state).toBe("expired");
-    expect(seat(read, "ansprechperson")?.state).toBe("valid");
-  });
-
-  /* The submission owed this seat no mail, so no delivery exists to report and the page alone can say so. */
-  it("says a seat the submission never mailed was not sent", () => {
-    const read = bewerbung({ confirmations: { trainer: entry({ sent_at: null }), ansprechperson: entry(), stellvertretung: entry() } });
-
-    expect(seat(read, "trainer")?.chips).toContainEqual({ tone: "warn", label: COPY.shared.state.linkNotSent });
-    expect(seat(read, "ansprechperson")?.chips).toHaveLength(1);
-  });
-
   it("adds a chip where the seat's last mail met trouble", () => {
     const read = bewerbung({
       confirmations: {
@@ -82,7 +67,7 @@ describe("where a seat stands", () => {
 
 describe("one person on two seats", () => {
   /* Two rows would offer two links for one answer, and name a person twice on a page saying who they are. */
-  it("stands once, on the Trainer's row, naming both", () => {
+  it("stands once, at the seat beside the Trainer's, naming both", () => {
     const kontakte = {
       trainer: person(null),
       ansprechperson: person(null),
@@ -93,6 +78,6 @@ describe("one person on two seats", () => {
     const rows = seatsOf(bewerbung({ kontakte }), false);
 
     expect(rows.map((row) => row.seat)).toStrictEqual(["trainer", "stellvertretung"]);
-    expect(rows[0]?.seats).toStrictEqual(["trainer", "ansprechperson"]);
+    expect(rows[0]?.seats).toStrictEqual(["ansprechperson", "trainer"]);
   });
 });

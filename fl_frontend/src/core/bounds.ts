@@ -1,10 +1,17 @@
 import type {
   FLActionLogRetentionYears,
-  FLBanDurationSaisons,
+  FLAufstellungDueDays,
+  FLAufstellungLockHours,
+  FLAufstellungReminderDays,
+  FLBanDurationYears,
   FLConfirmationDeadlineDays,
   FLMailboxAnchorRetentionHours,
   FLOutboxRetentionDays,
+  FLRegistrierungReminderDays,
   FLSchiedsrichterMinAgeYears,
+  FLSpielbestaetigungDeadlineDays,
+  FLSpielReminderDays,
+  FLSpielRequestLeadDays,
 } from "./generated/client/types";
 
 // The participation agreement's two sums stand here alone, since the backend judges nothing by them.
@@ -23,11 +30,30 @@ export const KOSTENANTEIL_CAP_EUROS = 100;
  */
 export const CONFIRMATION_DEADLINE_DAYS = 14 satisfies FLConfirmationDeadlineDays;
 
-/** How many seasons a ban runs after its own: the ban list's dialog and the privacy notice state it. */
-export const BAN_DURATION_SAISONS = 5 satisfies FLBanDurationSaisons;
+/** How many years a ban runs past its own, to 31 December: the ban list's dialog and the privacy notice state it. */
+export const BAN_DURATION_YEARS = 5 satisfies FLBanDurationYears;
 
 /** The age from which a person may referee for the league. */
 export const SCHIEDSRICHTER_MIN_AGE = 16 satisfies FLSchiedsrichterMinAgeYears;
+
+// The bounds below are the backend's alone, and the team's guide states each.
+
+/** How long before a match a party answers its date at the latest. */
+export const SPIELBESTAETIGUNG_DEADLINE_DAYS = 7 satisfies FLSpielbestaetigungDeadlineDays;
+
+/** How long before that deadline a match's parties are first asked. */
+export const SPIEL_REQUEST_LEAD_DAYS = 14 satisfies FLSpielRequestLeadDays;
+
+/** How long before that deadline a team that has not answered is reminded. */
+export const SPIEL_REMINDER_DAYS = 3 satisfies FLSpielReminderDays;
+
+/** How long before a match a team is reminded of a missing line-up, when it is due, and when it locks. */
+export const AUFSTELLUNG_REMINDER_DAYS = 2 satisfies FLAufstellungReminderDays;
+export const AUFSTELLUNG_DUE_DAYS = 1 satisfies FLAufstellungDueDays;
+export const AUFSTELLUNG_LOCK_HOURS = 1 satisfies FLAufstellungLockHours;
+
+/** How long a confirmed registration waits before its team is reminded of it. */
+export const REGISTRIERUNG_REMINDER_DAYS = 3 satisfies FLRegistrierungReminderDays;
 
 // The bounds below are the backend's alone, and the privacy notice states each.
 

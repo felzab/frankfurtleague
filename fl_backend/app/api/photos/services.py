@@ -11,10 +11,10 @@ from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.exceptions import APIError
 from app.shared.einwilligung import NAME_IS_PUBLIC
-from app.shared.einwilligung_evidence import CHOICES, is_given
+from app.shared.einwilligung_evidence import is_given
 
 # Judged on the pupil's document, as `NAME_IS_PUBLIC` is: a photo stands only beside a published name.
-PHOTO_IS_PUBLIC: Final[Mapping[str, Any]] = {"$and": [NAME_IS_PUBLIC, {"$eq": ["$einwilligung.media", True]}]}
+PHOTO_IS_PUBLIC: Final[Mapping[str, Any]] = {"$and": [NAME_IS_PUBLIC, {"$eq": ["$einwilligung.website_media", True]}]}
 
 Preview = Annotated[bool, Query(description="The picture's small copy")]
 
@@ -39,7 +39,7 @@ class JpegResponse(Response):
 def find_photo_refusal(einwilligung: Mapping[str, Any]) -> APIError | None:
     """`choices_stale`: the page offered an upload on a name or a media consent withdrawn since."""
 
-    if all(is_given(choice, einwilligung[choice]) for choice in CHOICES):
+    if is_given(einwilligung, "website_name") and is_given(einwilligung, "website_media"):
         return None
 
     return APIError(HTTPStatus.CONFLICT, Code.CHOICES_STALE)
@@ -69,3 +69,10 @@ def etag_of(photo_id: ObjectId, *, preview: bool) -> str:
     """The id alone, since a picture's bytes never change under it."""
 
     return f'"{photo_id}-preview"' if preview else f'"{photo_id}"'
+
+
+def cache_control_of(kind: str) -> str:
+    """How long a browser draws the picture unasked: a club's logo, which every list repeats, a day, and a picture of people never."""
+
+    # `private`, so no proxy on the way keeps either; a new logo has an id of its own, so no page shows an old one.
+    return "private, max-age=86400" if kind == "team" else "private, no-cache"

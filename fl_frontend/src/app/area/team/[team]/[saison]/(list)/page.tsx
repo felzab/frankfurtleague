@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 
+import { KOSTENBEITRAG_EUROS } from "@/core/bounds";
 import { now } from "@/core/clock";
 import { AREA_COPY } from "@/core/copy/area";
 import { COPY } from "@/core/copy/shared";
@@ -9,7 +10,7 @@ import { logRefused } from "@/core/refused";
 import { rolesOf } from "@/core/roles";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
-import { spielTroubleOf } from "@/features/account/spielTrouble";
+import { seatSpielTrouble } from "@/features/account/spielTrouble";
 import { AUFSTELLUNG_CHIP } from "@/features/aufstellungen/constants";
 import { requireSubjectSession, requireTeamSeats, teamMetadata } from "@/features/roles/personGuards";
 import { isPastPublicSaison } from "@/features/saisons/resolvers";
@@ -21,6 +22,7 @@ import { getTeamOverview } from "@/features/teams/queries";
 import { Button } from "@/kit/Button";
 import { actLabel } from "@/kit/dialogAct";
 import { ListPage } from "@/kit/ListPage";
+import { OverviewCards } from "@/kit/OverviewCards";
 import { PressAct } from "@/kit/PressAct";
 import { CONFIRMED_CHIP, DECLINED_CHIP, EXPIRED_CHIP, UNCONFIRMED_CHIP } from "@/kit/stateChips";
 import { StatusPage } from "@/kit/StatusPage";
@@ -44,6 +46,7 @@ import type {
 import type { TeamSeat } from "@/features/roles/personGuards";
 import type { CardActRowProps } from "@/kit/Card";
 import type { Metadata } from "next";
+import type { ComponentProps } from "react";
 
 type Props = PageProps<"/area/team/[team]/[saison]">;
 
@@ -79,7 +82,14 @@ const opponentOf = ({ ansetzung, side }: FLTeamPanelSpielbestaetigung): Words =>
   record: side === "team1" ? ansetzung.team2_name : ansetzung.team1_name,
 });
 
-/** Past its deadline the backend takes no answer, and a declined date waits on the league: neither carries an act. */
+/** What an acceptance binds the club to, the sum its request's mail states, so nobody accepts a date without having seen it. */
+function costsOf({ kostenanteil }: FLTeamPanelSpielbestaetigung): Copy | null {
+  if (kostenanteil === null) return null;
+  const { mietpreis, payment } = kostenanteil;
+  return WORDS.costs(KOSTENBEITRAG_EUROS + mietpreis + (payment ?? 0), payment !== null);
+}
+
+/** Past its deadline the backend still takes an agreement, and a declined date waits on the league, so it carries no act. */
 function spielbestaetigungRow(
   row: FLTeamPanelSpielbestaetigung,
   team: string,
@@ -96,6 +106,20 @@ function spielbestaetigungRow(
     href: ROUTES.teamAufstellung.path(team, saison, row.spiel_id),
     name: spielName(ansetzung.team1_name, ansetzung.team2_name),
   };
+  const agree =
+    locked === undefined ? (
+      <PressAct
+        act={{ verb: "agree" }}
+        run={agreeSpielbestaetigung}
+        payload={{ id: row.spielbestaetigung_id }}
+      />
+    ) : (
+      <Button
+        variant="primary"
+        label={actLabel({ verb: "agree" })}
+        locked={locked}
+      />
+    );
   switch (row.state) {
     case "valid":
     case "vorschlag": {
@@ -103,27 +127,15 @@ function spielbestaetigungRow(
       const due = deadline === today ? WORDS.answerDue : COPY.shared.answerBy(deadline);
       return {
         ...base,
-        line: line([when, vorschlag ?? spielortOf(ansetzung), due]),
+        line: line([when, vorschlag ?? spielortOf(ansetzung), costsOf(row), due]),
         acts: (
           <>
-            {locked === undefined ? (
-              <PressAct
-                act={{ verb: "agree" }}
-                run={agreeSpielbestaetigung}
-                payload={{ id: row.spielbestaetigung_id }}
-              />
-            ) : (
-              <Button
-                variant="primary"
-                label={actLabel({ verb: "agree" })}
-                locked={locked}
-              />
-            )}
+            {agree}
             <DeclineDialog
               id={row.spielbestaetigung_id}
               spiel={base.name}
               earliest={first !== null && first > today ? first : today}
-              latest={dayOf(row.spieltag_end)}
+              latest={dayOf(row.saison_end)}
               locked={locked}
             />
           </>
@@ -134,7 +146,8 @@ function spielbestaetigungRow(
       return {
         ...base,
         chip: EXPIRED_CHIP,
-        line: line([when, spielortOf(ansetzung), TEAM.leagueDecides]),
+        line: line([when, spielortOf(ansetzung), costsOf(row), TEAM.lateAgreement]),
+        acts: agree,
       };
     case "declined":
       return {
@@ -190,7 +203,7 @@ function nomineeLine(endsOn: string | null, today: CalendarDay): Words | undefin
 
 /** A row's seats are its key, since no seat is held twice. */
 function seatRow(seat: FLTeamSeat) {
-  const held = COPY.team.seatLine(seat.seats, null, null);
+  const held = COPY.team.seatLine(seat.seats);
   return seat.name === null
     ? { id: seat.seats.join(" "), name: COPY.team.seatEmpty, chips: [], line: held, muted: true }
     : {
@@ -201,11 +214,11 @@ function seatRow(seat: FLTeamSeat) {
       };
 }
 
-async function readOverview(params: Props["params"]) {
+async function readOverview(params: Props["params"]): Promise<ComponentProps<typeof OverviewCards>> {
   const seats = await requireTeamSeats(params, address);
   const [seat] = seats;
   const { team_id: team, saison_id: saison } = seat;
-  const [read, trouble] = await Promise.all([overviewOf(seat), spielTroubleOf(seat)]);
+  const [read, trouble] = await Promise.all([overviewOf(seat), seatSpielTrouble(seat)]);
   const locked = signatoryLock(seats);
   // The league's calendar day, which the backend judges a deadline, a proposal's day and a late entry by.
   const today = dayIn(now());
@@ -227,7 +240,7 @@ async function readOverview(params: Props["params"]) {
         id: "registrierungen",
         title: TITLES.registrierungen,
         href: ROUTES.teamRegistrierungen.path(team, saison),
-        ...(nominees === undefined ? {} : { line: nominees }),
+        line: nominees,
         rows: read.registrierungen.map(registrierungRow),
       },
     ],
@@ -269,9 +282,8 @@ export default async function TeamOverviewPage({ params }: Props) {
     );
   }
   return (
-    <ListPage
-      head={{ scope: "area", title: { route: "teamOverview" } }}
-      list={{ kind: "cards", content: readOverview(params) }}
-    />
+    <ListPage head={{ scope: "area", title: { route: "teamOverview" } }}>
+      <OverviewCards {...await readOverview(params)} />
+    </ListPage>
   );
 }

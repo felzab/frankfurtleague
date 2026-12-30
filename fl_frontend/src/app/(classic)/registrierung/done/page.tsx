@@ -12,6 +12,7 @@ export default function RegistrierungDonePage() {
     <ArrivedStatusPage
       tone="info"
       title={SERVER_COPY.registrierung.end.submitted}
+      sentence={SERVER_COPY.registrierung.end.nothingArrived}
       next={TO_HOME}
     />
   );

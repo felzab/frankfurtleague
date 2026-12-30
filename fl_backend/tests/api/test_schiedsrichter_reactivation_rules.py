@@ -3,7 +3,7 @@
 from typing import Any
 
 from app.api.schiedsrichter.schemas import FLPatchSchiedsrichterPayload
-from app.api.schiedsrichter.services import EINWILLIGUNG_FIELD, find_confirmed_address_refusal, save_moves_the_link
+from app.api.schiedsrichter.services import EINWILLIGUNG_FIELD, find_confirmed_address_refusal
 from app.core.codes import Code
 
 EMAIL = "anna.koerner@example.com"
@@ -34,7 +34,7 @@ def sent_address(email: str) -> str:
 
 
 def test_a_save_moves_a_retired_confirmed_schiedsrichter_s_address_never_and_a_respelled_address_moves_nothing():
-    """The save is refused whole on the move; an address in capitals is the same mailbox, so it lands and owes no link."""
+    """The save is refused whole on the move; an address in capitals is the same mailbox, so it lands."""
 
     moved = find_confirmed_address_refusal(
         stored=confirmed_row(inactive_since="2026-03-01"), payload_email=sent_address("a.koerner@neuepost.example.org")
@@ -45,4 +45,3 @@ def test_a_save_moves_a_retired_confirmed_schiedsrichter_s_address_never_and_a_r
 
     assert moved is not None and moved.error_code == Code.SCHIEDSRICHTER_ADDRESS_ONLY_PER_CHANGE
     assert find_confirmed_address_refusal(stored=serving, payload_email=respelled) is None
-    assert save_moves_the_link(stored=serving, payload_email=respelled) is False

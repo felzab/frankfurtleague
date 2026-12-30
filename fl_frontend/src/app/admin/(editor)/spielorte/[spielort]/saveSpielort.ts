@@ -2,13 +2,11 @@
 
 import { z } from "zod";
 
-import { action, numberBox } from "@/core/action";
+import { action, blankIsNull, numberBox } from "@/core/action";
 import { COPY } from "@/core/copy/shared";
 import { spielortePatchSpielort } from "@/core/generated/client/sdk";
 import { SpielortePatchSpielortBody, SpielortePatchSpielortParams } from "@/core/generated/zod/inputs";
 import { getSpielort } from "@/features/spielorte/queries";
-
-import { valuesOf } from "./spielortValues";
 
 import type { LaneAnswer } from "@/core/action";
 
@@ -27,6 +25,7 @@ const SaveSpielort = z.object({
       district: address.district,
       city: address.city,
       default_mietpreis: numberBox(shape.default_mietpreis),
+      note: blankIsNull(shape.note),
     })
     .partial(),
 });
@@ -44,15 +43,14 @@ export const saveSpielort = action({
     const stored = (await getSpielort(id))?.spielort ?? null;
     if (stored === null) return { ok: false, reason: COPY.shared.failure.stale };
 
-    const { default_mietpreis, ...text } = changes;
-    const { name, street, house_number, postcode, district, city } = { ...valuesOf(stored), ...text };
-    const written = await spielortePatchSpielort(id, {
-      name,
-      // The stored figure where the price was left alone, never the text the editor shows it as.
-      default_mietpreis: default_mietpreis ?? stored.default_mietpreis,
-      address: { street, house_number, postcode, district, city },
-      version,
-    });
+    const { street, house_number, postcode, district, city, ...facts } = {
+      name: stored.name,
+      default_mietpreis: stored.default_mietpreis,
+      note: stored.note,
+      ...stored.address,
+      ...changes,
+    };
+    const written = await spielortePatchSpielort(id, { ...facts, address: { street, house_number, postcode, district, city }, version });
     return { ok: true, value: written.version };
   },
 });

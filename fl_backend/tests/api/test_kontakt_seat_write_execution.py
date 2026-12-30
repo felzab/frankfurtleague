@@ -16,7 +16,7 @@ from app.shared.schemas.literals import FLKontaktSeat
 from app.shared.tokens import hash_token
 from tests.bewerbung_routes import answered
 from tests.database import a_clean_database
-from tests.documents import SEAT_TEXT_VERSIONS, kontaktperson_document, saison_document, saison_team_document
+from tests.documents import SEAT_TEXT_VERSION, kontaktperson_document, saison_document, saison_team_document
 from tests.erasure import erased, seats_cleared
 from tests.isolation import InterleavedCollection
 from tests.outbox import MAIL_NOW, drained
@@ -31,10 +31,10 @@ DATABASE_NAME = worker_database("fl_kontakt_seat_write_test")
 
 SAISON_ID = "2026"
 PAST_SAISON_ID = "2025"
-TODAY = "2026-04-01"
-CONFIRMED_ON = "2026-03-15"
-BIRTH_DATE = "1990-05-17"
-ERASED_AT = datetime(2026, 4, 1, 12, 30, tzinfo=ZoneInfo("Europe/Berlin"))
+TODAY = "2126-04-01"
+CONFIRMED_ON = "2126-03-15"
+BIRTH_DATE = "2090-05-17"
+ERASED_AT = datetime(2126, 4, 1, 12, 30, tzinfo=ZoneInfo("Europe/Berlin"))
 
 TEAM_OID = ObjectId("6890a1b2c3d4e5f607910001")
 
@@ -75,14 +75,14 @@ def block(**seats: Any) -> dict[str, Any]:
 
 
 def link_entry() -> dict[str, Any]:
-    return {"token_hashes": ["held"], "sent_at": "2026-03-01", "deadline": "2026-03-15", "declined_at": None}
+    return {"token_hashes": ["held"], "sent_at": "2126-03-01", "deadline": "2126-03-15", "declined_at": None}
 
 
 @asynccontextmanager
 async def on_a_row(
     url: str, *, kontakte: dict[str, Any] | None, confirmations: dict[str, Any] | None = None, **row_fields: Any
 ) -> AsyncGenerator[AsyncDatabase]:
-    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (_, database):
+    async with a_clean_database(url, DATABASE_NAME) as (_, database):
         await database[Collection.SAISONS].insert_one(saison_document(SAISON_ID, "active"))
         await database[Collection.SAISON_TEAMS].insert_one(
             saison_team_document(SAISON_ID, TEAM_OID, "Adler", "ADX", kontakte=kontakte, confirmations=confirmations, **row_fields)
@@ -106,7 +106,7 @@ async def row_now(database: AsyncDatabase) -> Mapping[str, Any]:
 
 
 async def row_and_mails(database: AsyncDatabase) -> tuple[Mapping[str, Any], list[Any]]:
-    return await row_now(database), await drained(database, database.client)
+    return await row_now(database), await drained(database)
 
 
 async def refused(
@@ -131,13 +131,14 @@ class TestTheSeatsStateDecidesTheWrite:
 
         # A Trainer who confirmed, evidence and choices included: what a record carried over would bring along.
         confirmed = {
-            "scope": "kontakt_data_whatsapp",
-            "date": "2026-03-01",
+            "whatsapp": True,
+            "date": "2126-03-01",
             "confirmed_at": CONFIRMED_ON,
-            "media": True,
+            "website_media": True,
+            "instagram_media": False,
             "evidence": {
-                "scope": {"at": "2026-03-15T09:00:00+00:00", "text_version": SEAT_TEXT_VERSIONS["scope"]},
-                "media": {"at": "2026-03-20T09:00:00+00:00", "text_version": SEAT_TEXT_VERSIONS["media"]},
+                "whatsapp": {"at": "2126-03-15T09:00:00+00:00", "text_version": SEAT_TEXT_VERSION},
+                "website_media": {"at": "2126-03-20T09:00:00+00:00", "text_version": SEAT_TEXT_VERSION},
             },
         }
         seeded = block(trainer={**stored_person("Ida", confirmed_at=CONFIRMED_ON), "einwilligung": confirmed})
@@ -156,7 +157,11 @@ class TestTheSeatsStateDecidesTheWrite:
         assert answer.email == "lea@example.com"
         seat = row["kontakte"]["trainer"]
         assert (seat["first_name"], seat["birth_date"]) == ("Lea", None)
-        assert seat["einwilligung"] == {"scope": "kontakt_data", "date": TODAY, "confirmed_at": None, "media": False}
+        assert seat["einwilligung"] == {
+            "date": TODAY,
+            "confirmed_at": None,
+            **dict.fromkeys(("whatsapp", "website_media", "instagram_media"), False),
+        }
         assert [(mail.to, mail.data.seats) for mail in mails] == [("lea@example.com", ["trainer"])]
         # The seats beside it keep their people, and with them the link they already hold.
         assert {key: row["kontakte"][key] for key in ("ansprechperson", "stellvertretung", "trainer_is_also")} == {
@@ -183,15 +188,6 @@ class TestTheSeatsStateDecidesTheWrite:
         assert row["kontakte"]["trainer"] == {**seated, "phone": "+4917604069009"}
         assert acts == [(TEAM_OID, "Adler")]
         assert row["confirmations"]["trainer"] == link_entry()
-
-    async def test_an_emptied_seat_is_filled_and_its_person_owed_a_link(self, mongo_replica_set_url: str):
-        async with on_a_row(mongo_replica_set_url, kontakte=block()) as database:
-            answer = await write_seat(database, "stellvertretung", sent_person("Lea"))
-            row, mails = await row_and_mails(database)
-
-        assert answer.email == "lea@example.com"
-        assert row["kontakte"]["stellvertretung"]["first_name"] == "Lea"
-        assert [mail.to for mail in mails] == ["lea@example.com"]
 
 
 class TestTheSaisonsOwnRowIsWritten:
@@ -230,13 +226,13 @@ class TestAnErasureLandingMidSaveIsNotUndone:
 
             async def erase_between() -> None:
                 before = await row_now(database)
-                await erased(database, database.client, "jonas@example.com", germany_now=ERASED_AT)
+                await erased(database, "jonas@example.com", germany_now=ERASED_AT)
                 erasures.append(seats_cleared([before], [await row_now(database)]))
 
             junction = InterleavedCollection(database[Collection.SAISON_TEAMS], erase_between, before="find_one_and_update")
             with pytest.raises(APIError) as refusal:
                 # The Trainer's own seat, the person kept and their number corrected, on the version the editor read.
-                await write_seat(database, "trainer", {**sent_person("Ida"), "phone": "+4917604069009"}, saison_teams_collection=junction)
+                await write_seat(database, "trainer", {**sent_person("Ida"), "phone": "+4917604069009"}, saison_teams=junction)
 
             cleared, stored = erasures[0], await row_now(database)
 
@@ -253,14 +249,14 @@ async def confirm_by_link(database: AsyncDatabase) -> None:
 
     await answered(
         database,
-        database.client,
         {
             "answer": "given",
             "token": LINK,
             "birth_date": BIRTH_DATE,
             "whatsapp": False,
-            "media": False,
-            "text_versions": dict(SEAT_TEXT_VERSIONS),
+            "website_media": False,
+            "instagram_media": False,
+            "text_version": SEAT_TEXT_VERSION,
         },
         today=TODAY,
         germany_now=MAIL_NOW,
@@ -275,7 +271,7 @@ class TestAConfirmationLandingBeforeTheSave:
 
     UNCONFIRMED = block(trainer={**stored_person("Ida"), "birth_date": None})
     LINKED: ClassVar[dict[str, Any]] = {
-        "trainer": {**link_entry(), "token_hashes": [hash_token(LINK)], "deadline": "2026-04-15"},
+        "trainer": {**link_entry(), "token_hashes": [hash_token(LINK)], "deadline": "2126-04-15"},
         "ansprechperson": None,
         "stellvertretung": None,
     }

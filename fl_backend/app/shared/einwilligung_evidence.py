@@ -1,10 +1,8 @@
 """The proof Art. 7(1) DSGVO puts on the league: when each choice was set, under which wording, and a withdrawal's ended grant."""
 
-import hashlib
-import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping
 from datetime import datetime
-from typing import Any, Final, Literal
+from typing import Any, Final, Literal, get_args
 
 EVIDENCE: Final = "evidence"
 GIVEN_BEFORE: Final = "given_before"
@@ -12,40 +10,27 @@ GIVEN_BEFORE: Final = "given_before"
 VIA: Final = "via"
 MAIL: Final = "mail"
 
-type FLEinwilligungChoice = Literal["scope", "media"]
-CHOICES: Final[tuple[FLEinwilligungChoice, ...]] = ("scope", "media")
-
-# The label of the wording each choice was given under: one press's two choices stand beside two wordings.
-type TextVersions = Mapping[FLEinwilligungChoice, str]
-
-# The values that grant, across both vocabularies; every other value of a choice withholds. A
-# contact seat's `kontakt_data` is the acknowledgement alone, and WhatsApp the consent on top of it.
-_GIVING: Final[Mapping[str, tuple[object, ...]]] = {"scope": ("kader_public", "kontakt_data_whatsapp"), "media": (True,)}
+type FLEinwilligungChoice = Literal["website_name", "website_media", "instagram_name", "instagram_media", "whatsapp"]
+CHOICES: Final[tuple[FLEinwilligungChoice, ...]] = get_args(FLEinwilligungChoice.__value__)
 
 
-def is_given(choice: FLEinwilligungChoice, value: Any) -> bool:
-    """Whether this value of the choice grants; an absent value (`None`) never does."""
+def is_given(block: Mapping[str, Any] | None, choice: FLEinwilligungChoice) -> bool:
+    """Whether this block grants the choice; one its kind never asks, and one absent, grants nothing."""
 
-    return any(value is giving or (isinstance(giving, str) and value == giving) for giving in _GIVING[choice])
-
-
-def compose_receipt(*, saved: Mapping[str, Any], choice: FLEinwilligungChoice, value: Any, at: str, text_version: str) -> dict[str, Any]:
-    """The evidence a choice set to `value` keeps, `saved` being the block as it stood before the act."""
-
-    return _receipt({"at": at, "text_version": text_version}, saved=saved, choice=choice, value=value)
+    return block is not None and block.get(choice) is True
 
 
-def _receipt(stamp: Mapping[str, Any], *, saved: Mapping[str, Any], choice: FLEinwilligungChoice, value: Any) -> dict[str, Any]:
-    """`stamp`, the act's instant and its label or its mark, as the evidence of a choice set to `value` keeps it."""
+def _receipt(stamp: Mapping[str, Any], *, saved: Mapping[str, Any], choice: FLEinwilligungChoice, value: bool) -> dict[str, Any]:
+    """`stamp`, the act's instant and its label or its mark, as the evidence of a choice set to `value` keeps it, `saved` standing before."""
 
     receipt: dict[str, Any] = dict(stamp)
     if VIA in receipt:
         # Stated on every withdrawal by mail, whose record model holds the key required.
         receipt[GIVEN_BEFORE] = None
-    if is_given(choice, value):
+    if value:
         return receipt
 
-    if is_given(choice, saved.get(choice)):
+    if is_given(saved, choice):
         # The grant this withdrawal ends, read as the renewal reads it.
         before = receipt_of(saved, choice)
         if before is not None:
@@ -61,15 +46,15 @@ def _receipt(stamp: Mapping[str, Any], *, saved: Mapping[str, Any], choice: FLEi
 
 
 def compose_choices(
-    *, path: str, saved: Mapping[str, Any], set_fields: Mapping[FLEinwilligungChoice, Any], at: str, text_versions: TextVersions
+    *, path: str, saved: Mapping[str, Any], chosen: Mapping[FLEinwilligungChoice, bool], at: str, text_version: str
 ) -> dict[str, Any]:
     """The dotted `$set` a person's own press makes on the block at `path`, never the block whole, which is the record's."""
 
     set_document: dict[str, Any] = {}
-    for choice, value in set_fields.items():
+    for choice, value in chosen.items():
         set_document[f"{path}.{choice}"] = value
-        set_document[f"{path}.{EVIDENCE}.{choice}"] = compose_receipt(
-            saved=saved, choice=choice, value=value, at=at, text_version=text_versions[choice]
+        set_document[f"{path}.{EVIDENCE}.{choice}"] = _receipt(
+            {"at": at, "text_version": text_version}, saved=saved, choice=choice, value=value
         )
 
     return set_document
@@ -86,24 +71,6 @@ def _at_of(block: Mapping[str, Any], choice: FLEinwilligungChoice) -> datetime |
     receipt = _evidence_of(block, choice)
 
     return datetime.fromisoformat(receipt["at"]) if receipt is not None and isinstance(receipt.get("at"), str) else None
-
-
-def evidence_state_of(*, blocks: Sequence[Any]) -> dict[str, str | None]:
-    """Per choice, a digest of each block's value and whole evidence, null where none has any."""
-
-    state: dict[str, str | None] = {}
-    # Every choice, never a subset: a press moves both, so a state over one would let the other move unseen.
-    for choice in CHOICES:
-        # The whole evidence, never its instant alone, which two acts in one second share.
-        values_and_evidence = [[block.get(choice), _evidence_of(block, choice)] for block in blocks if isinstance(block, Mapping)]
-        if all(receipt is None for _, receipt in values_and_evidence):
-            state[choice] = None
-            continue
-        # Sorted keys and `sha256`, never `hash()`, whose seed changes per process.
-        canonical = json.dumps(values_and_evidence, sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str)
-        state[choice] = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
-
-    return state
 
 
 def receipt_of(block: Mapping[str, Any], choice: FLEinwilligungChoice) -> tuple[datetime, dict[str, str]] | None:
@@ -140,35 +107,25 @@ def compose_renewed(*, path: str, saved: Mapping[str, Any], renewed: Mapping[str
     return set_fields
 
 
-def compose_mail_withdrawal(
-    *, blocks: Mapping[str, Mapping[str, Any]], withheld: Mapping[FLEinwilligungChoice, Any], at: str
-) -> dict[str, Any]:
-    """The dotted `$set` withdrawing every choice of `withheld` a block grants, `blocks` keyed by their path; empty where none grants."""
-
-    if any(is_given(choice, value) for choice, value in withheld.items()):
-        raise ValueError("a withdrawal by mail grants nothing")
+def compose_mail_withdrawal(*, blocks: Mapping[str, Mapping[str, Any]], choices: Collection[FLEinwilligungChoice], at: str) -> dict[str, Any]:
+    """The dotted `$set` withdrawing every one of `choices` a block grants, `blocks` keyed by their path; empty where none grants."""
 
     set_document: dict[str, Any] = {}
     for path, saved in blocks.items():
-        for choice, value in withheld.items():
-            if not is_given(choice, saved.get(choice)):
+        for choice in choices:
+            if not is_given(saved, choice):
                 continue
-            set_document[f"{path}.{choice}"] = value
-            set_document[f"{path}.{EVIDENCE}.{choice}"] = _receipt({"at": at, VIA: MAIL}, saved=saved, choice=choice, value=value)
+            set_document[f"{path}.{choice}"] = False
+            set_document[f"{path}.{EVIDENCE}.{choice}"] = _receipt({"at": at, VIA: MAIL}, saved=saved, choice=choice, value=False)
 
     return set_document
 
 
-def compose_initial(*, block: Mapping[str, Any], at: str, text_versions: TextVersions) -> dict[str, Any]:
-    """A block its person's own confirmation writes whole, each choice it holds evidenced under that choice's label."""
-
-    if EVIDENCE in block:
-        raise ValueError("a block being born carries no evidence of its own")
+def compose_initial(*, confirmed_at: str, chosen: Mapping[FLEinwilligungChoice, bool], at: str, text_version: str) -> dict[str, Any]:
+    """A person's block as their own confirmation writes it whole: the day, each choice, and its evidence under the page's wording."""
 
     evidence = {
-        choice: compose_receipt(saved={}, choice=choice, value=block[choice], at=at, text_version=text_versions[choice])
-        for choice in CHOICES
-        if choice in block
+        choice: _receipt({"at": at, "text_version": text_version}, saved={}, choice=choice, value=value) for choice, value in chosen.items()
     }
 
-    return {**block, EVIDENCE: evidence}
+    return {"confirmed_at": confirmed_at, **chosen, EVIDENCE: evidence}

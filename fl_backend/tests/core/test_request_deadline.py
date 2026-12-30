@@ -22,7 +22,7 @@ from app.core import middlewares
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.crud import post_one_to_db
-from app.core.db import CLOSE_TIMEOUT_S, collection_dependency, new_client
+from app.core.db import CLOSE_TIMEOUT_S, get_database, new_client
 from app.core.logging import fl_logger
 from app.core.middlewares import PASS, PASS_DEADLINE_S, REQUEST_DEADLINE_S, TraceContextMiddleware
 from app.core.transactions import ABORT_GRACE_S, transaction_session
@@ -32,6 +32,7 @@ from tests.boot import image_command
 from tests.config import ADMIN_KEY, TEST_BASE_URL, build_test_config, grants_for_the_suite
 from tests.database import a_clean_database, held_corpus
 from tests.documents import kontaktperson_document, rules_document, saison_document, saison_team_document
+from tests.handles import replacing
 from tests.session_headers import StampedHeaders
 from tests.worker import worker_database
 
@@ -360,7 +361,7 @@ MAIL_PATH = f"/api/saisons/{SAISON_ID}/invitations/mail"
 async def _pressed(url: str, stand_in: Callable[[AsyncCollection], Any]) -> tuple[int, tuple[int, int]]:
     """One press over ASGI on an app of its own, the route handed `stand_in` for its `invitations` collection: its status and its two counts."""
 
-    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
+    async with a_clean_database(url, DATABASE_NAME) as (client, database):
         await database[Collection.SAISONS].insert_one(
             saison_document(
                 SAISON_ID,
@@ -375,7 +376,7 @@ async def _pressed(url: str, stand_in: Callable[[AsyncCollection], Any]) -> tupl
         served = create_app(build_test_config().model_copy(update={"db_base_name": DATABASE_NAME}))
         # The tier's shared client, which the session closes at its end.
         served.state.db_client = client
-        served.dependency_overrides[collection_dependency(Collection.INVITATIONS)] = lambda: stand_in(database[Collection.INVITATIONS])
+        served.dependency_overrides[get_database] = lambda: replacing(database, invitations=stand_in(database[Collection.INVITATIONS]))
 
         transport = ASGITransport(app=served, raise_app_exceptions=False)
         async with AsyncClient(transport=transport, base_url=TEST_BASE_URL) as http:

@@ -37,15 +37,15 @@ const HEAD: TableHead = {
   ],
 };
 
-async function readKader(params: Props["params"]) {
+/** No create, since every player enters through the team's registration link. */
+export default async function KaderPage({ params }: Props) {
   const [seat] = await requireTeamSeats(params, address);
-  return { seat, kader: await kaderOf(seat) };
-}
-
-async function drawn(read: ReturnType<typeof readKader>) {
-  const { seat, kader } = await read;
-  return {
-    drawn: (
+  const kader = await kaderOf(seat);
+  return (
+    <ListPage
+      head={{ scope: "area", title: { route: "teamKader" } }}
+      count={AREA_COPY.team.kaderCount(kader.kader_room.size, kader.kader_room.cap)}
+      search={{ label: WORDS.search }}>
       <KaderTable
         head={HEAD}
         read={kader}
@@ -53,19 +53,6 @@ async function drawn(read: ReturnType<typeof readKader>) {
         saison={seat.saison_id}
         rules={boxRulesOf(saveKaderRow)}
       />
-    ),
-  };
-}
-
-/** No create, since every player enters through the team's registration link. */
-export default function KaderPage({ params }: Props) {
-  // One read for the count and the rows, so a missing seat is turned away once.
-  const read = readKader(params);
-  return (
-    <ListPage
-      head={{ scope: "area", title: { route: "teamKader" } }}
-      count={read.then(({ kader: { kader_room } }) => AREA_COPY.team.kaderCount(kader_room.size, kader_room.cap))}
-      list={{ kind: "table", search: { label: WORDS.search }, head: HEAD, content: drawn(read) }}
-    />
+    </ListPage>
   );
 }

@@ -1,13 +1,14 @@
-from collections.abc import Sequence
-from typing import Annotated
+from collections.abc import Callable, Mapping, Sequence
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Header, status
 from pydantic import UUID4
-from pymongo import ReturnDocument
 from pymongo.asynchronous.client_session import AsyncClientSession
+from pymongo.asynchronous.collection import AsyncCollection
 
 from app.api.bewerbungen.schemas import (
     FLBewerbungEinwilligungAnswerPayload,
+    FLBewerbungEinwilligungGiven,
     FLBewerbungEinwilligungViewAnswered,
     FLBewerbungEinwilligungViewResponse,
     FLBewerbungEinwilligungViewSaisonPast,
@@ -26,7 +27,6 @@ from app.api.bewerbungen.services import (
     SAISON_EINWILLIGUNG_FIELDS,
     ansprechperson_mailbox,
     assigned_trikot_farben,
-    bewerbung_reference,
     build_form_pipeline,
     build_open_links_filter,
     build_token_filter,
@@ -36,12 +36,10 @@ from app.api.bewerbungen.services import (
     compose_kontakte,
     deletion_day,
     find_already_answered_refusal,
-    find_already_entered_refusal,
     find_picked_team_refusal,
     find_repeated_kontakt_refusal,
     find_saison_past_einwilligung_refusal,
     find_submission_subject_refusal,
-    find_unknown_token_refusal,
     find_window_refusal,
     form_window_state,
     link_is_over,
@@ -60,8 +58,10 @@ from app.api.bewerbungen.services import (
     seat_view,
     seats_past_the_bound,
     state_of,
+    team_already_entered,
 )
 from app.api.kontakte.crud import remove_the_seats_reasons
+from app.api.kontakte.services import seat_reference
 from app.api.outbox.schemas import FLBewerbungObjectionData
 from app.api.outbox.services import OwedMail, enqueue_mails
 from app.api.spielbestaetigungen.services import HeldSeats
@@ -81,34 +81,21 @@ from app.core.crud import (
     refuse,
     refuse_faults,
 )
-from app.core.dependencies import (
-    BewerbungenCollection,
-    BewerbungenReadCollection,
-    DBClient,
-    GermanDay,
-    GermanyNow,
-    MailboxAnchorsCollection,
-    OutboxCollection,
-    SaisonsCollection,
-    SaisonsReadCollection,
-    SaisonTeamsCollection,
-    SaisonTeamsReadCollection,
-    SpielbestaetigungenCollection,
-    TeamsCollection,
-    TeamsReadCollection,
-)
-from app.core.exceptions import DocumentNotFoundError
+from app.core.dependencies import GermanDay, GermanyNow, ReadDb, WriteDb
+from app.core.exceptions import DocumentNotFoundError, link_expired, link_invalid
 from app.core.journal import Journal
+from app.core.readonly import ReadDatabase
 from app.core.recording import ACT_BY_KONTAKT, record_act
 from app.core.routing import SAFE
 from app.core.security import BASE_TIER
 from app.core.transactions import transact
 from app.shared.folding import name_of
-from app.shared.links import deadline_passed, find_age_refusal, find_expired_token_refusal
+from app.shared.links import deadline_passed, find_age_refusal
 from app.shared.mailbox import OPEN_LINKS_PER_MAILBOX, mailbox_anchor_ids, mailbox_of
 from app.shared.schemas.bounds import BEWERBUNG_KONTAKT_MIN_AGE_YEARS
 from app.shared.schemas.confirmation import FLConfirmationViewExpired, FLTokenPayload
-from app.shared.schemas.einwilligung import by_choice
+from app.shared.schemas.einwilligung import chosen_in
+from app.shared.schemas.literals import SIGNATORY_SEATS, FLKontaktSeat
 from app.shared.tokens import hash_token
 
 # Base-tier: a member of the public applies here, nothing served carries a person's details, and a confirmation link's
@@ -117,7 +104,7 @@ router = APIRouter(prefix="/bewerbungen", dependencies=BASE_TIER)
 
 
 @router.get("/saisons/{saison_id}/form", summary="What one Saison's application form shows")
-async def get_form(saison_id: str, saisons_collection: SaisonsReadCollection, today: GermanDay) -> FLBewerbungFormResponse:
+async def get_form(saison_id: str, db: ReadDb, today: GermanDay) -> FLBewerbungFormResponse:
     """A season's application window, and while it runs the clubs a school may apply as and the colours taken.
 
     A closed or paused window and a season recording none are served too, and each club is served as its name alone.
@@ -125,7 +112,7 @@ async def get_form(saison_id: str, saisons_collection: SaisonsReadCollection, to
 
     # The whole read under the league's collation, its one name-ordered list being the clubs of the `$lookup`.
     saisons = await aggregate_many_from_db(
-        collection=saisons_collection, pipeline=build_form_pipeline(saison_id=saison_id), collation=GERMAN_COLLATION
+        collection=db[Collection.SAISONS], pipeline=build_form_pipeline(saison_id=saison_id), collation=GERMAN_COLLATION
     )
     if not saisons:
         raise DocumentNotFoundError()
@@ -148,16 +135,14 @@ async def get_form(saison_id: str, saisons_collection: SaisonsReadCollection, to
     )
 
 
-async def _open_links_by_mailbox(
-    *, bewerbungen_collection: BewerbungenCollection, saison_id: str, addresses: Sequence[str], session: AsyncClientSession
-) -> dict[str, int]:
+async def _open_links_by_mailbox(*, db: ReadDatabase, saison_id: str, addresses: Sequence[str], session: AsyncClientSession) -> dict[str, int]:
     """Each of these addresses' mailboxes and its unanswered links of the season, each mailbox counted alone."""
 
     held: dict[str, int] = {}
     for mailbox in {mailbox_of(address) for address in addresses}:
         # Each row read holds a link, so the bound's worth of rows answers whether it is reached.
         rows = await pull_many_from_db(
-            collection=bewerbungen_collection,
+            collection=db[Collection.BEWERBUNGEN],
             db_filter=build_open_links_filter(saison_id=saison_id, address=mailbox),
             projection=OPEN_LINK_FIELDS,
             limit=OPEN_LINKS_PER_MAILBOX,
@@ -175,13 +160,7 @@ async def _open_links_by_mailbox(
 )
 async def post_bewerbung(
     bewerbung_data: FLPostBewerbungPayload,
-    bewerbungen_collection: BewerbungenCollection,
-    saisons_collection: SaisonsCollection,
-    teams_collection: TeamsCollection,
-    saison_teams_collection: SaisonTeamsCollection,
-    outbox_collection: OutboxCollection,
-    mailbox_anchors_collection: MailboxAnchorsCollection,
-    db: DBClient,
+    db: WriteDb,
     # Version 4 alone: a guessable key lets a stranger store an application under it first, and the
     # visitor's own press is then answered as that one.
     idempotency_key: Annotated[UUID4, Header()],
@@ -204,14 +183,14 @@ async def post_bewerbung(
 
         # Before every judgement: a replay answers what the first request did, whatever has closed since and whatever its
         # body says, as a form whose details changed since its last press sends a new key. The id alone, nothing of a person.
-        stored = await bewerbungen_collection.find_one({"idempotency_key": key}, ["_id"], session=session)
+        stored = await db[Collection.BEWERBUNGEN].find_one({"idempotency_key": key}, ["_id"], session=session)
         if stored is not None:
             return
 
         # The season first, so a submission arriving after the deadline is refused before anything about
         # the applicant is looked up.
         saison_raw = await pull_one_from_db(
-            collection=saisons_collection, db_filter={"_id": bewerbung_data.saison_id}, projection=FORM_WINDOW_FIELDS, session=session
+            collection=db[Collection.SAISONS], db_filter={"_id": bewerbung_data.saison_id}, projection=FORM_WINDOW_FIELDS, session=session
         )
         refuse(find_window_refusal(saison_status=saison_raw["status"], bewerbung=saison_raw.get("bewerbung"), today=today))
 
@@ -219,13 +198,14 @@ async def post_bewerbung(
         # A picked club is judged ahead of the boxes, since a club that may not apply makes every seat's fault meaningless.
         if schule is None and bewerbung_data.team_id is not None:
             # `find_one`, so a club the picker never offered is refused rather than answering a 404.
-            team_raw = await teams_collection.find_one({"_id": bewerbung_data.team_id}, {"inactive_since": 1}, session=session)
+            team_raw = await db[Collection.TEAMS].find_one({"_id": bewerbung_data.team_id}, {"inactive_since": 1}, session=session)
             refuse(find_picked_team_refusal(team_raw=team_raw))
 
-            entered = await saison_teams_collection.find_one(
+            entered = await db[Collection.SAISON_TEAMS].find_one(
                 {"saison_id": bewerbung_data.saison_id, "team_id": bewerbung_data.team_id}, projection={"_id": 1}, session=session
             )
-            refuse(find_already_entered_refusal(entered=entered is not None))
+            if entered is not None:
+                raise team_already_entered()
 
         refuse_faults(
             find_submission_subject_refusal(team_id=bewerbung_data.team_id, schule=schule),
@@ -233,19 +213,12 @@ async def post_bewerbung(
             # Judged again at the acceptance, since a club may take the name in between.
             None
             if schule is None
-            else await find_taken_name_refusal(
-                saison_teams_collection=saison_teams_collection,
-                saison_id=bewerbung_data.saison_id,
-                name=schule.team_name,
-                session=session,
-            ),
+            else await find_taken_name_refusal(db=db, saison_id=bewerbung_data.saison_id, name=schule.team_name, session=session),
         )
 
         stored_kontakte = compose_kontakte(kontakte=bewerbung_data.kontakte.model_dump(mode="json"), today=today)
 
-        open_links = await _open_links_by_mailbox(
-            bewerbungen_collection=bewerbungen_collection, saison_id=bewerbung_data.saison_id, addresses=addresses, session=session
-        )
+        open_links = await _open_links_by_mailbox(db=db, saison_id=bewerbung_data.saison_id, addresses=addresses, session=session)
         # A mailbox past the bound is owed nothing and nothing refuses the press, its seat standing unmailed for an
         # administrator to send; the answer is the same either way, so it tells a stranger nothing about the address.
         unmailed = seats_past_the_bound(kontakte=stored_kontakte, open_links=open_links)
@@ -254,7 +227,7 @@ async def post_bewerbung(
         # A mailbox this press may still mail: a rival's commit since this snapshot, the count's own, is then a write conflict and
         # the retry reads its row. One found full is mailed nothing and left alone, so a flood contends only until the bound.
         await anchor_mailboxes_in_db(
-            collection=mailbox_anchors_collection,
+            collection=db[Collection.MAILBOX_ANCHORS],
             ids=mailbox_anchor_ids(addresses=[a for a in addresses if open_links[mailbox_of(a)] < OPEN_LINKS_PER_MAILBOX]),
             at=germany_now,
             session=session,
@@ -278,10 +251,10 @@ async def post_bewerbung(
             "confirmations": confirmations,
             "idempotency_key": key,
         }
-        created = await post_one_to_db(collection=bewerbungen_collection, document=document, session=session)
+        created = await post_one_to_db(collection=db[Collection.BEWERBUNGEN], document=document, session=session)
 
         await enqueue_mails(
-            outbox_collection=outbox_collection,
+            db=db,
             session=session,
             mails=owed_at_submission(
                 bewerbung_id=created.inserted_id,
@@ -299,29 +272,25 @@ async def post_bewerbung(
 
 
 async def _saison_view(
-    *,
-    token_hash: str,
-    saison_teams_collection: SaisonTeamsReadCollection,
-    saisons_collection: SaisonsReadCollection,
-    today: str,
+    *, token_hash: str, db: ReadDatabase, today: str
 ) -> FLBewerbungEinwilligungViewValid | FLBewerbungEinwilligungViewSaisonPast | FLBewerbungEinwilligungViewAnswered | FLConfirmationViewExpired:
     """The view of a link no application holds, read off the season row holding it, or the unknown-token refusal."""
 
-    row = await saison_teams_collection.find_one(build_token_filter(token_hash=token_hash), projection=SAISON_EINWILLIGUNG_FIELDS)
-    seat = None if row is None else seat_holding(bewerbung_raw=row, token_hash=token_hash)
-    refuse(find_unknown_token_refusal(seat=seat))
-    assert row is not None and seat is not None
+    row = await db[Collection.SAISON_TEAMS].find_one(build_token_filter(token_hash=token_hash), projection=SAISON_EINWILLIGUNG_FIELDS)
+    if row is None or (seat := seat_holding(bewerbung_raw=row, token_hash=token_hash)) is None:
+        raise link_invalid()
 
     person = person_of(row.get("kontakte"), seat)
 
     also = saison_link_pair(kontakte=row.get("kontakte"), confirmations=row.get("confirmations"), seat=seat, token_hash=token_hash)
 
     # As the press reads it: no season is ever deleted, so a miss is a broken invariant rather than a 404.
-    saison_raw = await saisons_collection.find_one({"_id": row["saison_id"]}, projection={"status": 1})
+    saison_raw = await db[Collection.SAISONS].find_one({"_id": row["saison_id"]}, projection={"status": 1})
     assert saison_raw is not None
 
     state = saison_state_of(row=row, seat=seat, today=today, saison_status=saison_raw.get("status"))
-    refuse(find_unknown_token_refusal(seat=None if seat_opens_nobody(person=person, state=state) else seat))
+    if seat_opens_nobody(person=person, state=state):
+        raise link_invalid()
 
     if state == "saison_past":
         assert person is not None
@@ -355,14 +324,7 @@ async def _saison_view(
     summary="What one confirmation link opens",
     openapi_extra=SAFE,
 )
-async def get_confirmation_view(
-    view_data: FLTokenPayload,
-    bewerbungen_collection: BewerbungenReadCollection,
-    saison_teams_collection: SaisonTeamsReadCollection,
-    saisons_collection: SaisonsReadCollection,
-    teams_collection: TeamsReadCollection,
-    today: GermanDay,
-) -> FLBewerbungEinwilligungViewResponse:
+async def get_confirmation_view(view_data: FLTokenPayload, db: ReadDb, today: GermanDay) -> FLBewerbungEinwilligungViewResponse:
     """What the confirmation page renders for the seat this token opens, and of its person the name alone.
 
     A confirmed, declined or expired link is served in that state; only a token no seat holds is refused.
@@ -371,19 +333,14 @@ async def get_confirmation_view(
     token_hash = hash_token(view_data.token)
 
     # `find_one` rather than `pull_one_from_db`: a miss is this endpoint's own refusal, never a 404.
-    bewerbung_raw = await bewerbungen_collection.find_one(build_token_filter(token_hash=token_hash), projection=EINWILLIGUNG_VIEW_FIELDS)
+    bewerbung_raw = await db[Collection.BEWERBUNGEN].find_one(build_token_filter(token_hash=token_hash), projection=EINWILLIGUNG_VIEW_FIELDS)
     if bewerbung_raw is None:
         # The application first, so its own links read exactly as they did before a season row could answer one.
-        return await _saison_view(
-            token_hash=token_hash,
-            saison_teams_collection=saison_teams_collection,
-            saisons_collection=saisons_collection,
-            today=today,
-        )
+        return await _saison_view(token_hash=token_hash, db=db, today=today)
 
     seat = seat_holding(bewerbung_raw=bewerbung_raw, token_hash=token_hash)
-    refuse(find_unknown_token_refusal(seat=seat))
-    assert seat is not None
+    if seat is None:
+        raise link_invalid()
 
     person = person_of(bewerbung_raw.get("kontakte"), seat)
 
@@ -391,7 +348,8 @@ async def get_confirmation_view(
     also = paired_seat(kontakte=bewerbung_raw.get("kontakte"), confirmations=bewerbung_raw.get("confirmations"), seat=seat)
 
     state = state_of(bewerbung_raw=bewerbung_raw, seat=seat, today=today)
-    refuse(find_unknown_token_refusal(seat=None if seat_opens_nobody(person=person, state=state) else seat))
+    if seat_opens_nobody(person=person, state=state):
+        raise link_invalid()
 
     return seat_view(
         state=state,
@@ -401,7 +359,56 @@ async def get_confirmation_view(
         seat=seat,
         also=also,
         saison_id=str(bewerbung_raw["saison_id"]),
-        schule=await pull_schule_name(bewerbung_raw=bewerbung_raw, teams_collection=teams_collection),
+        schule=await pull_schule_name(bewerbung_raw=bewerbung_raw, db=db),
+    )
+
+
+def _answerable_seat(row: Mapping[str, Any], *, token_hash: str, over: Callable[[Any], bool]) -> FLKontaktSeat:
+    """The seat of an application or a season row this link may still answer; `over` judges the deadline the seat's link carries."""
+
+    seat = seat_holding(bewerbung_raw=row, token_hash=token_hash)
+    if seat is None:
+        raise link_invalid()
+
+    confirmations = row.get("confirmations")
+    # The answer first, as the page's states rank it: a person who answered and presses again once the link is over is
+    # told their answer stands, never that the link expired.
+    refuse(find_already_answered_refusal(kontakte=row.get("kontakte"), confirmations=confirmations, seat=seat))
+    if over(seat_deadline_of(confirmations=confirmations, seat=seat)):
+        raise link_expired()
+
+    return seat
+
+
+async def _confirm_seats(
+    collection: AsyncCollection,
+    row: Mapping[str, Any],
+    *,
+    seats: Sequence[FLKontaktSeat],
+    answer: FLBewerbungEinwilligungGiven,
+    today: str,
+    at: str,
+    session: AsyncClientSession,
+) -> None:
+    """Write one person's consent and birthdate on every seat their link answers."""
+
+    refuse_faults(find_age_refusal(birth_date=answer.birth_date, today=today, minimum_age=BEWERBUNG_KONTAKT_MIN_AGE_YEARS))
+
+    # The person's own press, judged on the row read in session: an administrator's save or decision read before it still
+    # lands, and the seat write keeps a kept seat's record from its own in-session read.
+    await patch_past_the_version_in_db(
+        collection=collection,
+        db_filter={"_id": row["_id"]},
+        update=compose_confirmation_update(
+            kontakte=row["kontakte"],
+            seats=seats,
+            birth_date=answer.birth_date,
+            today=today,
+            chosen=chosen_in(answer),
+            text_version=answer.text_version,
+            at=at,
+        ),
+        session=session,
     )
 
 
@@ -410,18 +417,7 @@ async def get_confirmation_view(
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Confirm or decline one seat of a Bewerbung or of a team's season row",
 )
-async def post_confirmation(
-    answer_data: FLBewerbungEinwilligungAnswerPayload,
-    bewerbungen_collection: BewerbungenCollection,
-    saison_teams_collection: SaisonTeamsCollection,
-    saisons_collection: SaisonsCollection,
-    spielbestaetigungen_collection: SpielbestaetigungenCollection,
-    outbox_collection: OutboxCollection,
-    teams_collection: TeamsReadCollection,
-    db: DBClient,
-    today: GermanDay,
-    germany_now: GermanyNow,
-) -> None:
+async def post_confirmation(answer_data: FLBewerbungEinwilligungAnswerPayload, db: WriteDb, today: GermanDay, germany_now: GermanyNow) -> None:
     """Record one person's consent or Widerspruch for the seat their link opens, and for a second seat they hold.
 
     A Widerspruch empties the seat and writes the Protokoll's row, and on an application it tells the Ansprechperson which
@@ -436,77 +432,43 @@ async def post_confirmation(
     async def answer_on_the_saison_row(session: AsyncClientSession) -> None:
         """The application's judgement in its order, on the season row holding the token; a miss there is the unknown-token refusal."""
 
-        row = await saison_teams_collection.find_one(
+        row = await db[Collection.SAISON_TEAMS].find_one(
             build_token_filter(token_hash=token_hash), projection=SAISON_EINWILLIGUNG_ANSWER_FIELDS, session=session
         )
-        seat = None if row is None else seat_holding(bewerbung_raw=row, token_hash=token_hash)
-        refuse(find_unknown_token_refusal(seat=seat))
-        assert row is not None and seat is not None
-
+        if row is None:
+            raise link_invalid()
         kontakte, confirmations = row.get("kontakte"), row.get("confirmations")
-        # The answer first, as `saison_state_of` ranks it: a person who answered and presses again after the deadline is
-        # told their answer stands, never that the link expired.
-        refuse(find_already_answered_refusal(kontakte=kontakte, confirmations=confirmations, seat=seat))
         # The deadline alone: a season row has no decision to end its link.
-        refuse(find_expired_token_refusal(over=deadline_passed(deadline=seat_deadline_of(confirmations=confirmations, seat=seat), today=today)))
+        seat = _answerable_seat(row, token_hash=token_hash, over=lambda deadline: deadline_passed(deadline=deadline, today=today))
 
         other = saison_link_pair(kontakte=kontakte, confirmations=confirmations, seat=seat, token_hash=token_hash)
         seats = (seat,) if other is None else (seat, other)
 
         if answer_data.answer == "given":
-            birth_date = answer_data.birth_date
-
             # Unanchored: the rollover reads nothing this press writes, so one committing inside it orders as
             # one committing just after.
-            saison_raw = await saisons_collection.find_one({"_id": row["saison_id"]}, projection={"status": 1}, session=session)
+            saison_raw = await db[Collection.SAISONS].find_one({"_id": row["saison_id"]}, projection={"status": 1}, session=session)
             # `find_one` rather than `pull_one_from_db`: no season is ever deleted, so a miss is a broken
             # invariant rather than a 404 this press could answer.
             assert saison_raw is not None
             # Every link on a closed row meets this here, whether minted before it closed, beside its
             # rollover or after it; never the Widerspruch below, which removes the person.
             refuse(find_saison_past_einwilligung_refusal(saison_status=saison_raw.get("status"), austritt=row.get("austritt")))
-            refuse_faults(find_age_refusal(birth_date=birth_date, today=today, minimum_age=BEWERBUNG_KONTAKT_MIN_AGE_YEARS))
-
-            # The person's own press, judged on the read above: an administrator's save read before it still lands, and
-            # the seat write keeps a kept seat's record from its own in-session read.
-            await patch_past_the_version_in_db(
-                collection=saison_teams_collection,
-                db_filter={"_id": row["_id"]},
-                update=compose_confirmation_update(
-                    kontakte=kontakte,
-                    seats=seats,
-                    birth_date=birth_date,
-                    today=today,
-                    text_versions=by_choice(answer_data.text_versions),
-                    whatsapp=answer_data.whatsapp,
-                    media=answer_data.media,
-                    at=at,
-                ),
-                session=session,
-            )
+            await _confirm_seats(db[Collection.SAISON_TEAMS], row, seats=seats, answer=answer_data, today=today, at=at, session=session)
             return
 
         before = await patch_one_in_db(
-            collection=saison_teams_collection,
+            collection=db[Collection.SAISON_TEAMS],
             db_filter={"_id": row["_id"]},
             update=compose_decline_update(seats=seats, today=today),
             session=session,
-            expected_version=None,
-            return_document=ReturnDocument.BEFORE,
         )
         # As an erasure takes them: every reason typed from the emptied seats on the team's confirmations.
         await remove_the_seats_reasons(
-            spielbestaetigungen_collection=spielbestaetigungen_collection,
-            held=[HeldSeats(saison_id=before["saison_id"], team_id=before["team_id"], seats=seats)],
-            session=session,
+            db=db, held=[HeldSeats(saison_id=before["saison_id"], team_id=before["team_id"], seats=seats)], session=session
         )
         await record_act(
-            collection=saison_teams_collection,
-            action="team.seat_objected",
-            by=ACT_BY_KONTAKT,
-            team=str(before["name"]),
-            record_id=before["team_id"],
-            session=session,
+            db=db, action="team.seat_objected", by=ACT_BY_KONTAKT, team=str(before["name"]), record_id=before["team_id"], session=session
         )
         journal.note("objection", [f"{Collection.SAISON_TEAMS}/{row['_id']}"], seats=seats)
 
@@ -514,27 +476,18 @@ async def post_confirmation(
     async def answer_for_the_person(session: AsyncClientSession) -> None:
         """One transaction for both branches: a decline is two writes, and a consent judged outside it could answer an emptied seat."""
 
-        bewerbung_raw = await bewerbungen_collection.find_one(
+        bewerbung_raw = await db[Collection.BEWERBUNGEN].find_one(
             build_token_filter(token_hash=token_hash), projection=EINWILLIGUNG_ANSWER_FIELDS, session=session
         )
         if bewerbung_raw is None:
             await answer_on_the_saison_row(session)
             return
 
-        seat = seat_holding(bewerbung_raw=bewerbung_raw, token_hash=token_hash)
-        refuse(find_unknown_token_refusal(seat=seat))
-        assert seat is not None
-
         kontakte, confirmations = bewerbung_raw.get("kontakte"), bewerbung_raw.get("confirmations")
-        # The answer first, as `state_of` ranks it: a person who answered and presses again after the deadline or the
-        # decision is told their answer stands, never that the link expired.
-        refuse(find_already_answered_refusal(kontakte=kontakte, confirmations=confirmations, seat=seat))
-        refuse(
-            find_expired_token_refusal(
-                over=link_is_over(
-                    deadline=seat_deadline_of(confirmations=confirmations, seat=seat), status=bewerbung_raw.get("status"), today=today
-                )
-            )
+        seat = _answerable_seat(
+            bewerbung_raw,
+            token_hash=token_hash,
+            over=lambda deadline: link_is_over(deadline=deadline, status=bewerbung_raw.get("status"), today=today),
         )
 
         # Both seats one person holds, so one click answers for the person rather than for one of
@@ -545,44 +498,25 @@ async def post_confirmation(
         saison_id = str(bewerbung_raw["saison_id"])
 
         if answer_data.answer == "given":
-            birth_date = answer_data.birth_date
-
-            refuse_faults(find_age_refusal(birth_date=birth_date, today=today, minimum_age=BEWERBUNG_KONTAKT_MIN_AGE_YEARS))
-
-            # Past the count, as on the season row: a decision read before the press still lands.
-            await patch_past_the_version_in_db(
-                collection=bewerbungen_collection,
-                db_filter={"_id": bewerbung_raw["_id"]},
-                update=compose_confirmation_update(
-                    kontakte=kontakte,
-                    seats=seats,
-                    birth_date=birth_date,
-                    today=today,
-                    text_versions=by_choice(answer_data.text_versions),
-                    whatsapp=answer_data.whatsapp,
-                    media=answer_data.media,
-                    at=at,
-                ),
-                session=session,
+            await _confirm_seats(
+                db[Collection.BEWERBUNGEN], bewerbung_raw, seats=seats, answer=answer_data, today=today, at=at, session=session
             )
             return
 
         updated_raw = await patch_one_in_db(
-            collection=bewerbungen_collection,
+            collection=db[Collection.BEWERBUNGEN],
             db_filter={"_id": bewerbung_raw["_id"]},
             update=compose_decline_update(seats=seats, today=today),
             session=session,
-            expected_version=None,
-            return_document=ReturnDocument.AFTER,
         )
 
         # By the school, as the administration's own seat act is: the application's team is no club's yet.
         await record_act(
-            collection=bewerbungen_collection,
+            db=db,
             action="bewerbung.seat_objected",
             by=ACT_BY_KONTAKT,
             record_id=bewerbung_raw["_id"],
-            label=await pull_schule_name(bewerbung_raw=updated_raw, teams_collection=teams_collection, session=session),
+            label=await pull_schule_name(bewerbung_raw=updated_raw, db=db, session=session),
             session=session,
         )
         journal.note("objection", [f"{Collection.BEWERBUNGEN}/{bewerbung_raw['_id']}"], seats=seats)
@@ -594,7 +528,7 @@ async def post_confirmation(
         )
         if declined_email is not None:
             await enqueue_mails(
-                outbox_collection=outbox_collection,
+                db=db,
                 session=session,
                 mails=[
                     OwedMail(
@@ -606,10 +540,11 @@ async def post_confirmation(
                             saison_id=saison_id,
                             seats=declined_seats,
                             declined=list(seats),
-                            # The declining seat is outstanding now, so a day is there to name.
-                            deadline=str(deletion_day(kontakte=updated_raw.get("kontakte"), confirmations=updated_raw.get("confirmations"))),
+                            deadline=deletion_day(kontakte=updated_raw.get("kontakte"), confirmations=updated_raw.get("confirmations"))
+                            if any(seat in SIGNATORY_SEATS for seat in seats)
+                            else None,
                         ),
-                        reference=bewerbung_reference(bewerbung_raw["_id"], declined_seats),
+                        reference=seat_reference(Collection.BEWERBUNGEN, bewerbung_raw["_id"], declined_seats),
                     )
                 ],
                 now=germany_now,

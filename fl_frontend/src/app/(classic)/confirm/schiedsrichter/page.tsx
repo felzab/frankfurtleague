@@ -4,15 +4,17 @@ import { boxRulesOf } from "@/core/action";
 import { now } from "@/core/clock";
 import { COPY } from "@/core/copy/shared";
 import { bornAfter, bornBy } from "@/core/dayArithmetic";
-import { SCHIEDSRICHTER_TEXT_VERSIONS, SCHIEDSRICHTER_WORDINGS } from "@/core/einwilligungWordings";
+import { SCHIEDSRICHTER_TEXT_VERSION } from "@/core/einwilligungWordings";
 import { dayIn, dayOf } from "@/core/format";
 import { schiedsrichterGetConfirmationView } from "@/core/generated/client/sdk";
 import { mailedLinkToken } from "@/core/mailedLink";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { runWithIncomingTrace } from "@/core/traceScope";
+import { linkMissing } from "@/kit/mailedLinkState";
 import { mailedMetadata } from "@/kit/mailedMetadata";
 import { MailedPage } from "@/kit/MailedPage";
+import { TO_HOME } from "@/kit/StatusCard";
 
 import { ConfirmationFields } from "../ConfirmationFields";
 import { END, LINK_INVALID_PAGE } from "../ends";
@@ -28,13 +30,13 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const WORDS = SERVER_COPY.schiedsrichterConfirmation;
 
-export default function SchiedsrichterConfirmationPage() {
-  return <MailedPage page={readState()} />;
+export default async function SchiedsrichterConfirmationPage() {
+  return <MailedPage {...await readState()} />;
 }
 
 const readState = cache(async (): Promise<MailedState> => {
   const token = await mailedLinkToken();
-  if (token === null) return LINK_INVALID_PAGE;
+  if (token === null) return linkMissing(TO_HOME);
 
   const view = await runWithIncomingTrace(() => linkViewOf(schiedsrichterGetConfirmationView({ token })));
   if (view === null) return LINK_INVALID_PAGE;
@@ -62,17 +64,16 @@ const readState = cache(async (): Promise<MailedState> => {
           primary: COPY.page.entryConfirmation,
           refusal: { verb: "oppose", subject: COPY.shared.entry, consequence: WORDS.objectionEffect },
         },
-        // The labels of the wordings the page draws, so a press after a rewording is refused rather than stamped.
-        carry: { token, "text_versions.scope": SCHIEDSRICHTER_TEXT_VERSIONS.scope, "text_versions.media": SCHIEDSRICHTER_TEXT_VERSIONS.media },
+        // The label of the words the page draws, so a press after a rewording is refused rather than stamped.
+        carry: { token, text_version: SCHIEDSRICHTER_TEXT_VERSION },
         children: (
           <ConfirmationFields
-            einwilligung={{ name: "scope", wording: SCHIEDSRICHTER_WORDINGS.scope }}
-            media={SCHIEDSRICHTER_WORDINGS.media}
+            textVersion={SCHIEDSRICHTER_TEXT_VERSION}
             // The range the write judges, as the link's view serves it.
             minimumAge={view.minimum_age}
             earliestBirth={bornAfter(today, view.maximum_age)}
             latestBirth={bornBy(today, view.minimum_age)}
-            schiedsrichter={{ label: WORDS.scheinHeld, line: WORDS.scheinShow }}
+            schiedsrichter={{ age: WORDS.age(view.minimum_age), label: WORDS.scheinHeld, line: WORDS.scheinShow }}
           />
         ),
       };

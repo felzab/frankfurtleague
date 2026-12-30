@@ -131,7 +131,7 @@ async function writeToSink(message: OutboundMail, traceId: string): Promise<void
   } catch (error) {
     // The errno token, never the thrown message, which carries the path: the line says which failure
     // to fix without naming a directory the developer is about to be told to open anyway.
-    logger.error("mail.sink_failed", undefined, {
+    logger.error("mail.sink_failed", {
       error_name: errnoCode(error) ?? (error instanceof Error ? error.name : "unknown"),
       trace_id: traceId,
     });
@@ -195,15 +195,24 @@ export function drainOutbox(): Promise<void> {
   return run;
 }
 
-/** Claims until a claim holds nothing: a mail handed back to wait its minute is no longer free, so the loop ends. */
+/**
+ * Claims until a claim holds nothing, or the provider refuses the whole account: a mail handed back since the drain began waits
+ * for the next drain, so a provider refusing every mail ends this one rather than keeping it going.
+ */
 async function drain(): Promise<void> {
-  for (;;) {
-    const { lease, mails, abandoned } = await outboxPostHandout();
+  const began_at = now().toISOString();
+  let isRefused = false;
+
+  while (!isRefused) {
+    const { lease, mails, abandoned } = await outboxPostHandout({ began_at });
     state.sinceLastPass.abandoned += abandoned;
     if (lease === null) return;
 
     for (const mail of mails) {
-      const { status, ...attempt } = await sendHandedOut(mail);
+      // The rest of a page claimed before the account was refused goes back unsent, as every send would be refused.
+      const settled: SendOutcome = isRefused ? { id: mail.id, result: "retry", delivery_reason: null } : await sendHandedOut(mail);
+      const { status, endsDrain = false, ...attempt } = settled;
+      isRefused ||= endsDrain;
       const report = { lease, ...attempt };
       // The provider's name for a refusal is its own token, kept only where the endpoint takes it: the outcome stands
       // without one.
@@ -216,11 +225,14 @@ async function drain(): Promise<void> {
   }
 }
 
+/** One send's report, its claim aside, with what the drain alone reads: the refusal's status, and whether it ends the drain. */
+type SendOutcome = Omit<FLOutboxResultPayload, "lease"> & { status?: number; endsDrain?: boolean };
+
 /**
  * Sent under the hand-out's own idempotency key: the provider collapses a repeat of this send, and a later hand-out mints
  * a fresh link under a key of its own (https://resend.com/docs/dashboard/emails/idempotency-keys).
  */
-async function sendHandedOut(mail: FLOutboxHandout): Promise<Omit<FLOutboxResultPayload, "lease"> & { status?: number }> {
+async function sendHandedOut(mail: FLOutboxHandout): Promise<SendOutcome> {
   // The ban was judged at the hand-out on this exact spelling, so a name or other wrapping the provider would still
   // reach the mailbox inside is given up rather than sent.
   if (!isOneBareMailbox(mail.to)) return { id: mail.id, result: "abandon", delivery_reason: null };
@@ -233,7 +245,7 @@ async function sendHandedOut(mail: FLOutboxHandout): Promise<Omit<FLOutboxResult
   } catch (error) {
     // Given up rather than thrown: sealed under a key since replaced, the row would stop every drain until it lapses,
     // each claiming it first. The error's name alone, which quotes no value.
-    logger.error("outbox.secret_unreadable", undefined, { kind: mail.data.kind, name: error instanceof Error ? error.name : undefined });
+    logger.error("outbox.secret_unreadable", { kind: mail.data.kind, failed: error });
     return { id: mail.id, result: "abandon", delivery_reason: null };
   }
   const message = mailFor(mail.data.kind, mail.data, { token: mail.token, secret, origin: frontend_config.AUTH_URL });
@@ -267,14 +279,14 @@ async function sendHandedOut(mail: FLOutboxHandout): Promise<Omit<FLOutboxResult
       id: mail.id,
       result: resultOf(error),
       delivery_reason: error instanceof MailSendError ? (error.providerErrorName ?? null) : null,
-      ...(error instanceof MailSendError ? { status: error.statusCode } : {}),
+      ...(error instanceof MailSendError ? { status: error.statusCode, endsDrain: error.refusesEverySend } : {}),
     };
   }
 }
 
 /**
- * A failed send's outcome. A refusal the provider names temporary, its quota among them, and a send that broke off are
- * tried again and never count toward giving up; any other refusal is one every send would meet.
+ * A failed send's outcome. A refusal the provider names temporary, one of the whole account, and a send that broke off are
+ * tried again and never count toward giving up; any other refusal is one this mail would meet each time.
  */
 function resultOf(error: unknown): Exclude<FLOutboxResultKind, "sent" | "held"> {
   if (error instanceof MailSendError) return error.isTransient ? "retry" : "abandon";
@@ -367,7 +379,7 @@ async function deliver(
 
       // A network failure is tried again under the send's idempotency key, which the provider documents as
       // collapsing the repeat of a message it accepted before the connection broke.
-      const repeatable = error instanceof MailSendError ? error.isTransient : error instanceof APINetworkError;
+      const repeatable = error instanceof MailSendError ? error.isTransient && !error.refusesEverySend : error instanceof APINetworkError;
 
       // An aborted budget ends it too: the timeout that cut the attempt leaves nothing to retry in.
       if (!repeatable || attemptNumber >= MAIL_ATTEMPTS || signal.aborted) giveUp(error);

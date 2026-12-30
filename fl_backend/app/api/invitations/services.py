@@ -1,17 +1,13 @@
 from collections.abc import Mapping, Sequence
-from typing import Any, Final, NamedTuple
+from typing import Any, NamedTuple
 
 from app.api.invitations.schemas import FLInvitationSkipReason
-from app.api.outbox.schemas import FLInvitationData, FLOutboxLink, FLOutboxReference, FLOutboxTeam
+from app.api.outbox.schemas import FLInvitationData, FLOutboxReference, FLOutboxTeam
 from app.api.outbox.services import OwedMail
 from app.core.collections import Collection
 from app.core.exceptions import APIError, link_invalid
 from app.shared.einwilligung import seat_is_confirmed
 from app.shared.schemas.literals import KONTAKT_SEATS, FLKontaktSeat
-
-# An exclusion rather than an inclusion list: what it subtracts is the whole credential, where a list of everything
-# else is one a later field joins by being forgotten.
-WITHOUT_TOKEN_HASH: Mapping[str, int] = {"token_hashes": 0}
 
 
 def find_unknown_invitation_refusal(*, invitation_raw: Mapping[str, Any] | None) -> APIError | None:
@@ -40,21 +36,21 @@ def build_replaced_mailed_filter(*, saison_id: str, team_id: Any) -> Mapping[str
     return {"saison_id": saison_id, "team_id": team_id, "revoked_at": {"$type": "string"}, "sent_at": {"$type": "string"}}
 
 
-def find_live_invitation_filter(*, token_hash: str) -> Mapping[str, Any]:
-    """The live invite a presented link opens, or nothing: a hash alone also finds the row a reissue replaced, whose link is spent."""
+def build_live_invitation_filter(*, token: str) -> Mapping[str, Any]:
+    """The live invite a presented link opens, or nothing: a token alone also finds the row a reissue replaced, whose link is spent."""
 
-    return {"token_hashes": token_hash, **LIVE_INVITATION}
+    return {"token": token, **LIVE_INVITATION}
 
 
-def compose_invitation(*, saison_id: str, team_id: Any, token_hashes: list[str], sent_at: str | None) -> dict[str, Any]:
-    """One live row: the hash of the link a mint answers for copying, or none where the press's mails mint every link."""
+def compose_invitation(*, saison_id: str, team_id: Any, token: str, sent_at: str | None) -> dict[str, Any]:
+    """One live row, which its mails and the team's own page both read the link off."""
 
     return {
         "saison_id": saison_id,
         "team_id": team_id,
-        "token_hashes": token_hashes,
+        "token": token,
         "revoked_at": None,
-        # Today where the same write owes the link's mails, as the season's press does, and null on a mint for copying.
+        # Today where the same write owes the link's mails, as the season's press does, and null where nothing is mailed yet.
         "sent_at": sent_at,
     }
 
@@ -84,15 +80,14 @@ class InvitationRecipient(NamedTuple):
     email: str
 
 
-def confirmed_recipients(*, kontakte: Mapping[str, Any] | None) -> list[InvitationRecipient]:
-    """The mailboxes a link may be sent to, one entry per stored address, each the fold every payload stores."""
+def confirmed_recipients(*, kontakte: Mapping[str, Any] | None, seats: Sequence[FLKontaktSeat] = KONTAKT_SEATS) -> list[InvitationRecipient]:
+    """The proven mailboxes of the seats named, one entry per stored address, each the fold every payload stores."""
 
     recipients: list[InvitationRecipient] = []
     seen: set[str] = set()
 
-    for seat in KONTAKT_SEATS:
+    for seat in seats:
         entry = (kontakte or {}).get(seat)
-        # An address nobody has proven gets no credential.
         if not seat_is_confirmed(entry):
             continue
 
@@ -136,11 +131,6 @@ def plan_invitation_mail(*, austritt: Any, kontakte: Mapping[str, Any] | None, i
     return InvitationMailPlan(recipients, None)
 
 
-# Where a mailed invitation link lives. No address to judge: the row names none, its recipients standing on the season row, and the
-# link is the team's rather than a person's credential. Never superseding: a link copied off the mint stays valid beside the mailed ones.
-INVITATION_LINK: Final = FLOutboxLink(paths=["token_hashes"], addresses=[], replaced=False)
-
-
 def invitation_reference(invitation_id: Any) -> FLOutboxReference:
     """The invite a mail is about, naming no seat, since every recipient is mailed the team's one link and its state is the invite's."""
 
@@ -150,6 +140,7 @@ def invitation_reference(invitation_id: Any) -> FLOutboxReference:
 def owed_invitation_mails(
     *,
     invitation_id: Any,
+    token: str,
     team_id: Any,
     team_name: str,
     saison_id: str,
@@ -164,9 +155,10 @@ def owed_invitation_mails(
         OwedMail(
             key=f"{Collection.INVITATIONS}/{invitation_id}/{occasion}/{person.seat}",
             to=person.email,
-            data=FLInvitationData(kind="invitation", team=team_name, saison_id=saison_id, replaces_mailed_link=replaces_mailed_link),
+            data=FLInvitationData(
+                kind="invitation", team=team_name, saison_id=saison_id, token=token, replaces_mailed_link=replaces_mailed_link
+            ),
             reference=invitation_reference(invitation_id),
-            link=INVITATION_LINK,
             # Its club, so a seat its holder left before the hand-out is sent no team's link.
             team=FLOutboxTeam(saison_id=saison_id, team_id=team_id),
         )

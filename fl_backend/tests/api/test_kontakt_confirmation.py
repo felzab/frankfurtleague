@@ -26,10 +26,8 @@ from tests import documents
 from tests.bewerbung_routes import answered, viewed
 from tests.database import a_clean_database
 from tests.erasure import erased
-from tests.handles import wired
 from tests.isolation import refused_code
 from tests.outbox import MAIL_NOW, drained
-from tests.records import record_collections
 from tests.stored import the_row
 from tests.team_writes import replace_the_team, write_the_block, write_the_seat
 from tests.whole_database import where_held
@@ -40,11 +38,11 @@ pytestmark = pytest.mark.db
 DATABASE_NAME = worker_database("fl_kontakt_confirmation_test")
 
 SAISON_ID = "2026"
-TODAY = "2026-04-01"
+TODAY = "2126-04-01"
 DEADLINE = confirmation_deadline_from(today=TODAY)
 # The day after the deadline a link minted on `TODAY` carries.
-AFTER_THE_DEADLINE = "2026-04-16"
-NOW = datetime(2026, 4, 1, 12, 30, tzinfo=ZoneInfo("Europe/Berlin"))
+AFTER_THE_DEADLINE = "2126-04-16"
+NOW = datetime(2126, 4, 1, 12, 30, tzinfo=ZoneInfo("Europe/Berlin"))
 
 TEAM_OID = ObjectId("6890a1b2c3d4e5f607a50001")
 ROW_OID = ObjectId("6890a1b2c3d4e5f607a50011")
@@ -53,13 +51,13 @@ OTHER_ROW_OID = ObjectId("6890a1b2c3d4e5f607a50012")
 INCOMING_TEAM_OID = ObjectId("6890a1b2c3d4e5f607a50003")
 
 TEAM_NAME = "Adler"
-AN_ADULTS_BIRTHDATE = "1984-05-09"
+AN_ADULTS_BIRTHDATE = "2084-05-09"
 
 PHONE = {"Ida": "+491713920001", "Jonas": "+491713920002", "Klara": "+491713920003", "Lea": "+491713920004"}
 
-SEATS = ("trainer", "ansprechperson", "stellvertretung")
+SEATS = ("ansprechperson", "stellvertretung", "trainer")
 
-AUSTRITT = {"type": "rueckzug", "reason": "Keine Mannschaft mehr", "date": "2026-03-01"}
+AUSTRITT = {"type": "rueckzug", "reason": "Keine Mannschaft mehr", "date": "2126-03-01"}
 
 
 def person(first_name: str) -> dict[str, Any]:
@@ -81,7 +79,7 @@ def stored(first_name: str, *, confirmed_at: str | None = None) -> dict[str, Any
     return documents.kontaktperson_document(
         first_name,
         confirmed_at=confirmed_at,
-        einwilligung={"date": "2026-03-01"},
+        einwilligung={"date": "2126-03-01"},
         last_name=sent["last_name"],
         email=sent["email"],
         phone=sent["phone"],
@@ -107,6 +105,12 @@ STORED_UNCONFIRMED = {
 }
 
 
+def token_for(response: Any, seat: str) -> str:
+    """The link this answer minted for the person on `seat`."""
+
+    return next(mint.token for mint in response.confirmations if seat in mint.seats)
+
+
 def junction(
     row_id: ObjectId, team_id: ObjectId, kontakte: Any, *, name: str = TEAM_NAME, shorthand: str = "ADX", **fields: Any
 ) -> dict[str, Any]:
@@ -124,9 +128,9 @@ async def on_a_league(
 ) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     """The season, its club, and the club's row holding `kontakte`; `rows` seeded first, so a filter missing the row reaches them."""
 
-    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
+    async with a_clean_database(url, DATABASE_NAME) as (client, database):
         # Starting the day after `TODAY`, so the club's replacement is still open to it.
-        await database[Collection.SAISONS].insert_one(documents.saison_document(SAISON_ID, saison_status, start_date="2026-04-02"))
+        await database[Collection.SAISONS].insert_one(documents.saison_document(SAISON_ID, saison_status, start_date="2126-04-02"))
         for team_id, name, shorthand in (
             (TEAM_OID, TEAM_NAME, "ADX"),
             (OTHER_TEAM_OID, "Falken", "FAX"),
@@ -169,7 +173,7 @@ class Mailed:
 async def mailed(database: AsyncDatabase, answer: Any, owed: list[Any] | None) -> Mailed:
     """The outbox drained as the frontend drains it, each mail matched to the person the answer names where it names one."""
 
-    mails = await drained(database, database.client)
+    mails = await drained(database)
     links = [
         Link(
             seats=list(mail.data.seats),
@@ -193,7 +197,7 @@ async def save(database: AsyncDatabase, kontakte: Any) -> Mailed:
     row = await database[Collection.SAISON_TEAMS].find_one({"_id": ROW_OID})
     assert row is not None
 
-    answer = await write_the_block(
+    confirmations = await write_the_block(
         database,
         kontakte,
         team_id=TEAM_OID,
@@ -203,7 +207,7 @@ async def save(database: AsyncDatabase, kontakte: Any) -> Mailed:
         germany_now=MAIL_NOW,
     )
 
-    return await mailed(database, answer, answer.confirmations)
+    return await mailed(database, None, confirmations)
 
 
 async def write_seat(database: AsyncDatabase, seat: FLKontaktSeat, sent: Mapping[str, Any]) -> Mailed:
@@ -222,8 +226,7 @@ async def resend(database: AsyncDatabase, seat: FLKontaktSeat, *, today: str = T
         team_id=TEAM_OID,
         saison_id=SAISON_ID,
         seat=seat,
-        **wired(resend_kontakt_confirmation, database),
-        db=database.client,
+        db=database,
         today=today,
         germany_now=MAIL_NOW,
     )
@@ -247,15 +250,19 @@ async def answer(
     *,
     answer: str = "given",
     today: str = TODAY,
-    media: bool = False,
 ) -> Any:
     body: dict[str, Any] = {"token": token, "answer": answer}
     if answer == "given":
-        body |= {"birth_date": AN_ADULTS_BIRTHDATE, "whatsapp": True, "media": media, "text_versions": dict(documents.SEAT_TEXT_VERSIONS)}
+        body |= {
+            "birth_date": AN_ADULTS_BIRTHDATE,
+            "whatsapp": True,
+            "website_media": False,
+            "instagram_media": False,
+            "text_version": documents.SEAT_TEXT_VERSION,
+        }
 
     return await answered(
         database,
-        database.client,
         body,
         today=today,
         germany_now=NOW,
@@ -268,7 +275,7 @@ async def row_now(database: AsyncDatabase, row_id: ObjectId = ROW_OID) -> Mappin
 
 async def seats_of(database: AsyncDatabase, client: AsyncMongoClient, email: str) -> list[tuple[str, str]]:
     async with client.start_session() as session:
-        subject = await roles_of(email, record_collections(database), session=session)
+        subject = await roles_of(email, database, session=session)
 
     return [(seat.saison_id, seat.seat) for seat in subject.seats]
 
@@ -301,13 +308,13 @@ class TestTheSeatWriteMintsForEachPersonItNewlySeats:
 
         assert [mint.seats for mint in response.confirmations] == [["trainer", "stellvertretung"]]
         assert row["confirmations"]["trainer"] == row["confirmations"]["stellvertretung"]
-        assert (view.seat, view.also_seat) == ("trainer", "stellvertretung")
+        assert (view.seat, view.also_seat) == ("stellvertretung", "trainer")
 
     async def test_a_seat_handed_to_another_person_leaves_the_first_link_opening_nothing(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url) as (database, _):
             first = await save(database, THREE)
             handed = await write_seat(database, "ansprechperson", person("Lea"))
-            old_token = next(mint.token for mint in first.confirmations if mint.seats == ["ansprechperson"])
+            old_token = token_for(first, "ansprechperson")
 
             code, view = await refused_code(read_view(database, old_token)), await read_view(database, handed.confirmations[0].token)
 
@@ -335,14 +342,14 @@ class TestTheResend:
     async def test_a_resend_replaces_the_link_and_restarts_the_deadline(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url) as (database, _):
             first = await save(database, THREE)
-            again = await resend(database, "trainer", today="2026-04-05")
+            again = await resend(database, "trainer", today="2126-04-05")
 
-            code, row = await refused_code(read_view(database, first.confirmations[0].token)), await row_now(database)
+            code, row = await refused_code(read_view(database, token_for(first, "trainer"))), await row_now(database)
 
         assert code == Code.LINK_INVALID
-        assert row["confirmations"]["trainer"]["deadline"] == confirmation_deadline_from(today="2026-04-05") == again.confirmation.deadline
+        assert row["confirmations"]["trainer"]["deadline"] == confirmation_deadline_from(today="2126-04-05") == again.confirmation.deadline
         # The two seats the re-send did not name keep the links already in their inboxes.
-        assert row["confirmations"]["ansprechperson"]["token_hashes"] == [hash_token(first.confirmations[1].token)]
+        assert row["confirmations"]["ansprechperson"]["token_hashes"] == [hash_token(token_for(first, "ansprechperson"))]
 
     async def test_a_resend_for_a_trainer_holding_a_second_seat_answers_both(self, mongo_replica_set_url: str):
         paired = {**STORED_UNCONFIRMED, "stellvertretung": stored("Ida"), "trainer_is_also": "stellvertretung"}
@@ -355,15 +362,9 @@ class TestTheResend:
         assert response.confirmation.seats == ["trainer", "stellvertretung"]
         assert row["confirmations"]["trainer"] == row["confirmations"]["stellvertretung"] is not None
 
-    @pytest.mark.parametrize(
-        "kontakte",
-        [
-            pytest.param({**STORED_UNCONFIRMED, "trainer": stored("Ida", confirmed_at="2026-03-20")}, id="a seat its person has confirmed"),
-        ],
-    )
-    async def test_a_seat_with_nothing_left_to_confirm_is_refused_and_writes_nothing(
-        self, mongo_replica_set_url: str, kontakte: dict[str, Any]
-    ):
+    async def test_a_seat_its_person_has_confirmed_is_refused_and_writes_nothing(self, mongo_replica_set_url: str):
+        kontakte = {**STORED_UNCONFIRMED, "trainer": stored("Ida", confirmed_at="2126-03-20")}
+
         async with on_a_league(mongo_replica_set_url, kontakte=kontakte) as (database, _):
             before = await row_now(database)
 
@@ -380,25 +381,25 @@ class TestTheLinkConfirms:
         async with on_a_league(mongo_replica_set_url) as (database, client):
             response = await save(database, THREE)
             before = await seats_of(database, client, "jonas@example.com")
-            await answer(database, response.confirmations[1].token)
+            await answer(database, token_for(response, "ansprechperson"))
 
             row, after = await row_now(database), await seats_of(database, client, "jonas@example.com")
 
         assert before == []
         seat = row["kontakte"]["ansprechperson"]
         assert (seat["birth_date"], seat["einwilligung"]["confirmed_at"]) == (AN_ADULTS_BIRTHDATE, TODAY)
-        assert seat["einwilligung"]["scope"] == "kontakt_data_whatsapp"
+        assert seat["einwilligung"]["whatsapp"] is True
         assert row["kontakte"]["trainer"]["einwilligung"]["confirmed_at"] is None, "the press reached a seat its link does not open"
         assert after == [(SAISON_ID, "ansprechperson")]
 
     async def test_a_trainer_holding_a_second_seat_confirms_both_with_one_press(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url) as (database, _):
             response = await save(database, PAIRED)
-            await answer(database, response.confirmations[0].token)
+            await answer(database, token_for(response, "trainer"))
 
             row = await row_now(database)
 
-        assert [row["kontakte"][seat]["einwilligung"]["confirmed_at"] for seat in SEATS] == [TODAY, None, TODAY]
+        assert [row["kontakte"][seat]["einwilligung"]["confirmed_at"] for seat in SEATS] == [None, TODAY, TODAY]
 
     @pytest.mark.parametrize(
         ("confirmed", "newly"),
@@ -412,28 +413,28 @@ class TestTheLinkConfirms:
     ):
         """The page names the one seat the press writes, and the earlier answer keeps its stamp, date and scope."""
 
-        before = {**STORED_UNCONFIRMED, confirmed: stored("Ida", confirmed_at="2026-03-20"), newly: stored("Lea")}
-        spent = {**compose_kontakt_confirmation(today="2026-03-10"), "token_hashes": [hash_token("the-link-already-answered")]}
+        before = {**STORED_UNCONFIRMED, confirmed: stored("Ida", confirmed_at="2126-03-20"), newly: stored("Lea")}
+        spent = {**compose_kontakt_confirmation(today="2126-03-10"), "token_hashes": [hash_token("the-link-already-answered")]}
 
         async with on_a_league(
             mongo_replica_set_url, kontakte=before, row_fields={"confirmations": {seat: spent if seat == confirmed else None for seat in SEATS}}
         ) as (database, _):
             response = await save(database, PAIRED)
-            view = await read_view(database, response.confirmations[0].token)
-            await answer(database, response.confirmations[0].token)
+            view = await read_view(database, token_for(response, newly))
+            await answer(database, token_for(response, newly))
 
             row = await row_now(database)
 
         assert [mint.seats for mint in response.confirmations] == [[newly]]
         assert (view.seat, view.also_seat) == (newly, None)
         held = row["kontakte"][confirmed]
-        assert (held["einwilligung"]["confirmed_at"], held["einwilligung"]["scope"]) == ("2026-03-20", "kontakt_data")
+        assert (held["einwilligung"]["confirmed_at"], held["einwilligung"]["whatsapp"]) == ("2126-03-20", False)
         assert row["kontakte"][newly]["einwilligung"]["confirmed_at"] == TODAY, "the press confirmed nothing, so this case proves nothing"
 
     async def test_an_objection_empties_the_seat_and_records_it(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url) as (database, _):
             response = await save(database, THREE)
-            token = response.confirmations[2].token
+            token = token_for(response, "stellvertretung")
             await answer(database, token, answer="declined")
 
             row, view = await row_now(database), await read_view(database, token)
@@ -460,8 +461,8 @@ class TestTheLinkConfirms:
 
         async with on_a_league(mongo_replica_set_url, rows=[other]) as (database, _):
             response = await save(database, THREE)
-            view = await read_view(database, response.confirmations[0].token)
-            await answer(database, response.confirmations[0].token)
+            view = await read_view(database, token_for(response, "trainer"))
+            await answer(database, token_for(response, "trainer"))
 
             row, other_row = await row_now(database), await row_now(database, OTHER_ROW_OID)
 
@@ -474,7 +475,7 @@ class TestTheDeadline:
     async def test_a_link_past_its_deadline_reads_as_over_and_takes_no_einwilligung(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url) as (database, _):
             response = await save(database, THREE)
-            token = response.confirmations[0].token
+            token = token_for(response, "trainer")
 
             on_the_day, after, code = (
                 await read_view(database, token, today=DEADLINE),
@@ -491,7 +492,7 @@ class TestTheDeadline:
 
         async with on_a_league(mongo_replica_set_url) as (database, _):
             response = await save(database, THREE)
-            token = response.confirmations[0].token
+            token = token_for(response, "trainer")
             await answer(database, token)
 
             code = await refused_code(answer(database, token, today=AFTER_THE_DEADLINE))
@@ -513,9 +514,9 @@ class TestARowsPeopleLeavingTakeTheirLinks:
     async def test_an_erased_person_s_link_opens_nothing(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url) as (database, _):
             response = await save(database, THREE)
-            await erased(database, database.client, "jonas@example.com", germany_now=NOW)
+            await erased(database, "jonas@example.com", germany_now=NOW)
 
-            code = await refused_code(read_view(database, response.confirmations[1].token))
+            code = await refused_code(read_view(database, token_for(response, "ansprechperson")))
 
         assert code == Code.LINK_INVALID
 
@@ -526,7 +527,7 @@ class TestARowsPeopleLeavingTakeTheirLinks:
             response = await save(database, THREE)
             await database[Collection.SAISON_TEAMS].update_one({"_id": ROW_OID}, {"$set": {"kontakte.ansprechperson": None}})
 
-            code = await refused_code(read_view(database, response.confirmations[1].token))
+            code = await refused_code(read_view(database, token_for(response, "ansprechperson")))
 
         assert code == Code.LINK_INVALID
 
@@ -549,7 +550,7 @@ class TestARowNoLongerInTheSaison:
             await database[Collection.SAISONS].update_one({"_id": SAISON_ID}, {"$set": {"status": saison_status}})
             if row_fields:
                 await database[Collection.SAISON_TEAMS].update_one({"_id": ROW_OID}, {"$set": row_fields})
-            token = response.confirmations[0].token
+            token = token_for(response, "trainer")
             view = await read_view(database, token)
             consent = await refused_code(answer(database, token))
             await answer(database, token, answer="declined")
@@ -563,17 +564,15 @@ class TestARowNoLongerInTheSaison:
         assert reopened.state == "declined"
 
     @pytest.mark.parametrize(
-        ("saison_status", "row_fields"),
+        ("saison_status", "row_fields", "write"),
         [
-            pytest.param("past", {}, id="a season that has ended"),
-            pytest.param("active", {"austritt": AUSTRITT}, id="a team that left"),
-        ],
-    )
-    @pytest.mark.parametrize(
-        "write",
-        [
-            pytest.param(lambda database: resend(database, "trainer"), id="the resend"),
-            pytest.param(lambda database: write_seat(database, "trainer", person("Lea")), id="the seat write"),
+            pytest.param("past", {}, lambda database: resend(database, "trainer"), id="the resend in a season that has ended"),
+            pytest.param(
+                "active",
+                {"austritt": AUSTRITT},
+                lambda database: write_seat(database, "trainer", person("Lea")),
+                id="the seat write of a team that left",
+            ),
         ],
     )
     async def test_a_write_owing_a_link_is_refused_and_writes_nothing(

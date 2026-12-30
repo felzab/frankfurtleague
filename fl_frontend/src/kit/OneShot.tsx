@@ -14,7 +14,7 @@ import { FieldStack } from "./FieldStack";
 import { FormFooter } from "./FormFooter";
 import { HeldForm } from "./HeldForm";
 import { useBotCheck } from "./useBotCheck";
-import { statusOf, useFormAction } from "./useFormAction";
+import { useFormAction } from "./useFormAction";
 import { usePasskeyTouch } from "./usePasskeyTouch";
 
 import type { ActionAnswer } from "@/core/action";
@@ -114,9 +114,14 @@ export function OneShotForm({
 }) {
   const answered = useContext(AnsweredEnd);
   const touched = usePasskeyTouch(touch !== undefined);
-  const posted = touch === undefined ? carry : { ...carry, holder: touch.holder };
   const check = useBotCheck({ siteKey: botCheck?.siteKey ?? null, size: "flexible" });
-  const { answer, submit, block, isBlocked, isPending } = useFormAction(
+  const {
+    answer,
+    form: wiring,
+    status,
+    submit,
+    isPending,
+  } = useFormAction(
     async (formData: FormData) => {
       // Inside the action, so the wait for Cloudflare's token shows as the press running, and the check's own sentence
       // answers as any refusal does.
@@ -137,15 +142,11 @@ export function OneShotForm({
   const lastSent = useRef<{ posted: string; key: string } | null>(null);
   const form = useRef<HTMLFormElement>(null);
   const [pressed, setPressed] = useState<ActKind>("primary");
-  // The refusal's question, and the press it waits on: the form's fields as the press left them, and the act it posts as.
+  // The press the refusal's question waits on, which its own press sends: the fields as it left them, and the act it posts as.
   const [asked, setAsked] = useState<{ formData: FormData; act: ActKind } | null>(null);
-  const [isAsking, setAsking] = useState(false);
 
   // The end stands in `OneShotEnd`, in this form's place.
   if (answer?.ok === true) return null;
-
-  const refused = answer;
-  const status = statusOf(refused, isBlocked, isPending);
 
   /** Compares the posted data rather than a change event, since a select's choice reaches the form as no event of its own. */
   const replayKeyFor = (formData: FormData) => {
@@ -154,15 +155,8 @@ export function OneShotForm({
     return lastSent.current.key;
   };
 
-  /** The refusal asks first: its press opens the question, whose own press sends what the refusal's press left. */
-  const ask = (formData: FormData, act: ActKind) => {
-    setAsked({ formData, act });
-    setAsking(true);
-  };
-
   const send = (formData: FormData, act: ActKind) => {
     setPressed(act);
-    for (const [name, value] of Object.entries(posted)) formData.set(name, value);
     formData.set(ACT_FIELD, act);
     if (replays) formData.set(IDEMPOTENCY_KEY_FIELD, replayKeyFor(formData));
     submit(formData);
@@ -180,7 +174,7 @@ export function OneShotForm({
           aria-describedby={describedBy}
           isBusy={isPending && pressed === "secondary"}
           onPress={() => {
-            if (form.current !== null && !isPending) ask(new FormData(form.current), "secondary");
+            if (form.current !== null && !isPending) setAsked({ formData: new FormData(form.current), act: "secondary" });
           }}
         />
       )}
@@ -193,11 +187,10 @@ export function OneShotForm({
       />
     </FormFooter>
   );
-  // Mounted closed from the first render, since strict mode's cleanup on mount would close one mounted open.
   const question = acts.refusal !== undefined && (
     <ConfirmDialog
-      question={{ verb: acts.refusal.verb, subject: acts.refusal.subject, consequence: acts.refusal.consequence, tone: "danger" }}
-      open={{ isOpen: isAsking, onOpenChange: setAsking }}
+      question={asked === null ? null : { ...acts.refusal, tone: "danger" }}
+      onClose={() => setAsked(null)}
       onConfirm={() => {
         if (asked !== null && !isPending) send(asked.formData, asked.act);
         // Handed to the form's own send, which answers on the form: the question raises no toast, so its verb needs no
@@ -207,14 +200,13 @@ export function OneShotForm({
     />
   );
   const held = {
+    ...wiring,
     ref: form,
-    fieldErrors: refused?.fieldErrors,
     rules,
-    onBlock: block,
-    isBusy: isPending,
+    carry: { ...carry, ...touch },
     onSend: (formData: FormData) => {
       // The refusal alone is the form's main act, and asks before it posts as one.
-      if (acts.primary === undefined) ask(formData, "primary");
+      if (acts.primary === undefined) setAsked({ formData, act: "primary" });
       else send(formData, "primary");
     },
   };

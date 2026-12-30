@@ -10,8 +10,6 @@ from app.core.collections import Collection
 from app.shared.schemas.custom import SINGLE_LINE_PATTERN, CustomDateString, CustomNonEmptyString, CustomObjectId, CustomTimeString
 from app.shared.schemas.kontakt import CustomEmail, CustomStoredAddress
 from app.shared.schemas.literals import (
-    FLAddressChangeWay,
-    FLAdminTier,
     FLAustrittType,
     FLGruppenNames,
     FLKontaktSeat,
@@ -28,6 +26,13 @@ from app.shared.schemas.responses import BasePayload, BaseReadModel
 
 class FLSignInCodeData(BaseModel):
     kind: Literal["sign_in_code"]
+
+
+class FLAddressCodeData(BaseModel):
+    """The code either mailbox of a person's own address change is mailed."""
+
+    kind: Literal["address_code"]
+    mailbox: Literal["previous", "new"]
 
 
 class FLPasskeyData(BaseModel):
@@ -47,7 +52,9 @@ class FLDeletionNoticeData(BaseModel):
     saison_id: str | None
 
 
-FLOutboxSignInData = Annotated[FLSignInCodeData | FLPasskeyData | FLAccountErasureData | FLDeletionNoticeData, Field(discriminator="kind")]
+FLOutboxSignInData = Annotated[
+    FLSignInCodeData | FLAddressCodeData | FLPasskeyData | FLAccountErasureData | FLDeletionNoticeData, Field(discriminator="kind")
+]
 
 
 class FLBanData(BaseReadModel):
@@ -55,7 +62,7 @@ class FLBanData(BaseReadModel):
 
     kind: Literal["ban"]
     ban_reason: str
-    barred_until_saison_id: str
+    last_day: CustomDateString
 
 
 class FLGrantData(BaseReadModel):
@@ -75,9 +82,9 @@ class FLGrantData(BaseReadModel):
     owner: bool
 
 
-# What a person ends that a holder carries out by hand: no code reaches the WhatsApp groups, a name on Instagram, or the
-# photos and videos already shown.
-type FLWithdrawalNoticeChoice = Literal["name", "whatsapp", "media"]
+# What a person ends that a holder carries out by hand: no code reaches the WhatsApp groups, Instagram, or the photos and
+# videos already shown on the website, while the name there goes with the next read.
+type FLWithdrawalNoticeChoice = Literal["website_media", "instagram_name", "instagram_media", "whatsapp"]
 
 
 class FLWithdrawalNoticeSeat(BaseReadModel):
@@ -93,11 +100,15 @@ class FLWithdrawalNoticeData(BaseReadModel):
     kind: Literal["withdrawal_notice"]
     # The person as their record names them, the name an administrator reads on its page.
     name: str
+    # Whether the consents stood on the person's entry as a referee, which the notice then names in place of a club.
+    as_schiedsrichter: bool
     # Null where the person's record leads to no club in any season, as a referee entered without one.
     seat: FLWithdrawalNoticeSeat | None
     # The number a WhatsApp group shows a member by; null unless WhatsApp is among `withdrawn`.
     phone: str | None
     withdrawn: list[FLWithdrawalNoticeChoice] = Field(min_length=1)
+    # Whether another entry of the person still allows WhatsApp, so they stay in the groups they are in by that one.
+    whatsapp_elsewhere: bool
     # Set where the person erased their account, which ended every consent of `withdrawn` with its records.
     erased: bool
     # The act's German day, which the deadline the notice names counts from, however late the outbox hands it out.
@@ -108,22 +119,12 @@ class FLAddressChangeLinkData(BaseReadModel):
     """The new mailbox's link to confirm an address change, minted at the hand-out into the change's `token_hashes`."""
 
     kind: Literal["address_change_link"]
-    way: FLAddressChangeWay
-    # The tier of a holder's own change, whose wait the mail states; null otherwise.
-    holder: FLAdminTier | None
 
 
 class FLAddressChangeNoticeData(BaseReadModel):
-    """The address on file's mail about an address change, its link minted at the hand-out into `stop.token_hashes`.
-
-    On the person's own `account` way the link confirms or declines the change before the new mailbox is asked, and once
-    it confirmed, stops the change; on the lost-mailbox way it stops the change.
-    """
+    """The address on file's mail about an address change, its stop link minted at the hand-out into `stop.token_hashes`."""
 
     kind: Literal["address_change_notice"]
-    way: FLAddressChangeWay
-    # The tier of a holder's own change, whose wait the mail states; null otherwise.
-    holder: FLAdminTier | None
 
 
 class FLAddressChangeEffectiveData(BaseReadModel):
@@ -164,6 +165,8 @@ class FLSpielMailAnsetzung(FLSpielMailAppointment):
 
     # The ground's name; null where nobody assigned one.
     spielort: str | None
+    # What everybody coming has to know at the ground.
+    spielort_note: str | None
 
 
 class FLSpielRequestData(BaseReadModel):
@@ -180,28 +183,29 @@ class FLSpielRequestData(BaseReadModel):
     # The row's stored deadline, which a reminder repeats.
     deadline: CustomDateString
     # Exact as a float, since each cost is whole euros; the fee's half is null while no referee is booked.
-    kostenbeitrag_mietpreis: float
-    kostenbeitrag_payment: float | None
-    kostenbeitrag_due_on: CustomDateString
-    # The slot a move left, on the request asking about the slot it moved to, which is then the one mail telling the club
-    # of the move; null on every other request and on a reminder.
+    kostenanteil_mietpreis: float
+    kostenanteil_payment: float | None
+    kostenanteil_due_on: CustomDateString
+    # The slot the club was last told, where it is another, so this is the one mail telling it of the move.
     moved_from: FLSpielMailAppointment | None
+    # Whether the club was last told the fixture is off, so this is the one mail telling it that it takes place after all.
+    reinstated: bool
     # An earlier request asked about this fixture, so the club may have paid; false on a reminder.
     asked_again: bool
 
 
-class FLSpielKostenbeitragData(BaseReadModel):
+class FLSpielKostenanteilData(BaseReadModel):
     """A club's share of a fixture's costs after a change, its half of the booked referee's fee included."""
 
-    kind: Literal["spiel_kostenbeitrag"]
+    kind: Literal["spiel_kostenanteil"]
     # The reader's own club, one of the two sides.
     team: str
     spiel_nr: int
     ansetzung: FLSpielMailAnsetzung
     # The request's three facts, named as there, the fee's half never null here.
-    kostenbeitrag_mietpreis: float
-    kostenbeitrag_payment: float
-    kostenbeitrag_due_on: CustomDateString
+    kostenanteil_mietpreis: float
+    kostenanteil_payment: float
+    kostenanteil_due_on: CustomDateString
 
 
 class FLSpielEinteilungData(BaseReadModel):
@@ -211,9 +215,9 @@ class FLSpielEinteilungData(BaseReadModel):
     ansetzung: FLSpielMailAnsetzung
     # The whole fee agreed for this fixture, in euros.
     payment: int
-    # The slot a move left, on the Einteilung for the slot it moved to, which is then the one mail telling the referee of
-    # the move; null on every other Einteilung.
+    # Both as a club's request holds them.
     moved_from: FLSpielMailAppointment | None
+    reinstated: bool
 
 
 class FLSpielMovedData(BaseReadModel):
@@ -330,19 +334,6 @@ class FLSpielAwardedData(BaseReadModel):
     after: FLSpielMailErgebnis
 
 
-class FLSpielErgebnisVoidedData(BaseReadModel):
-    """A club's word that a save deleted its match's result, a change to an earlier match having changed who plays it."""
-
-    kind: Literal["spiel_ergebnis_voided"]
-    spiel_nr: int
-    # The pairing that played the result deleted.
-    spiel: FLSpielMailEntry
-    # Null where the match held an event alone and no goals.
-    voided: FLSpielMailErgebnis | None
-    # The match whose save deleted it.
-    caused_by_spiel_nr: int
-
-
 class FLAustrittNoticeData(BaseReadModel):
     """An opponent's word that a club left the season, owed at the exit's own write: the fixtures left open between them."""
 
@@ -382,6 +373,16 @@ class FLRegistrierungLinkData(BaseReadModel):
     deadline: CustomDateString
 
 
+class FLRegistrierungReminderData(BaseReadModel):
+    """The two signatories' weekly word that confirmed pupils wait for the team's answer, and where it is given, signed in."""
+
+    kind: Literal["registrierung_reminder"]
+    team: str
+    team_id: CustomObjectId
+    saison_id: str
+    waiting: int = Field(ge=1)
+
+
 class FLRegistrierungAbsageData(BaseReadModel):
     """A team's decline, to a pupil whose address was confirmed."""
 
@@ -398,6 +399,8 @@ class FLKaderNoticeData(BaseReadModel):
     # The club's name in that season.
     team: str
     saison_id: str
+    # The league's release, which a pupil brought back keeps from before.
+    released: bool
 
 
 class FLKaderReleaseData(BaseReadModel):
@@ -418,6 +421,7 @@ class FLInvitationData(BaseReadModel):
     # The junction row's name: a seat holding two teams tells them apart by it.
     team: str
     saison_id: str
+    token: CustomNonEmptyString
     # Whether a link the team's seats were mailed earlier was revoked since, so the one they hold no longer opens.
     replaces_mailed_link: bool
 
@@ -455,13 +459,14 @@ class FLBewerbungZusageData(BaseReadModel):
 
 
 class FLBewerbungAbsageData(BaseReadModel):
-    """A decline, to one person of the application, with the administrator's reason verbatim."""
+    """A decline, to one person of the application."""
 
     kind: Literal["bewerbung_absage"]
     team: str
     saison_id: str
     seats: list[FLKontaktSeat] = Field(min_length=1)
-    reason: str
+    # The administrator's reason verbatim, null for a person who never proved the address is theirs.
+    reason: str | None
 
 
 class FLBewerbungObjectionData(BaseReadModel):
@@ -471,7 +476,8 @@ class FLBewerbungObjectionData(BaseReadModel):
     saison_id: str
     seats: list[FLKontaktSeat] = Field(min_length=1)
     declined: list[FLKontaktSeat] = Field(min_length=1)
-    deadline: CustomDateString
+    # The application's last day; null where a Trainer alone declined, whose seat it stands without.
+    deadline: CustomDateString | None
 
 
 class FLKontaktLinkData(BaseReadModel):
@@ -511,6 +517,7 @@ class FLPictureRemovedData(BaseReadModel):
 
 FLOutboxData = Annotated[
     FLSignInCodeData
+    | FLAddressCodeData
     | FLPasskeyData
     | FLAccountErasureData
     | FLBanData
@@ -522,7 +529,7 @@ FLOutboxData = Annotated[
     | FLAddressChangeDiscardedData
     | FLSchiedsrichterConfirmationData
     | FLSpielRequestData
-    | FLSpielKostenbeitragData
+    | FLSpielKostenanteilData
     | FLSpielEinteilungData
     | FLSpielMovedData
     | FLSpielNoticeData
@@ -532,10 +539,10 @@ FLOutboxData = Annotated[
     | FLAufstellungReminderData
     | FLBerichtReminderData
     | FLSpielAwardedData
-    | FLSpielErgebnisVoidedData
     | FLAustrittNoticeData
     | FLAustrittDepartedData
     | FLRegistrierungLinkData
+    | FLRegistrierungReminderData
     | FLRegistrierungAbsageData
     | FLKaderNoticeData
     | FLKaderReleaseData
@@ -555,6 +562,7 @@ FLOutboxData = Annotated[
 # Every member's `kind`, spelled again as one closed set for the row's own field, which outlives its data.
 type FLOutboxKind = Literal[
     "sign_in_code",
+    "address_code",
     "passkey_added",
     "passkey_erased",
     "account_erasure",
@@ -568,7 +576,7 @@ type FLOutboxKind = Literal[
     "schiedsrichter_confirmation",
     "spiel_request",
     "spiel_reminder",
-    "spiel_kostenbeitrag",
+    "spiel_kostenanteil",
     "spiel_einteilung",
     "spiel_moved",
     "spiel_cancelled",
@@ -578,10 +586,10 @@ type FLOutboxKind = Literal[
     "aufstellung_reminder",
     "bericht_reminder",
     "spiel_awarded",
-    "spiel_ergebnis_voided",
     "austritt_notice",
     "austritt_departed",
     "registrierung_confirmation",
+    "registrierung_reminder",
     "registrierung_absage",
     "kader_admitted",
     "kader_retired",
@@ -633,8 +641,8 @@ class FLOutboxLink(BaseModel):
     # being sent one link for both.
     paths: list[Annotated[str, StringConstraints(pattern=r"^([a-z_]+\.)*token_hashes$")]] = Field(min_length=1)
     # The paths of the recipient's address on the record, the link minting only while each still holds the row's `to` and
-    # the mail dropped otherwise; empty where the record holds none, as on a team's registration link.
-    addresses: list[Annotated[str, StringConstraints(pattern=r"^[a-z_]+(\.[a-z_]+)*$")]]
+    # the mail dropped otherwise.
+    addresses: list[Annotated[str, StringConstraints(pattern=r"^[a-z_]+(\.[a-z_]+)*$")]] = Field(min_length=1)
     # Set where the fresh link supersedes every link the arrays held; clear where the earlier ones stay valid beside it.
     replaced: bool
 
@@ -703,6 +711,12 @@ class FLOutboxRow(BaseModel):
             raise ValueError("An open row stores its data and its secret.")
 
         return self
+
+
+class FLOutboxHandoutPayload(BasePayload):
+    """When the calling drain began: a mail handed back since then waits for the next drain, so each drain tries a mail once."""
+
+    began_at: AwareDatetime
 
 
 class FLOutboxHandout(BaseReadModel):

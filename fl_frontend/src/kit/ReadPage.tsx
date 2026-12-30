@@ -75,8 +75,6 @@ const column = tv({
   defaultVariants: { width: "form" },
 });
 
-type ReadWidth = "form" | "content";
-
 function GroupTitle({ title, end }: Pick<ReadGroup, "title" | "end">) {
   if (title === undefined) return null;
   if (end === undefined) return <SectionTitle text={title} />;
@@ -141,8 +139,17 @@ function GroupBody({ group }: { group: GroupContent }) {
  * A record shown without editing, its groups one under another, the decision's acts under the first group, which holds
  * the facts the decision reads.
  */
-export async function ReadPage({ scope, width, record }: { scope: "saison" | "area"; width?: ReadWidth; record: Promise<ReadRecord> }) {
-  const { title, chip, flag, spiel, team, groups, acts } = await record;
+export function ReadPage({
+  scope,
+  width,
+  title,
+  chip,
+  flag,
+  spiel,
+  team,
+  groups,
+  acts,
+}: { scope: "saison" | "area"; width?: "form" | "content" } & ReadRecord) {
   const [first, ...rest] = groups;
   return (
     <RailPage

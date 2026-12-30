@@ -20,8 +20,8 @@ type StepsBand = { open: boolean; sentence: Copy; act: { label: Copy; href: Rout
 const steps = tv({
   slots: {
     // Across, the steps share three rows, each step a subgrid of them, so a title running to two lines moves every
-    // step's text down alike.
-    list: "grid @2xl:grid-cols-4 @2xl:grid-rows-[auto_auto_1fr] @2xl:gap-4",
+    // step's text down alike. Whole on one page of paper, or Chromium lays the band over what the page's end moved.
+    list: "grid break-inside-avoid @2xl:grid-cols-4 @2xl:grid-rows-[auto_auto_1fr] @2xl:gap-4",
     step: `grid grid-cols-[2.5rem_minmax(0,1fr)] content-start gap-x-4 gap-y-2 ${stacked()} py-4 @2xl:row-span-3 @2xl:grid-cols-1 @2xl:grid-rows-subgrid @2xl:border-t-0 @2xl:border-l @2xl:px-6 @2xl:py-0 @2xl:first:border-l-0 @2xl:first:pl-0`,
     number:
       "row-span-2 flex size-10 items-center justify-center rounded-lg bg-brand-solid font-numeric text-base font-semibold text-on-brand @2xl:row-span-1",
@@ -34,29 +34,15 @@ const steps = tv({
   },
 });
 
-async function Band({ band }: { band: Promise<StepsBand> }) {
-  const slots = steps();
-  const { open, sentence, act } = await band;
-  return (
-    <div className={slots.band()}>
-      <p className={slots.sentence()}>{sentence}</p>
-      <Link
-        href={act.href}
-        placement="button"
-        look={open ? "primary" : "secondary"}
-        label={act.label}
-      />
-    </div>
-  );
-}
-
 /** How a school joins: the numbered steps, then the band with the application window's state. */
-export function Steps({ items, band }: { items: readonly Step[]; band: Promise<StepsBand> }) {
+export function Steps({ items, band }: { items: readonly Step[]; band: StepsBand }) {
   const slots = steps();
   return (
     <>
       <BlockBox>
-        <ol className={slots.list()}>
+        <ol
+          role="list"
+          className={slots.list()}>
           {items.map((item, index) => (
             <li
               key={item.title}
@@ -72,7 +58,15 @@ export function Steps({ items, band }: { items: readonly Step[]; band: Promise<S
           ))}
         </ol>
       </BlockBox>
-      <Band band={band} />
+      <div className={slots.band()}>
+        <p className={slots.sentence()}>{band.sentence}</p>
+        <Link
+          href={band.act.href}
+          placement="button"
+          look={band.open ? "primary" : "secondary"}
+          label={band.act.label}
+        />
+      </div>
     </>
   );
 }

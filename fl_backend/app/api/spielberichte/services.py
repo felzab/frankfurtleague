@@ -22,7 +22,7 @@ from app.api.spiele.schemas import (
     is_played,
     team_id_of,
 )
-from app.api.spieler.services import PUBLIC_PERSON
+from app.api.spieler.services import PUBLIC_PERSON, joined_person
 from app.core import clock
 from app.core.codes import Code
 from app.core.collections import Collection
@@ -46,7 +46,7 @@ SPIEL_FIELDS: Final[Mapping[str, int]] = {
     "ergebnis": 1,
     "elfmeterschiessen": 1,
     # The ground the form's lead names, never its rent.
-    **dict.fromkeys(("spielort.spielort_id", "spielort.name", "spielort.maps_query"), 1),
+    **dict.fromkeys(("spielort.spielort_id", "spielort.name", "spielort.maps_query", "spielort.note"), 1),
 }
 
 
@@ -65,18 +65,7 @@ def build_bericht_kader_pipeline(*, saison_id: str, team_ids: Sequence[ObjectId]
 
     return [
         {"$match": {"saison_id": saison_id, "team_id": {"$in": list(team_ids)}}},
-        {
-            "$lookup": {
-                "from": Collection.SPIELER,
-                "localField": "spieler_id",
-                "foreignField": "_id",
-                # An allow-list inside the join: the person row holds an address.
-                "pipeline": [{"$project": {"_id": 0, "first_name": 1, "last_name": 1}}],
-                "as": "person",
-            }
-        },
-        # Strict, as the squad's own read is: the erasure removes a person's squad rows before the person.
-        {"$unwind": "$person"},
+        *joined_person(),
         {
             "$project": {
                 "_id": 0,
@@ -161,11 +150,7 @@ def named_ids_of(bericht: Mapping[str, Any] | FLSpielberichtBerichtPayload | Non
     if bericht is None:
         return named
 
-    raw = (
-        bericht.model_dump(context={"keep_oid": True}, include={"scorers", "cards"})
-        if isinstance(bericht, FLSpielberichtBerichtPayload)
-        else bericht
-    )
+    raw = bericht.model_dump(include={"scorers", "cards"}) if isinstance(bericht, FLSpielberichtBerichtPayload) else bericht
     for entry in [*raw["scorers"], *raw["cards"]]:
         if entry["spieler_id"] is not None:
             named[entry["side"]].add(entry["spieler_id"])
@@ -304,30 +289,11 @@ def find_not_in_kader_refusal(*, context: BerichtContext, new: Mapping[FLSpielSi
     return None
 
 
-def count_nameless(saved: Mapping[str, Any] | None) -> int:
-    """How many of the stored block's goals name nobody."""
-
-    return 0 if saved is None else sum(tor["spieler_id"] is None for tor in saved["scorers"])
-
-
-def find_nameless_refusal(*, payload: FLSpielberichtBerichtPayload, nameless: int) -> tuple[FieldFault, ...]:
-    """`spieler_not_in_kader` on each goal naming nobody past the `nameless` ones the stored block holds."""
-
-    # Kept rather than refused, so a referee can still correct a report whose scorer an erasure took.
-    nobody = [index for index, tor in enumerate(payload.scorers) if tor.spieler_id is None]
-
-    return tuple(
-        FieldFault(path=("bericht", "scorers", index, "spieler_id"), code=Code.SPIELER_NOT_IN_KADER, status=HTTPStatus.CONFLICT)
-        for index in nobody[nameless:]
-    )
-
-
 def judge_bericht(
     *,
     context: BerichtContext,
     payload: FLSpielberichtBerichtPayload,
     new: Mapping[FLSpielSide, set[ObjectId]],
-    nameless: int,
     now: datetime,
 ) -> None:
     """Every refusal the report's write asks inside its transaction, in order."""
@@ -336,9 +302,7 @@ def judge_bericht(
     refuse(find_cancelled_refusal(sonderereignis=context.spiel.get("sonderereignis")))
     refuse(find_elfmeter_in_gruppe_refusal(context=context, payload=payload))
     refuse(find_not_in_kader_refusal(context=context, new=new))
-    refuse_faults(
-        find_nameless_refusal(payload=payload, nameless=nameless), find_missing_elfmeterschiessen_refusal(context=context, payload=payload)
-    )
+    refuse_faults(find_missing_elfmeterschiessen_refusal(context=context, payload=payload))
 
 
 def vorschlag_matches(vorschlag: FLSpielberichtVorschlag, spiel_raw: Mapping[str, Any]) -> bool:
@@ -432,7 +396,7 @@ def content_of(payload: FLSpielberichtBerichtPayload) -> dict[str, Any]:
     """What a write stores of its payload: the entries and the remarks as sent, the proposal with the two counts they credit."""
 
     return {
-        **payload.model_dump(context={"keep_oid": True}, exclude={"ergebnis_vorschlag"}),
+        **payload.model_dump(exclude={"ergebnis_vorschlag"}),
         "ergebnis_vorschlag": payload.proposed().model_dump(),
     }
 

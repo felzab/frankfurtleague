@@ -5,9 +5,9 @@ from typing import Any, get_args
 
 from bson import ObjectId
 from pymongo.asynchronous.client_session import AsyncClientSession
-from pymongo.asynchronous.collection import AsyncCollection
+from pymongo.asynchronous.database import AsyncDatabase
 
-from app.api.account.services import withdrawn_by_hand
+from app.api.account.services import ended_by_a_holder
 from app.api.action_log.crud import reattribute_administrator_in_session
 from app.api.address_change.crud import (
     build_erasure_address_change_pipeline,
@@ -15,11 +15,10 @@ from app.api.address_change.crud import (
     end_the_address_changes_in_session,
     others_naming,
 )
-from app.api.address_change.services import build_owed_carry_filter, masked_address
+from app.api.address_change.services import masked_address
 from app.api.bewerbungen.services import person_of
 from app.api.grants.crud import read_grants
 from app.api.grants.erasure import erase_grants_in_session
-from app.api.identity.lookup import ErasureCollections, RecordCollections
 from app.api.identity.schemas import FLErasure, FLSignIn, FLSubject, FLSubjectSchiedsrichter, FLSubjectSeat, FLSubjectSpieler
 from app.api.identity.services import (
     EntryKind,
@@ -46,7 +45,6 @@ from app.api.identity.services import (
     is_live,
     is_own_schiedsrichter,
     is_own_spieler,
-    kept_saison_ids,
     not_exited,
     open_addresses,
     own_entries,
@@ -55,7 +53,6 @@ from app.api.identity.services import (
     schiedsrichter_address,
     seat_saisons,
     seats_naming,
-    statuses_of,
     unreferenced,
 )
 from app.api.kontakte.crud import erase_kontaktperson_in_session
@@ -67,30 +64,31 @@ from app.api.saisons.services import SAISON_AS
 from app.api.schiedsrichter.crud import erase_schiedsrichter_in_session
 from app.api.spiele.schemas import is_played
 from app.api.spieler.crud import erase_person_in_session
+from app.core.clock import german_day
 from app.core.collections import Collection
 from app.core.concurrency import concurrently
-from app.core.crud import aggregate_many_from_db, delete_many_from_db, patch_many_in_db, patch_past_the_version_in_db, refuse
-from app.core.readonly import ReadCollection
+from app.core.crud import aggregate_many_from_db, delete_many_from_db, patch_many_in_db, refuse
+from app.core.readonly import ReadCollection, ReadDatabase
 from app.core.recording import ERASED_ACTOR_MARKER
 from app.shared.einwilligung import is_confirmed, seat_is_confirmed
-from app.shared.einwilligung_evidence import CHOICES, FLEinwilligungChoice, is_given
+from app.shared.einwilligung_evidence import CHOICES, is_given
 from app.shared.folding import name_of, sign_in_identifier
-from app.shared.schemas.literals import FLSaisonStatus
+from app.shared.retention import oldest_kept_saison_id
 
 Rows = list[Mapping[str, Any]]
 
 
-def _reads(identifier: str, records: RecordCollections) -> tuple[tuple[ReadCollection, Rows], ...]:
+def _reads(identifier: str, db: ReadDatabase) -> tuple[tuple[ReadCollection, Rows], ...]:
     """The three record reads a Funktion stands on, unbounded, since a capped list reads as a person holding fewer records."""
 
     return (
-        (records.saison_teams_collection, build_seat_pipeline(identifier)),
-        (records.schiedsrichter_collection, build_schiedsrichter_pipeline(identifier)),
-        (records.spieler_collection, build_pupil_pipeline(identifier)),
+        (db[Collection.SAISON_TEAMS], build_seat_pipeline(identifier)),
+        (db[Collection.SCHIEDSRICHTER], build_schiedsrichter_pipeline(identifier)),
+        (db[Collection.SPIELER], build_pupil_pipeline(identifier)),
     )
 
 
-def _judged(identifier: str, seat_rows: Rows, schiedsrichter_rows: Rows, pupil_rows: Rows) -> FLSubject:
+def roles_from(identifier: str, seat_rows: Rows, schiedsrichter_rows: Rows, pupil_rows: Rows) -> FLSubject:
     """The subject the three reads give, each list the live part of the address's own records."""
 
     # Live rows alone, here and in the flag: a retired referee and a withdrawn team grant nothing, and
@@ -142,26 +140,26 @@ def _judged(identifier: str, seat_rows: Rows, schiedsrichter_rows: Rows, pupil_r
     )
 
 
-async def find_subject(identifier: str, records: RecordCollections) -> FLSubject:
+async def find_subject(identifier: str, db: ReadDatabase) -> FLSubject:
     """Every confirmed, live record this folded identifier matches, and whether its granting records are all unconfirmed."""
 
     seat_rows, schiedsrichter_rows, pupil_rows = await concurrently(
-        *(aggregate_many_from_db(collection=collection, pipeline=pipeline) for collection, pipeline in _reads(identifier, records))
+        *(aggregate_many_from_db(collection=collection, pipeline=pipeline) for collection, pipeline in _reads(identifier, db))
     )
 
-    return _judged(identifier, seat_rows, schiedsrichter_rows, pupil_rows)
+    return roles_from(identifier, seat_rows, schiedsrichter_rows, pupil_rows)
 
 
-async def find_own_entries(identifier: str, records: RecordCollections) -> tuple[FLSubject, frozenset[tuple[EntryKind, Any]]]:
+async def find_own_entries(identifier: str, db: ReadDatabase) -> tuple[FLSubject, frozenset[tuple[EntryKind, Any]]]:
     """The gate's five reads, judged twice: the subject's answer, and every own record of the address."""
 
     seat_rows, schiedsrichter_rows, pupil_rows, bewerbung_rows, registrierung_rows = await concurrently(
-        *(aggregate_many_from_db(collection=collection, pipeline=pipeline) for collection, pipeline in _reads(identifier, records)),
-        aggregate_many_from_db(collection=records.bewerbungen_collection, pipeline=build_bewerbung_pipeline(identifier)),
-        aggregate_many_from_db(collection=records.registrierungen_collection, pipeline=build_registrierung_pipeline(identifier)),
+        *(aggregate_many_from_db(collection=collection, pipeline=pipeline) for collection, pipeline in _reads(identifier, db)),
+        aggregate_many_from_db(collection=db[Collection.BEWERBUNGEN], pipeline=build_bewerbung_pipeline(identifier)),
+        aggregate_many_from_db(collection=db[Collection.REGISTRIERUNGEN], pipeline=build_registrierung_pipeline(identifier)),
     )
 
-    subject = _judged(identifier, seat_rows, schiedsrichter_rows, pupil_rows)
+    subject = roles_from(identifier, seat_rows, schiedsrichter_rows, pupil_rows)
 
     return subject, own_entries(
         identifier,
@@ -173,17 +171,17 @@ async def find_own_entries(identifier: str, records: RecordCollections) -> tuple
     )
 
 
-async def find_sign_in(identifier: str, records: RecordCollections) -> FLSignIn:
+async def find_sign_in(identifier: str, db: ReadDatabase) -> FLSignIn:
     """What the sign-in gate asks of the records: the subject's flag, and whether the address holds any record of its own."""
 
-    subject, entries = await find_own_entries(identifier, records)
+    subject, entries = await find_own_entries(identifier, db)
 
     return FLSignIn(unconfirmed=subject.unconfirmed, account=bool(entries))
 
 
 async def roles_of(
     identifier: str,
-    records: RecordCollections,
+    db: ReadDatabase,
     *,
     # A person endpoint judges this inside the session it reads or writes in, so a caller
     # forgetting it is a TypeError rather than a read outside its own write.
@@ -197,36 +195,26 @@ async def roles_of(
 
     # One read at a time: a session runs one operation at a time, which PyMongo documents and never refuses.
     seat_rows, schiedsrichter_rows, pupil_rows = [
-        await aggregate_many_from_db(collection=collection, pipeline=pipeline, session=session)
-        for collection, pipeline in _reads(folded, records)
+        await aggregate_many_from_db(collection=collection, pipeline=pipeline, session=session) for collection, pipeline in _reads(folded, db)
     ]
 
-    return _judged(folded, seat_rows, schiedsrichter_rows, pupil_rows)
+    return roles_from(folded, seat_rows, schiedsrichter_rows, pupil_rows)
 
 
-def roles_from(identifier: str, *, seat_rows: Rows, schiedsrichter_rows: Rows, pupil_rows: Rows) -> FLSubject:
-    """`roles_of`'s answer over rows a caller already read through the subject's own selections."""
-
-    # Each seat row carries `austritt`, `name`, `shorthand`, its seats and its season, and each person row its stamp and retirement.
-    return _judged(identifier, seat_rows, schiedsrichter_rows, pupil_rows)
-
-
-async def refuse_without_a_seat(
-    identifier: str, records: RecordCollections, *, team_id: ObjectId, saison_id: str, session: AsyncClientSession
-) -> None:
+async def refuse_without_a_seat(identifier: str, db: ReadDatabase, *, team_id: ObjectId, saison_id: str, session: AsyncClientSession) -> None:
     """`role_not_held` unless the person holds a seat on this team in this season, judged in the caller's session, as a seat may end."""
 
-    subject = await roles_of(identifier, records, session=session)
+    subject = await roles_of(identifier, db, session=session)
 
     refuse(find_role_refusal(seats=subject.seats, team_id=team_id, saison_id=saison_id))
 
 
 async def refuse_without_a_signatory_seat(
-    identifier: str, records: RecordCollections, *, team_id: ObjectId, saison_id: str, session: AsyncClientSession
+    identifier: str, db: ReadDatabase, *, team_id: ObjectId, saison_id: str, session: AsyncClientSession
 ) -> None:
     """`role_not_held` unless the person holds a seat binding this team in this season, judged in the caller's session."""
 
-    subject = await roles_of(identifier, records, session=session)
+    subject = await roles_of(identifier, db, session=session)
 
     refuse(find_signatory_refusal(seats=subject.seats, team_id=team_id, saison_id=saison_id))
 
@@ -284,9 +272,7 @@ class Subject:
 async def resolve_subject(
     identifier: str,
     *,
-    records: RecordCollections,
-    address_changes_collection: ReadCollection,
-    grants_collection: ReadCollection,
+    db: ReadDatabase,
     # The erasure's transaction, or the preview's snapshot, so the preview names the records of one moment.
     session: AsyncClientSession,
 ) -> Subject:
@@ -298,23 +284,23 @@ async def resolve_subject(
 
     return Subject(
         identifier=identifier,
-        saison_teams=await read(records.saison_teams_collection, build_erasure_seat_pipeline(identifier)),
-        bewerbungen=await read(records.bewerbungen_collection, build_erasure_seat_pipeline(identifier)),
-        schiedsrichter=await read(records.schiedsrichter_collection, build_erasure_schiedsrichter_pipeline(identifier)),
-        spieler=next(iter(await read(records.spieler_collection, build_erasure_pupil_pipeline(identifier))), None),
-        registrierungen=await read(records.registrierungen_collection, build_erasure_registrierung_pipeline(identifier)),
-        address_change=await read(address_changes_collection, build_erasure_address_change_pipeline(identifier)),
-        grants=await read(grants_collection, build_erasure_grant_pipeline(identifier)),
+        saison_teams=await read(db[Collection.SAISON_TEAMS], build_erasure_seat_pipeline(identifier)),
+        bewerbungen=await read(db[Collection.BEWERBUNGEN], build_erasure_seat_pipeline(identifier)),
+        schiedsrichter=await read(db[Collection.SCHIEDSRICHTER], build_erasure_schiedsrichter_pipeline(identifier)),
+        spieler=next(iter(await read(db[Collection.SPIELER], build_erasure_pupil_pipeline(identifier))), None),
+        registrierungen=await read(db[Collection.REGISTRIERUNGEN], build_erasure_registrierung_pipeline(identifier)),
+        address_change=await read(db[Collection.ADDRESS_CHANGES], build_erasure_address_change_pipeline(identifier)),
+        grants=await read(db[Collection.GRANTS], build_erasure_grant_pipeline(identifier)),
     )
 
 
-async def count_spiele_to_come(subject: Subject, *, spiele_collection: ReadCollection, now: datetime, session: AsyncClientSession) -> int:
+async def count_spiele_to_come(subject: Subject, *, db: ReadDatabase, now: datetime, session: AsyncClientSession) -> int:
     """How many fixtures lose their referee with the subject: the bookings the erasure takes off, a played one keeping its own."""
 
     if not subject.schiedsrichter:
         return 0
     booked = await aggregate_many_from_db(
-        collection=spiele_collection, pipeline=build_booked_spiele_pipeline(row["_id"] for row in subject.schiedsrichter), session=session
+        collection=db[Collection.SPIELE], pipeline=build_booked_spiele_pipeline(row["_id"] for row in subject.schiedsrichter), session=session
     )
 
     return sum(not is_played(date=spiel.get("date"), time=spiel.get("time"), now=now) for spiel in booked)
@@ -331,8 +317,8 @@ class EndedByHand:
     withdrawn: list[FLWithdrawalNoticeChoice]
 
 
-def _granted(block: Mapping[str, Any] | None) -> list[FLEinwilligungChoice]:
-    return [choice for choice in CHOICES if block is not None and is_given(choice, block.get(choice))]
+def _by_hand(block: Mapping[str, Any] | None) -> list[FLWithdrawalNoticeChoice]:
+    return ended_by_a_holder(choice for choice in CHOICES if is_given(block, choice))
 
 
 def ended_by_hand(subject: Subject) -> EndedByHand | None:
@@ -342,7 +328,7 @@ def ended_by_hand(subject: Subject) -> EndedByHand | None:
     for collection, rows in ((Collection.SAISON_TEAMS, subject.saison_teams), (Collection.BEWERBUNGEN, subject.bewerbungen)):
         for row, seat in seats_naming(rows, subject.identifier):
             person = person_of(row.get("kontakte"), seat) or {}
-            withdrawn = withdrawn_by_hand(_granted(person.get("einwilligung")), scope="whatsapp")
+            withdrawn = _by_hand(person.get("einwilligung"))
             granting.append((collection, row, name_of(person), person.get("phone"), withdrawn))
     pupil = [] if subject.spieler is None else [subject.spieler]
     for collection, rows in (
@@ -351,8 +337,8 @@ def ended_by_hand(subject: Subject) -> EndedByHand | None:
         (Collection.REGISTRIERUNGEN, subject.registrierungen),
     ):
         for row in rows:
-            withdrawn = withdrawn_by_hand(_granted(row.get("einwilligung")), scope="name")
-            granting.append((collection, row, name_of(row), None, withdrawn))
+            withdrawn = _by_hand(row.get("einwilligung"))
+            granting.append((collection, row, name_of(row), (row.get("kontakt") or {}).get("phone"), withdrawn))
 
     def shown(entry: tuple[Any, ...]) -> tuple[bool, bool, str]:
         collection, row, *_ = entry
@@ -385,13 +371,13 @@ def _mail_sites_naming(row: Mapping[str, Any], identifier: str) -> list[str]:
     return [path for path, value in held.items() if value == identifier]
 
 
-async def erase_the_mails_in_session(*, outbox_collection: AsyncCollection, identifier: str, session: AsyncClientSession) -> list[str]:
+async def erase_the_mails_in_session(*, db: AsyncDatabase, identifier: str, session: AsyncClientSession) -> list[str]:
     """Every mail to this folded address removed, owed or settled, and every grant notice about it, answering each full naming's path."""
 
     mask = masked_address(identifier)
     # No index serves the read, the collection holding a month of mail.
     rows = await aggregate_many_from_db(
-        collection=outbox_collection,
+        collection=db[Collection.OUTBOX],
         pipeline=[
             {"$match": {"kind": {"$nin": sorted(ERASURE_SPARED_KINDS)}}},
             {"$project": {"to": 1, "kind": 1, "data.address": 1, "data.new_address": 1}},
@@ -403,19 +389,17 @@ async def erase_the_mails_in_session(*, outbox_collection: AsyncCollection, iden
     named = {row["_id"]: sites for row in rows if (sites := _mail_sites_naming(row, identifier))}
     ids = [*named, *(masked - named.keys())]
     if ids:
-        await delete_many_from_db(collection=outbox_collection, db_filter={"_id": {"$in": ids}}, session=session)
+        await delete_many_from_db(collection=db[Collection.OUTBOX], db_filter={"_id": {"$in": ids}}, session=session)
 
     # A row matched by its mask alone names nobody a replay could read off it, so it stands on no line.
-    return [f"{outbox_collection.name}/{row_id}/{path}" for row_id, sites in named.items() for path in sites]
+    return [f"{db[Collection.OUTBOX].name}/{row_id}/{path}" for row_id, sites in named.items() for path in sites]
 
 
-async def take_the_address_off_reports_in_session(
-    *, pictures_collection: AsyncCollection, identifier: str, session: AsyncClientSession
-) -> list[str]:
+async def take_the_address_off_reports_in_session(*, db: AsyncDatabase, identifier: str, session: AsyncClientSession) -> list[str]:
     """Take this folded address off every open report holding it, the report standing, and answer each path it stood at."""
 
     rows = await aggregate_many_from_db(
-        collection=pictures_collection,
+        collection=db[Collection.PICTURES],
         # The date term is the open reports' index, without which the read walks every picture's bytes.
         pipeline=[
             {"$match": {"reports.received_at": {"$type": "date"}, "reports.email": identifier}},
@@ -425,7 +409,7 @@ async def take_the_address_off_reports_in_session(
     )
     if rows:
         await patch_many_in_db(
-            collection=pictures_collection,
+            collection=db[Collection.PICTURES],
             db_filter={"_id": {"$in": [row["_id"] for row in rows]}},
             update={"$set": {"reports.$[report].email": None}},
             array_filters=[{"report.email": identifier}],
@@ -436,33 +420,11 @@ async def take_the_address_off_reports_in_session(
     return [f"{Collection.PICTURES}/{row['_id']}/reports.{row['place']}.email" for row in rows]
 
 
-async def take_the_address_off_licence_looks_in_session(
-    *, schiedsrichter_collection: AsyncCollection, identifier: str, session: AsyncClientSession
-) -> list[str]:
-    """Put the marker where this folded address stands as who looked at a referee's licence, answering each path it stood at."""
-
-    rows = await aggregate_many_from_db(
-        collection=schiedsrichter_collection,
-        pipeline=[{"$match": {"schein_seen_by": identifier}}, {"$project": {"_id": 1}}],
-        session=session,
-    )
-    if rows:
-        # Past the count: no form saves the field, and an editor open on the referee must still save.
-        await patch_past_the_version_in_db(
-            collection=schiedsrichter_collection,
-            db_filter={"_id": {"$in": [row["_id"] for row in rows]}},
-            update={"$set": {"schein_seen_by": ERASED_ACTOR_MARKER}},
-            session=session,
-        )
-
-    return [f"{Collection.SCHIEDSRICHTER}/{row['_id']}/schein_seen_by" for row in rows]
-
-
-async def log_rows_naming(*, action_log_collection: ReadCollection, identifier: str, session: AsyncClientSession) -> list[str]:
+async def log_rows_naming(*, db: ReadDatabase, identifier: str, session: AsyncClientSession) -> list[str]:
     """The log fields `reattribute_administrator_in_session` takes this folded address off, as `collection/id/path`, read ahead of it."""
 
     rows = await aggregate_many_from_db(
-        collection=action_log_collection,
+        collection=db[Collection.ACTION_LOG],
         pipeline=[{"$match": {"$or": [{"by": identifier}, {"label": identifier}]}}, {"$project": {"by": 1, "label": 1}}],
         session=session,
     )
@@ -488,40 +450,22 @@ async def erase_the_pupil_in_session(
     pupil: Mapping[str, Any] | None,
     # Every registration of the address, a declined one included.
     registrierungen: Rows,
-    collections: ErasureCollections,
+    db: AsyncDatabase,
     now: datetime,
     session: AsyncClientSession,
 ) -> FLErasure:
     """Erase what this folded address holds as a pupil, in the caller's transaction, answering the counts the sweep totals."""
 
     # A seat, a referee row, a grant, a mail or a log line at the same address is another purpose's, so nothing here reaches one.
-    erased_registrierungen = await erase_registrierungen_in_session(
-        registrierungen_collection=collections.registrierungen_collection, registrierungen=registrierungen, session=session
-    )
+    erased_registrierungen = await erase_registrierungen_in_session(db=db, registrierungen=registrierungen, session=session)
 
     spieler, saison_spieler = 0, 0
     if pupil is not None:
-        erased = await erase_person_in_session(
-            spieler_collection=collections.spieler_collection,
-            saison_spieler_collection=collections.saison_spieler_collection,
-            spielberichte_collection=collections.spielberichte_collection,
-            aufstellungen_collection=collections.aufstellungen_collection,
-            pictures_collection=collections.pictures_collection,
-            spieler_id=pupil["_id"],
-            now=now,
-            session=session,
-        )
+        erased = await erase_person_in_session(db=db, spieler_id=pupil["_id"], now=now, session=session)
         spieler, saison_spieler = erased.spieler, erased.saison_spieler
 
     # After the pupil's records went: the season's erasure leaves the address's other records, and their change, standing.
-    await end_an_emptied_change_in_session(
-        address_changes_collection=collections.address_changes_collection,
-        grants_collection=collections.grants_collection,
-        records=collections.records,
-        identifier=identifier,
-        now=now,
-        session=session,
-    )
+    await end_an_emptied_change_in_session(db=db, identifier=identifier, now=now, session=session)
 
     return FLErasure(spieler=spieler, saison_spieler=saison_spieler, registrierungen=erased_registrierungen)
 
@@ -529,7 +473,7 @@ async def erase_the_pupil_in_session(
 async def erase_everything(
     subject: Subject,
     *,
-    collections: ErasureCollections,
+    db: AsyncDatabase,
     now: datetime,
     # The caller's transaction, the one `subject` was resolved in, every step committing together or none.
     session: AsyncClientSession,
@@ -542,77 +486,38 @@ async def erase_everything(
     identifier = subject.identifier
 
     await erase_kontaktperson_in_session(
-        saison_teams_collection=collections.saison_teams_collection,
-        bewerbungen_collection=collections.bewerbungen_collection,
-        spielbestaetigungen_collection=collections.spielbestaetigungen_collection,
-        identifier=identifier,
-        saison_team_rows=subject.saison_teams,
-        bewerbung_rows=subject.bewerbungen,
-        session=session,
+        db=db, identifier=identifier, saison_team_rows=subject.saison_teams, bewerbung_rows=subject.bewerbungen, session=session
     )
 
     # A change belongs to the address, whatever it holds, and another address's to that one.
-    await end_the_address_changes_in_session(
-        address_changes_collection=collections.address_changes_collection,
-        grants_collection=collections.grants_collection,
-        outbox_collection=collections.outbox_collection,
-        identifier=identifier,
-        rows=subject.address_change,
-        now=now,
-        session=session,
-    )
+    await end_the_address_changes_in_session(db=db, identifier=identifier, rows=subject.address_change, now=now, session=session)
 
     for row in subject.schiedsrichter:
-        await erase_schiedsrichter_in_session(
-            schiedsrichter_collection=collections.schiedsrichter_collection,
-            spiele_collection=collections.spiele_collection,
-            spielbestaetigungen_collection=collections.spielbestaetigungen_collection,
-            schiedsrichter_id=row["_id"],
-            now=now,
-            session=session,
-        )
+        await erase_schiedsrichter_in_session(db=db, schiedsrichter_id=row["_id"], now=now, session=session)
 
     await erase_the_pupil_in_session(
-        identifier, pupil=subject.spieler, registrierungen=subject.registrierungen, collections=collections, now=now, session=session
+        identifier, pupil=subject.spieler, registrierungen=subject.registrierungen, db=db, now=now, session=session
     )
 
     # A grant is an address's whatever else it holds, which is why the pupil's share above never reaches it.
-    await erase_grants_in_session(
-        grants_collection=collections.grants_collection,
-        outbox_collection=collections.outbox_collection,
-        identifier=identifier,
-        now=now,
-        session=session,
-    )
+    await erase_grants_in_session(db=db, identifier=identifier, now=now, session=session)
     named = subject.changes_naming_it()
-    named += await take_the_address_off_reports_in_session(
-        pictures_collection=collections.pictures_collection, identifier=identifier, session=session
-    )
+    named += await take_the_address_off_reports_in_session(db=db, identifier=identifier, session=session)
 
     # After the grants' step, which owes this erasure's notices to the administrators who remain: a mail to the address
     # is owed it whatever it holds.
-    named += await erase_the_mails_in_session(outbox_collection=collections.outbox_collection, identifier=identifier, session=session)
-
-    # An administrator's look at a licence names them as the log does, and outlives the log's year on the referee's row.
-    named += await take_the_address_off_licence_looks_in_session(
-        schiedsrichter_collection=collections.schiedsrichter_collection, identifier=identifier, session=session
-    )
+    named += await erase_the_mails_in_session(db=db, identifier=identifier, session=session)
 
     # Last, for every erased address, a grantee stopped before it took effect included: a grant act's label holds that address.
-    named += await log_rows_naming(action_log_collection=collections.action_log_collection, identifier=identifier, session=session)
-    await reattribute_administrator_in_session(
-        action_log_collection=collections.action_log_collection, identifier=identifier, value=ERASED_ACTOR_MARKER, session=session
-    )
+    named += await log_rows_naming(db=db, identifier=identifier, session=session)
+    await reattribute_administrator_in_session(db=db, identifier=identifier, value=ERASED_ACTOR_MARKER, session=session)
 
     return Erasure(records=subject.records(), seats=subject.seats(), rows=named)
 
 
 async def unreferenced_of(
     identifiers: Sequence[str],
-    records: RecordCollections,
-    *,
-    grants_collection: ReadCollection,
-    address_changes_collection: ReadCollection,
+    db: ReadDatabase,
 ) -> list[str]:
     """Which of these addresses no record references, each collection read once for the whole batch."""
 
@@ -622,19 +527,15 @@ async def unreferenced_of(
         return []
 
     # No ban read beside these: a ban keeps no account, a barred address's going once no record holds it.
-    (seat_rows, bewerbung_rows, schiedsrichter_rows, pupil_rows, registrierung_rows, grant_rows, carry_rows) = await concurrently(
+    (seat_rows, bewerbung_rows, schiedsrichter_rows, pupil_rows, registrierung_rows, grant_rows) = await concurrently(
         # The sign-in gate's selections, asked for the batch: an address the gate admits is one the sweep keeps.
-        aggregate_many_from_db(collection=records.saison_teams_collection, pipeline=build_seat_pipeline(*folded)),
-        aggregate_many_from_db(collection=records.bewerbungen_collection, pipeline=build_bewerbung_pipeline(*folded)),
-        aggregate_many_from_db(collection=records.schiedsrichter_collection, pipeline=build_schiedsrichter_pipeline(*folded)),
-        aggregate_many_from_db(collection=records.spieler_collection, pipeline=build_pupil_pipeline(*folded)),
-        aggregate_many_from_db(collection=records.registrierungen_collection, pipeline=build_registrierung_pipeline(*folded)),
+        aggregate_many_from_db(collection=db[Collection.SAISON_TEAMS], pipeline=build_seat_pipeline(*folded)),
+        aggregate_many_from_db(collection=db[Collection.BEWERBUNGEN], pipeline=build_bewerbung_pipeline(*folded)),
+        aggregate_many_from_db(collection=db[Collection.SCHIEDSRICHTER], pipeline=build_schiedsrichter_pipeline(*folded)),
+        aggregate_many_from_db(collection=db[Collection.SPIELER], pipeline=build_pupil_pipeline(*folded)),
+        aggregate_many_from_db(collection=db[Collection.REGISTRIERUNGEN], pipeline=build_registrierung_pipeline(*folded)),
         # Every row as stored, never `read_admin_tier_of`: a waiting grant's account stands too.
-        read_grants(grants_collection=grants_collection),
-        aggregate_many_from_db(
-            collection=address_changes_collection,
-            pipeline=[{"$match": build_owed_carry_filter(folded)}, {"$project": {"move.old": 1}}],
-        ),
+        read_grants(db=db),
     )
 
     # Before any address is judged: the whole batch answers nothing rather than all of it unreferenced, which the account
@@ -648,45 +549,36 @@ async def unreferenced_of(
         pupil_rows=pupil_rows,
         registrierung_rows=registrierung_rows,
         grant_rows=grant_rows,
-        carry_rows=carry_rows,
     )
 
     return unreferenced(identifiers, referenced=referenced)
 
 
-async def saison_statuses(*, saisons_collection: AsyncCollection, session: AsyncClientSession | None = None) -> dict[str, FLSaisonStatus]:
-    """Every season's status as stored now, never from a cache: in `session` where one is given, else outside any transaction."""
-
-    return statuses_of(await aggregate_many_from_db(collection=saisons_collection, pipeline=[{"$project": {"status": 1}}], session=session))
-
-
-async def _pending_addresses(registrierungen_collection: AsyncCollection) -> frozenset[str]:
-    return open_addresses(await aggregate_many_from_db(collection=registrierungen_collection, pipeline=build_open_registrierungen_pipeline()))
+async def _pending_addresses(db: ReadDatabase) -> frozenset[str]:
+    return open_addresses(
+        await aggregate_many_from_db(collection=db[Collection.REGISTRIERUNGEN], pipeline=build_open_registrierungen_pipeline())
+    )
 
 
 async def erasure_due_page(
-    statuses: Mapping[str, FLSaisonStatus],
     *,
+    today: str,
     size: int,
-    spieler_collection: AsyncCollection,
-    registrierungen_collection: AsyncCollection,
+    db: ReadDatabase,
 ) -> list[Mapping[str, Any]]:
     """The first `size` due pupils with their id and address, read outside any transaction: each erasure judges its pupil again."""
 
-    kept = kept_saison_ids(statuses)
-    if kept is None:
-        return []
+    pipeline = build_erasure_due_page_pipeline(
+        oldest_kept=oldest_kept_saison_id(today), pending_addresses=await _pending_addresses(db), size=size
+    )
 
-    pipeline = build_erasure_due_page_pipeline(kept=kept, pending_addresses=await _pending_addresses(registrierungen_collection), size=size)
-
-    return await aggregate_many_from_db(collection=spieler_collection, pipeline=pipeline)
+    return await aggregate_many_from_db(collection=db[Collection.SPIELER], pipeline=pipeline)
 
 
 async def erase_if_still_due(
     spieler_id: Any,
     *,
-    saisons_collection: AsyncCollection,
-    collections: ErasureCollections,
+    db: AsyncDatabase,
     now: datetime,
     # The judgement and the erasure commit together, so a squad row or a registration
     # landing between the population read and this transaction keeps the person.
@@ -694,25 +586,21 @@ async def erase_if_still_due(
 ) -> FLErasure | None:
     """Erase one pupil's own data where the rule holds in this transaction, or answer `None` where it does not."""
 
-    kept = kept_saison_ids(await saison_statuses(saisons_collection=saisons_collection, session=session))
-    if kept is None:
-        return None
-
     # The address is read off the row here and never handed in: an address change moves it between two reads.
     pupils = await aggregate_many_from_db(
-        collection=collections.spieler_collection, pipeline=[{"$match": {"_id": spieler_id}}, {"$project": {"email": 1}}], session=session
+        collection=db[Collection.SPIELER], pipeline=[{"$match": {"_id": spieler_id}}, {"$project": {"email": 1}}], session=session
     )
     email = pupils[0].get("email") if pupils else None
     if not isinstance(email, str):
         return None
 
     kader = await aggregate_many_from_db(
-        collection=collections.saison_spieler_collection,
+        collection=db[Collection.SAISON_SPIELER],
         pipeline=[{"$match": {"spieler_id": spieler_id}}, {"$project": {"saison_id": 1}}],
         session=session,
     )
     registrierungen = await aggregate_many_from_db(
-        collection=collections.registrierungen_collection,
+        collection=db[Collection.REGISTRIERUNGEN],
         pipeline=[{"$match": build_own_registrierung_filter(email)}, {"$project": {"status": 1, "email": 1}}],
         session=session,
     )
@@ -720,15 +608,13 @@ async def erase_if_still_due(
         email=email,
         kader_saison_ids=[row["saison_id"] for row in kader],
         pending_addresses=open_addresses(registrierungen),
-        kept=kept,
+        oldest_kept=oldest_kept_saison_id(german_day(now)),
     ):
         return None
 
     # Of every status, where the judgement read the pending ones alone: a declined registration holds the pupil too.
     every_registrierung = await aggregate_many_from_db(
-        collection=collections.registrierungen_collection, pipeline=build_erasure_registrierung_pipeline(email), session=session
+        collection=db[Collection.REGISTRIERUNGEN], pipeline=build_erasure_registrierung_pipeline(email), session=session
     )
 
-    return await erase_the_pupil_in_session(
-        email, pupil=pupils[0], registrierungen=every_registrierung, collections=collections, now=now, session=session
-    )
+    return await erase_the_pupil_in_session(email, pupil=pupils[0], registrierungen=every_registrierung, db=db, now=now, session=session)

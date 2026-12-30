@@ -27,14 +27,14 @@ export function CardFold({
   /** The title's heading step: the third under a section's own heading. */
   level?: 2 | 3;
   count?: number;
-  open?: true;
+  open?: boolean;
   children: ReactNode;
 }) {
   const s = card({ body: "rows", fold: true });
   return (
     <Disclosure
       key={String(open === true)}
-      className={s.root()}
+      className={s.root({ class: "break-inside-avoid" })}
       defaultExpanded={open === true}>
       <Heading level={level}>
         <Button
@@ -53,7 +53,8 @@ export function CardFold({
           {count !== undefined && <span className={s.count()}>{count}</span>}
         </Button>
       </Heading>
-      <DisclosurePanel className={s.body()}>{children}</DisclosurePanel>
+      {/* On paper every fold stands open, since nobody presses it there. */}
+      <DisclosurePanel className={s.body({ class: "print:block! print:[content-visibility:visible]!" })}>{children}</DisclosurePanel>
     </Disclosure>
   );
 }

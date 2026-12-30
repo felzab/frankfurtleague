@@ -1,18 +1,19 @@
-from collections.abc import Mapping, Sequence, Set
+from collections.abc import Mapping, Sequence
 from typing import Any
 
-from pymongo import ReturnDocument
 from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
+from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.kontakte.services import (
     build_clearing_update,
-    departing_seats,
+    find_matching_seats,
 )
 from app.api.spielbestaetigungen.services import (
     HeldSeats,
     build_seat_reasons_filter,
 )
+from app.core.collections import Collection
 from app.core.crud import patch_many_in_db, patch_one_in_db
 
 
@@ -20,13 +21,13 @@ async def clear_seats(
     collection: AsyncCollection,
     rows: Sequence[Mapping[str, Any]],
     # Folded: each seat's address is compared on the fold.
-    identifiers: Set[str],
+    identifier: str,
     session: AsyncClientSession,
 ) -> None:
-    """Null these people's seats, one patch per row holding any and never one over many: which seats a row gives up is that row's own."""
+    """Null this person's seats, one patch per row holding any and never one over many: which seats a row gives up is that row's own."""
 
     for row in rows:
-        seats = departing_seats(row, identifiers)
+        seats = find_matching_seats(row, identifier)
         if not seats:
             continue
 
@@ -35,14 +36,12 @@ async def clear_seats(
             db_filter={"_id": row["_id"]},
             update=build_clearing_update(seats, confirmations=isinstance(row.get("confirmations"), Mapping)),
             session=session,
-            expected_version=None,
-            return_document=ReturnDocument.BEFORE,
         )
 
 
 async def remove_the_seats_reasons(
     *,
-    spielbestaetigungen_collection: AsyncCollection,
+    db: AsyncDatabase,
     # The seats a departing holder leaves, each with its team and season.
     held: Sequence[HeldSeats],
     session: AsyncClientSession,
@@ -57,7 +56,7 @@ async def remove_the_seats_reasons(
         return
 
     await patch_many_in_db(
-        collection=spielbestaetigungen_collection,
+        collection=db[Collection.SPIELBESTAETIGUNGEN],
         db_filter=build_seat_reasons_filter(held),
         update={"$set": {"answer.reason": None}},
         session=session,
@@ -66,9 +65,7 @@ async def remove_the_seats_reasons(
 
 async def erase_kontaktperson_in_session(
     *,
-    saison_teams_collection: AsyncCollection,
-    bewerbungen_collection: AsyncCollection,
-    spielbestaetigungen_collection: AsyncCollection,
+    db: AsyncDatabase,
     # Folded: each seat's address is compared on the fold.
     identifier: str,
     # The rows naming the address in a seat, of every status, each carrying its seats' addresses and its
@@ -80,14 +77,12 @@ async def erase_kontaktperson_in_session(
 ) -> None:
     """Clear this person's seats off the rows the caller read, and every reason typed from a seat they leave."""
 
-    await clear_seats(saison_teams_collection, saison_team_rows, {identifier}, session)
-    await clear_seats(bewerbungen_collection, bewerbung_rows, {identifier}, session)
+    await clear_seats(db[Collection.SAISON_TEAMS], saison_team_rows, identifier, session)
+    await clear_seats(db[Collection.BEWERBUNGEN], bewerbung_rows, identifier, session)
 
     # Off the rows read in this transaction, once for the whole erasure.
-    held = [(row, seats) for row in saison_team_rows if (seats := departing_seats(row, {identifier}))]
+    held = [(row, seats) for row in saison_team_rows if (seats := find_matching_seats(row, identifier))]
     # The seats they hold now: a reason typed from a seat they have left goes with its season's end.
     await remove_the_seats_reasons(
-        spielbestaetigungen_collection=spielbestaetigungen_collection,
-        held=[HeldSeats(saison_id=row["saison_id"], team_id=row["team_id"], seats=seats) for row, seats in held],
-        session=session,
+        db=db, held=[HeldSeats(saison_id=row["saison_id"], team_id=row["team_id"], seats=seats) for row, seats in held], session=session
     )

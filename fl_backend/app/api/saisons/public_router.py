@@ -57,20 +57,9 @@ from app.core import clock
 from app.core.collections import Collection
 from app.core.concurrency import concurrently
 from app.core.crud import GERMAN_COLLATION, aggregate_many_from_db, pull_many_from_db, pull_one_from_db, pull_whole_from_db
-from app.core.dependencies import (
-    GermanDay,
-    GermanyNow,
-    PicturesReadCollection,
-    SaisonSpielerReadCollection,
-    SaisonsReadCollection,
-    SaisonTeamsReadCollection,
-    SpielberichteReadCollection,
-    SpieleReadCollection,
-    SpieltageReadCollection,
-    TeamsReadCollection,
-)
+from app.core.dependencies import GermanDay, GermanyNow, ReadDb
 from app.core.exceptions import DocumentNotFoundError
-from app.core.readonly import ReadCollection
+from app.core.readonly import ReadDatabase
 from app.core.routing import by_id
 from app.core.security import BASE_TIER
 from app.shared.schemas.bounds import LIST_LIMIT_DEFAULT
@@ -84,11 +73,11 @@ router = APIRouter(
 
 
 @router.get("/frame", summary="The season pages' frame")
-async def get_frame(saisons_collection: SaisonsReadCollection) -> FLSaisonFrameResponse:
+async def get_frame(db: ReadDb) -> FLSaisonFrameResponse:
     """Every season, a planned one included, the newest first, and the one the site is on, null for a league that has none."""
 
     saisons_raw = await pull_many_from_db(
-        collection=saisons_collection,
+        collection=db[Collection.SAISONS],
         db_filter={},
         sort_by=list(SAISON_FRAME_ORDER.items()),
         projection=["_id", *SAISON_FRAME_FIELDS],
@@ -134,10 +123,10 @@ def _opening_spiel_pipeline(saison_id: str) -> list[Mapping[str, Any]]:
     ]
 
 
-async def _opening_spiel(*, spiele_collection: ReadCollection, saison_id: str) -> FLLandingOpeningSpiel | None:
+async def _opening_spiel(*, db: ReadDatabase, saison_id: str) -> FLLandingOpeningSpiel | None:
     """The season's opening match, the one match its landing and its stages both name, null while no group match is dated."""
 
-    rows = await aggregate_many_from_db(collection=spiele_collection, pipeline=_opening_spiel_pipeline(saison_id), limit=1)
+    rows = await aggregate_many_from_db(collection=db[Collection.SPIELE], pipeline=_opening_spiel_pipeline(saison_id), limit=1)
 
     return FLLandingOpeningSpiel.model_validate(rows[0]) if rows else None
 
@@ -167,17 +156,18 @@ def _listed_team(past_ids: list[Any]) -> tuple[Mapping[str, Any], ...]:
 
 
 async def _league_counts(
-    *, saisons_collection: ReadCollection, spiele_collection: ReadCollection, saison_teams_collection: ReadCollection
+    *,
+    db: ReadDatabase,
 ) -> FLLandingCounts:
     """The league's figures over every season but a planned one."""
 
     # Whole, since a season past the page would drop its clubs and matches from the figures in silence.
-    public = await pull_whole_from_db(collection=saisons_collection, db_filter=base_tier_status_term(), projection=["status"])
+    public = await pull_whole_from_db(collection=db[Collection.SAISONS], db_filter=base_tier_status_term(), projection=["status"])
     in_a_public_saison = {"saison_id": {"$in": [row["_id"] for row in public]}}
     counted_raw, schulen_raw = await concurrently(
         # The matches the Tabelle counts, every phase's: one group, so the goals and the matches stand on one basis.
         aggregate_many_from_db(
-            collection=spiele_collection,
+            collection=db[Collection.SPIELE],
             pipeline=[
                 {"$match": {**counting_spiele_match(), **in_a_public_saison}},
                 {"$group": {"_id": None, "tore": {"$sum": {"$add": ["$team1.tore", "$team2.tore"]}}, "spiele": {"$sum": 1}}},
@@ -185,7 +175,7 @@ async def _league_counts(
         ),
         # The clubs the seasons' Teams pages list, a club playing several seasons one school.
         aggregate_many_from_db(
-            collection=saison_teams_collection,
+            collection=db[Collection.SAISON_TEAMS],
             pipeline=[
                 {"$match": in_a_public_saison},
                 *_listed_team([row["_id"] for row in public if row["status"] == "past"]),
@@ -204,17 +194,11 @@ async def _league_counts(
     )
 
 
-async def _landing_saison(
-    *,
-    saisons_collection: ReadCollection,
-    spiele_collection: ReadCollection,
-    teams_collection: ReadCollection,
-    now: datetime,
-) -> FLLandingBeforeStart | FLLandingRunning | FLLandingDecided | None:
+async def _landing_saison(*, db: ReadDatabase, now: datetime) -> FLLandingBeforeStart | FLLandingRunning | FLLandingDecided | None:
     """The season the site is on in its state, null for a league that has none."""
 
     # The `active` season, which no tier withholds.
-    saison_raw = await saisons_collection.find_one(CURRENT_SAISON_FILTER, projection=["_id", "start_date", "rules"])
+    saison_raw = await db[Collection.SAISONS].find_one(CURRENT_SAISON_FILTER, projection=["_id", "start_date", "rules"])
     if saison_raw is None:
         return None
 
@@ -226,9 +210,9 @@ async def _landing_saison(
     # results; the opening match is read in every state, since from the start its kick-off decides.
     started = has_started(start_date=saison_raw["start_date"], today=today)
     opening_spiel, recent_raw, upcoming_raw, finale_by_saison, teams = await concurrently(
-        _opening_spiel(spiele_collection=spiele_collection, saison_id=saison_id),
+        _opening_spiel(db=db, saison_id=saison_id),
         aggregate_many_from_db(
-            collection=spiele_collection,
+            collection=db[Collection.SPIELE],
             pipeline=build_spiele_pipeline(
                 db_filter={**in_saison, "ergebnis": {"$ne": None}},
                 sort_by=[("date", -1), ("time", -1), ("spiel_nr", -1)],
@@ -238,7 +222,7 @@ async def _landing_saison(
         if started
         else _no_rows(),
         aggregate_many_from_db(
-            collection=spiele_collection,
+            collection=db[Collection.SPIELE],
             pipeline=build_spiele_pipeline(
                 db_filter={**in_saison, "date": {"$gte": today}, **unplayed_filter()},
                 sort_by=[("date", 1), ("time", 1), ("spiel_nr", 1)],
@@ -247,8 +231,8 @@ async def _landing_saison(
         )
         if started
         else _no_rows(),
-        pull_finale_by_saison(spiele_collection=spiele_collection, saison_ids=[saison_id]),
-        _teams_of(teams_collection=teams_collection, saison_id=saison_id),
+        pull_finale_by_saison(db=db, saison_ids=[saison_id]),
+        _teams_of(db=db, saison_id=saison_id),
     )
 
     start = saison_start(saison_raw["start_date"])
@@ -300,13 +284,7 @@ def _window_of(saison_raw: Mapping[str, Any]) -> FLBewerbungWindow:
 
 
 @router.get("/landing", summary="The landing")
-async def get_landing(
-    saisons_collection: SaisonsReadCollection,
-    spiele_collection: SpieleReadCollection,
-    saison_teams_collection: SaisonTeamsReadCollection,
-    teams_collection: TeamsReadCollection,
-    germany_now: GermanyNow,
-) -> FLLandingResponse:
+async def get_landing(db: ReadDb, germany_now: GermanyNow) -> FLLandingResponse:
     """The season the site is on, `before_start`, `running` or `decided`, null for a league that has none.
 
     Beside it, the application windows and the league's figures over every season but a planned one, counted on every read.
@@ -314,15 +292,10 @@ async def get_landing(
 
     # The windows and the figures beside the season's two steps rather than after them, so they add no step to the read.
     saison, windows, counts = await concurrently(
-        _landing_saison(
-            saisons_collection=saisons_collection,
-            spiele_collection=spiele_collection,
-            teams_collection=teams_collection,
-            now=germany_now,
-        ),
-        pull_landing_windows(saisons_collection=saisons_collection, today=clock.german_day(germany_now)),
+        _landing_saison(db=db, now=germany_now),
+        pull_landing_windows(db=db, today=clock.german_day(germany_now)),
         _league_counts(
-            saisons_collection=saisons_collection, spiele_collection=spiele_collection, saison_teams_collection=saison_teams_collection
+            db=db,
         ),
     )
 
@@ -335,13 +308,7 @@ async def get_landing(
 
 
 @router.get("/{saison_id}/stages", summary="One Saison's stages")
-async def get_stages(
-    saison_id: str,
-    saisons_collection: SaisonsReadCollection,
-    spieltage_collection: SpieltageReadCollection,
-    spiele_collection: SpieleReadCollection,
-    today: GermanDay,
-) -> FLSaisonStagesResponse:
+async def get_stages(saison_id: str, db: ReadDb, today: GermanDay) -> FLSaisonStagesResponse:
     """One season as its stages, the one it stands at today and, once decided, its podium.
 
     A planned season is served with nothing of its draw; 404 for an unknown one.
@@ -350,11 +317,11 @@ async def get_stages(
     in_saison = {"saison_id": saison_id}
     saison_raw, spieltage_raw, unplayed_raw, opening_spiel, finale_by_saison = await concurrently(
         # By its id alone: `compose_stages` withholds a planned season's draw, its opening match included.
-        pull_one_from_db(collection=saisons_collection, db_filter={"_id": saison_id}),
-        pull_whole_from_db(collection=spieltage_collection, db_filter=in_saison),
-        pull_whole_from_db(collection=spiele_collection, db_filter={**in_saison, **unplayed_filter()}, projection=["spieltag_id", "date"]),
-        _opening_spiel(spiele_collection=spiele_collection, saison_id=saison_id),
-        pull_finale_by_saison(spiele_collection=spiele_collection, saison_ids=[saison_id]),
+        pull_one_from_db(collection=db[Collection.SAISONS], db_filter={"_id": saison_id}),
+        pull_whole_from_db(collection=db[Collection.SPIELTAGE], db_filter=in_saison),
+        pull_whole_from_db(collection=db[Collection.SPIELE], db_filter={**in_saison, **unplayed_filter()}, projection=["spieltag_id", "date"]),
+        _opening_spiel(db=db, saison_id=saison_id),
+        pull_finale_by_saison(db=db, saison_ids=[saison_id]),
     )
 
     return compose_stages(
@@ -371,46 +338,27 @@ async def get_stages(
 _KNOCKOUT_TERM: Mapping[str, Any] = {"saison_phase": {"$ne": "gruppenphase"}}
 
 
-async def _spielplan_of(
-    *,
-    saison_id: str,
-    saisons_collection: ReadCollection,
-    spieltage_collection: ReadCollection,
-    spiele_collection: ReadCollection,
-    phase_term: Mapping[str, Any],
-) -> tuple[PublicSaison, list[FLSpielplanSpieltag]]:
+async def _spielplan_of(*, saison_id: str, db: ReadDatabase, phase_term: Mapping[str, Any]) -> tuple[PublicSaison, list[FLSpielplanSpieltag]]:
     """The season and its matchdays holding their matches, read beside the resolve, and served only once it passes."""
 
     db_filter = {"saison_id": saison_id, **phase_term}
     saison, spieltage_raw, spiele_raw = await concurrently(
-        resolve_public_saison(saisons_collection=saisons_collection, saison_id=saison_id),
-        pull_whole_from_db(collection=spieltage_collection, db_filter=db_filter),
-        aggregate_many_from_db(collection=spiele_collection, pipeline=build_spiele_pipeline(db_filter=db_filter)),
+        resolve_public_saison(db=db, saison_id=saison_id),
+        pull_whole_from_db(collection=db[Collection.SPIELTAGE], db_filter=db_filter),
+        aggregate_many_from_db(collection=db[Collection.SPIELE], pipeline=build_spiele_pipeline(db_filter=db_filter)),
     )
 
     return saison, build_spielplan(spieltage_raw, spiele_raw)
 
 
 @router.get("/{saison_id}/spielplan", summary="One Saison's Spielplan")
-async def get_spielplan(
-    saison_id: str,
-    saisons_collection: SaisonsReadCollection,
-    spieltage_collection: SpieltageReadCollection,
-    spiele_collection: SpieleReadCollection,
-    today: GermanDay,
-) -> FLSpielplanResponse:
+async def get_spielplan(saison_id: str, db: ReadDb, today: GermanDay) -> FLSpielplanResponse:
     """Every matchday of one season with its matches, in playing order, and the matchday to open on.
 
     404 for a season this tier may not read.
     """
 
-    saison, spieltage = await _spielplan_of(
-        saison_id=saison_id,
-        saisons_collection=saisons_collection,
-        spieltage_collection=spieltage_collection,
-        spiele_collection=spiele_collection,
-        phase_term={},
-    )
+    saison, spieltage = await _spielplan_of(saison_id=saison_id, db=db, phase_term={})
 
     return FLSpielplanResponse(spieltage=spieltage, current_spieltag_id=next_spieltag_id(spieltage, saison_status=saison.status, today=today))
 
@@ -418,22 +366,14 @@ async def get_spielplan(
 @router.get("/{saison_id}/ko_runde", summary="One Saison's K.-o.-Runde")
 async def get_ko_runde(
     saison_id: str,
-    saisons_collection: SaisonsReadCollection,
-    spieltage_collection: SpieltageReadCollection,
-    spiele_collection: SpieleReadCollection,
+    db: ReadDb,
 ) -> FLKoRundeResponse:
     """Every knockout matchday of one season with its matches in playing order, a side not yet known null beside its `quelle`.
 
     Empty before the draw; 404 for a season this tier may not read.
     """
 
-    _, spieltage = await _spielplan_of(
-        saison_id=saison_id,
-        saisons_collection=saisons_collection,
-        spieltage_collection=spieltage_collection,
-        spiele_collection=spiele_collection,
-        phase_term=_KNOCKOUT_TERM,
-    )
+    _, spieltage = await _spielplan_of(saison_id=saison_id, db=db, phase_term=_KNOCKOUT_TERM)
 
     return FLKoRundeResponse(spieltage=spieltage)
 
@@ -441,9 +381,7 @@ async def get_ko_runde(
 @router.get("/{saison_id}/tabelle", summary="One Saison's Tabelle")
 async def get_tabelle(
     saison_id: str,
-    saisons_collection: SaisonsReadCollection,
-    teams_collection: TeamsReadCollection,
-    spiele_collection: SpieleReadCollection,
+    db: ReadDb,
 ) -> FLTabelleResponse:
     """Each group's standing over the group phase with its goals counted on every read, how many of each group advance, and how it is scored.
 
@@ -452,10 +390,8 @@ async def get_tabelle(
     read.
     """
 
-    saison = await resolve_public_saison(saisons_collection=saisons_collection, saison_id=saison_id)
-    tabelle = await pull_tabelle(
-        teams_collection=teams_collection, spiele_collection=spiele_collection, saison_id=saison.id, rules=saison.rules
-    )
+    saison = await resolve_public_saison(db=db, saison_id=saison_id)
+    tabelle = await pull_tabelle(db=db, saison_id=saison.id, rules=saison.rules)
 
     rules = saison.rules
     return FLTabelleResponse(
@@ -469,9 +405,7 @@ async def get_tabelle(
 @router.get("/{saison_id}/torschuetzen", summary="One Saison's Torschützen")
 async def get_torschuetzen(
     saison_id: str,
-    saisons_collection: SaisonsReadCollection,
-    spielberichte_collection: SpielberichteReadCollection,
-    saison_spieler_collection: SaisonSpielerReadCollection,
+    db: ReadDb,
 ) -> FLTorschuetzenResponse:
     """Every scorer of one season by goals, counted on every read, a name withheld where the pupil's consent withholds it.
 
@@ -479,12 +413,12 @@ async def get_torschuetzen(
     """
 
     _, berichte = await concurrently(
-        resolve_public_saison(saisons_collection=saisons_collection, saison_id=saison_id),
-        aggregate_many_from_db(collection=spielberichte_collection, pipeline=build_state_pipeline(saison_id=saison_id)),
+        resolve_public_saison(db=db, saison_id=saison_id),
+        aggregate_many_from_db(collection=db[Collection.SPIELBERICHTE], pipeline=build_state_pipeline(saison_id=saison_id)),
     )
     tore = count_tore(berichte)
     kader_rows = await aggregate_many_from_db(
-        collection=saison_spieler_collection,
+        collection=db[Collection.SAISON_SPIELER],
         pipeline=build_torschuetzen_pipeline(saison_id=saison_id, spieler_ids=list(tore)),
         collation=GERMAN_COLLATION,
     )
@@ -492,11 +426,11 @@ async def get_torschuetzen(
     return FLTorschuetzenResponse(torschuetzen=rank_torschuetzen(tore, kader_rows))
 
 
-async def _teams_of(*, teams_collection: ReadCollection, saison_id: str) -> list[FLSaisonTeamEntry]:
+async def _teams_of(*, db: ReadDatabase, saison_id: str) -> list[FLSaisonTeamEntry]:
     """A season's clubs, a club that left the league listed in a `past` season alone."""
 
     teams_raw = await aggregate_many_from_db(
-        collection=teams_collection,
+        collection=db[Collection.TEAMS],
         pipeline=build_team_pipeline(saison_id=saison_id),
         collation=GERMAN_COLLATION,
     )
@@ -507,15 +441,18 @@ async def _teams_of(*, teams_collection: ReadCollection, saison_id: str) -> list
 
 
 @router.get("/{saison_id}/teams", summary="One Saison's teams")
-async def get_teams(saison_id: str, saisons_collection: SaisonsReadCollection, teams_collection: TeamsReadCollection) -> FLSaisonTeamsResponse:
+async def get_teams(
+    saison_id: str,
+    db: ReadDb,
+) -> FLSaisonTeamsResponse:
     """The clubs of one season by name, each under the name and shorthand it plays that season under.
 
     404 for a season this tier may not read.
     """
 
     _, teams = await concurrently(
-        resolve_public_saison(saisons_collection=saisons_collection, saison_id=saison_id),
-        _teams_of(teams_collection=teams_collection, saison_id=saison_id),
+        resolve_public_saison(db=db, saison_id=saison_id),
+        _teams_of(db=db, saison_id=saison_id),
     )
 
     return FLSaisonTeamsResponse(teams=teams)
@@ -525,10 +462,7 @@ async def get_teams(saison_id: str, saisons_collection: SaisonsReadCollection, t
 async def get_team(
     saison_id: str,
     team_id: CustomObjectId,
-    saisons_collection: SaisonsReadCollection,
-    teams_collection: TeamsReadCollection,
-    spiele_collection: SpieleReadCollection,
-    saison_spieler_collection: SaisonSpielerReadCollection,
+    db: ReadDb,
 ) -> FLTeamPageResponse:
     """One club in one season: the club, its row of the Tabelle, its matches and its squad.
 
@@ -537,13 +471,13 @@ async def get_team(
 
     # Beside the resolve: each needs the path's id alone, and none is served before the resolve has passed.
     saison, team_raw, spiele_raw, kader_raw = await concurrently(
-        resolve_public_saison(saisons_collection=saisons_collection, saison_id=saison_id),
+        resolve_public_saison(db=db, saison_id=saison_id),
         # A club that left the league stays addressable by id: a caller holding one was given it by something.
         aggregate_many_from_db(
-            collection=teams_collection, pipeline=build_team_pipeline(saison_id=saison_id, team_id=team_id, include_inactive=True)
+            collection=db[Collection.TEAMS], pipeline=build_team_pipeline(saison_id=saison_id, team_id=team_id, include_inactive=True)
         ),
         aggregate_many_from_db(
-            collection=spiele_collection,
+            collection=db[Collection.SPIELE],
             pipeline=[
                 *build_spiele_pipeline(
                     db_filter={"saison_id": saison_id, "$or": [{"team1.team_id": team_id}, {"team2.team_id": team_id}]},
@@ -553,7 +487,7 @@ async def get_team(
             ],
         ),
         aggregate_many_from_db(
-            collection=saison_spieler_collection,
+            collection=db[Collection.SAISON_SPIELER],
             pipeline=build_spieler_pipeline(team_id=team_id, saison_id=saison_id),
             collation=GERMAN_COLLATION,
         ),
@@ -563,9 +497,7 @@ async def get_team(
         raise DocumentNotFoundError()
 
     # After the resolve, being the one read that needs the season's rules.
-    tabelle = await pull_tabelle(
-        teams_collection=teams_collection, spiele_collection=spiele_collection, saison_id=saison.id, rules=saison.rules
-    )
+    tabelle = await pull_tabelle(db=db, saison_id=saison.id, rules=saison.rules)
 
     standing = next((row for rows in tabelle.values() for row in rows if row.id == team_id), None)
 
@@ -580,25 +512,16 @@ async def get_team(
 
 
 @router.get(f"/{{saison_id}}/spiele{by_id('spiel_id')}", summary="One Spiel's page")
-async def get_spiel(
-    saison_id: str,
-    spiel_id: CustomObjectId,
-    saisons_collection: SaisonsReadCollection,
-    spiele_collection: SpieleReadCollection,
-    teams_collection: TeamsReadCollection,
-    spielberichte_collection: SpielberichteReadCollection,
-    pictures_collection: PicturesReadCollection,
-    germany_now: GermanyNow,
-) -> FLSpielPageResponse:
+async def get_spiel(saison_id: str, spiel_id: CustomObjectId, db: ReadDb, germany_now: GermanyNow) -> FLSpielPageResponse:
     """One match as its page and its pop-up show it, each side of a group match with its group and `platz`; 404 outside a readable season.
 
     The scorers and cards only while the report is adopted and unchanged since, every pupil through the public mask.
     """
 
     saison, spiele_raw, berichte_raw, pictures_raw = await concurrently(
-        resolve_public_saison(saisons_collection=saisons_collection, saison_id=saison_id),
+        resolve_public_saison(db=db, saison_id=saison_id),
         aggregate_many_from_db(
-            collection=spiele_collection,
+            collection=db[Collection.SPIELE],
             pipeline=[
                 *build_spiele_pipeline(db_filter={"_id": spiel_id, "saison_id": saison_id}),
                 SPIELTAG_POSITION_LOOKUP,
@@ -606,8 +529,8 @@ async def get_spiel(
             ],
             limit=1,
         ),
-        aggregate_many_from_db(collection=spielberichte_collection, pipeline=build_public_bericht_pipeline(spiel_id), limit=1),
-        pull_whole_from_db(collection=pictures_collection, db_filter={"owner_id": spiel_id}, projection=["_id"]),
+        aggregate_many_from_db(collection=db[Collection.SPIELBERICHTE], pipeline=build_public_bericht_pipeline(spiel_id), limit=1),
+        pull_whole_from_db(collection=db[Collection.PICTURES], db_filter={"owner_id": spiel_id}, projection=["_id"]),
     )
     if not spiele_raw:
         raise DocumentNotFoundError()
@@ -616,9 +539,7 @@ async def get_spiel(
     standings = FLSpielSideStandings(team1=None, team2=None)
 
     if spiel_raw["saison_phase"] == "gruppenphase":
-        tabelle = await pull_tabelle(
-            teams_collection=teams_collection, spiele_collection=spiele_collection, saison_id=saison.id, rules=saison.rules
-        )
+        tabelle = await pull_tabelle(db=db, saison_id=saison.id, rules=saison.rules)
         placed: dict[Any, FLSpielSideStanding] = {
             row.id: FLSpielSideStanding(gruppe=gruppe, platz=row.platz) for gruppe, rows in tabelle.items() for row in rows
         }

@@ -4,15 +4,17 @@ import { boxRulesOf } from "@/core/action";
 import { now } from "@/core/clock";
 import { COPY } from "@/core/copy/shared";
 import { bornAfter, bornBy } from "@/core/dayArithmetic";
-import { SEAT_TEXT_VERSIONS, SEAT_WORDINGS } from "@/core/einwilligungWordings";
+import { SEAT_TEXT_VERSION } from "@/core/einwilligungWordings";
 import { dayIn, dayOf } from "@/core/format";
 import { bewerbungenGetConfirmationView } from "@/core/generated/client/sdk";
 import { mailedLinkToken } from "@/core/mailedLink";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { runWithIncomingTrace } from "@/core/traceScope";
+import { linkMissing } from "@/kit/mailedLinkState";
 import { mailedMetadata } from "@/kit/mailedMetadata";
 import { MailedPage } from "@/kit/MailedPage";
+import { TO_HOME } from "@/kit/StatusCard";
 
 import { ConfirmationFields } from "../ConfirmationFields";
 import { END, LINK_INVALID_PAGE } from "../ends";
@@ -32,8 +34,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const WORDS = SERVER_COPY.kontaktConfirmation;
 
-export default function KontaktConfirmationPage() {
-  return <MailedPage page={readState()} />;
+export default async function KontaktConfirmationPage() {
+  return <MailedPage {...await readState()} />;
 }
 
 type SeatView = FLBewerbungEinwilligungViewValid | FLBewerbungEinwilligungViewSaisonPast;
@@ -79,22 +81,27 @@ function question(view: FLBewerbungEinwilligungViewValid, token: string, until: 
     state: "question",
     title: COPY.page.entryConfirmation,
     facts: standsFor(view),
-    sentence: onSaisonRow ? WORDS.opening.saisonRow(team, view.saison_id, seats, holder) : WORDS.opening.named(view.saison_id, seats, holder),
+    sentence: SERVER_COPY.paragraph(
+      onSaisonRow ? WORDS.opening.saisonRow(team, view.saison_id, seats, holder) : WORDS.opening.named(view.saison_id, seats, holder),
+      WORDS.duty(seatsOf(view)),
+    ),
     more: WORDS.more,
-    // Last, as on every confirmation: the day the answer waits for.
-    sentenceAfter: onSaisonRow ? SERVER_COPY.entryConfirmation.deadline(until) : WORDS.bewerbungDeadline(until),
+    // Last, as on every confirmation: the day the answer waits for, a Trainer's entry going alone in an application too.
+    sentenceAfter:
+      onSaisonRow || seatsOf(view).every((seat) => seat === "trainer")
+        ? SERVER_COPY.entryConfirmation.deadline(until)
+        : WORDS.bewerbungDeadline(until),
     run: answerKontakt,
     rules: boxRulesOf(answerKontakt),
     acts: {
       primary: COPY.page.entryConfirmation,
       refusal: objection(onSaisonRow ? WORDS.objectionEffect.saisonRow : WORDS.objectionEffect.bewerbung),
     },
-    // The labels of the wordings the page draws, so a press after a rewording is refused rather than stamped.
-    carry: { token, "text_versions.scope": SEAT_TEXT_VERSIONS.scope, "text_versions.media": SEAT_TEXT_VERSIONS.media },
+    // The label of the words the page draws, so a press after a rewording is refused rather than stamped.
+    carry: { token, text_version: SEAT_TEXT_VERSION },
     children: (
       <ConfirmationFields
-        einwilligung={{ name: "whatsapp", wording: SEAT_WORDINGS.scope }}
-        media={SEAT_WORDINGS.media}
+        textVersion={SEAT_TEXT_VERSION}
         // The range the write judges, as the link's view serves it.
         minimumAge={view.minimum_age}
         earliestBirth={bornAfter(today, view.maximum_age)}
@@ -106,7 +113,7 @@ function question(view: FLBewerbungEinwilligungViewValid, token: string, until: 
 
 const readState = cache(async (): Promise<MailedState> => {
   const token = await mailedLinkToken();
-  if (token === null) return LINK_INVALID_PAGE;
+  if (token === null) return linkMissing(TO_HOME);
 
   const view = await runWithIncomingTrace(() => linkViewOf(bewerbungenGetConfirmationView({ token })));
   if (view === null) return LINK_INVALID_PAGE;

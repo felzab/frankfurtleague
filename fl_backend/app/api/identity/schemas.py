@@ -3,10 +3,10 @@ from typing import Annotated, Any, Final
 
 from pydantic import AfterValidator, BaseModel, BeforeValidator, Field, StringConstraints
 
+from app.shared.einwilligung_evidence import FLEinwilligungChoice
 from app.shared.folding import refuse_a_domain_beyond_ascii, trimmed
 from app.shared.schemas.bounds import KONTAKT_EMAIL_MAX_LENGTH
 from app.shared.schemas.custom import SINGLE_LINE_PATTERN, CustomDateString, CustomObjectId
-from app.shared.schemas.einwilligung import FLWithdrawalChoice
 
 # The wire's spelling of the three seats, imported rather than restated: a second closed set here
 # would name a seat no other endpoint publishes.
@@ -88,7 +88,7 @@ class FLSignInResponse(FLSignIn, BaseReadModel):
 
 
 class FLErasure(BaseModel):
-    """How many of each kind of a pupil's records one erasure removed, as the season-after sweep totals them."""
+    """How many of each kind of a pupil's records one erasure removed, as the hourly pass totals them."""
 
     spieler: int = Field(ge=0)
     saison_spieler: int = Field(ge=0)
@@ -233,7 +233,7 @@ class FLErasureViewResponse(BaseReadModel):
 class FLEinwilligungWithdrawalPayload(FLErasureAddressPayload):
     """The address a mail came from and what it withdraws, which an administrator enters: it withholds and never grants."""
 
-    choices: Annotated[set[FLWithdrawalChoice], Field(min_length=1)]
+    choices: Annotated[set[FLEinwilligungChoice], Field(min_length=1)]
 
 
 class FLEinwilligungWithdrawalReport(BaseReadModel):
@@ -241,18 +241,16 @@ class FLEinwilligungWithdrawalReport(BaseReadModel):
 
     # By kind and never by record, so the confirmation names no person, as the erasure's counts name none.
 
-    spieler: list[FLWithdrawalChoice]
-    schiedsrichter: list[FLWithdrawalChoice]
-    kontakt_seats: list[FLWithdrawalChoice]
-    bewerbung_seats: list[FLWithdrawalChoice]
-    registrierungen: list[FLWithdrawalChoice]
+    spieler: list[FLEinwilligungChoice]
+    schiedsrichter: list[FLEinwilligungChoice]
+    kontakt_seats: list[FLEinwilligungChoice]
+    bewerbung_seats: list[FLEinwilligungChoice]
+    registrierungen: list[FLEinwilligungChoice]
 
 
 class FLErasureSweepResponse(BaseReadModel):
-    """One pass of the season-after rule: what it erased and whom it passed over; a pass the deadline cut leaves the rest due."""
+    """One pass of the pupils' deletion: what it erased and whom it passed over; a pass the deadline cut leaves the rest due."""
 
-    # The latest `past` season, which the rule keeps a squad row in; null where none is `past`, nobody then being due.
-    completed_saison_id: str | None
     spieler: int
     saison_spieler: int
     registrierungen: int

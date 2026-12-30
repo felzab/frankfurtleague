@@ -70,7 +70,6 @@ export function SpielerEditor({
   const editor = useEditor(record, (change) => saveSpieler({ ...change, saison }));
   const { draft, set } = editor;
   const of = { id: record.id, saison };
-  const locked = danger.kind === "reactivate" ? danger.locked : undefined;
 
   const dangerAct: DangerAct =
     danger.kind === "reactivate"
@@ -83,12 +82,11 @@ export function SpielerEditor({
             tone: "primary",
             onConfirm: () => reactivateSpieler(of),
           },
-          ...(locked === undefined ? {} : { locked }),
+          ...(danger.locked === undefined ? {} : { locked: danger.locked }),
         }
       : {
           name: COPY.shared.withObject(COPY.kader.fromKader, "deregister"),
           consequence: COPY.kader.deregisterConsequence,
-          ...(locked === undefined ? {} : { locked }),
           confirm: {
             verb: "deregister",
             subject: OBJECT,

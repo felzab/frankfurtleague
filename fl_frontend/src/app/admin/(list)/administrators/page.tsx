@@ -5,9 +5,8 @@ import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 import { asSignInIdentifier } from "@/core/emailAddress";
 import { formatDate, formatInstantShort } from "@/core/format";
-import { GRANT_WAIT, OWNER_WAIT } from "@/core/grant";
+import { GRANT_WAIT } from "@/core/grant";
 import { ROUTES } from "@/core/routes";
-import { DAY_MS } from "@/core/timeUnits";
 import { discardChange } from "@/features/address-change/actions";
 import { getAddressChanges } from "@/features/address-change/queries";
 import { getGrants } from "@/features/grants/queries";
@@ -20,7 +19,7 @@ import { Select } from "@/kit/Select";
 import { TextField } from "@/kit/TextField";
 import { pageMetadata } from "@/shared/utils/metadata";
 
-import { addAdministrator, removeAdministrator, startHandover, stopHandover } from "./grantActs";
+import { addAdministrator, handOver, removeAdministrator } from "./grantActs";
 
 import type { ActionAnswer } from "@/core/action";
 import type { Copy } from "@/core/copy";
@@ -36,7 +35,7 @@ const ADDRESS = COPY.shared.emailAddress;
 const ADD = { verb: "enter", object: WORDS.object } as const;
 const HAND_OVER = { verb: "handOver", object: COPY.shared.owner } as const;
 const ADD_FACE = { title: actLabel(ADD), act: ADD, run: addAdministrator, rules: boxRulesOf(addAdministrator) } as const;
-const HAND_OVER_FACE = { title: actLabel(HAND_OVER), act: HAND_OVER, run: startHandover, rules: boxRulesOf(startHandover) } as const;
+const HAND_OVER_FACE = { title: actLabel(HAND_OVER), act: HAND_OVER, run: handOver, rules: boxRulesOf(handOver) } as const;
 
 export const metadata = pageMetadata(ROUTES.adminAdministrators);
 
@@ -50,7 +49,6 @@ type Access = {
   /** Who holds access now, the owner first. */
   active: readonly FLGrantRow[];
   additions: readonly FLGrantRow[];
-  handover: FLGrantRow | undefined;
   changes: readonly WaitingChange[];
 };
 
@@ -68,7 +66,6 @@ async function readAccess(): Promise<Access> {
     readerIsOwner: owner.some((grant) => grant.address === asSignInIdentifier(reader)),
     active: [...owner, ...inEffect.filter((grant) => grant.admin_tier !== "owner")],
     additions: grants.filter((grant) => !inEffect.includes(grant)),
-    handover: grants.find((grant) => grant.owner_from !== null),
     // Each answered anew with its date, which the compiler then types as set, where a filter would leave it nullable.
     changes: changes.flatMap(({ effective_from, ...change }) =>
       effective_from === null || change.holder === null ? [] : [{ ...change, effective_from }],
@@ -152,16 +149,16 @@ function waitingRow({
   };
 }
 
-function waitingRows({ reader, readerIsOwner, additions, handover, changes }: Access): TableRow[] {
+function waitingRows({ reader, readerIsOwner, additions, changes }: Access): TableRow[] {
   return [
     ...additions.map((grant) =>
       waitingRow({
         id: grant.id,
         address: grant.address,
-        line: WORDS.pendingLine(WORDS.pendingKind.addition, null, grant.effective_from),
+        line: WORDS.pendingLine(WORDS.pendingAddition, null, grant.effective_from),
         reader,
         readerIsOwner,
-        consequence: WORDS.withdrawConsequence.addition,
+        consequence: WORDS.withdrawConsequence,
         facts: [
           { label: ADDRESS, value: { record: grant.address, address: true } },
           { label: COPY.shared.facts.effectiveFrom, value: instantOf(grant.effective_from) },
@@ -175,29 +172,6 @@ function waitingRows({ reader, readerIsOwner, additions, handover, changes }: Ac
         act: removeAdministrator,
       }),
     ),
-    ...(handover?.owner_from == null
-      ? []
-      : [
-          waitingRow({
-            id: handover.id,
-            address: handover.address,
-            line: WORDS.pendingLine(WORDS.pendingKind.handover, null, handover.owner_from),
-            reader,
-            readerIsOwner,
-            consequence: WORDS.withdrawConsequence.handover,
-            facts: [
-              { label: COPY.shared.facts.after, value: { record: handover.address, address: true } },
-              { label: COPY.shared.facts.effectiveFrom, value: instantOf(handover.owner_from) },
-            ],
-            mail: (
-              <MailRow
-                kind="grant"
-                case="handover_withdrawn"
-              />
-            ),
-            act: stopHandover,
-          }),
-        ]),
     ...changes.map((change) =>
       waitingRow({
         id: change.id,
@@ -237,34 +211,6 @@ const tableOf = (label: Copy, head: Pick<TableProps, "columns" | "state" | "empt
   rows,
 });
 
-async function foldsOf(access: Promise<Access>) {
-  const read = await access;
-  const waiting = waitingRows(read);
-  return (
-    <ReadFolds
-      column
-      cards={[
-        {
-          title: COPY.shared.state.active,
-          count: read.active.length,
-          open: true,
-          table: tableOf(
-            ROUTES.adminAdministrators.title,
-            { columns: HEAD.columns, state: HEAD.state, empty: EMPTY },
-            read.active.map((grant) => activeRow(grant, read)),
-          ),
-        },
-        {
-          title: WORDS.pending,
-          count: waiting.length,
-          ...(waiting.length > 0 ? { open: true } : {}),
-          table: tableOf(WORDS.pending, { columns: [], empty: { kind: "clear" } }, waiting),
-        },
-      ]}
-    />
-  );
-}
-
 function addOf({ reader, readerIsOwner }: Access): ListCreate {
   if (!readerIsOwner) return { ...ADD_FACE, children: null, locked: WORDS.ownerOnly };
   return {
@@ -287,7 +233,7 @@ function addOf({ reader, readerIsOwner }: Access): ListCreate {
   };
 }
 
-function handoverOf({ reader, readerIsOwner, active, handover }: Access): ListCreate {
+function handoverOf({ reader, readerIsOwner, active }: Access): ListCreate {
   const [owner, ...administrators] = active;
   // The reader holds the owner's grant in effect, which `active` sets first, so `owner` stands wherever the reader may act.
   if (!readerIsOwner || owner === undefined) return { ...HAND_OVER_FACE, children: null, locked: WORDS.ownerOnly };
@@ -295,13 +241,8 @@ function handoverOf({ reader, readerIsOwner, active, handover }: Access): ListCr
   return {
     ...HAND_OVER_FACE,
     touch: { holder: reader },
-    ...(handover === undefined ? {} : { locked: WORDS.handoverRunning }),
-    consequence: WORDS.handoverConsequence(OWNER_WAIT),
-    facts: [
-      { label: COPY.shared.facts.before, value: { record: owner.address, address: true } },
-      // Counted from this read: the press sets the date itself, and the row and the mail then state it.
-      { label: COPY.shared.facts.effectiveFrom, value: instantOf(new Date(now().getTime() + OWNER_WAIT.days * DAY_MS).toISOString()) },
-    ],
+    consequence: WORDS.handoverConsequence,
+    facts: [{ label: COPY.shared.facts.before, value: { record: owner.address, address: true } }],
     mail: (
       <MailRow
         kind="grant"
@@ -319,14 +260,35 @@ function handoverOf({ reader, readerIsOwner, active, handover }: Access): ListCr
 }
 
 /** An administrator sees the owner's acts locked with their reason, so every reader's page stands in one shape. */
-export default function AdministratorsPage() {
-  const access = readAccess();
+export default async function AdministratorsPage() {
+  const read = await readAccess();
+  const waiting = waitingRows(read);
   return (
     <ListPage
       head={{ scope: "area", title: { route: "adminAdministrators" } }}
-      side={access.then(handoverOf)}
-      create={access.then(addOf)}
-      list={{ kind: "drawn", content: foldsOf(access) }}
-    />
+      side={handoverOf(read)}
+      create={addOf(read)}>
+      <ReadFolds
+        column
+        cards={[
+          {
+            title: COPY.shared.state.active,
+            count: read.active.length,
+            open: true,
+            table: tableOf(
+              ROUTES.adminAdministrators.title,
+              { ...HEAD, empty: EMPTY },
+              read.active.map((grant) => activeRow(grant, read)),
+            ),
+          },
+          {
+            title: WORDS.pending,
+            count: waiting.length,
+            open: waiting.length > 0,
+            table: tableOf(WORDS.pending, { columns: [], empty: { kind: "clear" } }, waiting),
+          },
+        ]}
+      />
+    </ListPage>
   );
 }

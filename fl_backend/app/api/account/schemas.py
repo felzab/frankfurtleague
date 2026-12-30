@@ -5,22 +5,11 @@ from pydantic import BaseModel, Field
 from app.api.schiedsrichter.schemas import FLSchiedsrichterSelfPerson
 from app.api.spieler.schemas import FLSpielerSelfPerson
 from app.shared.schemas.custom import CustomObjectId, CustomOptionalDateString
-from app.shared.schemas.einwilligung import FLEinwilligungState
+from app.shared.schemas.einwilligung import FLPersonChoices, FLSchiedsrichterChoices, FLSeatChoices
 from app.shared.schemas.literals import (
-    FLAddressChangeWaitsOn,
-    FLAddressChangeWay,
-    FLEinwilligungScope,
-    FLKontaktKenntnisnahmeScope,
     FLKontaktSeat,
 )
 from app.shared.schemas.responses import BaseReadModel
-
-
-class FLAccountEinwilligung(BaseModel):
-    """A person's own record's two consent choices."""
-
-    scope: FLEinwilligungScope
-    media: bool
 
 
 class FLAccountSpielerEinwilligung(FLSpielerSelfPerson):
@@ -28,9 +17,7 @@ class FLAccountSpielerEinwilligung(FLSpielerSelfPerson):
 
     photo_id: CustomObjectId | None
     # Required: only a confirmed record is served, so the block is always there.
-    einwilligung: FLAccountEinwilligung
-    # What the consent PATCH echoes back, computed by the function its precondition compares with.
-    evidence_state: FLEinwilligungState
+    einwilligung: FLPersonChoices
 
 
 class FLAccountSchiedsrichterEinwilligung(FLSchiedsrichterSelfPerson):
@@ -40,8 +27,7 @@ class FLAccountSchiedsrichterEinwilligung(FLSchiedsrichterSelfPerson):
     default_payment: int | None
     # The club's own name, today; null for a referee of no club.
     team_name: str | None
-    einwilligung: FLAccountEinwilligung
-    evidence_state: FLEinwilligungState
+    einwilligung: FLSchiedsrichterChoices
     # Whether the record admits a grant.
     givable: bool
 
@@ -58,7 +44,7 @@ class FLAccountSeatPerson(BaseModel):
 
 
 class FLAccountSeatEinwilligung(BaseModel):
-    """One team season on which the address holds a confirmed contact seat: its WhatsApp and media choices, and what each held seat stores.
+    """One team season on which the address holds a confirmed contact seat: its choices, and what each held seat stores.
 
     Per season row and not per seat: one person holding two of a row's seats answers one choice for both.
     """
@@ -72,15 +58,12 @@ class FLAccountSeatEinwilligung(BaseModel):
     # One per held seat, in `seats`' order: two seats may store one person typed two ways.
     persons: list[FLAccountSeatPerson] = Field(min_length=1)
     # Each on where any held seat's is, so a withdrawal stays offered.
-    scope: FLKontaktKenntnisnahmeScope
-    media: bool
-    # Over every held seat.
-    evidence_state: FLEinwilligungState
+    einwilligung: FLSeatChoices
     givable: bool
 
 
 class FLAccountBewerbungSeatEinwilligung(BaseModel):
-    """One pending application on which the address holds a confirmed contact seat, with its two choices to withdraw.
+    """One pending application on which the address holds a confirmed contact seat, with its choices to withdraw.
 
     Pending alone: an accepted application's seats are its season row's, listed under `seats`.
     """
@@ -89,11 +72,10 @@ class FLAccountBewerbungSeatEinwilligung(BaseModel):
     saison_id: str
     # Over every seat of the application, whoever holds it: how far it stands from the league's decision.
     seats_confirmed: int
+    seats_asked: int
     seats: list[FLKontaktSeat] = Field(min_length=1)
     persons: list[FLAccountSeatPerson] = Field(min_length=1)
-    scope: FLKontaktKenntnisnahmeScope
-    media: bool
-    evidence_state: FLEinwilligungState
+    einwilligung: FLSeatChoices
 
 
 class FLAccountRegistrierungEinwilligung(BaseModel):
@@ -103,9 +85,7 @@ class FLAccountRegistrierungEinwilligung(BaseModel):
     # The club's own name, today; null where its document is gone.
     team_name: str | None
     saison_id: str
-    scope: FLEinwilligungScope
-    media: bool
-    evidence_state: FLEinwilligungState
+    einwilligung: FLPersonChoices
     # As the registration stores them: the facts the account page's box names its pupil by.
     first_name: str
     last_name: str
@@ -113,23 +93,15 @@ class FLAccountRegistrierungEinwilligung(BaseModel):
 
 
 class FLAccountAddressChangeOpen(BaseModel):
-    """The signed-in address's live change."""
+    """The change an administrator started for the signed-in address."""
 
-    id: CustomObjectId
-    # Whole where the person typed it on this page; masked where an administrator started the change, which may be a
-    # pretext whose target the holder of the address on file must not learn.
+    # Masked: the start may be a pretext whose target the holder of the address on file must not learn.
     email: str
-    way: FLAddressChangeWay
-    waits_on: FLAddressChangeWaitsOn
     valid_until: datetime | None
     effective_from: datetime | None
-    # Judged as the hourly pass ends one, so the page closes a lapsed step's press without a clock of its own.
-    expired: bool
 
 
 class FLAccountAddressChangeResponse(BaseReadModel):
-    """The change pending on the signed-in address."""
-
     open: FLAccountAddressChangeOpen | None
 
 

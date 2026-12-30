@@ -5,7 +5,7 @@ from typing import Any
 
 from app.core.clock import days_after
 from app.core.codes import Code
-from app.core.exceptions import APIError, FieldFault, link_expired
+from app.core.exceptions import FieldFault
 from app.shared.age import whole_years_between
 from app.shared.schemas.bounds import BIRTH_DATE_MAX_AGE_YEARS, CONFIRMATION_DEADLINE_DAYS
 
@@ -20,12 +20,6 @@ def deadline_passed(*, deadline: Any, today: str) -> bool:
     """Whether a link's stored deadline is strictly behind `today`, since the mail names that day as the last that works."""
 
     return isinstance(deadline, str) and deadline < today
-
-
-def find_expired_token_refusal(*, over: bool) -> APIError | None:
-    """`link_expired` where the record's own reading says the link is over."""
-
-    return link_expired() if over else None
 
 
 def find_age_refusal(*, birth_date: str, today: str, minimum_age: int) -> FieldFault | None:

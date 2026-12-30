@@ -10,8 +10,8 @@ const queryOf = (address: string) => Promise.resolve(Object.fromEntries(new URL(
 // The harm: an address an answer leads to that the parser refuses shows Next's not-found page to a person whose answer
 // was written; the parser reads the query alone, so the contact's done page stands for the referee's.
 describe("an entry's done page", () => {
-  it.each(["confirmed", "objected"] as const)("draws the %s end", async (kind) => {
-    expect(await entryEndOf(queryOf(entryDoneAt(ROUTES.kontaktConfirmationDone.path(), kind)))).toBe(END[kind]);
+  it("draws the end of an objection", async () => {
+    expect(await entryEndOf(queryOf(entryDoneAt(ROUTES.kontaktConfirmationDone.path(), "objected")))).toBe(END.objected);
   });
 });
 

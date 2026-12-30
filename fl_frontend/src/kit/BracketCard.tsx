@@ -27,18 +27,17 @@ const card = tv({
     name: "min-w-0 truncate",
     chip: "",
     tore: "whitespace-nowrap",
-    // One column the card's width and no wider, so a long name, or a date beside a chip, is cut rather than pushing the
-    // figures out of the card.
+    // One column the card's width and no wider, so a long name is cut rather than pushing the figures out of the card.
     body: "grid grid-cols-[minmax(0,1fr)] gap-1 p-2",
     // The match's number, by which a later round's plaque names it, and „n. E.“ last, over the figures it qualifies, as
-    // on a match row's card. In a phone's box a screen reader alone hears both, and the match's pop-up shows them.
-    head: "flex h-4 items-center justify-between gap-1.5 font-numeric text-xs text-fg-muted @max-2xl:sr-only",
+    // on a match row's card, what befell the match beside it, where the date below keeps its whole line. In a phone's box a screen reader alone hears both, and the match's pop-up shows them.
+    // A chip's height whether a chip stands on it or not, so every card of the tree stays one size.
+    head: "flex h-5 items-center justify-between gap-1.5 font-numeric text-xs text-fg-muted @max-2xl:sr-only",
+    marks: "flex items-center gap-1.5",
+    befell: "",
     number: "",
     figure: "",
-    when: "mt-1 border-t border-border pt-2 font-numeric text-xs text-fg-muted",
-    // A chip's height whether a chip stands on it or not, so every card of the tree stays one size.
-    whenLine: "flex h-5 items-center justify-between gap-2",
-    date: "min-w-0 truncate",
+    when: "mt-1 truncate border-t border-border pt-2 font-numeric text-xs text-fg-muted",
   },
   variants: {
     eighth: {
@@ -50,14 +49,13 @@ const card = tv({
         chip: "@max-2xl:sr-only",
         body: "@2xl:px-3 @2xl:py-3",
         figure: "hidden",
-        // The narrow card has no room for the line, which a screen reader still hears there: the date and what
-        // befell the match.
+        // The narrow card has no room for the date, which a screen reader still hears there.
         when: "@max-2xl:sr-only",
       },
       // A tree eight matches wide draws the narrow card at every width, since an eighth of the page's widest box is
       // narrower than the wide card. „Spiel 62“ would not fit beside „n. E.“ there, so it shows the figure alone,
       // „Spiel 62“ still what a screen reader hears.
-      true: { name: "sr-only", chip: "sr-only", number: "sr-only", when: "sr-only" },
+      true: { name: "sr-only", chip: "sr-only", number: "sr-only", befell: "sr-only", when: "sr-only" },
     },
   },
   defaultVariants: { eighth: false },
@@ -136,7 +134,14 @@ export function BracketCard({
           className={style.figure()}>
           {formatNumber(spielNr)}
         </span>
-        {elfmeterschiessen}
+        <span className={style.marks()}>
+          {elfmeterschiessen}
+          {chip !== undefined && (
+            <span className={style.befell()}>
+              <Chip {...chip} />
+            </span>
+          )}
+        </span>
       </span>
       <Line
         side={team1}
@@ -152,12 +157,7 @@ export function BracketCard({
         eighth={eighth}
         {...sonderereignisMarks}
       />
-      <span className={style.when()}>
-        <span className={style.whenLine()}>
-          <span className={style.date()}>{when}</span>
-          {chip !== undefined && <Chip {...chip} />}
-        </span>
-      </span>
+      <span className={style.when()}>{when}</span>
     </span>
   );
   return (

@@ -1,6 +1,6 @@
 import { VORSTAND } from "./brand";
 
-import type { Sponsor } from "@/kit/TileGrid";
+import type { RecordText } from "./copy";
 import type { CalendarDay } from "./format";
 
 // Content in code and not data: no database backing and no admin surface, so a change here is a deploy. The
@@ -18,6 +18,8 @@ export const ORGANISERS: ReadonlyArray<{ name: string; amt: string } | { name: s
   { name: "Lovis", role: "organisation" },
   { name: "Nael", role: "organisation" },
 ];
+
+export type Sponsor = { name: RecordText; short?: RecordText; logo: string; href: string };
 
 /**
  * The league's sponsors, each with its logo as the sponsor serves it, under `public/icons/sponsors/`, where the
@@ -37,8 +39,8 @@ export const SPONSORS: readonly Sponsor[] = SPONSOR_ENTRIES.map(({ name, short, 
  * The day the privacy notice's words took effect, set by hand, since a live `new Date()` is a dynamic read, which would
  * take the notice off the static shell.
  */
-export const DATENSCHUTZ_AS_OF: CalendarDay = "2026-12-22";
+export const DATENSCHUTZ_AS_OF: CalendarDay = "2026-12-30";
 /** The day the terms' words took effect, set by hand as the notice's is. */
-export const TERMS_AS_OF: CalendarDay = "2026-12-08";
+export const TERMS_AS_OF: CalendarDay = "2026-12-30";
 /** The day the Spielordnung's words took effect, the date its agreement's version carries, set by hand as the notice's is. */
 export const SPIELORDNUNG_AS_OF: CalendarDay = "2026-12-20";

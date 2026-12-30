@@ -1,5 +1,5 @@
 import { boxRulesOf } from "@/core/action";
-import { BAN_DURATION_SAISONS } from "@/core/bounds";
+import { BAN_DURATION_YEARS } from "@/core/bounds";
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 
@@ -17,7 +17,7 @@ export const banDialog = (holder: string, address?: string) =>
     run: enterBan,
     rules: boxRulesOf(enterBan),
     consequence: WORDS.consequence,
-    facts: [{ label: WORDS.duration, value: WORDS.durationSaisons(BAN_DURATION_SAISONS) }],
+    facts: [{ label: WORDS.duration, value: WORDS.durationYears(BAN_DURATION_YEARS) }],
     touch: { holder },
     children: <BanFields address={address} />,
   }) satisfies DialogAct;

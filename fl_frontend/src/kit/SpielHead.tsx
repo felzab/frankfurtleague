@@ -172,33 +172,26 @@ export type SpielPopupContent = {
   sonderereignis: { title: Copy; text?: Copy } | null;
 };
 
-async function PopupBody({ popup }: { popup: Promise<SpielPopupContent> }) {
-  const { title, act, head: paarung, facts, sonderereignis } = await popup;
-  return (
-    <RouteDialogBody
-      title={title}
-      act={act}>
-      <SpielHead {...paarung} />
-      {sonderereignis !== null && (
-        <Callout
-          tone="danger"
-          title={sonderereignis.title}
-          text={sonderereignis.text}
-        />
-      )}
-      <Facts
-        look="free"
-        facts={facts}
-      />
-    </RouteDialogBody>
-  );
-}
-
 /** The match pop-up, opening with its match read, the page it was pressed on standing until then. */
-export function SpielPopup({ popup }: { popup: Promise<SpielPopupContent> }) {
+export function SpielPopup({ title, act, head: paarung, facts, sonderereignis }: SpielPopupContent) {
   return (
     <RouteDialog>
-      <PopupBody popup={popup} />
+      <RouteDialogBody
+        title={title}
+        act={act}>
+        <SpielHead {...paarung} />
+        {sonderereignis !== null && (
+          <Callout
+            tone="danger"
+            title={sonderereignis.title}
+            text={sonderereignis.text}
+          />
+        )}
+        <Facts
+          look="free"
+          facts={facts}
+        />
+      </RouteDialogBody>
     </RouteDialog>
   );
 }
@@ -207,7 +200,7 @@ export function SpielPopup({ popup }: { popup: Promise<SpielPopupContent> }) {
  * The match pop-up whose match is not there, as a match deleted after its Spielplan was read: the status card in the
  * dialog, its title naming the dialog in a status card's title look, so a missing match opens where a found one does.
  */
-export function SpielPopupEnd({ tone, title, next }: Omit<StatusCardProps, "quiet" | "next"> & { next: WayOn }) {
+export function SpielPopupEnd({ tone, title, next }: Pick<StatusCardProps, "tone" | "title"> & { next: WayOn }) {
   return (
     <RouteDialog>
       <StatusCardBody

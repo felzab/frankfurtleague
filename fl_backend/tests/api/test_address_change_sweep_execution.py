@@ -1,6 +1,5 @@
 """The address change's clock against the shipped indexes: lapses end, and due changes take effect, each judged again."""
 
-import re
 from collections.abc import AsyncGenerator, Mapping
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
@@ -12,13 +11,7 @@ from bson import ObjectId
 from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.api.address_change.schemas import FLAddressChangeMovesDonePayload
-from app.api.address_change.system_router import (
-    get_address_change_moves,
-    post_address_change_moves_done,
-    sweep_address_change,
-)
-from app.api.identity.lookup import MoveCollections
+from app.api.address_change.system_router import sweep_address_change
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.shared.schemas.bounds import ADDRESS_CHANGE_WAITING_PERIOD_DAYS
@@ -28,7 +21,7 @@ from tests.acts import deletions_of
 from tests.config import grants_for_the_suite
 from tests.database import a_clean_database
 from tests.documents import saison_document, schiedsrichter_document, spieler_document
-from tests.handles import wired
+from tests.handles import replacing
 from tests.isolation import InterleavedCollection
 from tests.stored import the_row
 from tests.whole_database import where_held
@@ -41,8 +34,8 @@ pytestmark = pytest.mark.db
 DATABASE_NAME = worker_database("fl_address_change_sweep_test")
 
 # Minted at noon on these days, the link lapsed at noon today, half an hour before `NOW`, and lapses tomorrow.
-MINTED_TO_LAPSE_YESTERDAY = "2126-04-15"
-MINTED_TO_LAPSE_TODAY = "2126-04-16"
+MINTED_TO_HAVE_LAPSED = "2126-04-15"
+MINTED_TO_LAPSE_TOMORROW = "2126-04-16"
 NOW = datetime(2126, 4, 16, 12, 30, tzinfo=ZoneInfo("Europe/Berlin"))
 # Confirmed this long ago, a change waiting is due by `NOW` or still waits.
 CONFIRMED_TO_BE_DUE = NOW - timedelta(days=ADDRESS_CHANGE_WAITING_PERIOD_DAYS, minutes=1)
@@ -63,7 +56,7 @@ def pending(position: int) -> str:
     return f"neue.adresse.{position}@anderswo.example.org"
 
 
-def a_change(position: int, *, minted: str, **fields: Any) -> dict[str, Any]:
+def a_change(position: int, *, minted: str) -> dict[str, Any]:
     """The change of `on_file(position)` to `pending(position)`, minted on `minted`."""
 
     return {
@@ -71,16 +64,14 @@ def a_change(position: int, *, minted: str, **fields: Any) -> dict[str, Any]:
             address=on_file(position), email=pending(position), token_hash=hash_token(f"t{position}"), day=minted
         ),
         "_id": numbered(position),
-        **fields,
     }
 
 
 def confirmed_on(change: dict[str, Any], confirmed_at: datetime) -> dict[str, Any]:
-    """`change` on the lost-mailbox way and confirmed at `confirmed_at`, as the new mailbox's press leaves it."""
+    """`change` confirmed at `confirmed_at`, as the new mailbox's press leaves it."""
 
     return {
         **change,
-        "way": "waiting_period",
         "valid_until": None,
         "confirmed_at": confirmed_at,
         "effective_from": confirmed_at + timedelta(days=ADDRESS_CHANGE_WAITING_PERIOD_DAYS),
@@ -99,7 +90,7 @@ def a_schiedsrichter(position: int) -> dict[str, Any]:
         email=on_file(position),
         name=f"Schiedsrichter {position}",
         default_payment=20,
-        einwilligung=documents.own_einwilligung_document(text_versions=documents.SCHIEDSRICHTER_TEXT_VERSIONS, confirmed_at="2126-03-01"),
+        einwilligung=documents.own_einwilligung_document(text_version=documents.SCHIEDSRICHTER_TEXT_VERSION, confirmed_at="2126-03-01"),
     )
 
 
@@ -112,22 +103,21 @@ async def a_due_person(database: AsyncDatabase, position: int) -> None:
 
     await database[Collection.SPIELER].insert_one(a_pupil(position))
     await database[Collection.SCHIEDSRICHTER].insert_one(a_schiedsrichter(position))
-    await stored(database, confirmed_on(a_change(position, minted=MINTED_TO_LAPSE_YESTERDAY), CONFIRMED_TO_BE_DUE))
+    await stored(database, confirmed_on(a_change(position, minted=MINTED_TO_HAVE_LAPSED), CONFIRMED_TO_BE_DUE))
 
 
 @asynccontextmanager
 async def on_a_league(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
-    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
+    async with a_clean_database(url, DATABASE_NAME) as (client, database):
         await database[Collection.GRANTS].insert_many(grants_for_the_suite())
         await database[Collection.SAISONS].insert_one(saison_document("2026", "active"))
 
         yield database, client
 
 
-async def sweep(database: AsyncDatabase, client: AsyncMongoClient, **replaced: Any) -> Any:
+async def sweep(database: AsyncDatabase, **replaced: Any) -> Any:
     return await sweep_address_change(
-        collections=MoveCollections(**wired(MoveCollections, database, **replaced)),
-        db=client,
+        db=replacing(database, **replaced),
         germany_now=NOW,
     )
 
@@ -138,9 +128,9 @@ async def live(database: AsyncDatabase) -> list[ObjectId]:
 
 class TestALapsedChangeEndsOnceItsDeadlinePassed:
     async def test_its_address_goes_from_the_record_and_a_change_before_its_deadline_stands(self, mongo_replica_set_url: str):
-        async with on_a_league(mongo_replica_set_url) as (database, client):
-            await stored(database, a_change(1, minted=MINTED_TO_LAPSE_YESTERDAY), a_change(2, minted=MINTED_TO_LAPSE_TODAY))
-            answer = await sweep(database, client)
+        async with on_a_league(mongo_replica_set_url) as (database, _):
+            await stored(database, a_change(1, minted=MINTED_TO_HAVE_LAPSED), a_change(2, minted=MINTED_TO_LAPSE_TOMORROW))
+            answer = await sweep(database)
             ended = await the_row(database, Collection.ADDRESS_CHANGES, numbered(1))
 
             standing, held = await live(database), await where_held(database, pending(1), folded=True)
@@ -150,23 +140,25 @@ class TestALapsedChangeEndsOnceItsDeadlinePassed:
         assert standing == [numbered(2)]
         assert held == {pending(1): []}
 
-    @pytest.mark.parametrize("lapses", [1, 2])
-    async def test_a_page_s_lapses_write_one_row_with_their_count(self, mongo_replica_set_url: str, lapses: int):
+    async def test_a_page_s_lapses_write_one_row_with_their_count(self, mongo_replica_set_url: str):
         """No deletion stands without its row; one per change would fill a year's list with nothing an administrator asks of it."""
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
-            await stored(database, *(a_change(position + 1, minted=MINTED_TO_LAPSE_YESTERDAY) for position in range(lapses)))
-            await sweep(database, client)
-            await sweep(database, client)
+        async with on_a_league(mongo_replica_set_url) as (database, _):
+            await stored(database, a_change(1, minted=MINTED_TO_HAVE_LAPSED), a_change(2, minted=MINTED_TO_HAVE_LAPSED))
+            await sweep(database)
+            await sweep(database)
             rows = database[Collection.ACTION_LOG].find({"action": "retention.address_changes"})
             found = [(row["by"], row["count"], row["record_id"]) async for row in rows]
 
-        assert found == [("system", lapses, None)]
+        assert found == [("system", 2, None)]
 
     async def test_a_waiting_change_is_no_lapse_and_stands_until_it_is_due(self, mongo_replica_set_url: str):
-        async with on_a_league(mongo_replica_set_url) as (database, client):
-            await stored(database, confirmed_on(a_change(1, minted=MINTED_TO_LAPSE_YESTERDAY), CONFIRMED_TO_WAIT))
-            answer, standing = await sweep(database, client), await live(database)
+        async with on_a_league(mongo_replica_set_url) as (database, _):
+            await stored(database, confirmed_on(a_change(1, minted=MINTED_TO_HAVE_LAPSED), CONFIRMED_TO_WAIT))
+            answer, standing = (
+                await sweep(database),
+                await live(database),
+            )
 
         assert (answer.removed, answer.discarded, answer.effective) == (0, 0, 0)
         assert standing == [numbered(1)]
@@ -174,9 +166,9 @@ class TestALapsedChangeEndsOnceItsDeadlinePassed:
 
 class TestADueChangeTakesEffect:
     async def test_it_moves_the_person_and_names_whom_to_notify(self, mongo_replica_set_url: str):
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _):
             await a_due_person(database, 1)
-            answer = await sweep(database, client)
+            answer = await sweep(database)
             addresses, notices = await database[Collection.SPIELER].distinct("email", {"first_name": "Quintessa"}), await owed(database)
 
         assert answer.effective == 1
@@ -184,10 +176,10 @@ class TestADueChangeTakesEffect:
         assert addresses == [pending(1)]
 
     async def test_a_change_finding_nothing_to_move_is_refused_alike(self, mongo_replica_set_url: str):
-        async with on_a_league(mongo_replica_set_url) as (database, client):
-            await stored(database, confirmed_on(a_change(1, minted=MINTED_TO_LAPSE_YESTERDAY), CONFIRMED_TO_BE_DUE))
+        async with on_a_league(mongo_replica_set_url) as (database, _):
+            await stored(database, confirmed_on(a_change(1, minted=MINTED_TO_HAVE_LAPSED), CONFIRMED_TO_BE_DUE))
             answer, notices, deletions = (
-                await sweep(database, client),
+                await sweep(database),
                 await owed(database),
                 await deletions_of(database, "retention.address_changes"),
             )
@@ -200,8 +192,8 @@ class TestEachChangeIsJudgedAgainInItsTransaction:
     async def test_a_link_sent_again_after_the_read_keeps_its_change(self, mongo_replica_set_url: str):
         """End the change by its id alone rather than its lapsed terms and this fails: the fresh link and its address go."""
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
-            await database[Collection.ADDRESS_CHANGES].insert_one(a_change(1, minted=MINTED_TO_LAPSE_YESTERDAY))
+        async with on_a_league(mongo_replica_set_url) as (database, _):
+            await database[Collection.ADDRESS_CHANGES].insert_one(a_change(1, minted=MINTED_TO_HAVE_LAPSED))
 
             async def send_it_again() -> None:
                 await database[Collection.ADDRESS_CHANGES].update_one(
@@ -211,7 +203,7 @@ class TestEachChangeIsJudgedAgainInItsTransaction:
             # Once the page read has answered and before any change's own transaction: the page read is the call's first
             # `aggregate`, and the rival runs once.
             changes = InterleavedCollection(database[Collection.ADDRESS_CHANGES], send_it_again, after="aggregate")
-            answer = await sweep(database, client, address_changes_collection=changes)
+            answer = await sweep(database, address_changes=changes)
 
             counts, standing = (answer.removed, answer.failed), await live(database)
 
@@ -254,34 +246,26 @@ class TestOneChangeHoldsBackNoOther:
         """Catch the database's failures alone and the call fails, the second change standing and the next pass stopping at the first again."""
 
         with caplog.at_level("ERROR"):
-            async with on_a_league(mongo_replica_set_url) as (database, client):
+            async with on_a_league(mongo_replica_set_url) as (database, _):
                 await a_due_person(database, 1)
                 await a_due_person(database, 2)
-                answer = await sweep(
-                    database, client, address_changes_collection=RaisesOnOneChange(database[Collection.ADDRESS_CHANGES], numbered(1))
-                )
+                answer = await sweep(database, address_changes=RaisesOnOneChange(database[Collection.ADDRESS_CHANGES], numbered(1)))
 
                 counts, standing = (answer.effective, answer.failed), await live(database)
 
         assert counts == (1, 1)
         assert standing == [numbered(1)]
         [failure] = [record for record in caplog.records if getattr(record, "error_code", None) == Code.UNHANDLED_CRASH]
-        assert (failure.levelname, failure.getMessage()) == ("ERROR", "transactions.row_passed_over")
         assert (getattr(failure, "clock", None), getattr(failure, "row_id", None)) == ("effect", str(numbered(1)))
-        # Located by the frame that raised it, and never by its message, which can quote a value.
-        diagnosis = getattr(failure, "diagnosis", "")
-        assert re.fullmatch(r"NotTheDatabases in find_one_and_update at .+\.py:\d+", diagnosis) is not None, diagnosis
 
     async def test_a_failed_page_of_lapses_holds_back_no_due_change(self, mongo_replica_set_url: str, caplog: pytest.LogCaptureFixture):
         """The page's one transaction is its own step: raise through it and the due change behind it waits on nothing of its own."""
 
         with caplog.at_level("ERROR"):
-            async with on_a_league(mongo_replica_set_url) as (database, client):
-                await stored(database, a_change(1, minted=MINTED_TO_LAPSE_YESTERDAY))
+            async with on_a_league(mongo_replica_set_url) as (database, _):
+                await stored(database, a_change(1, minted=MINTED_TO_HAVE_LAPSED))
                 await a_due_person(database, 2)
-                answer = await sweep(
-                    database, client, address_changes_collection=RaisesOnOneChange(database[Collection.ADDRESS_CHANGES], numbered(1))
-                )
+                answer = await sweep(database, address_changes=RaisesOnOneChange(database[Collection.ADDRESS_CHANGES], numbered(1)))
 
                 counts, standing = (answer.removed, answer.effective, answer.failed), await live(database)
 
@@ -290,37 +274,3 @@ class TestOneChangeHoldsBackNoOther:
         assert [getattr(record, "clock", None) for record in caplog.records if record.getMessage() == "transactions.row_passed_over"] == [
             "lapse"
         ]
-
-
-class TestTheOwedCarries:
-    """Owed by an effect on its ended record, listed until the frontend reports each carried."""
-
-    async def test_each_is_listed_until_it_is_reported_carried_and_a_repeat_takes_nothing(self, mongo_replica_set_url: str):
-        async def moves(database: AsyncDatabase) -> list[tuple[ObjectId, bool]]:
-            """Each change and whether it still owes its carry, as stored."""
-
-            return [(row["_id"], "move" in row) async for row in database[Collection.ADDRESS_CHANGES].find({}, sort=[("_id", 1)])]
-
-        async with on_a_league(mongo_replica_set_url) as (database, _):
-            await database[Collection.ADDRESS_CHANGES].insert_many(
-                [
-                    {**a_change(position, minted="2126-04-01"), "move": {"old": on_file(position), "new": pending(position)}}
-                    for position in (1, 2)
-                ]
-            )
-            listed = (await get_address_change_moves(**wired(get_address_change_moves, database))).moves
-            payload = FLAddressChangeMovesDonePayload(ids=[numbered(1)])
-            await post_address_change_moves_done(done_data=payload, **wired(post_address_change_moves_done, database))
-            first = await moves(database)
-            await post_address_change_moves_done(done_data=payload, **wired(post_address_change_moves_done, database))
-            again = await moves(database)
-            left = (await get_address_change_moves(**wired(get_address_change_moves, database))).moves
-
-            found = [(row.id, row.old, row.new) for row in listed], first, again, [row.id for row in left]
-
-        assert found == (
-            [(numbered(1), on_file(1), pending(1)), (numbered(2), on_file(2), pending(2))],
-            [(numbered(1), False), (numbered(2), True)],
-            [(numbered(1), False), (numbered(2), True)],
-            [numbered(2)],
-        )

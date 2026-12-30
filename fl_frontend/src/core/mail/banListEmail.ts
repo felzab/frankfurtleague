@@ -1,6 +1,7 @@
 import "server-only";
 
 import { COPY } from "../copy/shared";
+import { dayOf, formatDateLong } from "../format";
 import { SERVER_COPY } from "../serverCopy";
 import { OBJECTION } from "./emailShell";
 
@@ -10,12 +11,12 @@ import type { MailOrigin } from "./mailKinds";
 
 const WORDS = SERVER_COPY.mail.ban;
 
-export function buildBanEmail({ ban_reason, barred_until_saison_id }: FLBanData, { origin }: MailOrigin): Mail {
+export function buildBanEmail({ ban_reason, last_day }: FLBanData, { origin }: MailOrigin): Mail {
   return {
     audience: "notice",
     subjectLine: WORDS.subject,
     origin,
-    paragraphs: [[WORDS.lead, WORDS.effect, WORDS.ends(barred_until_saison_id)]],
+    paragraphs: [[WORDS.lead, WORDS.effect, WORDS.ends(formatDateLong(dayOf(last_day)))]],
     block: { title: COPY.shared.ban, facts: [{ label: COPY.shared.reason, value: ban_reason }] },
     afterBlock: [
       // Art. 21 (4) asks that the right to object be brought to the reader's attention explicitly and separately at

@@ -5,21 +5,11 @@ from typing import Any, Final, NamedTuple
 from fastapi import APIRouter, status
 from pymongo.asynchronous.client_session import AsyncClientSession
 
-from app.api.account.services import (
-    changed_seat_choices,
-    compose_seat_move,
-    find_own_entry_refusal,
-    judge_press,
-    tell_the_holders_of_the_withdrawal_in_session,
-    withdrawal_line,
-    withdrawn_by_hand,
-)
+from app.api.account.services import press_own_seats
 from app.api.aufstellungen.schemas import FLAufstellungMarks
 from app.api.aufstellungen.services import aufstellung_marks, aufstellung_reminder_owed, aufstellung_stands
 from app.api.identity.crud import roles_of
-from app.api.identity.lookup import SubjectLookup
-from app.api.identity.services import find_role_refusal, holds_a_seat, own_seats
-from app.api.outbox.schemas import FLWithdrawalNoticeSeat
+from app.api.identity.services import find_role_refusal, holds_a_seat
 from app.api.registrierungen.crud import pull_open_registrierungen
 from app.api.registrierungen.services import saison_takes_registrierungen
 from app.api.saisons.services import SPIELTAG_POSITION_LOOKUP, SPIELTAG_ROWS_AS, spieltag_of
@@ -31,6 +21,7 @@ from app.api.spielbestaetigungen.services import (
     ansetzung_values_of,
     build_closable_filter,
     compose_ansetzung,
+    halves_of,
     joined_decision_of,
     team_state_of,
     view_ansetzung_of,
@@ -40,6 +31,7 @@ from app.api.teams.crud import pull_the_logo_id
 from app.api.teams.panel import (
     FLTeamOverviewResponse,
     FLTeamPanelAufstellung,
+    FLTeamPanelKostenanteil,
     FLTeamPanelRegistrierung,
     FLTeamPanelSchiedsrichter,
     FLTeamPanelSpiel,
@@ -48,39 +40,23 @@ from app.api.teams.panel import (
 )
 from app.api.teams.schemas import FLTeamSeat
 from app.api.teams.services import build_team_spiele_filter
-from app.core.clock import german_day, utc_stamp
+from app.core.clock import german_day
 from app.core.collections import Collection
 from app.core.crud import (
     GERMAN_COLLATION,
     aggregate_many_from_db,
-    patch_past_the_version_in_db,
     pull_one_from_db,
     pull_whole_from_db,
     refuse,
 )
-from app.core.dependencies import (
-    DBClient,
-    GermanyNow,
-    PicturesReadCollection,
-    RegistrierungenReadCollection,
-    SaisonsReadCollection,
-    SaisonTeamsCollection,
-    SaisonTeamsReadCollection,
-    SchiedsrichterReadCollection,
-    SnapshotSession,
-    SpieleReadCollection,
-    TeamsReadCollection,
-)
-from app.core.journal import Journal
-from app.core.readonly import ReadCollection
+from app.core.dependencies import GermanyNow, ReadDb, SnapshotSession, WriteDb
+from app.core.readonly import ReadDatabase
 from app.core.routing import by_id
 from app.core.security import PERSON_TIER, PersonIdentifier
-from app.core.transactions import transact
 from app.shared.einwilligung import is_confirmed, seat_is_confirmed
-from app.shared.einwilligung_evidence import FLEinwilligungChoice, is_given
 from app.shared.folding import name_of
 from app.shared.schemas.custom import CustomObjectId
-from app.shared.schemas.einwilligung import FLSeatEinwilligungPayload, by_choice
+from app.shared.schemas.einwilligung import FLSeatEinwilligungPayload
 from app.shared.schemas.literals import KONTAKT_SEATS, SIDES, FLKontaktSeat, FLSpielSide
 
 router = APIRouter(
@@ -97,108 +73,52 @@ def _as_seat(kontakte: Mapping[str, Any], seat: FLKontaktSeat, *, also: FLKontak
     return FLTeamSeat.model_validate(
         {
             "seats": [seat] if also is None else [seat, also],
-            "name": " ".join(str(person.get(field) or "").strip() for field in ("first_name", "last_name")).strip() or None,
+            "name": name_of(person) or None,
             "confirmed": seat_is_confirmed(person),
         }
     )
 
 
 def _seats_of(kontakte: Mapping[str, Any]) -> list[FLTeamSeat]:
-    """One entry per person in `KONTAKT_SEATS` order, a standing Trainer holding the seat `trainer_is_also` names being one entry."""
+    """One entry per person in `KONTAKT_SEATS` order, a Trainer who also holds the seat `trainer_is_also` names standing at that seat."""
 
     also: FLKontaktSeat | None = kontakte.get("trainer_is_also") if kontakte.get("trainer") is not None else None
 
-    return [_as_seat(kontakte, seat, also=also if seat == "trainer" else None) for seat in KONTAKT_SEATS if seat != also]
+    return [_as_seat(kontakte, seat, also="trainer" if seat == also else None) for seat in KONTAKT_SEATS if also is None or seat != "trainer"]
 
 
 @router.patch(
     f"{by_id('team_id')}/saisons/{{saison_id}}/einwilligung",
     status_code=status.HTTP_204_NO_CONTENT,
-    summary="Change a seat holder's own WhatsApp and media consent on one team's season",
+    summary="Change a seat holder's own consents on one team's season",
 )
 async def patch_einwilligung(
     team_id: CustomObjectId,
     saison_id: str,
     einwilligung_data: FLSeatEinwilligungPayload,
     identifier: PersonIdentifier,
-    saison_teams_collection: SaisonTeamsCollection,
-    records: SubjectLookup,
-    db: DBClient,
+    db: WriteDb,
     germany_now: GermanyNow,
 ) -> None:
-    """Set the signed-in person's two consents on every seat they hold on this team's season row: WhatsApp and media.
+    """Set the consents the signed-in person moved, on every seat they hold on this team's season row.
 
-    Each choice moves only where it differs from the row as the page served it, so seats answered apart keep their
-    answers to a choice not changed.
+    A choice sent as null stays as each seat answered it, so seats answered apart keep their answers.
     """
 
-    pressed: dict[FLEinwilligungChoice, object] = {"scope": einwilligung_data.scope, "media": einwilligung_data.media}
-    at = utc_stamp(germany_now)
-    journal = Journal()
+    async def may_give(session: AsyncClientSession) -> bool:
+        # The panel narrowing a grant waits on: a `past` season's seat and a withdrawn team's grant none.
+        subject = await roles_of(identifier, db, session=session)
+        return holds_a_seat(subject.seats, team_id=team_id, saison_id=saison_id)
 
-    @journal.attempted
-    async def write(session: AsyncClientSession) -> None:
-        row = await saison_teams_collection.find_one(
-            {"saison_id": saison_id, "team_id": team_id},
-            {
-                "name": 1,
-                **{
-                    f"kontakte.{seat}.{field}": 1
-                    for seat in KONTAKT_SEATS
-                    for field in ("email", "einwilligung", "first_name", "last_name", "phone")
-                },
-            },
-            session=session,
-        )
-        seats = [] if row is None else own_seats(row, identifier)
-        refuse(find_own_entry_refusal(held=bool(seats)))
-        assert row is not None
-        held = {seat: row["kontakte"][seat] for seat in seats}
-        chosen = changed_seat_choices(blocks=[person["einwilligung"] for person in held.values()], pressed=pressed)
-
-        async def may_give() -> bool:
-            # The panel narrowing a grant waits on: a `past` season's seat and a withdrawn team's grant none.
-            subject = await roles_of(identifier, records, session=session)
-            return holds_a_seat(subject.seats, team_id=team_id, saison_id=saison_id)
-
-        await judge_press(
-            blocks=[person["einwilligung"] for person in held.values()],
-            chosen=chosen,
-            evidence_state=einwilligung_data.evidence_state.model_dump(),
-            may_give=may_give,
-        )
-
-        update = compose_seat_move(
-            seats={seat: person["einwilligung"] for seat, person in held.items()},
-            chosen=chosen,
-            at=at,
-            text_versions=by_choice(einwilligung_data.text_versions),
-        )
-        if update is not None:
-            # Past the row's count: the team editor saves no consent, keeping each kept seat's record as its own read in
-            # session finds it, so an editor opened before this press saves around it rather than meeting a stale version.
-            await patch_past_the_version_in_db(
-                collection=saison_teams_collection, db_filter={"_id": row["_id"]}, update=update, session=session
-            )
-        choices = withdrawal_line(blocks=[person["einwilligung"] for person in held.values()], chosen=chosen)
-        if choices is not None:
-            journal.note("withdrawal", [f"{Collection.SAISON_TEAMS}/{row['_id']}"], choices=list(choices), seats=seats)
-            await tell_the_holders_of_the_withdrawal_in_session(
-                collection=saison_teams_collection,
-                about=f"{Collection.SAISON_TEAMS}/{row['_id']}",
-                # The first seat's, as the team's overview names a person holding two.
-                name=name_of(held[seats[0]]),
-                seat=FLWithdrawalNoticeSeat(team=str(row["name"]), saison_id=saison_id),
-                # The number of the first seat granting WhatsApp, since a person's seats may store two.
-                phone=next((person["phone"] for person in held.values() if is_given("scope", person["einwilligung"]["scope"])), None),
-                withdrawn=withdrawn_by_hand(choices, scope="whatsapp"),
-                erased=False,
-                now=germany_now,
-                session=session,
-            )
-
-    async with journal:
-        await transact(db, write)
+    await press_own_seats(
+        einwilligung_data=einwilligung_data,
+        kind=Collection.SAISON_TEAMS,
+        own_entry={"saison_id": saison_id, "team_id": team_id},
+        identifier=identifier,
+        may_give=may_give,
+        db=db,
+        now=germany_now,
+    )
 
 
 # What a team's pages read of its fixtures' confirmation rows: the judgement's fields and the answer's way and proposal,
@@ -248,6 +168,14 @@ def _team_spiele_pipeline(*, saison_id: str, team_id: Any) -> list[Mapping[str, 
             }
         },
     ]
+
+
+def _kostenanteil_of(spiel: Mapping[str, Any]) -> FLTeamPanelKostenanteil | None:
+    if spiel["spielort"] is None:
+        return None
+    mietpreis, payment = halves_of(spiel)
+
+    return FLTeamPanelKostenanteil(mietpreis=mietpreis, payment=payment)
 
 
 class _Spielbestaetigung(NamedTuple):
@@ -303,22 +231,17 @@ def _marks_of(spiel_raw: Mapping[str, Any], now: datetime) -> FLAufstellungMarks
 
 
 async def _pull_team_spiele(
-    *,
-    spiele_collection: ReadCollection,
-    saison_teams_collection: ReadCollection,
-    saison_id: str,
-    team_id: Any,
-    session: AsyncClientSession,
+    *, db: ReadDatabase, saison_id: str, team_id: Any, session: AsyncClientSession
 ) -> tuple[list[Mapping[str, Any]], list[Mapping[str, Any]]]:
     """The team's joined fixtures, and the season rows of every club they field, whose exits judge a row's state."""
 
     spiele = await aggregate_many_from_db(
-        collection=spiele_collection, pipeline=_team_spiele_pipeline(saison_id=saison_id, team_id=team_id), session=session
+        collection=db[Collection.SPIELE], pipeline=_team_spiele_pipeline(saison_id=saison_id, team_id=team_id), session=session
     )
     team_ids = {(spiel.get(side) or {}).get("team_id") for spiel in spiele for side in SIDES} - {None}
     # Bounded by the season's clubs, far below the read's cap.
     junctions = await pull_whole_from_db(
-        collection=saison_teams_collection,
+        collection=db[Collection.SAISON_TEAMS],
         db_filter={"saison_id": saison_id, "team_id": {"$in": sorted(team_ids, key=str)}},
         projection=JUDGED_JUNCTION_FIELDS,
         session=session,
@@ -332,19 +255,7 @@ async def _pull_team_spiele(
     summary="A team's Übersicht in one season",
 )
 async def get_team_overview(
-    team_id: CustomObjectId,
-    saison_id: str,
-    identifier: PersonIdentifier,
-    teams_collection: TeamsReadCollection,
-    saison_teams_collection: SaisonTeamsReadCollection,
-    spiele_collection: SpieleReadCollection,
-    registrierungen_collection: RegistrierungenReadCollection,
-    pictures_collection: PicturesReadCollection,
-    saisons_collection: SaisonsReadCollection,
-    schiedsrichter_collection: SchiedsrichterReadCollection,
-    records: SubjectLookup,
-    session: SnapshotSession,
-    germany_now: GermanyNow,
+    team_id: CustomObjectId, saison_id: str, identifier: PersonIdentifier, db: ReadDb, session: SnapshotSession, germany_now: GermanyNow
 ) -> FLTeamOverviewResponse:
     """Everything a team's Übersicht shows in one read, for a person holding any contact seat on the team in this season.
 
@@ -354,12 +265,12 @@ async def get_team_overview(
 
     # A snapshot rather than a transaction: the read writes nothing, and one point in time keeps the seat and every row
     # it serves from straddling a commit.
-    subject = await roles_of(identifier, records, session=session)
+    subject = await roles_of(identifier, db, session=session)
     refuse(find_role_refusal(seats=subject.seats, team_id=team_id, saison_id=saison_id))
 
     # The seat just judged lives on this row, read in the same snapshot, so it stands.
     row = await pull_one_from_db(
-        collection=saison_teams_collection,
+        collection=db[Collection.SAISON_TEAMS],
         db_filter={"saison_id": saison_id, "team_id": team_id},
         projection=[
             "shorthand",
@@ -367,21 +278,13 @@ async def get_team_overview(
         ],
         session=session,
     )
-    team = await pull_one_from_db(collection=teams_collection, db_filter={"_id": team_id}, projection=["full_name"], session=session)
-    spiele, junctions = await _pull_team_spiele(
-        spiele_collection=spiele_collection,
-        saison_teams_collection=saison_teams_collection,
-        saison_id=saison_id,
-        team_id=team_id,
-        session=session,
-    )
-    pending = await pull_open_registrierungen(
-        registrierungen_collection=registrierungen_collection, saison_id=saison_id, team_id=team_id, session=session
-    )
+    team = await pull_one_from_db(collection=db[Collection.TEAMS], db_filter={"_id": team_id}, projection=["full_name"], session=session)
+    spiele, junctions = await _pull_team_spiele(db=db, saison_id=saison_id, team_id=team_id, session=session)
+    pending = await pull_open_registrierungen(db=db, saison_id=saison_id, team_id=team_id, session=session)
     saison = await pull_one_from_db(
-        collection=saisons_collection,
+        collection=db[Collection.SAISONS],
         db_filter={"_id": saison_id},
-        projection=["status", "registrierung.end", "registrierung.open"],
+        projection=["status", "end_date", "registrierung.end", "registrierung.open"],
         session=session,
     )
     window = saison.get("registrierung")
@@ -389,7 +292,7 @@ async def get_team_overview(
     takes_registrierungen = saison_takes_registrierungen(saison_status=saison["status"], registrierung=window)
     registrierung_ends_on = window["end"] if window is not None and takes_registrierungen else None
     schiedsrichter = await aggregate_many_from_db(
-        collection=schiedsrichter_collection,
+        collection=db[Collection.SCHIEDSRICHTER],
         pipeline=build_club_schiedsrichter_pipeline(team_id),
         collation=GERMAN_COLLATION,
         session=session,
@@ -414,12 +317,13 @@ async def get_team_overview(
                         "state": spielbestaetigung.state,
                         "deadline": spielbestaetigung.row["deadline"],
                         "spieltag_start": span["start"],
-                        "spieltag_end": span["end"],
+                        "saison_end": saison["end_date"],
                         "vorschlag": answer.get("vorschlag")
                         if declined
                         else spielbestaetigung.vorschlag_open
                         if spielbestaetigung.state == "vorschlag"
                         else None,
+                        "kostenanteil": _kostenanteil_of(spiel),
                     }
                 )
             )
@@ -442,7 +346,7 @@ async def get_team_overview(
     return FLTeamOverviewResponse(
         shorthand=row["shorthand"],
         full_name=team["full_name"],
-        logo_id=await pull_the_logo_id(pictures_collection=pictures_collection, team_id=team_id, session=session),
+        logo_id=await pull_the_logo_id(db=db, team_id=team_id, session=session),
         spielbestaetigungen=spielbestaetigungen,
         aufstellungen=aufstellungen,
         registrierungen=[
@@ -478,14 +382,7 @@ async def get_team_overview(
     summary="A team's fixtures in one season, with what is open on each",
 )
 async def get_team_spiele(
-    team_id: CustomObjectId,
-    saison_id: str,
-    identifier: PersonIdentifier,
-    saison_teams_collection: SaisonTeamsReadCollection,
-    spiele_collection: SpieleReadCollection,
-    records: SubjectLookup,
-    session: SnapshotSession,
-    germany_now: GermanyNow,
+    team_id: CustomObjectId, saison_id: str, identifier: PersonIdentifier, db: ReadDb, session: SnapshotSession, germany_now: GermanyNow
 ) -> FLTeamSpieleResponse:
     """Every fixture of the team in this season in the order the draw numbered them, for a person holding any contact seat on it.
 
@@ -495,15 +392,9 @@ async def get_team_spiele(
 
     # A snapshot rather than a transaction: the read writes nothing, and one point in time keeps the seat and every row
     # it serves from straddling a commit.
-    subject = await roles_of(identifier, records, session=session)
+    subject = await roles_of(identifier, db, session=session)
     refuse(find_role_refusal(seats=subject.seats, team_id=team_id, saison_id=saison_id))
-    spiele, junctions = await _pull_team_spiele(
-        spiele_collection=spiele_collection,
-        saison_teams_collection=saison_teams_collection,
-        saison_id=saison_id,
-        team_id=team_id,
-        session=session,
-    )
+    spiele, junctions = await _pull_team_spiele(db=db, saison_id=saison_id, team_id=team_id, session=session)
 
     def served(spiel: Mapping[str, Any]) -> dict[str, Any]:
         spielbestaetigung = _spielbestaetigung_of(spiel, team_id=team_id, junctions=junctions, now=germany_now)

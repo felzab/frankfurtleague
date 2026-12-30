@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 
 import { z } from "zod";
 
-import { action, ticked, withPostedLabels } from "@/core/action";
+import { action, SCHIEDSRICHTER_CONSENTS } from "@/core/action";
 import { refusedAs } from "@/core/errors";
 import { schiedsrichterGetConfirmationView, schiedsrichterPostConfirmation, schiedsrichterPostDecline } from "@/core/generated/client/sdk";
 import { SchiedsrichterPostConfirmationBody } from "@/core/generated/zod/inputs";
@@ -20,25 +20,21 @@ import type { DoneEnd } from "../ends";
 const { shape } = SchiedsrichterPostConfirmationBody;
 
 /** The objection posts the token alone, whatever the fields hold, since an objection hands nothing over. */
-const Answer = z.preprocess(
-  withPostedLabels,
-  z.discriminatedUnion("act", [
-    z.object({
-      act: z.literal("primary"),
-      token: shape.token,
-      first_name: shape.first_name,
-      last_name: shape.last_name,
-      phone: shape.phone,
-      birth_date: shape.birth_date,
-      scope: shape.scope,
-      media: ticked,
-      text_versions: shape.text_versions,
-      // A declaration nothing stores, so the press needs it ticked and the write is sent nothing of it.
-      schein_held: z.literal("on"),
-    }),
-    z.object({ act: z.literal("secondary"), token: shape.token }),
-  ]),
-);
+const Answer = z.discriminatedUnion("act", [
+  z.object({
+    act: z.literal("primary"),
+    token: shape.token,
+    first_name: shape.first_name,
+    last_name: shape.last_name,
+    phone: shape.phone,
+    birth_date: shape.birth_date,
+    text_version: shape.text_version,
+    ...SCHIEDSRICHTER_CONSENTS,
+    // A declaration nothing stores, so the press needs it ticked and the write is sent nothing of it.
+    schein_held: z.literal("on"),
+  }),
+  z.object({ act: z.literal("secondary"), token: shape.token }),
+]);
 
 /** Read off the link's view, since the refusal names no day. */
 async function confirmationStanding(token: string): Promise<EndState> {
@@ -61,17 +57,8 @@ export const answerSchiedsrichter = action({
       if (answer.act === "secondary") {
         await schiedsrichterPostDecline({ token: answer.token });
       } else {
-        const { token, first_name: firstName, last_name: lastName, phone, birth_date: birthDate, scope, media, text_versions } = answer;
-        await schiedsrichterPostConfirmation({
-          token,
-          first_name: firstName,
-          last_name: lastName,
-          phone,
-          birth_date: birthDate,
-          scope,
-          media,
-          text_versions,
-        });
+        const { act: _, schein_held: __, ...confirmation } = answer;
+        await schiedsrichterPostConfirmation(confirmation);
       }
     } catch (error) {
       if (refusedAs(error, SPENT)) return { ok: true, value: LINK_INVALID };

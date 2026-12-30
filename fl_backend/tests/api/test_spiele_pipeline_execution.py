@@ -17,7 +17,7 @@ from app.core.collections import Collection
 from tests.database import a_clean_database
 from tests.documents import (
     AUSTRITT,
-    SCHIEDSRICHTER_TEXT_VERSIONS,
+    SCHIEDSRICHTER_TEXT_VERSION,
     own_einwilligung_document,
     saison_team_document,
     schiedsrichter_document,
@@ -80,15 +80,15 @@ def a_row(spiel: Mapping[str, Any], team_id: ObjectId, **fields: Any) -> dict[st
     return spielbestaetigung_document(spiel, party={"kind": "team", "team_id": team_id}, **fields)
 
 
-def seeded_spielort(name: str = "Sportplatz Ost") -> dict[str, Any]:
-    return spielort_document(VERDICT_SPIELORT_ID, name)
+def seeded_spielort() -> dict[str, Any]:
+    return spielort_document(VERDICT_SPIELORT_ID, "Sportplatz Ost")
 
 
 @asynccontextmanager
 async def on_a_spiel(url: str, spiel: dict[str, Any], rows: list[dict[str, Any]]) -> AsyncGenerator[AsyncDatabase]:
     """The fixture beside the rows every read joins its names from: its clubs' season rows and its ground."""
 
-    async with a_clean_database(url, VERDICT_DATABASE, constraints=True) as (_, database):
+    async with a_clean_database(url, VERDICT_DATABASE) as (_, database):
         await database[Collection.SAISON_TEAMS].insert_many(
             [saison_team_document(SAISON, VERDICT_HOME, "Alpha", "ALX"), saison_team_document(SAISON, VERDICT_AWAY, "Beta", "BEX")]
         )
@@ -183,6 +183,7 @@ class TestASpielNamesItsSpielortAsItIsCalledNow:
             "mietpreis": 80,
             "name": "Sporthalle Ost",
             "maps_query": "Sporthalle Ost, Frankfurt",
+            "note": None,
         }
 
 
@@ -253,12 +254,12 @@ CLOSED_BY_THE_DAY = {"reason": "spiel_past"}
 
 
 def published() -> dict[str, Any]:
-    return own_einwilligung_document(text_versions=SCHIEDSRICHTER_TEXT_VERSIONS, confirmed_at="2026-04-01")
+    return own_einwilligung_document(text_version=SCHIEDSRICHTER_TEXT_VERSION, confirmed_at="2026-04-01")
 
 
-def a_refereed_spiel(schiedsrichter_id: ObjectId = SCHIEDSRICHTER_ID) -> dict[str, Any]:
+def a_refereed_spiel() -> dict[str, Any]:
     # The booking as stored: the name served beside it is the referee row's, joined at read.
-    return {**a_spiel(), "schiedsrichter": {"schiedsrichter_id": schiedsrichter_id, "payment": 20}}
+    return {**a_spiel(), "schiedsrichter": {"schiedsrichter_id": SCHIEDSRICHTER_ID, "payment": 20}}
 
 
 def a_schiedsrichter_row(spiel: Mapping[str, Any], party: Mapping[str, Any] = SCHIEDSRICHTER_PARTY, **fields: Any) -> dict[str, Any]:
@@ -451,7 +452,7 @@ class TestTheSchiedsrichtersNameFollowsTheirEinwilligung:
     ):
         spiel = a_refereed_spiel()
         rows = [a_schiedsrichter_row(spiel, answer=agreed())]
-        internal = {**published(), "scope": "internal"}
+        internal = {**published(), "website_name": False}
 
         async with on_a_refereed_spiel(mongo_replica_set_url, rows, einwilligung=internal, spiel=spiel) as database:
             document = await joined(database)

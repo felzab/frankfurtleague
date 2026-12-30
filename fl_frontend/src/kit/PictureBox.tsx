@@ -136,7 +136,7 @@ export function PictureBox({
       <section className={cardSurface({ class: "overflow-hidden" })}>
         <div className={slots.head()}>
           <SectionTitle text={noun} />
-          {description !== undefined && <p className="text-sm text-fg-muted">{description}</p>}
+          {description !== undefined && <p className={slots.description()}>{description}</p>}
         </div>
         <div className={slots.content()}>
           <Picture

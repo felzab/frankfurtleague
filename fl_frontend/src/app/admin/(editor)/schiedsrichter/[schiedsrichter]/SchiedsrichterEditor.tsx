@@ -1,13 +1,12 @@
 "use client";
 
+import { spieleSection } from "@/app/admin/(editor)/spieleSection";
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
-import { CardActRow } from "@/kit/Card";
 import { DateField } from "@/kit/DateField";
 import { EditorPage } from "@/kit/EditorPage";
 import { Facts } from "@/kit/Facts";
 import { MailRow } from "@/kit/MailRow";
-import { Section } from "@/kit/Section";
 import { SectionAct } from "@/kit/SectionAct";
 import { Select } from "@/kit/Select";
 import { TextField } from "@/kit/TextField";
@@ -48,7 +47,6 @@ export function SchiedsrichterEditor({
   teams,
   rules,
   address,
-  seen,
   confirmation,
   asking,
   bookings,
@@ -63,8 +61,6 @@ export function SchiedsrichterEditor({
   teams: readonly Option[];
   rules: BoxRules;
   address: Address;
-  /** Who saw the licence and when, after a look; empty before one. */
-  seen: readonly Fact[];
   confirmation: readonly Fact[];
   /** The person's entry waits on their answer, which offers the act mailing a fresh link. */
   asking: boolean;
@@ -176,16 +172,13 @@ export function SchiedsrichterEditor({
           id: "schein",
           title: WORDS.schein,
           fields: (
-            <>
-              <DateField
-                label={WORDS.scheinValidUntil}
-                name="schein_expires_on"
-                description={WORDS.scheinSeenLive}
-                value={draft.schein_expires_on}
-                onChange={(day) => set("schein_expires_on", day)}
-              />
-              {seen.length > 0 && <Facts facts={seen} />}
-            </>
+            <DateField
+              label={WORDS.scheinValidUntil}
+              name="schein_expires_on"
+              description={WORDS.scheinSeenLive}
+              value={draft.schein_expires_on}
+              onChange={(day) => set("schein_expires_on", day)}
+            />
           ),
         },
         {
@@ -245,25 +238,7 @@ export function SchiedsrichterEditor({
                 ),
               },
             ]),
-        // Edge to edge in a box of its own, as a list of records is.
-        ...(bookings.length === 0
-          ? []
-          : [
-              {
-                id: "bookings",
-                block: (
-                  <Section
-                    title={COPY.page.spiele}
-                    list={bookings.map(({ id, ...row }) => (
-                      <CardActRow
-                        key={id}
-                        {...row}
-                      />
-                    ))}
-                  />
-                ),
-              },
-            ]),
+        ...spieleSection(bookings),
       ]}
     />
   );

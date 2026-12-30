@@ -10,31 +10,24 @@ import { pageMetadata } from "@/shared/utils/metadata";
 
 export const metadata = pageMetadata(ROUTES.areaRoles);
 
-async function readChoices() {
+export default async function RolesPage() {
   const subject = await requireSubjectSession(ROUTES.areaRoles.path());
   if (owesSignInStep(subject)) redirect(ROUTES.signInLanding.path());
   return (
-    <CardGrid across={3}>
-      {placesOf(subject).map((target) => {
-        const { href, name, seats } = placeOf(target);
-        return (
-          <CardLink
-            key={href}
-            href={href}
-            title={name}
-            {...(seats === undefined ? {} : { line: seats })}
-          />
-        );
-      })}
-    </CardGrid>
-  );
-}
-
-export default function RolesPage() {
-  return (
-    <ListPage
-      head={{ scope: "area", title: { route: "areaRoles" } }}
-      list={{ kind: "drawn", content: readChoices() }}
-    />
+    <ListPage head={{ scope: "area", title: { route: "areaRoles" } }}>
+      <CardGrid across={3}>
+        {placesOf(subject).map((target) => {
+          const { href, name, seats } = placeOf(target);
+          return (
+            <CardLink
+              key={href}
+              href={href}
+              title={name}
+              line={seats}
+            />
+          );
+        })}
+      </CardGrid>
+    </ListPage>
   );
 }

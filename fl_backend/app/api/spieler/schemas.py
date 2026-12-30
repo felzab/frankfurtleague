@@ -1,13 +1,12 @@
-from typing import Literal, Self
+from typing import Literal
 
-from pydantic import BaseModel, Field, TypeAdapter, model_validator
+from pydantic import BaseModel, Field, TypeAdapter
 
 from app.core.crud import Anchored
 from app.shared.schemas.custom import CustomDateString, CustomNonEmptyString, CustomObjectId, CustomOptionalDateString, CustomVersion
-from app.shared.schemas.einwilligung import FLEinwilligungEvidenceSet, FLSpielerTextVersions, cite_their_kind
+from app.shared.schemas.einwilligung import FLEinwilligungEvidenceSet, FLPersonChoices
 from app.shared.schemas.kontakt import CustomKontaktName, CustomStoredAddress
 from app.shared.schemas.literals import (
-    FLEinwilligungScope,
     FLSaisonStatus,
     FLSpielerPosition,
     FLSpielerStufe,
@@ -30,15 +29,11 @@ KADER_NUMMER_RESERVE_KEEPER = 99
 type FLSpielerRolle = Literal["kapitaen", "co_kapitaen"]
 
 
-class FLEinwilligung(BaseModel):
-    """What this person agreed may be published about them, its keys standing together so no scope lacks its confirmation."""
+class FLEinwilligung(FLPersonChoices):
+    """What this person agreed may be published about them, its keys standing together so no choice lacks its confirmation."""
 
-    scope: FLEinwilligungScope
     # The day its person gave and confirmed it, in one press: a record is born confirmed.
     confirmed_at: CustomDateString
-    # A second consent under one record rather than a third `scope` member: publication and media
-    # are independent answers, so withdrawing one leaves the other standing.
-    media: bool
     # Each choice's evidence. Never null: a choice's evidence is set dotted, and MongoDB sets no field
     # under a null.
     evidence: FLEinwilligungEvidenceSet
@@ -100,11 +95,6 @@ class FLSpielerRecord(_SpielerPerson, Anchored):
     email: CustomStoredAddress
     version: int
 
-    @model_validator(mode="after")
-    def _cites_a_pupils_wordings(self) -> Self:
-        cite_their_kind(self.einwilligung.evidence, FLSpielerTextVersions)
-        return self
-
 
 FLSpielerListAdapter = TypeAdapter(list[FLSpielerPublic])
 
@@ -131,7 +121,7 @@ class FLSaisonSpielerRow(Anchored):
 
 
 class FLSpielerAdminRow(BaseReadModel):
-    """One squad row as the Spieler list shows it: the person's name and nothing else of them."""
+    """One squad row as the Spieler list shows it: the person's name, whether Instagram may show it, and nothing else of them."""
 
     spieler_id: CustomObjectId
     first_name: CustomNonEmptyString
@@ -145,6 +135,7 @@ class FLSpielerAdminRow(BaseReadModel):
     is_nachnominiert: bool
     inactive_since: CustomOptionalDateString
     released_on: CustomOptionalDateString
+    instagram_name: bool
     # Judged within the row's own squad: two clubs' number 7 are two shirts.
     nummer_double: bool
 
@@ -155,12 +146,10 @@ class FLSpielerAdminListResponse(BaseReadModel):
     spieler: list[FLSpielerAdminRow]
 
 
-class FLSpielerAnswer(BaseReadModel):
-    """What a pupil answered, as the administration reads it: the day and the two choices, never the evidence."""
+class FLSpielerAnswer(FLPersonChoices, BaseReadModel):
+    """What a pupil answered, as the administration reads it: the day and the choices, never the evidence."""
 
     confirmed_at: CustomDateString
-    scope: FLEinwilligungScope
-    media: bool
 
 
 class FLSpielerSaisonPerson(_SpielerPerson, BaseReadModel):

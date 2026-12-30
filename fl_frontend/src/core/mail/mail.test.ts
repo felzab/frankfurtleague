@@ -55,7 +55,7 @@ const { drainOutbox, takeDrainCounts } = await import("./mail");
 const handed = (n: number, attempt = 1): FLOutboxHandout => ({
   id: String(n).padStart(24, "a"),
   to: `person${String(n)}@example.org`,
-  data: { kind: "ban", ban_reason: "Grund", barred_until_saison_id: "2627" },
+  data: { kind: "ban", ban_reason: "Grund", last_day: "2032-12-31" },
   token: null,
   secret: null,
   attempt,
@@ -176,6 +176,8 @@ describe("one drain of the Postausgang", () => {
      send can repair would be retried until its deadline. */
   it.each([
     ["the daily quota", "retry", () => Response.json({ name: "daily_quota_exceeded" }, { status: 429 }), "daily_quota_exceeded"],
+    ["a suspended key", "retry", () => Response.json({ name: "suspended_api_key" }, { status: 403 }), "suspended_api_key"],
+    ["an unverified domain", "retry", () => Response.json({ name: "validation_error" }, { status: 403 }), "validation_error"],
     ["an outage", "retry", () => new Response(null, { status: 503 }), null],
     ["a broken connection", "retry", () => networkFailure(), null],
     ["a refusal of the message itself", "abandon", () => Response.json({ name: "validation_error" }, { status: 422 }), "validation_error"],
@@ -195,6 +197,28 @@ describe("one drain of the Postausgang", () => {
     await drained;
 
     expect(reports()).toStrictEqual([{ id: handed(1).id, result, delivery_reason: reason }]);
+  });
+
+  /* Going on instead, the drain would ask for every waiting mail over and over until the account sends again, and the
+     hourly pass waiting on it would never report. */
+  it.each([
+    ["a spent quota", 429, "daily_quota_exceeded"],
+    ["an invalid key", 401, "validation_error"],
+  ])("stops at %s, handing the rest of its page back unsent and claiming no further one", async (_name, status, name) => {
+    claims = [
+      { mails: [handed(1), handed(2)], abandoned: 0 },
+      { mails: [handed(3)], abandoned: 0 },
+    ];
+    provider = () => Response.json({ name }, { status });
+
+    await drainOutbox();
+
+    expect(sends().map(({ body }) => body["to"])).toStrictEqual([handed(1).to]);
+    expect(reports()).toStrictEqual([
+      { id: handed(1).id, result: "retry", delivery_reason: name },
+      { id: handed(2).id, result: "retry", delivery_reason: null },
+    ]);
+    expect(claims).toHaveLength(1);
   });
 
   /* The provider reaches the mailbox inside a spelled address, whose ban the hand-out judged on the whole spelling: sent,

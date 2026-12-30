@@ -17,11 +17,11 @@ const contents = tv({
   slots: {
     // Beside the text from `lg`, sticking under the classic band while the text scrolls; a sticky grid item travels its
     // grid area, which is the text's height.
-    rail: "sticky top-[calc(var(--classic-header)+2rem)] hidden gap-3 self-start lg:col-start-2 lg:row-start-1 lg:grid",
+    rail: "sticky top-[calc(var(--classic-header)+2rem)] hidden gap-3 self-start lg:col-start-2 lg:row-start-1 lg:grid print:hidden",
     label: smallCaps(),
     // Over the text below `lg`: a native disclosure, which opens with no script and closes on an entry's press; its
     // summary holds no heading, which a summary would hide from some readers.
-    fold: "lg:hidden",
+    fold: "lg:hidden print:hidden",
     details: cardSurface({ class: "group/fold" }),
     summary: "flex min-h-12 cursor-pointer list-none items-center justify-between px-4 text-sm font-medium [&::-webkit-details-marker]:hidden",
     chevron: "flex text-fg-muted transition-transform duration-(--motion-state) group-open/fold:rotate-180",
@@ -42,9 +42,10 @@ function useCurrentSection(entries: readonly ContentsEntry[]): string | undefine
     const named = (hash: string) => sections.find((section) => `#${section.id}` === hash);
     let pinned = named(location.hash);
     const mark = () => {
-      // Read on each scroll, since the band is taller from `lg`.
+      // Read on each scroll, since the band is taller from `lg`; a jump stops a section's own scroll margin short of it.
       const line = Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop);
-      const below = (section: Element) => section.getBoundingClientRect().top - line;
+      const below = (section: Element) =>
+        section.getBoundingClientRect().top - line - (Number.parseFloat(getComputedStyle(section).scrollMarginTop) || 0);
       const end = scrollY + innerHeight >= document.documentElement.scrollHeight - 1;
       // A pixel's leeway, for a top a jump leaves a fraction off the line.
       if (pinned !== undefined && !(Math.abs(below(pinned)) <= 1 || (end && below(pinned) > 0))) pinned = undefined;
@@ -55,6 +56,9 @@ function useCurrentSection(entries: readonly ContentsEntry[]): string | undefine
       if (section === undefined) return;
       pinned = section;
       setCurrent(section.id);
+      // Next leaves the page where it is on a link to the fragment the address already holds
+      // (https://github.com/vercel/next.js/issues/88986); its own link prevents the default of the press it takes alone.
+      if (event.defaultPrevented && location.hash === `#${section.id}`) section.scrollIntoView();
     };
     mark();
     addEventListener("scroll", mark, { passive: true });
@@ -69,7 +73,7 @@ function useCurrentSection(entries: readonly ContentsEntry[]): string | undefine
 
 function Entries({ entries, current }: { entries: readonly ContentsEntry[]; current: string | undefined }) {
   return (
-    <ol>
+    <ol role="list">
       {entries.map((entry) => (
         <li key={entry.id}>
           <Link

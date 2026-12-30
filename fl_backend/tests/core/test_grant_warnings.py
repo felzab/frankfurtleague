@@ -9,7 +9,7 @@ import pytest
 from fastapi import FastAPI
 from pydantic import SecretStr
 from pymongo import AsyncMongoClient
-from pymongo.asynchronous.collection import AsyncCollection
+from pymongo.asynchronous.database import AsyncDatabase
 
 from app.core.collections import Collection
 from app.core.db import NO_GRANT, NO_OWNER, lifespan, new_client, warn_about_the_grants
@@ -36,7 +36,7 @@ class _Grants:
 
 async def warned(rows: Sequence[Mapping[str, Any]], caplog: pytest.LogCaptureFixture) -> list[str]:
     with caplog.at_level(logging.WARNING, logger=FL_LOGGER_NAME):
-        await warn_about_the_grants(cast(AsyncCollection, _Grants(rows)))
+        await warn_about_the_grants(cast(AsyncDatabase, {Collection.GRANTS: _Grants(rows)}))
 
     return [record.getMessage() for record in caplog.records]
 

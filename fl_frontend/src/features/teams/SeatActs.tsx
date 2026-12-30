@@ -102,7 +102,7 @@ export function SeatActs<Key>({
       {/* Held closed while the edit is locked: nothing opens it then. */}
       <Dialog
         title={EDIT}
-        lead={COPY.team.seatsHeld(seats)}
+        lead={COPY.team.seatLine(seats)}
         act={ACT}
         run={write}
         rules={rules}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { COPY } from "@/core/copy/shared";
-import { SCHIEDSRICHTER_TEXT_VERSIONS } from "@/core/einwilligungWordings";
+import { SCHIEDSRICHTER_TEXT_VERSION } from "@/core/einwilligungWordings";
 import { ROUTES } from "@/core/routes";
 import { refusal, serveBackend } from "@/test-support/backend";
 import { doubleNextRequest, forgottenLinks } from "@/test-support/nextRequest";
@@ -28,7 +28,7 @@ const DONE = ROUTES.schiedsrichterConfirmationDone.path();
 
 const ledTo = async (press: Promise<unknown>) => (await thrownRedirect(press)).address;
 
-const confirmation = (media?: "on", { schein = true } = {}) =>
+const confirmation = (given?: "on", { schein = true } = {}) =>
   posted({
     act: "primary",
     token: TOKEN,
@@ -36,22 +36,20 @@ const confirmation = (media?: "on", { schein = true } = {}) =>
     last_name: "Muster",
     phone: PHONE,
     birth_date: "2000-01-01",
-    scope: "internal",
-    "text_versions.scope": SCHIEDSRICHTER_TEXT_VERSIONS.scope,
-    "text_versions.media": SCHIEDSRICHTER_TEXT_VERSIONS.media,
-    ...(media === undefined ? {} : { media }),
+    text_version: SCHIEDSRICHTER_TEXT_VERSION,
+    ...(given === undefined ? {} : { website_media: given, whatsapp: given }),
     ...(schein ? { schein_held: "on" } : {}),
   });
 
 describe("the referee's answer", () => {
-  // The harm: a ticked media consent stored as refused, or an unticked one as given, nothing on the page saying so; or
-  // the names and number the person typed lost on the way.
-  it("confirms with the names, the number and the media consent the boxes post, under the wordings the page showed", async () => {
+  // The harm: a ticked consent stored as refused, or an unticked one as given, nothing on the page saying so; or the
+  // names and number the person typed lost on the way.
+  it("confirms with the names, the number and the consents the boxes post, under the wording the page showed", async () => {
     expect(await ledTo(answerSchiedsrichter(confirmation("on")))).toBe(DONE);
     expect(await ledTo(answerSchiedsrichter(confirmation()))).toBe(DONE);
 
     expect(backend.sent.map(({ path, body }) => ({ path, body }))).toStrictEqual(
-      [true, false].map((media) => ({
+      [true, false].map((given) => ({
         path: "/schiedsrichter/confirmation",
         body: {
           token: TOKEN,
@@ -59,9 +57,12 @@ describe("the referee's answer", () => {
           last_name: "Muster",
           phone: PHONE,
           birth_date: "2000-01-01",
-          scope: "internal",
-          media,
-          text_versions: SCHIEDSRICHTER_TEXT_VERSIONS,
+          website_name: false,
+          website_media: given,
+          instagram_name: false,
+          instagram_media: false,
+          whatsapp: given,
+          text_version: SCHIEDSRICHTER_TEXT_VERSION,
         },
       })),
     );
@@ -80,7 +81,7 @@ describe("the referee's answer", () => {
 
   // The harm: an objection handing over a birthdate or a consent the person filled in before deciding against it.
   it("objects by the token alone, whatever the fields hold", async () => {
-    const objection = posted({ act: "secondary", token: TOKEN, birth_date: "2000-01-01", scope: "internal", media: "on" });
+    const objection = posted({ act: "secondary", token: TOKEN, birth_date: "2000-01-01", website_name: "on", website_media: "on" });
 
     expect(await ledTo(answerSchiedsrichter(objection))).toBe(`${DONE}?end=objected`);
     expect(backend.sent.map(({ method, path, body }) => ({ method, path, body }))).toStrictEqual([
@@ -89,7 +90,7 @@ describe("the referee's answer", () => {
   });
 
   // The harm: a link lapsed since the page opened reaching the stale-page line over a form still standing, in place of
-  // the card saying the link holds no more; the three answers read the one set, so this case holds them all.
+  // the card saying the link holds no more.
   it("ends a link lapsed since the page opened as the link no longer valid", async () => {
     backend.answerWith(({ method, path }) =>
       method === "POST" && path === "/schiedsrichter/confirmation" ? refusal("link_expired") : undefined,

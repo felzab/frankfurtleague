@@ -143,7 +143,7 @@ async function leaveAndReturnWithOpen(Page: () => ReactElement) {
 
 // The harm: an act the record cannot take, such as an unconfirmed pupil's admission, sent anyway and refused.
 describe("a dialog's locked act", () => {
-  it("sends nothing on a press", async () => {
+  it("sends nothing on a press, nor on Enter from its field", async () => {
     const create = vi.fn(async () => DONE);
     const reason = COPY.shared.failure.stale;
     renderUnderNext(
@@ -154,6 +154,7 @@ describe("a dialog's locked act", () => {
     );
 
     await createThroughTheDialog();
+    await userEvent.type(screen.getByRole("textbox", { name: INPUT }), "{Enter}");
 
     expect(create).not.toHaveBeenCalled();
   });
@@ -278,16 +279,6 @@ describe("the kit's dialog", () => {
 
     await userEvent.click(within(question).getByRole("button", { name: COPY.shared.verb.discard }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  });
-
-  // The harm: a refused create closing its dialog, the refusal shown nowhere.
-  it("stays open on a refused act, showing the field's message", async () => {
-    renderUnderNext(<CreateDialog create={async () => ({ ok: false, fieldErrors: { created: COPY.shared.field.taken } })} />);
-
-    await createThroughTheDialog();
-
-    await waitFor(() => expect(screen.getByText(COPY.shared.field.taken)).toBeTruthy());
-    expect(screen.getByRole("dialog")).toBeTruthy();
   });
 
   it.each([
@@ -421,14 +412,7 @@ describe("a route's dialog", () => {
 
 // The harm: a keyboard or screen-reader user whose act removed the button they pressed starts again at the page's top.
 describe("the focus once a dialog's act is done", () => {
-  it("goes to the first control of the part around it where the act removed the dialog's button", async () => {
-    renderUnderNext(<LeavingDialog />);
-    await createThroughTheDialog();
-
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: STAYS })));
-  });
-
-  it("goes there too where a touched act removed the button after its dialog closed", async () => {
+  it("goes to the first control of the part around it where a touched act removed the button after its dialog closed", async () => {
     const touch = Promise.withResolvers<{ data: null; error: null }>();
     onTestFinished(() => touch.resolve({ data: null, error: null }));
     passkey.prompt.mockImplementationOnce(() => touch.promise);

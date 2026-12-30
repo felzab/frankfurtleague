@@ -1,8 +1,9 @@
-import { requestOf } from "./core/errors";
 import { logger } from "./core/logging";
 import { runInBackground } from "./core/requestScope";
 import { HOUR_MS, MINUTE_MS, SECOND_MS } from "./core/timeUnits";
 import { mintTraceId } from "./core/trace";
+
+import type { FLOutboxResultOutcome } from "./core/generated/client/types";
 
 /**
  * What one job did in a pass, by count and never by person: `open` the owed deletions or erasures it left, and
@@ -20,16 +21,15 @@ type Job = { readonly name: string; readonly run: () => Promise<JobRun> };
 export async function loadJobs(): Promise<{
   jobs: readonly Job[];
   drain: () => Promise<void>;
-  takeDrainCounts: () => Readonly<Record<string, number>> & { readonly abandoned: number };
+  takeDrainCounts: () => Readonly<Record<FLOutboxResultOutcome, number>>;
 }> {
-  const [saisons, addressChange, schiedsrichter, account, erasure, spielbestaetigungen, grants, mail] = await Promise.all([
+  const [saisons, addressChange, schiedsrichter, account, erasure, spielbestaetigungen, mail] = await Promise.all([
     import("./features/saisons/sweep"),
     import("./features/address-change/sweep"),
     import("./features/schiedsrichter/sweep"),
     import("./features/account/sweep"),
     import("./features/spieler/sweep"),
     import("./features/spielbestaetigungen/sweep"),
-    import("./features/grants/sweep"),
     import("./core/mail/mail"),
   ]);
 
@@ -41,7 +41,6 @@ export async function loadJobs(): Promise<{
       { name: "account", run: account.runAccountSweep },
       { name: "erasure", run: erasure.runErasureSweep },
       { name: "spielbestaetigungen", run: spielbestaetigungen.runSpielbestaetigungSweep },
-      { name: "grants", run: grants.runHandoverPass },
     ],
     drain: mail.drainOutbox,
     takeDrainCounts: mail.takeDrainCounts,
@@ -87,11 +86,9 @@ async function runPass({ jobs, drain, takeDrainCounts }: Awaited<ReturnType<type
     // A line per call a job's error gathers, each with its own request, so each trace joins its call's backend line.
     const calls = error instanceof AggregateError && error.errors.length > 0 ? error.errors : [error];
     for (const call of calls) {
-      // The job's name and the error's, never a person: a failure on any job's path can carry an address.
-      logger.error("scheduler.job_failed", undefined, {
+      logger.error("scheduler.job_failed", {
         job: name,
-        name: call instanceof Error ? call.name : undefined,
-        ...requestOf(call),
+        failed: call,
       });
     }
     failures.push(`${name} failed`);
@@ -117,6 +114,9 @@ async function runPass({ jobs, drain, takeDrainCounts }: Awaited<ReturnType<type
   const outbox = takeDrainCounts();
   counts["outbox"] = outbox;
   if (outbox.abandoned > 0) failures.push(`outbox gave up ${String(outbox.abandoned)}`);
+  // Mails handed back and none sent: the provider takes nothing, and each waits until its deadline gives it up. One that
+  // failed on a hiccup went with this pass's own drain.
+  if (outbox.repeated > 0 && outbox.sent === 0) failures.push("outbox sent none");
 
   const happened = Object.values(counts).some((count) => Object.values(count).some((value) => typeof value === "number" && value > 0));
   if (failures.length > 0) logger.warn("scheduler.pass", { ...counts, failures });
@@ -141,7 +141,6 @@ async function ping(url: string | undefined, failures: readonly string[]): Promi
       failures.length === 0 ? await fetch(url, { signal }) : await fetch(`${url}/fail`, { method: "POST", body: failures.join("\n"), signal });
     if (!res.ok) logger.warn("scheduler.heartbeat_refused", { status: res.status });
   } catch (error) {
-    // The error's name alone: its message can quote the address, whose token is the credential.
-    logger.warn("scheduler.heartbeat_failed", { name: error instanceof Error ? error.name : undefined });
+    logger.warn("scheduler.heartbeat_failed", { failed: error });
   }
 }

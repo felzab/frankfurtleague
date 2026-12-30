@@ -3,6 +3,7 @@
 from collections.abc import AsyncGenerator, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
+from datetime import datetime
 from itertools import product
 from typing import Any
 
@@ -13,11 +14,12 @@ from pymongo.asynchronous.database import AsyncDatabase
 from app.api.saisons.admin_router import activate_saison, delete_spielplan, patch_saison, post_spielplan
 from app.api.saisons.schemas import FLPatchSaisonPayload, FLSaisonRegistrierung, FLSaisonRules
 from app.api.teams.services import offered_gruppen
+from app.core.clock import GERMANY
 from app.core.collections import Collection
 from app.shared.schemas.responses import FLVersionResponse
 from tests import documents
 from tests.database import a_clean_database
-from tests.handles import wired
+from tests.handles import replacing
 
 SAISON_ID = "2026"
 
@@ -30,23 +32,33 @@ NEIGHBOUR_OID_OFFSET = 100
 # Fixed rather than the real day, so the watermark a draw stamps is a value the suite chose.
 TODAY = "2026-08-21"
 
+# Noon of that day, for a route that reads the instant.
+NOW = datetime(2026, 8, 21, 12, 0, tzinfo=GERMANY)
+
 GRUPPEN = 4
 TEAMS_PER_GRUPPE = 4
 QUALIFIERS = 2
 
 
-async def call_draw(database: AsyncDatabase, client: AsyncMongoClient, *, saison_id: str = SAISON_ID, today: str = TODAY) -> None:
+async def call_draw(database: AsyncDatabase, *, saison_id: str = SAISON_ID, today: str = TODAY) -> None:
     """`POST /saisons/{saison_id}/spielplan`, which draws from the rules the season stores."""
 
-    await post_spielplan(saison_id=saison_id, **wired(post_spielplan, database), db=client, today=today)
+    await post_spielplan(saison_id=saison_id, db=database, today=today)
 
 
-async def call_undraw(database: AsyncDatabase, client: AsyncMongoClient, *, saison_id: str = SAISON_ID) -> None:
-    await delete_spielplan(saison_id=saison_id, **wired(delete_spielplan, database), db=client)
+async def call_undraw(database: AsyncDatabase, *, saison_id: str = SAISON_ID, now: datetime = NOW) -> None:
+    await delete_spielplan(
+        saison_id=saison_id,
+        db=database,
+        germany_now=now,
+    )
 
 
-async def call_activate(database: AsyncDatabase, client: AsyncMongoClient, saison_id: str, **replaced: Any) -> None:
-    await activate_saison(saison_id=saison_id, **wired(activate_saison, database, **replaced), db=client)
+async def call_activate(database: AsyncDatabase, saison_id: str, **replaced: Any) -> None:
+    await activate_saison(
+        saison_id=saison_id,
+        db=replacing(database, **replaced),
+    )
 
 
 async def call_saison_save(
@@ -73,33 +85,26 @@ async def call_saison_save(
             registrierung=None if registrierung is None else FLSaisonRegistrierung.model_validate(registrierung),
             version=(await database[Collection.SAISONS].find_one({"_id": saison_id}, {"version": 1}) or {})["version"],
         ),
-        **wired(patch_saison, database, **replaced),
-        db=database.client,
+        db=replacing(database, **replaced),
         today=today,
     )
 
 
-def rules_document(*, gruppen: int = GRUPPEN, teams: int = TEAMS_PER_GRUPPE, qualifiers: int = QUALIFIERS) -> dict[str, Any]:
-    return documents.rules_document(qualifiers_per_gruppe=qualifiers, number_of_gruppen=gruppen, teams_per_gruppe=teams)
+def rules_document(*, gruppen: int = GRUPPEN, qualifiers: int = QUALIFIERS) -> dict[str, Any]:
+    return documents.rules_document(qualifiers_per_gruppe=qualifiers, number_of_gruppen=gruppen, teams_per_gruppe=TEAMS_PER_GRUPPE)
 
 
-def saison_document(
-    *, saison_id: str = SAISON_ID, status: str = "future", rules: dict[str, Any] | None = None, spielplan: dict[str, Any] | None = None
-) -> dict[str, Any]:
-    """`spielplan` omitted where absent, as an undrawn season holds it."""
-
-    document = documents.saison_document(saison_id, status, rules=rules or rules_document())
-
-    return document if spielplan is None else {**document, "spielplan": spielplan}
+def saison_document(*, saison_id: str = SAISON_ID, status: str = "future", rules: dict[str, Any] | None = None) -> dict[str, Any]:
+    return documents.saison_document(saison_id, status, rules=rules or rules_document())
 
 
-def entry_rows(*, saison_id: str = SAISON_ID, offset: int = 0, gruppen: int = GRUPPEN, teams: int = TEAMS_PER_GRUPPE) -> list[dict[str, Any]]:
+def entry_rows(*, saison_id: str = SAISON_ID, offset: int = 0, gruppen: int = GRUPPEN) -> list[dict[str, Any]]:
     """Every club of a full season as its `saison_teams` row, `offset` moving the ids for a second season sharing none."""
 
     rows: list[dict[str, Any]] = []
     # Interleaved, so entry order and group membership disagree: a draw partitioning by list
     # position pairs clubs that never meet.
-    for index, (seat, gruppe) in enumerate(product(range(teams), offered_gruppen(gruppen))):
+    for index, (seat, gruppe) in enumerate(product(range(TEAMS_PER_GRUPPE), offered_gruppen(gruppen))):
         rows.append(
             documents.saison_team_document(
                 saison_id,
@@ -140,7 +145,7 @@ async def on_a_seeded_saison(
 
     seeded = seed or Seed()
 
-    async with a_clean_database(url, database_name, constraints=True, mutates_schema=mutates_schema) as (client, database):
+    async with a_clean_database(url, database_name, mutates_schema=mutates_schema) as (client, database):
         await database[Collection.SAISONS].insert_one(seeded.saison)
         await database[Collection.SAISON_TEAMS].insert_many(seeded.entered)
 

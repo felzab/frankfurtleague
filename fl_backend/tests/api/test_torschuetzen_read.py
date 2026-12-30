@@ -8,7 +8,7 @@ from app.api.saisons.torschuetzen import count_tore, rank_torschuetzen
 from app.core.collections import Collection
 from tests.database import held_corpus, shared_client
 from tests.documents import (
-    SPIELER_TEXT_VERSIONS,
+    SPIELER_TEXT_VERSION,
     bericht_document,
     own_einwilligung_document,
     picture_document,
@@ -19,7 +19,6 @@ from tests.documents import (
     spielbericht_document,
     spieler_document,
 )
-from tests.handles import wired
 from tests.worker import worker_database
 
 DATABASE_NAME = worker_database("fl_torschuetzen_read_test")
@@ -111,8 +110,8 @@ async def test_the_join_masks_a_hidden_name_and_keeps_a_retired_row_and_a_depart
     """The database tier, since the mask and the rows kept are the pipeline's: a name a pupil hid would show publicly, and nothing fail."""
 
     consents = {
-        scope: own_einwilligung_document(text_versions=SPIELER_TEXT_VERSIONS, confirmed_at="2027-01-20", scope=scope, media=True)
-        for scope in ("kader_public", "internal")
+        named: own_einwilligung_document(text_version=SPIELER_TEXT_VERSION, confirmed_at="2027-01-20", website_name=named, website_media=True)
+        for named in (True, False)
     }
     joined = reported(tor("team1", MIA), tor("team1", KAYA), tor("team2", LENA))
     sides = {key: joined["spiel"][key] for key in ("team1", "team2", "ergebnis")}
@@ -129,9 +128,9 @@ async def test_the_join_masks_a_hidden_name_and_keeps_a_retired_row_and_a_depart
         )
         await database[Collection.SPIELER].insert_many(
             [
-                spieler_document(MIA, "Mia", "Ahornberg", einwilligung=consents["kader_public"]),
-                spieler_document(KAYA, "Kaya", "Kunz", einwilligung=consents["internal"]),
-                spieler_document(LENA, "Lena", "Kastner", einwilligung=consents["kader_public"]),
+                spieler_document(MIA, "Mia", "Ahornberg", einwilligung=consents[True]),
+                spieler_document(KAYA, "Kaya", "Kunz", einwilligung=consents[False]),
+                spieler_document(LENA, "Lena", "Kastner", einwilligung=consents[True]),
             ]
         )
         # Kaya's stands beside a withheld name.
@@ -149,7 +148,7 @@ async def test_the_join_masks_a_hidden_name_and_keeps_a_retired_row_and_a_depart
         await database[Collection.SPIELBERICHTE].insert_one(spielbericht_document(spiel, bericht=joined["bericht"]))
 
     async with held_corpus(mongo_replica_set_url, DATABASE_NAME, seed):
-        answer = await get_torschuetzen(saison_id=SAISON, **wired(get_torschuetzen, shared_client(mongo_replica_set_url)[DATABASE_NAME]))
+        answer = await get_torschuetzen(saison_id=SAISON, db=shared_client(mongo_replica_set_url)[DATABASE_NAME])
 
     assert [(row.platz, row.first_name, row.last_name, row.nummer, row.team_name, row.photo_id) for row in answer.torschuetzen] == [
         (1, "Lena", "K.", "7", "Kastanie", None),

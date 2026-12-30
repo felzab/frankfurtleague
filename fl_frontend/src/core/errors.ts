@@ -135,6 +135,9 @@ export function requestOf(error: unknown): { status?: number; server_error_code?
  */
 const TRANSIENT_CONFLICTS: ReadonlySet<string> = new Set(["concurrent_idempotent_requests", "resource_locked"]);
 
+/** The two 429s naming a quota of the whole account, which refuse every send until it returns. */
+const SPENT_QUOTAS: ReadonlySet<string> = new Set(["daily_quota_exceeded", "monthly_quota_exceeded"]);
+
 export class MailSendError extends Error {
   override name = "MailSendError";
   readonly traceId: string;
@@ -144,12 +147,22 @@ export class MailSendError extends Error {
   /**
    * Whether a second attempt could land. By the status for a rate limit, a quota and an outage, which the reference
    * answers at 429 and at 500 or above whatever their name, so a name it adds there is retried too; by the name for
-   * the two temporary conflicts.
+   * the two temporary conflicts. A refusal of the whole account says nothing of this one message, so it is tried again.
    */
   get isTransient(): boolean {
-    if (this.statusCode === 429 || this.statusCode >= 500) return true;
+    if (this.refusesEverySend || this.statusCode === 429 || this.statusCode >= 500) return true;
 
     return this.providerErrorName !== undefined && TRANSIENT_CONFLICTS.has(this.providerErrorName);
+  }
+
+  /**
+   * Whether no send of the account can land for now, this one's next attempt included: a spent quota, or the key or the
+   * sending domain refused, which are every 401 and 403 the reference gives a send.
+   */
+  get refusesEverySend(): boolean {
+    if (this.statusCode === 401 || this.statusCode === 403) return true;
+
+    return this.providerErrorName !== undefined && SPENT_QUOTAS.has(this.providerErrorName);
   }
 
   constructor({

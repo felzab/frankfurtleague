@@ -1,7 +1,7 @@
 import { COPY } from "@/core/copy/shared";
 import { dayOf } from "@/core/format";
 import { deliveryChip } from "@/features/outbox/deliveryChip";
-import { KONTAKT_SEATS, seatBesideTrainer } from "@/features/teams/team";
+import { seatRowsOf } from "@/features/teams/team";
 import { CONFIRMED_CHIP, ERASED_CHIP, EXPIRED_CHIP, NOT_SENT_CHIP, OBJECTED_CHIP, outOfPlayChip, UNCONFIRMED_CHIP } from "@/kit/stateChips";
 
 import type { Copy } from "@/core/copy";
@@ -47,14 +47,10 @@ function dayOfState({ status, kontakte }: FLBewerbung, seat: FLKontaktSeat, entr
   }
 }
 
-/**
- * One person holding two seats stands once, on the Trainer's row, since the seat write and the re-send reach both from
- * either, and one answer covers both.
- */
+/** One person holding two seats stands once, since the seat write and the re-send reach both from either, and one answer covers both. */
 export function seatsOf(bewerbung: FLBewerbung, past: boolean): SeatView[] {
   const { kontakte, confirmations } = bewerbung;
-  const also = seatBesideTrainer(kontakte);
-  return KONTAKT_SEATS.filter((seat) => seat !== also).map((seat) => {
+  return seatRowsOf(kontakte).map(({ seat, seats }) => {
     const entry = confirmations[seat];
     // An erasure clears the entry, which is all that parts it from the empty seat a Widerspruch leaves.
     const state = entry?.state ?? "erased";
@@ -64,7 +60,7 @@ export function seatsOf(bewerbung: FLBewerbung, past: boolean): SeatView[] {
     const delivery = entry?.sent_at === null ? unsent : deliveryChip(entry?.delivery ?? null);
     return {
       seat,
-      seats: seat === "trainer" && also !== null ? [seat, also] : [seat],
+      seats,
       person: kontakte[seat],
       state,
       chips: delivery === null ? [STATE_CHIP[state]] : [STATE_CHIP[state], delivery],

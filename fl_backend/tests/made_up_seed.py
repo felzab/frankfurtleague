@@ -54,7 +54,12 @@ from app.api.schiedsrichter.services import compose_confirmation as compose_schi
 from app.api.schiedsrichter.services import compose_confirmation_update as compose_schiedsrichter_confirmation_update
 from app.api.schiedsrichter.services import compose_mint_update
 from app.api.spielbestaetigungen.schemas import FLSpielbestaetigungAppointment
-from app.api.spielbestaetigungen.services import compose_answer_update, compose_schiedsrichter_answer_update, compose_spielbestaetigung
+from app.api.spielbestaetigungen.services import (
+    compose_answer_update,
+    compose_schiedsrichter_answer_update,
+    compose_spielbestaetigung,
+    compose_told,
+)
 from app.api.spielorte.services import compose_maps_query
 from app.api.teams.services import compose_kontakt_confirmation
 from app.core import clock
@@ -67,12 +72,11 @@ from app.shared.einwilligung_evidence import compose_initial
 from app.shared.folding import name_of
 from app.shared.schemas.addresses import FLAddress
 from app.shared.schemas.bounds import CONFIRMATION_DEADLINE_DAYS
-from app.shared.schemas.literals import FLAddressChangeWay
 from app.shared.tokens import hash_token
 from tests.documents import (
-    SCHIEDSRICHTER_TEXT_VERSIONS,
-    SEAT_TEXT_VERSIONS,
-    SPIELER_TEXT_VERSIONS,
+    SCHIEDSRICHTER_TEXT_VERSION,
+    SEAT_TEXT_VERSION,
+    SPIELER_TEXT_VERSION,
     action_log_document,
     aufstellung_document,
     ban_document,
@@ -83,6 +87,7 @@ from tests.documents import (
     invitation_document,
     mailbox_anchor_document,
     outbox_document,
+    person_choices,
     read_back_document,
     registrierung_confirmed,
     registrierung_document,
@@ -90,6 +95,7 @@ from tests.documents import (
     saison_document,
     saison_spieler_document,
     saison_team_document,
+    schiedsrichter_choices,
     schiedsrichter_document,
     spiel_document,
     spielbericht_document,
@@ -355,6 +361,7 @@ class MadeUpLeague:
                 address=at,
                 maps_query=compose_maps_query(name, FLAddress(**at)),
                 inactive_since=inactive_since,
+                note="Bitte nur das Tor an der Straße nehmen." if mietpreis == 40 else None,
             )
 
         self.spielorte = [
@@ -385,9 +392,8 @@ class MadeUpLeague:
                     last_name=last_name,
                     phone=SCHIEDSRICHTER_PHONE,
                     birth_date=self.day(-20 * 365),
-                    scope="internal",
-                    media=False,
-                    text_versions=SCHIEDSRICHTER_TEXT_VERSIONS,
+                    chosen=schiedsrichter_choices(),
+                    text_version=SCHIEDSRICHTER_TEXT_VERSION,
                     today=self.day(self.consented),
                     at=self.stamp(self.consented),
                 )["$set"]
@@ -400,11 +406,9 @@ class MadeUpLeague:
                 name=name,
                 default_payment=payment,
                 kontakt={"phone": phone, "email": email},
-                # A licence the owner saw a month ago that runs past every seeded day, so each confirmed referee is one a
+                # A licence that runs past every seeded day, so each confirmed referee is one a
                 # booking takes, as the league's referees are once it has looked at their licences.
                 schein_expires_on=self.day(300),
-                schein_seen_by=PEOPLE["owner"],
-                schein_seen_at=datetime.fromisoformat(f"{self.day(-30)}T10:00:00").replace(tzinfo=UTC),
                 inactive_since=inactive_since,
                 confirmation=compose_schiedsrichter_confirmation(today=self.day(-62)),
                 **answer,
@@ -448,11 +452,9 @@ class MadeUpLeague:
         ]
 
     def _grants(self) -> None:
-        # The owner and administrators in effect a day ago, so every session since holds its grant, an addition waiting, and a
-        # handover whose wait outlasts any run, or the first pass would take the owner's role from the owner's journey.
+        # The owner and administrators in effect a day ago, so every session since holds its grant, and an addition waiting.
         self.in_effect = self.now - timedelta(hours=24)
         self.waiting = self.now + timedelta(hours=12)
-        handover_waiting = self.now + timedelta(days=6)
         administrators = PEOPLE["administrators"]
         self.grants = [
             grant_document(PEOPLE["owner"], "owner", effective_from=self.in_effect),
@@ -460,8 +462,8 @@ class MadeUpLeague:
             grant_document(administrators["editor"], "administration", effective_from=self.in_effect),
             grant_document(administrators["setup"], "administration", effective_from=self.in_effect),
             grant_document(administrators["waiting"], "administration", effective_from=self.waiting),
-            grant_document(administrators["successor"], "administration", effective_from=self.in_effect, owner_from=handover_waiting),
-            # The holder whose own address change waits (`holder_change`).
+            grant_document(administrators["successor"], "administration", effective_from=self.in_effect),
+            # The holder whose address change, started for them, waits.
             grant_document(administrators["moving"], "administration", effective_from=self.in_effect),
             grant_document(administrators["banning"], "administration", effective_from=self.in_effect),
             grant_document(administrators["access"], "administration", effective_from=self.in_effect),
@@ -703,16 +705,15 @@ class MadeUpLeague:
         }
 
     def confirmed_person(self, person: Mapping[str, Any], answered_on: int) -> dict[str, Any]:
-        """The same person after their own link: no WhatsApp and no media, each choice evidenced under a seat's wordings."""
+        """The same person after their own link: every answer a no, evidenced under a seat's wording."""
 
         answer = compose_seat_confirmation_update(
             kontakte={"trainer": person},
             seats=["trainer"],
             birth_date=self.day(-40 * 365),
             today=self.day(answered_on),
-            text_versions=SEAT_TEXT_VERSIONS,
-            whatsapp=False,
-            media=False,
+            chosen={"whatsapp": False, "website_media": False, "instagram_media": False},
+            text_version=SEAT_TEXT_VERSION,
             at=self.stamp(answered_on),
         )
         return applied({"kontakte": {"trainer": person}}, answer)["kontakte"]["trainer"]
@@ -827,9 +828,9 @@ class MadeUpLeague:
         """A row about `spiel` for `party`, minted and asked by the pass `asked_on` days from today, laid under `fields`."""
 
         minted = compose_spielbestaetigung(
-            row_id=ObjectId(), saison_id=spiel["saison_id"], spiel=spiel, party=party, today=self.day(asked_on), asked=True
+            row_id=ObjectId(), spiel=spiel, party=party, today=self.day(asked_on), told=compose_told(spiel=spiel, party=party)
         )
-        return read_back_document(Collection.SPIELBESTAETIGUNGEN, {**minted, **fields})
+        return read_back_document(Collection.SPIELBESTAETIGUNGEN, {**minted, "asked_at": self.day(asked_on), **fields})
 
     def team_party(self, team_name: str) -> dict[str, Any]:
         return {"kind": "team", "team_id": self.team_by_name[team_name]["_id"]}
@@ -881,15 +882,16 @@ class MadeUpLeague:
         self.spielbestaetigungen = [*vorschlaege, asked_schiedsrichter, *journey_requests, *stated_requests]
 
     def pupil(
-        self, first_name: str, last_name: str, consented_on: int | None = None, email: str | None = None, scope: str = "kader_public"
+        self, first_name: str, last_name: str, consented_on: int | None = None, email: str | None = None, *, website_name: bool = True
     ) -> dict[str, Any]:
-        """A pupil, consenting to `scope` and no media, aged sixteen and a half: old enough two months back."""
+        """A pupil, giving the name on the website alone unless told otherwise, aged sixteen and a half: old enough two months back."""
 
         on = self.consented if consented_on is None else consented_on
         einwilligung = compose_initial(
-            block={"scope": scope, "confirmed_at": self.day(on), "media": False},
+            confirmed_at=self.day(on),
+            chosen=person_choices(website_name=website_name),
             at=self.stamp(on),
-            text_versions=SPIELER_TEXT_VERSIONS,
+            text_version=SPIELER_TEXT_VERSION,
         )
         return spieler_document(
             ObjectId(),
@@ -933,7 +935,7 @@ class MadeUpLeague:
         self.mia = self.pupil(mia["first_name"], mia["last_name"], email=mia["address"])
         self.jonas = self.pupil(kader_pupil, "Ahornberg")
         self.lena = self.pupil(*LENA)
-        self.kaya = self.pupil("Kaya", "Kunz", scope="internal")
+        self.kaya = self.pupil("Kaya", "Kunz", website_name=False)
         self.ahorn = [self.pupil(*name) for name in AHORN_KADER]
         nominee = self.pupil("Karl", "Quast")
         retired_nominee = self.pupil("Rosa", "Reiter")
@@ -981,7 +983,7 @@ class MadeUpLeague:
         for project in PROJECTS:
             registering = project["registering"]
             invitation = self.invitations.get(registering["team"])
-            if invitation is None or invitation["token_hashes"] != [hash_token(registering["token"])]:
+            if invitation is None or invitation["token"] != registering["token"]:
                 raise ValueError(
                     f"the registration journey opens {registering['token']}, which is no link the seed mints for {registering['team']}"
                 )
@@ -1012,9 +1014,8 @@ class MadeUpLeague:
                 confirmed=registrierung_confirmed(
                     birth_date=person["birth_date"],
                     today=einwilligung["confirmed_at"],
-                    at=einwilligung["evidence"]["scope"]["at"],
-                    scope=einwilligung["scope"],
-                    media=einwilligung["media"],
+                    at=einwilligung["evidence"]["website_name"]["at"],
+                    **{choice: einwilligung[choice] for choice in person_choices()},
                 )
                 if confirmed
                 else None,
@@ -1357,15 +1358,10 @@ class MadeUpLeague:
         ]
 
         access = PEOPLE["access"]
-        # Long enough for a phone's row to have to wrap it. None before a first season: a ban counts its five seasons from
-        # the running one, and the list refuses a ban while none runs (`ban_list_no_saison`).
-        self.ban_list = (
-            []
-            if self.first_year
-            else [ban_document(access["ban"], until="2031", ban_reason="Beleidigungen am Spielfeldrand", created_at=self.day(-30))]
-        )
+        # Long enough for a phone's row to have to wrap it.
+        self.ban_list = [ban_document(access["ban"], ban_reason="Beleidigungen am Spielfeldrand", created_at=self.day(-30))]
 
-        def address_change(holder: str, way: FLAddressChangeWay, label: str, **step: Any) -> dict[str, Any]:
+        def address_change(holder: str, label: str, **step: Any) -> dict[str, Any]:
             """A running change as its start writes it, its links minted at their hand-outs, `step` the presses since."""
 
             started = datetime.fromisoformat(f"{self.day(-1)}T12:00:00").replace(tzinfo=clock.GERMANY)
@@ -1373,7 +1369,7 @@ class MadeUpLeague:
                 Collection.ADDRESS_CHANGES,
                 {
                     "_id": ObjectId(),
-                    **compose_record(address=holder, email=holder.replace("@", ".neu@"), way=way, now=started),
+                    **compose_record(address=holder, email=holder.replace("@", ".neu@"), now=started),
                     "token_hashes": [link_hash(f"{label}-new")],
                     "stop": {"token_hashes": [link_hash(f"{label}-stop")]},
                     **step,
@@ -1381,14 +1377,12 @@ class MadeUpLeague:
             )
 
         self.address_changes = [
-            address_change(access["changing"]["address"], "waiting_period", "noll", valid_until=self.waiting),
-            # Its wait outlasts any run, as a handover's does: the hourly pass switches an address whose date has passed.
+            address_change(access["changing"]["address"], "noll", valid_until=self.waiting),
+            # Its wait outlasts any run: the hourly pass switches an address whose date has passed.
             address_change(
                 PEOPLE["administrators"]["moving"],
-                "account",
                 "move",
                 valid_until=None,
-                released_at=self.in_effect,
                 confirmed_at=self.in_effect,
                 effective_from=self.waiting,
             ),
@@ -1500,7 +1494,7 @@ def countdown(league: MadeUpLeague, *, undated: bool) -> None:
     move_running(league, 49)
     for row in league.running.spiele:
         unplayed(league, row, undated=undated)
-    # A season not yet started holds no exit, whatever day one is dated: the app records one only once it has started.
+    # No club has left in this state.
     for row in league.running.rows:
         row["austritt"] = None
 

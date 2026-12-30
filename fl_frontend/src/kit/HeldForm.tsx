@@ -86,6 +86,7 @@ export function HeldForm({
   fieldErrors,
   rules,
   required,
+  carry = {},
   onBlock,
   onEdit,
   children,
@@ -100,6 +101,8 @@ export function HeldForm({
   rules: BoxRules;
   /** The boxes the form's own draft needs filled beside its lane's rules, such as an editor's, by their names. */
   required?: readonly string[];
+  /** What the form posts unseen beside its boxes: a link's token, the record it is about, the account a touch answers for. */
+  carry?: Readonly<Record<string, string>>;
   /** The browser's pass held the press back, which a status line points at the boxes for. */
   onBlock?: () => void;
   /** An input of the form changed, at each keystroke. */
@@ -169,7 +172,20 @@ export function HeldForm({
         else scrollToFaultedBox(pressed);
       }}>
       <Rules value={held}>
-        <Faults value={standing}>{children}</Faults>
+        <Faults value={standing}>
+          {children}
+          {/* In an element of their own, so that a refused one marks no box: `judgedFor` looks beside a hidden input. */}
+          <div hidden>
+            {Object.entries(carry).map(([name, value]) => (
+              <input
+                key={name}
+                type="hidden"
+                name={name}
+                value={value}
+              />
+            ))}
+          </div>
+        </Faults>
       </Rules>
     </Form>
   );

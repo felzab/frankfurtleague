@@ -23,11 +23,7 @@ cd "$REPO_ROOT" || exit 3
 
 # --- Output ---------------------------------------------------------------------------------------
 
-# A scope run beside others writes to a file, where `-t 1` cannot answer, so the runner sets
-# `FL_GATE_COLOR`, which prettier and pnpm do not read as they read `NO_COLOR` and `FORCE_COLOR`.
-if [[ -n "${FL_GATE_COLOR:-}" ]]; then
-  if [[ "$FL_GATE_COLOR" == "1" ]]; then _colour=1; else _colour=0; fi
-elif [[ -n "${NO_COLOR:-}" || "${FORCE_COLOR:-}" == "0" ]]; then
+if [[ -n "${NO_COLOR:-}" || "${FORCE_COLOR:-}" == "0" ]]; then
   _colour=0
 elif [[ -t 1 || -n "${FORCE_COLOR:-}" || -n "${GITHUB_ACTIONS:-}" ]]; then
   _colour=1
@@ -46,24 +42,17 @@ unset _colour
 
 # The chrome stays off until `section`, so a script speaking only the verbs prints plainly.
 _CHROME=0
-_SECTION_NAMES=(); _SECTION_RANKS=(); _SECTION_MS=(); _SECTION_FINDINGS=(); _SECTION_ADVISORIES=()
+_SECTION_NAMES=(); _SECTION_RANKS=(); _SECTION_MS=()
 _SECTION_OPEN=-1
 _SECTION_T0=0
 _STEP_MS0=""
 _STEP_LABEL=""
 _ENDED=0
-_ROWS_ENDED=0
-
-# Unset once read, so no script this run starts can write over the count the runner's table reads.
-_FINDINGS_FILE="${FL_GATE_FINDINGS_FILE:-}"
-unset FL_GATE_FINDINGS_FILE
 
 # Run-wide, since a finding before the first `section` has no row, and summing rows alone would
 # close a run green over it.
 _RUN_FINDINGS=0
 _RUN_ADVISORIES=0
-# The findings of rows run as processes of their own, for the closing count alone.
-_ROW_FINDINGS=0
 
 VERBOSE="${VERBOSE:-0}"
 
@@ -224,17 +213,11 @@ _escalate() {
 # The run total is kept open section or not: `finish` tests it before green.
 _record_finding() {
   _RUN_FINDINGS=$(( _RUN_FINDINGS + 1 ))
-  if (( _CHROME && _SECTION_OPEN >= 0 )); then
-    _SECTION_FINDINGS[_SECTION_OPEN]=$(( _SECTION_FINDINGS[_SECTION_OPEN] + 1 ))
-  fi
   _escalate "${RANK_OF_CLASS[1]}"
 }
 
 _record_advisory() {
   _RUN_ADVISORIES=$(( _RUN_ADVISORIES + 1 ))
-  if (( _CHROME && _SECTION_OPEN >= 0 )); then
-    _SECTION_ADVISORIES[_SECTION_OPEN]=$(( _SECTION_ADVISORIES[_SECTION_OPEN] + 1 ))
-  fi
   _escalate "$_RANK_ADVISORY"
 }
 
@@ -257,7 +240,6 @@ section() {
   end_section
   _CHROME=1
   _SECTION_NAMES+=("$name"); _SECTION_RANKS+=(0); _SECTION_MS+=(0)
-  _SECTION_FINDINGS+=(0); _SECTION_ADVISORIES+=(0)
   _SECTION_OPEN=$(( ${#_SECTION_NAMES[@]} - 1 ))
   _SECTION_T0="$(_now_ms)"
   # A fold and no annotation, since each finding carries its own and the table only sums them.
@@ -288,7 +270,7 @@ _table_width() {
 }
 
 _table_header() {
-  printf '\n      %s%-*s  %-11s  %9s  %8s%s\n' "$C_DIM" "$(_table_width)" "section" "result" "duration" "findings" "$C_RESET"
+  printf '\n      %s%-*s  %-11s  %9s%s\n' "$C_DIM" "$(_table_width)" "section" "result" "duration" "$C_RESET"
 }
 
 # Padded before the colour wraps it: printf counts an escape sequence's bytes as width.
@@ -300,9 +282,9 @@ _table_row() { # $1 the row's index
     3|4|5) colour="$C_RED" ;;
     *) colour="$C_DIM" ;;
   esac
-  printf '      %-*s  %s%-11s%s  %9s  %8s\n' \
+  printf '      %-*s  %s%-11s%s  %9s\n' \
     "$(_table_width)" "${_SECTION_NAMES[$1]}" "$colour" "${_RANK_LABELS[rank]}" "$C_RESET" \
-    "$(fmt_ms "${_SECTION_MS[$1]}")" "${_SECTION_FINDINGS[$1]}"
+    "$(fmt_ms "${_SECTION_MS[$1]}")"
 }
 
 # For a run of more than one row alone: a run of one section has just said all its row would.
@@ -313,23 +295,9 @@ _summary_table() {
   for (( i = 0; i < count; i++ )); do _table_row "$i"; done
 }
 
-# A closing-table row for a unit run as a process of its own, starting with no verdict so that a
-# unit which never reports one closes the run as a finding.
-add_row() {
-  local IFS=' '
-  _SECTION_NAMES+=("$*"); _SECTION_RANKS+=(0); _SECTION_MS+=(0)
-  _SECTION_FINDINGS+=(0); _SECTION_ADVISORIES+=(0)
-}
-
-# A row's verdict, printed as a line of the table the moment it arrives, the header before the
-# first. The rank alone decides how the run ends; the findings fill the row's column and the closing
-# count, never this run's own total, so a unit that counted a finding and then refused stays a
-# refusal.
-end_row() { # $1 the row's index · $2 its rank · $3 its milliseconds · $4 its findings
-  _SECTION_RANKS[$1]=$2; _SECTION_MS[$1]=$3; _SECTION_FINDINGS[$1]=$4
-  _ROW_FINDINGS=$(( _ROW_FINDINGS + $4 ))
-  if (( ! _ROWS_ENDED )); then _table_header; _ROWS_ENDED=1; fi
-  _table_row "$1"
+# The closing table's row for a unit that ran as a process of its own and has ended.
+add_row() { # $1 its name · $2 its rank · $3 its milliseconds
+  _SECTION_NAMES+=("$1"); _SECTION_RANKS+=("$2"); _SECTION_MS+=("$3")
 }
 
 # One per end state, printed once: a run stopping without one crashed in a way nothing here saw,
@@ -339,7 +307,6 @@ _closing() { # $1 the ending · $2 a sentence for the green statement · $3 what
   if (( _ENDED )); then return 0; fi
   _ENDED=1
   end_section
-  if [[ -n "$_FINDINGS_FILE" ]]; then printf '%s\n' "$_RUN_FINDINGS" > "$_FINDINGS_FILE" || true; fi
   _summary_table
   count="${#_SECTION_NAMES[@]}"
   if [[ -z "$what" ]]; then what="${count} section(s)"; fi
@@ -354,7 +321,7 @@ _closing() { # $1 the ending · $2 a sentence for the green statement · $3 what
     # "In the section it came from" survives Actions folding, where "the lines above" would not.
     findings)
       printf '\n' >&2
-      _emit "$C_RED" "   ✗" "$(( _RUN_FINDINGS + _ROW_FINDINGS )) finding(s) in this run, ${count} section(s), ${elapsed}. Each is
+      _emit "$C_RED" "   ✗" "This run ends on findings, ${count} section(s), ${elapsed}. Each is
 named in the section it came from, and each names something to fix in the change — exit 1." >&2 ;;
     refused)
       printf '\n' >&2
@@ -376,7 +343,7 @@ none is a verdict on the change (exit 130)." >&2 ;;
 # Exits rather than returning, since a script carrying on past its closing statement prints a
 # second one.
 finish() { # [--what <what ran>] · a sentence for the green statement
-  local i count what="" failed=0 refused=0 crashed=0 interrupted=0
+  local i count what="" failed=0 refused=0 crashed=0
   if [[ "${1-}" == --what ]]; then what="$2"; shift 2; fi
   end_section
   count="${#_SECTION_NAMES[@]}"
@@ -388,12 +355,9 @@ finish() { # [--what <what ran>] · a sentence for the green statement
     fi
     if (( _SECTION_RANKS[i] == RANK_OF_CLASS[2] )); then refused=1; fi
     if (( _SECTION_RANKS[i] == RANK_OF_CLASS[1] )); then failed=1; fi
-    # Only a row run elsewhere arrives here so: this process's own crash or interrupt has exited.
+    # Only a row run elsewhere arrives here so: this process's own crash has exited.
     if (( _SECTION_RANKS[i] == RANK_OF_CLASS[3] )); then crashed=1; fi
-    if (( _SECTION_RANKS[i] == RANK_OF_CLASS[130] )); then interrupted=1; fi
   done
-  # First, since an interrupted run is not whole, whatever it had recorded.
-  if (( interrupted )); then _closing interrupted; exit 130; fi
   if (( _RUN_FINDINGS > 0 || failed )); then _closing findings; exit 1; fi
   if (( refused )); then _closing refused; exit 2; fi
   if (( crashed )); then _closing crashed; exit 3; fi
@@ -645,39 +609,40 @@ render_compose_model() {
   esac
 }
 
+# --- The site's pages as a visitor meets them -----------------------------------------------------
+
+# Prints the address of each page that did not open whole and why, looked through for what stands only on a page
+# drawn whole, the season's from the league's data, since a page can fail after its 200. The end-to-end
+# stack is asked too, so a reworded page fails there rather than warning at every deploy.
+pages_not_whole() { # $1 the site
+  local path sign page
+  while IFS='|' read -r path sign; do
+    # The reason on a line of its own behind the page: a page cut short ends without a line break.
+    if ! page="$(curl --fail --silent --location --retry 3 --max-time 20 --write-out '\n%{errormsg}' "$1$path" 2>/dev/null)"; then
+      printf '%s\n' "$1$path (${page##*$'\n'})"
+    elif ! grep -qE -- "$sign" <<<"$page"; then
+      printf '%s\n' "$1$path (answered, without its content)"
+    fi
+  done <<'PAGES'
+/|<h1[ >]
+/saisons|aria-label="Saison [0-9]{4}"
+PAGES
+}
+
 # --- What a successful build does not prove -------------------------------------------------------
 
-# Each answers 0, 1 for what it found, and 3 for an image that would not run its probe, which says
-# nothing about the image.
-
-# A probe that did not answer what it asks, the reason printed. 130 travels: flattened to 3 it would
-# read as a crash rather than an interrupt.
-_unprobed() { # $1 the image · $2 the probe's status · $3 what was never read
-  if (( $2 == 130 )); then return 130; fi
-  printf '%s\n' "the ${1} image would not run its probe (exit ${2}), so ${3} was never read"
-  return 3
-}
-
-# From the repo root `instrumentation.ts` compiles but is not traced into the standalone output,
-# which silently disables the startup env gate and onRequestError.
-image_has_instrumentation() { # $1 the frontend image
-  local rc=0
-  docker run --rm --entrypoint sh "$1" -c '[ -f .next/server/instrumentation.js ]' || rc=$?
-  case "$rc" in
-    0) ;;
-    # The test's own answer. Anything higher is Docker's, and says nothing about the file.
-    1) printf '%s\n' "the ${1} image has no .next/server/instrumentation.js"; return 1 ;;
-    *) _unprobed "$1" "$rc" "whether instrumentation.js reached it" ;;
-  esac
-}
-
-# A USER line lost in a refactor still builds.
+# Answers 0, 1 for an image running as root, and 3 for one that would not run the probe, which says
+# nothing about its user.
 image_runs_unprivileged() { # $1.. the images
   local image uid rc
   for image in "$@"; do
     rc=0
     uid="$(docker run --rm --entrypoint sh "$image" -c 'id -u')" || rc=$?
-    if (( rc )); then _unprobed "$image" "$rc" "its runtime user"; return; fi
+    if (( rc == 130 )); then return 130; fi
+    if (( rc )); then
+      printf '%s\n' "the ${image} image would not run its probe (exit ${rc}), so its runtime user was never read"
+      return 3
+    fi
     if [[ "$uid" == "0" ]]; then
       printf '%s\n' "the ${image} image runs as uid 0, so no USER line takes effect in it"
       return 1

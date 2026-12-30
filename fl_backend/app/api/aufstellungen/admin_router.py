@@ -1,9 +1,9 @@
 from fastapi import APIRouter
 
 from app.api.aufstellungen.schemas import FLAufstellungPayload, FLAufstellungResponse
-from app.api.aufstellungen.screen import AufstellungReadHandles, AufstellungSaveHandles, read_aufstellung_screen, save_aufstellung_screen
+from app.api.aufstellungen.screen import read_aufstellung_screen, save_aufstellung_screen
 from app.api.grants.guard import ADMIN_TIER
-from app.core.dependencies import DBClient, GermanyNow, SnapshotSession
+from app.core.dependencies import GermanyNow, ReadDb, SnapshotSession, WriteDb
 from app.core.routing import by_id
 from app.shared.schemas.custom import CustomObjectId
 from app.shared.schemas.responses import FLVersionResponse
@@ -20,15 +20,11 @@ AUFSTELLUNG_PATH = f"/spiele{by_id('spiel_id')}/teams{by_id('team_id')}/admin"
 
 @router.get(AUFSTELLUNG_PATH, summary="One club's line-up for one fixture as an administrator reads it")
 async def get_aufstellung(
-    spiel_id: CustomObjectId,
-    team_id: CustomObjectId,
-    reads: AufstellungReadHandles,
-    session: SnapshotSession,
-    germany_now: GermanyNow,
+    spiel_id: CustomObjectId, team_id: CustomObjectId, db: ReadDb, session: SnapshotSession, germany_now: GermanyNow
 ) -> FLAufstellungResponse:
     """The line-up screen of one club for one fixture, as the club's own seat holders read it."""
 
-    return await read_aufstellung_screen(seat=None, spiel_id=spiel_id, team_id=team_id, reads=reads, now=germany_now, session=session)
+    return await read_aufstellung_screen(seat_holder=None, spiel_id=spiel_id, team_id=team_id, db=db, now=germany_now, session=session)
 
 
 @router.put(
@@ -36,24 +32,11 @@ async def get_aufstellung(
     summary="Save one club's line-up for one fixture as an administrator",
 )
 async def put_aufstellung(
-    spiel_id: CustomObjectId,
-    team_id: CustomObjectId,
-    aufstellung_data: FLAufstellungPayload,
-    collections: AufstellungSaveHandles,
-    db: DBClient,
-    germany_now: GermanyNow,
+    spiel_id: CustomObjectId, team_id: CustomObjectId, aufstellung_data: FLAufstellungPayload, db: WriteDb, germany_now: GermanyNow
 ) -> FLVersionResponse:
     """Save the whole line-up of one club for one fixture at any time, the hour before kick-off included.
 
     An entry naming nobody stands for a pupil erased after the match was played, and a save keeps it by sending it back.
     """
 
-    return await save_aufstellung_screen(
-        seat=None,
-        spiel_id=spiel_id,
-        team_id=team_id,
-        payload=aufstellung_data,
-        collections=collections,
-        db=db,
-        now=germany_now,
-    )
+    return await save_aufstellung_screen(seat_holder=None, spiel_id=spiel_id, team_id=team_id, payload=aufstellung_data, db=db, now=germany_now)

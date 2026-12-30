@@ -10,7 +10,6 @@ from pymongo.errors import OperationFailure
 
 from app.api.saisons.admin_router import swap_gruppen
 from app.api.saisons.schemas import FLSwapGruppenPayload
-from app.core import clock
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.crud import ANCHOR_FIELD, VERSION_FIELD
@@ -18,7 +17,7 @@ from tests.app_client import app_client, app_under_test
 from tests.config import ADMIN_AUTH, grants_for_the_suite
 from tests.database import DOCUMENT_VALIDATION_FAILED, a_clean_database, refuse_writes_breaking
 from tests.documents import saison_document, saison_team_document, spiel_document
-from tests.handles import wired
+from tests.handles import replacing
 from tests.isolation import COMMITTED, SaisonsRunningARivalAfterTheSessionRead, outcome_of, refused_code
 from tests.whole_database import everything_in
 from tests.worker import worker_database
@@ -118,7 +117,6 @@ async def on_a_seeded_saison(
 
 async def call_swap(
     database: AsyncDatabase,
-    client: AsyncMongoClient,
     team1_id: ObjectId,
     team2_id: ObjectId,
     *,
@@ -128,10 +126,8 @@ async def call_swap(
     await swap_gruppen(
         saison_id=saison_id,
         swap_data=FLSwapGruppenPayload(team1_id=team1_id, team2_id=team2_id),
-        **wired(swap_gruppen, database, **replaced),
-        db=client,
+        db=replacing(database, **replaced),
         today=TODAY,
-        germany_now=clock.german_instant(TODAY, "12:00:00"),
     )
 
 
@@ -179,9 +175,9 @@ class TestASwapExchangesTheTwoTeamsAndNothingElse:
     async def test_the_rows_and_the_drawn_sides_exchange_and_everything_else_stands(self, mongo_replica_set_url: str):
         """A booking precedes the start, the swap's one lock, so each club inherits the other's booked schedule."""
 
-        async with on_a_seeded_saison(mongo_replica_set_url, spiele=BOOKED_LEAGUE) as (database, client):
+        async with on_a_seeded_saison(mongo_replica_set_url, spiele=BOOKED_LEAGUE) as (database, _):
             before = await spiele_now(database)
-            await call_swap(database, client, ALPHA, BETA)
+            await call_swap(database, ALPHA, BETA)
             gruppen = await gruppen_now(database)
             after = await spiele_now(database)
 
@@ -198,8 +194,8 @@ class TestASwapExchangesTheTwoTeamsAndNothingElse:
     async def test_the_log_row_names_both_clubs(self, mongo_replica_set_url: str):
         """The swap is the season's act on two clubs, so its one row names both, which the Protokoll's search then finds."""
 
-        async with on_a_seeded_saison(mongo_replica_set_url, spiele=list(DRAWN_ROUND_ROBIN)) as (database, client):
-            await call_swap(database, client, ALPHA, BETA)
+        async with on_a_seeded_saison(mongo_replica_set_url, spiele=list(DRAWN_ROUND_ROBIN)) as (database, _):
+            await call_swap(database, ALPHA, BETA)
             rows = await database[Collection.ACTION_LOG].find({"action": "saison.gruppen_swapped"}).to_list(length=None)
 
         assert [(row["saison_id"], row["label"]) for row in rows] == [(SAISON_ID, "Alpha · Beta")]
@@ -228,8 +224,8 @@ class TestTheDrawnSpieleMoveWithTheTeams:
     async def test_a_spiel_between_the_two_teams_exchanges_both_sides(self, mongo_replica_set_url: str):
         """Both clubs in one fixture: the passes are disjoint, so the second never swaps back what the first wrote."""
 
-        async with on_a_seeded_saison(mongo_replica_set_url, spiele=[gruppen_spiel(1, ALPHA, BETA)]) as (database, client):
-            await call_swap(database, client, ALPHA, BETA)
+        async with on_a_seeded_saison(mongo_replica_set_url, spiele=[gruppen_spiel(1, ALPHA, BETA)]) as (database, _):
+            await call_swap(database, ALPHA, BETA)
             spiele = await spiele_now(database)
 
         assert spiele[1]["team1"] == side(BETA)
@@ -240,11 +236,11 @@ class TestAMidFlightFailureTakesBothWritesBack:
     async def test_neither_row_moves_when_the_second_write_is_refused(self, mongo_replica_set_url: str):
         """A narrower `$jsonSchema` refuses group A, so the second write fails inside an already-changed transaction."""
 
-        async with on_a_seeded_saison(mongo_replica_set_url, spiele=list(DRAWN_ROUND_ROBIN), mutates_schema=True) as (database, client):
+        async with on_a_seeded_saison(mongo_replica_set_url, spiele=list(DRAWN_ROUND_ROBIN), mutates_schema=True) as (database, _):
             await refuse_writes_breaking(database, Collection.SAISON_TEAMS, {"properties": {"gruppe": {"enum": ["B", "C", "D"]}}})
 
             with pytest.raises(OperationFailure) as failure:
-                await call_swap(database, client, ALPHA, BETA)
+                await call_swap(database, ALPHA, BETA)
 
             stored = await gruppen_now(database)
             sides = await sides_now(database)
@@ -263,8 +259,8 @@ class TestTheRefusalsReadTheRealDocuments:
     async def test_a_past_saison_is_refused(self, mongo_replica_set_url: str):
         """Nothing has been played, so the season being over is the only thing refusing this."""
 
-        async with on_a_seeded_saison(mongo_replica_set_url, spiele=list(DRAWN_ROUND_ROBIN), saison_status="past") as (database, client):
-            code = await refused_code(call_swap(database, client, ALPHA, BETA))
+        async with on_a_seeded_saison(mongo_replica_set_url, spiele=list(DRAWN_ROUND_ROBIN), saison_status="past") as (database, _):
+            code = await refused_code(call_swap(database, ALPHA, BETA))
             sides = await sides_now(database)
 
         assert code == Code.SAISON_PAST
@@ -273,13 +269,25 @@ class TestTheRefusalsReadTheRealDocuments:
     async def test_a_saison_starting_today_closes_the_window(self, mongo_replica_set_url: str):
         """The start lock, the swap's one: a swap on the season's first day would hand a club's fixtures to another as they are played."""
 
-        async with on_a_seeded_saison(mongo_replica_set_url, spiele=list(DRAWN_ROUND_ROBIN), start_date=TODAY) as (database, client):
-            code = await refused_code(call_swap(database, client, ALPHA, BETA))
+        async with on_a_seeded_saison(mongo_replica_set_url, spiele=list(DRAWN_ROUND_ROBIN), start_date=TODAY) as (database, _):
+            code = await refused_code(call_swap(database, ALPHA, BETA))
             stored = await gruppen_now(database)
             sides = await sides_now(database)
 
         assert code == Code.SWAP_SAISON_STARTED
         assert stored[ALPHA] == "A" and stored[BETA] == "B", "a refused swap moved a junction row"
+        assert sides == {1: (ALPHA, ALPHA_RIVAL), 2: (BETA_RIVAL, BETA)}, "a refused swap rewrote a fixture"
+
+    async def test_a_team_that_left_keeps_its_gruppe(self, mongo_replica_set_url: str):
+        """Swapped, it is drawn against clubs its exit never told, and each expects a match."""
+
+        async with on_a_seeded_saison(mongo_replica_set_url, spiele=list(DRAWN_ROUND_ROBIN)) as (database, _):
+            austritt = {"type": "rueckzug", "reason": "Zu wenige Spieler", "date": TODAY}
+            await database[Collection.SAISON_TEAMS].update_one({"team_id": BETA}, {"$set": {"austritt": austritt}})
+            code = await refused_code(call_swap(database, ALPHA, BETA))
+            sides = await sides_now(database)
+
+        assert code == Code.SWAP_TEAM_DEPARTED
         assert sides == {1: (ALPHA, ALPHA_RIVAL), 2: (BETA_RIVAL, BETA)}, "a refused swap rewrote a fixture"
 
     async def test_a_spiel_dated_today_does_not_start_the_saison(self, mongo_replica_set_url: str):
@@ -288,8 +296,8 @@ class TestTheRefusalsReadTheRealDocuments:
         async with on_a_seeded_saison(
             mongo_replica_set_url,
             spiele=[gruppen_spiel(1, ALPHA, ALPHA_RIVAL, date=TODAY), gruppen_spiel(2, BETA_RIVAL, BETA)],
-        ) as (database, client):
-            await call_swap(database, client, ALPHA, BETA)
+        ) as (database, _):
+            await call_swap(database, ALPHA, BETA)
             stored = await gruppen_now(database)
 
         assert stored[ALPHA] == "B" and stored[BETA] == "A"
@@ -301,14 +309,14 @@ class TestAStartMovedUnderTheSwapIsJudgedAgain:
     async def test_the_swap_is_refused_on_the_start_moved_under_it(self, mongo_replica_set_url: str):
         """Drop the season's anchor from `swap_gruppen` and this fails: the swap reads the start and writes only the clubs' rows."""
 
-        async with on_a_seeded_saison(mongo_replica_set_url, spiele=list(DRAWN_ROUND_ROBIN)) as (database, client):
+        async with on_a_seeded_saison(mongo_replica_set_url, spiele=list(DRAWN_ROUND_ROBIN)) as (database, _):
 
             async def move_the_start_to_today() -> None:
                 # The season patch's own write, the one document both share.
                 await database[Collection.SAISONS].update_one({"_id": SAISON_ID}, {"$set": {"start_date": TODAY}})
 
             saisons = SaisonsRunningARivalAfterTheSessionRead(database[Collection.SAISONS], move_the_start_to_today)
-            outcome = await outcome_of(call_swap(database, client, ALPHA, BETA, saisons_collection=saisons))
+            outcome = await outcome_of(call_swap(database, ALPHA, BETA, saisons=saisons))
             stored = await gruppen_now(database)
 
         assert outcome != COMMITTED, "the swap committed on a start it judged before the patch moved it"

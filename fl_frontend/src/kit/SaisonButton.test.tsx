@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { COPY } from "@/core/copy/shared";
 import { ROUTES } from "@/core/routes";
 import { renderUnderNext } from "@/test-support/nextContexts";
+import { atRailWidth } from "@/test-support/railWidth";
 
 import { RailFrame } from "./RailFrame";
 
@@ -34,8 +35,8 @@ const TEAMS = [
   },
 ];
 
-/** The season button's entry for the season, from the team frame's rail at this address. */
-async function entryFor(saison: string, pathname: string, params: Record<string, string>) {
+/** Where the season button's entry for the season leads, from the team frame's rail at this address. */
+async function switchTo(saison: string, pathname: string, params: Record<string, string>) {
   await act(async () =>
     renderUnderNext(
       <RailFrame
@@ -52,18 +53,10 @@ async function entryFor(saison: string, pathname: string, params: Record<string,
   const [button] = screen.getAllByRole("button", { name: new RegExp(COPY.shared.saisonName(params.saison ?? "")) });
   if (button === undefined) throw new Error("the frame draws no season button");
   await userEvent.click(button);
-  return screen.getByRole("menuitemradio", { name: COPY.shared.saisonName(saison) });
+  return screen.getByRole("menuitemradio", { name: COPY.shared.saisonName(saison) }).getAttribute("href");
 }
 
-/** Where that entry leads. */
-async function switchTo(saison: string, pathname: string, params: Record<string, string>) {
-  return (await entryFor(saison, pathname, params)).getAttribute("href");
-}
-
-beforeEach(() => {
-  // The rail's width, where a menu opens as a popover: jsdom has none of the observers the phone's sheet uses.
-  vi.spyOn(window, "matchMedia").mockImplementation((media) => Object.assign(new EventTarget(), { media, matches: true }) as MediaQueryList);
-});
+beforeEach(atRailWidth);
 
 // A switch that loses the team or the page still lands on a page that renders, so nothing but the address shows it.
 describe("the season button in a team's frame", () => {

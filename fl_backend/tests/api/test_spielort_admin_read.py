@@ -7,7 +7,6 @@ from app.api.spielorte.admin_router import get_spielort
 from app.core.collections import Collection
 from tests.database import a_clean_database
 from tests.documents import saison_document, spiel_document, spielort_document
-from tests.handles import wired
 from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
@@ -29,6 +28,6 @@ async def test_the_venue_serves_its_fixtures_still_to_come(mongo_replica_set_url
         await database[Collection.SAISONS].insert_one(saison_document(RUNNING, "active"))
         await database[Collection.SPIELORTE].insert_one(spielort_document(SPIELORT, "Halle Ost"))
         await database[Collection.SPIELE].insert_many([at_the_venue(1, sonderereignis="annulliert"), at_the_venue(2)])
-        answer = await get_spielort(spielort_id=SPIELORT, **wired(get_spielort, database))
+        answer = await get_spielort(spielort_id=SPIELORT, db=database)
 
     assert [(spiel.saison_id, spiel.spiel_nr) for spiel in answer.spiele] == [(RUNNING, 2)]

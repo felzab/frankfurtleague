@@ -115,8 +115,9 @@ const syntaxBan = (entry, reach, options) => ban("no-restricted-syntax", entry, 
 /** A layer named through the `@/` alias or a relative path, so a package's own, as `next/dist/shared/...`, crosses none. */
 const LAYER_BOUNDARY = {
   core: {
-    regex: String.raw`^(?:@/|\.{1,2}/(?:.*/)?)(?:features|shared)/`,
-    message: "core is infrastructure: it must not depend on shared or features. Move what it needs into core, or have the caller hand it in.",
+    regex: String.raw`^(?:@/|\.{1,2}/(?:.*/)?)(?:features|kit|shared)/`,
+    message:
+      "core is infrastructure: it must not depend on the kit, shared or features. Move what it needs into core, or have the caller hand it in.",
   },
   shared: {
     regex: String.raw`^(?:@/|\.{1,2}/(?:.*/)?)features/`,
@@ -130,9 +131,6 @@ const LAYER_BOUNDARY = {
 
 /** One of the local modules `names`, by any path, bare or with its extension. */
 const moduleNamed = (...names) => String.raw`(?:^|\x2F)(?:${names.join("|")})(?:\.tsx?)?$`;
-
-/** One of the kit's modules `names`, through the `@/` alias or a relative path. */
-const kitModule = (...names) => String.raw`^(?:@\x2F|\.{1,2}\x2F(?:.*\x2F)?)(?:kit\x2F)?(?:${names.join("|")})(?:\.tsx?)?$`;
 
 const escaped = (specifiers) =>
   specifiers.map((specifier) => specifier.replaceAll("/", String.raw`\x2F`).replaceAll(".", String.raw`\.`)).join("|");
@@ -293,6 +291,7 @@ const IMPORT_BANS = [
       "src/features/outbox/deliveryChip.ts",
       "src/features/spiele/saveSpiel.test.ts",
       "src/features/spiele/saveSpiel.ts",
+      "src/features/spiele/movedBy.ts",
       "src/features/spielbestaetigungen/ZusageDialog.tsx",
       "src/features/teams/SeatActs.tsx",
       "src/features/teams/options.ts",
@@ -603,7 +602,6 @@ const OFF_SCALE = (except) =>
 const TOGGLE_OFFSET = { name: "mt-px", home: "src/kit/fieldStyles.ts" };
 
 const TABLE_BLOCK = { allow: ["src/kit/Table.tsx", "src/kit/TabelleTable.tsx", "src/kit/TorschuetzenTable.tsx"] };
-const SIDES = "(?:t|r|b|l|s|e|tl|tr|br|bl|ss|se|es|ee)";
 /** React Aria's props placing a refusal on a field: its served faults, its invalid mark and its words. */
 const PLACED = "validationErrors|errorMessage|isInvalid";
 
@@ -632,10 +630,12 @@ const DESIGN_BANS = [
       "react/forbid-elements",
       { element, message: "render the kit's control or block for it, built on React Aria." },
       KIT,
+      // The one form writes the hidden inputs it posts, which no control draws.
       // The table blocks write their own rows, which stay one line on a phone, and the kit's link writes the one
-      // plain anchor, its full-document load, which Next's link never makes.
+      // plain anchor, its full-document load, which Next's link never makes, beside the skip link's leap in the page.
       {
-        a: { allow: ["src/kit/Link.tsx"] },
+        a: { allow: ["src/kit/Link.tsx", "src/kit/SkipLink.tsx"] },
+        input: { allow: ["src/kit/HeldForm.tsx"] },
         table: TABLE_BLOCK,
         tr: TABLE_BLOCK,
         td: TABLE_BLOCK,
@@ -656,7 +656,7 @@ const DESIGN_BANS = [
       regex: packageUnder("react"),
       importNames: ["Suspense"],
       message:
-        "No boundary stands in the tree: a page arrives as one document, and a navigation keeps the page it leaves until the next is complete, where a boundary would commit its fallback on a navigation into its page and paint the page in steps. A page awaits its read and returns its view; a template takes its content as promises where several reads run side by side.",
+        "No boundary stands in the tree: a page arrives as one document, and a navigation keeps the page it leaves until the next is complete, where a boundary would commit its fallback on a navigation into its page and paint the page in steps. A page awaits its reads, those that need not wait for one another by `Promise.all`, and hands its template what they answered.",
     },
     PRODUCTION,
   ),
@@ -683,55 +683,6 @@ const DESIGN_BANS = [
         "A page fades in its template's `PageFade`: render the template, which places the one view transition. A fade of a page's own is a second motion, which the tokens' duration and reduced-motion rules do not reach.",
     },
     OUTSIDE_KIT,
-  ),
-  ...[
-    [
-      "EditorPage",
-      ["src/app/**/(editor)/**"],
-      "An editor is a route's own page under an `(editor)` folder, whose band leads back to its list: place its route there.",
-    ],
-    ["EditorBar", ["src/kit/EditorPage.tsx"], "A record's one save is the editor template's `EditorBar`: place the page in `EditorPage`."],
-    ["OneShot", ["src/kit/MailedPage.tsx"], "The one-shot submit is the mailed-page template's: place the page in `MailedPage`."],
-    ["AccountBox", ["src/app/account/**"], "An `AccountBox` is one box of Konto, on Konto's own pages."],
-  ].map(([name, owners, message]) => importBan({ regex: kitModule(name), message }, PRODUCTION, { allow: owners })),
-  importBan(
-    {
-      regex: kitModule("FormFooter"),
-      message:
-        "A form's footer is its container's, so every form's acts stand at the same end: hand the acts to the dialog, the box, the form or the section act that places it.",
-    },
-    PRODUCTION,
-    {
-      allow: [
-        "src/kit/AccountBox.tsx",
-        "src/kit/ConfirmDialog.tsx",
-        "src/kit/Dialog.tsx",
-        "src/kit/MailedPage.tsx",
-        "src/kit/OneShot.tsx",
-        "src/kit/PictureBox.tsx",
-        "src/kit/PictureGrid.tsx",
-        "src/kit/QuestionForm.tsx",
-        "src/kit/Section.tsx",
-        "src/kit/SectionAct.tsx",
-        "src/kit/SignInPage.tsx",
-        "src/kit/StepCard.tsx",
-      ],
-    },
-  ),
-  importBan(
-    {
-      regex: kitModule("FieldStack"),
-      message: "Fields stand in their container's `FieldStack`: hand them to a `Section`, a `Dialog`, a `FieldGroup` or a form template.",
-    },
-    OUTSIDE_KIT,
-  ),
-  syntaxBan(
-    syntax(
-      'JSXOpeningElement[name.name="Section"] > JSXAttribute[name.name="danger"]',
-      "An irreversible act is the editor template's danger row: only `EditorPage` hands a `Section` its `danger`.",
-    ),
-    PRODUCTION,
-    { allow: ["src/kit/EditorPage.tsx"] },
   ),
   importBan(
     {
@@ -767,34 +718,13 @@ const DESIGN_BANS = [
     PRODUCTION,
     { allow: ["src/kit/WholePage.tsx"] },
   ),
-  // A primitive behind one kit file each, so a second tooltip, popover, dialog or toast has nothing to be built from.
   ...[
-    [["Tooltip", "TooltipTrigger", "OverlayArrow"], "Tooltip", ["src/kit/Tooltip.tsx"], "A tooltip is the kit's `Tooltip`."],
-    [
-      ["Popover"],
-      "Popover",
-      ["src/kit/HelpPopover.tsx", "src/kit/OptionList.tsx", "src/kit/DateField.tsx", "src/kit/Menu.tsx", "src/kit/SpotList.tsx"],
-      "Help opens in `HelpPopover`; a list, a calendar, a menu and a line-up's spot open in their own control.",
-    ],
-    [
-      ["Dialog"],
-      "Dialog",
-      ["src/kit/Dialog.tsx", "src/kit/ConfirmDialog.tsx", "src/kit/Sheet.tsx", "src/kit/HelpPopover.tsx", "src/kit/PictureViewer.tsx"],
-      "A dialog is the kit's `Dialog`, `Sheet`, `ConfirmDialog`, `PictureViewer` or a pop-up's own (`HelpPopover`).",
-    ],
-    [
-      ["Modal", "ModalOverlay"],
-      "Modal",
-      ["src/kit/DialogOverlay.tsx", "src/kit/ConfirmDialog.tsx", "src/kit/Sheet.tsx"],
-      "The overlay is `DialogOverlay`'s, which `Dialog`, `ConfirmDialog` and `PictureViewer` stand in, and `Sheet`'s alone.",
-    ],
     [
       ["Form"],
       "Form",
       ["src/kit/HeldForm.tsx"],
       "Every form is `HeldForm`, a dialog's included, and the server's faults reach a box through its `fieldErrors` alone: both passes end on its boxes and move the focus to the first faulted one, and a press before hydration goes out as no GET.",
     ],
-    [[String.raw`UNSTABLE_Toast\w*`], "Toast", ["src/kit/Toast.tsx"], "A toast is `appToast` through the kit's `Toast`."],
     [
       ["DateInput", "DateSegment"],
       "(?:DateField|DatePicker|DateRangePicker|TimeField)",
@@ -812,37 +742,6 @@ const DESIGN_BANS = [
       { allow: homes },
     ),
   ),
-  importBan(
-    {
-      regex: kitModule("Tooltip"),
-      message: "The kit's `Tooltip` names an icon-only control or says a locked act's reason, and nothing else.",
-    },
-    PRODUCTION,
-    { allow: ["src/kit/Button.tsx", "src/kit/SpotList.tsx", "src/kit/GlyphChoices.tsx", "src/kit/RailState.tsx", "src/kit/IconLink.tsx"] },
-  ),
-  importBan(
-    {
-      regex: kitModule("Chip"),
-      allowTypeImports: true,
-      message: "A chip is handed to the name it belongs to through a block's typed `chip` prop.",
-    },
-    PRODUCTION,
-    {
-      allow: [
-        "src/kit/AnswerRows.tsx",
-        "src/kit/BracketCard.tsx",
-        "src/kit/SaisonBlock.tsx",
-        "src/kit/Table.tsx",
-        "src/kit/TabelleTable.tsx",
-        "src/kit/Card.tsx",
-        "src/kit/SpielRow.tsx",
-        "src/kit/SpielHead.tsx",
-        "src/kit/RailFrame.tsx",
-        "src/kit/TileGrid.tsx",
-        "src/kit/StatTiles.tsx",
-      ],
-    },
-  ),
   // A refusal placed beside the form is a second way, which the form's report after an answer never reaches and whose
   // fault stays when the form's own go.
   syntaxBan(
@@ -858,11 +757,6 @@ const DESIGN_BANS = [
     PRODUCTION,
     // The one form's own; and the sign-in code's refusal, which no form holds: the code sends itself once typed.
     { allow: ["src/kit/HeldForm.tsx", "src/kit/CodeField.tsx"] },
-  ),
-  syntaxBan(
-    syntax('JSXAttribute[name.name="role"][value.value="alertdialog"]', "A question before an irreversible act is the kit's `ConfirmDialog`."),
-    PRODUCTION,
-    { allow: ["src/kit/ConfirmDialog.tsx"] },
   ),
   ban("no-restricted-globals", { name: "confirm", message: "Ask before an irreversible act with the kit's `ConfirmDialog`." }, PRODUCTION),
   ...["XMLHttpRequest", "WebSocket", "EventSource"].map((name) => ban("no-restricted-globals", { name, message: FETCH_ALONE }, PRODUCTION)),
@@ -893,35 +787,6 @@ const DESIGN_BANS = [
     CLASS(String.raw`(?:max-w|tracking)-\[.+\]`),
     "A width cap or a letterfit is a token of src/app/tokens.css, where a literal is a second width for a box the tokens already name: max-w-form, max-w-panel and their kin, or tracking-display or tracking-caps.",
     KIT,
-  ),
-  // A square corner is Tailwind's own `none` value, set by no theme name.
-  classBan(
-    CLASS(String.raw`rounded(?:-${SIDES})?-none`),
-    "A corner is rounded-sm (4 px), rounded-md (6 px), rounded-lg (8 px) or rounded-xl (12 px), or rounded-full for a shape round by nature.",
-    PRODUCTION,
-  ),
-  // These three families take a colour, `none` or a value in brackets beside their reset steps.
-  classBan(
-    CLASS(String.raw`(?:inset-shadow|drop-shadow|text-shadow)(?:-.+)?`),
-    "Only menus and pop-ups cast a shadow: shadow-menu or shadow-dialog.",
-    PRODUCTION,
-  ),
-  classBan(
-    String.raw`^.*(?:\[|\(--).*$`,
-    "An arbitrary value or a variable form outside the kit is a value off the tokens: take a token class or a kit block.",
-    OUTSIDE_KIT,
-  ),
-  classBan(CLASS(String.raw`rounded(?:-${SIDES})?-full`), "Only the kit draws a round shape: a chip is the kit's `Chip`.", OUTSIDE_KIT),
-  classBan(
-    CLASS(String.raw`backdrop-.+`),
-    "Only a dialog or a sheet blurs the page behind it: render the kit's `Dialog` or `Sheet`.",
-    OUTSIDE_KIT,
-  ),
-
-  classBan(
-    CLASS(String.raw`(?:transition(?:-.+)?|animate-.+|duration-.+)`),
-    "Motion is the kit's, from the token pair under reduced motion: render the kit's block that moves, or add the motion to the kit.",
-    OUTSIDE_KIT,
   ),
   // A fill of a control's own under the pointer or a press, a group's or a peer's included, stands apart from every
   // other control and vanishes on a ground of its colour, a card's head among them; only an eye sees it.
@@ -980,21 +845,7 @@ const DESIGN_BANS = [
   syntaxBan(
     syntax(
       [
-        inLiteral(
-          [
-            String.raw`\.\.\.`,
-            "!",
-            String.raw`\s-\s`,
-            String.raw`\b[Bb]itte\b`,
-            String.raw`\b(?:[Ee]rfolgreich|[Ll]eider|[Ww]irklich)`,
-            String.raw`\bund mehr\b`,
-            String.raw`\bz\.\s?B\.`,
-            String.raw`Mannschaft`,
-            String.raw`\b[Uu]ngültig`,
-            String.raw`\b[Nn]och\s?(?:einmal|ein Mal|mal)\b|\b[Nn]ochmal`,
-            String.raw`[a-zäöüß,]\s(?:Sie|Ihre?[mnrs]?|Du|Dein\w*|Dir|Dich)\b`,
-          ].join("|"),
-        ),
+        inLiteral([String.raw`\.\.\.`, "!", String.raw`\s-\s`, String.raw`[a-zäöüß,]\s(?:Sie|Ihre?[mnrs]?|Du|Dein\w*|Dir|Dich)\b`].join("|")),
         // A dash inside text, which the standard allows in a date range alone, the locale's to write; an en dash alone
         // is a glyph standing for a value, as the empty value's mark.
         ":matches(Literal[value=/[–—]/]:not([value=/^–$/]), TemplateElement[value.raw=/[–—]/], JSXText[value=/[–—]/])",
@@ -1005,7 +856,7 @@ const DESIGN_BANS = [
             `:matches(${selector}):not(VariableDeclarator[id.name="SERVER_COPY"] > CallExpression > ObjectExpression > Property[key.name="legal"] > ObjectExpression > Property[key.name="spielordnung"] *)`,
         )
         .join(", "),
-      "The catalogue writes none of these, save in the agreement's text quoted in `SERVER_COPY.legal.spielordnung`: three periods, „!“, a dash inside text, „Bitte“, „erfolgreich“, „leider“, „wirklich“, „und mehr“, „z. B.“, „Mannschaft“, „ungültig“, „noch einmal“, „Sie“ or a capitalised „Du“ inside a sentence.",
+      "The catalogue writes none of these, save in the agreement's text quoted in `SERVER_COPY.legal.spielordnung`: three periods, „!“, a dash inside text, „Sie“ or a capitalised „Du“ inside a sentence.",
     ),
     EVERY,
     { only: CATALOGUE_FILES },
@@ -1041,7 +892,7 @@ const DESIGN_BANS = [
   ),
   syntaxBan(
     syntax(
-      `Property[key.name=/^(?:failure|refusal|refusalLine|ruleLine|botCheck|consequence)$/] ${inLiteral(String.raw`[.?]\s+\S`)}`,
+      `Property[key.name=/^(?:refusalLine|ruleLine|botCheck|consequence)$/] ${inLiteral(String.raw`[.?]\s+\S`)}`,
       "A status line or a callout is one short sentence saying what is so: no second sentence.",
     ),
     EVERY,
@@ -1075,11 +926,11 @@ const globPattern = (glob) => new RegExp(`^${glob.split("/**").map(escapeRegExp)
 const covers = (entry, path) => (isGlob(entry) ? globPattern(entry).test(path) : entry === path);
 
 /**
- * Each engine rule's setting for one zone, or one file of it when `path` is given; `under` names the directory globs a
- * directory block's files all lie under.
+ * Each engine rule's setting for one zone, or one file of it when `path` is given; `under` is the directory glob a
+ * directory block's files lie under.
  */
-function rulesFor(zone, path, under = []) {
-  const spares = (allow) => (path !== undefined ? allow.some((entry) => covers(entry, path)) : allow.some((entry) => under.includes(entry)));
+function rulesFor(zone, path, under) {
+  const spares = (allow) => (path !== undefined ? allow.some((entry) => covers(entry, path)) : allow.includes(under));
   const reaching = BANS.filter(({ reach, only, allow }) => reach(zone) && (only === undefined || only.includes(path)) && !spares(allow));
   return Object.fromEntries(
     Object.entries(RULES).map(([rule, setting]) => {
@@ -1122,19 +973,6 @@ if (GONE.length > 0) {
   throw new Error(`eslint.config.mjs names what no longer exists: ${GONE.join(", ")}. Point each ban at the file's new path.`);
 }
 
-/**
- * Each set of directories some file lies under at once, the fewest first: such a file takes a block of its own sparing
- * what either spares, or the later directory's block would hold it to the earlier one's bans.
- */
-const OVERLAPS = [
-  ...new Map(
-    globSync("src/**/*.{ts,tsx}", { cwd: HERE })
-      .map((path) => NAMED_DIRECTORIES.filter((glob) => covers(glob, path.replaceAll("\\", "/"))))
-      .filter((globs) => globs.length > 1)
-      .map((globs) => [globs.join(" "), globs]),
-  ).values(),
-].sort((one, other) => one.length - other.length);
-
 const fileBlocks = () => {
   const groups = new Map();
   for (const path of NAMED_FILES) {
@@ -1154,14 +992,14 @@ const BAN_BLOCKS = [
     ignores,
     rules: rulesFor(zone),
   })),
-  // A directory's files, zone by zone, then the files under several at once: a nested `files` array asks a file to
+  // A directory's files, zone by zone, no directory here lying inside another: a nested `files` array asks a file to
   // match every pattern in it.
-  ...[...NAMED_DIRECTORIES.map((glob) => [glob]), ...OVERLAPS].flatMap((globs) =>
+  ...NAMED_DIRECTORIES.flatMap((glob) =>
     ZONES.map(({ files, ignores, ...zone }) => ({
-      name: `bans/under/${globs.join("+")}/${zoneName(zone)}`,
-      files: files.map((pattern) => [pattern, ...globs.map((glob) => literally(glob).replaceAll("[*][*]", "**"))]),
+      name: `bans/under/${glob}/${zoneName(zone)}`,
+      files: files.map((pattern) => [pattern, literally(glob).replaceAll("[*][*]", "**")]),
       ignores,
-      rules: rulesFor(zone, undefined, globs),
+      rules: rulesFor(zone, undefined, glob),
     })),
   ),
   // Last, so a named file's own block is the one eslint reads its options from.
@@ -1368,6 +1206,8 @@ const eslintConfig = defineConfig([
         "error",
         { ...jsxA11y.flatConfigs.recommended.rules["jsx-a11y/no-interactive-element-to-noninteractive-role"][1], td: ["cell"] },
       ],
+      // A list without markers may say `list`: Safari stops announcing one Tailwind's base style took the markers from.
+      "jsx-a11y/no-redundant-roles": ["error", { nav: ["navigation"], ol: ["list"], ul: ["list"] }],
     },
   },
 

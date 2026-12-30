@@ -18,7 +18,6 @@ export const Code = {
   link_expired: "link_expired",
   address_change_taken: "address_change_taken",
   address_change_unchanged: "address_change_unchanged",
-  address_change_started_recently: "address_change_started_recently",
   address_change_nothing: "address_change_nothing",
   ansetzung_unanswerable: "ansetzung_unanswerable",
   ansetzung_vorschlag_past: "ansetzung_vorschlag_past",
@@ -34,7 +33,6 @@ export const Code = {
   grant_barred: "grant_barred",
   address_barred: "address_barred",
   grant_only_owner: "grant_only_owner",
-  grant_handover_waiting: "grant_handover_waiting",
   grant_not_in_effect: "grant_not_in_effect",
   bericht_not_played: "bericht_not_played",
   bericht_not_officiated: "bericht_not_officiated",
@@ -69,7 +67,7 @@ export const Code = {
   saison_span_below_spielplan: "saison_span_below_spielplan",
   spieltag_start_out_of_order: "spieltag_start_out_of_order",
   saison_start_taken_place: "saison_start_taken_place",
-  saison_start_austritt_stored: "saison_start_austritt_stored",
+  saison_outside_year: "saison_outside_year",
   registrierung_window_reaches_saison_start: "registrierung_window_reaches_saison_start",
   invitation_team_not_entered: "invitation_team_not_entered",
   choices_stale: "choices_stale",
@@ -122,15 +120,15 @@ export const Code = {
   schiedsrichter_retired: "schiedsrichter_retired",
   schiedsrichter_no_address: "schiedsrichter_no_address",
   schiedsrichter_address_only_per_change: "schiedsrichter_address_only_per_change",
-  ban_list_no_saison: "ban_list_no_saison",
   ban_list_admin: "ban_list_admin",
   spielplan_already_drawn: "spielplan_already_drawn",
   spielplan_gruppen_off_rules: "spielplan_gruppen_off_rules",
   spielplan_undraw_outside_its_window: "spielplan_undraw_outside_its_window",
+  spielplan_spiele_recorded: "spielplan_spiele_recorded",
   spielplan_berichte_submitted: "spielplan_berichte_submitted",
   spieltag_occupied: "spieltag_occupied",
   spieltag_occupied_by_the_resolution: "spieltag_occupied_by_the_resolution",
-  voided_results_stale: "voided_results_stale",
+  later_result_stands: "later_result_stands",
   kader_team_not_in_saison: "kader_team_not_in_saison",
   kader_full: "kader_full",
   kader_rolle_taken: "kader_rolle_taken",
@@ -142,12 +140,11 @@ export const Code = {
   state_forfeit_without_two_sides: "state_forfeit_without_two_sides",
   swap_not_a_swap: "swap_not_a_swap",
   swap_saison_started: "swap_saison_started",
-  austritt_before_saison_start: "austritt_before_saison_start",
+  swap_team_departed: "swap_team_departed",
+  austritt_before_spielplan: "austritt_before_spielplan",
   payload_refused: "payload_refused",
   body_unreadable: "body_unreadable",
-  wiring_unsupported: "wiring_unsupported",
-  wiring_seed_past_the_opening_round: "wiring_seed_past_the_opening_round",
-  wiring_gruppe_not_run: "wiring_gruppe_not_run",
+  gruppe_sides_fixed: "gruppe_sides_fixed",
   unhandled_crash: "unhandled_crash",
   stored_data_invalid: "stored_data_invalid",
 } as const;
@@ -214,58 +211,34 @@ export interface FLAcceptBewerbungPayload {
   version: number;
 }
 
-export type FLAddressChangeWaitsOn = (typeof FLAddressChangeWaitsOn)[keyof typeof FLAddressChangeWaitsOn];
-
-export const FLAddressChangeWaitsOn = {
-  previous_address: "previous_address",
-  new_address: "new_address",
-  waiting_period: "waiting_period",
-} as const;
-
-export type FLAddressChangeWay = (typeof FLAddressChangeWay)[keyof typeof FLAddressChangeWay];
-
-export const FLAddressChangeWay = {
-  account: "account",
-  waiting_period: "waiting_period",
-} as const;
-
 /**
- * The signed-in address's live change.
+ * The change an administrator started for the signed-in address.
  */
 export interface FLAccountAddressChangeOpen {
   effective_from: string | null;
   email: string;
-  expired: boolean;
-  /** @pattern ^[0-9a-fA-F]{24}$ */
-  id: string;
   valid_until: string | null;
-  waits_on: FLAddressChangeWaitsOn;
-  way: FLAddressChangeWay;
 }
 
-/**
- * The change pending on the signed-in address.
- */
 export interface FLAccountAddressChangeResponse {
   open: FLAccountAddressChangeOpen | null;
 }
 
 /**
- * Each choice's state where the account page was served, null where the record carried no evidence for it.
- *
- * A consent PATCH's precondition, echoed back as served, never a secret.
+ * A contact seat's three answers; the seat itself is held on Art. 6(1)(f) and asks none for the name.
  */
-export interface FLEinwilligungState {
-  media: string | null;
-  scope: string | null;
+export interface FLSeatChoices {
+  instagram_media: boolean;
+  website_media: boolean;
+  whatsapp: boolean;
 }
 
 export type FLKontaktSeat = (typeof FLKontaktSeat)[keyof typeof FLKontaktSeat];
 
 export const FLKontaktSeat = {
-  trainer: "trainer",
   ansprechperson: "ansprechperson",
   stellvertretung: "stellvertretung",
+  trainer: "trainer",
 } as const;
 
 /**
@@ -279,72 +252,32 @@ export interface FLAccountSeatPerson {
   seat: FLKontaktSeat;
 }
 
-export type FLKontaktKenntnisnahmeScope = (typeof FLKontaktKenntnisnahmeScope)[keyof typeof FLKontaktKenntnisnahmeScope];
-
-export const FLKontaktKenntnisnahmeScope = {
-  kontakt_data: "kontakt_data",
-  kontakt_data_whatsapp: "kontakt_data_whatsapp",
-} as const;
-
 /**
- * One pending application on which the address holds a confirmed contact seat, with its two choices to withdraw.
+ * One pending application on which the address holds a confirmed contact seat, with its choices to withdraw.
  *
  * Pending alone: an accepted application's seats are its season row's, listed under `seats`.
  */
 export interface FLAccountBewerbungSeatEinwilligung {
   /** @pattern ^[0-9a-fA-F]{24}$ */
   bewerbung_id: string;
-  evidence_state: FLEinwilligungState;
-  media: boolean;
+  einwilligung: FLSeatChoices;
   /** @minItems 1 */
   persons: FLAccountSeatPerson[];
   saison_id: string;
-  scope: FLKontaktKenntnisnahmeScope;
   /** @minItems 1 */
   seats: FLKontaktSeat[];
+  seats_asked: number;
   seats_confirmed: number;
 }
 
-export type FLEinwilligungScope = (typeof FLEinwilligungScope)[keyof typeof FLEinwilligungScope];
-
-export const FLEinwilligungScope = {
-  kader_public: "kader_public",
-  internal: "internal",
-} as const;
-
 /**
- * A person's own record's two consent choices.
+ * What a pupil lets the league publish, and where: four answers, each given and withdrawn alone.
  */
-export interface FLAccountEinwilligung {
-  media: boolean;
-  scope: FLEinwilligungScope;
-}
-
-export interface FLEinwilligungStatePayload {
-  media: string | null;
-  scope: string | null;
-}
-
-export type FLMediaTextVersion = "2026-11-media-1";
-
-export type FLNameTextVersion = "2026-12-name-2";
-
-/**
- * A pupil's two wordings: the name and the media switch.
- */
-export interface FLSpielerTextVersions {
-  media: FLMediaTextVersion;
-  scope: FLNameTextVersion;
-}
-
-/**
- * A pupil's or a registration's own two choices on their record.
- */
-export interface FLAccountEinwilligungPayload {
-  evidence_state: FLEinwilligungStatePayload;
-  media: boolean;
-  scope: FLEinwilligungScope;
-  text_versions: FLSpielerTextVersions;
+export interface FLPersonChoices {
+  instagram_media: boolean;
+  instagram_name: boolean;
+  website_media: boolean;
+  website_name: boolean;
 }
 
 /**
@@ -352,15 +285,24 @@ export interface FLAccountEinwilligungPayload {
  */
 export interface FLAccountRegistrierungEinwilligung {
   birth_date: string | null;
-  evidence_state: FLEinwilligungState;
+  einwilligung: FLPersonChoices;
   first_name: string;
   last_name: string;
-  media: boolean;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   registrierung_id: string;
   saison_id: string;
-  scope: FLEinwilligungScope;
   team_name: string | null;
+}
+
+/**
+ * A referee's five answers: a pupil's four, and WhatsApp, on which the league reaches a referee on a match's day.
+ */
+export interface FLSchiedsrichterChoices {
+  instagram_media: boolean;
+  instagram_name: boolean;
+  website_media: boolean;
+  website_name: boolean;
+  whatsapp: boolean;
 }
 
 export interface FLKontakt {
@@ -374,8 +316,7 @@ export interface FLKontakt {
 export interface FLAccountSchiedsrichterEinwilligung {
   birth_date: string | null;
   default_payment: number | null;
-  einwilligung: FLAccountEinwilligung;
-  evidence_state: FLEinwilligungState;
+  einwilligung: FLSchiedsrichterChoices;
   givable: boolean;
   kontakt: FLKontakt;
   /** @minLength 1 */
@@ -387,18 +328,16 @@ export interface FLAccountSchiedsrichterEinwilligung {
 }
 
 /**
- * One team season on which the address holds a confirmed contact seat: its WhatsApp and media choices, and what each held seat stores.
+ * One team season on which the address holds a confirmed contact seat: its choices, and what each held seat stores.
  *
  * Per season row and not per seat: one person holding two of a row's seats answers one choice for both.
  */
 export interface FLAccountSeatEinwilligung {
-  evidence_state: FLEinwilligungState;
+  einwilligung: FLSeatChoices;
   givable: boolean;
-  media: boolean;
   /** @minItems 1 */
   persons: FLAccountSeatPerson[];
   saison_id: string;
-  scope: FLKontaktKenntnisnahmeScope;
   /** @minItems 1 */
   seats: FLKontaktSeat[];
   /** @pattern ^[0-9a-fA-F]{24}$ */
@@ -412,8 +351,7 @@ export interface FLAccountSeatEinwilligung {
 export interface FLAccountSpielerEinwilligung {
   /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
   birth_date: string;
-  einwilligung: FLAccountEinwilligung;
-  evidence_state: FLEinwilligungState;
+  einwilligung: FLPersonChoices;
   /** @minLength 1 */
   first_name: string;
   last_name: string | null;
@@ -530,6 +468,7 @@ export const FLAction = {
   teamretired: "team.retired",
   teamreactivated: "team.reactivated",
   teamaustritt_entered: "team.austritt_entered",
+  teamaustritt_corrected: "team.austritt_corrected",
   teamseat_changed: "team.seat_changed",
   teamseat_objected: "team.seat_objected",
   teamseat_einwilligung_withdrawn: "team.seat_einwilligung_withdrawn",
@@ -553,6 +492,7 @@ export const FLAction = {
   spielereinwilligung_withdrawn: "spieler.einwilligung_withdrawn",
   schiedsrichtercreated: "schiedsrichter.created",
   schiedsrichterchanged: "schiedsrichter.changed",
+  schiedsrichterschein_seen: "schiedsrichter.schein_seen",
   schiedsrichterretired: "schiedsrichter.retired",
   schiedsrichterreactivated: "schiedsrichter.reactivated",
   schiedsrichterobjected: "schiedsrichter.objected",
@@ -564,8 +504,6 @@ export const FLAction = {
   grantadded: "grant.added",
   grantremoved: "grant.removed",
   grantaddition_withdrawn: "grant.addition_withdrawn",
-  granthandover_started: "grant.handover_started",
-  granthandover_withdrawn: "grant.handover_withdrawn",
   granthandover_completed: "grant.handover_completed",
   grantaddress_change_started: "grant.address_change_started",
   grantaddress_switched: "grant.address_switched",
@@ -607,6 +545,7 @@ export interface FLActionLogEntry {
   id: string;
   label: string | null;
   saison_id: string | null;
+  schiedsrichter: string | null;
   spiel_nr: number | null;
   team: string | null;
 }
@@ -727,6 +666,13 @@ export interface FLOutboxStatus {
   readonly undeliverable: boolean;
 }
 
+export type FLAddressChangeWaitsOn = (typeof FLAddressChangeWaitsOn)[keyof typeof FLAddressChangeWaitsOn];
+
+export const FLAddressChangeWaitsOn = {
+  new_address: "new_address",
+  waiting_period: "waiting_period",
+} as const;
+
 /**
  * One live change, with both its addresses.
  */
@@ -784,12 +730,10 @@ export interface FLAddressChangeAnswerPayload {
 }
 
 /**
- * The answer recorded, and no new address: the notices an effect owes are queued, never answered.
+ * The answer recorded, and no new address.
  */
 export interface FLAddressChangeAnswerResponse {
-  address: string | null;
   answer: FLAddressChangeAnswer;
-  effective: boolean;
   effective_from: string | null;
 }
 
@@ -823,36 +767,10 @@ export const FLAddressChangeEndKind = {
 /**
  * The new mailbox's link to confirm an address change, minted at the hand-out into the change's `token_hashes`.
  */
-export interface FLAddressChangeLinkData {
-  holder: FLAdminTier | null;
-  kind: "address_change_link";
-  way: FLAddressChangeWay;
-}
-
-export interface FLAddressChangeMovesDonePayload {
-  /**
-   * @minItems 1
-   * @maxItems 1024
-   * @items.pattern ^[0-9a-fA-F]{24}$
-   */
-  ids: string[];
-}
-
-export interface FLAddressChangeOpenMove {
-  /** @pattern ^[0-9a-fA-F]{24}$ */
-  id: string;
-  new: string;
-  old: string;
-}
-
-/**
- * The sign-in accounts the effects still owe to carry, server to server alone: each names two addresses.
- *
- * A page at a time; a full page means more wait.
- */
-export interface FLAddressChangeMovesResponse {
-  moves: FLAddressChangeOpenMove[];
-}
+export const FLAddressChangeLinkDataValue = {
+  kind: "address_change_link",
+} as const;
+export type FLAddressChangeLinkData = typeof FLAddressChangeLinkDataValue;
 
 export type FLAddressChangeNewState = (typeof FLAddressChangeNewState)[keyof typeof FLAddressChangeNewState];
 
@@ -864,32 +782,12 @@ export const FLAddressChangeNewState = {
 } as const;
 
 /**
- * The address on file's mail about an address change, its link minted at the hand-out into `stop.token_hashes`.
- *
- * On the person's own `account` way the link confirms or declines the change before the new mailbox is asked, and once
- * it confirmed, stops the change; on the lost-mailbox way it stops the change.
+ * The address on file's mail about an address change, its stop link minted at the hand-out into `stop.token_hashes`.
  */
-export interface FLAddressChangeNoticeData {
-  holder: FLAdminTier | null;
-  kind: "address_change_notice";
-  way: FLAddressChangeWay;
-}
-
-export type FLAddressChangePreviousState = (typeof FLAddressChangePreviousState)[keyof typeof FLAddressChangePreviousState];
-
-export const FLAddressChangePreviousState = {
-  release_open: "release_open",
-  release_expired: "release_expired",
-  open: "open",
-  waiting_period: "waiting_period",
+export const FLAddressChangeNoticeDataValue = {
+  kind: "address_change_notice",
 } as const;
-
-/**
- * The stop recorded, and no new address.
- */
-export interface FLAddressChangeStopResponse {
-  address: string | null;
-}
+export type FLAddressChangeNoticeData = typeof FLAddressChangeNoticeDataValue;
 
 /**
  * One pass over the live changes whose step lapsed or whose waiting time ended; a pass the deadline cut leaves the rest due.
@@ -921,10 +819,8 @@ export interface FLAddressChangeViewEnded {
   /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
   ended_on: string;
   kind: FLAddressChangeEndKind;
-  released_on: string | null;
   side: FLAddressChangeViewEndedSide;
   state: "ended";
-  way: FLAddressChangeWay;
 }
 
 /**
@@ -936,22 +832,34 @@ export interface FLAddressChangeViewNew {
   email: string | null;
   side: "new";
   state: FLAddressChangeNewState;
-  way: FLAddressChangeWay;
 }
 
 /**
- * What the address on file's link opens: the step the change waits on, never whether the new mailbox could confirm it.
+ * What the address on file's link opens while the change stands: the stop.
  */
 export interface FLAddressChangeViewPrevious {
   effective_from: string | null;
-  email: string | null;
-  released_on: string | null;
+  email: string;
   side: "previous";
-  state: FLAddressChangePreviousState;
-  way: FLAddressChangeWay;
+  state: "open";
 }
 
 export type FLAddressChangeWaitingPeriodDays = 7;
+
+export type FLAddressCodeDataMailbox = (typeof FLAddressCodeDataMailbox)[keyof typeof FLAddressCodeDataMailbox];
+
+export const FLAddressCodeDataMailbox = {
+  previous: "previous",
+  new: "new",
+} as const;
+
+/**
+ * The code either mailbox of a person's own address change is mailed.
+ */
+export interface FLAddressCodeData {
+  kind: "address_code";
+  mailbox: FLAddressCodeDataMailbox;
+}
 
 export interface FLAddressPayload {
   /**
@@ -980,6 +888,8 @@ export interface FLAddressPayload {
 }
 
 export type FLAdminWindowHours = 24;
+
+export type FLAufstellungDueDays = 1;
 
 /**
  * One pupil a club fields in one match: on the pitch from the start, or on the bench.
@@ -1036,6 +946,8 @@ export interface FLAufstellungLast {
   spieler: FLAufstellungEntry[];
 }
 
+export type FLAufstellungLockHours = 1;
+
 export type FLAufstellungPhase = (typeof FLAufstellungPhase)[keyof typeof FLAufstellungPhase];
 
 export const FLAufstellungPhase = {
@@ -1082,6 +994,7 @@ export interface FLSpielMailAnsetzung {
   /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
   date: string;
   spielort: string | null;
+  spielort_note: string | null;
   team1: string;
   team2: string;
   /** @pattern ^([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]$ */
@@ -1100,6 +1013,8 @@ export interface FLAufstellungReminderData {
   /** @pattern ^[0-9a-fA-F]{24}$ */
   team_id: string;
 }
+
+export type FLAufstellungReminderDays = 2;
 
 export type FLSpielerPosition = (typeof FLSpielerPosition)[keyof typeof FLSpielerPosition];
 
@@ -1157,13 +1072,14 @@ export const FLSonderereignis = {
 } as const;
 
 /**
- * The venue as the public reads serve it: which ground, its current name and where to find it, without the rent.
+ * The venue as the public reads serve it: which ground, its current name, where to find it and what to know there, without the rent.
  */
 export interface FLSpielortFieldPublic {
   /** @minLength 1 */
   maps_query: string;
   /** @minLength 1 */
   name: string;
+  note: string | null;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   spielort_id: string;
 }
@@ -1299,7 +1215,7 @@ export interface FLAustrittNoticeData {
 }
 
 /**
- * The exit as an administrator writes it, the reason bounded once the whitespace at its edges is stripped.
+ * The exit as an administrator writes or corrects it, on the row's `version` the page read.
  */
 export interface FLAustrittPayload {
   /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
@@ -1311,6 +1227,8 @@ export interface FLAustrittPayload {
    */
   reason: string;
   type: FLAustrittType;
+  /** @minimum 0 */
+  version: number;
 }
 
 export type FLAuthFactor = (typeof FLAuthFactor)[keyof typeof FLAuthFactor];
@@ -1325,11 +1243,12 @@ export const FLAuthFactor = {
  */
 export interface FLBanData {
   ban_reason: string;
-  barred_until_saison_id: string;
   kind: "ban";
+  /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
+  last_day: string;
 }
 
-export type FLBanDurationSaisons = 5;
+export type FLBanDurationYears = 5;
 
 /**
  * One ban as the list serves it.
@@ -1339,15 +1258,12 @@ export interface FLBanListRow {
   address: string;
   /** @minLength 1 */
   ban_reason: string;
-  /**
-   * @minLength 4
-   * @maxLength 4
-   */
-  barred_until_saison_id: string;
   /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
   created_at: string;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   id: string;
+  /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
+  last_day: string;
 }
 
 /**
@@ -1416,12 +1332,13 @@ export interface FLBewerbungKader {
 }
 
 /**
- * What a seat's person answered, as the team editor reads it: the day they confirmed and their two choices, never the evidence.
+ * What a seat's person answered, as the team editor reads it: the day they confirmed and their choices, never the evidence.
  */
 export interface FLKontaktKenntnisnahmeAdmin {
   confirmed_at: string | null;
-  media: boolean;
-  scope: FLKontaktKenntnisnahmeScope;
+  instagram_media: boolean;
+  website_media: boolean;
+  whatsapp: boolean;
 }
 
 /**
@@ -1522,11 +1439,11 @@ export interface FLBewerbung {
 }
 
 /**
- * A decline, to one person of the application, with the administrator's reason verbatim.
+ * A decline, to one person of the application.
  */
 export interface FLBewerbungAbsageData {
   kind: "bewerbung_absage";
-  reason: string;
+  reason: string | null;
   saison_id: string;
   /** @minItems 1 */
   seats: FLKontaktSeat[];
@@ -1578,31 +1495,24 @@ export interface FLBewerbungEinwilligungDeclined {
   token: string;
 }
 
-export type FLWhatsappTextVersion = "2026-12-whatsapp-2";
+export type FLSeatTextVersion = "2027-01-kontakt-1";
 
 /**
- * A contact seat's two wordings: the WhatsApp switch and the media switch.
- */
-export interface FLSeatTextVersions {
-  media: FLMediaTextVersion;
-  scope: FLWhatsappTextVersion;
-}
-
-/**
- * One person's consent for one seat: their own birthdate, their two choices and the wording they saw.
+ * One person's answer for one seat: their own birthdate, their choices and the wording they saw.
  */
 export interface FLBewerbungEinwilligungGiven {
   answer: "given";
   /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
   birth_date: string;
-  media: boolean;
-  text_versions: FLSeatTextVersions;
+  instagram_media: boolean;
+  text_version: FLSeatTextVersion;
   /**
    * @minLength 1
    * @maxLength 128
    * @pattern ^[^\x00\n\v\f\r\u0085\u2028\u2029]*$
    */
   token: string;
+  website_media: boolean;
   whatsapp: boolean;
 }
 
@@ -1758,16 +1668,16 @@ export interface FLBewerbungKontaktSeatPayload {
   /**
    * @minLength 1
    * @maxLength 80
-   * @pattern ^\p{L}[\p{L}\-' ]*$
+   * @pattern ^\s*\p{L}[\p{L}\p{M}\-\u2010\u2011\u2013'\u2019\u2018\u02bc\u00b4`.\s]*$
    */
   first_name: string;
   /**
    * @minLength 1
    * @maxLength 80
-   * @pattern ^\p{L}[\p{L}\-' ]*$
+   * @pattern ^\s*\p{L}[\p{L}\p{M}\-\u2010\u2011\u2013'\u2019\u2018\u02bc\u00b4`.\s]*$
    */
   last_name: string;
-  /** @pattern ^([+]?[ 0-9\-().]{2,19}[0-9])$ */
+  /** @pattern ^([+]?[ 0-9\-()./]{2,19}[0-9])$ */
   phone: string;
   /** @minimum 0 */
   version: number;
@@ -1792,16 +1702,16 @@ export interface FLBewerbungKontaktpersonPayload {
   /**
    * @minLength 1
    * @maxLength 80
-   * @pattern ^\p{L}[\p{L}\-' ]*$
+   * @pattern ^\s*\p{L}[\p{L}\p{M}\-\u2010\u2011\u2013'\u2019\u2018\u02bc\u00b4`.\s]*$
    */
   first_name: string;
   /**
    * @minLength 1
    * @maxLength 80
-   * @pattern ^\p{L}[\p{L}\-' ]*$
+   * @pattern ^\s*\p{L}[\p{L}\p{M}\-\u2010\u2011\u2013'\u2019\u2018\u02bc\u00b4`.\s]*$
    */
   last_name: string;
-  /** @pattern ^([+]?[ 0-9\-().]{2,19}[0-9])$ */
+  /** @pattern ^([+]?[ 0-9\-()./]{2,19}[0-9])$ */
   phone: string;
 }
 
@@ -1848,6 +1758,7 @@ export interface FLBewerbungListRow {
   name: string;
   new_school: boolean;
   objected: boolean;
+  seats_asked: number;
   seats_confirmed: number;
   shorthand: string | null;
   status: FLBewerbungStatus;
@@ -1865,8 +1776,7 @@ export interface FLBewerbungListRow {
  * A contact's Widerspruch, to the Ansprechperson, naming the seats it emptied.
  */
 export interface FLBewerbungObjectionData {
-  /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
-  deadline: string;
+  deadline: string | null;
   /** @minItems 1 */
   declined: FLKontaktSeat[];
   kind: "bewerbung_objection";
@@ -1906,6 +1816,7 @@ export interface FLBewerbungSingleResponse {
   lapses_on: string | null;
   name: string;
   saison: FLBewerbungEntryOffer;
+  seats_asked: number;
   seats_confirmed: number;
   shorthand: string | null;
 }
@@ -2026,24 +1937,35 @@ export interface FLDeletionNoticeData {
   saison_id: string | null;
 }
 
-export type FLNameKaderWebsiteTextVersion = "2026-11-name-kader-1";
+export type FLEinwilligungChoice = (typeof FLEinwilligungChoice)[keyof typeof FLEinwilligungChoice];
 
-export type FLEinwilligungTextVersion = FLWhatsappTextVersion | FLNameTextVersion | FLNameKaderWebsiteTextVersion | FLMediaTextVersion;
-
-export type FLWithdrawalChoice = (typeof FLWithdrawalChoice)[keyof typeof FLWithdrawalChoice];
-
-export const FLWithdrawalChoice = {
-  name: "name",
+export const FLEinwilligungChoice = {
+  website_name: "website_name",
+  website_media: "website_media",
+  instagram_name: "instagram_name",
+  instagram_media: "instagram_media",
   whatsapp: "whatsapp",
-  media: "media",
 } as const;
+
+export type FLSpielerTextVersion = "2027-01-spieler-1";
+
+export type FLSchiedsrichterTextVersion = "2027-01-schiedsrichter-1";
+
+export type FLEinwilligungTextVersion =
+  | FLSpielerTextVersion
+  | FLSchiedsrichterTextVersion
+  | FLSeatTextVersion
+  | "2026-12-whatsapp-2"
+  | "2026-11-media-1"
+  | "2026-12-name-2"
+  | "2026-11-name-kader-1";
 
 /**
  * The address a mail came from and what it withdraws, which an administrator enters: it withholds and never grants.
  */
 export interface FLEinwilligungWithdrawalPayload {
   /** @minItems 1 */
-  choices: FLWithdrawalChoice[];
+  choices: FLEinwilligungChoice[];
   /**
    * Its domain, after the last `@`, in ASCII alone, an international one in punycode; else `email_not_accepted`.
    * @maxLength 254
@@ -2056,11 +1978,11 @@ export interface FLEinwilligungWithdrawalPayload {
  * Per kind of record at the address, the choices the entry ends there, empty where it ends none; never a record itself.
  */
 export interface FLEinwilligungWithdrawalReport {
-  bewerbung_seats: FLWithdrawalChoice[];
-  kontakt_seats: FLWithdrawalChoice[];
-  registrierungen: FLWithdrawalChoice[];
-  schiedsrichter: FLWithdrawalChoice[];
-  spieler: FLWithdrawalChoice[];
+  bewerbung_seats: FLEinwilligungChoice[];
+  kontakt_seats: FLEinwilligungChoice[];
+  registrierungen: FLEinwilligungChoice[];
+  schiedsrichter: FLEinwilligungChoice[];
+  spieler: FLEinwilligungChoice[];
 }
 
 /**
@@ -2107,10 +2029,9 @@ export interface FLErasurePayload {
 }
 
 /**
- * One pass of the season-after rule: what it erased and whom it passed over; a pass the deadline cut leaves the rest due.
+ * One pass of the pupils' deletion: what it erased and whom it passed over; a pass the deadline cut leaves the rest due.
  */
 export interface FLErasureSweepResponse {
-  completed_saison_id: string | null;
   failed: number;
   registrierungen: number;
   saison_spieler: number;
@@ -2204,11 +2125,6 @@ export interface FLGrantData {
   stage: FLGrantNoticeStage;
 }
 
-export interface FLGrantHandoverPassResponse {
-  /** @minimum 0 */
-  handed_over: number;
-}
-
 /**
  * The address a removal or a withdrawal took the grant from, as the sign-in folds it.
  */
@@ -2225,7 +2141,6 @@ export interface FLGrantRow {
   effective_from: string;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   id: string;
-  owner_from: string | null;
 }
 
 export type FLGrantWaitHours = 24;
@@ -2238,12 +2153,14 @@ export interface FLGrantsListResponse {
 }
 
 /**
- * One team's live link as it is served: never its hash.
+ * One team's live link as the administration reads it.
  */
 export interface FLInvitation {
   /** @pattern ^[0-9a-fA-F]{24}$ */
   id: string;
   sent_at: string | null;
+  /** @minLength 1 */
+  token: string;
 }
 
 /**
@@ -2254,6 +2171,8 @@ export interface FLInvitationData {
   replaces_mailed_link: boolean;
   saison_id: string;
   team: string;
+  /** @minLength 1 */
+  token: string;
 }
 
 export type FLInvitationSkipReason = (typeof FLInvitationSkipReason)[keyof typeof FLInvitationSkipReason];
@@ -2292,14 +2211,6 @@ export interface FLInvitationMailPayload {
 export interface FLInvitationMailResponse {
   /** @minimum 0 */
   mailed: number;
-}
-
-/**
- * A freshly minted registration link, and the only answer that ever carries its raw value: no later read recovers it.
- */
-export interface FLInvitationMintResponse {
-  /** @minLength 1 */
-  token: string;
 }
 
 export type FLSpielerStufe = (typeof FLSpielerStufe)[keyof typeof FLSpielerStufe];
@@ -2353,6 +2264,7 @@ export const FLKaderNoticeDataKind = {
  */
 export interface FLKaderNoticeData {
   kind: FLKaderNoticeDataKind;
+  released: boolean;
   saison_id: string;
   team: string;
 }
@@ -2595,16 +2507,16 @@ export interface FLKontaktSeatPayload {
   /**
    * @minLength 1
    * @maxLength 80
-   * @pattern ^\p{L}[\p{L}\-' ]*$
+   * @pattern ^\s*\p{L}[\p{L}\p{M}\-\u2010\u2011\u2013'\u2019\u2018\u02bc\u00b4`.\s]*$
    */
   first_name: string;
   /**
    * @minLength 1
    * @maxLength 80
-   * @pattern ^\p{L}[\p{L}\-' ]*$
+   * @pattern ^\s*\p{L}[\p{L}\p{M}\-\u2010\u2011\u2013'\u2019\u2018\u02bc\u00b4`.\s]*$
    */
   last_name: string;
-  /** @pattern ^([+]?[ 0-9\-().]{2,19}[0-9])$ */
+  /** @pattern ^([+]?[ 0-9\-()./]{2,19}[0-9])$ */
   phone: string;
   trainer_is_also?: FLTrainerAlso | null;
   /** @minimum 0 */
@@ -2754,7 +2666,7 @@ export interface FLLandingCounts {
 }
 
 /**
- * Once all four places are in: places one to four in their order.
+ * Once the final has its winner and nothing of the Finale is left to play: places one to four in their order.
  */
 export interface FLLandingDecided {
   forfeit_ergebnis: FLSaisonForfeitErgebnis;
@@ -2839,6 +2751,7 @@ export interface FLOpenRegistrierung {
  * One team's pending registrations for one season, newest first.
  */
 export interface FLOpenRegistrierungenResponse {
+  invitation_token: string | null;
   kader_room: FLKaderRoom;
   registrierungen: FLOpenRegistrierung[];
   saison_id: string;
@@ -2892,20 +2805,23 @@ export interface FLWithdrawalNoticeSeat {
 export type FLWithdrawalNoticeChoice = (typeof FLWithdrawalNoticeChoice)[keyof typeof FLWithdrawalNoticeChoice];
 
 export const FLWithdrawalNoticeChoice = {
-  name: "name",
+  website_media: "website_media",
+  instagram_name: "instagram_name",
+  instagram_media: "instagram_media",
   whatsapp: "whatsapp",
-  media: "media",
 } as const;
 
 /**
  * Every holder's word that a person ended a consent a holder carries out by hand.
  */
 export interface FLWithdrawalNoticeData {
+  as_schiedsrichter: boolean;
   erased: boolean;
   kind: "withdrawal_notice";
   name: string;
   phone: string | null;
   seat: FLWithdrawalNoticeSeat | null;
+  whatsapp_elsewhere: boolean;
   /** @minItems 1 */
   withdrawn: FLWithdrawalNoticeChoice[];
   /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
@@ -2951,10 +2867,11 @@ export interface FLSpielRequestData {
   deadline: string;
   kind: FLSpielRequestDataKind;
   /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
-  kostenbeitrag_due_on: string;
-  kostenbeitrag_mietpreis: number;
-  kostenbeitrag_payment: number | null;
+  kostenanteil_due_on: string;
+  kostenanteil_mietpreis: number;
+  kostenanteil_payment: number | null;
   moved_from: FLSpielMailAppointment | null;
+  reinstated: boolean;
   saison_id: string;
   spiel_nr: number;
   team: string;
@@ -2965,13 +2882,13 @@ export interface FLSpielRequestData {
 /**
  * A club's share of a fixture's costs after a change, its half of the booked referee's fee included.
  */
-export interface FLSpielKostenbeitragData {
+export interface FLSpielKostenanteilData {
   ansetzung: FLSpielMailAnsetzung;
-  kind: "spiel_kostenbeitrag";
+  kind: "spiel_kostenanteil";
   /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
-  kostenbeitrag_due_on: string;
-  kostenbeitrag_mietpreis: number;
-  kostenbeitrag_payment: number;
+  kostenanteil_due_on: string;
+  kostenanteil_mietpreis: number;
+  kostenanteil_payment: number;
   spiel_nr: number;
   team: string;
 }
@@ -2984,6 +2901,7 @@ export interface FLSpielEinteilungData {
   kind: "spiel_einteilung";
   moved_from: FLSpielMailAppointment | null;
   payment: number;
+  reinstated: boolean;
 }
 
 /**
@@ -3078,17 +2996,6 @@ export interface FLSpielAwardedData {
 }
 
 /**
- * A club's word that a save deleted its match's result, a change to an earlier match having changed who plays it.
- */
-export interface FLSpielErgebnisVoidedData {
-  caused_by_spiel_nr: number;
-  kind: "spiel_ergebnis_voided";
-  spiel: FLSpielMailEntry;
-  spiel_nr: number;
-  voided: FLSpielMailErgebnis | null;
-}
-
-/**
  * A pupil's confirmation link, owed by the submission or a corrected address.
  */
 export interface FLRegistrierungLinkData {
@@ -3097,6 +3004,19 @@ export interface FLRegistrierungLinkData {
   kind: "registrierung_confirmation";
   saison_id: string;
   team: string;
+}
+
+/**
+ * The two signatories' weekly word that confirmed pupils wait for the team's answer, and where it is given, signed in.
+ */
+export interface FLRegistrierungReminderData {
+  kind: "registrierung_reminder";
+  saison_id: string;
+  team: string;
+  /** @pattern ^[0-9a-fA-F]{24}$ */
+  team_id: string;
+  /** @minimum 1 */
+  waiting: number;
 }
 
 export type FLRegistrierungDecisionReason = "other_person";
@@ -3168,6 +3088,7 @@ export interface FLOutboxHandout {
   attempt: number;
   data:
     | FLSignInCodeData
+    | FLAddressCodeData
     | FLPasskeyData
     | FLAccountErasureData
     | FLBanData
@@ -3179,7 +3100,7 @@ export interface FLOutboxHandout {
     | FLAddressChangeDiscardedData
     | FLSchiedsrichterConfirmationData
     | FLSpielRequestData
-    | FLSpielKostenbeitragData
+    | FLSpielKostenanteilData
     | FLSpielEinteilungData
     | FLSpielMovedData
     | FLSpielNoticeData
@@ -3189,10 +3110,10 @@ export interface FLOutboxHandout {
     | FLAufstellungReminderData
     | FLBerichtReminderData
     | FLSpielAwardedData
-    | FLSpielErgebnisVoidedData
     | FLAustrittNoticeData
     | FLAustrittDepartedData
     | FLRegistrierungLinkData
+    | FLRegistrierungReminderData
     | FLRegistrierungAbsageData
     | FLKaderNoticeData
     | FLKaderReleaseData
@@ -3211,6 +3132,13 @@ export interface FLOutboxHandout {
   secret: string | null;
   to: string;
   token: string | null;
+}
+
+/**
+ * When the calling drain began: a mail handed back since then waits for the next drain, so each drain tries a mail once.
+ */
+export interface FLOutboxHandoutPayload {
+  began_at: string;
 }
 
 /**
@@ -3267,7 +3195,7 @@ export type FLOutboxRetentionDays = 30;
  * One mail of the sign-in library, owed to the address it names.
  */
 export interface FLOutboxSignInPayload {
-  data: FLSignInCodeData | FLPasskeyData | FLAccountErasureData | FLDeletionNoticeData;
+  data: FLSignInCodeData | FLAddressCodeData | FLPasskeyData | FLAccountErasureData | FLDeletionNoticeData;
   secret: string | null;
   /**
    * @minLength 1
@@ -3298,6 +3226,7 @@ export interface FLOverviewBewerbungRow {
   bewerbung_id: string;
   kind: FLOverviewBewerbungRowKind;
   name: string;
+  seats_asked: number;
   seats_confirmed: number;
 }
 
@@ -3327,11 +3256,12 @@ export interface FLOverviewFaultPlatz {
 export type FLOverviewFaultWiringReason = (typeof FLOverviewFaultWiringReason)[keyof typeof FLOverviewFaultWiringReason];
 
 export const FLOverviewFaultWiringReason = {
+  result_stands: "result_stands",
   wiring: "wiring",
 } as const;
 
 /**
- * Wiring of the bracket the season cannot hold, whatever its shape.
+ * Wiring of the bracket the season cannot hold, whatever its shape, or a result standing where the bracket names another club.
  */
 export interface FLOverviewFaultWiring {
   reason: FLOverviewFaultWiringReason;
@@ -3408,6 +3338,7 @@ export interface FLSpielortField {
   mietpreis: number;
   /** @minLength 1 */
   name: string;
+  note: string | null;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   spielort_id: string;
 }
@@ -3460,6 +3391,7 @@ export type FLOverviewCardName = (typeof FLOverviewCardName)[keyof typeof FLOver
 export const FLOverviewCardName = {
   due: "due",
   ergebnisse: "ergebnisse",
+  teams: "teams",
   dates: "dates",
   bewerbungen: "bewerbungen",
 } as const;
@@ -3694,8 +3626,6 @@ export interface FLOwnSaisonsResponse {
   saisons: FLSaisonFrameEntry[];
 }
 
-export type FLOwnerWaitDays = 7;
-
 export type FLPassFetchTimeoutMs = 65000;
 
 /**
@@ -3841,19 +3771,6 @@ export interface FLSpielTeamFieldPayload {
   tore: number | null;
 }
 
-/**
- * A later fixture's stored result that a save deletes: its ground score, its shoot-out and a forfeit, each null where it held none.
- */
-export interface FLSpielVoidedErgebnis {
-  /** @pattern ^[0-9a-fA-F]{24}$ */
-  spiel_id: string;
-  /** @exclusiveMinimum 0 */
-  spiel_nr: number;
-  voided_elfmeterschiessen: FLSpielElfmeterschiessen | null;
-  voided_ergebnis: string | null;
-  voided_sonderereignis: FLSonderereignis | null;
-}
-
 export interface FLPatchSpielDataPayload {
   date: string | null;
   elfmeterschiessen: FLSpielElfmeterschiessenPayload | null;
@@ -3861,28 +3778,25 @@ export interface FLPatchSpielDataPayload {
   sonderereignis: FLSonderereignis | null;
   spielort: FLSpielortFieldPayload | null;
   team1: FLSpielTeamFieldPayload | null;
-  team1_quelle: FLSpielQuelle | null;
   team2: FLSpielTeamFieldPayload | null;
-  team2_quelle: FLSpielQuelle | null;
   time: string | null;
   /** @minimum 0 */
   version: number;
-  voided_ergebnisse?: FLSpielVoidedErgebnis[];
 }
 
 /**
- * The numbers of every fixture the save moved beyond its own edit, the results it destroyed, and the fixture's `version` after it.
+ * What the save moved beyond its own edit, and the fixture's `version` after it.
  *
  * `advanced_to` numbers the fixtures the bracket resolution rewrote and `released_sides` those that gave up a side for
- * this Spieltag; `voided_ergebnisse` is the set a save names back to delete those results.
+ * this Spieltag, and `spieltag_ends` is the Spieltag's new last day where the fixture's day moved it.
  */
 export interface FLPatchSpielDataResponse {
   /** @items.exclusiveMinimum 0 */
   advanced_to: number[];
   /** @items.exclusiveMinimum 0 */
   released_sides: number[];
+  spieltag_ends: string | null;
   version: number;
-  voided_ergebnisse: FLSpielVoidedErgebnis[];
 }
 
 /**
@@ -3896,7 +3810,7 @@ export interface FLPatchSpielerSaisonPayload {
   /**
    * @minLength 1
    * @maxLength 80
-   * @pattern ^\p{L}[\p{L}\-' ]*$
+   * @pattern ^\s*\p{L}[\p{L}\p{M}\-\u2010\u2011\u2013'\u2019\u2018\u02bc\u00b4`.\s]*$
    */
   first_name: string;
   last_name: string | null;
@@ -3917,6 +3831,7 @@ export interface FLPatchSpielortPayload {
    * @maxLength 120
    */
   name: string;
+  note: string | null;
   /** @minimum 0 */
   version: number;
 }
@@ -4081,13 +3996,13 @@ export interface FLPostRegistrierungPayload {
   /**
    * @minLength 1
    * @maxLength 80
-   * @pattern ^\p{L}[\p{L}\-' ]*$
+   * @pattern ^\s*\p{L}[\p{L}\p{M}\-\u2010\u2011\u2013'\u2019\u2018\u02bc\u00b4`.\s]*$
    */
   first_name: string;
   /**
    * @minLength 1
    * @maxLength 80
-   * @pattern ^\p{L}[\p{L}\-' ]*$
+   * @pattern ^\s*\p{L}[\p{L}\p{M}\-\u2010\u2011\u2013'\u2019\u2018\u02bc\u00b4`.\s]*$
    */
   last_name: string;
   nummer: string | null;
@@ -4137,6 +4052,7 @@ export interface FLPostSpielortPayload {
    * @maxLength 120
    */
   name: string;
+  note: string | null;
 }
 
 /**
@@ -4205,20 +4121,22 @@ export interface FLRegistrierungAdmitPayload {
 }
 
 /**
- * One pupil's own answer: their date of birth and the two consents.
+ * One pupil's own answer: their date of birth and their choices.
  */
 export interface FLRegistrierungConfirmationPayload {
   /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
   birth_date: string;
-  media: boolean;
-  scope: FLEinwilligungScope;
-  text_versions: FLSpielerTextVersions;
+  instagram_media: boolean;
+  instagram_name: boolean;
+  text_version: FLSpielerTextVersion;
   /**
    * @minLength 1
    * @maxLength 128
    * @pattern ^[^\x00\n\v\f\r\u0085\u2028\u2029]*$
    */
   token: string;
+  website_media: boolean;
+  website_name: boolean;
 }
 
 /**
@@ -4231,7 +4149,7 @@ export interface FLRegistrierungConfirmationViewConfirmed {
 }
 
 /**
- * A standing link: what the pupil registered for, until when, and the age bounds their answer is judged by.
+ * A standing link: what the pupil registered for and under which name, until when, and the age bounds their answer is judged by.
  */
 export interface FLRegistrierungConfirmationViewValid {
   /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
@@ -4239,6 +4157,8 @@ export interface FLRegistrierungConfirmationViewValid {
   /** @exclusiveMinimum 0 */
   maximum_age: number;
   minimum_age: number;
+  /** @minLength 1 */
+  published_name: string;
   returning: boolean;
   saison_id: string;
   /** @minLength 1 */
@@ -4256,6 +4176,8 @@ export interface FLRegistrierungDeclinePayload {
 }
 
 export type FLRegistrierungMinAgeYears = 16;
+
+export type FLRegistrierungReminderDays = 3;
 
 /**
  * Why the administration removes a picture, which the photo's person or the club's contact people are told.
@@ -4442,6 +4364,8 @@ export interface FLSpielplanShape {
  * A season's Spielplan as every write judges it: the matchdays and fixtures it holds, counted per read, and the draw's day.
  */
 export interface FLSaisonDrawn {
+  /** @minimum 0 */
+  booked: number;
   /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
   generated_at: string;
   /** @minimum 0 */
@@ -4562,8 +4486,8 @@ export interface FLStagesSpieltag {
  * One season as its stages, with no match but its opening one, and until its activation with none of its draw.
  *
  * `opening_spiel` is the one the landing serves, null while no group match is dated and until the activation, as
- * `drawn_on` and every matchday are; `now` is null once nothing is left to play, and `podium` until all four places
- * are in.
+ * `drawn_on` and every matchday are; `now` is null once nothing is left to play, and `podium` until the season is
+ * decided.
  */
 export interface FLSaisonStagesResponse {
   bewerbung: FLStagesBewerbung | null;
@@ -4610,14 +4534,9 @@ export interface FLSaisonsAdminRefusals {
 }
 
 /**
- * Every season, with the id the next create mints and why a create would be refused now.
+ * Every season, and why a create would be refused now.
  */
 export interface FLSaisonsAdminListResponse {
-  /**
-   * @minLength 4
-   * @maxLength 4
-   */
-  next_saison_id: string;
   refusals: FLSaisonsAdminRefusals;
   saisons: FLSaisonAdminListed[];
 }
@@ -4630,31 +4549,16 @@ export const FLScheinState = {
 } as const;
 
 /**
- * A referee's two wordings: the name and the media switch.
- */
-export interface FLSchiedsrichterTextVersions {
-  media: FLMediaTextVersion;
-  scope: FLNameTextVersion;
-}
-
-/**
- * A referee's own two choices on their record.
- */
-export interface FLSchiedsrichterAccountEinwilligungPayload {
-  evidence_state: FLEinwilligungStatePayload;
-  media: boolean;
-  scope: FLEinwilligungScope;
-  text_versions: FLSchiedsrichterTextVersions;
-}
-
-/**
- * What a referee answered through their link, as the administration reads it: the day and the two choices, never the evidence.
+ * What a referee answered through their link, as the administration reads it: the day and the choices, never the evidence.
  */
 export interface FLSchiedsrichterAnswer {
   /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
   confirmed_at: string;
-  media: boolean;
-  scope: FLEinwilligungScope;
+  instagram_media: boolean;
+  instagram_name: boolean;
+  website_media: boolean;
+  website_name: boolean;
+  whatsapp: boolean;
 }
 
 /**
@@ -4683,8 +4587,6 @@ export interface FLSchiedsrichterAdmin {
   /** @minLength 1 */
   name: string;
   schein_expires_on: string | null;
-  schein_seen_at: string | null;
-  schein_seen_by: string | null;
   schein_state: FLScheinState;
   state: FLConfirmationState;
   team_id: string | null;
@@ -4711,26 +4613,29 @@ export interface FLSchiedsrichterConfirmationPayload {
   /**
    * @minLength 1
    * @maxLength 80
-   * @pattern ^\p{L}[\p{L}\-' ]*$
+   * @pattern ^\s*\p{L}[\p{L}\p{M}\-\u2010\u2011\u2013'\u2019\u2018\u02bc\u00b4`.\s]*$
    */
   first_name: string;
+  instagram_media: boolean;
+  instagram_name: boolean;
   /**
    * @minLength 1
    * @maxLength 80
-   * @pattern ^\p{L}[\p{L}\-' ]*$
+   * @pattern ^\s*\p{L}[\p{L}\p{M}\-\u2010\u2011\u2013'\u2019\u2018\u02bc\u00b4`.\s]*$
    */
   last_name: string;
-  media: boolean;
-  /** @pattern ^([+]?[ 0-9\-().]{2,19}[0-9])$ */
+  /** @pattern ^([+]?[ 0-9\-()./]{2,19}[0-9])$ */
   phone: string;
-  scope: FLEinwilligungScope;
-  text_versions: FLSchiedsrichterTextVersions;
+  text_version: FLSchiedsrichterTextVersion;
   /**
    * @minLength 1
    * @maxLength 128
    * @pattern ^[^\x00\n\v\f\r\u0085\u2028\u2029]*$
    */
   token: string;
+  website_media: boolean;
+  website_name: boolean;
+  whatsapp: boolean;
 }
 
 /**
@@ -4753,6 +4658,19 @@ export interface FLSchiedsrichterConfirmationViewValid {
   minimum_age: number;
   state: "valid";
   team: string | null;
+}
+
+/**
+ * A referee's press on their own record.
+ */
+export interface FLSchiedsrichterEinwilligungPayload {
+  instagram_media: boolean | null;
+  instagram_name: boolean | null;
+  shown: FLEinwilligungChoice[];
+  text_version: FLSchiedsrichterTextVersion;
+  website_media: boolean | null;
+  website_name: boolean | null;
+  whatsapp: boolean | null;
 }
 
 /**
@@ -4856,15 +4774,14 @@ export interface FLSchiedsrichterSweepResponse {
 }
 
 /**
- * A seat holder's own two choices for every seat they hold on one row.
- *
- * Both choices on every press: a page that sent one alone would leave the other judged by nothing.
+ * A seat holder's press for every seat they hold on one row.
  */
 export interface FLSeatEinwilligungPayload {
-  evidence_state: FLEinwilligungStatePayload;
-  media: boolean;
-  scope: FLKontaktKenntnisnahmeScope;
-  text_versions: FLSeatTextVersions;
+  instagram_media: boolean | null;
+  shown: FLEinwilligungChoice[];
+  text_version: FLSeatTextVersion;
+  website_media: boolean | null;
+  whatsapp: boolean | null;
 }
 
 /**
@@ -4901,7 +4818,7 @@ export interface FLSpielEditorAufstellungen {
 /**
  * One card: who was shown it, when, and its colour.
  *
- * A null `spieler_id` names nobody: a side whose club holds no squad still takes cards.
+ * A null `spieler_id` names nobody, as a goal's does; a side whose club holds no squad still takes cards.
  */
 export interface FLSpielberichtCard {
   colour: FLCardColour;
@@ -4943,7 +4860,7 @@ export interface FLSpielEditorSpieler {
 }
 
 /**
- * One goal, a null `spieler_id` naming nobody, as an erasure leaves it; a write sends no more such goals than the stored report holds.
+ * One goal; a null `spieler_id` names nobody, a scorer the referee did not recognise or one erased since.
  */
 export interface FLSpielberichtScorer {
   eigentor: boolean;
@@ -5046,12 +4963,14 @@ export interface FLSpielEditorTeam {
 }
 
 /**
- * One of the match's people without the media consent, whom no picture may show, a pupil by what a picture shows: club and shirt.
+ * One of the match's people a picture may not show everywhere, a pupil by what a picture shows: club and shirt.
  */
 export interface FLSpielEditorWithoutEinwilligung {
+  instagram: boolean;
   name: string;
   nummer: string | null;
   side: FLSpielSide | null;
+  website: boolean;
 }
 
 /**
@@ -5136,6 +5055,10 @@ export interface FLSpielPageResponse {
   spieltag_position: number;
   standings: FLSpielSideStandings;
 }
+
+export type FLSpielReminderDays = 3;
+
+export type FLSpielRequestLeadDays = 14;
 
 /**
  * The clubs the fixture fielded at the block's last write, null on a slot then open.
@@ -5316,6 +5239,8 @@ export interface FLSpielbestaetigungAnswer {
   vorschlag: FLSpielbestaetigungAppointment | null;
 }
 
+export type FLSpielbestaetigungDeadlineDays = 7;
+
 export type FLSpielbestaetigungState = (typeof FLSpielbestaetigungState)[keyof typeof FLSpielbestaetigungState];
 
 export const FLSpielbestaetigungState = {
@@ -5433,13 +5358,13 @@ export interface FLSpieleAdminSingleResponse {
   saison_begun: boolean;
   saison_status: FLSaisonStatus;
   schiedsrichter: FLSpielEditorSchiedsrichter[];
+  schiedsrichter_request_on: string | null;
   spiel: FLSpielJoinedAdmin;
   spielbericht: FLSpielEditorBericht | null;
   spielbestaetigungen: FLSpielbestaetigungEditorRow[];
   spielorte: FLSpielEditorSpielort[];
   spieltag_end: string | null;
   spieltag_start: string | null;
-  stand_in_enterable: boolean;
   teams: FLSpielEditorTeam[] | null;
   without_einwilligung: FLSpielEditorWithoutEinwilligung[];
 }
@@ -5477,12 +5402,13 @@ export interface FLSpieleSpielplanAdminResponse {
 }
 
 /**
- * One squad row as the Spieler list shows it: the person's name and nothing else of them.
+ * One squad row as the Spieler list shows it: the person's name, whether Instagram may show it, and nothing else of them.
  */
 export interface FLSpielerAdminRow {
   /** @minLength 1 */
   first_name: string;
   inactive_since: string | null;
+  instagram_name: boolean;
   is_nachnominiert: boolean;
   last_name: string | null;
   nummer: string | null;
@@ -5504,13 +5430,27 @@ export interface FLSpielerAdminListResponse {
 }
 
 /**
- * What a pupil answered, as the administration reads it: the day and the two choices, never the evidence.
+ * What a pupil answered, as the administration reads it: the day and the choices, never the evidence.
  */
 export interface FLSpielerAnswer {
   /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
   confirmed_at: string;
-  media: boolean;
-  scope: FLEinwilligungScope;
+  instagram_media: boolean;
+  instagram_name: boolean;
+  website_media: boolean;
+  website_name: boolean;
+}
+
+/**
+ * A pupil's press on their own record, or on their registration's.
+ */
+export interface FLSpielerEinwilligungPayload {
+  instagram_media: boolean | null;
+  instagram_name: boolean | null;
+  shown: FLEinwilligungChoice[];
+  text_version: FLSpielerTextVersion;
+  website_media: boolean | null;
+  website_name: boolean | null;
 }
 
 /**
@@ -5646,6 +5586,7 @@ export interface FLSpielort {
   maps_query: string;
   /** @minLength 1 */
   name: string;
+  note: string | null;
   version: number;
 }
 
@@ -5909,6 +5850,14 @@ export interface FLTeamSeat {
   seats: FLKontaktSeat[];
 }
 
+/**
+ * The team's half of the fixture's rent and of its referee's fee, the fee's null while no referee is booked.
+ */
+export interface FLTeamPanelKostenanteil {
+  mietpreis: number;
+  payment: number | null;
+}
+
 export type FLTeamPanelSpielbestaetigungState = (typeof FLTeamPanelSpielbestaetigungState)[keyof typeof FLTeamPanelSpielbestaetigungState];
 
 export const FLTeamPanelSpielbestaetigungState = {
@@ -5928,12 +5877,14 @@ export interface FLTeamPanelSpielbestaetigung {
   ansetzung: FLSpielbestaetigungViewAnsetzung;
   /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
   deadline: string;
+  kostenanteil: FLTeamPanelKostenanteil | null;
+  /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
+  saison_end: string;
   side: FLSpielSide;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   spiel_id: string;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   spielbestaetigung_id: string;
-  spieltag_end: string | null;
   spieltag_start: string | null;
   state: FLTeamPanelSpielbestaetigungState;
   vorschlag: FLSpielbestaetigungAppointment | null;
@@ -6152,6 +6103,7 @@ export interface FLTeamsAdminRow {
  */
 export interface FLTeamsAdminListResponse {
   entry: FLTeamEntryOffer;
+  kontakt_emails: string[];
   teams: FLTeamsAdminRow[];
 }
 
@@ -6246,14 +6198,13 @@ export const FieldCode = {
   rules_capacity_below_use: "rules_capacity_below_use",
   rules_kader_below_use: "rules_kader_below_use",
   saison_span_below_spielplan: "saison_span_below_spielplan",
-  austritt_before_saison_start: "austritt_before_saison_start",
   ansetzung_vorschlag_past: "ansetzung_vorschlag_past",
-  saison_start_austritt_stored: "saison_start_austritt_stored",
   registrierung_window_reaches_saison_start: "registrierung_window_reaches_saison_start",
   confirmation_age: "confirmation_age",
   spiel_outside_spieltag: "spiel_outside_spieltag",
   saison_span_below_spieltage: "saison_span_below_spieltage",
   saison_start_taken_place: "saison_start_taken_place",
+  saison_outside_year: "saison_outside_year",
   spieltag_outside_saison: "spieltag_outside_saison",
   spieltag_span_below_spiele: "spieltag_span_below_spiele",
   spieltag_start_out_of_order: "spieltag_start_out_of_order",
@@ -6358,8 +6309,6 @@ export type SpielePatchSpielParams = {
   adopts_bericht?: number | null;
   /** The `version` of the fixture's Spielbericht the editor showed, to set it aside where the result differs while it still stands at that version, so a correction sent since stays open */
   shows_bericht?: number | null;
-  /** Report what this payload would move and destroy, and write nothing */
-  dry_run?: boolean;
 };
 
 export type SpielerGetSpielerAdminParams = {

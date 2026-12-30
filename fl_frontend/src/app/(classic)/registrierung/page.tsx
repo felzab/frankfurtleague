@@ -5,8 +5,7 @@ import { frontend_config } from "@/core/config";
 import { PUBLIC_COPY } from "@/core/copy/public";
 import { COPY } from "@/core/copy/shared";
 import { dayOf } from "@/core/format";
-import { mailedLinkToken } from "@/core/mailedLink";
-import { ROUTES } from "@/core/routes";
+import { ROUTES, TOKEN_PARAMETER } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { runWithIncomingTrace } from "@/core/traceScope";
 import { orderStufen } from "@/features/spieler/spielerName";
@@ -15,16 +14,17 @@ import { mailedMetadata } from "@/kit/mailedMetadata";
 import { MailedPage } from "@/kit/MailedPage";
 import { TO_HOME } from "@/kit/StatusCard";
 
-import { LINK_INVALID_PAGE } from "../confirm/ends";
-import { endOf, readInvitation } from "./invitation";
+import { endOf, readInvitation, TEAM_LINK_INVALID } from "./invitation";
 import { RegistrierungFields } from "./RegistrierungFields";
 import { submitRegistrierung } from "./submitRegistrierung";
 
 import type { MailedState } from "@/kit/MailedPage";
 import type { Metadata } from "next";
 
-export async function generateMetadata(): Promise<Metadata> {
-  return mailedMetadata(ROUTES.registrierung, readState());
+type Props = PageProps<"/registrierung">;
+
+export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
+  return mailedMetadata(ROUTES.registrierung, readState(tokenOf(await searchParams)));
 }
 
 const WORDS = SERVER_COPY.registrierung;
@@ -37,16 +37,20 @@ const NOTICE_ID = "registrierung-notice";
 const NOTICE = PUBLIC_COPY.registrierung.notice({ href: ROUTES.privacyNotice.path(), label: COPY.page.privacyNotice });
 
 /** A team's link is opened by every pupil of the class, so the page has no state of having been answered. */
-export default function RegistrierungPage() {
-  return <MailedPage page={readState()} />;
+export default async function RegistrierungPage({ searchParams }: Props) {
+  return <MailedPage {...await readState(tokenOf(await searchParams))} />;
 }
 
-const readState = cache(async (): Promise<MailedState> => {
-  const token = await mailedLinkToken();
+/** A repeated or an empty parameter is no link. */
+function tokenOf({ [TOKEN_PARAMETER]: token }: Awaited<Props["searchParams"]>): string | null {
+  return typeof token === "string" && token !== "" ? token : null;
+}
+
+const readState = cache(async (token: string | null): Promise<MailedState> => {
   if (token === null) return { state: "end", tone: "info", title: WORDS.end.linkMissing, next: TO_HOME };
 
   const view = await runWithIncomingTrace(() => readInvitation(token));
-  if (view === null) return LINK_INVALID_PAGE;
+  if (view === null) return { state: "end", ...TEAM_LINK_INVALID };
 
   const end = endOf(view);
   if (end !== null) return { state: "end", ...end };

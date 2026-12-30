@@ -3,7 +3,7 @@ import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { PictureView } from "@/features/reports/PictureView";
 import { getTorschuetzen } from "@/features/saisons/queries";
-import { isPastPublicSaison, listedSaisonOf, resolveListedSaisonParam } from "@/features/saisons/resolvers";
+import { isDecidedSaison, listedSaisonOf, resolveListedSaisonParam } from "@/features/saisons/resolvers";
 import { spielerName } from "@/features/spieler/spielerName";
 import { EmptyBox } from "@/kit/EmptyState";
 import { ListPage } from "@/kit/ListPage";
@@ -20,15 +20,6 @@ type Props = PageProps<"/saisons/[saison]/torschuetzen">;
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return metadataFor(listedSaisonOf(params), (saison) =>
     pageMetadata(ROUTES.torschuetzen, ROUTES.torschuetzen.path(saison), { description: SERVER_COPY.description.torschuetzen(saison) }),
-  );
-}
-
-export default function TorschuetzenPage({ params }: Props) {
-  return (
-    <ListPage
-      head={{ scope: "saison", title: { route: "torschuetzen" } }}
-      list={{ kind: "drawn", content: readTorschuetzen(params) }}
-    />
   );
 }
 
@@ -49,17 +40,22 @@ const rowOf = (saison: string, pupil: FLTorschuetze): TorschuetzenRow => ({
   tore: pupil.tore,
 });
 
-async function readTorschuetzen(params: Props["params"]) {
+export default async function TorschuetzenPage({ params }: Props) {
   const saison = await resolveListedSaisonParam(params);
   // A listed season the read answers with `null` is still to come, so it holds no goal yet.
   const torschuetzen = (await getTorschuetzen(saison))?.torschuetzen ?? [];
-  if (torschuetzen.length > 0) return <TorschuetzenTable rows={torschuetzen.map((pupil) => rowOf(saison, pupil))} />;
   return (
-    <EmptyBox
-      // A finished season takes no report any more, so its goals were never recorded rather than still to come.
-      kind={(await isPastPublicSaison(saison)) ? "unrecorded" : "none"}
-      plural={COPY.spielplan.scorers}
-      glyph="torschuetzen"
-    />
+    <ListPage head={{ scope: "saison", title: { route: "torschuetzen" } }}>
+      {torschuetzen.length > 0 ? (
+        <TorschuetzenTable rows={torschuetzen.map((pupil) => rowOf(saison, pupil))} />
+      ) : (
+        <EmptyBox
+          // A finished season takes no report any more, so its goals were never recorded rather than still to come.
+          kind={(await isDecidedSaison(saison)) ? "unrecorded" : "none"}
+          plural={COPY.spielplan.scorers}
+          glyph="torschuetzen"
+        />
+      )}
+    </ListPage>
   );
 }

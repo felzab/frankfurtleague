@@ -78,6 +78,18 @@
     "folded": "anna..mueller@schule.example.org"
   },
   {
+    "case": "an underscore in the domain",
+    "typed": "person@x_y.example.org",
+    "stored": null,
+    "folded": "person@x_y.example.org"
+  },
+  {
+    "case": "a character in the domain no reader sees",
+    "typed": "person@x\u200by.example.org",
+    "stored": null,
+    "folded": "person@x\u200by.example.org"
+  },
+  {
     "case": "a domain without a dot",
     "typed": "anna@schule",
     "stored": null,

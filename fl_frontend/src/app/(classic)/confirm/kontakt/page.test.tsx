@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
 import { COPY } from "@/core/copy/shared";
-import { SEAT_WORDINGS } from "@/core/einwilligungWordings";
+import { SEAT_TEXT_VERSION } from "@/core/einwilligungWordings";
 import { ROUTES } from "@/core/routes";
 import { HeldForm } from "@/kit/HeldForm";
 import { TO_HOME } from "@/kit/StatusCard";
@@ -43,8 +43,8 @@ async function stateFor(served: View): Promise<MailedState> {
   view = served;
   // The link as the proxy left it: its token in the page's cookie.
   arriveWith({ cookie: "mailed_link=tok" });
-  const page = KontaktConfirmationPage() as ReactElement<{ page: Promise<MailedState> }>;
-  return page.props.page;
+  const page = (await KontaktConfirmationPage()) as ReactElement<MailedState>;
+  return page.props;
 }
 
 // The harm: a link opened again offers no press, so the end it shows is the only account of what the person did, and an
@@ -101,8 +101,7 @@ describe("the birthdate box of a confirmation", () => {
         isBusy={false}
         onSend={() => undefined}>
         <ConfirmationFields
-          einwilligung={{ name: "whatsapp", wording: SEAT_WORDINGS.scope }}
-          media={SEAT_WORDINGS.media}
+          textVersion={SEAT_TEXT_VERSION}
           minimumAge={16}
           earliestBirth="1927-11-05"
           latestBirth="2010-11-04"
@@ -126,7 +125,7 @@ describe("the done page an answer leads to", () => {
     ["a contact's", KontaktDonePage, {}],
     ["a referee's", SchiedsrichterDonePage, {}],
     ["a pupil's", SpielerDonePage, {}],
-    ["an address change's", AddressDonePage, { end: "new" }],
+    ["an address change's", AddressDonePage, { end: "stopped" }],
   ] as const)("takes the focus to its title, %s", async (_, DonePage, query) => {
     renderUnderNext(await DonePage({ params: Promise.resolve({}), searchParams: Promise.resolve(query) }));
 

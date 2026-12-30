@@ -109,8 +109,7 @@ def _teams_by_gruppe(rules: FLSaisonRules, entered: Sequence[EnteredTeam]) -> di
 def _side(team: EnteredTeam) -> dict[str, Any]:
     """One side of a group fixture, composed through the model every read validates against."""
 
-    # `keep_oid` holds `team_id` as an ObjectId: dumped to its string, every filter naming the club by its id would miss the fixture.
-    return FLSpielTeamField(team_id=team.team_id, tore=None).model_dump(context={"keep_oid": True})
+    return FLSpielTeamField(team_id=team.team_id, tore=None).model_dump()
 
 
 def _spieltag(*, saison_id: str, phase: FLSaisonPhase, position: int) -> dict[str, Any]:

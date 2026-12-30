@@ -14,6 +14,7 @@ from app.core.collections import Collection
 from tests.acts import acting_as
 from tests.database import a_clean_database
 from tests.documents import (
+    kontakte_document,
     kontaktperson_document,
     saison_document,
     saison_spieler_document,
@@ -21,7 +22,6 @@ from tests.documents import (
     spieler_document,
     team_document,
 )
-from tests.handles import wired
 from tests.outbox import MAIL_NOW
 from tests.worker import worker_database
 
@@ -47,12 +47,12 @@ def _kontakte() -> dict[str, Any]:
     ansprech, stell = (
         kontaktperson_document(name, confirmed_at="2026-03-01", email=email) for name, email in zip(("Anna", "Bert"), SEATS, strict=True)
     )
-    return {"trainer": None, "ansprechperson": ansprech, "stellvertretung": stell, "trainer_is_also": None}
+    return kontakte_document(ansprechperson=ansprech, stellvertretung=stell)
 
 
 @asynccontextmanager
 async def on_a_league(url: str) -> AsyncGenerator[AsyncDatabase]:
-    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (_, database):
+    async with a_clean_database(url, DATABASE_NAME) as (_, database):
         await database[Collection.SAISONS].insert_one(saison_document(SAISON_ID, "active"))
         await database[Collection.TEAMS].insert_many([team_document(TEAM, "Adler", "ADL"), team_document(OTHER, "Bieber", "BIE")])
         await database[Collection.SAISON_TEAMS].insert_many(
@@ -78,9 +78,7 @@ async def on_a_league(url: str) -> AsyncGenerator[AsyncDatabase]:
 
 async def release(database: AsyncDatabase) -> None:
     with acting_as(ADMIN):
-        await post_kader_release(
-            team_id=TEAM, saison_id=SAISON_ID, **wired(post_kader_release, database), db=database.client, today=TODAY, germany_now=MAIL_NOW
-        )
+        await post_kader_release(team_id=TEAM, saison_id=SAISON_ID, db=database, today=TODAY, germany_now=MAIL_NOW)
 
 
 async def release_one(database: AsyncDatabase, spieler_id: ObjectId) -> None:
@@ -88,15 +86,14 @@ async def release_one(database: AsyncDatabase, spieler_id: ObjectId) -> None:
         await post_spieler_release(
             spieler_id=spieler_id,
             saison_id=SAISON_ID,
-            **wired(post_spieler_release, database),
-            db=database.client,
+            db=database,
             today=TODAY,
             germany_now=MAIL_NOW,
         )
 
 
 async def waiting_in_the_editor(database: AsyncDatabase) -> list[ObjectId]:
-    read = await get_team_saison_admin(team_id=TEAM, saison_id=SAISON_ID, **wired(get_team_saison_admin, database), today=TODAY)
+    read = await get_team_saison_admin(team_id=TEAM, saison_id=SAISON_ID, db=database, today=TODAY)
     return [row.spieler_id for row in read.kader_waiting]
 
 

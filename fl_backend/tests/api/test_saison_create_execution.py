@@ -6,13 +6,12 @@ import pytest
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.saisons.admin_router import get_saisons_admin, post_saison
-from app.api.saisons.schemas import FIRST_SAISON_RULES, FIRST_SAISON_YEAR, FLPostSaisonPayload
+from app.api.saisons.schemas import FIRST_SAISON_RULES, FLPostSaisonPayload
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.exceptions import APIError
 from tests import documents
 from tests.database import a_clean_database
-from tests.handles import wired
 from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
@@ -22,18 +21,16 @@ DATABASE_NAME = worker_database("fl_saison_create_test")
 TODAY = "2026-03-15"
 
 
-def _payload() -> FLPostSaisonPayload:
-    stored = documents.saison_document("2026", "active")
-
-    return FLPostSaisonPayload.model_validate({"start_date": stored["start_date"], "end_date": stored["end_date"]})
-
-
-async def _create(database: AsyncDatabase) -> None:
-    await post_saison(saison_data=_payload(), **wired(post_saison, database), db=database.client)
+async def _create(database: AsyncDatabase, *, start: str = "2028-01-01", end: str = "2028-06-30") -> None:
+    payload = FLPostSaisonPayload(start_date=start, end_date=end)
+    await post_saison(
+        saison_data=payload,
+        db=database,
+    )
 
 
 async def _listed(database: AsyncDatabase) -> Any:
-    return await get_saisons_admin(**wired(get_saisons_admin, database), today=TODAY)
+    return await get_saisons_admin(db=database, today=TODAY)
 
 
 async def _saisons(database: AsyncDatabase) -> list[tuple[str, str]]:
@@ -50,23 +47,29 @@ async def _on(url: str, stored: list[tuple[str, str]]) -> AsyncGenerator[AsyncDa
 
 
 class TestTheCreateMakesTheNextSaison:
-    @pytest.mark.parametrize(
-        ("stored", "minted"),
-        [
-            pytest.param([], str(FIRST_SAISON_YEAR), id="the-league's-first"),
-            pytest.param([("2026", "past"), ("2027", "active")], "2028", id="the-year-after-the-newest"),
-        ],
-    )
-    async def test_the_list_serves_the_id_the_create_mints(self, mongo_replica_set_url: str, stored: list[tuple[str, str]], minted: str):
-        """The page names the season its press makes from the list; a list and a create counting apart name a season never made."""
+    async def test_a_year_skipped_is_no_year_in_the_new_saisons_id(self, mongo_replica_set_url: str):
+        """What belongs to a season is deleted by its id's year: counted on from the newest instead, a skipped year deletes it too early."""
 
+        stored = [("2026", "past"), ("2027", "active")]
         async with _on(mongo_replica_set_url, stored) as database:
-            listed = await _listed(database)
-            await _create(database)
+            await _create(database, start="2029-03-01", end="2029-06-30")
             saisons = await _saisons(database)
 
-        assert (listed.next_saison_id, listed.refusals.create) == (minted, None)
-        assert saisons == sorted([*stored, (minted, "future")])
+        assert saisons == [*stored, ("2029", "future")]
+
+    @pytest.mark.parametrize(
+        ("start", "end", "box"),
+        [
+            pytest.param("2027-08-01", "2027-12-31", "start_date", id="in-the-newests-year"),
+            pytest.param("2028-08-01", "2029-01-01", "end_date", id="past-its-year"),
+        ],
+    )
+    async def test_days_outside_the_saisons_own_year_refuse_the_create(self, mongo_replica_set_url: str, start: str, end: str, box: str):
+        async with _on(mongo_replica_set_url, [("2027", "active")]) as database:
+            with pytest.raises(APIError) as refused:
+                await _create(database, start=start, end=end)
+
+        assert [(fault.path, fault.code) for fault in refused.value.faults] == [((box,), Code.SAISON_OUTSIDE_YEAR)]
 
     @pytest.mark.parametrize(
         ("stored", "carried"),

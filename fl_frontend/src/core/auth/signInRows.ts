@@ -13,6 +13,10 @@ import type { AuthContext, DBTransactionAdapter } from "better-auth";
 /** How the plugin names a sign-in code's row: its type, then the address, as its `toOTPIdentifier` builds it. */
 export const CODE_ROW_PREFIX = "sign-in-otp-";
 
+/** The same of an address change's two codes: the mailbox on file's, and the new one's, which its account's id precedes. */
+const PREVIOUS_CODE_ROW_PREFIX = "email-verification-otp-";
+const NEW_CODE_ROW_PREFIX = "change-email-otp-";
+
 // The newest stamp this process gave a new sign-in code, which the next one's passes. Held in memory:
 // one process serves the league, and a second would order only its own codes.
 let lastCodeStamp = 0;
@@ -105,8 +109,8 @@ export async function mailCapped(
 export const NO_ROW_LIMIT = Number.MAX_SAFE_INTEGER;
 
 /**
- * The sign-in store's rows of one address the library's own deletion leaves: its code row, its keyed count of mails
- * asked, and with an account its passkeys and outstanding deletion tokens.
+ * The sign-in store's rows of one address the library's own deletion leaves: its code rows, its keyed count of mails
+ * asked, and with an account its passkeys, its outstanding deletion tokens and the code of a change it began.
  */
 export async function deleteSignInRowsOf(
   adapter: Pick<DBTransactionAdapter, "deleteMany">,
@@ -121,13 +125,17 @@ export async function deleteSignInRowsOf(
       {
         field: "identifier",
         operator: "in",
-        value: [`${CODE_ROW_PREFIX}${folded}`, await boundIdentifier(MAIL_ROW_PREFIX, folded, secret)],
+        value: [`${CODE_ROW_PREFIX}${folded}`, `${PREVIOUS_CODE_ROW_PREFIX}${folded}`, await boundIdentifier(MAIL_ROW_PREFIX, folded, secret)],
       },
     ],
   });
   if (userId === null) return;
 
   await adapter.deleteMany({ model: "passkey", where: [{ field: "userId", value: userId }] });
+  await adapter.deleteMany({
+    model: "verification",
+    where: [{ field: "identifier", operator: "starts_with", value: `${NEW_CODE_ROW_PREFIX}${userId}:` }],
+  });
   await adapter.deleteMany({
     model: "verification",
     where: [

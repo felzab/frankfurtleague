@@ -1,7 +1,7 @@
 # Debian rather than Alpine: Node's glibc builds are its Tier 1 platform, its musl builds experimental.
 
-# The tag names the Node `devEngines` pins in package.json, and Dependabot moves it together with
-# the digest.
+# The tag stays in the Node major `devEngines` pins in package.json, and Dependabot moves it together
+# with the digest.
 FROM node:26.15.0-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS base
 
 ENV NEXT_TELEMETRY_DISABLED=1
@@ -53,6 +53,21 @@ ARG APP_VERSION
 RUN --mount=type=cache,id=next-cache,target=/app/.next/cache \
     pnpm run build
 
+# The licence text of each package the site is built with, which most licences ask to go with every copy; the typefaces
+# the build fetches come from no package, so theirs stand in `licenses/`.
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store <<'EOT'
+set -eu
+pnpm licenses list --prod --json > /tmp/packages.json
+node -p 'Object.values(JSON.parse(fs.readFileSync("/tmp/packages.json"))).flat().flatMap((entry) => entry.paths).join("\n")' > /tmp/folders
+while read -r folder; do
+  package="/licenses/${folder##*/node_modules/}"
+  mkdir -p "$package"
+  find "$folder/" -maxdepth 1 -type f \( -iname 'licen[cs]e*' -o -iname 'copying*' -o -iname 'notice*' \) -exec cp {} "$package/" \;
+done < /tmp/folders
+cp -r licenses/. /licenses/
+find /licenses -type d -empty -delete
+EOT
+
 FROM base AS runner
 WORKDIR /app
 
@@ -67,6 +82,7 @@ RUN groupadd --system --gid 1001 nodejs && \
     useradd --system --no-log-init --uid 1001 --gid nodejs --no-create-home --shell /usr/sbin/nologin nextjs
 
 # Root-owned, so the running server cannot rewrite the code it serves.
+COPY --from=builder /licenses /licenses
 COPY --from=builder /app/public ./public
 COPY --from=builder /app/.next/standalone ./
 COPY --from=builder /app/.next/static ./.next/static

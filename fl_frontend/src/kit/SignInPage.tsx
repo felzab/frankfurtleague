@@ -1,5 +1,6 @@
 "use client";
 
+import { AddressWords, addressWords } from "./AddressWords";
 import { Button } from "./Button";
 import { ClassicPage, ClassicTitle } from "./ClassicPage";
 import { CodeField } from "./CodeField";
@@ -83,7 +84,7 @@ const look = tv({
     head: "grid justify-items-center gap-3",
     sentence: "text-base text-fg",
     // Every address a view names: inside its sentence, or on its own line under a passkey sentence.
-    marked: "font-semibold break-all",
+    marked: addressWords({ class: "font-semibold" }),
     acts: "grid gap-3",
     form: "text-left",
     divider: "flex items-center gap-3 text-xs text-fg-muted",
@@ -127,7 +128,9 @@ function Body(props: SignInView) {
             />
             <p className={slots.sentence()}>
               {before}
-              <strong className={slots.marked()}>{address.record}</strong>
+              <strong className={slots.marked()}>
+                <AddressWords address={address.record} />
+              </strong>
               {after}
             </p>
           </div>
@@ -163,7 +166,9 @@ function Body(props: SignInView) {
             />
             <p className={slots.sentence()}>{props.sentence}</p>
             <p className={slots.sentence()}>
-              <strong className={slots.marked()}>{props.address}</strong>
+              <strong className={slots.marked()}>
+                <AddressWords address={props.address} />
+              </strong>
             </p>
           </div>
           <div className={slots.acts()}>

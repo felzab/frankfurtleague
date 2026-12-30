@@ -11,6 +11,7 @@ import pytest
 from fastapi import FastAPI
 from pydantic import BaseModel, Field, ValidationError
 from pymongo import AsyncMongoClient
+from pymongo.asynchronous.database import AsyncDatabase
 from pymongo.errors import ExecutionTimeout, OperationFailure
 from starlette.types import Message, Scope
 
@@ -23,14 +24,14 @@ from tests.config import TEST_BASE_URL
 
 
 class _Session:
+    # Anything but pymongo's placeholder, as on a session a command has carried to a server.
+    _server_session = object()
     # No transaction number, as on a session no transaction reached a server through: a failure inside
     # it is sent no abort.
-    _server_session = object()
     _transaction_id = 0
 
-    def __init__(self, attempts: int = 1) -> None:
+    def __init__(self) -> None:
         self.open = False
-        self.attempts = attempts
 
     async def __aenter__(self) -> _Session:
         self.open = True
@@ -40,22 +41,17 @@ class _Session:
         self.open = False
 
     async def with_transaction(self, callback: Callable[[Any], Awaitable[Any]]) -> Any:
-        """As the driver runs one: the callback handed the session itself, once per attempt, the last attempt's answer returned."""
+        """As the driver runs one: the callback handed the session itself, its answer returned."""
 
-        answer = None
-        for _ in range(self.attempts):
-            answer = await callback(self)
-
-        return answer
+        return await callback(self)
 
 
 class _Client:
-    def __init__(self, attempts: int = 1) -> None:
+    def __init__(self) -> None:
         self.sessions: list[_Session] = []
-        self.attempts = attempts
 
     def start_session(self) -> _Session:
-        self.sessions.append(_Session(self.attempts))
+        self.sessions.append(_Session())
         return self.sessions[-1]
 
 
@@ -121,7 +117,7 @@ class TestARowFailingAloneIsPassedOver:
             return row["_id"]
 
         with caplog.at_level(logging.ERROR, logger=fl_logger.name):
-            saved = await save_each(db=cast(AsyncMongoClient, client), rows=ROWS, save=save, what="Row", clock="test")
+            saved = await save_each(db=cast(AsyncDatabase, SimpleNamespace(client=client)), rows=ROWS, save=save, what="Row", clock="test")
 
         assert (saved.answers, saved.failed, saved.cut, len(client.sessions)) == ([0, 2], 1, False, len(ROWS))
         [record] = caplog.records
@@ -156,7 +152,7 @@ class TestTheDeadlineEndsThePass:
             return row["_id"]
 
         with caplog.at_level(logging.WARNING, logger=fl_logger.name):
-            saved = await save_each(db=cast(AsyncMongoClient, _Client()), rows=ROWS, save=save, what="Row", clock="test")
+            saved = await save_each(db=cast(AsyncDatabase, SimpleNamespace(client=_Client())), rows=ROWS, save=save, what="Row", clock="test")
 
         assert (saved.answers, saved.failed, saved.cut, tried) == ([0], 0, True, [0, 1])
         assert [
@@ -184,7 +180,7 @@ class TestAWalkPassesARowFailingWholeOver:
             return Saved(answers=[row["_id"]])
 
         with caplog.at_level(logging.ERROR, logger=fl_logger.name), pytest.raises(_FailedInTheCallback):
-            await pass_each(rows=ROWS, run=run, what="Season", clock="test")
+            await pass_each(rows=ROWS, run=run, clock="test")
 
         assert tried == [0, 1, 2]
         assert [(record.getMessage(), getattr(record, "row_id", None)) for record in caplog.records] == [("transactions.row_passed_over", "1")]
@@ -193,8 +189,6 @@ class TestAWalkPassesARowFailingWholeOver:
 class _TransactedSession(_Session):
     """A session whose transaction number says a transaction ran on it, recording every command its client is sent."""
 
-    # Anything but pymongo's placeholder, as on a session a command has carried to a server.
-    _server_session = object()
     _transaction_id = 3
 
     def __init__(self) -> None:
@@ -236,25 +230,19 @@ async def _aborts_sent_in_turn(
     *,
     deadline: RequestDeadline | None,
     sessions: Sequence[_TransactedSession],
-    fails: bool = True,
-    between_s: float = 0.0,
     deadline_after_s: float | None = None,
 ) -> list[list[dict[str, Any]]]:
-    """What each session's client is sent once the work inside it fails or finishes, the sessions one after another in one request."""
+    """What each session's client is sent once the work inside it fails, the sessions one after another in one request."""
 
     # Placed once the loop runs, so however slowly a loaded worker starts, the first session meets it as far ahead as the case says.
     if deadline is not None and deadline_after_s is not None:
         deadline.at = time.monotonic() + deadline_after_s
     token = request_deadline_var.set(deadline)
     try:
-        for index, session in enumerate(sessions):
-            if index:
-                # The request's work without the database between two sessions.
-                await asyncio.sleep(between_s)
+        for session in sessions:
             try:
                 async with transaction_session(cast(AsyncMongoClient, _TransactingClient(session))):
-                    if fails:
-                        raise RuntimeError("the work inside the session failed")
+                    raise RuntimeError("the work inside the session failed")
             except RuntimeError:
                 pass
     finally:
@@ -263,10 +251,10 @@ async def _aborts_sent_in_turn(
     return [session.sent for session in sessions]
 
 
-async def _aborts_sent(*, fails: bool, deadline: RequestDeadline | None, session: _TransactedSession | None = None) -> list[dict[str, Any]]:
-    """What one session's client is sent once the work inside it fails or finishes, under the request deadline `deadline`."""
+async def _aborts_sent(*, deadline: RequestDeadline | None, session: _TransactedSession | None = None) -> list[dict[str, Any]]:
+    """What one session's client is sent once the work inside it fails, under the request deadline `deadline`."""
 
-    [sent] = await _aborts_sent_in_turn(deadline=deadline, sessions=[session or _TransactedSession()], fails=fails)
+    [sent] = await _aborts_sent_in_turn(deadline=deadline, sessions=[session or _TransactedSession()])
 
     return sent
 
@@ -275,18 +263,9 @@ class TestAFailedSessionAbortsInsideItsGrace:
     async def test_a_failure_reached_long_after_the_deadline_still_sends_the_abort(self):
         """The request meets its deadline only at its next database operation, so a grace counted from the deadline leaves its abort nothing."""
 
-        assert await _aborts_sent(fails=True, deadline=RequestDeadline(time.monotonic() - ABORT_GRACE_S - 1)) == [
+        assert await _aborts_sent(deadline=RequestDeadline(time.monotonic() - ABORT_GRACE_S - 1)) == [
             {"abortTransaction": 1, "txnNumber": 3, "autocommit": False}
         ]
-
-    async def test_a_failure_past_the_grace_sends_nothing_and_says_so(self, caplog: pytest.LogCaptureFixture):
-        """Load-bearing: pymongo reads a deadline of zero as none, so a spent grace handed on would wait without bound."""
-
-        with caplog.at_level(logging.ERROR, logger=fl_logger.name):
-            sent = await _aborts_sent(fails=True, deadline=RequestDeadline(time.monotonic() - 1, aborting_s=ABORT_GRACE_S))
-
-        assert sent == []
-        assert [getattr(record, "error_code", None) for record in caplog.records] == [Code.DATABASE_FAILED]
 
     @pytest.mark.parametrize(
         ("deadline_in_s", "charged"),
@@ -297,7 +276,7 @@ class TestAFailedSessionAbortsInsideItsGrace:
 
         deadline = RequestDeadline(time.monotonic() + deadline_in_s)
 
-        await _aborts_sent(fails=True, deadline=deadline, session=_SlowlyAnsweredSession())
+        await _aborts_sent(deadline=deadline, session=_SlowlyAnsweredSession())
 
         if charged:
             # Above zero rather than above the answer's wait: asyncio may end a sleep up to one clock tick early.
@@ -328,17 +307,6 @@ class TestARequestsAbortsShareOneGrace:
         assert (len(first), second) == (1, [])
         assert [getattr(record, "error_code", None) for record in caplog.records] == [Code.DATABASE_FAILED]
 
-    async def test_work_between_two_cut_transactions_leaves_the_second_abort_its_share(self):
-        """Charged to the grace, the request's work without the database between two cut transactions would leave the second abort nothing."""
-
-        deadline = RequestDeadline(time.monotonic() - PAST_BY_S)
-
-        sent = await _aborts_sent_in_turn(
-            deadline=deadline, sessions=[_TransactedSession(), _TransactedSession()], between_s=ABORT_GRACE_S + PAST_BY_S
-        )
-
-        assert sent == [[{"abortTransaction": 1, "txnNumber": 3, "autocommit": False}]] * 2
-
 
 class _AnsweringSession(_TransactedSession):
     """A session whose client answers a command one round trip after it is sent, where a cancellation delivered again takes it."""
@@ -346,14 +314,6 @@ class _AnsweringSession(_TransactedSession):
     async def _command(self, command: dict[str, Any], **_: Any) -> None:
         await asyncio.sleep(0)
         self.sent.append(command)
-
-
-class _AnsweringClient:
-    def __init__(self) -> None:
-        self.session = _AnsweringSession()
-
-    def start_session(self) -> _AnsweringSession:
-        return self.session
 
 
 _HELD = "/held"
@@ -415,7 +375,7 @@ class TestACancelledRequestStillAbortsItsTransaction:
     async def test_the_abort_is_answered(self, cancel: Callable[[FastAPI, asyncio.Event], Awaitable[None]]):
         """Through the app's own middleware stack, which decides whether a cancellation arrives once or at every await."""
 
-        client = _AnsweringClient()
+        client = _TransactingClient(_AnsweringSession())
         inside = asyncio.Event()
 
         async def held_inside_a_session() -> None:

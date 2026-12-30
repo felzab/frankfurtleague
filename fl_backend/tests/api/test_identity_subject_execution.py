@@ -14,8 +14,7 @@ from tests.app_client import app_client, app_under_test
 from tests.config import SYSTEM_AUTH
 from tests.database import a_clean_database, held_corpus, shared_client
 from tests.documents import kontaktperson_document, saison_team_document, school_year_saison_document
-from tests.handles import wired
-from tests.records import call_sign_in, record_collections
+from tests.records import call_sign_in
 from tests.subject_corpus import (
     ADMIN_STORED,
     GRANT_STORED_OID,
@@ -75,8 +74,7 @@ async def seeded_league(mongo_replica_set_url: str) -> AsyncIterator[str]:
 async def call_subject(database: AsyncDatabase, email: str) -> FLSubjectResponse:
     return await get_subject(
         subject_data=FLEmailPayload(email=email),
-        records=record_collections(database),
-        **wired(get_subject, database),
+        db=database,
         germany_now=NOW,
     )
 
@@ -108,7 +106,7 @@ class TestTheGrant:
     async def test_a_waiting_row_answers_no_tier_on_either_route(self, mongo_replica_set_url: str):
         """A named person is no administrator until the wait ends, which the owner may yet stop: a tier here admits them early."""
 
-        async with a_clean_database(mongo_replica_set_url, WRITING_DATABASE, constraints=True) as (_, database):
+        async with a_clean_database(mongo_replica_set_url, WRITING_DATABASE) as (_, database):
             await the_subjects_corpus(database)
             await database[Collection.GRANTS].update_one({"_id": GRANT_STORED_OID}, {"$set": {"effective_from": NOW + timedelta(hours=1)}})
             subject = await call_subject(database, ADMIN_STORED)

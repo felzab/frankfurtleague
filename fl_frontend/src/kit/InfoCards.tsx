@@ -19,7 +19,9 @@ export function InfoCards({ items }: { items: readonly [Info, Info, Info] }) {
   const slots = cards();
   return (
     <BlockBox>
-      <ul className={slots.root()}>
+      <ul
+        role="list"
+        className={slots.root()}>
         {items.map((item) => (
           <li
             key={item.title}

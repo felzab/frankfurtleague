@@ -16,7 +16,7 @@ import { SERVER_COPY } from "@/core/serverCopy";
 import { getSubjectSession } from "@/core/subject";
 import { getErasureView } from "@/features/account/queries";
 import { personName } from "@/features/spieler/spielerName";
-import { linkInvalid } from "@/kit/mailedLinkState";
+import { linkInvalid, linkMissing } from "@/kit/mailedLinkState";
 import { mailedMetadata } from "@/kit/mailedMetadata";
 import { MailedPage } from "@/kit/MailedPage";
 import { TO_ACCOUNT } from "@/kit/StatusCard";
@@ -37,14 +37,15 @@ const WORDS = SERVER_COPY.accountErasure;
 const ENTRIES = ACCOUNT_COPY.entries;
 
 /** No already-done state: the library spends the token as the account goes, so a link opened again reads as no longer valid. */
-export default function AccountErasurePage() {
-  return <MailedPage page={readState()} />;
+export default async function AccountErasurePage() {
+  return <MailedPage {...await readState()} />;
 }
 
 const readState = cache(async (): Promise<MailedState> => {
   const token = await mailedLinkToken();
   // Judged before the session: a spent, lapsed or unknown link is a dead end a sign-in cannot repair.
-  if (token === null || !(await erasureLinkStands(token))) return { state: "end", ...linkInvalid(TO_ACCOUNT) };
+  if (token === null) return linkMissing(TO_ACCOUNT);
+  if (!(await erasureLinkStands(token))) return { state: "end", ...linkInvalid(TO_ACCOUNT) };
 
   // A signed-out browser signs in and returns to this page, whose cookie holds the token past the sign-in.
   const link = ROUTES.accountErasure.path();

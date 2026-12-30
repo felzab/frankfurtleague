@@ -16,6 +16,7 @@ from tests.app_client import app_client, app_under_test
 from tests.config import ADMIN_KEY
 from tests.database import a_clean_database
 from tests.session_headers import StampedHeaders
+from tests.stored import keys_anywhere
 from tests.worker import worker_database
 
 # Module level: each read opens a snapshot session against a real mongod.
@@ -227,7 +228,7 @@ async def seed(database: AsyncDatabase) -> None:
                 position="Abwehr",
                 stufe="Q2",
                 confirmed=documents.registrierung_confirmed(
-                    birth_date="2009-05-04", today="2026-03-29", at="2026-03-29T08:00:00+00:00", scope="internal", media=False
+                    birth_date="2009-05-04", today="2026-03-29", at="2026-03-29T08:00:00+00:00", website_name=False, website_media=False
                 ),
             ),
             documents.registrierung_document(
@@ -245,26 +246,16 @@ async def seed(database: AsyncDatabase) -> None:
     )
 
 
-async def read(url: str, what: str, *, identifier: str = THEO, saison_id: str = SAISON_ID) -> tuple[int, Any]:
-    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (_, database):
+async def read(url: str, what: str, *, identifier: str = THEO) -> tuple[int, Any]:
+    async with a_clean_database(url, DATABASE_NAME) as (_, database):
         await seed(database)
         async with app_client(url, app=app_under_test(DATABASE_NAME), now=NOW) as http:
             response = await http.get(
-                f"/api/teams/{TEAM}/saisons/{saison_id}/{what}",
+                f"/api/teams/{TEAM}/saisons/{SAISON_ID}/{what}",
                 headers=StampedHeaders(identifier, ADMIN_KEY, lane="person"),
             )
 
         return response.status_code, response.json()
-
-
-def keys_at_every_depth(value: Any) -> Iterator[str]:
-    if isinstance(value, Mapping):
-        for key, inner in value.items():
-            yield key
-            yield from keys_at_every_depth(inner)
-    elif isinstance(value, list):
-        for inner in value:
-            yield from keys_at_every_depth(inner)
 
 
 def values_at_every_depth(value: Any) -> Iterator[str]:
@@ -299,9 +290,7 @@ class TestEachReadAnswersTheTeamsSeatHoldersAlone:
 
         # A refused read would pass the scan below with nothing scanned.
         assert status == 200
-        assert not {"email", "phone", "birth_date", "einwilligung", "confirmed_at", "by", "schein_expires_on"} & set(
-            keys_at_every_depth(served)
-        )
+        assert not {"email", "phone", "birth_date", "einwilligung", "confirmed_at", "by", "schein_expires_on"} & set(keys_anywhere(served))
         text = json.dumps(served)
         assert not any(value in text for value in ("+49", "2009-05-04", CONFIRMED_ON, OTHERS_REASON))
         assert [value for value in values_at_every_depth(served) if "@" in value] == addresses
@@ -325,8 +314,10 @@ class TestTheOverview:
             (str(DECLINED["_id"]), "declined", "team2", {"date": "2026-04-23", "time": "17:00:00"}),
             (str(VALID["_id"]), "valid", "team1", None),
         ]
-        # The matchday's span, which the decline's calendar offers its days from.
-        assert {(entry["spieltag_start"], entry["spieltag_end"]) for entry in served["spielbestaetigungen"]} == {("2026-03-01", "2026-06-30")}
+        # Half the rent, the other club paying the rest, and no fee while no referee is booked.
+        assert served["spielbestaetigungen"][3]["kostenanteil"] == {"mietpreis": 20, "payment": None}
+        # The days the decline's calendar offers: from the matchday's start to the season's end.
+        assert {(entry["spieltag_start"], entry["saison_end"]) for entry in served["spielbestaetigungen"]} == {("2026-03-01", "2026-06-30")}
         # Stored, locked within the hour, undated, called off, against a club gone by its day, or in time with neither a club
         # asked about its date nor a reminder due, a fixture asks for no line-up; the overdue ones come first.
         assert [(entry["spiel_id"], entry["marks"]["phase"]) for entry in served["aufstellungen"]] == [
@@ -342,9 +333,9 @@ class TestTheOverview:
             for registrierung in served["registrierungen"]
         ] == [("Pia", None, None, False), ("Ole", "Abwehr", "Q2", True)]
         assert [(entry["seats"], entry["name"], entry["confirmed"]) for entry in served["seats"]] == [
-            (["trainer"], "Theo Theo-Mustermann", True),
             (["ansprechperson"], "Anna Anna-Mustermann", False),
             (["stellvertretung"], None, False),
+            (["trainer"], "Theo Theo-Mustermann", True),
         ]
         assert served["registrierung_ends_on"] == REGISTRIERUNG_END
 

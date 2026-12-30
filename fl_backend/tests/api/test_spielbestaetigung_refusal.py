@@ -6,7 +6,6 @@ import pytest
 from bson import ObjectId
 from pydantic import BaseModel, ValidationError
 
-from app.api.outbox.schemas import FLSpielMailAppointment
 from app.api.spielbestaetigungen.crud import JUDGED_JUNCTION_FIELDS, JUDGED_SPIEL_FIELDS, OWN_ROW_FIELDS
 from app.api.spielbestaetigungen.schemas import (
     FLSpielbestaetigungAppointment,
@@ -19,14 +18,11 @@ from app.api.spielbestaetigungen.services import (
     compose_ansetzung,
     due_by_of,
     find_enter_refusal,
-    find_stand_in_refusal,
     find_unanswerable_refusal,
     holds_an_open_vorschlag,
     lapsed_on,
-    moved_notice_of,
     reason_of,
     schiedsrichter_state_of,
-    spiel_mail_ansetzung_from_spiel,
     state_of,
     view_ansetzung_of,
     vorschlag_payload,
@@ -45,10 +41,6 @@ NOW = datetime(2027, 5, 1, 12, tzinfo=clock.GERMANY)
 DEADLINE = "2027-05-07"
 DATE = "2027-05-14"
 
-SEATS = {
-    TEAM1: {"trainer": ("Ida", "Albers"), "ansprechperson": ("Jonas", "Brandt"), "stellvertretung": ("Klara", "Cordes")},
-    TEAM2: {"trainer": ("Lea", "Dietz"), "ansprechperson": ("Mats", "Ernst"), "stellvertretung": ("Nora", "Funke")},
-}
 SCHIEDSRICHTER_NAME = "Otto Gruber"
 
 
@@ -63,7 +55,7 @@ def spiel(**overrides: Any) -> dict[str, Any]:
         "spieltag_id": SPIELTAG,
         "date": DATE,
         "time": "18:30:00",
-        "spielort": {"spielort_id": SPIELORT, "name": "Halle Ost", "maps_query": "Halle Ost, Frankfurt", "mietpreis": 40},
+        "spielort": {"spielort_id": SPIELORT, "name": "Halle Ost", "maps_query": "Halle Ost, Frankfurt", "note": None, "mietpreis": 40},
         "schiedsrichter": {"schiedsrichter_id": SCHIEDSRICHTER, "name": SCHIEDSRICHTER_NAME, "payment": 20},
         "team1": {"team_id": TEAM1, "name": "Adler", "shorthand": "ADX", "tore": None},
         "team2": {"team_id": TEAM2, "name": "Biber", "shorthand": "BIX", "tore": None},
@@ -78,16 +70,10 @@ def spiel(**overrides: Any) -> dict[str, Any]:
 
 
 def junction(team_id: ObjectId, *, austritt: str | None = None) -> dict[str, Any]:
-    kontakte = {
-        seat: {"first_name": first_name, "last_name": last_name, "email": f"{first_name.lower()}@example.com"}
-        for seat, (first_name, last_name) in SEATS[team_id].items()
-    }
-
     return {
         "team_id": team_id,
         "name": "Adler" if team_id == TEAM1 else "Biber",
         "austritt": None if austritt is None else {"date": austritt},
-        "kontakte": kontakte,
     }
 
 
@@ -125,7 +111,7 @@ class TestADecidedSpielTakesNoAnswer:
     def test_the_answer_is_refused(self, situation: dict[str, Any]):
         """Let through, a press tells its seat holder the answer counted on a fixture already settled, and stores it, with nothing failing."""
 
-        refusal = find_unanswerable_refusal(spielbestaetigung_raw=row(), ansetzung_state=ansetzung_state(**situation), now=NOW)
+        refusal = find_unanswerable_refusal(spielbestaetigung_raw=row(), ansetzung_state=ansetzung_state(**situation), declines=False, now=NOW)
 
         assert refusal is not None and refusal.error_code == Code.ANSETZUNG_UNANSWERABLE
 
@@ -184,7 +170,7 @@ class TestTheProjectionsHoldEverythingTheJudgesRead:
             junctions=[Recorded(junction(TEAM1, austritt="2027-06-01"), junctions_seen), Recorded(junction(TEAM2), junctions_seen)],
         )
 
-        assert find_unanswerable_refusal(spielbestaetigung_raw=row(), ansetzung_state=situation, now=NOW) is None
+        assert find_unanswerable_refusal(spielbestaetigung_raw=row(), ansetzung_state=situation, declines=True, now=NOW) is None
 
         assert "austritt.date" in junctions_seen
         assert [path for path in sorted(junctions_seen) if not loaded_by(JUDGED_JUNCTION_FIELDS, path)] == []
@@ -198,7 +184,7 @@ class TestTheProjectionsHoldEverythingTheJudgesRead:
         recorded = Recorded(schiedsrichters_row, row_seen)
 
         schiedsrichter_state_of(spielbestaetigung_raw=recorded, ansetzung_state=ansetzung_state(), now=NOW)
-        find_unanswerable_refusal(spielbestaetigung_raw=recorded, ansetzung_state=ansetzung_state(), now=NOW)
+        find_unanswerable_refusal(spielbestaetigung_raw=recorded, ansetzung_state=ansetzung_state(), declines=False, now=NOW)
 
         # The premise: the judges read the row's party, and an answered row's answer.
         assert {"party.kind", "closed"} | (set() if answer is None else {"answer.kind"}) <= row_seen
@@ -266,7 +252,7 @@ class TestASchiedsrichterAnswersUntilTheAnpfiff:
         schiedsrichter = row(party={"kind": "schiedsrichter", "schiedsrichter_id": SCHIEDSRICHTER})
 
         before, at = (
-            find_unanswerable_refusal(spielbestaetigung_raw=schiedsrichter, ansetzung_state=ansetzung_state(), now=now)
+            find_unanswerable_refusal(spielbestaetigung_raw=schiedsrichter, ansetzung_state=ansetzung_state(), declines=False, now=now)
             for now in (ANPFIFF - timedelta(minutes=1), ANPFIFF)
         )
 
@@ -411,15 +397,25 @@ class TestAClosedRowReadsAsThePublicSpielCountsIt:
         )
 
 
-class TestATeamAnswersUntilItsDeadline:
-    def test_on_its_deadline_the_answer_is_taken_and_the_day_after_refused(self):
-        on, after = (
-            find_unanswerable_refusal(spielbestaetigung_raw=row(), ansetzung_state=ansetzung_state(), now=now)
-            for now in (ON_THE_DEADLINE, PAST_THE_DEADLINE)
-        )
+class TestATeamDeclinesUntilItsDeadlineAndAgreesUntilTheAnpfiff:
+    def test_past_its_deadline_a_decline_alone_is_refused(self):
+        refused = {
+            (now, declines): find_unanswerable_refusal(
+                spielbestaetigung_raw=row(), ansetzung_state=ansetzung_state(), declines=declines, now=now
+            )
+            is not None
+            for now in (ON_THE_DEADLINE, PAST_THE_DEADLINE, ANPFIFF)
+            for declines in (True, False)
+        }
 
-        assert on is None
-        assert after is not None and after.error_code == Code.ANSETZUNG_UNANSWERABLE
+        assert refused == {
+            (ON_THE_DEADLINE, True): False,
+            (ON_THE_DEADLINE, False): False,
+            (PAST_THE_DEADLINE, True): True,
+            (PAST_THE_DEADLINE, False): False,
+            (ANPFIFF, True): True,
+            (ANPFIFF, False): True,
+        }
 
 
 # The two ways a save or an exit overtakes a row the pass has yet to shut: the match called off, a club gone by its day.
@@ -448,28 +444,6 @@ class TestTheAdministratorSettlesAnOpenRowAlone:
         assert (None if refusal is None else refusal.error_code) == (Code.ANSETZUNG_NOT_ACTIONABLE if refused else None)
 
 
-class TestTheLeagueEntersAStandInsZusageWhereNoPassEverAsks:
-    """Entered on any other fixture, the row would be about a slot no notice can name, or a match nobody refereed."""
-
-    @pytest.mark.parametrize(
-        ("overrides", "refused"),
-        [
-            pytest.param({}, False, id="a whole slot no pass asks about"),
-            pytest.param({"sonderereignis": "abgebrochen"}, False, id="an abandoned match"),
-            pytest.param({"sonderereignis": "ausgefallen"}, True, id="a call-off"),
-            pytest.param({"date": None}, True, id="no day"),
-            pytest.param({"time": None}, True, id="no hour"),
-            pytest.param({"team2": None}, True, id="an open side"),
-            # Asked once the ground is set, so a pass asks later rather than never.
-            pytest.param({"spielort": None}, True, id="no ground"),
-        ],
-    )
-    def test_the_stand_in(self, overrides: dict[str, Any], refused: bool):
-        refusal = find_stand_in_refusal(spiel=spiel(**overrides), rows=[], request_on=None, saison_status="active")
-
-        assert (None if refusal is None else refusal.error_code) == (Code.ANSETZUNG_NOT_ACTIONABLE if refused else None)
-
-
 class TestADiscardAndAnAdoptionActOnAnOpenVorschlagAlone:
     """Acted on any other row, a club would be told the date stands, or every party asked about a date, for a question gone."""
 
@@ -489,13 +463,3 @@ class TestADiscardAndAnAdoptionActOnAnOpenVorschlagAlone:
     )
     def test_the_vorschlag_is_open(self, fields: dict[str, Any], situation: dict[str, Any], holds: bool):
         assert holds_an_open_vorschlag(spielbestaetigung_raw=row(**fields), ansetzung_state=ansetzung_state(**situation), now=NOW) is holds
-
-
-def test_a_move_off_its_ground_tells_the_parties_of_no_ground():
-    """A ground read off a fixture holding none raises inside the pass, which then tells nobody the fixture moved."""
-
-    appointment = FLSpielMailAppointment(team1="Adler", team2="Biber", date=DATE, time="18:30:00")
-
-    notice = moved_notice_of(appointment=appointment, moved_to=spiel_mail_ansetzung_from_spiel(spiel(spielort=None)), stays=True)
-
-    assert notice.moved_to is not None and notice.moved_to.spielort is None

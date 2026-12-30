@@ -1,8 +1,10 @@
-from collections.abc import Iterable, Mapping, Sequence
-from typing import Any
+from collections.abc import Mapping, Sequence
+from typing import Any, Literal
 
+from app.api.outbox.schemas import FLOutboxLink, FLOutboxReference
+from app.core.collections import Collection
 from app.shared.folding import sign_in_identifier
-from app.shared.schemas.literals import KONTAKT_SEATS
+from app.shared.schemas.literals import KONTAKT_SEATS, FLKontaktSeat
 
 
 def rows_seating(*identifiers: str) -> Mapping[str, Any]:
@@ -16,7 +18,7 @@ def rows_seating(*identifiers: str) -> Mapping[str, Any]:
 
 
 def find_matching_seats(row: Mapping[str, Any], identifier: str) -> tuple[str, ...]:
-    """Which of this row's seats name the asker, each stored address on the sign-in fold the identifier was taken on."""
+    """Which of this row's seats this person holds, each stored address on the sign-in fold the identifier was taken on."""
 
     # Every shape checked before it is read: a block or a seat may stand emptied, and a person's Widerspruch must not
     # answer 500 over one.
@@ -27,14 +29,6 @@ def find_matching_seats(row: Mapping[str, Any], identifier: str) -> tuple[str, .
     named = zip(KONTAKT_SEATS, emails, strict=True)
 
     return tuple(seat for seat, email in named if isinstance(email, str) and sign_in_identifier(email) == identifier)
-
-
-def departing_seats(row: Mapping[str, Any], identifiers: Iterable[str]) -> tuple[str, ...]:
-    """The seats these people hold in one row, by address on the fold."""
-
-    seats = {seat for identifier in identifiers for seat in find_matching_seats(row, identifier)}
-
-    return tuple(seat for seat in KONTAKT_SEATS if seat in seats)
 
 
 def build_clearing_update(seats: Sequence[str], *, confirmations: bool) -> Mapping[str, Any]:
@@ -50,3 +44,22 @@ def build_clearing_update(seats: Sequence[str], *, confirmations: bool) -> Mappi
         cleared.update({f"confirmations.{seat}": None for seat in seats})
 
     return {"$set": cleared}
+
+
+def seat_reference(
+    collection: Literal[Collection.BEWERBUNGEN, Collection.SAISON_TEAMS], record_id: Any, seats: Sequence[FLKontaktSeat]
+) -> FLOutboxReference:
+    """The record and the person's seat a delivery is read by: the one the Trainer mirrors, where they hold two."""
+
+    return FLOutboxReference(collection=collection, id=record_id, seat=min(seats, key=lambda seat: seat == "trainer"))
+
+
+def seat_link(seats: Sequence[FLKontaktSeat], *, replaced: bool) -> FLOutboxLink:
+    """Where one person's link lives, on every seat they hold; all but a reminder's supersede the seat's links at their hand-out."""
+
+    return FLOutboxLink(
+        paths=[f"confirmations.{seat}.token_hashes" for seat in seats],
+        # Minted only while each seat still holds the address, so a save moving the seat on before the hand-out drops the mail.
+        addresses=[f"kontakte.{seat}.email" for seat in seats],
+        replaced=replaced,
+    )

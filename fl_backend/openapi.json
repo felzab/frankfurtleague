@@ -52,7 +52,6 @@
           "link_expired",
           "address_change_taken",
           "address_change_unchanged",
-          "address_change_started_recently",
           "address_change_nothing",
           "ansetzung_unanswerable",
           "ansetzung_vorschlag_past",
@@ -68,7 +67,6 @@
           "grant_barred",
           "address_barred",
           "grant_only_owner",
-          "grant_handover_waiting",
           "grant_not_in_effect",
           "bericht_not_played",
           "bericht_not_officiated",
@@ -103,7 +101,7 @@
           "saison_span_below_spielplan",
           "spieltag_start_out_of_order",
           "saison_start_taken_place",
-          "saison_start_austritt_stored",
+          "saison_outside_year",
           "registrierung_window_reaches_saison_start",
           "invitation_team_not_entered",
           "choices_stale",
@@ -156,15 +154,15 @@
           "schiedsrichter_retired",
           "schiedsrichter_no_address",
           "schiedsrichter_address_only_per_change",
-          "ban_list_no_saison",
           "ban_list_admin",
           "spielplan_already_drawn",
           "spielplan_gruppen_off_rules",
           "spielplan_undraw_outside_its_window",
+          "spielplan_spiele_recorded",
           "spielplan_berichte_submitted",
           "spieltag_occupied",
           "spieltag_occupied_by_the_resolution",
-          "voided_results_stale",
+          "later_result_stands",
           "kader_team_not_in_saison",
           "kader_full",
           "kader_rolle_taken",
@@ -176,12 +174,11 @@
           "state_forfeit_without_two_sides",
           "swap_not_a_swap",
           "swap_saison_started",
-          "austritt_before_saison_start",
+          "swap_team_departed",
+          "austritt_before_spielplan",
           "payload_refused",
           "body_unreadable",
-          "wiring_unsupported",
-          "wiring_seed_past_the_opening_round",
-          "wiring_gruppe_not_run",
+          "gruppe_sides_fixed",
           "unhandled_crash",
           "stored_data_invalid"
         ],
@@ -248,7 +245,7 @@
         "type": "object"
       },
       "FLAccountAddressChangeOpen": {
-        "description": "The signed-in address's live change.",
+        "description": "The change an administrator started for the signed-in address.",
         "properties": {
           "effective_from": {
             "anyOf": [
@@ -266,15 +263,6 @@
             "title": "Email",
             "type": "string"
           },
-          "expired": {
-            "title": "Expired",
-            "type": "boolean"
-          },
-          "id": {
-            "pattern": "^[0-9a-fA-F]{24}$",
-            "title": "Id",
-            "type": "string"
-          },
           "valid_until": {
             "anyOf": [
               {
@@ -286,28 +274,17 @@
               }
             ],
             "title": "Valid Until"
-          },
-          "waits_on": {
-            "$ref": "#/components/schemas/FLAddressChangeWaitsOn"
-          },
-          "way": {
-            "$ref": "#/components/schemas/FLAddressChangeWay"
           }
         },
         "required": [
-          "id",
           "email",
-          "way",
-          "waits_on",
           "valid_until",
-          "effective_from",
-          "expired"
+          "effective_from"
         ],
         "title": "FLAccountAddressChangeOpen",
         "type": "object"
       },
       "FLAccountAddressChangeResponse": {
-        "description": "The change pending on the signed-in address.",
         "properties": {
           "open": {
             "anyOf": [
@@ -327,19 +304,15 @@
         "type": "object"
       },
       "FLAccountBewerbungSeatEinwilligung": {
-        "description": "One pending application on which the address holds a confirmed contact seat, with its two choices to withdraw.\n\nPending alone: an accepted application's seats are its season row's, listed under `seats`.",
+        "description": "One pending application on which the address holds a confirmed contact seat, with its choices to withdraw.\n\nPending alone: an accepted application's seats are its season row's, listed under `seats`.",
         "properties": {
           "bewerbung_id": {
             "pattern": "^[0-9a-fA-F]{24}$",
             "title": "Bewerbung Id",
             "type": "string"
           },
-          "evidence_state": {
-            "$ref": "#/components/schemas/FLEinwilligungState"
-          },
-          "media": {
-            "title": "Media",
-            "type": "boolean"
+          "einwilligung": {
+            "$ref": "#/components/schemas/FLSeatChoices"
           },
           "persons": {
             "items": {
@@ -353,9 +326,6 @@
             "title": "Saison Id",
             "type": "string"
           },
-          "scope": {
-            "$ref": "#/components/schemas/FLKontaktKenntnisnahmeScope"
-          },
           "seats": {
             "items": {
               "$ref": "#/components/schemas/FLKontaktSeat"
@@ -363,6 +333,10 @@
             "minItems": 1,
             "title": "Seats",
             "type": "array"
+          },
+          "seats_asked": {
+            "title": "Seats Asked",
+            "type": "integer"
           },
           "seats_confirmed": {
             "title": "Seats Confirmed",
@@ -373,58 +347,12 @@
           "bewerbung_id",
           "saison_id",
           "seats_confirmed",
+          "seats_asked",
           "seats",
           "persons",
-          "scope",
-          "media",
-          "evidence_state"
+          "einwilligung"
         ],
         "title": "FLAccountBewerbungSeatEinwilligung",
-        "type": "object"
-      },
-      "FLAccountEinwilligung": {
-        "description": "A person's own record's two consent choices.",
-        "properties": {
-          "media": {
-            "title": "Media",
-            "type": "boolean"
-          },
-          "scope": {
-            "$ref": "#/components/schemas/FLEinwilligungScope"
-          }
-        },
-        "required": [
-          "scope",
-          "media"
-        ],
-        "title": "FLAccountEinwilligung",
-        "type": "object"
-      },
-      "FLAccountEinwilligungPayload": {
-        "additionalProperties": false,
-        "description": "A pupil's or a registration's own two choices on their record.",
-        "properties": {
-          "evidence_state": {
-            "$ref": "#/components/schemas/FLEinwilligungStatePayload"
-          },
-          "media": {
-            "title": "Media",
-            "type": "boolean"
-          },
-          "scope": {
-            "$ref": "#/components/schemas/FLEinwilligungScope"
-          },
-          "text_versions": {
-            "$ref": "#/components/schemas/FLSpielerTextVersions"
-          }
-        },
-        "required": [
-          "scope",
-          "media",
-          "evidence_state",
-          "text_versions"
-        ],
-        "title": "FLAccountEinwilligungPayload",
         "type": "object"
       },
       "FLAccountEinwilligungenResponse": {
@@ -729,8 +657,8 @@
             ],
             "title": "Birth Date"
           },
-          "evidence_state": {
-            "$ref": "#/components/schemas/FLEinwilligungState"
+          "einwilligung": {
+            "$ref": "#/components/schemas/FLPersonChoices"
           },
           "first_name": {
             "title": "First Name",
@@ -740,10 +668,6 @@
             "title": "Last Name",
             "type": "string"
           },
-          "media": {
-            "title": "Media",
-            "type": "boolean"
-          },
           "registrierung_id": {
             "pattern": "^[0-9a-fA-F]{24}$",
             "title": "Registrierung Id",
@@ -752,9 +676,6 @@
           "saison_id": {
             "title": "Saison Id",
             "type": "string"
-          },
-          "scope": {
-            "$ref": "#/components/schemas/FLEinwilligungScope"
           },
           "team_name": {
             "anyOf": [
@@ -772,9 +693,7 @@
           "registrierung_id",
           "team_name",
           "saison_id",
-          "scope",
-          "media",
-          "evidence_state",
+          "einwilligung",
           "first_name",
           "last_name",
           "birth_date"
@@ -809,10 +728,7 @@
             "title": "Default Payment"
           },
           "einwilligung": {
-            "$ref": "#/components/schemas/FLAccountEinwilligung"
-          },
-          "evidence_state": {
-            "$ref": "#/components/schemas/FLEinwilligungState"
+            "$ref": "#/components/schemas/FLSchiedsrichterChoices"
           },
           "givable": {
             "title": "Givable",
@@ -864,24 +780,19 @@
           "default_payment",
           "team_name",
           "einwilligung",
-          "evidence_state",
           "givable"
         ],
         "title": "FLAccountSchiedsrichterEinwilligung",
         "type": "object"
       },
       "FLAccountSeatEinwilligung": {
-        "description": "One team season on which the address holds a confirmed contact seat: its WhatsApp and media choices, and what each held seat stores.\n\nPer season row and not per seat: one person holding two of a row's seats answers one choice for both.",
+        "description": "One team season on which the address holds a confirmed contact seat: its choices, and what each held seat stores.\n\nPer season row and not per seat: one person holding two of a row's seats answers one choice for both.",
         "properties": {
-          "evidence_state": {
-            "$ref": "#/components/schemas/FLEinwilligungState"
+          "einwilligung": {
+            "$ref": "#/components/schemas/FLSeatChoices"
           },
           "givable": {
             "title": "Givable",
-            "type": "boolean"
-          },
-          "media": {
-            "title": "Media",
             "type": "boolean"
           },
           "persons": {
@@ -895,9 +806,6 @@
           "saison_id": {
             "title": "Saison Id",
             "type": "string"
-          },
-          "scope": {
-            "$ref": "#/components/schemas/FLKontaktKenntnisnahmeScope"
           },
           "seats": {
             "items": {
@@ -923,9 +831,7 @@
           "saison_id",
           "seats",
           "persons",
-          "scope",
-          "media",
-          "evidence_state",
+          "einwilligung",
           "givable"
         ],
         "title": "FLAccountSeatEinwilligung",
@@ -981,10 +887,7 @@
             "type": "string"
           },
           "einwilligung": {
-            "$ref": "#/components/schemas/FLAccountEinwilligung"
-          },
-          "evidence_state": {
-            "$ref": "#/components/schemas/FLEinwilligungState"
+            "$ref": "#/components/schemas/FLPersonChoices"
           },
           "first_name": {
             "minLength": 1,
@@ -1026,8 +929,7 @@
           "spieler_id",
           "birth_date",
           "photo_id",
-          "einwilligung",
-          "evidence_state"
+          "einwilligung"
         ],
         "title": "FLAccountSpielerEinwilligung",
         "type": "object"
@@ -1060,6 +962,7 @@
           "team.retired",
           "team.reactivated",
           "team.austritt_entered",
+          "team.austritt_corrected",
           "team.seat_changed",
           "team.seat_objected",
           "team.seat_einwilligung_withdrawn",
@@ -1083,6 +986,7 @@
           "spieler.einwilligung_withdrawn",
           "schiedsrichter.created",
           "schiedsrichter.changed",
+          "schiedsrichter.schein_seen",
           "schiedsrichter.retired",
           "schiedsrichter.reactivated",
           "schiedsrichter.objected",
@@ -1094,8 +998,6 @@
           "grant.added",
           "grant.removed",
           "grant.addition_withdrawn",
-          "grant.handover_started",
-          "grant.handover_withdrawn",
           "grant.handover_completed",
           "grant.address_change_started",
           "grant.address_switched",
@@ -1191,6 +1093,17 @@
             ],
             "title": "Saison Id"
           },
+          "schiedsrichter": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Schiedsrichter"
+          },
           "spiel_nr": {
             "anyOf": [
               {
@@ -1224,7 +1137,8 @@
           "saison_id",
           "spiel_nr",
           "label",
-          "count"
+          "count",
+          "schiedsrichter"
         ],
         "title": "FLActionLogEntry",
         "type": "object"
@@ -1637,25 +1551,10 @@
         "type": "object"
       },
       "FLAddressChangeAnswerResponse": {
-        "description": "The answer recorded, and no new address: the notices an effect owes are queued, never answered.",
+        "description": "The answer recorded, and no new address.",
         "properties": {
-          "address": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Address"
-          },
           "answer": {
             "$ref": "#/components/schemas/FLAddressChangeAnswer"
-          },
-          "effective": {
-            "title": "Effective",
-            "type": "boolean"
           },
           "effective_from": {
             "anyOf": [
@@ -1672,9 +1571,7 @@
         },
         "required": [
           "answer",
-          "effective_from",
-          "effective",
-          "address"
+          "effective_from"
         ],
         "title": "FLAddressChangeAnswerResponse",
         "type": "object"
@@ -1729,68 +1626,16 @@
       "FLAddressChangeLinkData": {
         "description": "The new mailbox's link to confirm an address change, minted at the hand-out into the change's `token_hashes`.",
         "properties": {
-          "holder": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/FLAdminTier"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "kind": {
             "const": "address_change_link",
             "title": "Kind",
             "type": "string"
-          },
-          "way": {
-            "$ref": "#/components/schemas/FLAddressChangeWay"
           }
         },
         "required": [
-          "kind",
-          "way",
-          "holder"
+          "kind"
         ],
         "title": "FLAddressChangeLinkData",
-        "type": "object"
-      },
-      "FLAddressChangeMovesDonePayload": {
-        "additionalProperties": false,
-        "properties": {
-          "ids": {
-            "items": {
-              "pattern": "^[0-9a-fA-F]{24}$",
-              "type": "string"
-            },
-            "maxItems": 1024,
-            "minItems": 1,
-            "title": "Ids",
-            "type": "array"
-          }
-        },
-        "required": [
-          "ids"
-        ],
-        "title": "FLAddressChangeMovesDonePayload",
-        "type": "object"
-      },
-      "FLAddressChangeMovesResponse": {
-        "description": "The sign-in accounts the effects still owe to carry, server to server alone: each names two addresses.\n\nA page at a time; a full page means more wait.",
-        "properties": {
-          "moves": {
-            "items": {
-              "$ref": "#/components/schemas/FLAddressChangeOpenMove"
-            },
-            "title": "Moves",
-            "type": "array"
-          }
-        },
-        "required": [
-          "moves"
-        ],
-        "title": "FLAddressChangeMovesResponse",
         "type": "object"
       },
       "FLAddressChangeNewState": {
@@ -1803,87 +1648,18 @@
         "type": "string"
       },
       "FLAddressChangeNoticeData": {
-        "description": "The address on file's mail about an address change, its link minted at the hand-out into `stop.token_hashes`.\n\nOn the person's own `account` way the link confirms or declines the change before the new mailbox is asked, and once\nit confirmed, stops the change; on the lost-mailbox way it stops the change.",
+        "description": "The address on file's mail about an address change, its stop link minted at the hand-out into `stop.token_hashes`.",
         "properties": {
-          "holder": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/FLAdminTier"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "kind": {
             "const": "address_change_notice",
             "title": "Kind",
             "type": "string"
-          },
-          "way": {
-            "$ref": "#/components/schemas/FLAddressChangeWay"
           }
         },
         "required": [
-          "kind",
-          "way",
-          "holder"
+          "kind"
         ],
         "title": "FLAddressChangeNoticeData",
-        "type": "object"
-      },
-      "FLAddressChangeOpenMove": {
-        "properties": {
-          "id": {
-            "pattern": "^[0-9a-fA-F]{24}$",
-            "title": "Id",
-            "type": "string"
-          },
-          "new": {
-            "title": "New",
-            "type": "string"
-          },
-          "old": {
-            "title": "Old",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "old",
-          "new"
-        ],
-        "title": "FLAddressChangeOpenMove",
-        "type": "object"
-      },
-      "FLAddressChangePreviousState": {
-        "enum": [
-          "release_open",
-          "release_expired",
-          "open",
-          "waiting_period"
-        ],
-        "type": "string"
-      },
-      "FLAddressChangeStopResponse": {
-        "description": "The stop recorded, and no new address.",
-        "properties": {
-          "address": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Address"
-          }
-        },
-        "required": [
-          "address"
-        ],
-        "title": "FLAddressChangeStopResponse",
         "type": "object"
       },
       "FLAddressChangeSweepResponse": {
@@ -1945,18 +1721,6 @@
           "kind": {
             "$ref": "#/components/schemas/FLAddressChangeEndKind"
           },
-          "released_on": {
-            "anyOf": [
-              {
-                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Released On"
-          },
           "side": {
             "enum": [
               "new",
@@ -1969,9 +1733,6 @@
             "const": "ended",
             "title": "State",
             "type": "string"
-          },
-          "way": {
-            "$ref": "#/components/schemas/FLAddressChangeWay"
           }
         },
         "required": [
@@ -1979,8 +1740,6 @@
           "state",
           "kind",
           "ended_on",
-          "way",
-          "released_on",
           "confirmed_on"
         ],
         "title": "FLAddressChangeViewEnded",
@@ -2031,16 +1790,12 @@
           },
           "state": {
             "$ref": "#/components/schemas/FLAddressChangeNewState"
-          },
-          "way": {
-            "$ref": "#/components/schemas/FLAddressChangeWay"
           }
         },
         "required": [
           "side",
           "state",
           "effective_from",
-          "way",
           "email",
           "confirmed_on"
         ],
@@ -2048,7 +1803,7 @@
         "type": "object"
       },
       "FLAddressChangeViewPrevious": {
-        "description": "What the address on file's link opens: the step the change waits on, never whether the new mailbox could confirm it.",
+        "description": "What the address on file's link opens while the change stands: the stop.",
         "properties": {
           "effective_from": {
             "anyOf": [
@@ -2063,27 +1818,8 @@
             "title": "Effective From"
           },
           "email": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Email"
-          },
-          "released_on": {
-            "anyOf": [
-              {
-                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Released On"
+            "title": "Email",
+            "type": "string"
           },
           "side": {
             "const": "previous",
@@ -2091,19 +1827,16 @@
             "type": "string"
           },
           "state": {
-            "$ref": "#/components/schemas/FLAddressChangePreviousState"
-          },
-          "way": {
-            "$ref": "#/components/schemas/FLAddressChangeWay"
+            "const": "open",
+            "title": "State",
+            "type": "string"
           }
         },
         "required": [
           "side",
           "state",
           "effective_from",
-          "way",
-          "email",
-          "released_on"
+          "email"
         ],
         "title": "FLAddressChangeViewPrevious",
         "type": "object"
@@ -2114,18 +1847,34 @@
       },
       "FLAddressChangeWaitsOn": {
         "enum": [
-          "previous_address",
           "new_address",
           "waiting_period"
         ],
         "type": "string"
       },
-      "FLAddressChangeWay": {
-        "enum": [
-          "account",
-          "waiting_period"
+      "FLAddressCodeData": {
+        "description": "The code either mailbox of a person's own address change is mailed.",
+        "properties": {
+          "kind": {
+            "const": "address_code",
+            "title": "Kind",
+            "type": "string"
+          },
+          "mailbox": {
+            "enum": [
+              "previous",
+              "new"
+            ],
+            "title": "Mailbox",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "mailbox"
         ],
-        "type": "string"
+        "title": "FLAddressCodeData",
+        "type": "object"
       },
       "FLAddressPayload": {
         "additionalProperties": false,
@@ -2180,6 +1929,10 @@
       },
       "FLAdminWindowHours": {
         "const": 24,
+        "type": "integer"
+      },
+      "FLAufstellungDueDays": {
+        "const": 1,
         "type": "integer"
       },
       "FLAufstellungEntry": {
@@ -2344,6 +2097,10 @@
         "title": "FLAufstellungLast",
         "type": "object"
       },
+      "FLAufstellungLockHours": {
+        "const": 1,
+        "type": "integer"
+      },
       "FLAufstellungMarks": {
         "description": "What a team's read serves about a line-up: whether one is stored, and where the clock stands against its fixture's kick-off.\n\nTwo facts and the instants it is due and locks at, never one combined state: a page calls a line-up due where it is\n`open` with none stored, and overdue where the due mark has passed with none stored.",
         "properties": {
@@ -2479,6 +2236,10 @@
         ],
         "title": "FLAufstellungReminderData",
         "type": "object"
+      },
+      "FLAufstellungReminderDays": {
+        "const": 2,
+        "type": "integer"
       },
       "FLAufstellungResponse": {
         "description": "One club's line-up screen for one fixture: the squad to pick from, the stored line-up and what its save sends back.\n\nA finished season's line-up, which `saison_status` marks, is read-only.",
@@ -2941,7 +2702,7 @@
       },
       "FLAustrittPayload": {
         "additionalProperties": false,
-        "description": "The exit as an administrator writes it, the reason bounded once the whitespace at its edges is stripped.",
+        "description": "The exit as an administrator writes or corrects it, on the row's `version` the page read.",
         "properties": {
           "date": {
             "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
@@ -2957,12 +2718,18 @@
           },
           "type": {
             "$ref": "#/components/schemas/FLAustrittType"
+          },
+          "version": {
+            "minimum": 0.0,
+            "title": "Version",
+            "type": "integer"
           }
         },
         "required": [
           "type",
           "reason",
-          "date"
+          "date",
+          "version"
         ],
         "title": "FLAustrittPayload",
         "type": "object"
@@ -2988,25 +2755,26 @@
             "title": "Ban Reason",
             "type": "string"
           },
-          "barred_until_saison_id": {
-            "title": "Barred Until Saison Id",
-            "type": "string"
-          },
           "kind": {
             "const": "ban",
             "title": "Kind",
+            "type": "string"
+          },
+          "last_day": {
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "title": "Last Day",
             "type": "string"
           }
         },
         "required": [
           "kind",
           "ban_reason",
-          "barred_until_saison_id"
+          "last_day"
         ],
         "title": "FLBanData",
         "type": "object"
       },
-      "FLBanDurationSaisons": {
+      "FLBanDurationYears": {
         "const": 5,
         "type": "integer"
       },
@@ -3040,12 +2808,6 @@
             "title": "Ban Reason",
             "type": "string"
           },
-          "barred_until_saison_id": {
-            "maxLength": 4,
-            "minLength": 4,
-            "title": "Barred Until Saison Id",
-            "type": "string"
-          },
           "created_at": {
             "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
             "title": "Created At",
@@ -3055,6 +2817,11 @@
             "pattern": "^[0-9a-fA-F]{24}$",
             "title": "Id",
             "type": "string"
+          },
+          "last_day": {
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "title": "Last Day",
+            "type": "string"
           }
         },
         "required": [
@@ -3062,7 +2829,7 @@
           "address",
           "ban_reason",
           "created_at",
-          "barred_until_saison_id"
+          "last_day"
         ],
         "title": "FLBanListRow",
         "type": "object"
@@ -3201,7 +2968,7 @@
         "type": "object"
       },
       "FLBewerbungAbsageData": {
-        "description": "A decline, to one person of the application, with the administrator's reason verbatim.",
+        "description": "A decline, to one person of the application.",
         "properties": {
           "kind": {
             "const": "bewerbung_absage",
@@ -3209,8 +2976,15 @@
             "type": "string"
           },
           "reason": {
-            "title": "Reason",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
           },
           "saison_id": {
             "title": "Saison Id",
@@ -3376,9 +3150,9 @@
           }
         },
         "required": [
-          "trainer",
           "ansprechperson",
-          "stellvertretung"
+          "stellvertretung",
+          "trainer"
         ],
         "title": "FLBewerbungConfirmations",
         "type": "object"
@@ -3436,7 +3210,7 @@
       },
       "FLBewerbungEinwilligungGiven": {
         "additionalProperties": false,
-        "description": "One person's consent for one seat: their own birthdate, their two choices and the wording they saw.",
+        "description": "One person's answer for one seat: their own birthdate, their choices and the wording they saw.",
         "properties": {
           "answer": {
             "const": "given",
@@ -3448,12 +3222,12 @@
             "title": "Birth Date",
             "type": "string"
           },
-          "media": {
-            "title": "Media",
+          "instagram_media": {
+            "title": "Instagram Media",
             "type": "boolean"
           },
-          "text_versions": {
-            "$ref": "#/components/schemas/FLSeatTextVersions"
+          "text_version": {
+            "$ref": "#/components/schemas/FLSeatTextVersion"
           },
           "token": {
             "maxLength": 128,
@@ -3462,18 +3236,23 @@
             "title": "Token",
             "type": "string"
           },
+          "website_media": {
+            "title": "Website Media",
+            "type": "boolean"
+          },
           "whatsapp": {
             "title": "Whatsapp",
             "type": "boolean"
           }
         },
         "required": [
+          "whatsapp",
+          "website_media",
+          "instagram_media",
           "answer",
           "token",
           "birth_date",
-          "whatsapp",
-          "media",
-          "text_versions"
+          "text_version"
         ],
         "title": "FLBewerbungEinwilligungGiven",
         "type": "object"
@@ -3807,19 +3586,19 @@
           "first_name": {
             "maxLength": 80,
             "minLength": 1,
-            "pattern": "^\\p{L}[\\p{L}\\-' ]*$",
+            "pattern": "^\\s*\\p{L}[\\p{L}\\p{M}\\-\\u2010\\u2011\\u2013'\\u2019\\u2018\\u02bc\\u00b4`.\\s]*$",
             "title": "First Name",
             "type": "string"
           },
           "last_name": {
             "maxLength": 80,
             "minLength": 1,
-            "pattern": "^\\p{L}[\\p{L}\\-' ]*$",
+            "pattern": "^\\s*\\p{L}[\\p{L}\\p{M}\\-\\u2010\\u2011\\u2013'\\u2019\\u2018\\u02bc\\u00b4`.\\s]*$",
             "title": "Last Name",
             "type": "string"
           },
           "phone": {
-            "pattern": "^([+]?[ 0-9\\-().]{2,19}[0-9])$",
+            "pattern": "^([+]?[ 0-9\\-()./]{2,19}[0-9])$",
             "title": "Phone",
             "type": "string"
           },
@@ -3878,9 +3657,9 @@
           }
         },
         "required": [
-          "trainer",
           "ansprechperson",
           "stellvertretung",
+          "trainer",
           "trainer_is_also"
         ],
         "title": "FLBewerbungKontaktePayload",
@@ -3899,19 +3678,19 @@
           "first_name": {
             "maxLength": 80,
             "minLength": 1,
-            "pattern": "^\\p{L}[\\p{L}\\-' ]*$",
+            "pattern": "^\\s*\\p{L}[\\p{L}\\p{M}\\-\\u2010\\u2011\\u2013'\\u2019\\u2018\\u02bc\\u00b4`.\\s]*$",
             "title": "First Name",
             "type": "string"
           },
           "last_name": {
             "maxLength": 80,
             "minLength": 1,
-            "pattern": "^\\p{L}[\\p{L}\\-' ]*$",
+            "pattern": "^\\s*\\p{L}[\\p{L}\\p{M}\\-\\u2010\\u2011\\u2013'\\u2019\\u2018\\u02bc\\u00b4`.\\s]*$",
             "title": "Last Name",
             "type": "string"
           },
           "phone": {
-            "pattern": "^([+]?[ 0-9\\-().]{2,19}[0-9])$",
+            "pattern": "^([+]?[ 0-9\\-()./]{2,19}[0-9])$",
             "title": "Phone",
             "type": "string"
           }
@@ -3996,6 +3775,10 @@
             "title": "Objected",
             "type": "boolean"
           },
+          "seats_asked": {
+            "title": "Seats Asked",
+            "type": "integer"
+          },
           "seats_confirmed": {
             "title": "Seats Confirmed",
             "type": "integer"
@@ -4063,6 +3846,7 @@
           "expected_kader",
           "wunschgegner",
           "seats_confirmed",
+          "seats_asked",
           "duplicate",
           "unmailed",
           "undeliverable",
@@ -4075,9 +3859,16 @@
         "description": "A contact's Widerspruch, to the Ansprechperson, naming the seats it emptied.",
         "properties": {
           "deadline": {
-            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
-            "title": "Deadline",
-            "type": "string"
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deadline"
           },
           "declined": {
             "items": {
@@ -4279,6 +4070,10 @@
           "saison": {
             "$ref": "#/components/schemas/FLBewerbungEntryOffer"
           },
+          "seats_asked": {
+            "title": "Seats Asked",
+            "type": "integer"
+          },
           "seats_confirmed": {
             "title": "Seats Confirmed",
             "type": "integer"
@@ -4301,6 +4096,7 @@
           "name",
           "shorthand",
           "seats_confirmed",
+          "seats_asked",
           "lapses_on",
           "duplicate",
           "saison"
@@ -4624,6 +4420,16 @@
         "title": "FLDeletionNoticeData",
         "type": "object"
       },
+      "FLEinwilligungChoice": {
+        "enum": [
+          "website_name",
+          "website_media",
+          "instagram_name",
+          "instagram_media",
+          "whatsapp"
+        ],
+        "type": "string"
+      },
       "FLEinwilligungRecordKind": {
         "enum": [
           "bewerbung",
@@ -4631,92 +4437,25 @@
         ],
         "type": "string"
       },
-      "FLEinwilligungScope": {
-        "enum": [
-          "kader_public",
-          "internal"
-        ],
-        "type": "string"
-      },
-      "FLEinwilligungState": {
-        "description": "Each choice's state where the account page was served, null where the record carried no evidence for it.\n\nA consent PATCH's precondition, echoed back as served, never a secret.",
-        "properties": {
-          "media": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Media"
-          },
-          "scope": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Scope"
-          }
-        },
-        "required": [
-          "scope",
-          "media"
-        ],
-        "title": "FLEinwilligungState",
-        "type": "object"
-      },
-      "FLEinwilligungStatePayload": {
-        "additionalProperties": false,
-        "properties": {
-          "media": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Media"
-          },
-          "scope": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Scope"
-          }
-        },
-        "required": [
-          "scope",
-          "media"
-        ],
-        "title": "FLEinwilligungStatePayload",
-        "type": "object"
-      },
       "FLEinwilligungTextVersion": {
         "anyOf": [
           {
-            "$ref": "#/components/schemas/FLWhatsappTextVersion"
+            "$ref": "#/components/schemas/FLSpielerTextVersion"
           },
           {
-            "$ref": "#/components/schemas/FLNameTextVersion"
+            "$ref": "#/components/schemas/FLSchiedsrichterTextVersion"
           },
           {
-            "$ref": "#/components/schemas/FLNameKaderWebsiteTextVersion"
+            "$ref": "#/components/schemas/FLSeatTextVersion"
           },
           {
-            "$ref": "#/components/schemas/FLMediaTextVersion"
+            "enum": [
+              "2026-12-whatsapp-2",
+              "2026-11-media-1",
+              "2026-12-name-2",
+              "2026-11-name-kader-1"
+            ],
+            "type": "string"
           }
         ]
       },
@@ -4726,7 +4465,7 @@
         "properties": {
           "choices": {
             "items": {
-              "$ref": "#/components/schemas/FLWithdrawalChoice"
+              "$ref": "#/components/schemas/FLEinwilligungChoice"
             },
             "minItems": 1,
             "title": "Choices",
@@ -4753,35 +4492,35 @@
         "properties": {
           "bewerbung_seats": {
             "items": {
-              "$ref": "#/components/schemas/FLWithdrawalChoice"
+              "$ref": "#/components/schemas/FLEinwilligungChoice"
             },
             "title": "Bewerbung Seats",
             "type": "array"
           },
           "kontakt_seats": {
             "items": {
-              "$ref": "#/components/schemas/FLWithdrawalChoice"
+              "$ref": "#/components/schemas/FLEinwilligungChoice"
             },
             "title": "Kontakt Seats",
             "type": "array"
           },
           "registrierungen": {
             "items": {
-              "$ref": "#/components/schemas/FLWithdrawalChoice"
+              "$ref": "#/components/schemas/FLEinwilligungChoice"
             },
             "title": "Registrierungen",
             "type": "array"
           },
           "schiedsrichter": {
             "items": {
-              "$ref": "#/components/schemas/FLWithdrawalChoice"
+              "$ref": "#/components/schemas/FLEinwilligungChoice"
             },
             "title": "Schiedsrichter",
             "type": "array"
           },
           "spieler": {
             "items": {
-              "$ref": "#/components/schemas/FLWithdrawalChoice"
+              "$ref": "#/components/schemas/FLEinwilligungChoice"
             },
             "title": "Spieler",
             "type": "array"
@@ -4863,19 +4602,8 @@
         "type": "object"
       },
       "FLErasureSweepResponse": {
-        "description": "One pass of the season-after rule: what it erased and whom it passed over; a pass the deadline cut leaves the rest due.",
+        "description": "One pass of the pupils' deletion: what it erased and whom it passed over; a pass the deadline cut leaves the rest due.",
         "properties": {
-          "completed_saison_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Completed Saison Id"
-          },
           "failed": {
             "title": "Failed",
             "type": "integer"
@@ -4898,7 +4626,6 @@
           }
         },
         "required": [
-          "completed_saison_id",
           "spieler",
           "saison_spieler",
           "registrierungen",
@@ -5074,20 +4801,6 @@
         "title": "FLGrantData",
         "type": "object"
       },
-      "FLGrantHandoverPassResponse": {
-        "properties": {
-          "handed_over": {
-            "minimum": 0.0,
-            "title": "Handed Over",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "handed_over"
-        ],
-        "title": "FLGrantHandoverPassResponse",
-        "type": "object"
-      },
       "FLGrantNoticeStage": {
         "enum": [
           "started",
@@ -5129,26 +4842,13 @@
             "pattern": "^[0-9a-fA-F]{24}$",
             "title": "Id",
             "type": "string"
-          },
-          "owner_from": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Owner From"
           }
         },
         "required": [
           "id",
           "address",
           "admin_tier",
-          "effective_from",
-          "owner_from"
+          "effective_from"
         ],
         "title": "FLGrantRow",
         "type": "object"
@@ -5196,7 +4896,7 @@
         "type": "string"
       },
       "FLInvitation": {
-        "description": "One team's live link as it is served: never its hash.",
+        "description": "One team's live link as the administration reads it.",
         "properties": {
           "id": {
             "pattern": "^[0-9a-fA-F]{24}$",
@@ -5214,10 +4914,16 @@
               }
             ],
             "title": "Sent At"
+          },
+          "token": {
+            "minLength": 1,
+            "title": "Token",
+            "type": "string"
           }
         },
         "required": [
           "id",
+          "token",
           "sent_at"
         ],
         "title": "FLInvitation",
@@ -5242,12 +4948,18 @@
           "team": {
             "title": "Team",
             "type": "string"
+          },
+          "token": {
+            "minLength": 1,
+            "title": "Token",
+            "type": "string"
           }
         },
         "required": [
           "kind",
           "team",
           "saison_id",
+          "token",
           "replaces_mailed_link"
         ],
         "title": "FLInvitationData",
@@ -5332,21 +5044,6 @@
           "mailed"
         ],
         "title": "FLInvitationMailResponse",
-        "type": "object"
-      },
-      "FLInvitationMintResponse": {
-        "description": "A freshly minted registration link, and the only answer that ever carries its raw value: no later read recovers it.",
-        "properties": {
-          "token": {
-            "minLength": 1,
-            "title": "Token",
-            "type": "string"
-          }
-        },
-        "required": [
-          "token"
-        ],
-        "title": "FLInvitationMintResponse",
         "type": "object"
       },
       "FLInvitationSkipReason": {
@@ -5461,6 +5158,10 @@
             "title": "Kind",
             "type": "string"
           },
+          "released": {
+            "title": "Released",
+            "type": "boolean"
+          },
           "saison_id": {
             "title": "Saison Id",
             "type": "string"
@@ -5473,7 +5174,8 @@
         "required": [
           "kind",
           "team",
-          "saison_id"
+          "saison_id",
+          "released"
         ],
         "title": "FLKaderNoticeData",
         "type": "object"
@@ -5780,7 +5482,7 @@
         "type": "integer"
       },
       "FLKontaktKenntnisnahmeAdmin": {
-        "description": "What a seat's person answered, as the team editor reads it: the day they confirmed and their two choices, never the evidence.",
+        "description": "What a seat's person answered, as the team editor reads it: the day they confirmed and their choices, never the evidence.",
         "properties": {
           "confirmed_at": {
             "anyOf": [
@@ -5794,28 +5496,27 @@
             ],
             "title": "Confirmed At"
           },
-          "media": {
-            "title": "Media",
+          "instagram_media": {
+            "title": "Instagram Media",
             "type": "boolean"
           },
-          "scope": {
-            "$ref": "#/components/schemas/FLKontaktKenntnisnahmeScope"
+          "website_media": {
+            "title": "Website Media",
+            "type": "boolean"
+          },
+          "whatsapp": {
+            "title": "Whatsapp",
+            "type": "boolean"
           }
         },
         "required": [
-          "scope",
-          "confirmed_at",
-          "media"
+          "whatsapp",
+          "website_media",
+          "instagram_media",
+          "confirmed_at"
         ],
         "title": "FLKontaktKenntnisnahmeAdmin",
         "type": "object"
-      },
-      "FLKontaktKenntnisnahmeScope": {
-        "enum": [
-          "kontakt_data",
-          "kontakt_data_whatsapp"
-        ],
-        "type": "string"
       },
       "FLKontaktLinkData": {
         "description": "One person an administrator seated on a team's season row, asked to confirm.",
@@ -5874,7 +5575,7 @@
           "phone": {
             "anyOf": [
               {
-                "pattern": "^([+]?[ 0-9\\-().]{2,19}[0-9])$",
+                "pattern": "^([+]?[ 0-9\\-()./]{2,19}[0-9])$",
                 "type": "string"
               },
               {
@@ -5905,9 +5606,9 @@
       },
       "FLKontaktSeat": {
         "enum": [
-          "trainer",
           "ansprechperson",
-          "stellvertretung"
+          "stellvertretung",
+          "trainer"
         ],
         "type": "string"
       },
@@ -5924,19 +5625,19 @@
           "first_name": {
             "maxLength": 80,
             "minLength": 1,
-            "pattern": "^\\p{L}[\\p{L}\\-' ]*$",
+            "pattern": "^\\s*\\p{L}[\\p{L}\\p{M}\\-\\u2010\\u2011\\u2013'\\u2019\\u2018\\u02bc\\u00b4`.\\s]*$",
             "title": "First Name",
             "type": "string"
           },
           "last_name": {
             "maxLength": 80,
             "minLength": 1,
-            "pattern": "^\\p{L}[\\p{L}\\-' ]*$",
+            "pattern": "^\\s*\\p{L}[\\p{L}\\p{M}\\-\\u2010\\u2011\\u2013'\\u2019\\u2018\\u02bc\\u00b4`.\\s]*$",
             "title": "Last Name",
             "type": "string"
           },
           "phone": {
-            "pattern": "^([+]?[ 0-9\\-().]{2,19}[0-9])$",
+            "pattern": "^([+]?[ 0-9\\-()./]{2,19}[0-9])$",
             "title": "Phone",
             "type": "string"
           },
@@ -6109,7 +5810,7 @@
         "type": "object"
       },
       "FLLandingDecided": {
-        "description": "Once all four places are in: places one to four in their order.",
+        "description": "Once the final has its winner and nothing of the Finale is left to play: places one to four in their order.",
         "properties": {
           "forfeit_ergebnis": {
             "$ref": "#/components/schemas/FLSaisonForfeitErgebnis"
@@ -6433,18 +6134,6 @@
         "const": 1,
         "type": "integer"
       },
-      "FLMediaTextVersion": {
-        "const": "2026-11-media-1",
-        "type": "string"
-      },
-      "FLNameKaderWebsiteTextVersion": {
-        "const": "2026-11-name-kader-1",
-        "type": "string"
-      },
-      "FLNameTextVersion": {
-        "const": "2026-12-name-2",
-        "type": "string"
-      },
       "FLOpenRegistrierung": {
         "description": "One pending registration as the team deciding it reads it.",
         "properties": {
@@ -6551,6 +6240,18 @@
       "FLOpenRegistrierungenResponse": {
         "description": "One team's pending registrations for one season, newest first.",
         "properties": {
+          "invitation_token": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invitation Token"
+          },
           "kader_room": {
             "$ref": "#/components/schemas/FLKaderRoom"
           },
@@ -6575,6 +6276,7 @@
           "team_id",
           "saison_id",
           "kader_room",
+          "invitation_token",
           "registrierungen"
         ],
         "title": "FLOpenRegistrierungenResponse",
@@ -6652,6 +6354,7 @@
                 "address_change_effective": "#/components/schemas/FLAddressChangeEffectiveData",
                 "address_change_link": "#/components/schemas/FLAddressChangeLinkData",
                 "address_change_notice": "#/components/schemas/FLAddressChangeNoticeData",
+                "address_code": "#/components/schemas/FLAddressCodeData",
                 "aufstellung_reminder": "#/components/schemas/FLAufstellungReminderData",
                 "austritt_departed": "#/components/schemas/FLAustrittDepartedData",
                 "austritt_notice": "#/components/schemas/FLAustrittNoticeData",
@@ -6674,6 +6377,7 @@
                 "picture_removed": "#/components/schemas/FLPictureRemovedData",
                 "registrierung_absage": "#/components/schemas/FLRegistrierungAbsageData",
                 "registrierung_confirmation": "#/components/schemas/FLRegistrierungLinkData",
+                "registrierung_reminder": "#/components/schemas/FLRegistrierungReminderData",
                 "report": "#/components/schemas/FLReportData",
                 "report_notice": "#/components/schemas/FLReportNoticeData",
                 "schiedsrichter_confirmation": "#/components/schemas/FLSchiedsrichterConfirmationData",
@@ -6682,8 +6386,7 @@
                 "spiel_cancelled": "#/components/schemas/FLSpielNoticeData",
                 "spiel_einteilung": "#/components/schemas/FLSpielEinteilungData",
                 "spiel_einteilung_lifted": "#/components/schemas/FLSpielEinteilungLiftedData",
-                "spiel_ergebnis_voided": "#/components/schemas/FLSpielErgebnisVoidedData",
-                "spiel_kostenbeitrag": "#/components/schemas/FLSpielKostenbeitragData",
+                "spiel_kostenanteil": "#/components/schemas/FLSpielKostenanteilData",
                 "spiel_moved": "#/components/schemas/FLSpielMovedData",
                 "spiel_reinstated": "#/components/schemas/FLSpielReinstatedData",
                 "spiel_reminder": "#/components/schemas/FLSpielRequestData",
@@ -6696,6 +6399,9 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/FLSignInCodeData"
+              },
+              {
+                "$ref": "#/components/schemas/FLAddressCodeData"
               },
               {
                 "$ref": "#/components/schemas/FLPasskeyData"
@@ -6731,7 +6437,7 @@
                 "$ref": "#/components/schemas/FLSpielRequestData"
               },
               {
-                "$ref": "#/components/schemas/FLSpielKostenbeitragData"
+                "$ref": "#/components/schemas/FLSpielKostenanteilData"
               },
               {
                 "$ref": "#/components/schemas/FLSpielEinteilungData"
@@ -6761,9 +6467,6 @@
                 "$ref": "#/components/schemas/FLSpielAwardedData"
               },
               {
-                "$ref": "#/components/schemas/FLSpielErgebnisVoidedData"
-              },
-              {
                 "$ref": "#/components/schemas/FLAustrittNoticeData"
               },
               {
@@ -6771,6 +6474,9 @@
               },
               {
                 "$ref": "#/components/schemas/FLRegistrierungLinkData"
+              },
+              {
+                "$ref": "#/components/schemas/FLRegistrierungReminderData"
               },
               {
                 "$ref": "#/components/schemas/FLRegistrierungAbsageData"
@@ -6855,6 +6561,22 @@
           "attempt"
         ],
         "title": "FLOutboxHandout",
+        "type": "object"
+      },
+      "FLOutboxHandoutPayload": {
+        "additionalProperties": false,
+        "description": "When the calling drain began: a mail handed back since then waits for the next drain, so each drain tries a mail once.",
+        "properties": {
+          "began_at": {
+            "format": "date-time",
+            "title": "Began At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "began_at"
+        ],
+        "title": "FLOutboxHandoutPayload",
         "type": "object"
       },
       "FLOutboxHandoutResponse": {
@@ -6987,6 +6709,7 @@
             "discriminator": {
               "mapping": {
                 "account_erasure": "#/components/schemas/FLAccountErasureData",
+                "address_code": "#/components/schemas/FLAddressCodeData",
                 "deletion_notice": "#/components/schemas/FLDeletionNoticeData",
                 "passkey_added": "#/components/schemas/FLPasskeyData",
                 "passkey_erased": "#/components/schemas/FLPasskeyData",
@@ -6997,6 +6720,9 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/FLSignInCodeData"
+              },
+              {
+                "$ref": "#/components/schemas/FLAddressCodeData"
               },
               {
                 "$ref": "#/components/schemas/FLPasskeyData"
@@ -7106,6 +6832,10 @@
             "title": "Name",
             "type": "string"
           },
+          "seats_asked": {
+            "title": "Seats Asked",
+            "type": "integer"
+          },
           "seats_confirmed": {
             "title": "Seats Confirmed",
             "type": "integer"
@@ -7115,7 +6845,8 @@
           "kind",
           "bewerbung_id",
           "name",
-          "seats_confirmed"
+          "seats_confirmed",
+          "seats_asked"
         ],
         "title": "FLOverviewBewerbungRow",
         "type": "object"
@@ -7168,6 +6899,7 @@
         "enum": [
           "due",
           "ergebnisse",
+          "teams",
           "dates",
           "bewerbungen"
         ],
@@ -7180,6 +6912,7 @@
             "double_booked": "#/components/schemas/FLOverviewFaultBooking",
             "fielded_twice": "#/components/schemas/FLOverviewFaultFieldedTwice",
             "gruppe_too_small": "#/components/schemas/FLOverviewFaultPlatz",
+            "result_stands": "#/components/schemas/FLOverviewFaultWiring",
             "retired_booking": "#/components/schemas/FLOverviewFaultBooking",
             "tie_unresolved": "#/components/schemas/FLOverviewFaultPlatz",
             "wiring": "#/components/schemas/FLOverviewFaultWiring"
@@ -7307,10 +7040,13 @@
         "type": "object"
       },
       "FLOverviewFaultWiring": {
-        "description": "Wiring of the bracket the season cannot hold, whatever its shape.",
+        "description": "Wiring of the bracket the season cannot hold, whatever its shape, or a result standing where the bracket names another club.",
         "properties": {
           "reason": {
-            "const": "wiring",
+            "enum": [
+              "wiring",
+              "result_stands"
+            ],
             "title": "Reason",
             "type": "string"
           }
@@ -7677,10 +7413,6 @@
         "title": "FLOwnSaisonsResponse",
         "type": "object"
       },
-      "FLOwnerWaitDays": {
-        "const": 7,
-        "type": "integer"
-      },
       "FLPassFetchTimeoutMs": {
         "const": 65000,
         "type": "integer"
@@ -7844,7 +7576,7 @@
               {
                 "maxLength": 80,
                 "minLength": 1,
-                "pattern": "^\\p{L}[\\p{L}\\-' ]*$",
+                "pattern": "^\\s*\\p{L}[\\p{L}\\p{M}\\-\\u2010\\u2011\\u2013'\\u2019\\u2018\\u02bc\\u00b4`.\\s]*$",
                 "type": "string"
               },
               {
@@ -7861,7 +7593,7 @@
               {
                 "maxLength": 80,
                 "minLength": 1,
-                "pattern": "^\\p{L}[\\p{L}\\-' ]*$",
+                "pattern": "^\\s*\\p{L}[\\p{L}\\p{M}\\-\\u2010\\u2011\\u2013'\\u2019\\u2018\\u02bc\\u00b4`.\\s]*$",
                 "type": "string"
               },
               {
@@ -8010,30 +7742,10 @@
               }
             ]
           },
-          "team1_quelle": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/FLSpielQuelle"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "team2": {
             "anyOf": [
               {
                 "$ref": "#/components/schemas/FLSpielTeamFieldPayload"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "team2_quelle": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/FLSpielQuelle"
               },
               {
                 "type": "null"
@@ -8060,21 +7772,12 @@
             "minimum": 0.0,
             "title": "Version",
             "type": "integer"
-          },
-          "voided_ergebnisse": {
-            "items": {
-              "$ref": "#/components/schemas/FLSpielVoidedErgebnis"
-            },
-            "title": "Voided Ergebnisse",
-            "type": "array"
           }
         },
         "required": [
           "sonderereignis",
           "team1",
           "team2",
-          "team1_quelle",
-          "team2_quelle",
           "elfmeterschiessen",
           "date",
           "time",
@@ -8086,7 +7789,7 @@
         "type": "object"
       },
       "FLPatchSpielDataResponse": {
-        "description": "The numbers of every fixture the save moved beyond its own edit, the results it destroyed, and the fixture's `version` after it.\n\n`advanced_to` numbers the fixtures the bracket resolution rewrote and `released_sides` those that gave up a side for\nthis Spieltag; `voided_ergebnisse` is the set a save names back to delete those results.",
+        "description": "What the save moved beyond its own edit, and the fixture's `version` after it.\n\n`advanced_to` numbers the fixtures the bracket resolution rewrote and `released_sides` those that gave up a side for\nthis Spieltag, and `spieltag_ends` is the Spieltag's new last day where the fixture's day moved it.",
         "properties": {
           "advanced_to": {
             "items": {
@@ -8104,22 +7807,27 @@
             "title": "Released Sides",
             "type": "array"
           },
+          "spieltag_ends": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spieltag Ends"
+          },
           "version": {
             "title": "Version",
             "type": "integer"
-          },
-          "voided_ergebnisse": {
-            "items": {
-              "$ref": "#/components/schemas/FLSpielVoidedErgebnis"
-            },
-            "title": "Voided Ergebnisse",
-            "type": "array"
           }
         },
         "required": [
           "advanced_to",
           "released_sides",
-          "voided_ergebnisse",
+          "spieltag_ends",
           "version"
         ],
         "title": "FLPatchSpielDataResponse",
@@ -8137,7 +7845,7 @@
           "first_name": {
             "maxLength": 80,
             "minLength": 1,
-            "pattern": "^\\p{L}[\\p{L}\\-' ]*$",
+            "pattern": "^\\s*\\p{L}[\\p{L}\\p{M}\\-\\u2010\\u2011\\u2013'\\u2019\\u2018\\u02bc\\u00b4`.\\s]*$",
             "title": "First Name",
             "type": "string"
           },
@@ -8146,7 +7854,7 @@
               {
                 "maxLength": 80,
                 "minLength": 1,
-                "pattern": "^\\p{L}[\\p{L}\\-' ]*$",
+                "pattern": "^\\s*\\p{L}[\\p{L}\\p{M}\\-\\u2010\\u2011\\u2013'\\u2019\\u2018\\u02bc\\u00b4`.\\s]*$",
                 "type": "string"
               },
               {
@@ -8234,6 +7942,20 @@
             "title": "Name",
             "type": "string"
           },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "minLength": 1,
+                "pattern": "^[^\\x00\\v\\f\\u0085\\u2028\\u2029]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
           "version": {
             "minimum": 0.0,
             "title": "Version",
@@ -8244,6 +7966,7 @@
           "address",
           "name",
           "default_mietpreis",
+          "note",
           "version"
         ],
         "title": "FLPatchSpielortPayload",
@@ -8368,6 +8091,35 @@
           "version"
         ],
         "title": "FLPatchTeamSaisonPayload",
+        "type": "object"
+      },
+      "FLPersonChoices": {
+        "description": "What a pupil lets the league publish, and where: four answers, each given and withdrawn alone.",
+        "properties": {
+          "instagram_media": {
+            "title": "Instagram Media",
+            "type": "boolean"
+          },
+          "instagram_name": {
+            "title": "Instagram Name",
+            "type": "boolean"
+          },
+          "website_media": {
+            "title": "Website Media",
+            "type": "boolean"
+          },
+          "website_name": {
+            "title": "Website Name",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "website_name",
+          "website_media",
+          "instagram_name",
+          "instagram_media"
+        ],
+        "title": "FLPersonChoices",
         "type": "object"
       },
       "FLPersonWindowDays": {
@@ -8739,14 +8491,14 @@
           "first_name": {
             "maxLength": 80,
             "minLength": 1,
-            "pattern": "^\\p{L}[\\p{L}\\-' ]*$",
+            "pattern": "^\\s*\\p{L}[\\p{L}\\p{M}\\-\\u2010\\u2011\\u2013'\\u2019\\u2018\\u02bc\\u00b4`.\\s]*$",
             "title": "First Name",
             "type": "string"
           },
           "last_name": {
             "maxLength": 80,
             "minLength": 1,
-            "pattern": "^\\p{L}[\\p{L}\\-' ]*$",
+            "pattern": "^\\s*\\p{L}[\\p{L}\\p{M}\\-\\u2010\\u2011\\u2013'\\u2019\\u2018\\u02bc\\u00b4`.\\s]*$",
             "title": "Last Name",
             "type": "string"
           },
@@ -8896,12 +8648,27 @@
             "minLength": 1,
             "title": "Name",
             "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "minLength": 1,
+                "pattern": "^[^\\x00\\v\\f\\u0085\\u2028\\u2029]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
           }
         },
         "required": [
           "address",
           "name",
-          "default_mietpreis"
+          "default_mietpreis",
+          "note"
         ],
         "title": "FLPostSpielortPayload",
         "type": "object"
@@ -9163,22 +8930,23 @@
       },
       "FLRegistrierungConfirmationPayload": {
         "additionalProperties": false,
-        "description": "One pupil's own answer: their date of birth and the two consents.",
+        "description": "One pupil's own answer: their date of birth and their choices.",
         "properties": {
           "birth_date": {
             "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
             "title": "Birth Date",
             "type": "string"
           },
-          "media": {
-            "title": "Media",
+          "instagram_media": {
+            "title": "Instagram Media",
             "type": "boolean"
           },
-          "scope": {
-            "$ref": "#/components/schemas/FLEinwilligungScope"
+          "instagram_name": {
+            "title": "Instagram Name",
+            "type": "boolean"
           },
-          "text_versions": {
-            "$ref": "#/components/schemas/FLSpielerTextVersions"
+          "text_version": {
+            "$ref": "#/components/schemas/FLSpielerTextVersion"
           },
           "token": {
             "maxLength": 128,
@@ -9186,14 +8954,24 @@
             "pattern": "^[^\\x00\\n\\v\\f\\r\\u0085\\u2028\\u2029]*$",
             "title": "Token",
             "type": "string"
+          },
+          "website_media": {
+            "title": "Website Media",
+            "type": "boolean"
+          },
+          "website_name": {
+            "title": "Website Name",
+            "type": "boolean"
           }
         },
         "required": [
+          "website_name",
+          "website_media",
+          "instagram_name",
+          "instagram_media",
           "token",
           "birth_date",
-          "scope",
-          "media",
-          "text_versions"
+          "text_version"
         ],
         "title": "FLRegistrierungConfirmationPayload",
         "type": "object"
@@ -9220,7 +8998,7 @@
         "type": "object"
       },
       "FLRegistrierungConfirmationViewValid": {
-        "description": "A standing link: what the pupil registered for, until when, and the age bounds their answer is judged by.",
+        "description": "A standing link: what the pupil registered for and under which name, until when, and the age bounds their answer is judged by.",
         "properties": {
           "deadline": {
             "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
@@ -9235,6 +9013,11 @@
           "minimum_age": {
             "title": "Minimum Age",
             "type": "integer"
+          },
+          "published_name": {
+            "minLength": 1,
+            "title": "Published Name",
+            "type": "string"
           },
           "returning": {
             "title": "Returning",
@@ -9265,6 +9048,7 @@
           "team",
           "schule",
           "saison_id",
+          "published_name",
           "minimum_age",
           "maximum_age",
           "deadline",
@@ -9370,6 +9154,47 @@
         ],
         "title": "FLRegistrierungPerson",
         "type": "object"
+      },
+      "FLRegistrierungReminderData": {
+        "description": "The two signatories' weekly word that confirmed pupils wait for the team's answer, and where it is given, signed in.",
+        "properties": {
+          "kind": {
+            "const": "registrierung_reminder",
+            "title": "Kind",
+            "type": "string"
+          },
+          "saison_id": {
+            "title": "Saison Id",
+            "type": "string"
+          },
+          "team": {
+            "title": "Team",
+            "type": "string"
+          },
+          "team_id": {
+            "pattern": "^[0-9a-fA-F]{24}$",
+            "title": "Team Id",
+            "type": "string"
+          },
+          "waiting": {
+            "minimum": 1.0,
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "team",
+          "team_id",
+          "saison_id",
+          "waiting"
+        ],
+        "title": "FLRegistrierungReminderData",
+        "type": "object"
+      },
+      "FLRegistrierungReminderDays": {
+        "const": 3,
+        "type": "integer"
       },
       "FLRemovePicturePayload": {
         "additionalProperties": false,
@@ -10138,6 +9963,11 @@
       "FLSaisonDrawn": {
         "description": "A season's Spielplan as every write judges it: the matchdays and fixtures it holds, counted per read, and the draw's day.",
         "properties": {
+          "booked": {
+            "minimum": 0.0,
+            "title": "Booked",
+            "type": "integer"
+          },
           "generated_at": {
             "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
             "title": "Generated At",
@@ -10157,6 +9987,7 @@
         "required": [
           "spieltage",
           "spiele",
+          "booked",
           "generated_at"
         ],
         "title": "FLSaisonDrawn",
@@ -10453,7 +10284,7 @@
         "type": "object"
       },
       "FLSaisonStagesResponse": {
-        "description": "One season as its stages, with no match but its opening one, and until its activation with none of its draw.\n\n`opening_spiel` is the one the landing serves, null while no group match is dated and until the activation, as\n`drawn_on` and every matchday are; `now` is null once nothing is left to play, and `podium` until all four places\nare in.",
+        "description": "One season as its stages, with no match but its opening one, and until its activation with none of its draw.\n\n`opening_spiel` is the one the landing serves, null while no group match is dated and until the activation, as\n`drawn_on` and every matchday are; `now` is null once nothing is left to play, and `podium` until the season is\ndecided.",
         "properties": {
           "bewerbung": {
             "anyOf": [
@@ -10682,9 +10513,9 @@
           }
         },
         "required": [
-          "trainer",
           "ansprechperson",
-          "stellvertretung"
+          "stellvertretung",
+          "trainer"
         ],
         "title": "FLSaisonTeamConfirmationsView",
         "type": "object"
@@ -10789,9 +10620,9 @@
           }
         },
         "required": [
-          "trainer",
           "ansprechperson",
           "stellvertretung",
+          "trainer",
           "trainer_is_also"
         ],
         "title": "FLSaisonTeamKontakteAdmin",
@@ -10815,14 +10646,8 @@
         "type": "object"
       },
       "FLSaisonsAdminListResponse": {
-        "description": "Every season, with the id the next create mints and why a create would be refused now.",
+        "description": "Every season, and why a create would be refused now.",
         "properties": {
-          "next_saison_id": {
-            "maxLength": 4,
-            "minLength": 4,
-            "title": "Next Saison Id",
-            "type": "string"
-          },
           "refusals": {
             "$ref": "#/components/schemas/FLSaisonsAdminRefusals"
           },
@@ -10836,7 +10661,6 @@
         },
         "required": [
           "saisons",
-          "next_saison_id",
           "refusals"
         ],
         "title": "FLSaisonsAdminListResponse",
@@ -10868,33 +10692,6 @@
           "missing"
         ],
         "type": "string"
-      },
-      "FLSchiedsrichterAccountEinwilligungPayload": {
-        "additionalProperties": false,
-        "description": "A referee's own two choices on their record.",
-        "properties": {
-          "evidence_state": {
-            "$ref": "#/components/schemas/FLEinwilligungStatePayload"
-          },
-          "media": {
-            "title": "Media",
-            "type": "boolean"
-          },
-          "scope": {
-            "$ref": "#/components/schemas/FLEinwilligungScope"
-          },
-          "text_versions": {
-            "$ref": "#/components/schemas/FLSchiedsrichterTextVersions"
-          }
-        },
-        "required": [
-          "scope",
-          "media",
-          "evidence_state",
-          "text_versions"
-        ],
-        "title": "FLSchiedsrichterAccountEinwilligungPayload",
-        "type": "object"
       },
       "FLSchiedsrichterAdmin": {
         "description": "One referee as their editor reads them: the list's row, the fields the save writes, and the link's days.\n\nNo birthdate: it is asked once for the age check, and no page of the administration shows it.",
@@ -10982,29 +10779,6 @@
             ],
             "title": "Schein Expires On"
           },
-          "schein_seen_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Schein Seen At"
-          },
-          "schein_seen_by": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Schein Seen By"
-          },
           "schein_state": {
             "$ref": "#/components/schemas/FLScheinState"
           },
@@ -11039,8 +10813,6 @@
           "last_name",
           "team_id",
           "schein_expires_on",
-          "schein_seen_by",
-          "schein_seen_at",
           "default_payment",
           "version",
           "confirmation",
@@ -11096,27 +10868,77 @@
         "type": "object"
       },
       "FLSchiedsrichterAnswer": {
-        "description": "What a referee answered through their link, as the administration reads it: the day and the two choices, never the evidence.",
+        "description": "What a referee answered through their link, as the administration reads it: the day and the choices, never the evidence.",
         "properties": {
           "confirmed_at": {
             "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
             "title": "Confirmed At",
             "type": "string"
           },
-          "media": {
-            "title": "Media",
+          "instagram_media": {
+            "title": "Instagram Media",
             "type": "boolean"
           },
-          "scope": {
-            "$ref": "#/components/schemas/FLEinwilligungScope"
+          "instagram_name": {
+            "title": "Instagram Name",
+            "type": "boolean"
+          },
+          "website_media": {
+            "title": "Website Media",
+            "type": "boolean"
+          },
+          "website_name": {
+            "title": "Website Name",
+            "type": "boolean"
+          },
+          "whatsapp": {
+            "title": "Whatsapp",
+            "type": "boolean"
           }
         },
         "required": [
-          "confirmed_at",
-          "scope",
-          "media"
+          "website_name",
+          "website_media",
+          "instagram_name",
+          "instagram_media",
+          "whatsapp",
+          "confirmed_at"
         ],
         "title": "FLSchiedsrichterAnswer",
+        "type": "object"
+      },
+      "FLSchiedsrichterChoices": {
+        "description": "A referee's five answers: a pupil's four, and WhatsApp, on which the league reaches a referee on a match's day.",
+        "properties": {
+          "instagram_media": {
+            "title": "Instagram Media",
+            "type": "boolean"
+          },
+          "instagram_name": {
+            "title": "Instagram Name",
+            "type": "boolean"
+          },
+          "website_media": {
+            "title": "Website Media",
+            "type": "boolean"
+          },
+          "website_name": {
+            "title": "Website Name",
+            "type": "boolean"
+          },
+          "whatsapp": {
+            "title": "Whatsapp",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "website_name",
+          "website_media",
+          "instagram_name",
+          "instagram_media",
+          "whatsapp"
+        ],
+        "title": "FLSchiedsrichterChoices",
         "type": "object"
       },
       "FLSchiedsrichterConfirmationData": {
@@ -11163,31 +10985,32 @@
           "first_name": {
             "maxLength": 80,
             "minLength": 1,
-            "pattern": "^\\p{L}[\\p{L}\\-' ]*$",
+            "pattern": "^\\s*\\p{L}[\\p{L}\\p{M}\\-\\u2010\\u2011\\u2013'\\u2019\\u2018\\u02bc\\u00b4`.\\s]*$",
             "title": "First Name",
             "type": "string"
+          },
+          "instagram_media": {
+            "title": "Instagram Media",
+            "type": "boolean"
+          },
+          "instagram_name": {
+            "title": "Instagram Name",
+            "type": "boolean"
           },
           "last_name": {
             "maxLength": 80,
             "minLength": 1,
-            "pattern": "^\\p{L}[\\p{L}\\-' ]*$",
+            "pattern": "^\\s*\\p{L}[\\p{L}\\p{M}\\-\\u2010\\u2011\\u2013'\\u2019\\u2018\\u02bc\\u00b4`.\\s]*$",
             "title": "Last Name",
             "type": "string"
           },
-          "media": {
-            "title": "Media",
-            "type": "boolean"
-          },
           "phone": {
-            "pattern": "^([+]?[ 0-9\\-().]{2,19}[0-9])$",
+            "pattern": "^([+]?[ 0-9\\-()./]{2,19}[0-9])$",
             "title": "Phone",
             "type": "string"
           },
-          "scope": {
-            "$ref": "#/components/schemas/FLEinwilligungScope"
-          },
-          "text_versions": {
-            "$ref": "#/components/schemas/FLSchiedsrichterTextVersions"
+          "text_version": {
+            "$ref": "#/components/schemas/FLSchiedsrichterTextVersion"
           },
           "token": {
             "maxLength": 128,
@@ -11195,17 +11018,32 @@
             "pattern": "^[^\\x00\\n\\v\\f\\r\\u0085\\u2028\\u2029]*$",
             "title": "Token",
             "type": "string"
+          },
+          "website_media": {
+            "title": "Website Media",
+            "type": "boolean"
+          },
+          "website_name": {
+            "title": "Website Name",
+            "type": "boolean"
+          },
+          "whatsapp": {
+            "title": "Whatsapp",
+            "type": "boolean"
           }
         },
         "required": [
+          "website_name",
+          "website_media",
+          "instagram_name",
+          "instagram_media",
+          "whatsapp",
           "token",
           "first_name",
           "last_name",
           "phone",
           "birth_date",
-          "scope",
-          "media",
-          "text_versions"
+          "text_version"
         ],
         "title": "FLSchiedsrichterConfirmationPayload",
         "type": "object"
@@ -11273,6 +11111,88 @@
           "team"
         ],
         "title": "FLSchiedsrichterConfirmationViewValid",
+        "type": "object"
+      },
+      "FLSchiedsrichterEinwilligungPayload": {
+        "additionalProperties": false,
+        "description": "A referee's press on their own record.",
+        "properties": {
+          "instagram_media": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instagram Media"
+          },
+          "instagram_name": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instagram Name"
+          },
+          "shown": {
+            "items": {
+              "$ref": "#/components/schemas/FLEinwilligungChoice"
+            },
+            "title": "Shown",
+            "type": "array"
+          },
+          "text_version": {
+            "$ref": "#/components/schemas/FLSchiedsrichterTextVersion"
+          },
+          "website_media": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Website Media"
+          },
+          "website_name": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Website Name"
+          },
+          "whatsapp": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whatsapp"
+          }
+        },
+        "required": [
+          "shown",
+          "website_name",
+          "website_media",
+          "instagram_name",
+          "instagram_media",
+          "whatsapp",
+          "text_version"
+        ],
+        "title": "FLSchiedsrichterEinwilligungPayload",
         "type": "object"
       },
       "FLSchiedsrichterKontakt": {
@@ -11699,23 +11619,9 @@
         "title": "FLSchiedsrichterSweepResponse",
         "type": "object"
       },
-      "FLSchiedsrichterTextVersions": {
-        "additionalProperties": false,
-        "description": "A referee's two wordings: the name and the media switch.",
-        "properties": {
-          "media": {
-            "$ref": "#/components/schemas/FLMediaTextVersion"
-          },
-          "scope": {
-            "$ref": "#/components/schemas/FLNameTextVersion"
-          }
-        },
-        "required": [
-          "scope",
-          "media"
-        ],
-        "title": "FLSchiedsrichterTextVersions",
-        "type": "object"
+      "FLSchiedsrichterTextVersion": {
+        "const": "2027-01-schiedsrichter-1",
+        "type": "string"
       },
       "FLSchulform": {
         "enum": [
@@ -11729,50 +11635,91 @@
         ],
         "type": "string"
       },
-      "FLSeatEinwilligungPayload": {
-        "additionalProperties": false,
-        "description": "A seat holder's own two choices for every seat they hold on one row.\n\nBoth choices on every press: a page that sent one alone would leave the other judged by nothing.",
+      "FLSeatChoices": {
+        "description": "A contact seat's three answers; the seat itself is held on Art. 6(1)(f) and asks none for the name.",
         "properties": {
-          "evidence_state": {
-            "$ref": "#/components/schemas/FLEinwilligungStatePayload"
-          },
-          "media": {
-            "title": "Media",
+          "instagram_media": {
+            "title": "Instagram Media",
             "type": "boolean"
           },
-          "scope": {
-            "$ref": "#/components/schemas/FLKontaktKenntnisnahmeScope"
+          "website_media": {
+            "title": "Website Media",
+            "type": "boolean"
           },
-          "text_versions": {
-            "$ref": "#/components/schemas/FLSeatTextVersions"
+          "whatsapp": {
+            "title": "Whatsapp",
+            "type": "boolean"
           }
         },
         "required": [
-          "scope",
-          "media",
-          "text_versions",
-          "evidence_state"
+          "whatsapp",
+          "website_media",
+          "instagram_media"
+        ],
+        "title": "FLSeatChoices",
+        "type": "object"
+      },
+      "FLSeatEinwilligungPayload": {
+        "additionalProperties": false,
+        "description": "A seat holder's press for every seat they hold on one row.",
+        "properties": {
+          "instagram_media": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instagram Media"
+          },
+          "shown": {
+            "items": {
+              "$ref": "#/components/schemas/FLEinwilligungChoice"
+            },
+            "title": "Shown",
+            "type": "array"
+          },
+          "text_version": {
+            "$ref": "#/components/schemas/FLSeatTextVersion"
+          },
+          "website_media": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Website Media"
+          },
+          "whatsapp": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whatsapp"
+          }
+        },
+        "required": [
+          "shown",
+          "whatsapp",
+          "website_media",
+          "instagram_media",
+          "text_version"
         ],
         "title": "FLSeatEinwilligungPayload",
         "type": "object"
       },
-      "FLSeatTextVersions": {
-        "additionalProperties": false,
-        "description": "A contact seat's two wordings: the WhatsApp switch and the media switch.",
-        "properties": {
-          "media": {
-            "$ref": "#/components/schemas/FLMediaTextVersion"
-          },
-          "scope": {
-            "$ref": "#/components/schemas/FLWhatsappTextVersion"
-          }
-        },
-        "required": [
-          "scope",
-          "media"
-        ],
-        "title": "FLSeatTextVersions",
-        "type": "object"
+      "FLSeatTextVersion": {
+        "const": "2027-01-kontakt-1",
+        "type": "string"
       },
       "FLSignInCodeData": {
         "properties": {
@@ -12228,8 +12175,12 @@
         "type": "object"
       },
       "FLSpielEditorWithoutEinwilligung": {
-        "description": "One of the match's people without the media consent, whom no picture may show, a pupil by what a picture shows: club and shirt.",
+        "description": "One of the match's people a picture may not show everywhere, a pupil by what a picture shows: club and shirt.",
         "properties": {
+          "instagram": {
+            "title": "Instagram",
+            "type": "boolean"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -12254,10 +12205,16 @@
                 "type": "null"
               }
             ]
+          },
+          "website": {
+            "title": "Website",
+            "type": "boolean"
           }
         },
         "required": [
           "name",
+          "website",
+          "instagram",
           "side",
           "nummer"
         ],
@@ -12288,13 +12245,18 @@
           "payment": {
             "title": "Payment",
             "type": "integer"
+          },
+          "reinstated": {
+            "title": "Reinstated",
+            "type": "boolean"
           }
         },
         "required": [
           "kind",
           "ansetzung",
           "payment",
-          "moved_from"
+          "moved_from",
+          "reinstated"
         ],
         "title": "FLSpielEinteilungData",
         "type": "object"
@@ -12359,46 +12321,6 @@
           "team2"
         ],
         "title": "FLSpielElfmeterschiessenPayload",
-        "type": "object"
-      },
-      "FLSpielErgebnisVoidedData": {
-        "description": "A club's word that a save deleted its match's result, a change to an earlier match having changed who plays it.",
-        "properties": {
-          "caused_by_spiel_nr": {
-            "title": "Caused By Spiel Nr",
-            "type": "integer"
-          },
-          "kind": {
-            "const": "spiel_ergebnis_voided",
-            "title": "Kind",
-            "type": "string"
-          },
-          "spiel": {
-            "$ref": "#/components/schemas/FLSpielMailEntry"
-          },
-          "spiel_nr": {
-            "title": "Spiel Nr",
-            "type": "integer"
-          },
-          "voided": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/FLSpielMailErgebnis"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "kind",
-          "spiel_nr",
-          "spiel",
-          "voided",
-          "caused_by_spiel_nr"
-        ],
-        "title": "FLSpielErgebnisVoidedData",
         "type": "object"
       },
       "FLSpielJoined": {
@@ -12770,28 +12692,28 @@
         "title": "FLSpielJoinedAdmin",
         "type": "object"
       },
-      "FLSpielKostenbeitragData": {
+      "FLSpielKostenanteilData": {
         "description": "A club's share of a fixture's costs after a change, its half of the booked referee's fee included.",
         "properties": {
           "ansetzung": {
             "$ref": "#/components/schemas/FLSpielMailAnsetzung"
           },
           "kind": {
-            "const": "spiel_kostenbeitrag",
+            "const": "spiel_kostenanteil",
             "title": "Kind",
             "type": "string"
           },
-          "kostenbeitrag_due_on": {
+          "kostenanteil_due_on": {
             "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
-            "title": "Kostenbeitrag Due On",
+            "title": "Kostenanteil Due On",
             "type": "string"
           },
-          "kostenbeitrag_mietpreis": {
-            "title": "Kostenbeitrag Mietpreis",
+          "kostenanteil_mietpreis": {
+            "title": "Kostenanteil Mietpreis",
             "type": "number"
           },
-          "kostenbeitrag_payment": {
-            "title": "Kostenbeitrag Payment",
+          "kostenanteil_payment": {
+            "title": "Kostenanteil Payment",
             "type": "number"
           },
           "spiel_nr": {
@@ -12808,11 +12730,11 @@
           "team",
           "spiel_nr",
           "ansetzung",
-          "kostenbeitrag_mietpreis",
-          "kostenbeitrag_payment",
-          "kostenbeitrag_due_on"
+          "kostenanteil_mietpreis",
+          "kostenanteil_payment",
+          "kostenanteil_due_on"
         ],
-        "title": "FLSpielKostenbeitragData",
+        "title": "FLSpielKostenanteilData",
         "type": "object"
       },
       "FLSpielMailAnsetzung": {
@@ -12834,6 +12756,17 @@
             ],
             "title": "Spielort"
           },
+          "spielort_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spielort Note"
+          },
           "team1": {
             "title": "Team1",
             "type": "string"
@@ -12853,7 +12786,8 @@
           "team2",
           "date",
           "time",
-          "spielort"
+          "spielort",
+          "spielort_note"
         ],
         "title": "FLSpielMailAnsetzung",
         "type": "object"
@@ -13188,6 +13122,10 @@
         "title": "FLSpielReinstatedData",
         "type": "object"
       },
+      "FLSpielReminderDays": {
+        "const": 3,
+        "type": "integer"
+      },
       "FLSpielRequestData": {
         "description": "A club's request to confirm a fixture, or the reminder of it, each leading to the club's own pages.",
         "properties": {
@@ -13211,16 +13149,16 @@
             "title": "Kind",
             "type": "string"
           },
-          "kostenbeitrag_due_on": {
+          "kostenanteil_due_on": {
             "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
-            "title": "Kostenbeitrag Due On",
+            "title": "Kostenanteil Due On",
             "type": "string"
           },
-          "kostenbeitrag_mietpreis": {
-            "title": "Kostenbeitrag Mietpreis",
+          "kostenanteil_mietpreis": {
+            "title": "Kostenanteil Mietpreis",
             "type": "number"
           },
-          "kostenbeitrag_payment": {
+          "kostenanteil_payment": {
             "anyOf": [
               {
                 "type": "number"
@@ -13229,7 +13167,7 @@
                 "type": "null"
               }
             ],
-            "title": "Kostenbeitrag Payment"
+            "title": "Kostenanteil Payment"
           },
           "moved_from": {
             "anyOf": [
@@ -13240,6 +13178,10 @@
                 "type": "null"
               }
             ]
+          },
+          "reinstated": {
+            "title": "Reinstated",
+            "type": "boolean"
           },
           "saison_id": {
             "title": "Saison Id",
@@ -13267,14 +13209,19 @@
           "spiel_nr",
           "ansetzung",
           "deadline",
-          "kostenbeitrag_mietpreis",
-          "kostenbeitrag_payment",
-          "kostenbeitrag_due_on",
+          "kostenanteil_mietpreis",
+          "kostenanteil_payment",
+          "kostenanteil_due_on",
           "moved_from",
+          "reinstated",
           "asked_again"
         ],
         "title": "FLSpielRequestData",
         "type": "object"
+      },
+      "FLSpielRequestLeadDays": {
+        "const": 14,
+        "type": "integer"
       },
       "FLSpielSchiedsrichterField": {
         "description": "The referee as the admin reads serve them: the whole name and the payment.",
@@ -13528,63 +13475,6 @@
         "title": "FLSpielTeamFieldPayload",
         "type": "object"
       },
-      "FLSpielVoidedErgebnis": {
-        "additionalProperties": false,
-        "description": "A later fixture's stored result that a save deletes: its ground score, its shoot-out and a forfeit, each null where it held none.",
-        "properties": {
-          "spiel_id": {
-            "pattern": "^[0-9a-fA-F]{24}$",
-            "title": "Spiel Id",
-            "type": "string"
-          },
-          "spiel_nr": {
-            "exclusiveMinimum": 0.0,
-            "title": "Spiel Nr",
-            "type": "integer"
-          },
-          "voided_elfmeterschiessen": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/FLSpielElfmeterschiessen"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "voided_ergebnis": {
-            "anyOf": [
-              {
-                "pattern": "^[0-9]+:[0-9]+$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Voided Ergebnis"
-          },
-          "voided_sonderereignis": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/FLSonderereignis"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "spiel_id",
-          "spiel_nr",
-          "voided_ergebnis",
-          "voided_elfmeterschiessen",
-          "voided_sonderereignis"
-        ],
-        "title": "FLSpielVoidedErgebnis",
-        "type": "object"
-      },
       "FLSpielVorschlagDiscardedData": {
         "description": "A club's word that the league kept the date it declined and proposed another for: the slot that stands.",
         "properties": {
@@ -13707,7 +13597,7 @@
         "type": "object"
       },
       "FLSpielberichtCard": {
-        "description": "One card: who was shown it, when, and its colour.\n\nA null `spieler_id` names nobody: a side whose club holds no squad still takes cards.",
+        "description": "One card: who was shown it, when, and its colour.\n\nA null `spieler_id` names nobody, as a goal's does; a side whose club holds no squad still takes cards.",
         "properties": {
           "colour": {
             "$ref": "#/components/schemas/FLCardColour"
@@ -13977,7 +13867,7 @@
         "type": "object"
       },
       "FLSpielberichtScorer": {
-        "description": "One goal, a null `spieler_id` naming nobody, as an erasure leaves it; a write sends no more such goals than the stored report holds.",
+        "description": "One goal; a null `spieler_id` names nobody, a scorer the referee did not recognise or one erased since.",
         "properties": {
           "eigentor": {
             "title": "Eigentor",
@@ -14569,6 +14459,10 @@
         "title": "FLSpielbestaetigungBySchiedsrichter",
         "type": "object"
       },
+      "FLSpielbestaetigungDeadlineDays": {
+        "const": 7,
+        "type": "integer"
+      },
       "FLSpielbestaetigungEditorRow": {
         "description": "A Spielbestätigung row as the match editor reads it, the state it stands in, a closed row's included, and the league's acts it takes.\n\nNever `vorschlag`: an open row reads `valid` while its party may still answer.",
         "properties": {
@@ -14974,6 +14868,18 @@
             "title": "Schiedsrichter",
             "type": "array"
           },
+          "schiedsrichter_request_on": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Schiedsrichter Request On"
+          },
           "spiel": {
             "$ref": "#/components/schemas/FLSpielJoinedAdmin"
           },
@@ -15025,10 +14931,6 @@
             ],
             "title": "Spieltag Start"
           },
-          "stand_in_enterable": {
-            "title": "Stand In Enterable",
-            "type": "boolean"
-          },
           "teams": {
             "anyOf": [
               {
@@ -15056,7 +14958,7 @@
           "spieltag_start",
           "spieltag_end",
           "request_on",
-          "stand_in_enterable",
+          "schiedsrichter_request_on",
           "saison_status",
           "saison_begun",
           "elfmeterschiessen_in_gruppenphase",
@@ -15121,7 +15023,7 @@
         "type": "object"
       },
       "FLSpielerAdminRow": {
-        "description": "One squad row as the Spieler list shows it: the person's name and nothing else of them.",
+        "description": "One squad row as the Spieler list shows it: the person's name, whether Instagram may show it, and nothing else of them.",
         "properties": {
           "first_name": {
             "minLength": 1,
@@ -15139,6 +15041,10 @@
               }
             ],
             "title": "Inactive Since"
+          },
+          "instagram_name": {
+            "title": "Instagram Name",
+            "type": "boolean"
           },
           "is_nachnominiert": {
             "title": "Is Nachnominiert",
@@ -15225,33 +15131,115 @@
           "is_nachnominiert",
           "inactive_since",
           "released_on",
+          "instagram_name",
           "nummer_double"
         ],
         "title": "FLSpielerAdminRow",
         "type": "object"
       },
       "FLSpielerAnswer": {
-        "description": "What a pupil answered, as the administration reads it: the day and the two choices, never the evidence.",
+        "description": "What a pupil answered, as the administration reads it: the day and the choices, never the evidence.",
         "properties": {
           "confirmed_at": {
             "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
             "title": "Confirmed At",
             "type": "string"
           },
-          "media": {
-            "title": "Media",
+          "instagram_media": {
+            "title": "Instagram Media",
             "type": "boolean"
           },
-          "scope": {
-            "$ref": "#/components/schemas/FLEinwilligungScope"
+          "instagram_name": {
+            "title": "Instagram Name",
+            "type": "boolean"
+          },
+          "website_media": {
+            "title": "Website Media",
+            "type": "boolean"
+          },
+          "website_name": {
+            "title": "Website Name",
+            "type": "boolean"
           }
         },
         "required": [
-          "confirmed_at",
-          "scope",
-          "media"
+          "website_name",
+          "website_media",
+          "instagram_name",
+          "instagram_media",
+          "confirmed_at"
         ],
         "title": "FLSpielerAnswer",
+        "type": "object"
+      },
+      "FLSpielerEinwilligungPayload": {
+        "additionalProperties": false,
+        "description": "A pupil's press on their own record, or on their registration's.",
+        "properties": {
+          "instagram_media": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instagram Media"
+          },
+          "instagram_name": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instagram Name"
+          },
+          "shown": {
+            "items": {
+              "$ref": "#/components/schemas/FLEinwilligungChoice"
+            },
+            "title": "Shown",
+            "type": "array"
+          },
+          "text_version": {
+            "$ref": "#/components/schemas/FLSpielerTextVersion"
+          },
+          "website_media": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Website Media"
+          },
+          "website_name": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Website Name"
+          }
+        },
+        "required": [
+          "shown",
+          "website_name",
+          "website_media",
+          "instagram_name",
+          "instagram_media",
+          "text_version"
+        ],
+        "title": "FLSpielerEinwilligungPayload",
         "type": "object"
       },
       "FLSpielerPosition": {
@@ -15919,23 +15907,9 @@
         ],
         "type": "string"
       },
-      "FLSpielerTextVersions": {
-        "additionalProperties": false,
-        "description": "A pupil's two wordings: the name and the media switch.",
-        "properties": {
-          "media": {
-            "$ref": "#/components/schemas/FLMediaTextVersion"
-          },
-          "scope": {
-            "$ref": "#/components/schemas/FLNameTextVersion"
-          }
-        },
-        "required": [
-          "scope",
-          "media"
-        ],
-        "title": "FLSpielerTextVersions",
-        "type": "object"
+      "FLSpielerTextVersion": {
+        "const": "2027-01-spieler-1",
+        "type": "string"
       },
       "FLSpielort": {
         "properties": {
@@ -15974,6 +15948,17 @@
             "title": "Name",
             "type": "string"
           },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
           "version": {
             "title": "Version",
             "type": "integer"
@@ -15983,6 +15968,7 @@
           "address",
           "name",
           "default_mietpreis",
+          "note",
           "id",
           "maps_query",
           "inactive_since",
@@ -16009,6 +15995,17 @@
             "title": "Name",
             "type": "string"
           },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
           "spielort_id": {
             "pattern": "^[0-9a-fA-F]{24}$",
             "title": "Spielort Id",
@@ -16019,6 +16016,7 @@
           "spielort_id",
           "name",
           "maps_query",
+          "note",
           "mietpreis"
         ],
         "title": "FLSpielortField",
@@ -16047,7 +16045,7 @@
         "type": "object"
       },
       "FLSpielortFieldPublic": {
-        "description": "The venue as the public reads serve it: which ground, its current name and where to find it, without the rent.",
+        "description": "The venue as the public reads serve it: which ground, its current name, where to find it and what to know there, without the rent.",
         "properties": {
           "maps_query": {
             "minLength": 1,
@@ -16059,6 +16057,17 @@
             "title": "Name",
             "type": "string"
           },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
           "spielort_id": {
             "pattern": "^[0-9a-fA-F]{24}$",
             "title": "Spielort Id",
@@ -16068,7 +16077,8 @@
         "required": [
           "spielort_id",
           "name",
-          "maps_query"
+          "maps_query",
+          "note"
         ],
         "title": "FLSpielortFieldPublic",
         "type": "object"
@@ -17433,6 +17443,32 @@
         "title": "FLTeamPanelAufstellung",
         "type": "object"
       },
+      "FLTeamPanelKostenanteil": {
+        "description": "The team's half of the fixture's rent and of its referee's fee, the fee's null while no referee is booked.",
+        "properties": {
+          "mietpreis": {
+            "title": "Mietpreis",
+            "type": "number"
+          },
+          "payment": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment"
+          }
+        },
+        "required": [
+          "mietpreis",
+          "payment"
+        ],
+        "title": "FLTeamPanelKostenanteil",
+        "type": "object"
+      },
       "FLTeamPanelRegistrierung": {
         "description": "One pending registration as the Übersicht names it: who waits, as what, and whether the team may admit them yet.",
         "properties": {
@@ -17761,6 +17797,21 @@
             "title": "Deadline",
             "type": "string"
           },
+          "kostenanteil": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FLTeamPanelKostenanteil"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "saison_end": {
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "title": "Saison End",
+            "type": "string"
+          },
           "side": {
             "$ref": "#/components/schemas/FLSpielSide"
           },
@@ -17773,18 +17824,6 @@
             "pattern": "^[0-9a-fA-F]{24}$",
             "title": "Spielbestaetigung Id",
             "type": "string"
-          },
-          "spieltag_end": {
-            "anyOf": [
-              {
-                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Spieltag End"
           },
           "spieltag_start": {
             "anyOf": [
@@ -17820,8 +17859,9 @@
           "state",
           "deadline",
           "spieltag_start",
-          "spieltag_end",
-          "vorschlag"
+          "saison_end",
+          "vorschlag",
+          "kostenanteil"
         ],
         "title": "FLTeamPanelSpielbestaetigung",
         "type": "object"
@@ -18210,6 +18250,13 @@
           "entry": {
             "$ref": "#/components/schemas/FLTeamEntryOffer"
           },
+          "kontakt_emails": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Kontakt Emails",
+            "type": "array"
+          },
           "teams": {
             "items": {
               "$ref": "#/components/schemas/FLTeamsAdminRow"
@@ -18220,6 +18267,7 @@
         },
         "required": [
           "teams",
+          "kontakt_emails",
           "entry"
         ],
         "title": "FLTeamsAdminListResponse",
@@ -18486,29 +18534,22 @@
         "title": "FLVersionResponse",
         "type": "object"
       },
-      "FLWhatsappTextVersion": {
-        "const": "2026-12-whatsapp-2",
-        "type": "string"
-      },
-      "FLWithdrawalChoice": {
-        "enum": [
-          "name",
-          "whatsapp",
-          "media"
-        ],
-        "type": "string"
-      },
       "FLWithdrawalNoticeChoice": {
         "enum": [
-          "name",
-          "whatsapp",
-          "media"
+          "website_media",
+          "instagram_name",
+          "instagram_media",
+          "whatsapp"
         ],
         "type": "string"
       },
       "FLWithdrawalNoticeData": {
         "description": "Every holder's word that a person ended a consent a holder carries out by hand.",
         "properties": {
+          "as_schiedsrichter": {
+            "title": "As Schiedsrichter",
+            "type": "boolean"
+          },
           "erased": {
             "title": "Erased",
             "type": "boolean"
@@ -18543,6 +18584,10 @@
               }
             ]
           },
+          "whatsapp_elsewhere": {
+            "title": "Whatsapp Elsewhere",
+            "type": "boolean"
+          },
           "withdrawn": {
             "items": {
               "$ref": "#/components/schemas/FLWithdrawalNoticeChoice"
@@ -18560,9 +18605,11 @@
         "required": [
           "kind",
           "name",
+          "as_schiedsrichter",
           "seat",
           "phone",
           "withdrawn",
+          "whatsapp_elsewhere",
           "erased",
           "withdrawn_on"
         ],
@@ -18628,14 +18675,13 @@
           "rules_capacity_below_use",
           "rules_kader_below_use",
           "saison_span_below_spielplan",
-          "austritt_before_saison_start",
           "ansetzung_vorschlag_past",
-          "saison_start_austritt_stored",
           "registrierung_window_reaches_saison_start",
           "confirmation_age",
           "spiel_outside_spieltag",
           "saison_span_below_spieltage",
           "saison_start_taken_place",
+          "saison_outside_year",
           "spieltag_outside_saison",
           "spieltag_span_below_spiele",
           "spieltag_start_out_of_order"
@@ -18705,30 +18751,8 @@
   "openapi": "3.1.0",
   "paths": {
     "/api/account/address_change": {
-      "delete": {
-        "description": "Stop the change pending on the signed-in address at any step, its new address going; a holder's change in its wait tells every holder.",
-        "operationId": "account_delete_address_change",
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "default": {
-            "$ref": "#/components/responses/Failure",
-            "description": "A refusal or a fault, its status naming which"
-          }
-        },
-        "security": [
-          {
-            "AdminKey": []
-          }
-        ],
-        "summary": "Stop the address change pending on the signed-in person",
-        "tags": [
-          "account"
-        ]
-      },
       "get": {
-        "description": "The change pending on the signed-in address, null where none is.\n\nThe pending address is served whole only where the person typed it, and masked where an administrator started the change.",
+        "description": "The change an administrator started for the signed-in address, its new address masked; null where none runs.",
         "operationId": "account_get_address_change",
         "responses": {
           "200": {
@@ -18751,13 +18775,13 @@
             "AdminKey": []
           }
         ],
-        "summary": "The address change pending on a signed-in person",
+        "summary": "The address change an administrator started for a signed-in person",
         "tags": [
           "account"
         ]
       },
       "post": {
-        "description": "Start a change of the address the person signs in on: the address on file is mailed a link, and its confirmation mails the new one.\n\nEverything the address holds moves once the new address confirms, after a wait where it holds a grant; declining\neither link ends the change, and a live change of the address is replaced. A `dry_run` is refused as the start would\nbe, and writes nothing where it would land.",
+        "description": "Move everything the signed-in address holds to a new one at once, ending any change an administrator started for it.\n\nThe caller has proved both mailboxes by a code sent to each. A `dry_run` writes nothing and leaves out whether the new\naddress is taken, which only its proven mailbox may learn.",
         "operationId": "account_post_address_change",
         "parameters": [
           {
@@ -18797,7 +18821,7 @@
             "AdminKey": []
           }
         ],
-        "summary": "Start a change of the signed-in person's address",
+        "summary": "Move a signed-in person to a new address",
         "tags": [
           "account"
         ],
@@ -19030,7 +19054,7 @@
     },
     "/api/address_change/confirmation": {
       "post": {
-        "description": "Record whether the mailbox this link was sent to is the person's: `confirmed` confirms it, `declined` ends the change.\n\nThe new mailbox's confirmation moves everything the address holds unless the change waits, as `effective` and\n`effective_from` say; the address on file's confirmation of the person's own change only mails the new mailbox its link.",
+        "description": "Record whether the mailbox this link was sent to is the person's: `confirmed` confirms it, `declined` ends the change.\n\nA confirmed change takes effect once its waiting period ends, at `effective_from`; the address on file's link only stops it.",
         "operationId": "address_change_post_address_change_answer",
         "requestBody": {
           "content": {
@@ -19071,7 +19095,7 @@
     },
     "/api/address_change/confirmation/stop": {
       "post": {
-        "description": "Stop the change the address on file was mailed about, its new address going, at any time until the change ends.\n\nThe person's own change offers this link no stop until its address on file confirmed it.",
+        "description": "Stop the change the address on file was mailed about, its new address going, at any time until the change ends.",
         "operationId": "address_change_post_address_change_stop",
         "requestBody": {
           "content": {
@@ -19084,14 +19108,7 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FLAddressChangeStopResponse"
-                }
-              }
-            },
+          "204": {
             "description": "Successful Response"
           },
           "default": {
@@ -19136,10 +19153,7 @@
                       "expired": "#/components/schemas/FLAddressChangeViewNew",
                       "not_confirmable": "#/components/schemas/FLAddressChangeViewNew",
                       "open": "#/components/schemas/FLAddressChangeViewPrevious",
-                      "release_expired": "#/components/schemas/FLAddressChangeViewPrevious",
-                      "release_open": "#/components/schemas/FLAddressChangeViewPrevious",
-                      "valid": "#/components/schemas/FLAddressChangeViewNew",
-                      "waiting_period": "#/components/schemas/FLAddressChangeViewPrevious"
+                      "valid": "#/components/schemas/FLAddressChangeViewNew"
                     },
                     "propertyName": "state"
                   },
@@ -19207,71 +19221,6 @@
           "address_change"
         ],
         "x-pass": true
-      }
-    },
-    "/api/address_change/sweep/moves": {
-      "get": {
-        "description": "The ended changes still owing to carry a sign-in account to their new address, oldest first and a page at a time.\n\nThe caller reports the ones it moved to `POST /address_change/sweep/moves/done`, and the next call lists the rest again.",
-        "operationId": "address_change_get_address_change_moves",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FLAddressChangeMovesResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "$ref": "#/components/responses/Failure",
-            "description": "A refusal or a fault, its status naming which"
-          }
-        },
-        "security": [
-          {
-            "SystemKey": []
-          }
-        ],
-        "summary": "List the sign-in accounts the effects still owe to carry",
-        "tags": [
-          "address_change"
-        ]
-      }
-    },
-    "/api/address_change/sweep/moves/done": {
-      "post": {
-        "description": "Take the owed carry off each named change; an id owing none is left alone.",
-        "operationId": "address_change_post_address_change_moves_done",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/FLAddressChangeMovesDonePayload"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "default": {
-            "$ref": "#/components/responses/Failure",
-            "description": "A refusal or a fault, its status naming which"
-          }
-        },
-        "security": [
-          {
-            "SystemKey": []
-          }
-        ],
-        "summary": "Take the carries done off their changes",
-        "tags": [
-          "address_change"
-        ]
       }
     },
     "/api/address_change/{address_change_id}": {
@@ -19576,7 +19525,7 @@
     },
     "/api/ban_list": {
       "get": {
-        "description": "Every ban, newest first, with the address, why, on which day and the last season it covers.",
+        "description": "Every ban, newest first, with the address, why, since which day and until which.",
         "operationId": "ban_list_get_ban_list_entries",
         "responses": {
           "200": {
@@ -19605,7 +19554,7 @@
         ]
       },
       "post": {
-        "description": "Ban an address: it cannot sign in, and no mail leaves for it but the ban's own notice, sent where `notify` is set.\n\nThe ban runs a fixed number of seasons past the running one, and it and its reason outlive the person's erasure.",
+        "description": "Ban an address: it cannot sign in, and no mail leaves for it but the ban's own notice, sent where `notify` is set.\n\nThe ban runs a fixed number of years, to 31 December, and it and its reason outlive the person's erasure.",
         "operationId": "ban_list_post_ban_list_entry",
         "parameters": [
           {
@@ -20015,7 +19964,7 @@
     },
     "/api/bewerbungen/{bewerbung_id}/accept": {
       "post": {
-        "description": "Accept an application once every contact person confirmed their seat, entering its club into the season and creating it for a new school.\n\nIt cannot be undone, as an entered club leaves only by an `austritt`, and every person of the application is mailed\nthe acceptance, with the note verbatim where one is given.",
+        "description": "Accept an application once every contact person confirmed their seat, entering its club into the season and creating it for a new school.\n\nIt cannot be undone: an entered club leaves only by an `austritt` or a replacement. Every person of the application is mailed\nthe acceptance, with the note verbatim where one is given.",
         "operationId": "bewerbungen_accept_bewerbung",
         "parameters": [
           {
@@ -20061,7 +20010,7 @@
     },
     "/api/bewerbungen/{bewerbung_id}/decline": {
       "post": {
-        "description": "Decline an application with the reason given, mailed verbatim to each person the application mailed.\n\nWhat the school submitted stays as it was, the record the decision was taken against.",
+        "description": "Decline an application, mailing each person it mailed, and the reason verbatim to those who confirmed their seat.\n\nWhat the school submitted stays as it was, the record the decision was taken against.",
         "operationId": "bewerbungen_decline_bewerbung",
         "parameters": [
           {
@@ -20107,7 +20056,7 @@
     },
     "/api/bewerbungen/{bewerbung_id}/einwilligung": {
       "patch": {
-        "description": "Withdraw the signed-in person's WhatsApp and media consents on every seat they hold on this pending application; a grant is refused.",
+        "description": "Withdraw the consents the signed-in person moved, on every seat they hold on this pending application; a grant is refused.",
         "operationId": "bewerbungen_patch_einwilligung",
         "parameters": [
           {
@@ -20145,7 +20094,7 @@
             "AdminKey": []
           }
         ],
-        "summary": "Withdraw a seat holder's own WhatsApp and media consent on a pending Bewerbung",
+        "summary": "Withdraw a seat holder's own consents on a pending Bewerbung",
         "tags": [
           "bewerbungen"
         ]
@@ -20276,7 +20225,7 @@
     },
     "/api/grants": {
       "get": {
-        "description": "Every grant by address: its tier, when it holds, and when a handover to it completes.\n\nA future `effective_from` is an addition still waiting, and `owner_from` a handover still waiting.",
+        "description": "Every grant by address: its tier and when it holds, a future `effective_from` being an addition still waiting.",
         "operationId": "grants_get_grants",
         "responses": {
           "200": {
@@ -20352,37 +20301,6 @@
         "x-safe-when": "dry_run"
       }
     },
-    "/api/grants/handover": {
-      "post": {
-        "description": "Move the owner role to the row whose `owner_from` has passed, the old owner staying an administrator, and tell every holder.\n\nLate rather than early where a pass is missed: nothing moves until one runs, and a quiet pass writes nothing.",
-        "operationId": "grants_post_handover_pass",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FLGrantHandoverPassResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "$ref": "#/components/responses/Failure",
-            "description": "A refusal or a fault, its status naming which"
-          }
-        },
-        "security": [
-          {
-            "SystemKey": []
-          }
-        ],
-        "summary": "Complete a handover whose wait has ended",
-        "tags": [
-          "grants"
-        ]
-      }
-    },
     "/api/grants/{grant_id}": {
       "delete": {
         "description": "Remove a grant for good, its address losing access on its next request, or withdraw an addition still waiting.\n\nOnly the owner removes one, the owner's own row leaving only by a handover; every holder in effect and the address named are told.",
@@ -20427,42 +20345,8 @@
       }
     },
     "/api/grants/{grant_id}/handover": {
-      "delete": {
-        "description": "Stop a waiting handover, the role staying with the owner; only the owner stops one, and every holder in effect is told.",
-        "operationId": "grants_delete_handover",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "grant_id",
-            "required": true,
-            "schema": {
-              "pattern": "^[0-9a-fA-F]{24}$",
-              "title": "Grant Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "default": {
-            "$ref": "#/components/responses/Failure",
-            "description": "A refusal or a fault, its status naming which"
-          }
-        },
-        "security": [
-          {
-            "AdminKey": []
-          }
-        ],
-        "summary": "Stop a waiting handover",
-        "tags": [
-          "grants"
-        ]
-      },
       "post": {
-        "description": "Start handing the owner role to an administrator in effect, completing once its wait has passed; the owner stays the owner until then.\n\nOnly the owner starts one, and every holder in effect is told the date it completes on. A `dry_run` is refused as\nthe handover would be, and writes nothing.",
+        "description": "Hand the owner role to an administrator in effect, at once, the old owner staying an administrator; every holder is told.\n\nOnly the owner hands it over. A `dry_run` is refused as the handover would be, and writes nothing.",
         "operationId": "grants_post_handover",
         "parameters": [
           {
@@ -20545,7 +20429,7 @@
     },
     "/api/identity/erasure/sweep": {
       "post": {
-        "description": "Delete the pupils whose last squad season is over by a whole season, one at a time, and answer what went.\n\nA pupil whose erasure fails is counted in `failed` and stays due, and those the call's deadline leaves are the next pass's.",
+        "description": "Delete each pupil once the year after their last squad season has ended, one at a time, and answer what went.\n\nA pupil whose erasure fails is counted in `failed` and stays due, and those the call's deadline leaves are the next pass's.",
         "operationId": "identity_sweep_erasure",
         "responses": {
           "200": {
@@ -20568,7 +20452,7 @@
             "SystemKey": []
           }
         ],
-        "summary": "Delete the pupils the season-after rule makes due",
+        "summary": "Delete the pupils whose last squad season and the year after it are over",
         "tags": [
           "identity"
         ],
@@ -20685,7 +20569,7 @@
     },
     "/api/identity/self/erasure/view": {
       "get": {
-        "description": "What `POST /identity/self/erasure` would remove or empty for the signed-in address, by kind and by name, and nothing else.\n\nAnother address's pending change naming this one is counted and not named once its link has reached this mailbox,\nsince its records are not this address's until it takes effect.",
+        "description": "What `POST /identity/self/erasure` would remove or empty for the signed-in address, by kind and by name, and nothing else.\n\nAnother address's pending change naming this one is counted and not named, since its records are not this address's until it takes effect.",
         "operationId": "identity_get_account_erasure_view",
         "responses": {
           "200": {
@@ -20897,8 +20781,18 @@
     },
     "/api/outbox/handout": {
       "post": {
-        "description": "Claim a page of the mails owed now, the sign-in library's first, and hand each out with the link minted for it.\n\nThe caller sends each under the idempotency key its `attempt` names and reports every outcome with `lease` before the\nlease lapses, after which the next claim hands the mail out again.",
+        "description": "Claim a page of the mails owed now, the sign-in library's first, and hand each out with the link minted for it.\n\nThe caller sends each under the idempotency key its `attempt` names and reports every outcome with `lease` before the\nlease lapses, after which the next claim hands the mail out again. A mail handed back after `began_at` is left out.",
         "operationId": "outbox_post_handout",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FLOutboxHandoutPayload"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
@@ -20928,7 +20822,7 @@
     },
     "/api/outbox/result": {
       "post": {
-        "description": "Settle the named mail by its send's outcome where the named claim still holds it, answering `ignored` for a mail it does not hold.\n\n`held` reports a deployment that sends no mail, `abandon` a refusal every send would meet (any 4xx but a 429), and\n`retry` a 429, a 5xx or a send that never reached the provider, which hands the mail back unless it is a sign-in\ncode, a deletion link or past its deadline.",
+        "description": "Settle the named mail by its send's outcome where the named claim still holds it, answering `ignored` for a mail it does not hold.\n\n`held` reports a deployment that sends no mail, `abandon` a refusal this mail would meet on every send, and `retry` a\nfailure of the account or the way to the provider (a 401, a 403, a 429, a 5xx or no answer), which hands the mail back\nunless it is a sign-in code, a deletion link or past its deadline.",
         "operationId": "outbox_post_result",
         "requestBody": {
           "content": {
@@ -21673,7 +21567,7 @@
     },
     "/api/registrierungen/sweep": {
       "post": {
-        "description": "Erase each season's due registrations, as of today in Europe/Berlin.\n\nA declined one goes once its wait after the decision has run out, an unconfirmed one past its deadline, and every one\nstill undecided once the season is `past`; a clock whose erasure fails is counted in `failed` and met again next pass.",
+        "description": "Erase each season's due registrations, as of today in Europe/Berlin, and remind the teams a pupil waits on.\n\nA declined one goes once its wait after the decision has run out, an unconfirmed one past its deadline, and every one\nstill undecided once the season is `past` or its year over; a clock whose erasure fails is counted in `failed` and met again next pass.",
         "operationId": "registrierungen_sweep_registrierungen",
         "responses": {
           "200": {
@@ -21696,7 +21590,7 @@
             "SystemKey": []
           }
         ],
-        "summary": "Run every season's registration retention clocks",
+        "summary": "Run every season's registration clocks",
         "tags": [
           "registrierungen"
         ],
@@ -21849,7 +21743,7 @@
     },
     "/api/registrierungen/{registrierung_id}/einwilligung": {
       "patch": {
-        "description": "Withdraw the publication scope or the media consent the signed-in pupil gave on their own pending registration.\n\nA grant is refused, and a request moving neither choice writes nothing.",
+        "description": "Withdraw the consents the signed-in pupil moved on their own pending registration.\n\nA grant is refused, and a request moving no choice writes nothing.",
         "operationId": "registrierungen_patch_einwilligung",
         "parameters": [
           {
@@ -21867,7 +21761,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/FLAccountEinwilligungPayload"
+                "$ref": "#/components/schemas/FLSpielerEinwilligungPayload"
               }
             }
           },
@@ -21887,7 +21781,7 @@
             "AdminKey": []
           }
         ],
-        "summary": "Withdraw a pupil's own publication and media consent on their pending registration",
+        "summary": "Withdraw a pupil's own consents on their pending registration",
         "tags": [
           "registrierungen"
         ]
@@ -21895,7 +21789,7 @@
     },
     "/api/saisons": {
       "get": {
-        "description": "Every season, the newest first and the `future` ones included, each with its start, play and decision states and its counts.\n\n`next_saison_id` is the id the next create mints, and `refusals.create` the code that create would be refused with\nnow, or null.",
+        "description": "Every season, the newest first and the `future` ones included, each with its start, play and decision states and its counts.\n\n`refusals.create` is the code a create would be refused with now, or null.",
         "operationId": "saisons_get_saisons_admin",
         "responses": {
           "200": {
@@ -21924,7 +21818,7 @@
         ]
       },
       "post": {
-        "description": "Create the next season, always `future`, from its two days.\n\nIts id follows the newest stored season's and its rules carry on from it, its two windows start closed, and a league\nholds at most one planned season.",
+        "description": "Create the next season, always `future`, from its two days.\n\nIts id is their year, after every stored season's, its rules carry on from the newest, its two windows start closed, and a league\nholds at most one planned season.",
         "operationId": "saisons_post_saison",
         "requestBody": {
           "content": {
@@ -22020,7 +21914,7 @@
     },
     "/api/saisons/sweep": {
       "post": {
-        "description": "Clear each season's contact blocks once a later season has ended, and each seat past its own day unconfirmed before.\n\nOnce a later season has ended, its fixture answers and match reports keep the league's record alone and its match\npictures are deleted. A row or a season that cannot be written is passed over, counted in `failed` and met again by\nthe next pass.",
+        "description": "Delete each ban past its last day, each season's personal data once the year after it ends, and each seat past its own day unconfirmed.\n\nA season's contact blocks, registration links and match pictures go, and its fixture answers and match reports keep the\nleague's record alone. What cannot be written is counted in `failed` and met again by the next pass.",
         "operationId": "saisons_sweep_saison_retention",
         "responses": {
           "200": {
@@ -22043,7 +21937,7 @@
             "SystemKey": []
           }
         ],
-        "summary": "Run every season's retention clocks over its season rows, fixture answers, match reports and match pictures",
+        "summary": "Run the bans' clock and every season's over what it holds of people",
         "tags": [
           "saisons"
         ],
@@ -22092,7 +21986,7 @@
         ]
       },
       "patch": {
-        "description": "Save a season's dates and rules on the `version` it was read at, answering the version stored.\n\nWhat a started or drawn season has fixed is refused, as is a rule narrowed below what it holds; the start date is\nfixed once a fixture has taken place, and moves later only while no club's exit is stored.",
+        "description": "Save a season's dates and rules on the `version` it was read at, answering the version stored.\n\nWhat a started or drawn season has fixed is refused, as is a rule narrowed below what it holds; the start date is\nfixed once a fixture has taken place.",
         "operationId": "saisons_patch_saison",
         "parameters": [
           {
@@ -22179,7 +22073,7 @@
     },
     "/api/saisons/{saison_id}/gruppen/swap": {
       "post": {
-        "description": "Exchange the groups of two clubs entered in this season, as one write.\n\nEvery group fixture fielding either club has that side rewritten with it, so each group stays a round robin; neither\n`tore` nor `austritt` moves. Each party a lifted call-off told a fixture is on is told what the exchange means for it.",
+        "description": "Exchange the groups of two clubs entered in this season, as one write.\n\nEvery group fixture fielding either club has that side rewritten with it, so each group stays a round robin; neither\n`tore` nor `austritt` moves.",
         "operationId": "saisons_swap_gruppen",
         "parameters": [
           {
@@ -22402,7 +22296,7 @@
     },
     "/api/saisons/{saison_id}/spielplan": {
       "delete": {
-        "description": "Return the season to undrawn: its matchdays and fixtures, their confirmations, reports, line-ups and pictures, and the draw's day.\n\nUndoing the draw reopens the shape rules to an edit and the groups to an entry.",
+        "description": "Return the season to undrawn: its matchdays and fixtures with their bookings, confirmations, line-ups and pictures, and the draw's day.\n\nRefused from an active season's first day on, and while a match holds a result, a call-off, a side set by hand or a\nreport. Undoing the draw reopens the shape rules to an edit and the groups to an entry.",
         "operationId": "saisons_delete_spielplan",
         "parameters": [
           {
@@ -23020,7 +22914,7 @@
     },
     "/api/schiedsrichter/sweep": {
       "post": {
-        "description": "Clear who looked at each licence past its last day, then erase each referee entry nobody confirmed once its link's last day is over.\n\nEach goes as a person's own erasure takes a referee entry, one at a time, and one whose erasure fails is counted in\n`failed` and stays due for the next pass, as do those the call's deadline leaves.",
+        "description": "Erase each entry nobody confirmed in time and each referee no kept season books.\n\nEach goes as a person's own erasure takes a referee entry, one at a time, and one whose erasure fails is counted in\n`failed` and stays due for the next pass, as do those the call's deadline leaves.",
         "operationId": "schiedsrichter_sweep_schiedsrichter",
         "responses": {
           "200": {
@@ -23043,7 +22937,7 @@
             "SystemKey": []
           }
         ],
-        "summary": "Erase the referee entries whose link lapsed unanswered, and who looked at a lapsed licence",
+        "summary": "Erase the referees due",
         "tags": [
           "schiedsrichter"
         ],
@@ -23294,7 +23188,7 @@
     },
     "/api/schiedsrichter/{schiedsrichter_id}/einwilligung": {
       "patch": {
-        "description": "Set the two choices of one of the signed-in referee's own consent records: the publication scope and the media consent.\n\nThe public fixture list reads the scope off this row, so the caller drops its cached copy after a successful answer.",
+        "description": "Set the consents the signed-in referee moved on one of their own records.\n\nThe public fixture list reads the name's consent off this row, so the caller drops its cached copy after a successful answer.",
         "operationId": "schiedsrichter_patch_einwilligung",
         "parameters": [
           {
@@ -23312,7 +23206,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/FLSchiedsrichterAccountEinwilligungPayload"
+                "$ref": "#/components/schemas/FLSchiedsrichterEinwilligungPayload"
               }
             }
           },
@@ -23332,7 +23226,7 @@
             "AdminKey": []
           }
         ],
-        "summary": "Change a signed-in referee's own publication and media consent",
+        "summary": "Change a signed-in referee's own consents",
         "tags": [
           "schiedsrichter"
         ]
@@ -23475,55 +23369,9 @@
         ]
       }
     },
-    "/api/spielbestaetigungen/spiele/{spiel_id}/enter": {
-      "post": {
-        "description": "Record that the referee booked on a fixture no pass will ask them about, a match-day stand-in, agreed elsewhere.\n\nThe row about the Ansetzung as it stands is minted answered, the reason saying how it was given, and nobody is mailed.",
-        "operationId": "spielbestaetigungen_enter_stand_in_zusage",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "spiel_id",
-            "required": true,
-            "schema": {
-              "pattern": "^[0-9a-fA-F]{24}$",
-              "title": "Spiel Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/FLSpielbestaetigungEnterPayload"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "default": {
-            "$ref": "#/components/responses/Failure",
-            "description": "A refusal or a fault, its status naming which"
-          }
-        },
-        "security": [
-          {
-            "AdminKey": []
-          }
-        ],
-        "summary": "Record the booked referee's Zusage where no request asks them",
-        "tags": [
-          "spielbestaetigungen"
-        ]
-      }
-    },
     "/api/spielbestaetigungen/sweep": {
       "post": {
-        "description": "Close, mint and remind each running season's fixture confirmations as of today, owing each mail with its row, and count what it did.\n\nEach step saves one row or fixture at a time, one that fails passed over and counted in `failed`, and those the call's\ndeadline leaves stay due for the next pass; the `active` seasons alone are walked, each apart.",
+        "description": "Ask each running season's parties about their fixtures, tell each one what has changed since it was last told, and send the reminders.\n\nEach fixture is saved by itself, one that fails passed over and counted in `failed`, and those the call's deadline\nleaves stay due for the next pass.",
         "operationId": "spielbestaetigungen_sweep_spielbestaetigungen",
         "responses": {
           "200": {
@@ -23570,7 +23418,14 @@
           }
         ],
         "responses": {
-          "204": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FLPatchSpielDataResponse"
+                }
+              }
+            },
             "description": "Successful Response"
           },
           "default": {
@@ -23850,7 +23705,7 @@
         ]
       },
       "patch": {
-        "description": "Save one Spiel wholesale and resolve the season's bracket, answering every fixture the save moved beyond it.\n\nA `dry_run` writes nothing and answers the same report, with the later results it would delete, which the save's\n`voided_ergebnisse` must name back.",
+        "description": "Save one Spiel wholesale and resolve the season's bracket, answering every fixture the save moved beyond it.\n\nA change to who plays a later match is refused while that match's result stands.",
         "operationId": "spiele_patch_spiel",
         "parameters": [
           {
@@ -23900,18 +23755,6 @@
               "description": "The `version` of the fixture's Spielbericht the editor showed, to set it aside where the result differs while it still stands at that version, so a correction sent since stays open",
               "title": "Shows Bericht"
             }
-          },
-          {
-            "description": "Report what this payload would move and destroy, and write nothing",
-            "in": "query",
-            "name": "dry_run",
-            "required": false,
-            "schema": {
-              "default": false,
-              "description": "Report what this payload would move and destroy, and write nothing",
-              "title": "Dry Run",
-              "type": "boolean"
-            }
           }
         ],
         "requestBody": {
@@ -23948,8 +23791,7 @@
         "summary": "Update a Spiel",
         "tags": [
           "spiele"
-        ],
-        "x-safe-when": "dry_run"
+        ]
       }
     },
     "/api/spieler": {
@@ -23996,13 +23838,13 @@
     },
     "/api/spieler/self/einwilligung": {
       "patch": {
-        "description": "Set the two choices of the signed-in address's own pupil consent record: the publication scope and the media consent.\n\nEach moved choice is written with its evidence, and the caller drops its cached squad lists after a success, since\nthe scope decides whether a name is served.",
+        "description": "Set the consents the signed-in pupil moved on their own record.\n\nEach moved choice is written with its evidence, and the caller drops its cached squad lists after a success, since\nthe name's consent decides whether it is served.",
         "operationId": "spieler_patch_einwilligung",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/FLAccountEinwilligungPayload"
+                "$ref": "#/components/schemas/FLSpielerEinwilligungPayload"
               }
             }
           },
@@ -24022,7 +23864,7 @@
             "AdminKey": []
           }
         ],
-        "summary": "Change a signed-in pupil's own publication and media consent",
+        "summary": "Change a signed-in pupil's own consents",
         "tags": [
           "spieler"
         ]
@@ -24663,7 +24505,7 @@
         ]
       },
       "patch": {
-        "description": "Save a venue on the `version` it was read at, answering the version stored.\n\nEvery fixture at the venue shows its new name and `maps_query`, and keeps the `mietpreis` agreed for it.",
+        "description": "Save a venue on the `version` it was read at, answering the version stored.\n\nEvery fixture at the venue shows its new name, `maps_query` and `note`, and keeps the `mietpreis` agreed for it.",
         "operationId": "spielorte_patch_spielort",
         "parameters": [
           {
@@ -25233,7 +25075,7 @@
     },
     "/api/teams/{team_id}/saisons/{saison_id}/austritt": {
       "put": {
-        "description": "Record how a team left the season, once: an exit is never lifted and never replaced.\n\nAn exit is taken from the season's start date on, before which the replacement takes a club out, and never on a\nfinished season. The club's confirmed seats and the pupils of its live squad are told, each opponent in a fixture it\nreaches is told, and each referee told of a match and not asked since is told the booking is lifted.",
+        "description": "Record how a team left the season, or correct the record that stands, which nothing lifts but a replacement.\n\nAn exit is taken from the draw on, before which the replacement takes a club out, and never on a finished season. The\nclub's open registrations end; its confirmed seats, the pupils of its live squad, those whose confirmed registration\nended and each opponent in a fixture it reaches are told. A correction tells nobody.",
         "operationId": "teams_put_austritt",
         "parameters": [
           {
@@ -25280,7 +25122,7 @@
             "AdminKey": []
           }
         ],
-        "summary": "Record a team's exit from a season",
+        "summary": "Record a team's exit from a season, or correct it",
         "tags": [
           "teams"
         ]
@@ -25288,7 +25130,7 @@
     },
     "/api/teams/{team_id}/saisons/{saison_id}/einwilligung": {
       "patch": {
-        "description": "Set the signed-in person's two consents on every seat they hold on this team's season row: WhatsApp and media.\n\nEach choice moves only where it differs from the row as the page served it, so seats answered apart keep their\nanswers to a choice not changed.",
+        "description": "Set the consents the signed-in person moved, on every seat they hold on this team's season row.\n\nA choice sent as null stays as each seat answered it, so seats answered apart keep their answers.",
         "operationId": "teams_patch_einwilligung",
         "parameters": [
           {
@@ -25335,7 +25177,7 @@
             "AdminKey": []
           }
         ],
-        "summary": "Change a seat holder's own WhatsApp and media consent on one team's season",
+        "summary": "Change a seat holder's own consents on one team's season",
         "tags": [
           "teams"
         ]
@@ -25386,7 +25228,7 @@
         ]
       },
       "post": {
-        "description": "Mint the link a team's players register through, revoking whatever link that team held for this season.\n\nThe raw link is in this answer and in no other, the row storing only its hash, and it opens for as long as the season's\nregistration window does, judged afresh at each opening.",
+        "description": "Mint the link a team's players register through, revoking whatever link that team held for this season.\n\nIt opens for as long as the season's registration window does, judged afresh at each opening.",
         "operationId": "teams_post_invitation",
         "parameters": [
           {
@@ -25410,14 +25252,7 @@
           }
         ],
         "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FLInvitationMintResponse"
-                }
-              }
-            },
+          "204": {
             "description": "Successful Response"
           },
           "default": {
@@ -25438,7 +25273,7 @@
     },
     "/api/teams/{team_id}/saisons/{saison_id}/invitation/mail": {
       "post": {
-        "description": "Owe this team's live registration link to every seat whose own person has confirmed it, one mail each, `mailed` counting them.\n\nEach mail mints a link of its own at its hand-out, so a copied link stays valid beside them, and a second press on\none day owes nothing again.",
+        "description": "Owe this team's live registration link to every seat whose own person has confirmed it, one mail each, `mailed` counting them.\n\nA second press on one day owes nothing again.",
         "operationId": "teams_post_invitation_mail",
         "parameters": [
           {
@@ -25738,7 +25573,7 @@
     },
     "/api/teams/{team_id}/saisons/{saison_id}/replace": {
       "post": {
-        "description": "Hand this season's row, and every fixture on it, to another club, keeping the schedule.\n\nThe row's links are cleared, and its colour and contacts too except where the payload names an application, which\nbrings its people and a colour the payload picks. The outgoing club's live squad rows are retired, and its confirmed\nseats, those pupils and each party a lifted call-off told its match is on are told what the change of club means\nfor them.",
+        "description": "Hand this season's row, and every fixture on it, to another club, keeping the schedule.\n\nThe row's links are cleared, and its colour and contacts too except where the payload names an application, which\nbrings its people and a colour the payload picks. The outgoing club's live squad rows are retired and its open\nregistrations end, and its confirmed seats and those pupils are told that the club is out.",
         "operationId": "teams_replace_saison_team",
         "parameters": [
           {

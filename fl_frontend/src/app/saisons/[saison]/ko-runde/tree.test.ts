@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { COPY } from "@/core/copy/shared";
+import { side, SPIEL } from "@/test-support/spielFixtures";
 
 import { treeOf } from "./tree";
 
@@ -9,19 +10,10 @@ import type { FLSaisonPhase, FLSpielplanSpieltag, FLSpielQuelle } from "@/core/g
 const spiel = (spiel_nr: number, saison_phase: FLSaisonPhase, feeders: [number, number] | null, third = false) => {
   const quelle = (nr: number): FLSpielQuelle => ({ type: "spiel", spiel_nr: nr, ausgang: third ? "verlierer" : "sieger" });
   return {
+    ...SPIEL,
     id: `s${String(spiel_nr)}`,
-    saison_id: "2027",
-    spieltag_id: saison_phase,
-    spiel_nr,
     saison_phase,
-    date: null,
-    time: null,
-    ergebnis: null,
-    elfmeterschiessen: null,
-    sonderereignis: null,
-    spielort: null,
-    schiedsrichter: null,
-    ansetzung_confirmed: null,
+    spiel_nr,
     for_third_place: third,
     team1: null,
     team2: null,
@@ -62,16 +54,15 @@ describe("the K.-o.-Baum read from the knockout matchdays", () => {
 
   // The harm: a no-show drawn as a played 3:0, so the bracket says a club won on the pitch that never played.
   it("draws what befell a match as the Spielplan's row does: its chip, both sides muted and the absent one struck", () => {
-    const side = (team_id: string, name: string, tore: number) => ({ team_id, name, shorthand: name.slice(0, 3), exited: null, tore });
     const forfeit = {
       ...spiel(1, "finale", null),
-      team1: side("0000000000000000000000b1", "Birke", 3),
-      team2: side("0000000000000000000000b2", "Esche", 0),
+      team1: side("0000000000000000000000b1", "Birke", { tore: 3 }),
+      team2: side("0000000000000000000000b2", "Esche", { tore: 0 }),
       ergebnis: "3:0",
       sonderereignis: "nichtantreten_team2" as const,
     };
 
-    const [card] = treeOf([{ ...spieltag("finale", []), spiele: [forfeit] } as FLSpielplanSpieltag])?.rounds[0].spiele ?? [];
+    const [card] = treeOf([{ ...spieltag("finale", []), spiele: [forfeit] }])?.rounds[0].spiele ?? [];
 
     expect([card?.chip, card?.muted, card?.absent]).toStrictEqual([
       {

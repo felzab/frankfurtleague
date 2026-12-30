@@ -134,7 +134,7 @@ def valid_documents() -> dict[Collection, dict[str, Any]]:
         Collection.ACTION_LOG: action_log_document(
             "team.changed", by="admin@example.invalid", at=datetime(2026, 3, 15, 9, 30, tzinfo=UTC), record_id=TEAM_OID, label="Lessing"
         ),
-        Collection.BAN_LIST: ban_document("gesperrt@example.com", until="2031", _id=BAN_LIST_OID),
+        Collection.BAN_LIST: ban_document("gesperrt@example.com", _id=BAN_LIST_OID),
         Collection.INVITATIONS: invitation_document(INVITATION_OID, saison_id=SAISON_ID, team_id=TEAM_OID, token="the team's link"),
         Collection.REGISTRIERUNGEN: registrierung_document(
             REGISTRIERUNG_OID,
@@ -157,12 +157,10 @@ def valid_documents() -> dict[Collection, dict[str, Any]]:
         ),
         Collection.SPIELBERICHTE: spielbericht_document(spiel),
         Collection.AUFSTELLUNGEN: aufstellung_document(spiel, TEAM_OID, starters=[SPIELER_OID]),
-        # A live change as the start stores it, its instants dates, which every read takes; and the carry an earlier
-        # effect of the address left owed on it, which the record keeps beside its live fields as the model reads them.
+        # A live change as the start stores it, its instants dates, which every read takes.
         Collection.ADDRESS_CHANGES: {
             "_id": ADDRESS_CHANGE_OID,
             **address_change_document(address="alt@example.invalid", email="neu@example.invalid", token_hash="a" * 64, day="2026-03-16"),
-            "move": {"old": "vorher@example.invalid", "new": "alt@example.invalid"},
         },
     }
 
@@ -185,7 +183,7 @@ async def on_a_database(url: str) -> AsyncGenerator[AsyncDatabase]:
 async def on_the_shipped_schema(url: str) -> AsyncGenerator[AsyncDatabase]:
     """A database the shipped constraints were built on once, emptied for a case that only inserts and reads."""
 
-    async with a_clean_database(url, SHIPPED_DATABASE_NAME, constraints=True) as (_, database):
+    async with a_clean_database(url, SHIPPED_DATABASE_NAME) as (_, database):
         yield database
 
 
@@ -215,7 +213,7 @@ DUPLICATE_PAIRS: dict[str, tuple[dict[str, Any], dict[str, Any]]] = {
     # whose second row carried a revocation date would pass while the filter matched anything.
     "uniq_invitation_live": (
         valid_documents()[Collection.INVITATIONS],
-        valid_document(Collection.INVITATIONS, _id=TEAM_OID, token_hashes=["c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f80910000"]),
+        valid_document(Collection.INVITATIONS, _id=TEAM_OID, token="another link"),
     ),
     # Two live referees differing in their name and sharing an address: the index refuses on the address alone.
     "uniq_schiedsrichter_live_email": (

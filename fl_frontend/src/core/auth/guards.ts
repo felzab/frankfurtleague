@@ -80,14 +80,13 @@ export type AdminRefusal = "signIn" | "noGrant" | "unread";
  * then answers as no session.
  */
 export function requestActorOf(
-  served: { readonly user: { readonly email: string }; readonly session: { readonly createdAt: Date | string; readonly authFactor?: unknown } },
+  served: { readonly user: { readonly email: string }; readonly session: { readonly createdAt: Date; readonly authFactor?: unknown } },
   lane: ActorLane,
 ): RequestActor | null {
   const email = asSignInIdentifier(served.user.email);
-  const authTime = Math.floor(new Date(served.session.createdAt).getTime() / 1000);
+  const authTime = Math.floor(served.session.createdAt.getTime() / 1000);
   const factor = served.session.authFactor;
 
-  if (!Number.isFinite(authTime)) return null;
   if (factor !== PASSKEY_FACTOR && factor !== CODE_FACTOR) return null;
 
   return { email, lane, authTime, factor };

@@ -16,15 +16,16 @@ it("leaves an absent value out", () => {
 
 const SPIEL_ID = "6890a1b2c3d4e5f607510001";
 const SPIEL = {} as Parameters<typeof sdk.spielePatchSpiel>[1];
+const BAN = {} as Parameters<typeof sdk.banListPostBanListEntry>[0];
 
 /** An administrator the request acts for, which the backend refuses an admin-tier call without. */
 const ACTOR = { email: "vorstand@example.org", lane: "admin", authTime: 0, factor: "passkey" } as const;
 
 /* Nothing else fails where the contract's word on a call misses the write test: a read sent as a write clears the
-   site's cache, and the fixture editor's dry run runs on every keystroke. */
+   site's cache for every visitor. */
 it.each([
   ["a write", () => sdk.spielePatchSpiel(SPIEL_ID, SPIEL, {}), true],
-  ["the save's dry run", () => sdk.spielePatchSpiel(SPIEL_ID, SPIEL, { dry_run: true }), false],
+  ["a write's dry run", () => sdk.banListPostBanListEntry(BAN, { dry_run: true }), false],
   ["a base-tier read over POST", () => sdk.registrierungenPostInvitationView({ token: "t" }), false],
   ["a system-tier read over POST", () => sdk.identityGetSubject({ email: "a@schule.example.org" }), false],
   ["an admin-tier read over POST", () => sdk.identityGetErasureView({ email: "a@schule.example.org" }), false],

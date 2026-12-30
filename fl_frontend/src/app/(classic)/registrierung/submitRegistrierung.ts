@@ -10,11 +10,9 @@ import { refusedAs } from "@/core/errors";
 import { registrierungenPostRegistrierung } from "@/core/generated/client/sdk";
 import { RegistrierungenPostRegistrierungBody } from "@/core/generated/zod/inputs";
 import { IDEMPOTENCY_KEY_FIELD, IDEMPOTENCY_KEY_HEADER } from "@/core/idempotencyKey";
-import { forgetMailedLink } from "@/core/mailedLink";
 import { ROUTES } from "@/core/routes";
 
-import { LINK_INVALID } from "../confirm/ends";
-import { endOf, readInvitation } from "./invitation";
+import { endOf, readInvitation, TEAM_LINK_INVALID } from "./invitation";
 
 import type { Code } from "@/core/generated/client/types";
 
@@ -60,10 +58,9 @@ export const submitRegistrierung = action({
       if (!moved(error)) throw error;
       // Read again, since one code covers both a shut window and a club out of the season.
       const view = await readInvitation(registrierung.token);
-      const end = view === null ? LINK_INVALID : endOf(view);
+      const end = view === null ? TEAM_LINK_INVALID : endOf(view);
       return end === null ? { ok: false, reason: COPY.shared.failure.stale } : { ok: true, value: end };
     }
-    await forgetMailedLink(ROUTES.registrierung.path());
     redirect(ROUTES.registrierungDone.path());
   },
 });

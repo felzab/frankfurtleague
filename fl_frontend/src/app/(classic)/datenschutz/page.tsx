@@ -1,6 +1,6 @@
 import {
   ACTION_LOG_RETENTION_YEARS,
-  BAN_DURATION_SAISONS,
+  BAN_DURATION_YEARS,
   CONFIRMATION_DEADLINE_DAYS,
   MAILBOX_ANCHOR_RETENTION_HOURS,
   OUTBOX_RETENTION_DAYS,
@@ -55,9 +55,11 @@ export default function PrivacyNoticePage() {
       heading: retention.heading,
       blocks: [
         {
-          kind: "table",
-          table: (
+          kind: "placed",
+          flush: true,
+          part: (
             <Table
+              bare
               label={retention.heading}
               nameLabel={retention.nameLabel}
               columns={[
@@ -77,7 +79,7 @@ export default function PrivacyNoticePage() {
                           codeMinutes: CODE_VALIDITY_MINUTES,
                           hashHours: MAILBOX_ANCHOR_RETENTION_HOURS satisfies typeof CODE_MAIL_WINDOW_HOURS,
                           sessionDays: SESSION_EXPIRES_IN_DAYS,
-                          banSaisons: BAN_DURATION_SAISONS,
+                          banYears: BAN_DURATION_YEARS,
                           actionLogYears: ACTION_LOG_RETENTION_YEARS,
                           outboxRetentionDays: OUTBOX_RETENTION_DAYS,
                         }),

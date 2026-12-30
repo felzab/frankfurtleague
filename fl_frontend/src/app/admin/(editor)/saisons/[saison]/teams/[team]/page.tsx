@@ -3,10 +3,11 @@ import { notFound } from "next/navigation";
 import { boxRulesOf } from "@/core/action";
 import { getAdminHolder } from "@/core/auth/guards";
 import { now } from "@/core/clock";
+import { frontend_config } from "@/core/config";
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 import { dayIn, dayOf, formatDate } from "@/core/format";
-import { ROUTES } from "@/core/routes";
+import { registrierungLinkTo, ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { removePicture } from "@/features/reports/removalActs";
 import { RemovalDialog } from "@/features/reports/RemovalDialog";
@@ -19,7 +20,8 @@ import { adminIdParamOf } from "@/shared/utils/adminRead";
 import { pageMetadata } from "@/shared/utils/metadata";
 import { metadataFor } from "@/shared/utils/notFoundMetadata";
 
-import { linkFactsOf, sendLockOf } from "./linkFacts";
+import { sendLockOf } from "../../sendLock";
+import { linkFactsOf } from "./linkFacts";
 import { saveTeam } from "./saveTeam";
 import { seatsOf } from "./seats";
 import { recordAustritt, writeSeat } from "./teamActs";
@@ -71,8 +73,11 @@ function rowOf(read: FLTeamSaisonAdminResponse, membership: FLTeamMembership, li
     seats: seatsOf(membership),
     invitation: {
       facts: linkFactsOf(link, saison),
-      live: link.invitation?.id ?? null,
-      sendLocked: sendLockOf(link, saison),
+      live:
+        link.invitation === null
+          ? null
+          : { id: link.invitation.id, link: registrierungLinkTo(new URL(frontend_config.AUTH_URL).origin, link.invitation.token) },
+      sendLocked: sendLockOf({ end: saison.registrierung_end, isActive: saison.status === "active", paused: link.paused }),
     },
     waiting: read.kader_waiting.map((pupil) => ({
       id: pupil.spieler_id,
@@ -85,14 +90,12 @@ function rowOf(read: FLTeamSaisonAdminResponse, membership: FLTeamMembership, li
       ]),
     })),
     ...(austritt === null ? {} : { departed: true }),
-    austrittSetup:
-      austritt !== null
-        ? null
-        : {
-            earliest: dayOf(saison.start_date),
-            today: dayIn(now()),
-            ...(saison.begun ? {} : { locked: WORDS.austrittUntilStart }),
-          },
+    austrittSetup: {
+      stands: austritt === null ? null : { type: austritt.type, reason: austritt.reason, date: dayOf(austritt.date) },
+      today: dayIn(now()),
+      ...(saison.begun ? { earliest: dayOf(saison.start_date) } : {}),
+      ...(drawn || saison.begun ? {} : { locked: WORDS.austrittUntilSpielplan }),
+    },
   };
 }
 

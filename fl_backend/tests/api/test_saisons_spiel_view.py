@@ -14,7 +14,6 @@ from app.api.spielberichte.services import PUBLIC_PERSONS_AS, compose_public_ber
 from app.core.collections import Collection
 from tests import documents
 from tests.database import held_corpus, shared_client
-from tests.handles import wired
 from tests.worker import worker_database
 
 DATABASE_NAME = worker_database("fl_saisons_spiel_view_test")
@@ -132,7 +131,7 @@ def named_only_spielbericht(spiel: dict[str, Any]) -> dict[str, Any]:
 @pytest.fixture(scope="module")
 async def seeded_url(mongo_replica_set_url: str) -> AsyncIterator[str]:
     spiel = adopted_spiel()
-    internal = {**documents.EINWILLIGUNG, "scope": "internal"}
+    internal = {**documents.EINWILLIGUNG, "website_name": False}
 
     async def seed(database: AsyncDatabase) -> None:
         await database[Collection.SAISONS].insert_one(documents.saison_document(SAISON, "active"))
@@ -177,7 +176,8 @@ async def the_page(url: str, spiel_id: ObjectId | None = None) -> Any:
     return await get_spiel(
         saison_id=SAISON,
         spiel_id=spiel_id or adopted_spiel()["_id"],
-        **wired(get_spiel, shared_client(url)[DATABASE_NAME], germany_now=AFTER_THE_MATCH),
+        db=shared_client(url)[DATABASE_NAME],
+        germany_now=AFTER_THE_MATCH,
     )
 
 
@@ -217,7 +217,7 @@ def test_an_aufstellungs_nameless_rows_read_alike_after_its_named_ones():
     assert (served.team1.formation, [entry.model_dump() for entry in served.team1.spieler]) == (
         "4-4-2",
         [
-            {"first_name": "Maxim", "last_name": "M.", "nummer": "7", "rolle": None, "photo_id": str(PHOTO), "starts": True, "slot": 0},
+            {"first_name": "Maxim", "last_name": "M.", "nummer": "7", "rolle": None, "photo_id": PHOTO, "starts": True, "slot": 0},
             {**nobody, "starts": True, "slot": 4},
             {**nobody, "starts": False, "slot": None},
         ],

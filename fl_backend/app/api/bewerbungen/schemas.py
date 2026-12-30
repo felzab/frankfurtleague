@@ -24,7 +24,7 @@ from app.shared.schemas.custom import (
     CustomVersion,
     parse_empty_string_to_none,
 )
-from app.shared.schemas.einwilligung import FLSeatTextVersions
+from app.shared.schemas.einwilligung import FLSeatChoices, FLSeatTextVersion
 from app.shared.schemas.literals import (
     FLGruppenNames,
     FLKontaktRow,
@@ -72,9 +72,9 @@ class FLBewerbungConfirmation(_FLBewerbungConfirmationBase):
 class FLBewerbungConfirmations(BaseModel):
     """The three seats' bookkeeping, each null where an erasure emptied the seat."""
 
-    trainer: FLBewerbungConfirmation | None
     ansprechperson: FLBewerbungConfirmation | None
     stellvertretung: FLBewerbungConfirmation | None
+    trainer: FLBewerbungConfirmation | None
 
 
 class FLBewerbungSchule(BaseModel):
@@ -156,9 +156,9 @@ class FLBewerbungConfirmationRecord(_FLBewerbungConfirmationBase):
 
 
 class FLBewerbungConfirmationsRecord(FLBewerbungConfirmations):
-    trainer: FLBewerbungConfirmationRecord | None
     ansprechperson: FLBewerbungConfirmationRecord | None
     stellvertretung: FLBewerbungConfirmationRecord | None
+    trainer: FLBewerbungConfirmationRecord | None
 
 
 class FLBewerbungRecord(FLBewerbung):
@@ -254,6 +254,8 @@ class FLBewerbungListRow(BaseReadModel):
     expected_kader: int
     wunschgegner: str | None
     seats_confirmed: int
+    # The seats it waits on or that have confirmed: every seat but an emptied Trainer's.
+    seats_asked: int
     # Whether this open application and another one for the season name the same club (`Dublette`).
     duplicate: bool
     # Whether this open application holds a seat past its mailbox's bound, which the sweep erases with the application
@@ -261,7 +263,7 @@ class FLBewerbungListRow(BaseReadModel):
     unmailed: bool
     # Whether this open application waits on a seat whose last mail did not arrive, which is sent no reminder.
     undeliverable: bool
-    # Whether this open application holds a seat its person objected to (`Widerspruch`).
+    # Whether this open application waits on a signatory's seat its person objected to (`Widerspruch`).
     objected: bool
 
 
@@ -291,6 +293,8 @@ class FLBewerbungSingleResponse(BaseReadModel):
     # accepted.
     shorthand: str | None
     seats_confirmed: int
+    # The seats it waits on or that have confirmed: every seat but an emptied Trainer's.
+    seats_asked: int
     # The last day the application stands unless its waiting seats confirm, each seat's own day ending it; null once it
     # is decided or waits on no seat.
     lapses_on: CustomDateString | None
@@ -310,9 +314,9 @@ class FLBewerbungKontaktpersonPayload(_KontaktpersonWritablePayload):
 class FLBewerbungKontaktePayload(BasePayload):
     """The three people an application is reached through, all three required."""
 
-    trainer: FLBewerbungKontaktpersonPayload
     ansprechperson: FLBewerbungKontaktpersonPayload
     stellvertretung: FLBewerbungKontaktpersonPayload
+    trainer: FLBewerbungKontaktpersonPayload
     trainer_is_also: FLTrainerAlso | None
 
     @model_validator(mode="after")
@@ -516,18 +520,15 @@ FLBewerbungEinwilligungViewResponse = Annotated[
 ]
 
 
-class FLBewerbungEinwilligungGiven(BasePayload):
-    """One person's consent for one seat: their own birthdate, their two choices and the wording they saw."""
+# Its choices required: a page that forgot one is refused rather than read as a no.
+class FLBewerbungEinwilligungGiven(FLSeatChoices, BasePayload):
+    """One person's answer for one seat: their own birthdate, their choices and the wording they saw."""
 
     answer: Literal["given"]
     token: CustomToken
     # Unbounded here: the age is refused under a code of its own, never `payload_refused`.
     birth_date: CustomDateString
-    whatsapp: bool
-    # Required as `whatsapp` is: a page that forgot the switch is refused rather than read as a no.
-    media: bool
-    # The wordings the confirming person saw beside the two switches, which their evidence cites.
-    text_versions: FLSeatTextVersions
+    text_version: FLSeatTextVersion
 
 
 class FLBewerbungEinwilligungDeclined(BasePayload):

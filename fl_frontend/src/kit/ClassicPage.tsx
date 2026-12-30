@@ -1,5 +1,6 @@
 import { cardSurface } from "./cardStyles";
 import { PageFade } from "./PageFade";
+import { MAIN_ID } from "./SkipLink";
 import { tv } from "./tv";
 
 import type { Copy } from "@/core/copy";
@@ -29,7 +30,9 @@ export function ClassicPage({ width, children }: { width: "form" | "mailed" | "c
   const { main, column } = page({ width });
   return (
     <PageFade>
-      <main className={main()}>
+      <main
+        id={MAIN_ID}
+        className={main()}>
         <div className={column()}>{children}</div>
       </main>
     </PageFade>
@@ -40,6 +43,7 @@ export const classicTitle = tv({
   base: "font-heading tracking-display uppercase",
   variants: {
     place: {
+      landing: "text-4xl lg:text-5xl",
       page: "text-3xl",
       card: "text-2xl",
     },
@@ -68,11 +72,12 @@ const head = tv({
     root: "grid gap-3 pb-6",
     lead: "max-w-measure text-base text-fg-muted lg:text-xl",
     date: "text-sm text-fg-muted",
+    act: "justify-self-start pt-2 print:hidden",
   },
 });
 
 /** A page's head, whose lead is the page's own content rather than an intro, since a page's title is its explanation. */
-export function PageHead({ title, lead = [], date }: { title: Copy; lead?: readonly Copy[]; date?: Copy }) {
+export function PageHead({ title, lead = [], date, act }: { title: Copy; lead?: readonly Copy[]; date?: Copy; act?: ReactNode }) {
   const slots = head();
   return (
     <header className={slots.root()}>
@@ -88,6 +93,7 @@ export function PageHead({ title, lead = [], date }: { title: Copy; lead?: reado
         </p>
       ))}
       {date !== undefined && <p className={slots.date()}>{date}</p>}
+      {act !== undefined && <div className={slots.act()}>{act}</div>}
     </header>
   );
 }

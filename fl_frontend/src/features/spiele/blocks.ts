@@ -13,12 +13,14 @@ import type { Pair } from "@/core/format";
 import type {
   FLSonderereignis,
   FLSpielJoined,
+  FLSpielJoinedAdmin,
   FLSpielPageResponse,
   FLSpielQuelle,
   FLSpielSideStanding,
   FLSpielSideStandings,
   FLSpielTeamFieldJoined,
 } from "@/core/generated/client/types";
+import type { CardActRowProps } from "@/kit/Card";
 import type { ChipProps } from "@/kit/Chip";
 import type { Fact } from "@/kit/Facts";
 import type { PageTitle } from "@/kit/RailFrame";
@@ -60,13 +62,14 @@ function toreOf(spiel: Played): Pair | null {
 }
 
 /**
- * How a match went for one of its clubs by its goals, drawn where a shoot-out decided it, as the Tabelle colours it, and
- * `none` without a result.
+ * How a match went for one of its clubs by its goals, and `none` without a result. A shoot-out leaves a group match
+ * drawn, as the Tabelle colours it, and decides a knockout match, which sends one of the two out.
  */
 export function outcomeFor(spiel: FLSpielJoined, teamId: string): Outcome {
   const tore = toreOf(spiel);
   if (tore === null) return "none";
-  const [own, other] = spiel.team1?.team_id === teamId ? [tore.team1, tore.team2] : [tore.team2, tore.team1];
+  const decisive = tore.team1 === tore.team2 && spiel.saison_phase !== "gruppenphase" ? (spiel.elfmeterschiessen ?? tore) : tore;
+  const [own, other] = spiel.team1?.team_id === teamId ? [decisive.team1, decisive.team2] : [decisive.team2, decisive.team1];
   return own > other ? "won" : own < other ? "lost" : "drawn";
 }
 
@@ -130,7 +133,17 @@ function ergebnisOf(spiel: Played): Pick<SpielRowProps, "result"> {
   return { result: { tore, ...(spiel.elfmeterschiessen === null ? {} : { elfmeterschiessen: spiel.elfmeterschiessen }) } };
 }
 
-export const whenOf = (spiel: Pick<FLSpielJoined, "date" | "time">): Copy => COPY.spielplan.when(dayOf(spiel.date), timeOf(spiel.time));
+/** When a match is played, a day still to come promised for one alone that nothing befell. */
+export const whenOf = (spiel: Pick<FLSpielJoined, "date" | "time"> & Partial<Pick<FLSpielJoined, "sonderereignis">>): Copy =>
+  spiel.date === null && spiel.sonderereignis != null ? COPY.spielplan.neverDated : COPY.spielplan.when(dayOf(spiel.date), timeOf(spiel.time));
+
+/** A match as a row of an administrator's page, leading to its editor. */
+export const adminSpielRow = (spiel: FLSpielJoinedAdmin): CardActRowProps & { id: string } => ({
+  id: spiel.id,
+  href: ROUTES.adminSpiel.path(spiel.saison_id, spiel.id),
+  name: adminSpielName(spiel),
+  line: whenOf(spiel),
+});
 
 /**
  * The match editor's Vorschau: the match as it is stored, its pairing, when it is played and its result, else that none
@@ -296,7 +309,20 @@ export function popupFactsOf(spiel: FLSpielJoined): Fact[] {
           glyph: "spielorte",
           link: { href: buildMapsSearchUrl(spiel.spielort.maps_query), label: { record: spiel.spielort.name } },
         },
+    ...spielortNoteOf(spiel),
   ];
+}
+
+/** What a visitor has to know at the ground, while the match is still to come. */
+export function spielortNoteOf({
+  spielort,
+  ergebnis,
+  sonderereignis,
+}: Pick<FLSpielJoined, "spielort" | "ergebnis" | "sonderereignis">): Fact[] {
+  const note = spielort?.note ?? null;
+  return note === null || ergebnis !== null || sonderereignis !== null
+    ? []
+    : [{ label: COPY.spielplan.fact.spielortNote, glyph: "info", value: { record: note } }];
 }
 
 /** What befell a match in a visitor's words: a no-show names the side that did not turn up. */

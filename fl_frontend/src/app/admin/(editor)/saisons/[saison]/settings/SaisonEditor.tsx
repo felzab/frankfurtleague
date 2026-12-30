@@ -28,6 +28,7 @@ import { Table } from "@/kit/Table";
 import { judgeOf, TextField } from "@/kit/TextField";
 import { useEditor } from "@/kit/useEditor";
 
+import { sendLockOf } from "../sendLock";
 import { activateSaison, deleteSpielplan, drawSpielplan, replaceTeam, sendInvitations, swapGruppen } from "./saisonActs";
 import { POINTS_DEFAULTS, POINTS_OF_KIND, requiredOf } from "./saisonValues";
 import { saveSaison } from "./saveSaison";
@@ -62,7 +63,7 @@ type PointsBox =
   | "rules.points.elfmeterschiessen_loss_points"
   | "rules.points.loss_points";
 
-export type SaisonTeam = { id: string; name: string; gruppe: string; trikotFarbe: FLTrikotFarbe | null };
+export type SaisonTeam = { id: string; name: string; gruppe: string; trikotFarbe: FLTrikotFarbe | null; departed: boolean };
 
 export type SaisonFacts = {
   /** The season's start has passed, which fixes its scoring, its seeding and its clubs. */
@@ -74,8 +75,8 @@ export type SaisonFacts = {
   today: CalendarDay;
   /** `null` before the league's first season. */
   siteShows: string | null;
-  /** Counted off the stored matchdays and fixtures, as the draw's writes judge them. */
-  spielplan: { spieltage: number; spiele: number; drawnOn: CalendarDay } | null;
+  /** Counted off the stored matchdays and fixtures, as the draw's writes judge them, and the fixtures holding a booking. */
+  spielplan: { spieltage: number; spiele: number; booked: number; drawnOn: CalendarDay } | null;
   /** Why the draw and each danger act cannot run now, by the refusal its write would answer, which the read serves. */
   locked: { activate?: Copy; create?: Copy; undraw?: Copy };
 };
@@ -379,6 +380,16 @@ export function SaisonEditor({
           { label: COPY.page.spiele, value: { record: formatNumber(facts.spielplan.spiele) }, figures: true },
         ];
 
+  // Beside the counts, so nobody gives up a booking the question did not name.
+  const deletedCounts =
+    facts.spielplan === null || facts.spielplan.booked === 0
+      ? spielplanCounts
+      : [...spielplanCounts, { label: WORDS.spieleBooked, value: { record: formatNumber(facts.spielplan.booked) }, figures: true }];
+
+  const siteSaisons = [
+    { label: COPY.shared.facts.before, value: facts.siteShows === null ? COPY.shared.noValue : COPY.shared.saisonName(facts.siteShows) },
+    { label: ADMIN_COPY.facts.fromNow, value: COPY.shared.saisonName(saison) },
+  ];
   const sections: [EditorPart, ...EditorPart[]] = [
     {
       id: "period",
@@ -626,7 +637,8 @@ export function SaisonEditor({
             fields: (
               <Swap
                 saison={saison}
-                teams={teams}
+                // A club that left keeps its group; the replacement takes it out.
+                teams={teams.filter((team) => !team.departed)}
                 begun={facts.begun}
               />
             ),
@@ -668,15 +680,8 @@ export function SaisonEditor({
                   // By the stored season, in whose first three states every link opens closed; else the press's own plan may
                   // reach nobody, every team passed over or already mailed.
                   locked:
-                    registrierungEnd === null
-                      ? WORDS.noRegistrierungWindow
-                      : !facts.isCurrent
-                        ? WORDS.sendUntilActive
-                        : record.values.registrierungPaused
-                          ? WORDS.registrierungPaused
-                          : links.mailed === 0
-                            ? WORDS.dispatchLocked
-                            : undefined,
+                    sendLockOf({ end: registrierungEnd, isActive: facts.isCurrent, paused: record.values.registrierungPaused }) ??
+                    (links.mailed === 0 ? WORDS.dispatchLocked : undefined),
                   confirm: {
                     verb: "send",
                     subject: WORDS.invitations,
@@ -704,10 +709,35 @@ export function SaisonEditor({
         </Section>
       ),
     },
+    ...(isClosed || facts.isCurrent
+      ? []
+      : [
+          {
+            id: "activation",
+            title: WORDS.activation,
+            fields: (
+              <SectionAct
+                acts={[
+                  {
+                    act: { verb: "activate", object: COPY.shared.saisonName(saison) },
+                    locked: facts.locked.activate,
+                    confirm: {
+                      verb: "activate",
+                      subject: COPY.shared.saisonName(saison),
+                      // Before the league's first season it closes nothing, so it says nothing.
+                      ...(facts.siteShows === null ? {} : { consequence: WORDS.activateConsequence(facts.siteShows) }),
+                      tone: "primary",
+                    },
+                    touch: true,
+                    run: () => activateSaison(of),
+                  },
+                ]}>
+                <Facts facts={siteSaisons} />
+              </SectionAct>
+            ),
+          },
+        ]),
   ];
-
-  // Before the league's first season the switch closes nothing and starts no erasure, so it says nothing.
-  const activated = facts.siteShows === null ? {} : { consequence: WORDS.activateConsequence(facts.siteShows) };
 
   const danger: DangerAct[] = [
     ...(drawn
@@ -720,7 +750,7 @@ export function SaisonEditor({
               verb: "delete",
               subject: SPIELPLAN,
               consequence: WORDS.deleteConsequence,
-              facts: spielplanCounts,
+              facts: deletedCounts,
               tone: "danger",
               onConfirm: () => deleteSpielplan(of),
               touch: true,
@@ -728,31 +758,6 @@ export function SaisonEditor({
           } satisfies DangerAct,
         ]
       : []),
-    ...(facts.isCurrent
-      ? []
-      : [
-          {
-            // The act and its season, as the draw's row names its own, so the row never repeats the box's title.
-            name: COPY.shared.withObject(WORDS.onto(saison), "activate"),
-            ...activated,
-            locked: facts.locked.activate,
-            confirm: {
-              verb: "activate",
-              subject: WORDS.onto(saison),
-              ...activated,
-              facts: [
-                {
-                  label: COPY.shared.facts.before,
-                  value: facts.siteShows === null ? COPY.shared.noValue : COPY.shared.saisonName(facts.siteShows),
-                },
-                { label: ADMIN_COPY.facts.fromNow, value: COPY.shared.saisonName(saison) },
-              ],
-              tone: "primary",
-              onConfirm: () => activateSaison(of),
-              touch: true,
-            },
-          } satisfies DangerAct,
-        ]),
   ];
 
   return (
@@ -766,8 +771,7 @@ export function SaisonEditor({
       closed={closed}
       locks={locks}
       sections={sections}
-      // Titled by what its rows are about: the draw's removal, the switch onto the season, or both.
-      danger={{ title: WORDS.dangerBox(drawn, !facts.isCurrent), acts: danger }}
+      danger={{ title: WORDS.spielplanDeletion, acts: danger }}
     />
   );
 }

@@ -50,21 +50,23 @@ export function ChangeActs({
   const end: SideAct = { label: COPY.shared.verb[verb], tone: "danger", isBusy: isEnding, onPress: () => setAsking(true) };
 
   return (
-    <SideActs
-      acts={resends ? [send, end] : [end]}
-      wide>
+    <SideActs acts={resends ? [send, end] : [end]}>
       <ConfirmDialog
-        question={{
-          verb,
-          subject: COPY.shared.addressChange.change,
-          consequence: COPY.shared.addressChange.previousStays,
-          facts,
-          mail,
-          tone: "danger",
-        }}
+        question={
+          isAsking
+            ? {
+                verb,
+                subject: COPY.shared.addressChange.change,
+                consequence: COPY.shared.addressChange.previousStays,
+                facts,
+                mail,
+                tone: "danger",
+              }
+            : null
+        }
         touch
         onConfirm={() => discardChange({ id, holder })}
-        open={{ isOpen: isAsking, onOpenChange: setAsking }}
+        onClose={() => setAsking(false)}
         transition={ending}
       />
     </SideActs>

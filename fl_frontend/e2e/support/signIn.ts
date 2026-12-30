@@ -62,6 +62,12 @@ export async function expectLandedAt(page: Page, landing: string | RegExp): Prom
   await expect(page).toHaveURL((url) => (typeof landing === "string" ? url.pathname === landing : landing.test(url.pathname)));
 }
 
+/** Signs in as a person of the made-up seed, and waits for their landing. */
+export async function signInAsPerson(page: Page, address: string): Promise<void> {
+  await signInWithCode(page, address);
+  await expectLandedAt(page, PERSON_LANDING);
+}
+
 /**
  * The session cookies the browser holds for the site, by name: the library's, under whatever prefix the origin gives
  * it, as the proxy matches it.

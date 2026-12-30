@@ -1,4 +1,4 @@
-"""The season-after rule's run, against the shipped indexes and the whole database."""
+"""The run of the pupils' deletion, against the shipped indexes and the whole database."""
 
 import logging
 from collections.abc import AsyncGenerator, Awaitable, Callable
@@ -10,7 +10,7 @@ import pytest
 from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.api.identity.crud import erasure_due_page, saison_statuses
+from app.api.identity.crud import erasure_due_page
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.logging import JSONFormatter
@@ -49,7 +49,7 @@ PATH = "/api/identity/erasure/sweep"
 
 TODAY = "2026-04-01"
 
-# The latest ended season: the rule keeps a squad row in it and in every later one.
+# The season before this year's: the rule keeps a squad row in it and in every later one.
 JUST_ENDED = "2025"
 
 
@@ -57,7 +57,7 @@ JUST_ENDED = "2025"
 async def on_a_league(url: str, *, mutates_schema: bool = False) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     """The shipped indexes, the seasons and one team."""
 
-    async with a_clean_database(url, DATABASE_NAME, constraints=True, mutates_schema=mutates_schema) as (client, database):
+    async with a_clean_database(url, DATABASE_NAME, mutates_schema=mutates_schema) as (client, database):
         await the_league(database)
 
         yield database, client
@@ -77,10 +77,9 @@ WHOLE = 1000
 
 async def population(database: AsyncDatabase) -> list[Any]:
     page = await erasure_due_page(
-        await saison_statuses(saisons_collection=database[Collection.SAISONS]),
+        today=TODAY,
         size=WHOLE,
-        spieler_collection=database[Collection.SPIELER],
-        registrierungen_collection=database[Collection.REGISTRIERUNGEN],
+        db=database,
     )
 
     return [row["_id"] for row in page]
@@ -199,17 +198,16 @@ class TestThePupilsOwnDataAlone:
     async def test_the_pupil_goes_whole_and_every_other_role_at_the_address_stands(self, mongo_replica_set_url: str):
         """Run as the full erasure and this fails: the seat empties, the referee row and the grant go."""
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _):
             await one_address_in_four_roles(database)
-            answer = await run(database, client)
+            answer = await run(database)
 
             held = await where_held(database, "Pupillensloot", "Sitzsloot", "Schiedssloot", ADDRESS)
 
             answer, deletions = counts(answer), await deletions_of(database, "retention.spieler")
 
-        assert deletions == [("system", JUST_ENDED, 1, None)]
+        assert deletions == [("system", None, 1, None)]
         assert answer == {
-            "completed_saison_id": JUST_ENDED,
             "spieler": 1,
             "saison_spieler": 2,
             "registrierungen": 1,
@@ -240,10 +238,10 @@ class TestEachPupilIsJudgedAgainInTheirOwnTransaction:
     ):
         """Drop the re-judgement and this fails: the read named them due, and the erasure would take the new record too."""
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _):
             await seeded(database, a_due_pupil(1))
             pupils = written_after_the_population_read(database, lambda: rival(database))
-            answer = await run(database, client, spieler_collection=pupils)
+            answer = await run(database, spieler=pupils)
 
             answer, standing = counts(answer), await database[Collection.SPIELER].count_documents({"_id": numbered(1)})
 
@@ -255,7 +253,7 @@ class TestEachPupilIsJudgedAgainInTheirOwnTransaction:
         corrected = "quintessa.neu@beispielschule.example.org"
         stranger = numbered(902)
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _):
             await seeded(database, a_due_pupil(1))
             # Another person's, at the address the pupil held when the run read them.
             await database[Collection.REGISTRIERUNGEN].insert_one(registrierung(stranger, address_of(1), declined=True, last_name="Fremd"))
@@ -264,7 +262,7 @@ class TestEachPupilIsJudgedAgainInTheirOwnTransaction:
             async def correct_it() -> None:
                 await database[Collection.SPIELER].update_one({"_id": numbered(1)}, {"$set": {"email": corrected}})
 
-            answer = await run(database, client, spieler_collection=written_after_the_population_read(database, correct_it))
+            answer = await run(database, spieler=written_after_the_population_read(database, correct_it))
 
             answer, standing, registrierungen = (
                 counts(answer),
@@ -308,10 +306,10 @@ class TestNoJournalLine:
         """Repeating it by hand after a restore would erase the whole address, where the rule deletes the pupil again on its own."""
 
         with caplog.at_level(logging.INFO):
-            async with on_a_league(mongo_replica_set_url) as (database, client):
+            async with on_a_league(mongo_replica_set_url) as (database, _):
                 await seeded(database, a_due_pupil(1))
 
-                erased_count = (await run(database, client)).spieler
+                erased_count = (await run(database)).spieler
 
         assert erased_count == 1
         assert "journal.act" not in [record.getMessage() for record in caplog.records]

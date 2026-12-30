@@ -21,14 +21,13 @@ const seatOf = (posted: Posted, seat: FLKontaktSeat) => ({
 
 /**
  * The new school's fields post only while its switch stands, so posted they outrank the picker's club, which the write
- * refuses beside them; a seat the Trainer also holds has no boxes and takes the Trainer's details, which the write holds equal.
+ * refuses beside them; a Trainer who also holds another seat has no boxes and takes that seat's details, which the write holds equal.
  */
 export function bewerbungOf(raw: unknown): unknown {
   if (typeof raw !== "object" || raw === null) return raw;
   const posted = raw as Posted;
   const isNewSchool = posted["schule.team_name"] !== undefined;
   const also = posted["kontakte.trainer_is_also"];
-  const trainer = seatOf(posted, "trainer");
   return {
     [IDEMPOTENCY_KEY_FIELD]: posted[IDEMPOTENCY_KEY_FIELD],
     saison_id: posted.saison_id,
@@ -50,9 +49,9 @@ export function bewerbungOf(raw: unknown): unknown {
         }
       : null,
     kontakte: {
-      trainer,
-      ansprechperson: also === "ansprechperson" ? trainer : seatOf(posted, "ansprechperson"),
-      stellvertretung: also === "stellvertretung" ? trainer : seatOf(posted, "stellvertretung"),
+      ansprechperson: seatOf(posted, "ansprechperson"),
+      stellvertretung: seatOf(posted, "stellvertretung"),
+      trainer: seatOf(posted, also === "ansprechperson" || also === "stellvertretung" ? also : "trainer"),
       trainer_is_also: orNull(also),
     },
     trikot: { existing_set: posted["trikot.existing_set"], wunschfarbe: orNull(posted["trikot.wunschfarbe"]) },

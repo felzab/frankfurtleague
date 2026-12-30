@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Final, Literal
 
 from pymongo.asynchronous.client_session import AsyncClientSession
-from pymongo.asynchronous.collection import AsyncCollection
+from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.outbox.schemas import (
     FLOutboxData,
@@ -45,11 +45,13 @@ RETENTION_DAYS: Final[FLOutboxRetentionDays] = 30
 RETENTION: Final = timedelta(days=RETENTION_DAYS)
 
 # The sign-in library's kinds, each tied to the sign-in it was asked from.
-SIGN_IN_KINDS: Final[frozenset[FLOutboxKind]] = frozenset({"sign_in_code", "passkey_added", "passkey_erased", "account_erasure"})
+SIGN_IN_KINDS: Final[frozenset[FLOutboxKind]] = frozenset(
+    {"sign_in_code", "address_code", "passkey_added", "passkey_erased", "account_erasure"}
+)
 
 # The kinds tried once: a failed code or deletion link is repaired by asking for a fresh one. A passkey notice is not
 # among them, since its holder never learns one was owed, so nothing would ask again.
-TRIED_ONCE_KINDS: Final[frozenset[FLOutboxKind]] = frozenset({"sign_in_code", "account_erasure"})
+TRIED_ONCE_KINDS: Final[frozenset[FLOutboxKind]] = frozenset({"sign_in_code", "address_code", "account_erasure"})
 
 # The kinds an erasure leaves in place: the deletion link, which asks for that erasure, and whatever tells the person of it.
 ERASURE_SPARED_KINDS: Final[frozenset[FLOutboxKind]] = frozenset({"account_erasure", "deletion_notice"})
@@ -91,7 +93,7 @@ class OwedMail:
     reference: FLOutboxReference | None = None
     # Minted at the hand-out on the record `reference` names.
     link: FLOutboxLink | None = None
-    # Ends the row where its link dies before the delivery deadline, since a late send would make the mail's dates false.
+    # The last moment a send may happen where the mail names one, sooner or later than the delivery deadline: a link's own end.
     valid_until: datetime | None = None
     # Set on every mail to a club's contact seats, which the hand-out drops once no confirmed seat there holds `to`.
     team: FLOutboxTeam | None = None
@@ -103,13 +105,7 @@ def reference_filter(reference: FLOutboxReference) -> dict[str, Any]:
     return {"reference.collection": str(reference.collection), "reference.id": reference.id, "reference.seat": reference.seat}
 
 
-async def enqueue_mails(
-    *,
-    outbox_collection: AsyncCollection,
-    session: AsyncClientSession,
-    mails: Sequence[OwedMail],
-    now: datetime,
-) -> None:
+async def enqueue_mails(*, db: AsyncDatabase, session: AsyncClientSession, mails: Sequence[OwedMail], now: datetime) -> None:
     """Owe every mail one write owes, inside its transaction, a key already stored being a replay's and owing nothing again."""
 
     if not mails:
@@ -120,7 +116,10 @@ async def enqueue_mails(
     # A first run committed before this snapshot is found; one committed after it makes the insert a write conflict the
     # caller's `transact` retries, which then finds it.
     stored = await pull_whole_from_db(
-        collection=outbox_collection, db_filter={"key": {"$in": [mail.key for mail in mails]}}, projection={"key": 1, "_id": 0}, session=session
+        collection=db[Collection.OUTBOX],
+        db_filter={"key": {"$in": [mail.key for mail in mails]}},
+        projection={"key": 1, "_id": 0},
+        session=session,
     )
     owed = {row["key"] for row in stored}
     new = [mail for mail in mails if mail.key not in owed]
@@ -132,13 +131,13 @@ async def enqueue_mails(
     teams = {(mail.team.saison_id, mail.team.team_id) for mail in new if mail.team is not None}
     if teams:
         await anchor_in_db(
-            collection=outbox_collection.database[Collection.SAISON_TEAMS],
+            collection=db[Collection.SAISON_TEAMS],
             db_filter={"$or": [{"saison_id": saison_id, "team_id": team_id} for saison_id, team_id in sorted(teams, key=str)]},
             session=session,
         )
 
     await post_many_to_db(
-        collection=outbox_collection,
+        collection=db[Collection.OUTBOX],
         documents=[row_of(mail, now=now, secret=None, valid_until=mail.valid_until) for mail in new],
         session=session,
     )
@@ -148,7 +147,7 @@ async def enqueue_mails(
     replaced = [reference_filter(mail.reference) for mail in new if mail.reference is not None and mail.link is not None and mail.link.replaced]
     if replaced:
         await patch_many_in_db(
-            collection=outbox_collection,
+            collection=db[Collection.OUTBOX],
             db_filter={"$or": replaced, "state": "open", "link.replaced": True, "key": {"$nin": [mail.key for mail in new]}},
             update=final_update("dropped", now=now),
             session=session,
@@ -177,11 +176,9 @@ def row_of(mail: OwedMail, *, now: datetime, secret: str | None, valid_until: da
         # JSON, so an instant keeps its offset and reads back as the aware value its member requires.
         "data": mail.data.model_dump(mode="json"),
         "secret": secret,
-        # Spelled field by field: the id type dumps as its hex string, which no stored id equals.
-        "reference": None if reference is None else {"collection": str(reference.collection), "id": reference.id, "seat": reference.seat},
+        "reference": None if reference is None else {**reference.model_dump(), "collection": str(reference.collection)},
         "link": None if mail.link is None else mail.link.model_dump(),
-        # Field by field, so `team_id` is stored as an id rather than its hex string.
-        "team": None if mail.team is None else {"saison_id": mail.team.saison_id, "team_id": mail.team.team_id},
+        "team": None if mail.team is None else mail.team.model_dump(),
         "state": "open",
         "recorded_at": now,
         "deadline": deadline,

@@ -3,18 +3,14 @@ import "server-only";
 import { connection } from "next/server";
 
 import { isAPIError } from "better-auth/api";
-import { MongoServerError } from "mongodb";
 
 import { now } from "../clock";
 import { asSignInIdentifier } from "../emailAddress";
 import { asRefusal } from "../errors";
-import { deleteEndedSessions } from "./accountSessions";
-import { auth, ownErasure } from "./library";
+import { auth, ownAddressChange, ownErasure } from "./library";
 import { notifyAccountDeleted } from "./mails";
-import { SESSIONS_ENDED_FIELD } from "./sessionStamps";
-import { DELETE_TOKEN_ROW_PREFIX, deleteSignInRowsOf, DUPLICATE_KEY, NO_ROW_LIMIT } from "./signInRows";
+import { DELETE_TOKEN_ROW_PREFIX, deleteSignInRowsOf, NO_ROW_LIMIT } from "./signInRows";
 
-import type { User } from "better-auth";
 import type { DeletionPress } from "./library";
 
 /**
@@ -37,34 +33,51 @@ export async function accountHoldingsAt(address: string): Promise<{ account: num
   return { account: 1, passkeys: await adapter.count({ model: "passkey", where: [{ field: "userId", value: account.user.id }] }) };
 }
 
-/** Where an address change's effect left the replaced address's account: moved, none there, or the new address holding its own. */
-export type AccountCarry = "moved" | "none" | "taken";
+/** Mails the signed-in person's own mailbox the first of the two codes that change their address. */
+export const sendPreviousAddressCode = (email: string, requestHeaders: Headers) =>
+  auth.api.sendVerificationOTP({ body: { email, type: "email-verification" }, headers: requestHeaders });
+
+/** What a typed code of an address change came to; `spent` is a code tried too often, which the library deletes. */
+export type AddressCode = "passed" | "wrong" | "spent" | "taken";
+
+const CODE_REFUSALS: ReadonlyMap<unknown, AddressCode> = new Map<unknown, AddressCode>([
+  ["INVALID_OTP", "wrong"],
+  ["OTP_EXPIRED", "wrong"],
+  ["TOO_MANY_ATTEMPTS", "spent"],
+]);
+
+/** The library's refusal as the code's answer, any other failure thrown on as it came. */
+function refusedCode(failed: unknown): AddressCode {
+  const refused = isAPIError(failed) ? CODE_REFUSALS.get(failed.body?.code) : undefined;
+  if (refused === undefined) throw failed;
+  return refused;
+}
 
 /**
- * Moves the replaced address's account, passkeys included, to the new address and ends its sessions: the confirmed
- * link is the verification the library's own change of address mails, so this is that change's completing write.
+ * Checks the code of the mailbox on file and mails the new one its own, or nothing where an account stands there, which
+ * the answer never says.
  */
-export async function carryAccount(previous: string, next: string): Promise<AccountCarry> {
-  const { adapter, internalAdapter } = await auth.$context;
+export async function provePreviousAddress(otp: string, newEmail: string, requestHeaders: Headers): Promise<AddressCode> {
   try {
-    // The stamp rides the same write, so no session opened at the replaced address is served at the new one; the
-    // library's revocations each end only the requesting session, which no caller here holds.
-    // Declared `Promise<User & T>`, yet `null` where no account holds the address or a hook refuses the write.
-    // Widened by `as`: an annotation would be narrowed straight back to the declared type by the assignment.
-    const account = (await internalAdapter.updateUserByEmail(asSignInIdentifier(previous), {
-      email: asSignInIdentifier(next),
-      emailVerified: true,
-      [SESSIONS_ENDED_FIELD]: now(),
-    })) as User | null;
-    if (account === null) return "none";
-
-    await deleteEndedSessions(adapter, account.id);
-    return "moved";
+    await auth.api.requestEmailChangeEmailOTP({ body: { newEmail, otp }, headers: requestHeaders });
+    return "passed";
   } catch (failed) {
-    // `user_email_uidx` refusing an account opened at the new address since the change began: the new address signs in
-    // to its own, the old one waits for the account sweep.
-    if (failed instanceof MongoServerError && failed.code === DUPLICATE_KEY && "email" in (failed.keyPattern ?? {})) return "taken";
-    throw failed;
+    return refusedCode(failed);
+  }
+}
+
+/**
+ * Checks the new mailbox's code and changes the address, the league's records first: a failure between the two leaves
+ * the records at the new address, which signs in there to an account of its own.
+ */
+export async function changeOwnAddress(otp: string, newEmail: string, requestHeaders: Headers): Promise<AddressCode> {
+  try {
+    await ownAddressChange.run({ email: newEmail }, () => auth.api.changeEmailEmailOTP({ body: { newEmail, otp }, headers: requestHeaders }));
+    return "passed";
+  } catch (failed) {
+    // The library names no code for an account opened there since the code went out.
+    if (isAPIError(failed) && failed.body?.code === undefined && (await accountStandsAt(newEmail))) return "taken";
+    return refusedCode(failed);
   }
 }
 

@@ -15,7 +15,6 @@ type Answer = (request: { search: URLSearchParams; body: unknown }) => unknown;
 
 /** One pass of the pupils' deletion, the pupils it failed counted. */
 const erasure = (spieler: number, { failed = 0 } = {}) => ({
-  completed_saison_id: spieler === 0 ? null : "2526",
   spieler,
   saison_spieler: spieler,
   registrierungen: 0,
@@ -49,12 +48,10 @@ const IDLE: Readonly<Record<Call, Answer>> = {
   "POST /saisons/sweep": () => ({ failed: 0 }),
   "POST /spielbestaetigungen/sweep": () => ({ closed: 0, asked: 0, reminded: 0, mails: 0, failed: 0 }),
   "POST /address_change/sweep": () => ({ removed: 0, effective: 0, discarded: 0, failed: 0 }),
-  "GET /address_change/sweep/moves": () => ({ moves: [] }),
   "POST /schiedsrichter/sweep": () => ({ erased: 0, failed: 0 }),
   // The one account the store holds, which a record references.
   "POST /identity/references": () => ({ unreferenced: [] }),
   "POST /identity/erasure/sweep": () => erasure(0),
-  "POST /grants/handover": () => ({ handed_over: 0 }),
   "POST /outbox/handout": () => handouts.shift() ?? NOTHING_HANDED_OUT,
   "POST /outbox/result": () => ({ outcome: "sent" }) satisfies FLOutboxResultResponse,
 };
@@ -141,12 +138,10 @@ const EVERY_JOB: readonly Call[] = [
   "POST /registrierungen/sweep",
   "POST /saisons/sweep",
   "POST /address_change/sweep",
-  "GET /address_change/sweep/moves",
   "POST /schiedsrichter/sweep",
   "POST /identity/references",
   "POST /identity/erasure/sweep",
   "POST /spielbestaetigungen/sweep",
-  "POST /grants/handover",
   "POST /outbox/handout",
 ];
 
@@ -159,9 +154,8 @@ const IDLE_COUNTS = {
   "address-change": { address_change_removed: 0, address_change_effective: 0, address_change_discarded: 0, address_change_failed: 0 },
   schiedsrichter: { schiedsrichter_erased: 0, schiedsrichter_failed: 0 },
   account: { unreferenced: 0, deleted: 0, already_deleted: 0, failed: 0, passkeys_deleted: 0, passkeys_failed: 0 },
-  erasure: { completed_saison_id: null, spieler: 0, saison_spieler: 0, registrierungen: 0, skipped: 0, failed: 0 },
+  erasure: { spieler: 0, saison_spieler: 0, registrierungen: 0, skipped: 0, failed: 0 },
   spielbestaetigungen: { closed: 0, asked: 0, reminded: 0, mails: 0, failed: 0 },
-  grants: { handed_over: 0 },
 };
 
 /** What the drains counted, as the pass line names it. */
@@ -251,15 +245,10 @@ describe("the one scheduler", () => {
 
     const [seen] = await bootAndStep([MINUTE_MS]);
 
-    expect(seen).toStrictEqual(EVERY_JOB.filter((call) => call !== "GET /address_change/sweep/moves"));
-    // The job's name and the error's alone, and no error on the line: a failure on any job's path can carry an address.
-    expect(
-      log
-        .lines()
-        .filter(({ level }) => level === "ERROR")
-        .map(({ message, fields, error }) => ({ message, fields, error })),
-    ).toStrictEqual([
-      { message: "scheduler.job_failed", fields: { job: "address-change", name: "APIBadStatusError", status: 503 }, error: undefined },
+    expect(seen).toStrictEqual(EVERY_JOB);
+    // The job's name and the error's alone: a failure on any job's path can carry an address.
+    expect(log.errors()).toStrictEqual([
+      { message: "scheduler.job_failed", fields: { job: "address-change", name: "APIBadStatusError", status: 503 } },
     ]);
   });
 
@@ -271,12 +260,7 @@ describe("the one scheduler", () => {
 
     await bootAndStep([MINUTE_MS]);
 
-    expect(
-      log
-        .lines()
-        .filter(({ level }) => level === "ERROR")
-        .map(({ message, fields }) => ({ message, fields })),
-    ).toStrictEqual([
+    expect(log.errors()).toStrictEqual([
       { message: "scheduler.job_failed", fields: { job: "saisons", name: "APIBadStatusError", status: 503 } },
       { message: "scheduler.job_failed", fields: { job: "saisons", name: "APIBadStatusError", status: 500 } },
     ]);
@@ -359,6 +343,27 @@ describe("the heartbeat after each pass", () => {
         body: "address-change failed\nschiedsrichter left 1\nerasure left 3\nspielbestaetigungen failed\noutbox gave up 2",
       },
     ]);
+  });
+
+  /* A spent quota or a suspended key gives no mail up until its deadline, two weeks on for a link, so without this line
+     every registration's mail waits unseen. */
+  it("names a pass whose every mail was handed back, and not one that sent the mail a write's drain could not", async () => {
+    heartbeat = HEARTBEAT;
+    await bootAndStep([MINUTE_MS]);
+
+    answers.set("POST /outbox/result", () => ({ outcome: "repeated" }));
+    handouts = [HANDING_OUT_ONE];
+    vi.advanceTimersByTime(HOUR_MS);
+    await backend.answered();
+
+    handouts = [HANDING_OUT_ONE];
+    await drainOutbox();
+    answers.set("POST /outbox/result", () => ({ outcome: "sent" }));
+    handouts = [HANDING_OUT_ONE];
+    vi.advanceTimersByTime(HOUR_MS);
+    await backend.answered();
+
+    expect(pinged.map(({ body }) => body)).toStrictEqual([undefined, "outbox sent none", undefined]);
   });
 
   /* The ping is the report, never part of the pass: a monitor that does not answer stops no later pass. */

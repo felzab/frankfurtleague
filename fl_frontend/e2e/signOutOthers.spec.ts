@@ -2,18 +2,11 @@ import { expect } from "@playwright/test";
 
 import { enteredQuestion } from "./support/controls";
 import { test } from "./support/journey";
-import { expectLandedAt, PERSON_LANDING, sessionCookies, signInWithCode } from "./support/signIn";
-
-import type { Page } from "@playwright/test";
-
-async function signIn(page: Page, address: string): Promise<void> {
-  await signInWithCode(page, address);
-  await expectLandedAt(page, PERSON_LANDING);
-}
+import { sessionCookies, signInAsPerson } from "./support/signIn";
 
 test("„Alle anderen abmelden“ ends a second device's session and keeps this one", async ({ page, secondDevice, baseURL, twoDevices }) => {
-  await signIn(secondDevice, twoDevices);
-  await signIn(page, twoDevices);
+  await signInAsPerson(secondDevice, twoDevices);
+  await signInAsPerson(page, twoDevices);
 
   await page.goto("/account/security");
   // Both sessions alive before the press, so the press is seen ending one rather than finding one already gone.

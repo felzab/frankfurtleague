@@ -3,19 +3,18 @@
 from collections.abc import AsyncGenerator, Awaitable, Callable, Iterator, Mapping
 from contextlib import asynccontextmanager
 from datetime import UTC
-from typing import Any, cast
+from typing import Any
 
 import pytest
 from bson import ObjectId
 from httpx2 import AsyncClient, Response
 from pymongo import AsyncMongoClient
-from pymongo.asynchronous.collection import AsyncCollection
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.crud import ANCHOR_FIELD
-from app.core.db import collection_dependency
+from app.core.db import get_database
 from tests.app_client import app_client, app_under_test
 from tests.config import ADMIN_KEY, ADMINISTRATORS, grants_for_the_suite
 from tests.database import a_clean_database
@@ -40,6 +39,7 @@ from tests.erasure_corpus import (
     as_person,
 )
 from tests.erasure_corpus import PATH as OWN_ERASURE_PATH
+from tests.handles import replacing
 from tests.isolation import InterleavedCollection
 from tests.session_headers import StampedHeaders
 from tests.whole_database import everything_in, where_held
@@ -60,7 +60,7 @@ REASON = "Mail vom 30.03.2026, Betreff: Bitte löscht alle meine Daten"
 async def on_a_league(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     """The person holding everything, beside the suite's grants, on the shipped indexes."""
 
-    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
+    async with a_clean_database(url, DATABASE_NAME) as (client, database):
         await database[Collection.GRANTS].insert_many(grants_for_the_suite())
         await a_person_holding_everything(database)
 
@@ -71,7 +71,7 @@ async def on_a_league(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMong
 async def on_a_league_of_its_own(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     """The suite's grants alone, the case seeding what else it needs."""
 
-    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
+    async with a_clean_database(url, DATABASE_NAME) as (client, database):
         await database[Collection.GRANTS].insert_many(grants_for_the_suite())
 
         yield database, client
@@ -166,14 +166,14 @@ class TestAGrantHoldersAddress:
                     added = await http.post("/api/grants", json={"email": IDENTIFIER}, headers=StampedHeaders(OWNER, ADMIN_KEY))
                     granted.append(added.status_code)
 
-                async def pupils() -> AsyncCollection:
+                async def database_of_the_app() -> AsyncDatabase:
                     # The app's own client: the request's session belongs to it. The rival commits at the pupils' read
                     # ahead of the erasure's first write, inside the attempt.
-                    spieler = served.state.db_client[DATABASE_NAME][Collection.SPIELER]
-                    racing.append(InterleavedCollection(spieler, grant, before="aggregate"))
-                    return cast(AsyncCollection, racing[-1])
+                    served_from = served.state.db_client[DATABASE_NAME]
+                    racing.append(InterleavedCollection(served_from[Collection.SPIELER], grant, before="aggregate"))
+                    return replacing(served_from, spieler=racing[-1])
 
-                served.dependency_overrides[collection_dependency(Collection.SPIELER)] = pupils
+                served.dependency_overrides[get_database] = database_of_the_app
                 response = await http.post(PATH, json=erasure_of(), headers=StampedHeaders(OPERATOR, ADMIN_KEY))
 
             left, row = await where_held(database, *THEIR_VALUES), await database[Collection.GRANTS].find_one({"address": IDENTIFIER})
@@ -195,10 +195,6 @@ class TestTheCounts:
 
         async with on_a_league(mongo_replica_set_url) as (database, _):
             await a_grant(database, THEIR_GRANT_OID, IDENTIFIER, "administration")
-            # A change still asking its address on file, which the person's own preview leaves uncounted and this one counts.
-            await database[Collection.ADDRESS_CHANGES].insert_one(
-                address_change_document(address="noch.gefragt@example.com", email=IDENTIFIER, token_hash=None, day="2126-03-30", way="account")
-            )
             # One still to come beside the seed's own, which was played and keeps its booking naming nobody: a count of
             # every booking would read two. Later on `NOW`'s own day, so a count judging by the day alone reads none.
             await database[Collection.SPIELE].insert_one(

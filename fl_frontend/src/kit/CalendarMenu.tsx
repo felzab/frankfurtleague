@@ -1,20 +1,14 @@
 "use client";
 
 import { COPY } from "@/core/copy/shared";
-import { copyTextToClipboard } from "@/shared/utils/clipboard";
 
 import { Button } from "./Button";
+import { copyWithToast } from "./CopyButton";
 import { Menu } from "./Menu";
-import { appToast } from "./Toast";
 
 const WORDS = COPY.shared.calendar;
 
 export function CalendarMenu({ address }: { address: string }) {
-  const copy = () => {
-    void copyTextToClipboard(address).then((copied) => {
-      appToast(copied ? "success" : "danger", copied ? COPY.shared.toast.copied : COPY.shared.failure.unexpected);
-    });
-  };
   return (
     <Menu
       label={WORDS.trigger}
@@ -32,7 +26,7 @@ export function CalendarMenu({ address }: { address: string }) {
         [
           // The scheme a calendar app subscribes by, where `https:` would hand the browser the file once.
           { kind: "link", href: `webcal:${address.slice(address.indexOf("//"))}`, label: WORDS.subscribe },
-          { kind: "action", label: COPY.shared.copyLink, onAction: copy },
+          { kind: "action", label: COPY.shared.copyLink, onAction: () => copyWithToast(address) },
         ],
       ]}
     />

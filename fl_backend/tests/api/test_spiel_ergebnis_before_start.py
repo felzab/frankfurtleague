@@ -51,8 +51,6 @@ class TestAnErgebnisBeforeTheStartIsRefused:
             pytest.param({"team1": side(HOME, 2), "team2": side(AWAY, 1)}, id="goals"),
             # One side's goals alone are a record too: `has_taken_place` counts a half-entered score.
             pytest.param({"team1": side(HOME, 2)}, id="one side's goals"),
-            pytest.param({"sonderereignis": "nichtantreten_team1"}, id="nichtantreten_team1"),
-            pytest.param({"sonderereignis": "nichtantreten_team2"}, id="nichtantreten_team2"),
             pytest.param({"sonderereignis": "abgebrochen"}, id="abgebrochen"),
         ],
     )

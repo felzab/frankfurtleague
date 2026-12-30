@@ -37,36 +37,24 @@ def actor_headers(
     return session_headers(email, auth_time=int(time.time()) - signed_in_before_s, factor=factor or factor_of(lane))
 
 
-def verified_actor(
-    email: str, *, lane: Lane = "admin", signed_in_before_s: int = SESSION_AGE_S, factor: FLAuthFactor | None = None
-) -> SessionActor:
+def verified_actor(email: str, *, lane: Lane = "admin", factor: FLAuthFactor | None = None) -> SessionActor:
     """A session as the binder reads it, for a handler called without a request, by `lane`'s factor unless `factor` names another."""
 
-    return SessionActor(email=email, auth_time=int(time.time()) - signed_in_before_s, factor=factor or factor_of(lane))
+    return SessionActor(email=email, auth_time=int(time.time()) - SESSION_AGE_S, factor=factor or factor_of(lane))
 
 
 class StampedHeaders(Mapping[str, str]):
     """`base` beside the session headers, stamped at the read, since a case collected long before it runs would send an older session."""
 
-    def __init__(
-        self,
-        email: str,
-        base: Mapping[str, str] | None = None,
-        *,
-        lane: Lane = "admin",
-        signed_in_before_s: int = SESSION_AGE_S,
-        factor: FLAuthFactor | None = None,
-    ) -> None:
+    def __init__(self, email: str, base: Mapping[str, str], *, lane: Lane = "admin") -> None:
         self.email = email
-        self.base = dict(base or {})
+        self.base = dict(base)
         self.lane: Lane = lane
-        self.signed_in_before_s = signed_in_before_s
-        self.factor: FLAuthFactor | None = factor
 
     def __getitem__(self, name: str) -> str:
         if name not in SESSION_HEADERS:
             return self.base[name]
-        return actor_headers(self.email, lane=self.lane, signed_in_before_s=self.signed_in_before_s, factor=self.factor)[name]
+        return actor_headers(self.email, lane=self.lane)[name]
 
     def __iter__(self) -> Iterator[str]:
         return iter((*self.base, *SESSION_HEADERS))

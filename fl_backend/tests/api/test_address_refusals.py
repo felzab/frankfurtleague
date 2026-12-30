@@ -17,7 +17,7 @@ from tests.session_headers import StampedHeaders
 from tests.whole_database import everything_in
 from tests.worker import worker_database
 
-from .address_change_harness import ADMIN, EMAIL, NEW_EMAIL, NOW, OWNER, administrator_starts, granted, on_a_person
+from .address_change_harness import ADMIN, EMAIL, NEW_EMAIL, NOW, OWNER, granted, on_a_person, start
 
 DATABASE_NAME = worker_database("fl_address_refusals_test")
 
@@ -39,7 +39,7 @@ def by_a_change(path: str) -> Builder:
     """An operation keyed by a change's id: the owner starts one at the address first, which only the owner may at a holder's."""
 
     async def build(database: AsyncDatabase, client: AsyncMongoClient, address: str) -> Request:
-        started = await administrator_starts(database, client, address=address, operator=OWNER)
+        started = await start(database, client, address=address, operator=OWNER)
         return path.format(address_change_id=started.id), None
 
     return build
@@ -60,7 +60,7 @@ ACTS_ON_AN_ADDRESS: dict[tuple[str, str], Act] = {
         by_body("/api/identity/erasure", lambda address: {"email": address, "reason": "Mail vom 30.03.2126"}), "email"
     ),
     ("POST", "/api/identity/withdrawal"): Act(
-        by_body("/api/identity/withdrawal", lambda address: {"email": address, "choices": ["media"]}), "email"
+        by_body("/api/identity/withdrawal", lambda address: {"email": address, "choices": ["website_media"]}), "email"
     ),
     ("POST", "/api/address_change"): Act(by_body("/api/address_change", lambda address: {"address": address, "email": NEW_EMAIL}), "address"),
     ("POST", "/api/address_change/{address_change_id}/confirmation/resend"): Act(

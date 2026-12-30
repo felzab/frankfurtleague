@@ -1,56 +1,37 @@
-"""The season-after rule decided from the statuses and rows handed in."""
+"""The deletion of pupils, decided from the rows handed in."""
 
 from typing import Any
 
 import pytest
 
-from app.api.identity.services import completed_saison_id, erasure_due, kept_saison_ids, open_addresses
-from app.shared.schemas.literals import FLSaisonStatus
+from app.api.identity.services import erasure_due, open_addresses
+from app.shared.retention import oldest_kept_saison_id
 
-LEAGUE: dict[str, FLSaisonStatus] = {"2023": "past", "2024": "past", "2025": "past", "2026": "active", "2027": "future"}
 ADDRESS = "thessaly.okonkwo@beispielschule.example.org"
 
 
-def due_for_erasure(
-    kader: list[str], *, statuses: dict[str, FLSaisonStatus] = LEAGUE, pending_addresses: frozenset[str] = frozenset(), email: Any = ADDRESS
-) -> bool:
-    return erasure_due(email=email, kader_saison_ids=kader, pending_addresses=pending_addresses, kept=kept_saison_ids(statuses))
-
-
-class TestTheKeptSaisons:
-    def test_the_latest_ended_saison_and_every_one_not_ended_are_kept(self):
-        assert kept_saison_ids(LEAGUE) == {"2025", "2026", "2027"}
-
-    def test_the_latest_ended_saison_is_the_greatest_id_whatever_order_the_saisons_are_read_in(self):
-        assert completed_saison_id({"2025": "past", "2026": "active", "2023": "past"}) == "2025"
-
-    def test_while_no_saison_has_ended_nobody_is_due(self):
-        """Even a pupil holding no squad row at all: the rule counts from a season's end, and none has come."""
-
-        statuses: dict[str, FLSaisonStatus] = {"2026": "active", "2027": "future"}
-
-        assert (kept_saison_ids(statuses), completed_saison_id(statuses)) == (None, None)
-        assert not due_for_erasure([], statuses=statuses)
+def due_for_erasure(kader: list[str], *, today: str = "2026-04-01", pending: frozenset[str] = frozenset(), email: Any = ADDRESS) -> bool:
+    return erasure_due(email=email, kader_saison_ids=kader, pending_addresses=pending, oldest_kept=oldest_kept_saison_id(today))
 
 
 class TestTheDueJudgement:
     @pytest.mark.parametrize(
-        ("kader", "due"),
+        ("kader", "today", "due"),
         [
-            pytest.param(["2023", "2024"], True, id="rows only in seasons ended before the latest"),
-            pytest.param([], True, id="no squad row at all"),
-            # The plan's own rule, keyed on the running season alone, deletes this pupil a season early.
-            pytest.param(["2024", "2025"], False, id="a row in the season just ended"),
+            pytest.param(["2023", "2024"], "2025-12-31", False, id="the last day of the year after"),
+            pytest.param(["2023", "2024"], "2026-01-01", True, id="the day after it"),
+            pytest.param(["2024", "2025"], "2026-12-31", False, id="a later row beside an old one"),
+            pytest.param([], "2026-01-01", True, id="no squad row at all"),
         ],
     )
-    def test_a_row_in_a_kept_saison_keeps_its_pupil(self, kader: list[str], due: bool):
-        assert due_for_erasure(kader) is due
+    def test_a_pupil_is_kept_through_the_year_after_their_last_kader(self, kader: list[str], today: str, due: bool):
+        assert due_for_erasure(kader, today=today) is due
 
     def test_a_pending_registrierung_keeps_its_pupil(self):
-        pending_addresses = open_addresses([{"status": "submitted", "email": ADDRESS}])
+        pending = open_addresses([{"status": "submitted", "email": ADDRESS}])
 
-        assert pending_addresses == {ADDRESS}
-        assert not due_for_erasure([], pending_addresses=pending_addresses)
+        assert pending == {ADDRESS}
+        assert not due_for_erasure([], pending=pending)
 
     def test_a_declined_registrierung_keeps_nobody(self):
         assert open_addresses([{"status": "declined", "email": ADDRESS}]) == frozenset()

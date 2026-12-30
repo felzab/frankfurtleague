@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 import { serveBackend } from "@/test-support/backend";
 import { renderUnderNext, underNext } from "@/test-support/nextContexts";
+import { atRailWidth } from "@/test-support/railWidth";
 import { drawnOnServer } from "@/test-support/server";
 import { signedInRequest } from "@/test-support/session";
 
@@ -66,6 +67,7 @@ function readOf({ duplicate }: { duplicate: boolean }) {
     bewerbung,
     name: "Lessing",
     seats_confirmed: 0,
+    seats_asked: 3,
     lapses_on: open.deadline,
     duplicate,
     shorthand: null,
@@ -77,8 +79,8 @@ function readOf({ duplicate }: { duplicate: boolean }) {
 async function seatRows(read: unknown = readOf({ duplicate: false })): Promise<readonly SeatRow[]> {
   state.read = read;
 
-  const page = BewerbungPage(PARAMS) as { props: { record: Promise<ReadRecord> } };
-  const { groups } = await page.props.record;
+  const page = (await BewerbungPage(PARAMS)) as { props: ReadRecord };
+  const { groups } = page.props;
   const seats = groups.find((group) => group.kind === "seats");
   if (seats?.kind !== "seats") throw new Error("no seats on the page");
   return seats.rows;
@@ -108,12 +110,13 @@ describe("an accepted application", () => {
       ...read,
       bewerbung: { ...read.bewerbung, status: "accepted", team_id: ID, decision: { made_at: "2026-11-20", reason: null }, kontakte: empty },
       seats_confirmed: 3,
+      seats_asked: 3,
       lapses_on: null,
       entry: { gruppe: "A", trikot_farbe: null },
     };
 
-    const page = BewerbungPage(PARAMS) as { props: { record: Promise<ReadRecord> } };
-    const { groups, acts } = await page.props.record;
+    const page = (await BewerbungPage(PARAMS)) as { props: ReadRecord };
+    const { groups, acts } = page.props;
 
     expect(groups.map(({ kind }) => kind)).toStrictEqual(["facts"]);
     expect(acts).toHaveLength(1);
@@ -134,8 +137,7 @@ describe("an undecided application of a finished season", () => {
 describe("a seat the submission never mailed", () => {
   /* „Link senden“ is the one way to that person, and the application goes on its day without them. */
   it("can be sent its link from the row reading „Nicht gesendet“", async () => {
-    // A rail's width, where a menu opens as a popover: jsdom has none of the observers the phone's sheet uses.
-    vi.spyOn(window, "matchMedia").mockImplementation((media) => Object.assign(new EventTarget(), { media, matches: true }) as MediaQueryList);
+    atRailWidth();
     const row = (await seatRows()).find(({ id }) => id === "trainer");
     renderUnderNext(<>{row?.acts}</>);
 

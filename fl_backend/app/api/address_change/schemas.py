@@ -3,16 +3,15 @@ from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, Field, model_validator
 
-from app.api.address_change.services import FLAddressChangeNewState, FLAddressChangePreviousState
+from app.api.address_change.services import FLAddressChangeNewState
 from app.api.outbox.schemas import FLOutboxStatus
-from app.shared.schemas.bounds import LIST_LIMIT_DEFAULT
 from app.shared.schemas.confirmation import CustomToken
 from app.shared.schemas.custom import (
     CustomDateString,
     CustomObjectId,
 )
 from app.shared.schemas.kontakt import CustomEmail, CustomStoredAddress
-from app.shared.schemas.literals import FLAddressChangeEndKind, FLAddressChangeWaitsOn, FLAddressChangeWay, FLAdminTier
+from app.shared.schemas.literals import FLAddressChangeEndKind, FLAddressChangeWaitsOn, FLAdminTier
 from app.shared.schemas.responses import BasePayload, BaseReadModel
 
 type FLAddressChangeAnswer = Literal["confirmed", "declined"]
@@ -23,13 +22,6 @@ class FLAddressChangeEnded(BaseModel):
     at: datetime
 
 
-class FLAddressChangeMove(BaseModel):
-    """The sign-in account an effect still owes to carry, from the replaced address to the new one, both folded."""
-
-    old: CustomStoredAddress
-    new: CustomStoredAddress
-
-
 class FLAddressChange(BaseModel):
     """One change, whose hashes are whole credentials read by their links' lookups alone and on no read model."""
 
@@ -37,18 +29,14 @@ class FLAddressChange(BaseModel):
     # Null once ended, as `email` is: a tombstone holds no address.
     address: CustomStoredAddress | None
     email: CustomStoredAddress | None
-    way: FLAddressChangeWay
     valid_until: datetime | None
-    released_at: datetime | None
     confirmed_at: datetime | None
     effective_from: datetime | None
     ended: FLAddressChangeEnded | None
-    # Set by an effect that carries the account, which the ended record keeps until the carry is done; absent otherwise.
-    move: FLAddressChangeMove | None = Field(default=None)
 
 
 class FLAddressChangeStop(BaseModel):
-    """The address on file's link: the person's own change's confirmation or decline until it confirms, then every way's stop."""
+    """The address on file's link, which stops the change."""
 
     token_hashes: list[str]
 
@@ -56,30 +44,9 @@ class FLAddressChangeStop(BaseModel):
 class FLAddressChangeRecord(FLAddressChange):
     """One change as `address_changes` stores it, its two links' hashes with it, each minted as its mail is handed out."""
 
-    # Empty until the new mailbox's link is handed out, which on the person's own change waits until its address on file
-    # confirms.
+    # Empty until the new mailbox's link is handed out.
     token_hashes: list[str]
     stop: FLAddressChangeStop
-
-
-class FLAddressChangeOpenMove(BaseModel):
-    # The ended change that owes it.
-    id: CustomObjectId
-    old: str
-    new: str
-
-
-class FLAddressChangeMovesResponse(BaseReadModel):
-    """The sign-in accounts the effects still owe to carry, server to server alone: each names two addresses.
-
-    A page at a time; a full page means more wait.
-    """
-
-    moves: list[FLAddressChangeOpenMove]
-
-
-class FLAddressChangeMovesDonePayload(BasePayload):
-    ids: list[CustomObjectId] = Field(min_length=1, max_length=LIST_LIMIT_DEFAULT)
 
 
 class FLAddressChangeAddressPayload(BasePayload):
@@ -109,26 +76,21 @@ class FLAddressChangeViewNew(BaseReadModel):
     side: Literal["new"]
     state: FLAddressChangeNewState
     effective_from: datetime | None
-    way: FLAddressChangeWay
     # The address this link was mailed to, exactly where `valid`: the question its holder answers names it, and the holder
     # of that mailbox knows it.
     email: str | None
-    # The German day the new mailbox confirmed it; `effective_from` is the wait's end, a day or a week later.
+    # The German day the new mailbox confirmed it; `effective_from` is the wait's end.
     confirmed_on: CustomDateString | None
 
 
 class FLAddressChangeViewPrevious(BaseReadModel):
-    """What the address on file's link opens: the step the change waits on, never whether the new mailbox could confirm it."""
+    """What the address on file's link opens while the change stands: the stop."""
 
     side: Literal["previous"]
-    state: FLAddressChangePreviousState
+    state: Literal["open"]
     effective_from: datetime | None
-    way: FLAddressChangeWay
-    # The new address while the change stands, null past this link's own deadline: the holder of the address on file cannot
-    # judge a change without it. Masked on `waiting_period`, whose start may be a pretext for learning a person's new mailbox.
-    email: str | None
-    # The German day the address on file confirmed the change, which a link opened again names; null before.
-    released_on: CustomDateString | None
+    # The new address masked: its holder cannot judge a change without it, and the start may be a pretext for learning it.
+    email: str
 
 
 class FLAddressChangeViewEnded(BaseReadModel):
@@ -139,16 +101,11 @@ class FLAddressChangeViewEnded(BaseReadModel):
     kind: FLAddressChangeEndKind
     # The German day it ended on, which the page names beside what became of it.
     ended_on: CustomDateString
-    # The way it began, which tells the person's own change apart on either side, as the live views do.
-    way: FLAddressChangeWay
-    # The German day the address on file confirmed it, on the address on file's side once it has; null otherwise.
-    released_on: CustomDateString | None
     # The German day the new mailbox confirmed it, on the new side once it has: `ended_on` is the effect's day.
     confirmed_on: CustomDateString | None
 
 
-# One member per side and state, never a name or the id, and the new address only where its holder judges by it, masked on
-# `waiting_period`.
+# One member per side and state, never a name or the id, and the new address whole to its own mailbox alone.
 FLAddressChangeViewResponse = Annotated[
     FLAddressChangeViewNew | FLAddressChangeViewPrevious | FLAddressChangeViewEnded, Field(discriminator="state")
 ]
@@ -161,24 +118,11 @@ class FLAddressChangeAnswerPayload(BasePayload):
 
 
 class FLAddressChangeAnswerResponse(BaseReadModel):
-    """The answer recorded, and no new address: the notices an effect owes are queued, never answered."""
+    """The answer recorded, and no new address."""
 
     answer: FLAddressChangeAnswer
-    # Set where a change waiting after its confirmation now waits until then.
+    # When a confirmed change takes effect; null on a decline.
     effective_from: datetime | None
-    # Set where the change took effect: its notice is owed in the Postausgang and its account's carry on the record.
-    effective: bool
-    # The address on file where it declined the person's own change, whose sessions the frontend ends, since the change
-    # may have been started from a session its holder no longer holds; null on every other answer.
-    address: str | None
-
-
-class FLAddressChangeStopResponse(BaseReadModel):
-    """The stop recorded, and no new address."""
-
-    # The address on file where it stopped the person's own change, whose sessions the frontend ends as on a decline; null
-    # for every other way, which no session at that address started.
-    address: str | None
 
 
 class FLAddressChangeAdminOpen(BaseModel):

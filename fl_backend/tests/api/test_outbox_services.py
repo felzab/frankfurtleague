@@ -26,6 +26,7 @@ from app.api.outbox.services import (
     retry_update,
     row_of,
 )
+from app.api.registrierungen.services import confirmation_mail
 from app.api.spielbestaetigungen.services import austritt_notices_of, team_mails
 from app.core import clock
 from app.core.collections import Collection
@@ -40,7 +41,7 @@ BEFORE_THE_CLOCK_FALLS_BACK = datetime(2026, 10, 25, 2, 59, 30, tzinfo=clock.GER
 MAIL = OwedMail(
     key="ban/1",
     to="nora.neu@beispielschule.example.org",
-    data=FLBanData(kind="ban", ban_reason="Falsches Geburtsdatum", barred_until_saison_id="2027"),
+    data=FLBanData(kind="ban", ban_reason="Falsches Geburtsdatum", last_day="2131-12-31"),
     reference=None,
     link=None,
 )
@@ -68,6 +69,7 @@ def test_every_mail_to_a_team_s_seats_names_the_team_it_goes_to():
         *team_mails(spielbestaetigung_raw=row, kontakte=SEATED, data=request, occasion="cancelled"),
         *owed_invitation_mails(
             invitation_id=ObjectId(),
+            token="Token",
             team_id=OWN,
             team_name="Adler",
             saison_id=SAISON_ID,
@@ -139,6 +141,16 @@ def test_a_row_no_erasure_reaches_goes_at_its_deadline(data: Any):
     row = row_of(replace(MAIL, data=data), now=BEFORE_THE_CLOCK_FALLS_BACK, secret=None, valid_until=None)
 
     assert run_for(row["erase_at"]) == DELIVERY_DEADLINE
+
+
+def test_a_links_mail_may_go_until_the_link_ends():
+    """Given up at the delivery deadline instead, a pupil's mail held up by a spent quota never goes, and the registration lapses unasked."""
+
+    mail = confirmation_mail(
+        registrierung_id=ObjectId(), key="registrierungen/1", address="pia@example.org", team="Adler", saison_id="2627", deadline="2026-10-25"
+    )
+
+    assert mail.valid_until == datetime(2026, 10, 26, tzinfo=clock.GERMANY)
 
 
 def test_a_recipient_read_off_a_row_stored_unfolded_is_owed_in_the_fold():

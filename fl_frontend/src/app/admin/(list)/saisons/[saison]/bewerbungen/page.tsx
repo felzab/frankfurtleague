@@ -7,9 +7,9 @@ import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { getBewerbungenOfSaison } from "@/features/bewerbungen/queries";
 import { STANDING_CHIP, standingChipOf, standingOf } from "@/features/bewerbungen/standing";
-import { KONTAKT_SEATS } from "@/features/teams/team";
 import { filterValue } from "@/kit/filterValue";
 import { ListPage } from "@/kit/ListPage";
+import { ListTable } from "@/kit/ListTable";
 import { NOT_SENT_CHIP, outOfPlayChip } from "@/kit/stateChips";
 import { pageMetadata } from "@/shared/utils/metadata";
 import { metadataFor } from "@/shared/utils/notFoundMetadata";
@@ -18,7 +18,6 @@ import type { Copy } from "@/core/copy";
 import type { FLBewerbungListRow } from "@/core/generated/client/types";
 import type { Standing } from "@/features/bewerbungen/standing";
 import type { ChipProps } from "@/kit/Chip";
-import type { Filter } from "@/kit/Filters";
 import type { TableHead, TableRow } from "@/kit/Table";
 import type { Metadata } from "next";
 
@@ -70,7 +69,7 @@ function rowOf(row: FLBewerbungListRow, saison: string, past: boolean): TableRow
     chip: chipOf(row, past),
     cells: {
       received: { record: formatDate(dayOf(row.submitted_at)) },
-      seats: COPY.shared.ofTotal(row.seats_confirmed, KONTAKT_SEATS.length),
+      seats: COPY.shared.ofTotal(row.seats_confirmed, row.seats_asked),
     },
   };
 }
@@ -79,50 +78,39 @@ function rowOf(row: FLBewerbungListRow, saison: string, past: boolean): TableRow
  * Narrowed here rather than by the read, since where an application stands has no field a read could narrow on, and the
  * Sammel-Zusage counts every row served, whatever the filters leave.
  */
-async function readList(params: Props["params"], searchParams: Props["searchParams"]) {
+export default async function BewerbungenPage({ params, searchParams }: Props) {
   const { saison } = await params;
   const read = await getBewerbungenOfSaison(saison);
   if (read === null) notFound();
   const addressed = await searchParams;
   const state = filterValue(addressed.state, STATE_OPTIONS);
   const origin = filterValue(addressed.origin, ORIGIN_OPTIONS);
-  const filters: Filter[] = [
-    { name: "origin", label: WORDS.origin, all: ALL, options: ORIGIN_OPTIONS, value: origin },
-    { name: "state", label: COPY.shared.facts.state, all: ALL, options: STATE_OPTIONS, value: state },
-  ];
   const rows = read.bewerbungen.filter(
     (row) => (state === null || standingOf(row) === state) && (origin === null || row.new_school === (origin === "new")),
   );
   const canBulk = read.saison.status === "future" && read.bewerbungen.some((row) => standingOf(row) === "complete");
-  return {
-    filters,
-    bulk: canBulk ? ROUTES.adminBewerbungenBulk.path(saison) : null,
-    table: {
-      label: ROUTES.adminBewerbungen.title,
-      rows: rows.map((row) => rowOf(row, saison, read.saison.status === "past")),
-      empty: {
-        // A finished season takes no more applications, so one holding none never had any.
-        kind: state !== null || origin !== null ? "filter" : read.saison.status === "past" ? "unrecorded" : "none",
-        plural: ROUTES.adminBewerbungen.title,
-        glyph: "bewerbungen",
-      } as const,
-    },
-  };
-}
-
-export default function BewerbungenPage({ params, searchParams }: Props) {
-  const list = readList(params, searchParams);
   return (
     <ListPage
       head={{ scope: "area", title: { route: "adminBewerbungen" } }}
-      filters={list.then(({ filters }) => filters)}
-      link={{ label: COPY.page.adminBewerbungenBulk, href: list.then(({ bulk }) => bulk) }}
-      list={{
-        kind: "table",
-        search: { label: WORDS.search },
-        head: HEAD,
-        content: list.then(({ table }) => ({ table })),
-      }}
-    />
+      search={{ label: WORDS.search }}
+      filters={[
+        { name: "origin", label: WORDS.origin, all: ALL, options: ORIGIN_OPTIONS, value: origin },
+        { name: "state", label: COPY.shared.facts.state, all: ALL, options: STATE_OPTIONS, value: state },
+      ]}
+      link={{ label: COPY.page.adminBewerbungenBulk, href: canBulk ? ROUTES.adminBewerbungenBulk.path(saison) : null }}>
+      <ListTable
+        table={{
+          ...HEAD,
+          label: ROUTES.adminBewerbungen.title,
+          rows: rows.map((row) => rowOf(row, saison, read.saison.status === "past")),
+          empty: {
+            // A finished season takes no more applications, so one holding none never had any.
+            kind: state !== null || origin !== null ? "filter" : read.saison.status === "past" ? "unrecorded" : "none",
+            plural: ROUTES.adminBewerbungen.title,
+            glyph: "bewerbungen",
+          },
+        }}
+      />
+    </ListPage>
   );
 }

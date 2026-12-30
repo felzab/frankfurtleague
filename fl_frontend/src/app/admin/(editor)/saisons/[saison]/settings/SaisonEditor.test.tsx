@@ -13,7 +13,7 @@ import { SaisonEditor } from "./SaisonEditor";
 import { saveSaison } from "./saveSaison";
 
 import type { NextContexts } from "@/test-support/nextContexts";
-import type { SaisonTeam } from "./SaisonEditor";
+import type { SaisonFacts, SaisonTeam } from "./SaisonEditor";
 import type { SaisonValues } from "./saisonValues";
 
 // The editor's server actions, as the client calls them.
@@ -31,8 +31,8 @@ const WORDS = ADMIN_COPY.saison;
 const SAISON = "2027";
 const AT_ADDRESS: NextContexts = { pathname: `/admin/saisons/${SAISON}/settings`, params: { saison: SAISON } };
 
-const AHORN: SaisonTeam = { id: "64b000000000000000000001", name: "Ahorn", gruppe: "A", trikotFarbe: "rot" };
-const EICHE: SaisonTeam = { id: "64b000000000000000000002", name: "Eiche", gruppe: "B", trikotFarbe: "blau" };
+const AHORN: SaisonTeam = { id: "64b000000000000000000001", name: "Ahorn", gruppe: "A", trikotFarbe: "rot", departed: false };
+const EICHE: SaisonTeam = { id: "64b000000000000000000002", name: "Eiche", gruppe: "B", trikotFarbe: "blau", departed: false };
 const BEWERBUNG = "64b000000000000000000003";
 
 const VALUES: SaisonValues = {
@@ -60,14 +60,14 @@ const VALUES: SaisonValues = {
 };
 
 /** A season not yet begun, two clubs in it and a known school's application wishing for green. */
-const editorOf = (values: SaisonValues, version = 1, mailed = 0, isCurrent = true) => (
+const editorOf = (values: SaisonValues, version = 1, mailed = 0, isCurrent = true, spielplan: SaisonFacts["spielplan"] = null) => (
   <SaisonEditor
     saison={SAISON}
     title={COPY.shared.saisonName(SAISON)}
     chip={saisonChipOf({ begun: false, decided: false })}
     record={{ id: SAISON, version, values }}
     rules={{}}
-    facts={{ begun: false, takenPlace: false, isCurrent, today: "2027-08-01", siteShows: SAISON, spielplan: null, locked: {} }}
+    facts={{ begun: false, takenPlace: false, isCurrent, today: "2027-08-01", siteShows: SAISON, spielplan, locked: {} }}
     shapes={[]}
     teams={[AHORN, EICHE]}
     incoming={[{ id: BEWERBUNG, name: "Linde", bewerbung: { version: 2, newSchool: false, wish: "gruen" } }]}
@@ -84,6 +84,23 @@ async function choose(label: string, name: string) {
   await userEvent.type(box, name);
   await userEvent.click(screen.getByRole("option", { name: new RegExp(name) }));
 }
+
+// The harm: the grounds and referees booked by hand go with the Spielplan, and the question never said so.
+describe("the Spielplan's deletion", () => {
+  const drawn = (booked: number) => editorOf(VALUES, 1, 0, false, { spieltage: 3, spiele: 12, booked, drawnOn: "2027-08-01" });
+  const askedOver = async (booked: number) => {
+    const { unmount } = renderUnderNext(drawn(booked), AT_ADDRESS);
+    await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.delete }));
+    const label = within(screen.getByRole("alertdialog")).queryByText(WORDS.spieleBooked);
+    const count = label?.nextElementSibling?.textContent ?? null;
+    unmount();
+    return count;
+  };
+
+  it("names how many matches lose a booking, and nothing of bookings where none stands", async () => {
+    expect([await askedOver(5), await askedOver(0)]).toStrictEqual(["5", null]);
+  });
+});
 
 // The harm: a box bound to another worth than its label names, or a typed value lost on a flip, would store points the
 // administrator never saw; a value typed into a box the switch then hid, counted as a change, would make a save of
@@ -239,14 +256,10 @@ describe("the registration links' send", () => {
   const send = { name: COPY.shared.withObject(WORDS.invitations, "send") };
   const END = "2027-08-15";
 
-  it.each([
-    { state: "no window", end: null, isCurrent: false, paused: false, reason: WORDS.noRegistrierungWindow },
-    { state: "planned", end: END, isCurrent: false, paused: true, reason: WORDS.sendUntilActive },
-    { state: "paused", end: END, isCurrent: true, paused: true, reason: WORDS.registrierungPaused },
-  ] as const)("is locked by the first reason that holds ($state)", ({ end, isCurrent, paused, reason }) => {
-    renderUnderNext(editorOf({ ...VALUES, "registrierung.end": end, registrierungPaused: paused }, 1, 1, isCurrent), AT_ADDRESS);
+  it("is locked while the season takes no registration", () => {
+    renderUnderNext(editorOf({ ...VALUES, "registrierung.end": END, registrierungPaused: true }, 1, 1), AT_ADDRESS);
 
-    expect(screen.getByRole("button", { ...send, description: reason }).getAttribute("aria-disabled")).toBe("true");
+    expect(screen.getByRole("button", { ...send, description: WORDS.registrierungPaused }).getAttribute("aria-disabled")).toBe("true");
   });
 
   it("is open in an active season whose registration runs", () => {

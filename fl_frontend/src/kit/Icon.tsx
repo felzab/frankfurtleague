@@ -1,5 +1,6 @@
 // Each from its own module, so a test loading the kit loads these icons, not the whole set.
 import Ban from "lucide-react/icons/ban";
+import BookOpen from "lucide-react/icons/book-open";
 import Calendar from "lucide-react/icons/calendar";
 import CalendarDays from "lucide-react/icons/calendar-days";
 import CalendarRange from "lucide-react/icons/calendar-range";
@@ -136,6 +137,7 @@ const GLYPHS = {
   spielorte: MapPin,
   schiedsrichter: Whistle,
   bewerbungen: FileText,
+  guide: BookOpen,
   teams: Users,
   spieler: User,
   registrierungen: UserPlus,

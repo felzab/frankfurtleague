@@ -39,6 +39,6 @@ async function readState(): Promise<MailedState> {
   return { state: "end", tone: "info", title: opensOn === null ? WORDS.closed : WORDS.opensOn(dayOf(opensOn)), next: TO_HOME };
 }
 
-export default function BewerbungRootPage() {
-  return <MailedPage page={readState()} />;
+export default async function BewerbungRootPage() {
+  return <MailedPage {...await readState()} />;
 }

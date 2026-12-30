@@ -162,6 +162,9 @@ export const searchClear = tv({ extend: fieldButton, base: "group-data-empty:inv
 /** The six code boxes, centred in the column as every code entry sets them, with the code's one input laid over them. */
 export const codeRow = tv({ base: "relative flex justify-center gap-2" });
 
+/** The six boxes at full size, which a phone narrows, where they stand under a sentence's start. */
+export const codeAlign = tv({ variants: { align: { center: {}, start: "max-w-76" } } });
+
 /**
  * One drawn code box, a square of at most 44 px, so on a phone narrower than the six at full size they stay square and
  * narrow together.

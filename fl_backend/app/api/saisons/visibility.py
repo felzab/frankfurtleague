@@ -3,8 +3,9 @@ from typing import NamedTuple
 from app.api.saisons.crud import CURRENT_SAISON_FILTER
 from app.api.saisons.schemas import FLSaisonRules
 from app.api.saisons.services import base_tier_status_term
+from app.core.collections import Collection
 from app.core.crud import pull_one_from_db
-from app.core.readonly import ReadCollection
+from app.core.readonly import ReadDatabase
 from app.shared.schemas.literals import FLSaisonStatus
 
 
@@ -16,10 +17,10 @@ class PublicSaison(NamedTuple):
     status: FLSaisonStatus
 
 
-async def resolve_public_saison(*, saisons_collection: ReadCollection, saison_id: str | None) -> PublicSaison:
+async def resolve_public_saison(*, db: ReadDatabase, saison_id: str | None) -> PublicSaison:
     """The season named, else the `active` one; 404 where none is, and where the one named is withheld from this tier."""
 
     db_filter = CURRENT_SAISON_FILTER if saison_id is None else {"_id": saison_id, **base_tier_status_term()}
-    saison_raw = await pull_one_from_db(collection=saisons_collection, db_filter=db_filter, projection=["_id", "rules", "status"])
+    saison_raw = await pull_one_from_db(collection=db[Collection.SAISONS], db_filter=db_filter, projection=["_id", "rules", "status"])
 
     return PublicSaison(id=str(saison_raw["_id"]), rules=FLSaisonRules.model_validate(saison_raw["rules"]), status=saison_raw["status"])

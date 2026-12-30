@@ -12,23 +12,18 @@ import { SERVER_COPY } from "@/core/serverCopy";
 import { runWithIncomingTrace } from "@/core/traceScope";
 import { accountAtNewAddress } from "@/features/address-change/account";
 import { readsAsDeadLink } from "@/features/address-change/refusals";
+import { linkMissing } from "@/kit/mailedLinkState";
 import { mailedMetadata } from "@/kit/mailedMetadata";
 import { MailedPage } from "@/kit/MailedPage";
+import { TO_ACCOUNT } from "@/kit/StatusCard";
 
 import { answerAddressChange, stopAddressChange } from "./answers";
-import { confirmedAgain, doneOnEnd, LINK_INVALID_PAGE, stoppedOn } from "./ends";
+import { confirmedAgain, confirmedOn, declinedOn, LINK_INVALID_PAGE, stoppedOn } from "./ends";
 
-import type { Copy } from "@/core/copy";
-import type {
-  FLAddressChangeViewEnded,
-  FLAddressChangeViewNew,
-  FLAddressChangeViewPrevious,
-  FLAddressChangeWay,
-} from "@/core/generated/client/types";
+import type { FLAddressChangeViewEnded, FLAddressChangeViewNew, FLAddressChangeViewPrevious } from "@/core/generated/client/types";
 import type { Fact } from "@/kit/Facts";
 import type { MailedState } from "@/kit/MailedPage";
 import type { Metadata } from "next";
-import type { Side } from "./ends";
 
 export async function generateMetadata(): Promise<Metadata> {
   return mailedMetadata(ROUTES.addressChangeConfirmation, readState());
@@ -36,13 +31,13 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const WORDS = SERVER_COPY.addressChange;
 
-export default function AddressChangeConfirmationPage() {
-  return <MailedPage page={readState()} />;
+export default async function AddressChangeConfirmationPage() {
+  return <MailedPage {...await readState()} />;
 }
 
 const readState = cache(async (): Promise<MailedState> => {
   const token = await mailedLinkToken();
-  if (token === null) return LINK_INVALID_PAGE;
+  if (token === null) return linkMissing(TO_ACCOUNT);
 
   const view = await runWithIncomingTrace(() =>
     addressChangeGetAddressChangeView({ token }).catch((error: unknown) => {
@@ -54,103 +49,42 @@ const readState = cache(async (): Promise<MailedState> => {
   if (view === null) return LINK_INVALID_PAGE;
 
   if (view.state === "ended") return endedState(view);
-  return view.side === "previous" ? previousState(view, token) : newState(view, token);
+  return view.side === "previous" ? stop(view, token) : newState(view, token);
 });
 
 function endedState(view: FLAddressChangeViewEnded): MailedState {
   const ended = dayOf(view.ended_on);
-  const released = dayOf(view.released_on);
-  // The new mailbox ends it by its own answer alone; a waited change takes effect days after that answer.
-  if (view.side === "new") {
-    if (view.kind === "effective") return doneOnEnd("new", "confirmed", dayOf(view.confirmed_on) ?? ended, view.way);
-    return view.kind === "declined" ? doneOnEnd("new", "declined", ended, view.way) : LINK_INVALID_PAGE;
-  }
-  if (view.kind === "stopped") return stoppedOn(ended);
-  // The address on file ends the person's own change by its decline, or by the change it confirmed first, whichever way
-  // the new mailbox answered after.
-  if (released !== null && (view.kind === "effective" || view.kind === "declined")) {
-    return doneOnEnd("previous", "confirmed", released, view.way);
-  }
-  return view.way === "account" && view.kind === "declined" ? doneOnEnd("previous", "declined", ended, view.way) : LINK_INVALID_PAGE;
-}
-
-function previousState(view: FLAddressChangeViewPrevious, token: string): MailedState {
-  if (view.state === "release_open" && view.email !== null) {
-    return question({
-      side: "previous",
-      way: view.way,
-      token,
-      title: COPY.shared.withObject(COPY.shared.addressChange.change, "confirm"),
-      label: COPY.shared.addressChange.new,
-      email: view.email,
-      sentence: WORDS.previous.question,
-    });
-  }
-  if (view.state === "waiting_period" || (view.state === "open" && view.way === "waiting_period")) return stop(view, token);
-  // Confirmed, the person's own change waiting on the new mailbox.
-  const released = dayOf(view.released_on);
-  return view.state === "open" && released !== null ? doneOnEnd("previous", "confirmed", released, view.way) : LINK_INVALID_PAGE;
+  if (view.side === "previous") return view.kind === "stopped" ? stoppedOn(ended) : LINK_INVALID_PAGE;
+  // The change takes effect days after the new mailbox's answer, and the page names the answer's day.
+  if (view.kind === "effective") return confirmedOn(dayOf(view.confirmed_on) ?? ended);
+  return view.kind === "declined" ? declinedOn(ended) : LINK_INVALID_PAGE;
 }
 
 async function newState(view: FLAddressChangeViewNew, token: string): Promise<MailedState> {
-  if (view.state === "confirmed") {
-    const confirmed = dayOf(view.confirmed_on);
-    return confirmed === null ? LINK_INVALID_PAGE : confirmedAgain(confirmed, view.effective_from, view.way);
-  }
+  if (view.state === "confirmed" && view.effective_from !== null) return confirmedAgain(view.effective_from);
   // The backend cannot see the sign-in store, so its view offers the press an account at the new address closes.
   if (view.state !== "valid" || view.email === null || (await accountAtNewAddress({ token }))) return LINK_INVALID_PAGE;
-  return question({
-    side: "new",
-    way: view.way,
-    token,
-    title: COPY.shared.withObject(COPY.shared.emailAddress, "confirm"),
-    label: COPY.shared.emailAddress,
-    email: view.email,
-    sentence: WORDS.new.question,
-    ...(view.way === "waiting_period" ? { waits: WORDS.new.waits(ADDRESS_CHANGE_WAITING_PERIOD) } : {}),
-  });
-}
-
-function question({
-  side,
-  way,
-  token,
-  title,
-  label,
-  email,
-  sentence,
-  waits,
-}: {
-  side: Side;
-  way: FLAddressChangeWay;
-  token: string;
-  title: Copy;
-  label: Copy;
-  email: string;
-  sentence: Copy;
-  waits?: Copy;
-}): MailedState {
+  const title = COPY.shared.withObject(COPY.shared.emailAddress, "confirm");
   return {
     state: "question",
     title,
-    facts: [{ label, value: { record: email, address: true } }],
-    sentence,
-    ...(waits === undefined ? {} : { sentenceAfter: waits }),
+    facts: [{ label: COPY.shared.emailAddress, value: { record: view.email, address: true } }],
+    sentence: WORDS.new.question,
+    sentenceAfter: WORDS.new.waits(ADDRESS_CHANGE_WAITING_PERIOD),
     run: answerAddressChange,
     rules: boxRulesOf(answerAddressChange),
     acts: {
       primary: title,
-      // Either side's decline ends the change, so the account keeps the address it has.
+      // The decline ends the change, so the account keeps the address it has.
       refusal: { verb: "decline", subject: COPY.shared.addressChange.change, consequence: COPY.shared.addressChange.previousStays },
     },
-    carry: { token, side, way },
+    carry: { token },
   };
 }
 
-/** The new address is a fact only as far as this link may know it, and its day only once the wait runs. */
+/** The address on file's link, naming the new address masked, and its day only once the wait runs. */
 function stop({ email, effective_from: effectiveFrom }: FLAddressChangeViewPrevious, token: string): MailedState {
-  const facts: Fact[] = [];
-  if (email !== null) facts.push({ label: COPY.shared.addressChange.new, value: { record: email, address: true } });
+  const facts: Fact[] = [{ label: COPY.shared.addressChange.new, value: { record: email, address: true } }];
   if (effectiveFrom !== null) facts.push({ label: COPY.shared.facts.effectiveFrom, value: { record: formatInstantShort(effectiveFrom) } });
   return {
     state: "question",

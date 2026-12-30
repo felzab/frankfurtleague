@@ -13,6 +13,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return metadataFor(saisonOf(saison), () => pageMetadata(ROUTES.spielerOverview, ROUTES.spielerOverview.path(saison)));
 }
 
-export default function SpielerOverviewPage({ params }: Props) {
-  return <SpielerOverview saison={params.then(({ saison }) => saison)} />;
+export default async function SpielerOverviewPage({ params }: Props) {
+  return <SpielerOverview saison={(await params).saison} />;
 }

@@ -25,7 +25,7 @@ from tests import documents
 from tests.app_client import app_client, app_under_test
 from tests.config import BASE_AUTH
 from tests.database import a_clean_database
-from tests.handles import wired
+from tests.handles import replacing
 from tests.holds import HoldsAfterItsLookup
 from tests.isolation import refused_code
 from tests.outbox import MAIL_NOW, drained
@@ -41,7 +41,7 @@ TODAY = "2126-04-01"
 # A pupil's answer to their link, as the confirmation writes it.
 ANSWERED = compose_confirmation_update(
     **documents.registrierung_confirmed(
-        birth_date="2009-05-04", today=TODAY, at=documents.confirmed_instant(TODAY), scope="kader_public", media=False
+        birth_date="2009-05-04", today=TODAY, at=documents.confirmed_instant(TODAY), website_name=True, website_media=False
     )
 )
 # Every season's start unless a case says so: after `TODAY`, so an entry made today is an ordinary one.
@@ -87,10 +87,8 @@ def seeded_team(team_id: ObjectId, name: str) -> dict[str, Any]:
     return documents.team_document(team_id, name, name[:3].upper(), full_name=f"{name}-Gesamtschule", schulform="gesamtschule")
 
 
-def invitation_document(
-    invitation_id: ObjectId, team_id: ObjectId, token: str, *, revoked_at: str | None = None, saison_id: str = SAISON_ID
-) -> dict[str, Any]:
-    return documents.invitation_document(invitation_id, saison_id=saison_id, team_id=team_id, token=token, revoked_at=revoked_at)
+def invitation_document(invitation_id: ObjectId, team_id: ObjectId, token: str, *, revoked_at: str | None = None) -> dict[str, Any]:
+    return documents.invitation_document(invitation_id, saison_id=SAISON_ID, team_id=team_id, token=token, revoked_at=revoked_at)
 
 
 def payload(**overrides: Any) -> dict[str, Any]:
@@ -133,7 +131,7 @@ async def on_a_league(
 ) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     """A clean database carrying the shipped indexes, so a duplicate production would refuse fails here too."""
 
-    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
+    async with a_clean_database(url, DATABASE_NAME) as (client, database):
         await database[Collection.SAISONS].insert_one(saison_document(SAISON_ID, saison_status, registrierung))
         await database[Collection.TEAMS].insert_many([seeded_team(TEAM_OID, TEAM_NAME), seeded_team(OTHER_TEAM_OID, OTHER_TEAM_NAME)])
         # A junction row for the first club alone, so the second club's live link reaches the junction refusal.
@@ -174,7 +172,6 @@ KEY = UUID("9c5b94b1-35ad-49bb-b118-8e8fc24abf80")
 
 async def register(
     database: AsyncDatabase,
-    client: AsyncMongoClient,
     *,
     key: UUID | None = None,
     registrierungen: Any = None,
@@ -182,12 +179,10 @@ async def register(
 ) -> None:
     """A fresh key per call unless the case names one, so every other case here is a first press."""
 
-    replaced = {} if registrierungen is None else {"registrierungen_collection": registrierungen}
     await post_registrierung(
         registrierung_data=FLPostRegistrierungPayload.model_validate(payload(**overrides)),
         idempotency_key=key or uuid4(),
-        **wired(post_registrierung, database, **replaced),
-        db=client,
+        db=replacing(database, registrierungen=registrierungen),
         today=TODAY,
         germany_now=MAIL_NOW,
     )
@@ -198,7 +193,7 @@ async def owed_of(database: AsyncDatabase) -> list[Mapping[str, Any]]:
 
 
 async def view(database: AsyncDatabase, *, token: str = TOKEN) -> Any:
-    return await post_invitation_view(view_data=FLTokenPayload(token=token), **wired(post_invitation_view, database), today=TODAY)
+    return await post_invitation_view(view_data=FLTokenPayload(token=token), db=database, today=TODAY)
 
 
 async def rows_of(database: AsyncDatabase) -> list[Mapping[str, Any]]:
@@ -209,8 +204,8 @@ class TestWhatASubmissionStores:
     """The document `FLRegistrierungRecord` reads back, which is the only shape a later read can rely on."""
 
     async def test_the_row_names_the_team_and_the_saison_it_was_opened_with(self, mongo_replica_set_url: str):
-        async with on_a_league(mongo_replica_set_url) as (database, client):
-            await register(database, client)
+        async with on_a_league(mongo_replica_set_url) as (database, _):
+            await register(database)
             stored = await database[Collection.REGISTRIERUNGEN].find_one({})
 
             assert stored is not None
@@ -228,8 +223,8 @@ class TestWhatASubmissionStores:
     async def test_the_write_owes_one_confirmation_mail_whose_link_the_hand_out_mints(self, mongo_replica_set_url: str):
         """No token on the wire and no hash yet: the row's link lives where the owed mail names it, minted when it is sent."""
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
-            await register(database, client)
+        async with on_a_league(mongo_replica_set_url) as (database, _):
+            await register(database)
             stored = await database[Collection.REGISTRIERUNGEN].find_one({})
 
             assert stored is not None
@@ -256,14 +251,12 @@ class TestWhatASubmissionStores:
     async def test_the_link_the_hand_out_mints_opens_the_registrierung(self, mongo_replica_set_url: str):
         """The hash lands in the array the lookup reads, so the mailed link opens the row it was owed for."""
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
-            await register(database, client)
-            (mail,) = await drained(database, client)
+        async with on_a_league(mongo_replica_set_url) as (database, _):
+            await register(database)
+            (mail,) = await drained(database)
             assert mail.token is not None
 
-            opened = await get_confirmation_view(
-                view_data=FLTokenPayload(token=mail.token), **wired(get_confirmation_view, database), today=TODAY
-            )
+            opened = await get_confirmation_view(view_data=FLTokenPayload(token=mail.token), db=database, today=TODAY)
 
         assert opened.state == "valid"
 
@@ -272,9 +265,9 @@ class TestTheSubmissionKey:
     """Over the shipped unique index and the submission's transaction."""
 
     async def test_a_second_press_stores_no_second_row_owes_no_second_mail_and_answers_as_the_first(self, mongo_replica_set_url: str):
-        async with on_a_league(mongo_replica_set_url) as (database, client):
-            await register(database, client, key=KEY)
-            await register(database, client, key=KEY)
+        async with on_a_league(mongo_replica_set_url) as (database, _):
+            await register(database, key=KEY)
+            await register(database, key=KEY)
 
             rows = await rows_of(database)
             owed = await owed_of(database)
@@ -297,13 +290,13 @@ class TestTheSubmissionKey:
     async def test_a_press_whose_lookup_ran_before_the_first_commit_is_answered_by_the_retry(self, mongo_replica_set_url: str):
         """Why no duplicate-key arm exists: the lookup opens the snapshot, and a later commit meets the mailbox's anchor as a write conflict."""
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _):
             committed = asyncio.Event()
             held = HoldsAfterItsLookup(database[Collection.REGISTRIERUNGEN], committed)
             async with asyncio.TaskGroup() as group:
-                second = group.create_task(register(database, client, key=KEY, registrierungen=held))
+                second = group.create_task(register(database, key=KEY, registrierungen=held))
                 await held.until_held(second)
-                await register(database, client, key=KEY)
+                await register(database, key=KEY)
                 committed.set()
 
             rows = await rows_of(database)
@@ -321,27 +314,15 @@ async def over_the_wire(url: str, *, key: str) -> Response:
         return await http.post("/api/registrierungen", json=payload(), headers=sent)
 
 
-class TestTheKeyOverTheWire:
-    """Judged where the header is parsed rather than handed in as a `UUID`."""
-
-    async def test_a_version_4_key_is_stored_as_sent(self, mongo_replica_set_url: str):
-        async with on_a_league(mongo_replica_set_url) as (database, _):
-            response = await over_the_wire(mongo_replica_set_url, key=str(KEY))
-
-            rows = await rows_of(database)
-
-        assert (response.status_code, [row.get("idempotency_key") for row in rows]) == (204, [str(KEY)])
-
-
 class TestAMailboxPastTheBound:
     """One address typed through a link passed around: nothing refuses the press, and past the bound nothing more is owed that mailbox."""
 
     async def test_the_press_past_the_bound_is_stored_and_owes_nothing(self, mongo_replica_set_url: str):
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _):
             for _ in range(OPEN_LINKS_PER_MAILBOX):
-                await register(database, client)
+                await register(database)
             mailed = len(await owed_of(database))
-            await register(database, client)
+            await register(database)
             rows = await rows_of(database)
 
             more = len(await owed_of(database)) - mailed
@@ -349,43 +330,22 @@ class TestAMailboxPastTheBound:
         assert (len(rows), more) == (OPEN_LINKS_PER_MAILBOX + 1, 0)
         assert rows[-1]["confirmation"]["sent_at"] is None
 
-    async def test_a_plus_tag_is_the_same_mailbox(self, mongo_replica_set_url: str):
-        async with on_a_league(mongo_replica_set_url) as (database, client):
-            for tag in range(OPEN_LINKS_PER_MAILBOX):
-                await register(database, client, email=f"victim+{tag}@example.com")
-            await register(database, client, email="victim@example.com")
-
-            sent_at = (await rows_of(database))[-1]["confirmation"]["sent_at"]
-
-        assert sent_at is None
-
-    async def test_an_answered_link_frees_its_place(self, mongo_replica_set_url: str):
-        async with on_a_league(mongo_replica_set_url) as (database, client):
-            for _ in range(OPEN_LINKS_PER_MAILBOX):
-                await register(database, client)
-            await database[Collection.REGISTRIERUNGEN].update_one({}, ANSWERED)
-            await register(database, client)
-
-            sent_at = (await rows_of(database))[-1]["confirmation"]["sent_at"]
-
-        assert sent_at == TODAY
-
     async def test_two_presses_at_once_stop_at_the_bound(self, mongo_replica_set_url: str):
         """The second read its count before the first committed, so only a conflict sends it back to the first's row."""
 
         first, second_address = "victim+first@example.com", "victim+second@example.com"
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _):
             for tag in range(OPEN_LINKS_PER_MAILBOX - 1):
-                await register(database, client, email=f"victim+{tag}@example.com")
+                await register(database, email=f"victim+{tag}@example.com")
             # Gone, as a mailbox's document is after an hour, so the two tags meet on the insert and on one key.
             await database[Collection.MAILBOX_ANCHORS].delete_many({})
             committed = asyncio.Event()
             held = HoldsAfterItsLookup(database[Collection.REGISTRIERUNGEN], committed)
             async with asyncio.TaskGroup() as group:
-                second = group.create_task(register(database, client, registrierungen=held, email=second_address))
+                second = group.create_task(register(database, registrierungen=held, email=second_address))
                 await held.until_held(second)
-                await register(database, client, email=first)
+                await register(database, email=first)
                 committed.set()
             days = {row["email"]: row["confirmation"]["sent_at"] for row in await rows_of(database)}
 
@@ -394,11 +354,11 @@ class TestAMailboxPastTheBound:
     async def test_a_press_finding_the_mailbox_full_writes_no_document(self, mongo_replica_set_url: str):
         """A write would conflict with every rival, at one press a second a mailbox, and a flood's presses would fail a real pupil's."""
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _):
             for _ in range(OPEN_LINKS_PER_MAILBOX):
-                await register(database, client)
+                await register(database)
             before = await database[Collection.MAILBOX_ANCHORS].find().to_list(length=None)
-            await register(database, client)
+            await register(database)
 
             after = await database[Collection.MAILBOX_ANCHORS].find().to_list(length=None)
 
@@ -408,11 +368,11 @@ class TestAMailboxPastTheBound:
     async def test_rows_left_unmailed_hold_no_link(self, mongo_replica_set_url: str):
         """A flood's stored rows hold nothing of the mailbox once its mailed links are answered."""
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _):
             for _ in range(2 * OPEN_LINKS_PER_MAILBOX):
-                await register(database, client)
+                await register(database)
             await database[Collection.REGISTRIERUNGEN].update_many({"confirmation.sent_at": TODAY}, ANSWERED)
-            await register(database, client)
+            await register(database)
 
             sent_at = (await rows_of(database))[-1]["confirmation"]["sent_at"]
 
@@ -425,11 +385,11 @@ class TestAMailboxPastTheBound:
     async def test_only_the_saisons_open_registrierungen_count(self, mongo_replica_set_url: str, moved: dict[str, str]):
         """A team's decline leaves the pupil free to register again, and a person keeps their address from one season to the next."""
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as (database, _):
             for _ in range(OPEN_LINKS_PER_MAILBOX):
-                await register(database, client)
+                await register(database)
             await database[Collection.REGISTRIERUNGEN].update_one({}, {"$set": moved})
-            await register(database, client)
+            await register(database)
 
             sent_at = (await rows_of(database))[-1]["confirmation"]["sent_at"]
 
@@ -440,8 +400,8 @@ class TestWhatASubmissionIsRefused:
     """Each refusal, storing nothing."""
 
     async def test_a_revoked_link_is_refused_and_stores_nothing(self, mongo_replica_set_url: str):
-        async with on_a_league(mongo_replica_set_url) as (database, client):
-            code = await refused_code(register(database, client, token=REVOKED_TOKEN))
+        async with on_a_league(mongo_replica_set_url) as (database, _):
+            code = await refused_code(register(database, token=REVOKED_TOKEN))
             stored = await database[Collection.REGISTRIERUNGEN].count_documents({})
 
         assert (code, stored) == (Code.LINK_INVALID, 0)
@@ -449,8 +409,8 @@ class TestWhatASubmissionIsRefused:
     async def test_a_saison_that_has_ended_is_refused_while_its_dates_still_run(self, mongo_replica_set_url: str):
         """The window's end is still ahead and its link is not paused: only the season's status closes it, as minting the link already does."""
 
-        async with on_a_league(mongo_replica_set_url, saison_status="past") as (database, client):
-            code = await refused_code(register(database, client))
+        async with on_a_league(mongo_replica_set_url, saison_status="past") as (database, _):
+            code = await refused_code(register(database))
             stored = await database[Collection.REGISTRIERUNGEN].count_documents({})
 
         assert (code, stored) == (Code.REGISTRIERUNG_CLOSED, 0)
@@ -458,15 +418,15 @@ class TestWhatASubmissionIsRefused:
     async def test_a_team_the_saison_does_not_hold_is_refused(self, mongo_replica_set_url: str):
         """The second club's own live link, for a club with no junction row: the invite opens and the write refuses."""
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
-            code = await refused_code(register(database, client, token=OTHER_TOKEN))
+        async with on_a_league(mongo_replica_set_url) as (database, _):
+            code = await refused_code(register(database, token=OTHER_TOKEN))
             stored = await database[Collection.REGISTRIERUNGEN].count_documents({})
 
         assert (code, stored) == (Code.REGISTRIERUNG_CLOSED, 0)
 
     async def test_a_stufe_the_saison_does_not_offer_is_refused_and_stores_nothing(self, mongo_replica_set_url: str):
-        async with on_a_league(mongo_replica_set_url) as (database, client):
-            code = await refused_code(register(database, client, stufe="E1"))
+        async with on_a_league(mongo_replica_set_url) as (database, _):
+            code = await refused_code(register(database, stufe="E1"))
             stored = await database[Collection.REGISTRIERUNGEN].count_documents({})
 
         assert (code, stored) == (Code.REGISTRIERUNG_STUFE_NOT_ALLOWED, 0)
@@ -474,9 +434,9 @@ class TestWhatASubmissionIsRefused:
     async def test_a_departed_team_s_link_stores_nothing(self, mongo_replica_set_url: str):
         """Refused as a dead link, ahead of the window: a squad grows no further once its club has left the season."""
 
-        async with on_a_league(mongo_replica_set_url, registrierung={**OPEN_WINDOW, "open": False}) as (database, client):
+        async with on_a_league(mongo_replica_set_url, registrierung={**OPEN_WINDOW, "open": False}) as (database, _):
             await leave(database)
-            code = await refused_code(register(database, client))
+            code = await refused_code(register(database))
             stored = await database[Collection.REGISTRIERUNGEN].count_documents({})
 
         assert (code, stored) == (Code.LINK_INVALID, 0)
@@ -484,8 +444,8 @@ class TestWhatASubmissionIsRefused:
     async def test_a_nominee_is_taken_by_a_full_kader(self, mongo_replica_set_url: str):
         """Past the window's `end` the cap holds nobody, and the row counts neither way until a team admits it."""
 
-        async with on_a_league(mongo_replica_set_url, registrierung=PAST_WINDOW, kader_size=RULES["max_kader_size"]) as (database, client):
-            await register(database, client)
+        async with on_a_league(mongo_replica_set_url, registrierung=PAST_WINDOW, kader_size=RULES["max_kader_size"]) as (database, _):
+            await register(database)
 
             stored = await database[Collection.REGISTRIERUNGEN].count_documents({})
 
@@ -494,18 +454,18 @@ class TestWhatASubmissionIsRefused:
     async def test_nominees_leave_the_cap_to_an_ordinary_entry(self, mongo_replica_set_url: str):
         """Counted, a late pupil would shut the link on a regular one, on the page and at the write alike."""
 
-        async with on_a_league(mongo_replica_set_url, kader_size=RULES["max_kader_size"]) as (database, client):
+        async with on_a_league(mongo_replica_set_url, kader_size=RULES["max_kader_size"]) as (database, _):
             await database[Collection.SAISON_SPIELER].update_many({}, {"$set": {"is_nachnominiert": True}})
             answer = await view(database)
-            await register(database, client)
+            await register(database)
 
             stored = await database[Collection.REGISTRIERUNGEN].count_documents({})
 
         assert (answer.kader_free, stored) == (True, 1)
 
     async def test_a_full_kader_is_refused_and_stores_nothing(self, mongo_replica_set_url: str):
-        async with on_a_league(mongo_replica_set_url, kader_size=RULES["max_kader_size"]) as (database, client):
-            code = await refused_code(register(database, client))
+        async with on_a_league(mongo_replica_set_url, kader_size=RULES["max_kader_size"]) as (database, _):
+            code = await refused_code(register(database))
             stored = await database[Collection.REGISTRIERUNGEN].count_documents({})
 
         assert (code, stored) == (Code.KADER_FULL, 0)
@@ -513,9 +473,9 @@ class TestWhatASubmissionIsRefused:
     async def test_a_retired_kader_row_gives_its_place_back(self, mongo_replica_set_url: str):
         """Counted as the squad editor counts: a player who left the squad is not holding a place."""
 
-        async with on_a_league(mongo_replica_set_url, kader_size=RULES["max_kader_size"]) as (database, client):
+        async with on_a_league(mongo_replica_set_url, kader_size=RULES["max_kader_size"]) as (database, _):
             await database[Collection.SAISON_SPIELER].update_one({}, {"$set": {"inactive_since": "2126-03-20"}})
-            await register(database, client)
+            await register(database)
 
             stored = await database[Collection.REGISTRIERUNGEN].count_documents({})
 

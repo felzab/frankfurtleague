@@ -2,7 +2,7 @@
 
 from collections.abc import AsyncGenerator, Mapping
 from contextlib import asynccontextmanager
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -85,7 +85,7 @@ async def a_league_she_administered(database: AsyncDatabase) -> None:
     )
     await database[Collection.OUTBOX].insert_many(
         [
-            notice(NAMING_HER_GRANT, ERIKA_ID, "handover", ERIKA),
+            notice(NAMING_HER_GRANT, ERIKA_ID, "address", ERIKA),
             notice(NOT_HERS, CLARA_ID, "granted", CLARA),
             notice(ELSEWHERE, ELSEWHERE_GRANTED_ID, "granted", ERIKA_ELSEWHERE),
         ]
@@ -96,18 +96,17 @@ async def a_league_she_administered(database: AsyncDatabase) -> None:
 async def on_a_league(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     """The shipped indexes, so a write production would refuse as a duplicate fails here too."""
 
-    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
+    async with a_clean_database(url, DATABASE_NAME) as (client, database):
         await a_league_she_administered(database)
 
         yield database, client
 
 
-async def erase(database: AsyncDatabase, client: AsyncMongoClient, *, identifier: str = ERIKA) -> None:
+async def erase(database: AsyncDatabase, client: AsyncMongoClient) -> None:
     async def step(session: AsyncClientSession) -> None:
         await erase_grants_in_session(
-            grants_collection=database[Collection.GRANTS],
-            outbox_collection=database[Collection.OUTBOX],
-            identifier=identifier,
+            db=database,
+            identifier=ERIKA,
             now=NOW,
             session=session,
         )
@@ -120,7 +119,7 @@ async def erase_the_mails(database: AsyncDatabase, client: AsyncMongoClient) -> 
     """The step that takes the notices about her, which runs after this one in the erasure."""
 
     async def step(session: AsyncClientSession) -> list[str]:
-        return await erase_the_mails_in_session(outbox_collection=database[Collection.OUTBOX], identifier=ERIKA, session=session)
+        return await erase_the_mails_in_session(db=database, identifier=ERIKA, session=session)
 
     async with client.start_session() as session:
         return await session.with_transaction(step)
@@ -144,26 +143,26 @@ async def queued_for(database: AsyncDatabase, grant_id: ObjectId) -> list[Mappin
     return list(notices.values())
 
 
-class TestHerGrantsGo:
-    async def test_her_grant_goes_and_nobody_elses(self, mongo_replica_set_url: str):
-        async with on_a_league(mongo_replica_set_url) as (database, client):
-            await erase(database, client)
-
-            found = await ids_in(database, Collection.GRANTS)
-
-        assert found == {DORA_ID, BERND_ID, CLARA_ID, NAHE_ID}
-
-
 class TestTheNotices:
-    """No notice still queued names her, and every administrator is told her grant ended."""
+    """No notice still queued names her, and every administrator is told how her grant ended."""
 
-    async def test_her_grants_end_is_queued_with_no_address(self, mongo_replica_set_url: str):
+    @pytest.mark.parametrize(
+        ("effective_from", "change", "stage"),
+        [
+            pytest.param(NOW, "revoked", "completed", id="in-effect"),
+            pytest.param(NOW + timedelta(hours=1), "granted", "withdrawn", id="still-waiting"),
+        ],
+    )
+    async def test_her_grants_end_is_queued_with_no_address(
+        self, effective_from: datetime, change: str, stage: str, mongo_replica_set_url: str
+    ):
         async with on_a_league(mongo_replica_set_url) as (database, client):
+            await database[Collection.GRANTS].update_one({"_id": ERIKA_ID}, {"$set": {"effective_from": effective_from}})
             await erase(database, client)
 
             found = await queued_for(database, ERIKA_ID)
 
-        assert found == [{"change": "revoked", "stage": "completed", "address": None}]
+        assert found == [{"change": change, "stage": stage, "address": None}]
 
     async def test_every_notice_about_her_goes_and_no_other_moves(self, mongo_replica_set_url: str):
         """A notice owed any holder naming her, or her mask, is deleted whole; only a full address stands on a line."""
@@ -188,17 +187,3 @@ class TestTheNotices:
         assert left.isdisjoint({NAMING_HER_GRANT, granted, completed})
         assert left >= {NOT_HERS, ELSEWHERE, settled}
         assert sorted(lines) == sorted(f"{Collection.OUTBOX}/{row_id}/data.address" for row_id in (NAMING_HER_GRANT, granted))
-
-    async def test_a_handover_waiting_on_her_row_is_withdrawn_naming_nobody(self, mongo_replica_set_url: str):
-        """The holders hold a date for it, and the grant it waited on is gone."""
-
-        async with on_a_league(mongo_replica_set_url) as (database, client):
-            await database[Collection.GRANTS].update_one({"_id": ERIKA_ID}, {"$set": {"owner_from": NOW}})
-            await erase(database, client)
-
-            found = await queued_for(database, ERIKA_ID)
-
-        assert found == [
-            {"change": "revoked", "stage": "completed", "address": None},
-            {"change": "handover", "stage": "withdrawn", "address": None},
-        ]

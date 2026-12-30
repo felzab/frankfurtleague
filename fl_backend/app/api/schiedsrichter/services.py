@@ -21,9 +21,10 @@ from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.exceptions import APIError, FieldFault, FieldPath, Subject
 from app.shared.einwilligung import is_confirmed
-from app.shared.einwilligung_evidence import TextVersions, compose_initial
+from app.shared.einwilligung_evidence import FLEinwilligungChoice, compose_initial
 from app.shared.folding import league_address, sign_in_identifier
 from app.shared.links import confirmation_deadline_from, deadline_passed
+from app.shared.retention import oldest_kept_saison_id
 from app.shared.schemas.bounds import BIRTH_DATE_MAX_AGE_YEARS, SCHIEDSRICHTER_MIN_AGE_YEARS
 from app.shared.schemas.confirmation import FLConfirmationViewExpired
 from app.shared.schemas.literals import FLConfirmationState
@@ -70,17 +71,6 @@ def find_name_refusals(*, stored: Mapping[str, Any], first_name: str | None, las
     )
 
 
-def compose_look_update(*, stored: Mapping[str, Any], schein_expires_on: str | None, by: str, now: datetime) -> dict[str, Any]:
-    """Who looked at the licence and when, on a save moving its day; nothing on a save leaving it, and both cleared with it."""
-
-    if schein_expires_on == stored.get("schein_expires_on"):
-        return {}
-
-    # A cleared day stands on no look, so it names nobody who saw one.
-    looked = schein_expires_on is not None
-    return {"schein_seen_by": by if looked else None, "schein_seen_at": now if looked else None}
-
-
 def find_schiedsrichter_retire_refusal(*, upcoming_spiel_nrs: Sequence[int]) -> APIError | None:
     """Why retiring this referee must be refused, or `None`: the fixtures still to be played that book them, named with their count."""
 
@@ -90,9 +80,7 @@ def find_schiedsrichter_retire_refusal(*, upcoming_spiel_nrs: Sequence[int]) -> 
     return APIError(
         HTTPStatus.CONFLICT,
         Code.SCHIEDSRICHTER_STILL_ASSIGNED,
-        subject=Subject(
-            path=("schiedsrichter_id",), location="path", bounds={"spiel_nrs": list(upcoming_spiel_nrs), "count": len(upcoming_spiel_nrs)}
-        ),
+        subject=Subject(path=("schiedsrichter_id",), location="path", bounds={"spiel_nrs": list(upcoming_spiel_nrs)}),
     )
 
 
@@ -112,11 +100,31 @@ def build_erasure_due_filter(*, now: datetime) -> Mapping[str, Any]:
     return {f"{CONFIRMATION_FIELD}.deadline": {"$lt": clock.german_day(now)}, f"{EINWILLIGUNG_FIELD}.confirmed_at": None}
 
 
-def build_lapsed_look_filter(*, today: str) -> Mapping[str, Any]:
-    """Every row still naming who looked at a licence whose last day is behind `today`: the look vouches for nothing now."""
+def build_unbooked_due_pipeline(*, today: str, size: int, schiedsrichter_id: Any = None) -> list[Mapping[str, Any]]:
+    """The first `size` referees, or the one named, who neither confirmed in a kept season's year nor are booked in a kept season."""
 
-    # A null day is no licence, and `$lt` on a string matches no null.
-    return {"schein_expires_on": {"$lt": today}, "schein_seen_by": {"$ne": None}}
+    oldest_kept = oldest_kept_saison_id(today)
+
+    return [
+        {
+            "$match": {
+                f"{EINWILLIGUNG_FIELD}.confirmed_at": {"$lt": f"{oldest_kept}-01-01"},
+                **({} if schiedsrichter_id is None else {"_id": schiedsrichter_id}),
+            }
+        },
+        {
+            "$lookup": {
+                "from": Collection.SPIELE,
+                "localField": "_id",
+                "foreignField": "schiedsrichter.schiedsrichter_id",
+                "pipeline": [{"$match": {"saison_id": {"$gte": oldest_kept}}}, {"$limit": 1}, {"$project": {"_id": 1}}],
+                "as": "booked",
+            }
+        },
+        {"$match": {"booked": {"$size": 0}}},
+        {"$project": {"_id": 1}},
+        {"$limit": size},
+    ]
 
 
 def compose_confirmation(*, today: str) -> dict[str, Any]:
@@ -133,8 +141,6 @@ def compose_entry(*, email: str, today: str) -> dict[str, Any]:
         "first_name": None,
         "last_name": None,
         "schein_expires_on": None,
-        "schein_seen_by": None,
-        "schein_seen_at": None,
         EINWILLIGUNG_FIELD: None,
         "birth_date": None,
         **compose_mint_update(today=today),
@@ -147,25 +153,14 @@ def compose_mint_update(*, today: str) -> dict[str, Any]:
     return {CONFIRMATION_FIELD: compose_confirmation(today=today)}
 
 
-def compose_einwilligung(*, scope: str, media: bool, today: str) -> dict[str, Any]:
-    """The record as the person's own press writes it, given and confirmed in that one press."""
-
-    return {
-        "scope": scope,
-        "confirmed_at": today,
-        "media": media,
-    }
-
-
 def compose_confirmation_update(
     *,
     first_name: str,
     last_name: str,
     phone: str,
     birth_date: str,
-    scope: str,
-    media: bool,
-    text_versions: TextVersions,
+    chosen: Mapping[FLEinwilligungChoice, bool],
+    text_version: str,
     today: str,
     at: str,
 ) -> Mapping[str, Any]:
@@ -173,7 +168,7 @@ def compose_confirmation_update(
 
     # Born whole rather than moved: the stamp refusal admits only a row whose stored block no answer
     # of this referee's stands on, and a dotted `$set` under a null block aborts the transaction.
-    record = compose_initial(block=compose_einwilligung(scope=scope, media=media, today=today), at=at, text_versions=text_versions)
+    record = compose_initial(confirmed_at=today, chosen=chosen, at=at, text_version=text_version)
 
     # The answer stops the clock: a confirmed entry stays until its person or the league ends it.
     return {
@@ -296,16 +291,6 @@ def _address_moves(*, stored: Mapping[str, Any], payload_email: str) -> bool:
     return payload_email != stored["kontakt"]["email"]
 
 
-def save_moves_the_link(*, stored: Mapping[str, Any], payload_email: str) -> bool:
-    """Whether a save retires the referee's link or mints a fresh one: an unanswered referee's address moving to another mailbox."""
-
-    # A confirmed referee's address is never the save's to move.
-    if is_confirmed(einwilligung=stored.get(EINWILLIGUNG_FIELD)):
-        return False
-
-    return _address_moves(stored=stored, payload_email=payload_email)
-
-
 def find_confirmed_address_refusal(*, stored: Mapping[str, Any], payload_email: str) -> APIError | None:
     """`schiedsrichter_address_only_per_change`: a save moving a confirmed referee's address, which keys their sign-in."""
 
@@ -321,7 +306,8 @@ def compose_correction_update(
 ) -> tuple[dict[str, Any], bool]:
     """The save's update, and whether it owes a fresh consent link."""
 
-    if not save_moves_the_link(stored=stored, payload_email=payload_email):
+    # A confirmed referee's moved address is refused before this, so what moves here is an unanswered one's.
+    if not _address_moves(stored=stored, payload_email=payload_email):
         return {"$set": dict(payload)}, False
 
     # A retired unconfirmed referee's new address is stored and mailed nothing, and their old link

@@ -4,6 +4,7 @@ import { COPY } from "../copy/shared";
 
 import type {
   FLGrantData,
+  FLSpielEinteilungData,
   FLSpielMailAnsetzung,
   FLSpielMailAppointment,
   FLSpielRequestData,
@@ -51,7 +52,14 @@ const MAILED: SampleHandout = { token: null, secret: null };
 /** The bare word, since a link's query would percent-encode brackets. */
 const LINKED: SampleHandout = { ...MAILED, token: "Token" };
 
-const ANSETZUNG: FLSpielMailAnsetzung = { date: "2030-03-15", time: "18:00:00", team1: TEAM, team2: GEGNER, spielort: "[Spielort]" };
+const ANSETZUNG: FLSpielMailAnsetzung = {
+  date: "2030-03-15",
+  time: "18:00:00",
+  team1: TEAM,
+  team2: GEGNER,
+  spielort: "[Spielort]",
+  spielort_note: "[Hinweise]",
+};
 const APPOINTMENT: FLSpielMailAppointment = { date: "2030-03-15", time: "18:00:00", team1: TEAM, team2: GEGNER };
 const EARLIER_APPOINTMENT: FLSpielMailAppointment = { ...APPOINTMENT, date: "2030-03-13" };
 const EARLIER_PAARUNG: FLSpielMailAppointment = { ...APPOINTMENT, team2: "[Bisheriger Gegner]" };
@@ -60,22 +68,33 @@ const REQUEST: Omit<FLSpielRequestData, "kind"> = {
   ansetzung: ANSETZUNG,
   asked_again: false,
   deadline: DEADLINE,
-  kostenbeitrag_due_on: DEADLINE,
-  kostenbeitrag_mietpreis: 40,
-  kostenbeitrag_payment: 25,
+  kostenanteil_due_on: DEADLINE,
+  kostenanteil_mietpreis: 40,
+  kostenanteil_payment: 25,
   moved_from: null,
+  reinstated: false,
   saison_id: SAISON,
   spiel_nr: 35,
   team: TEAM,
   team_id: TEAM_ID,
 };
 
+const EINTEILUNG: FLSpielEinteilungData = {
+  kind: "spiel_einteilung",
+  ansetzung: ANSETZUNG,
+  payment: 50,
+  moved_from: null,
+  reinstated: false,
+};
+
 const WITHDRAWAL: FLWithdrawalNoticeData = {
   kind: "withdrawal_notice",
   name: NAME,
+  as_schiedsrichter: false,
   seat: { team: TEAM, saison_id: SAISON },
   phone: COPY.shared.field.examplePhone,
-  withdrawn: ["whatsapp", "media"],
+  withdrawn: ["whatsapp", "website_media"],
+  whatsapp_elsewhere: false,
   erased: false,
   withdrawn_on: "2030-03-01",
 };
@@ -106,9 +125,10 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
       {
         ...MAILED,
         key: "moved",
-        data: { ...REQUEST, kind: "spiel_request", kostenbeitrag_payment: null, moved_from: EARLIER_APPOINTMENT, asked_again: true },
+        data: { ...REQUEST, kind: "spiel_request", kostenanteil_payment: null, moved_from: EARLIER_APPOINTMENT, asked_again: true },
       },
       { ...MAILED, key: "new_paarung", data: { ...REQUEST, kind: "spiel_request", moved_from: EARLIER_PAARUNG, asked_again: true } },
+      { ...MAILED, key: "reinstated", data: { ...REQUEST, kind: "spiel_request", reinstated: true, asked_again: true } },
     ],
   },
   spiel_reminder: {
@@ -116,7 +136,7 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
     roles: ["kontakt"],
     cases: [{ ...MAILED, key: "default", data: { ...REQUEST, kind: "spiel_reminder" } }],
   },
-  spiel_kostenbeitrag: {
+  spiel_kostenanteil: {
     group: "saisonsAndSpiele",
     roles: ["kontakt"],
     cases: [
@@ -124,13 +144,13 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
         ...MAILED,
         key: "default",
         data: {
-          kind: "spiel_kostenbeitrag",
+          kind: "spiel_kostenanteil",
           ansetzung: ANSETZUNG,
           spiel_nr: REQUEST.spiel_nr,
           team: TEAM,
-          kostenbeitrag_mietpreis: REQUEST.kostenbeitrag_mietpreis,
-          kostenbeitrag_payment: 25,
-          kostenbeitrag_due_on: REQUEST.kostenbeitrag_due_on,
+          kostenanteil_mietpreis: REQUEST.kostenanteil_mietpreis,
+          kostenanteil_payment: 25,
+          kostenanteil_due_on: REQUEST.kostenanteil_due_on,
         },
       },
     ],
@@ -139,9 +159,10 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
     group: "saisonsAndSpiele",
     roles: ["schiedsrichter"],
     cases: [
-      { ...MAILED, key: "first", data: { kind: "spiel_einteilung", ansetzung: ANSETZUNG, payment: 50, moved_from: null } },
-      { ...MAILED, key: "moved", data: { kind: "spiel_einteilung", ansetzung: ANSETZUNG, payment: 50, moved_from: EARLIER_APPOINTMENT } },
-      { ...MAILED, key: "new_paarung", data: { kind: "spiel_einteilung", ansetzung: ANSETZUNG, payment: 50, moved_from: EARLIER_PAARUNG } },
+      { ...MAILED, key: "first", data: EINTEILUNG },
+      { ...MAILED, key: "moved", data: { ...EINTEILUNG, moved_from: EARLIER_APPOINTMENT } },
+      { ...MAILED, key: "new_paarung", data: { ...EINTEILUNG, moved_from: EARLIER_PAARUNG } },
+      { ...MAILED, key: "reinstated", data: { ...EINTEILUNG, reinstated: true } },
     ],
   },
   spiel_moved: {
@@ -219,23 +240,6 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
       },
     ],
   },
-  spiel_ergebnis_voided: {
-    group: "saisonsAndSpiele",
-    roles: ["kontakt"],
-    cases: [
-      {
-        ...MAILED,
-        key: "default",
-        data: {
-          kind: "spiel_ergebnis_voided",
-          spiel_nr: 62,
-          spiel: APPOINTMENT,
-          voided: { tore: { team1: 2, team2: 1 }, elfmeterschiessen: null },
-          caused_by_spiel_nr: 35,
-        },
-      },
-    ],
-  },
   schiedsrichter_confirmation: {
     group: "saisonsAndSpiele",
     roles: ["schiedsrichter"],
@@ -309,6 +313,11 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
         key: "default",
         data: { kind: "bewerbung_absage", reason: REASON, seats: ["ansprechperson"], saison_id: SAISON, team: TEAM },
       },
+      {
+        ...MAILED,
+        key: "unconfirmed",
+        data: { kind: "bewerbung_absage", reason: null, seats: ["ansprechperson"], saison_id: SAISON, team: TEAM },
+      },
     ],
   },
 
@@ -327,8 +336,8 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
     group: "teams",
     roles: ["kontakt"],
     cases: [
-      { ...LINKED, key: "default", data: { kind: "invitation", saison_id: SAISON, team: TEAM, replaces_mailed_link: false } },
-      { ...LINKED, key: "replaced", data: { kind: "invitation", saison_id: SAISON, team: TEAM, replaces_mailed_link: true } },
+      { ...MAILED, key: "default", data: { kind: "invitation", token: "Token", saison_id: SAISON, team: TEAM, replaces_mailed_link: false } },
+      { ...MAILED, key: "replaced", data: { kind: "invitation", token: "Token", saison_id: SAISON, team: TEAM, replaces_mailed_link: true } },
     ],
   },
   austritt_notice: {
@@ -353,6 +362,14 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
     roles: ["spieler"],
     cases: [{ ...LINKED, key: "default", data: { kind: "registrierung_confirmation", saison_id: SAISON, team: TEAM, deadline: DEADLINE } }],
   },
+  registrierung_reminder: {
+    group: "teams",
+    roles: ["kontakt"],
+    cases: [
+      { ...MAILED, key: "one", data: { kind: "registrierung_reminder", waiting: 1, saison_id: SAISON, team: TEAM, team_id: TEAM_ID } },
+      { ...MAILED, key: "several", data: { kind: "registrierung_reminder", waiting: 4, saison_id: SAISON, team: TEAM, team_id: TEAM_ID } },
+    ],
+  },
   registrierung_absage: {
     group: "teams",
     roles: ["spieler"],
@@ -361,12 +378,12 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
   kader_admitted: {
     group: "teams",
     roles: ["spieler"],
-    cases: [{ ...MAILED, key: "default", data: { kind: "kader_admitted", saison_id: SAISON, team: TEAM } }],
+    cases: [{ ...MAILED, key: "default", data: { kind: "kader_admitted", saison_id: SAISON, team: TEAM, released: false } }],
   },
   kader_retired: {
     group: "teams",
     roles: ["spieler"],
-    cases: [{ ...MAILED, key: "default", data: { kind: "kader_retired", saison_id: SAISON, team: TEAM } }],
+    cases: [{ ...MAILED, key: "default", data: { kind: "kader_retired", saison_id: SAISON, team: TEAM, released: false } }],
   },
   kader_released: {
     group: "teams",
@@ -378,6 +395,14 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
     group: "accessAndPrivacy",
     roles: EVERY_ROLE,
     cases: [{ ...MAILED, secret: "[Code]", key: "default", data: { kind: "sign_in_code" } }],
+  },
+  address_code: {
+    group: "accessAndPrivacy",
+    roles: EVERY_ROLE,
+    cases: [
+      { ...MAILED, secret: "[Code]", key: "previous", data: { kind: "address_code", mailbox: "previous" } },
+      { ...MAILED, secret: "[Code]", key: "new", data: { kind: "address_code", mailbox: "new" } },
+    ],
   },
   passkey_added: {
     group: "accessAndPrivacy",
@@ -406,18 +431,12 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
   address_change_link: {
     group: "accessAndPrivacy",
     roles: EVERY_ROLE,
-    cases: [
-      { ...LINKED, key: "account", data: { kind: "address_change_link", way: "account", holder: null } },
-      { ...LINKED, key: "waiting_period", data: { kind: "address_change_link", way: "waiting_period", holder: null } },
-    ],
+    cases: [{ ...LINKED, key: "default", data: { kind: "address_change_link" } }],
   },
   address_change_notice: {
     group: "accessAndPrivacy",
     roles: EVERY_ROLE,
-    cases: [
-      { ...LINKED, key: "account", data: { kind: "address_change_notice", way: "account", holder: null } },
-      { ...LINKED, key: "waiting_period", data: { kind: "address_change_notice", way: "waiting_period", holder: null } },
-    ],
+    cases: [{ ...LINKED, key: "default", data: { kind: "address_change_notice" } }],
   },
   address_change_effective: {
     group: "accessAndPrivacy",
@@ -437,11 +456,8 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
       { ...MAILED, key: "granted_withdrawn", data: GRANT_ENDED },
       { ...MAILED, key: "revoked", data: { ...GRANT_ENDED, change: "revoked", stage: "completed" } },
       { ...MAILED, key: "revoked_own", data: { ...GRANT_ENDED, change: "revoked", stage: "completed", concerned: true } },
-      { ...MAILED, key: "handover", data: { ...HELD, change: "handover" } },
-      { ...MAILED, key: "handover_own", data: { ...HELD, change: "handover", concerned: true } },
-      { ...MAILED, key: "handover_owner", data: { ...HELD, change: "handover", owner: true } },
-      { ...MAILED, key: "handover_withdrawn", data: { ...GRANT_ENDED, change: "handover" } },
-      { ...MAILED, key: "handover_completed", data: { ...GRANT_ENDED, change: "handover", stage: "completed" } },
+      { ...MAILED, key: "handover", data: { ...GRANT_ENDED, change: "handover", stage: "completed" } },
+      { ...MAILED, key: "handover_own", data: { ...GRANT_ENDED, change: "handover", stage: "completed", concerned: true, owner: true } },
       { ...MAILED, key: "address", data: { ...HELD, change: "address", new_address: MASKED_ADDRESS } },
       { ...MAILED, key: "address_withdrawn", data: { ...GRANT_ENDED, change: "address", new_address: MASKED_ADDRESS } },
       // The new address is erased, so the notice names the standing one alone.
@@ -457,14 +473,19 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
   ban: {
     group: "accessAndPrivacy",
     roles: EVERY_ROLE,
-    cases: [{ ...MAILED, key: "default", data: { kind: "ban", ban_reason: REASON, barred_until_saison_id: SAISON } }],
+    cases: [{ ...MAILED, key: "default", data: { kind: "ban", ban_reason: REASON, last_day: "2035-12-31" } }],
   },
   withdrawal_notice: {
     group: "accessAndPrivacy",
     roles: ["administration"],
     cases: [
       { ...MAILED, key: "withdrawn", data: WITHDRAWAL },
-      { ...MAILED, key: "withdrawn_pupil", data: { ...WITHDRAWAL, phone: null, withdrawn: ["name", "media"] } },
+      { ...MAILED, key: "withdrawn_pupil", data: { ...WITHDRAWAL, phone: null, withdrawn: ["instagram_name", "instagram_media"] } },
+      {
+        ...MAILED,
+        key: "withdrawn_schiedsrichter",
+        data: { ...WITHDRAWAL, as_schiedsrichter: true, withdrawn: ["whatsapp"], whatsapp_elsewhere: true },
+      },
       { ...MAILED, key: "erased", data: { ...WITHDRAWAL, erased: true } },
     ],
   },

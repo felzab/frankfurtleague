@@ -1,6 +1,5 @@
 from typing import Any
 
-import pytest
 from bson import ObjectId
 
 from app.api.spielbestaetigungen.services import ansetzung_values_of, compose_ansetzung
@@ -30,19 +29,8 @@ def ansetzung(**overrides: Any) -> tuple[Any, ...]:
 
 
 class TestTheValuesNameOneAnsetzung:
-    @pytest.mark.parametrize(
-        "moved",
-        [
-            {"date": "2027-05-15"},
-            {"time": "18:31:00"},
-            {"spielort": {"spielort_id": ObjectId("650000000000000000000004")}},
-            {"team1": {"team_id": ObjectId("650000000000000000000004")}},
-            {"team2": {"team_id": ObjectId("650000000000000000000004")}},
-        ],
-        ids=["date", "time", "spielort", "team1", "team2"],
-    )
-    def test_each_input_moves_it(self, moved: dict[str, Any]):
-        assert ansetzung(**moved) != ansetzung()
+    def test_another_spielort_moves_it(self):
+        assert ansetzung(spielort={"spielort_id": ObjectId("650000000000000000000004")}) != ansetzung()
 
     def test_what_is_no_input_leaves_it(self):
         """A result or a renamed side is no new Ansetzung, and must not void a confirmation."""

@@ -96,8 +96,7 @@ export function PictureEditor({
   /** What stands between the pictures and the upload. */
   children?: ReactNode;
 }) {
-  const [asked, setAsked] = useState("");
-  const [isAsking, setAsking] = useState(false);
+  const [asked, setAsked] = useState<string | null>(null);
   const [refusal, setRefusal] = useState<ActionAnswer | null>(null);
   const slots = tiles({ of: "editor" });
   const router = useRouter();
@@ -145,10 +144,7 @@ export function PictureEditor({
                   <Button
                     icon="close"
                     label={COPY.shared.withObject(COPY.shared.photo, "remove")}
-                    onPress={() => {
-                      setAsked(id);
-                      setAsking(true);
-                    }}
+                    onPress={() => setAsked(id)}
                   />
                 </span>
               </div>
@@ -167,9 +163,10 @@ export function PictureEditor({
         />
       </FormFooter>
       <ConfirmDialog
-        question={{ verb: "remove", subject: COPY.shared.photo, tone: "danger" }}
-        open={{ isOpen: isAsking, onOpenChange: setAsking }}
-        onConfirm={() => remove(asked)}
+        question={asked === null ? null : { verb: "remove", subject: COPY.shared.photo, tone: "danger" }}
+        onClose={() => setAsked(null)}
+        // Unasked, the question shows no button to press.
+        onConfirm={async () => (asked === null ? { ok: false } : remove(asked))}
       />
     </>
   );

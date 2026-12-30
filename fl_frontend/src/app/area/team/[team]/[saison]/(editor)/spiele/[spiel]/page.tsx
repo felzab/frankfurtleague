@@ -7,7 +7,8 @@ import { ContractBreakError, refusedAs } from "@/core/errors";
 import { dayIn, dayOf, timeOf } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
-import { spielTroubleOf } from "@/features/account/spielTrouble";
+import { seatSpielTrouble } from "@/features/account/spielTrouble";
+import { AufstellungEditor } from "@/features/aufstellungen/AufstellungEditor";
 import { AUFSTELLUNG_CHIP } from "@/features/aufstellungen/constants";
 import { getAufstellungSelf } from "@/features/aufstellungen/queries";
 import { AUFSTELLUNG_WORDS, spielerOf } from "@/features/aufstellungen/spieler";
@@ -18,7 +19,6 @@ import { pageMetadata } from "@/shared/utils/metadata";
 import { objectIdParamOf } from "@/shared/utils/routeParams";
 
 import { saveAufstellung } from "./saveAufstellung";
-import { TeamAufstellung } from "./TeamAufstellung";
 
 import type { Copy } from "@/core/copy";
 import type { Code, FLAufstellungResponse } from "@/core/generated/client/types";
@@ -89,7 +89,7 @@ function chipOf({ spiel, marks }: FLAufstellungResponse): ChipProps | undefined 
 /** A match with no day or hour takes no line-up and an empty squad gives none, so the page says what is still missing. */
 export default async function AufstellungPage({ params }: Props) {
   const [seat] = await requireTeamSeats(params, address);
-  const [found, callout] = await Promise.all([aufstellungAt(params, seat.team_id, seat.saison_id), spielTroubleOf(seat)]);
+  const [found, callout] = await Promise.all([aufstellungAt(params, seat.team_id, seat.saison_id), seatSpielTrouble(seat)]);
   if (found === null) notFound();
 
   const title = titleOf(found);
@@ -116,18 +116,19 @@ export default async function AufstellungPage({ params }: Props) {
   const closed = found.marks?.phase === "locked" ? COPY.aufstellung.lockedLine : undefined;
   const chip = chipOf(found);
   return (
-    <TeamAufstellung
+    <AufstellungEditor
+      save={saveAufstellung}
       rules={boxRulesOf(saveAufstellung)}
       team={seat.team_id}
       title={title}
-      {...(chip === undefined ? {} : { chip })}
+      chip={chip}
       lead={leadOf(found)}
       aufstellung={{ id: found.spiel.spiel_id, version: found.version, formation: found.formation, spieler: found.spieler, last: found.last }}
       spieler={spielerOf(found)}
       words={AUFSTELLUNG_WORDS}
       callout={callout}
       // Past the lock only the league changes the line-up, so it stands read-only, the lock line saying why.
-      {...(closed === undefined ? {} : { closed, readOnly: true })}
+      closed={closed}
     />
   );
 }

@@ -15,10 +15,6 @@ def sieger(spiel_nr: int) -> dict[str, Any]:
     return {"type": "spiel", "spiel_nr": spiel_nr, "ausgang": "sieger"}
 
 
-def verlierer(spiel_nr: int) -> dict[str, Any]:
-    return {"type": "spiel", "spiel_nr": spiel_nr, "ausgang": "verlierer"}
-
-
 def gruppenplatz(gruppe: str, platz: int) -> dict[str, Any]:
     return {"type": "gruppe", "gruppe": gruppe, "platz": platz}
 

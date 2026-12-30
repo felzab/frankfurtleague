@@ -11,7 +11,7 @@ describe("the addresses a sign-in may return to", () => {
     ["another site", "https://example.com/area"],
     ["a protocol-relative address", "//example.com/area"],
     ["a backslash a browser reads as a slash", "/\\example.com/area"],
-    ["an escaped separator", "/area%2F..%2Fadmin"],
+    ["an escaped dot segment", "/area/%2E%2E/admin"],
     ["an escaped slash ahead of the host", "/%2Fexample.com"],
     ["a dot segment", "/area/../impressum"],
     ["a page outside the three", "/impressum"],

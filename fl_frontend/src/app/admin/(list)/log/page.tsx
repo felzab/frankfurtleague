@@ -8,6 +8,7 @@ import { getActionLog, getActionLogByOptions } from "@/features/action-log/queri
 import { rowOf } from "@/features/action-log/rows";
 import { filterValue } from "@/kit/filterValue";
 import { ListPage } from "@/kit/ListPage";
+import { ListTable } from "@/kit/ListTable";
 import { pageMetadata } from "@/shared/utils/metadata";
 
 import type { Filter } from "@/kit/Filters";
@@ -66,33 +67,28 @@ const HEAD: TableHead = {
 export default async function ActionLogPage({ searchParams }: Props) {
   const named = await searchParams;
   const q = searchOf(named[SEARCH]);
-  const log = readLog(named, q);
+  const { filters, page, by } = await readLog(named, q);
+  const chosen = filters.flatMap(({ name, value }) => (value === null ? [] : [[name, value] as const]));
   return (
     <ListPage
       head={{ scope: "area", title: { route: "adminActionLog" } }}
-      filters={log.then(({ filters }) => filters)}
-      list={{
-        kind: "table",
-        search: { label: WORDS.search, maxLength: actionLogGetActionLogBodyQOneMax, address: { name: SEARCH, value: q } },
-        head: HEAD,
-        content: log.then(({ filters, page, by }) => {
-          const chosen = filters.flatMap(({ name, value }) => (value === null ? [] : [[name, value] as const]));
-          return {
-            table: {
-              label: ROUTES.adminActionLog.title,
-              rows: page.action_log.map(rowOf),
-              empty: { kind: chosen.length === 0 ? "none" : "filter", plural: WORDS.plural, glyph: "log" } as const,
-            },
-            // The next page's read posts what the actor's option stands for, in a body no log keeps.
-            more: {
-              cursor: page.cursor,
-              query: q,
-              carry: { ...Object.fromEntries(chosen), ...(by === null ? {} : { by }) },
-              load: loadActionLog,
-            },
-          };
-        }),
-      }}
-    />
+      search={{ label: WORDS.search, maxLength: actionLogGetActionLogBodyQOneMax, address: { name: SEARCH, value: q } }}
+      filters={filters}>
+      <ListTable
+        table={{
+          ...HEAD,
+          label: ROUTES.adminActionLog.title,
+          rows: page.action_log.map(rowOf),
+          empty: { kind: chosen.length === 0 ? "none" : "filter", plural: WORDS.plural, glyph: "log" },
+        }}
+        // The next page's read posts what the actor's option stands for, in a body no log keeps.
+        more={{
+          cursor: page.cursor,
+          query: q,
+          carry: { ...Object.fromEntries(chosen), ...(by === null ? {} : { by }) },
+          load: loadActionLog,
+        }}
+      />
+    </ListPage>
   );
 }

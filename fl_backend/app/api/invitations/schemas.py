@@ -7,29 +7,24 @@ from app.shared.schemas.responses import BasePayload, BaseReadModel
 
 
 class FLInvitation(BaseReadModel):
-    """One team's live link as it is served: never its hash."""
+    """One team's live link as the administration reads it."""
 
     id: CustomObjectId = Field(validation_alias="_id", serialization_alias="id")
-    # The German day the link's mails were last owed to the team's confirmed seats, null for a link minted for copying,
+    # Readable, since the link acts for nobody: whoever holds it can ask to join, and the team decides.
+    token: CustomNonEmptyString
+    # The German day the link's mails were last owed to the team's confirmed seats, null for one nobody was mailed,
     # stored since `outbox` erases its rows a retention after their final state.
     sent_at: CustomOptionalDateString
 
 
 class FLInvitationRecord(FLInvitation):
-    """One minted link as `invitations` stores it: the hash of the copied link and of every mailed one, each live."""
+    """One link as `invitations` stores it, the revoked ones too."""
 
     saison_id: CustomNonEmptyString
     team_id: CustomObjectId
     # Required as a key and null while the invite stands: `uniq_invitation_live` reaches the rows
     # holding null, so a row that could omit it would fall outside the one-live-invite rule.
     revoked_at: CustomOptionalDateString
-    token_hashes: list[str]
-
-
-class FLInvitationMintResponse(BaseReadModel):
-    """A freshly minted registration link, and the only answer that ever carries its raw value: no later read recovers it."""
-
-    token: CustomNonEmptyString
 
 
 type FLInvitationSkipReason = Literal[

@@ -54,8 +54,7 @@ the same checks and the journeys on every pull request and every push to `main`;
 
 ## Run it locally
 
-The local stack runs on Windows, from Git Bash, with Docker Desktop running. At the repository's
-root:
+With Docker running, at the repository's root on Windows, in Git Bash:
 
 ```bash
 ./scripts/ops/local.sh --seed-made-up
@@ -66,6 +65,9 @@ own holding a made-up league, and serves the site at `http://localhost:3000`. Th
 no mail, so a sign-in code lands in `.tmp-mail/`. The made-up league's owner signs in as
 `inhaber@example.com`. [`docs/ops/spec.md`](docs/ops/spec.md#15-the-environments) says what the
 local stack holds and how a sign-in reaches the administration there.
+
+On Linux, `./scripts/ops/e2e_stack.sh --build` starts the same site with the same league, its mails
+in `.tmp-e2e/mail/`. [`docs/changing.md`](docs/changing.md) goes on from there to a first change.
 
 ## Who builds it
 

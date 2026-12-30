@@ -11,7 +11,7 @@ from pymongo.errors import OperationFailure
 from app.api.invitations.schemas import FLInvitationMailPayload
 from app.api.invitations.services import (
     InvitationRecipient,
-    find_live_invitation_filter,
+    build_live_invitation_filter,
     owed_invitation_mails,
 )
 from app.api.outbox.services import enqueue_mails, final_update
@@ -20,13 +20,20 @@ from app.api.teams.admin_router import delete_invitation, get_team_saison_admin,
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.exceptions import DocumentNotFoundError
-from app.shared.tokens import hash_token
 from tests.database import a_clean_database
-from tests.documents import kontaktperson_document, rules_document, saison_document, saison_team_document, team_document
-from tests.handles import wired
+from tests.documents import (
+    invitation_document,
+    kontakte_document,
+    kontaktperson_document,
+    rules_document,
+    saison_document,
+    saison_team_document,
+    team_document,
+)
+from tests.handles import replacing
 from tests.isolation import refused_code
 from tests.outbox import MAIL_NOW
-from tests.whole_database import where_held
+from tests.stored import the_row
 from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
@@ -60,29 +67,25 @@ def kontaktperson(first_name: str, email: str, *, confirmed_at: str | None) -> d
     return kontaktperson_document(first_name, confirmed_at=confirmed_at, email=email, phone="+49 69 90009123")
 
 
-def kontakte(*, trainer: Any = None, ansprechperson: Any = None) -> dict[str, Any]:
-    return {"trainer": trainer, "ansprechperson": ansprechperson, "stellvertretung": None, "trainer_is_also": None}
-
-
 SEEDED_KONTAKTE: Mapping[ObjectId, Any] = {
-    TWO_SEATS: kontakte(
+    TWO_SEATS: kontakte_document(
         trainer=kontaktperson("Bramblewick", "bramblewick@example.com", confirmed_at=CONFIRMED_ON),
         ansprechperson=kontaktperson("Quillhilde", "quillhilde@example.com", confirmed_at=CONFIRMED_ON),
     ),
-    UNCONFIRMED: kontakte(trainer=kontaktperson("Zorbanax", "zorbanax@example.com", confirmed_at=None)),
+    UNCONFIRMED: kontakte_document(trainer=kontaktperson("Zorbanax", "zorbanax@example.com", confirmed_at=None)),
     NO_BLOCK: None,
-    ALREADY_MAILED: kontakte(trainer=kontaktperson("Fendrick", "fendrick@example.com", confirmed_at=CONFIRMED_ON)),
+    ALREADY_MAILED: kontakte_document(trainer=kontaktperson("Fendrick", "fendrick@example.com", confirmed_at=CONFIRMED_ON)),
     # Confirmed, so the skip below is the withdrawal's and not the block's: seeded unconfirmed, this
     # team would be skipped by a press that had never heard of an `austritt`.
-    WITHDRAWN: kontakte(trainer=kontaktperson("Gwendolyn", "gwendolyn@example.com", confirmed_at=CONFIRMED_ON)),
+    WITHDRAWN: kontakte_document(trainer=kontaktperson("Gwendolyn", "gwendolyn@example.com", confirmed_at=CONFIRMED_ON)),
 }
 
 
-def junction_row(team_id: ObjectId, *, saison_id: str = SAISON_ID) -> dict[str, Any]:
+def junction_row(team_id: ObjectId) -> dict[str, Any]:
     name = TEAM_NAMES[team_id]
 
     return saison_team_document(
-        saison_id,
+        SAISON_ID,
         team_id,
         name,
         name[:3].upper(),
@@ -92,24 +95,13 @@ def junction_row(team_id: ObjectId, *, saison_id: str = SAISON_ID) -> dict[str, 
     )
 
 
-def invitation_row(team_id: ObjectId, *, _id: ObjectId | None = None, sent_at: str | None = None) -> dict[str, Any]:
-    return {
-        "_id": _id or ObjectId(),
-        "saison_id": SAISON_ID,
-        "team_id": team_id,
-        "token_hashes": [hash_token(f"seeded-{team_id}")],
-        "revoked_at": None,
-        "sent_at": sent_at,
-    }
-
-
 @asynccontextmanager
 async def on_a_league(
     url: str, *, saison_status: str = "active", registrierung: Mapping[str, Any] | None = REGISTRIERUNG
 ) -> AsyncGenerator[AsyncDatabase]:
-    """The shipped indexes, one season, and the four teams in their four skip states."""
+    """The shipped indexes, one season, and its five teams, each in its own state."""
 
-    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (_, database):
+    async with a_clean_database(url, DATABASE_NAME) as (_, database):
         await database[Collection.SAISONS].insert_one(
             saison_document(
                 SAISON_ID,
@@ -120,7 +112,11 @@ async def on_a_league(
         )
         await database[Collection.TEAMS].insert_many([team_document(team_id, name, name[:3].upper()) for team_id, name in TEAM_NAMES.items()])
         await database[Collection.SAISON_TEAMS].insert_many([junction_row(team_id) for team_id in TEAM_NAMES])
-        await database[Collection.INVITATIONS].insert_one(invitation_row(ALREADY_MAILED, _id=SEEDED_INVITATION, sent_at="2026-03-15"))
+        await database[Collection.INVITATIONS].insert_one(
+            invitation_document(
+                SEEDED_INVITATION, saison_id=SAISON_ID, team_id=ALREADY_MAILED, token=f"seeded-{ALREADY_MAILED}", sent_at="2026-03-15"
+            )
+        )
         await a_sent_mail(database, SEEDED_INVITATION, "fendrick@example.com")
 
         yield database
@@ -131,10 +127,11 @@ async def a_sent_mail(database: AsyncDatabase, invitation_id: ObjectId, to: str)
 
     async with database.client.start_session() as session:
         await enqueue_mails(
-            outbox_collection=database[Collection.OUTBOX],
+            db=database,
             session=session,
             mails=owed_invitation_mails(
                 invitation_id=invitation_id,
+                token="seeded",
                 team_id=ALREADY_MAILED,
                 team_name="Seeded",
                 saison_id=SAISON_ID,
@@ -149,47 +146,43 @@ async def a_sent_mail(database: AsyncDatabase, invitation_id: ObjectId, to: str)
 
 @dataclass(frozen=True)
 class Minted:
-    """The raw link a mint answered, and the stored row holding its hash, which the answer does not name."""
+    """The live link after a mint, whose answer names nothing."""
 
     token: str
     invitation_id: ObjectId
 
 
 async def mint(database: AsyncDatabase, team_id: ObjectId) -> Minted:
-    answer = await post_invitation(
+    await post_invitation(
         team_id=team_id,
         saison_id=SAISON_ID,
-        **wired(post_invitation, database),
-        db=database.client,
+        db=database,
         today=TODAY,
     )
-    stored = await database[Collection.INVITATIONS].find_one({"token_hashes": hash_token(answer.token)}, {"_id": 1})
-    assert stored is not None, "the mint answered a link no stored row holds"
+    stored = await the_row(database, Collection.INVITATIONS, {"team_id": team_id, "revoked_at": None}, "the mint left no live link")
 
-    return Minted(token=answer.token, invitation_id=stored["_id"])
+    return Minted(token=stored["token"], invitation_id=stored["_id"])
 
 
 async def revoke(database: AsyncDatabase, team_id: ObjectId) -> None:
     await delete_invitation(
         team_id=team_id,
         saison_id=SAISON_ID,
-        **wired(delete_invitation, database),
+        db=database,
         today=TODAY,
-        db=database.client,
     )
 
 
 async def read_state(database: AsyncDatabase, team_id: ObjectId) -> Any:
     """The team editor's read, whose `link` serves the live invitation."""
 
-    return await get_team_saison_admin(team_id=team_id, saison_id=SAISON_ID, **wired(get_team_saison_admin, database), today=TODAY)
+    return await get_team_saison_admin(team_id=team_id, saison_id=SAISON_ID, db=database, today=TODAY)
 
 
 async def press(database: AsyncDatabase, **replaced: Any) -> Any:
     return await post_invitations_mail(
         saison_id=SAISON_ID,
-        **wired(post_invitations_mail, database, **replaced),
-        db=database.client,
+        db=replacing(database, **replaced),
         today=TODAY,
         germany_now=MAIL_NOW,
     )
@@ -231,18 +224,7 @@ class _InsertFailsForOneTeam:
         return await self._collection.insert_one(document, **rest)
 
 
-class TestWhatAMintStores:
-    async def test_the_raw_link_reaches_the_answer_and_nothing_stored(self, mongo_replica_set_url: str):
-        """A link recoverable from any stored row, its log row included, would make every read of the database a leak of it."""
-
-        async with on_a_league(mongo_replica_set_url) as database:
-            response = await mint(database, TWO_SEATS)
-            logged = await database[Collection.ACTION_LOG].count_documents({"action": "team.invitation_created"})
-            held = await where_held(database, response.token)
-
-        assert logged == 1, "the mint filed no log row, so the search below holds of none"
-        assert held == {response.token: []}
-
+class TestTheLogRow:
     async def test_the_withdrawal_is_logged_under_the_team(self, mongo_replica_set_url: str):
         """A row naming only a season says nothing of whose link went, and a search by the club misses it."""
 
@@ -268,20 +250,6 @@ class TestReissuingALink:
         assert len(rows) == 2
         assert [row["revoked_at"] for row in rows if row["_id"] == first.invitation_id] == [TODAY]
         assert [row["revoked_at"] for row in rows if row["_id"] == second.invitation_id] == [None]
-
-    async def test_the_replaced_links_hash_then_opens_nothing(self, mongo_replica_set_url: str):
-        """The live link's filter finds nothing: the revocation term is half of it, and a hash alone finds the spent row."""
-
-        async with on_a_league(mongo_replica_set_url) as database:
-            first = await mint(database, TWO_SEATS)
-            await mint(database, TWO_SEATS)
-
-            found = await database[Collection.INVITATIONS].find_one(dict(find_live_invitation_filter(token_hash=hash_token(first.token))))
-            by_hash_alone = await database[Collection.INVITATIONS].count_documents({"token_hashes": hash_token(first.token)})
-
-        assert found is None
-        # The row is still there, which is what makes the revocation term load-bearing.
-        assert by_hash_alone == 1
 
 
 class TestWhatAMintRefuses:
@@ -348,14 +316,13 @@ async def mail(database: AsyncDatabase, team_id: ObjectId, invitation_id: Any, *
         team_id=team_id,
         saison_id=SAISON_ID,
         mail_data=FLInvitationMailPayload(invitation_id=invitation_id),
-        **wired(post_invitation_mail, database),
-        db=database.client,
+        db=database,
         today=today,
         germany_now=MAIL_NOW,
     )
 
 
-async def replacing(database: AsyncDatabase, team_id: ObjectId) -> list[bool]:
+async def replacements_told(database: AsyncDatabase, team_id: ObjectId) -> list[bool]:
     """Whether each mail owed for this team's links, oldest first, tells its seat that a mailed link no longer opens."""
 
     ids = [row["_id"] for row in await database[Collection.INVITATIONS].find({"team_id": team_id}, {"_id": 1}).to_list(length=None)]
@@ -372,18 +339,20 @@ class TestTheTeamsMailPress:
             minted = await mint(database, TWO_SEATS)
             first = await mail(database, TWO_SEATS, minted.invitation_id)
             await mail(database, TWO_SEATS, minted.invitation_id)
-            copied = await database[Collection.INVITATIONS].find_one(dict(find_live_invitation_filter(token_hash=hash_token(minted.token))))
+            copied = await database[Collection.INVITATIONS].find_one(dict(build_live_invitation_filter(token=minted.token)))
             mailed, owed, opens = first.mailed, await owed_for(database, TWO_SEATS), copied is not None
 
         assert mailed == 2
-        assert owed == ["bramblewick@example.com", "quillhilde@example.com"]
+        assert owed == ["quillhilde@example.com", "bramblewick@example.com"]
         assert opens
 
     async def test_a_row_whose_austritt_stands_owes_its_confirmed_seat_nothing(self, mongo_replica_set_url: str):
         """A live link minted before the exit stands, and the stale page's press would mail it dead."""
 
         async with on_a_league(mongo_replica_set_url) as database:
-            live = await database[Collection.INVITATIONS].insert_one(invitation_row(WITHDRAWN))
+            live = await database[Collection.INVITATIONS].insert_one(
+                invitation_document(ObjectId(), saison_id=SAISON_ID, team_id=WITHDRAWN, token="seeded")
+            )
             code, owed = await refused_code(mail(database, WITHDRAWN, live.inserted_id)), await owed_for(database, WITHDRAWN)
 
         assert (code, owed) == (Code.VERSION_STALE, [])
@@ -392,7 +361,9 @@ class TestTheTeamsMailPress:
         """A page read before the next season's activation, whose press would mail a link that opens nothing for good."""
 
         async with on_a_league(mongo_replica_set_url, saison_status="past") as database:
-            live = await database[Collection.INVITATIONS].insert_one(invitation_row(TWO_SEATS))
+            live = await database[Collection.INVITATIONS].insert_one(
+                invitation_document(ObjectId(), saison_id=SAISON_ID, team_id=TWO_SEATS, token="seeded")
+            )
             code, owed = await refused_code(mail(database, TWO_SEATS, live.inserted_id)), await owed_for(database, TWO_SEATS)
 
         assert (code, owed) == (Code.SAISON_PAST, [])
@@ -416,7 +387,7 @@ class TestTheTeamsMailPress:
             await mail(database, TWO_SEATS, second.invitation_id)
             # The same link mailed again a day later replaces nothing: the links of its first mail still open.
             await mail(database, TWO_SEATS, second.invitation_id, today="2026-04-02")
-            found = await replacing(database, TWO_SEATS)
+            found = await replacements_told(database, TWO_SEATS)
 
         assert found == [False, False, True, True, False, False]
 
@@ -447,35 +418,18 @@ class TestTheTeamEditorsRead:
         assert none is None
 
 
-class TestTheDayALinkWasSent:
-    """The season press skips a team on its link's stored day, so a press owing the link's mails and stamping none has it mailed over."""
-
-    async def test_the_team_press_stamps_the_link_it_owes(self, mongo_replica_set_url: str):
-        """The team's own press sends the same live link without minting, so a day the season press alone stamped would miss it."""
-
-        async with on_a_league(mongo_replica_set_url) as database:
-            minted = await mint(database, TWO_SEATS)
-            await mail(database, TWO_SEATS, minted.invitation_id)
-            stored = await database[Collection.INVITATIONS].find_one({"_id": minted.invitation_id})
-
-            assert stored is not None
-            sent_at = stored["sent_at"]
-
-        assert sent_at == TODAY
-
-
 class TestTheSaisonWidePress:
-    """One press over a season whose four teams sit in the four states it can meet."""
+    """One press over a season whose five teams sit in the states it can meet."""
 
     async def test_a_mailed_link_whose_outbox_row_is_gone_is_not_mailed_again(self, mongo_replica_set_url: str):
-        """The row is erased a retention after it settles: judged by it, the press would mail the club again and kill the link it holds."""
+        """The row is erased a retention after it settles: judged by it, the press would mail the club again."""
 
         async with on_a_league(mongo_replica_set_url) as database:
             await database[Collection.OUTBOX].delete_many({})
             await press(database)
-            live = await database[Collection.INVITATIONS].find_one({"team_id": ALREADY_MAILED, "revoked_at": None}, {"_id": 1})
+            owed = await owed_for(database, ALREADY_MAILED)
 
-        assert live is not None and live["_id"] == SEEDED_INVITATION
+        assert owed == []
 
     async def test_it_mails_the_confirmed_seats_of_the_team_it_reaches(self, mongo_replica_set_url: str):
         """One live invitation where it minted, one where it skipped a mailed team, and none elsewhere."""
@@ -487,12 +441,13 @@ class TestTheSaisonWidePress:
 
             assert fresh is not None
             owed = {str(team_id): await owed_for(database, team_id) for team_id in (TWO_SEATS, UNCONFIRMED, NO_BLOCK, WITHDRAWN)}
-            hashes = fresh["token_hashes"]
+            mailed = [row["data"]["token"] async for row in database[Collection.OUTBOX].find({"reference.id": fresh["_id"]})]
+            token = fresh["token"]
 
         assert counts == {str(TWO_SEATS): 1, str(UNCONFIRMED): 0, str(NO_BLOCK): 0, str(ALREADY_MAILED): 1, str(WITHDRAWN): 0}
-        # The fresh row holds no link: each owed mail mints its own when it is handed out.
-        assert hashes == []
-        assert owed[str(TWO_SEATS)] == ["bramblewick@example.com", "quillhilde@example.com"]
+        # The mails carry the very link the team's page shows.
+        assert mailed == [token, token]
+        assert owed[str(TWO_SEATS)] == ["quillhilde@example.com", "bramblewick@example.com"]
         # Nobody is owed a mail for a team the press skipped.
         assert owed[str(UNCONFIRMED)] == []
         assert owed[str(NO_BLOCK)] == []
@@ -506,14 +461,14 @@ class TestTheSaisonWidePress:
         async with on_a_league(mongo_replica_set_url) as database:
             minted = await mint(database, TWO_SEATS)
             await press(database)
-            copied = await database[Collection.INVITATIONS].find_one(dict(find_live_invitation_filter(token_hash=hash_token(minted.token))))
-            owed, replaced = await owed_for(database, TWO_SEATS), await replacing(database, TWO_SEATS)
+            copied = await database[Collection.INVITATIONS].find_one(dict(build_live_invitation_filter(token=minted.token)))
+            owed, replaced = await owed_for(database, TWO_SEATS), await replacements_told(database, TWO_SEATS)
 
             assert copied is not None, "the copied link opens nothing"
             stamped = (copied["_id"], copied["sent_at"])
 
         assert stamped == (minted.invitation_id, TODAY)
-        assert (owed, replaced) == (["bramblewick@example.com", "quillhilde@example.com"], [False, False])
+        assert (owed, replaced) == (["quillhilde@example.com", "bramblewick@example.com"], [False, False])
 
     async def test_it_tells_a_team_whose_mailed_link_was_replaced_that_the_earlier_one_died(self, mongo_replica_set_url: str):
         """A replacement left unsent is mailed by this press, whose seats would otherwise keep passing on the dead link."""
@@ -521,7 +476,7 @@ class TestTheSaisonWidePress:
         async with on_a_league(mongo_replica_set_url) as database:
             await mint(database, ALREADY_MAILED)
             await press(database)
-            replaced, fresh = await replacing(database, ALREADY_MAILED), await replacing(database, TWO_SEATS)
+            replaced, fresh = await replacements_told(database, ALREADY_MAILED), await replacements_told(database, TWO_SEATS)
 
         assert replaced and all(replaced)
         assert fresh == [False, False]
@@ -571,11 +526,11 @@ class TestTheSaisonWidePress:
         async with on_a_league(mongo_replica_set_url) as database:
             # The seeded link gone, so the press mints its team one and reaches the insert that fails.
             await database[Collection.INVITATIONS].delete_one({"_id": SEEDED_INVITATION})
-            done = await press(database, invitations_collection=_InsertFailsForOneTeam(database[Collection.INVITATIONS], ALREADY_MAILED))
+            done = await press(database, invitations=_InsertFailsForOneTeam(database[Collection.INVITATIONS], ALREADY_MAILED))
             live, owed = await live_count(database, TWO_SEATS), await owed_for(database, TWO_SEATS)
 
         # The failed team, counted apart from the one mailed; the three the plan skips are counted in neither.
         assert (done.mailed, done.failed) == (1, 1)
         # Every other team is served as though nothing had gone wrong, its seats owed.
-        assert owed == ["bramblewick@example.com", "quillhilde@example.com"]
+        assert owed == ["quillhilde@example.com", "bramblewick@example.com"]
         assert live == 1

@@ -5,9 +5,9 @@ import pytest
 
 from app.api.bewerbungen.services import (
     ansprechperson_mailbox,
-    deletion_day,
     lapsed_seats,
     owed_deletion_notices,
+    paired_seat,
     people_with_address,
     reminder_seats,
     seat_reminder_is_due,
@@ -79,8 +79,8 @@ def bewerbung(**overrides: Any) -> dict[str, Any]:
     }
 
 
-def all_seats_until(deadline: str | None) -> dict[str, Any]:
-    return {seat: {**entry, "deadline": deadline} for seat, entry in confirmations().items()}
+def all_seats_open() -> dict[str, Any]:
+    return {seat: {**entry, "deadline": TOMORROW} for seat, entry in confirmations().items()}
 
 
 class TestTheReminderMark:
@@ -127,7 +127,7 @@ class TestTheReminderMark:
 
         block = confirmations(stellvertretung={**confirmations()["stellvertretung"], "sent_at": TODAY})
 
-        assert reminder_seats(bewerbung_raw=bewerbung(confirmations=block), today=TODAY, unreachable=()) == ["trainer", "ansprechperson"]
+        assert reminder_seats(bewerbung_raw=bewerbung(confirmations=block), today=TODAY, unreachable=()) == ["ansprechperson", "trainer"]
 
     @pytest.mark.parametrize(
         "stored",
@@ -156,8 +156,8 @@ class TestTheReminderMark:
         """The one reminder a seat gets is spent on nobody where the address is already known to reject it."""
 
         assert reminder_seats(bewerbung_raw=bewerbung(), today=TODAY, unreachable=refusing("ansprechperson", delivery=delivery)) == [
-            "trainer",
             "stellvertretung",
+            "trainer",
         ]
 
     def test_a_seat_whose_mail_was_never_sent_is_not_chased(self):
@@ -183,6 +183,16 @@ class TestASeatsLastMail:
         assert unreachable_seats(row=paired, states={(BEWERBUNG_ID, "ansprechperson"): state}) == {"trainer", "ansprechperson"}
 
 
+class TestThePairedSeat:
+    """The double-seated Trainer: one click answers for the person, whichever of their two links they opened."""
+
+    def test_a_trainer_who_is_the_stellvertretung_is_paired_both_ways(self):
+        block = kontakte(trainer_is_also="stellvertretung")
+
+        assert paired_seat(kontakte=block, confirmations=confirmations(), seat="trainer") == "stellvertretung"
+        assert paired_seat(kontakte=block, confirmations=confirmations(), seat="stellvertretung") == "trainer"
+
+
 class TestOneMessagePerMailbox:
     """Grouped as the first mail groups: one stored address, one message."""
 
@@ -201,26 +211,16 @@ class TestOneMessagePerMailbox:
         ]
 
 
-class TestTheDayANoticeNames:
-    def test_it_is_the_earliest_outstanding_one(self):
-        """A notice naming a later day promises a person a time the clock will not give them."""
-
-        block = {**all_seats_until(TOMORROW), "ansprechperson": {**confirmations()["ansprechperson"], "deadline": YESTERDAY}}
-
-        assert deletion_day(kontakte=kontakte(), confirmations=block) == YESTERDAY
-
-
 class TestALapsedSaisonRowSeat:
     @pytest.mark.parametrize(
         ("deadline", "lapsed"),
         [
-            pytest.param(TOMORROW, False, id="the day before the deadline"),
             pytest.param(TODAY, False, id="the deadline's own day, when the link still answers"),
             pytest.param(YESTERDAY, True, id="the day after"),
         ],
     )
     def test_each_boundary_falls_where_the_link_ends(self, deadline: str, lapsed: bool):
-        block = {**all_seats_until(TOMORROW), "trainer": {**confirmations()["trainer"], "deadline": deadline}}
+        block = {**all_seats_open(), "trainer": {**confirmations()["trainer"], "deadline": deadline}}
 
         assert lapsed_seats(kontakte=kontakte(), confirmations=block, today=TODAY) == (["trainer"] if lapsed else [])
 
@@ -233,7 +233,7 @@ class TestALapsedSaisonRowSeat:
         ],
     )
     def test_only_a_seat_left_unconfirmed_lapses(self, person: Any, entry: Any, lapsed: bool):
-        block = {**all_seats_until(TOMORROW), "trainer": entry}
+        block = {**all_seats_open(), "trainer": entry}
 
         assert lapsed_seats(kontakte=kontakte(trainer=person), confirmations=block, today=TODAY) == (["trainer"] if lapsed else [])
 
@@ -247,7 +247,7 @@ class TestWhatTheNoticesNeed:
         assert ansprechperson_mailbox(kontakte=kontakte(), confirmations=mailed) == ("ansgar@example.com", ["ansprechperson"])
         assert ansprechperson_mailbox(kontakte=kontakte(trainer=kontaktperson_document("Ansgar")), confirmations=mailed) == (
             "ansgar@example.com",
-            ["trainer", "ansprechperson"],
+            ["ansprechperson", "trainer"],
         )
         assert ansprechperson_mailbox(kontakte=kontakte(ansprechperson=None), confirmations=mailed) == (None, [])
 

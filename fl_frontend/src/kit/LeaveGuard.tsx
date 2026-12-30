@@ -2,19 +2,19 @@
 
 import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
 
-import type { Dispatch, ReactNode, SetStateAction } from "react";
+import type { ReactNode } from "react";
 
 /** What leaving would lose: the editor's count of unsaved changes, and how to drop them. */
 type LeaveGuard = { count: number; discard: () => void };
 
-/** The question a way out raised while a guard held, kept after it closes so the question keeps its words while it fades. */
-type Asked = { guard: LeaveGuard; leave: () => void; isOpen: boolean };
+/** The question a way out raised while a guard held. */
+type Asked = { guard: LeaveGuard; leave: () => void };
 
 type Held = {
   guard: LeaveGuard | null;
   setGuard: (guard: LeaveGuard | null) => void;
   asked: Asked | null;
-  setAsked: Dispatch<SetStateAction<Asked | null>>;
+  setAsked: (asked: Asked | null) => void;
 };
 
 const GuardContext = createContext<Held | null>(null);
@@ -35,15 +35,15 @@ export function useAskToLeave(): ((leave: () => void) => void) | null {
   const held = useContext(GuardContext);
   if (held?.guard == null) return null;
   const { guard, setAsked } = held;
-  return (leave) => setAsked({ guard, leave, isOpen: true });
+  return (leave) => setAsked({ guard, leave });
 }
 
-/** The question a way out raised, for the frame drawing it: `null` until one has. */
+/** The question a way out raised, for the frame drawing it: `null` while none stands. */
 export function useAsked(): (Asked & { close: () => void }) | null {
   const held = useContext(GuardContext);
   if (held?.asked == null) return null;
   const { asked, setAsked } = held;
-  return { ...asked, close: () => setAsked((current) => current && { ...current, isOpen: false }) };
+  return { ...asked, close: () => setAsked(null) };
 }
 
 /**
