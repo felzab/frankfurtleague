@@ -2,7 +2,7 @@ import "server-only";
 
 import type { FLGrantWaitHours, FLSubjectResponse } from "./generated/client/types";
 
-/** How long an addition waits, and a holder's own address change once both addresses confirmed. */
+/** How long an addition waits. */
 export const GRANT_WAIT = { hours: 24 } as const satisfies { hours: FLGrantWaitHours };
 
 /**

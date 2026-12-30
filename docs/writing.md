@@ -20,7 +20,6 @@ described in the map. No document outside `.claude/` addresses an agent.
 - **Point to code by its file path.** A line number goes stale with the next edit above it.
 - **One idea per sentence.** A sentence listing several things becomes a list.
 - **A heading names one topic a reader would search for**, unique in its document.
-- **A table cell holds a phrase.** Data that needs sentences is a list.
 - **Bold only for a run-in heading**, as here, and never capitals for emphasis.
 - **Spell every domain term as [the glossary](glossary.md) does**, and check it there before first
   writing it. A new term is a row of its tables: what it is and where it lives in the code. Only one
@@ -91,8 +90,8 @@ docstring another document names as the home of a fact or its reason.
   nginx, the deploy), `CI` or `Repo` (the gate, the checks and `.claude/`), with `deps` behind it
   for its packages, several joined by `+`.
 - **The body is prose wrapped at about 76 characters**, one paragraph per area, led by its area. It
-  carries what the diff cannot: why, what was verified and how (with the exit code, never the word
-  "passing"), where an earlier assumption was wrong, and the alternative rejected. No emoji.
+  carries what the diff cannot: why, what was verified and how (with the exit code), where an
+  earlier assumption was wrong, and the alternative rejected. No emoji.
 - **A pushed commit message is never rewritten.** The pull request body corrects a false claim.
 
 ## Pull requests

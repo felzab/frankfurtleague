@@ -19,14 +19,14 @@ describe("a rail page's status card", () => {
       <RailCardBody
         card={{
           tone: "danger",
-          title: COPY.shared.failure.unexpected,
+          title: COPY.shared.failure.unnamed,
           next: { label: COPY.shared.end.toOverview, href: ROUTES.admin.path() },
         }}
         scope="area"
       />,
     );
 
-    expect(screen.getByRole("heading", { name: COPY.shared.failure.unexpected }).tagName).toBe("H2");
+    expect(screen.getByRole("heading", { name: COPY.shared.failure.unnamed }).tagName).toBe("H2");
     expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
   });
 });

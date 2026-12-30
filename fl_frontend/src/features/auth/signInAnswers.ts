@@ -10,14 +10,14 @@ import type { ClientRefusal } from "./passkeyAnswers";
 const { refusal } = PUBLIC_COPY.signIn;
 
 /**
- * Each refusal reaches an address holding an account and one holding none alike, so none of them names which it met,
- * and every limit on tries is the one shared line, whatever it counted.
+ * Each refusal reaches an address holding an account and one holding none alike, so none of them names which it met, and
+ * every other limit on tries is the one shared line, whatever it counted.
  */
 const CODE_REFUSALS: ReadonlyMap<string, Copy> = new Map([
   ["INVALID_OTP", refusal.codeWrong],
   ["OTP_EXPIRED", refusal.codeWrong],
   [CODE_NOT_ASKED_HERE, refusal.codeWrong],
-  ["TOO_MANY_ATTEMPTS", COPY.shared.failure.tooManyAttempts],
+  ["TOO_MANY_ATTEMPTS", refusal.codeSpent],
   [SIGN_IN_REFUSED, refusal.noRecord],
 ]);
 

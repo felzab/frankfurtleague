@@ -464,7 +464,7 @@ class MadeUpLeague:
             grant_document(administrators["setup"], "administration", effective_from=self.in_effect),
             grant_document(administrators["waiting"], "administration", effective_from=self.waiting),
             grant_document(administrators["successor"], "administration", effective_from=self.in_effect),
-            # The holder whose own address change waits (`holder_change`).
+            # The holder whose address change, started for them, waits.
             grant_document(administrators["moving"], "administration", effective_from=self.in_effect),
             grant_document(administrators["banning"], "administration", effective_from=self.in_effect),
             grant_document(administrators["access"], "administration", effective_from=self.in_effect),
@@ -1495,7 +1495,7 @@ def countdown(league: MadeUpLeague, *, undated: bool) -> None:
     move_running(league, 49)
     for row in league.running.spiele:
         unplayed(league, row, undated=undated)
-    # A season not yet started holds no exit, whatever day one is dated: the app records one only once it has started.
+    # No club has left in this state.
     for row in league.running.rows:
         row["austritt"] = None
 

@@ -1,12 +1,9 @@
 version: 2
 
-# Monthly and grouped for minor and patch bumps, with a major in its own pull request, so the
-# updates stay few enough to read.
+# Weekly, and grouped for minor and patch bumps, with a major in its own pull request.
 updates:
   # --- GitHub Actions -------------------------------------------------------------------------
 
-  # Weekly, since GitHub raises no alert for an action pinned to a commit, so this run is the
-  # actions' only security route.
   - package-ecosystem: github-actions
     # `/` reaches the workflows but no composite action, which the glob watches, one added later
     # included.
@@ -15,10 +12,10 @@ updates:
       - "/.github/actions/*"
     schedule:
       interval: weekly
-    # One day in every ecosystem, so a release compromised at publication can be yanked before a
-    # pull request proposes it.
+    # A week, so a release compromised at publication is found out before a pull request proposes it;
+    # a security update waits for nothing.
     cooldown:
-      default-days: 1
+      default-days: 7
     # Explicit: the default of 5 is reachable here, and hitting it silently stops version updates.
     open-pull-requests-limit: 10
     commit-message:
@@ -39,11 +36,11 @@ updates:
   - package-ecosystem: npm
     directory: /fl_frontend
     schedule:
-      interval: monthly
+      interval: weekly
     # A security update skips the cooldown, but pnpm's `minimumReleaseAge` still refuses it for a
     # day, after which a re-run goes green.
     cooldown:
-      default-days: 1
+      default-days: 7
     open-pull-requests-limit: 5
     commit-message:
       prefix: "Frontend deps"
@@ -71,9 +68,9 @@ updates:
   - package-ecosystem: uv
     directory: /fl_backend
     schedule:
-      interval: monthly
+      interval: weekly
     cooldown:
-      default-days: 1
+      default-days: 7
     open-pull-requests-limit: 5
     commit-message:
       prefix: "Backend deps"
@@ -87,7 +84,7 @@ updates:
 
   # --- Base images ----------------------------------------------------------------------------
 
-  # Weekly, since no security update reaches this ecosystem.
+  # One day's wait for the images alone, since no security update reaches this ecosystem.
   - package-ecosystem: docker
     directory: /fl_frontend
     schedule:

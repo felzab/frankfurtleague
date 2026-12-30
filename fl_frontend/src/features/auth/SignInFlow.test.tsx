@@ -42,6 +42,6 @@ it("returns to the address view, the address kept for the next code, once a code
   await userEvent.click(screen.getByRole("button", { name: PUBLIC_COPY.signIn.sendCode }));
   await userEvent.type(await screen.findByRole("textbox", { name: PUBLIC_COPY.signIn.code }), "123456");
 
-  await screen.findByText(COPY.shared.failure.tooManyAttempts);
+  await screen.findByText(PUBLIC_COPY.signIn.refusal.codeSpent);
   expect(screen.getByRole<HTMLInputElement>("textbox", { name: COPY.shared.emailAddress }).value).toBe(ADDRESS);
 });

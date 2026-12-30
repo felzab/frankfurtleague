@@ -266,7 +266,7 @@ async def accept_bewerbung(
 ) -> None:
     """Accept an application once every contact person confirmed their seat, entering its club into the season and creating it for a new school.
 
-    It cannot be undone, as an entered club leaves only by an `austritt`, and every person of the application is mailed
+    It cannot be undone: an entered club leaves only by an `austritt` or a replacement. Every person of the application is mailed
     the acceptance, with the note verbatim where one is given.
     """
 

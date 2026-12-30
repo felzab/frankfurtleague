@@ -11,7 +11,7 @@ you write one; the strings themselves live in the catalogue, under `fl_frontend/
 | [Lengths](#each-kind-of-string-has-a-ceiling)                             | How long a label, a button, a message or a mail may be, and what may explain |
 | [Fixed patterns](#a-recurring-job-takes-its-fixed-pattern)                | Which catalogue entry a recurring job takes, and when                        |
 | [Formats](#dates-and-numbers-go-through-the-formatting-module)            | How a date, a time, a number or a score is written                           |
-| [Punctuation](#punctuation-is-german-and-sparse)                          | Quotation marks, the ellipsis, the banned words                              |
+| [Punctuation](#punctuation-is-german-and-sparse)                          | Quotation marks, the ellipsis, no filler                                     |
 | [Mail](#a-mail-is-one-small-set-of-data)                                  | What a mail holds and how its lines are written                              |
 | [Legal text](#legal-text-keeps-its-own-rules)                             | How long a consent's label is, and where its wording lives                   |
 
@@ -41,57 +41,48 @@ the words its readers see. A module imports the constants of the audiences whose
 ## Every sentence passes the one test
 
 **If the sentence were deleted, would the reader do something wrong?** If not, delete it, in the
-administration's strings most of all. Copy says what is so or what to expect, never why it is so,
-how to repair it or how the system works. A shared string replaces a detailed one wherever it can,
-and one sentence serves every place that means the same thing. A reason stands on its own only where
-the reader would not think of it and can act on it, in as few words as say it.
+administration's strings most of all. Copy says what is so or what to expect, never why it is so or
+how the system works. A failure's line adds the one next step. A shared string replaces a detailed
+one wherever it can, and one sentence serves every place that means the same thing. A reason stands
+on its own only where the reader would not think of it and can act on it, in as few words as say it.
 
 ## The voice is plain and says du
 
 - **Plain, friendly and factual.** No jokes, puns or football metaphors on a system state.
-- **„du“, lower case, everywhere**, mails and the administration included, and never „ihr“, even for
-  a shared mailbox.
+- **„du“, lower case, everywhere**, mails and the administration included, and never „ihr“.
 - **The league says „wir“ only where people act**; the system never speaks for itself („Nicht
   gespeichert“, never „Wir konnten … nicht speichern“); „die Verwaltung“ appears only where a
   specific administrator acts.
 - **Neutral nouns first** („Kontaktperson“, „Team“); recast the sentence with „du“ so most person
   nouns disappear; the masculine only in a tight label.
 - **A message is short and plain.** Readers are not technical, and an unexpected failure is logged,
-  so it says only that something went wrong.
+  so it says that something went wrong and what to do next, without filler or reassurance.
 - **Numbers are digits**, in prose too („14 Tage“).
 - **German words**: „Ranking“, „Matchday“ and „&“ in running text are replaced; „Infos“ stays.
 
 ## Each kind of string has a ceiling
 
-A message is written short enough for the narrowest place it appears: one longer than its field
-wraps and takes a second line, which moves what stands below it.
+Every text is as short as it can be, and stays on one line at 360 px where its place has one line: a
+longer one moves what stands below it. What has a ceiling or a shape of its own:
 
 | Kind                    | Ceiling                                                         | Shape                                                                                                                             |
 | ----------------------- | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| Navigation label        | 1 to 2 words                                                    | a noun                                                                                                                            |
-| Page or section heading | 4 words                                                         | a noun phrase, or the one act a page exists for („Anmelden“), no full stop; a sentence is a status or a consequence               |
-| Field label             | 3 words                                                         | a noun, no colon                                                                                                                  |
 | Button                  | 3 words                                                         | a verb from the catalogue's closed set, with an object where needed („Spielort anlegen“)                                          |
 | Field description       | 1 sentence, 90 characters                                       | says what the thing is, or which other value closes it; none where the label suffices; no field has a placeholder                 |
-| Option note             | one phrase                                                      | why a disabled choice cannot be made, only where it says more than the muted entry does                                           |
 | Box description         | 1 sentence or phrase, one visible line at 360 px, 42 characters | says what a Konto box holds, under its title; on „Deine Einträge“ a noun phrase adding to the title, no full stop                 |
-| Tooltip                 | 5 words                                                         | names an icon-only control, or says why a locked act cannot run                                                                   |
 | Card info tip (ⓘ)       | 2 sentences, or a key of short lines; about 200 characters      | one per card, after its title, only where a named question needs it; a key, „Mark: meaning“                                       |
 | Field error             | one phrase, 80 characters                                       | a fixed pattern                                                                                                                   |
 | Form refusal            | 1 short sentence, the status line's two lines on a phone        | a plain fact about the whole form, or about a field no pattern words, naming that field                                           |
-| Failure line            | 1 short sentence, the status line's two lines on a phone        | what happened, never the repair; an unworded refusal reads `failure.stale`, an outage `failure.unexpected`                        |
+| Failure line            | 2 short sentences, the status line's two lines on a phone       | what happened, then the one general next step; an unworded refusal reads `failure.stale`, an outage `failure.unexpected`          |
 | Empty state             | 1 sentence, and a muted line where a list has nothing yet       | which narrowing emptied it                                                                                                        |
 | Toast                   | a title of 1 to 3 words, or 1 short sentence; no body           | done, a past participle or the act's note; refused, its own sentence or its `failure` line                                        |
 | Page or section intro   | none                                                            | a page's title is its explanation                                                                                                 |
 | Landing heading or lead | a heading 6 words; the lead two short paragraphs                | the owner's own picks, on the landing and in the blocks other pages share with it; a heading may be a sentence, with no full stop |
 | List-truncation banner  | none                                                            | the load-more control instead                                                                                                     |
 | Page title              | the page's catalogue title                                      | followed by the one suffix „\| Frankfurt League“; a match is „{Team 1} vs. {Team 2}“                                              |
-| Callout                 | a title plus at most 1 sentence                                 | a state, a consequence, or where to turn, since a page has no intro                                                               |
 | Question and answer     | 1 sentence, and 1 to 3 sentences                                | under „Häufige Fragen“, the answer in the owner's own words                                                                       |
-| Guide's step            | 1 to 3 short sentences                                          | what is pressed, quoted as the screen spells it, then what follows; a deadline or a limit stands in the list under the steps      |
 | Team description        | three lines                                                     | „Mehr“ inside the text at the third line's end, no „…“ before it, opening the rest                                                |
 | Mail subject            | 50 characters                                                   | what it is about first, no league name                                                                                            |
-| Mail body               | about 90 words                                                  | more only where the law requires it on a first contact                                                                            |
 
 A button says „anlegen“ where its act makes a thing that then has a page of its own, such as a
 season, a venue, a referee the league adds, a Spielplan or a link, and „eintragen“ where it writes
@@ -133,9 +124,9 @@ kit places an answer, its module's docstring says (`fl_frontend/src/kit/Toast.ts
   phrase never stands on the status line, since it has no subject there, so a code that reaches a
   screen without its box keeps a sentence in `SERVER_COPY.refusalLine` beside its phrase. A fault
   with neither reads `failure.stale` on the status line, beside the boxes its refusal's other faults
-  mark. A catalogue sentence states the fact and never why it holds or how to repair it. A refusal
-  only a page read before its lock can meet holds no words of its own and reads `failure.stale`,
-  since the page read again shows the lock.
+  mark. A catalogue sentence states the fact and never why it holds. A refusal only a page read
+  before its lock can meet holds no words of its own and reads `failure.stale`, since the page read
+  again shows the lock.
 - **Every other refusal takes a `failure` line.** `stale` answers every refusal of the request the
   catalogue does not word, since the page read again shows the record as it stands. `signInExpired`
   answers an ended sign-in, and `tooManyAttempts` every limit on tries, whatever it counts.
@@ -156,16 +147,7 @@ kit places an answer, its module's docstring says (`fl_frontend/src/kit/Toast.ts
   dialog with fields once its check before the touch held each field's refusal on its box, so the
   touch's answer and the act's, a refusal too, is a toast.
 - **A busy button** keeps its label and shows a spinner named `loading`; no „Speichert …“.
-- **An empty list** says `empty.search`, `empty.filter`, `empty.none`, `empty.skipped` or
-  `empty.unrecorded` with its own plural; `empty.filter` only where the list keeps a filter,
-  `empty.skipped` only where a person left every row out of a run, `empty.unrecorded` only where a
-  closed record's list holds none and none is to come, such as a finished season's. A list that is
-  one record named by a masculine or neuter noun, a team's „Kader“, says `empty.noneOne` with that
-  noun, or `empty.unrecordedOne` where its record is closed, and a list of open work with nothing
-  waiting, such as an Übersicht card, says `empty.nothingOpen`, naming no plural. The Teams page of
-  a planned season, whose clubs are withheld until its activation, says the sentence naming when it
-  fills, `SERVER_COPY.saison.stage.teamsWithSpielplan` (`fl_frontend/src/kit/EmptyState.tsx`,
-  `sentence`).
+- **An empty list** takes the entry of `COPY.shared.empty` whose comment fits.
 - **A confirmation** asks `question` with the verb, says one short sentence of consequence where the
   question does not already say it, carries that verb on its button and `back` as the way back;
   never „Ja“. `back` stays where a way back opened the question, as the discard question an editor's
@@ -227,11 +209,8 @@ both, and the kit sets the date's letters in capitals
   sentence ends with one.
 - **Quotation marks „…“.** The ellipsis character „…“ only for truncation; never three periods.
 - **No „!“. No semicolon** outside legal text.
-- **Banned**: „Bitte“; „erfolgreich“, „leider“, „wirklich“; a reassurance tail („wurde automatisch
-  gemeldet“); „und mehr…“; „z.B.“ and „z. B.“, recast instead; a noun phrase where a verb exists
-  („Konto löschen“, never „Löschung deines Kontos“); the passive where there is an actor; a body
-  repeating its title; a sentence opening with „Damit“, „So“, „Dadurch“ or „weil“ that explains the
-  design; „ungültig“, „Mannschaft“ and „noch einmal“.
+- **No filler**: no reassurance, no body repeating its title, a verb rather than its noun („Konto
+  löschen“, never „Löschung deines Kontos“), and who acts rather than the passive.
 - **One word per concept**, on screen, in the code's names and, for a glossary term, in the address:
   the word is the `shared` entry or the [glossary](../glossary.md)'s, never a synonym.
 

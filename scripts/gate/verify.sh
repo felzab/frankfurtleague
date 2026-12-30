@@ -290,7 +290,7 @@ diff_check() {
 invisible_check() {
   local rc=0
   LC_ALL=C.UTF-8 git grep -I -n -P \
-    '[\x{00AD}\x{061C}\x{180E}\x{200B}-\x{200F}\x{202A}-\x{202E}\x{2060}\x{2066}-\x{2069}\x{2028}\x{2029}\x{FEFF}]' \
+    '[\x{00AD}\x{061C}\x{180E}\x{200B}-\x{200F}\x{202A}-\x{202E}\x{2060}\x{2066}-\x{2069}\x{2028}\x{2029}\x{FEFF}\x{E0000}-\x{E007F}]' \
     -- . || rc=$?
   case "$rc" in
     0) return 1 ;;

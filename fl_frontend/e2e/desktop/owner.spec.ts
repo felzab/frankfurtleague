@@ -38,7 +38,7 @@ test("the owner adds an administrator, stops the addition, and hands the role ov
 
   await page.goto("/admin/administrators");
 
-  // A holder's own change waits in „Angekündigt“, which opens while one does, the owner's alone to stop.
+  // A holder's change that was started for them waits in „Angekündigt“, which opens while one does, the owner's alone to stop.
   await expect(waitingRow(page, "Neue E-Mail-Adresse", PEOPLE.administrators.moving)).toBeVisible();
 
   // An addition: its person is told at the start and at the stop.

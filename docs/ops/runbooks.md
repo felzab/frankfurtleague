@@ -1384,7 +1384,7 @@ read 2026-12-29), and the one `docker-compose.yml` pins is the only way in.
   with `ERR_PNPM_UNUSED_PATCH`, so its patch is read again and moved to the new version on that
   branch.
 - **pnpm's own release moves by hand**, `fl_frontend/package.json :: packageManager` and
-  `fl_frontend/Dockerfile :: PNPM_VERSION` together, on the monthly frontend pull request's branch
+  `fl_frontend/Dockerfile :: PNPM_VERSION` together, on the week's frontend pull request's branch
   where a newer one is out: the image's offline install fails where the two differ.
 - **Next and the sign-in library are watched by hand**: on GitHub, `vercel/next.js` and
   `better-auth/better-auth` with Watch, Custom, Security alerts, whose mail comes on the day of a

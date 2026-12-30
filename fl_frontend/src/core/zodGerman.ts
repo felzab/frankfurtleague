@@ -40,11 +40,11 @@ export function fieldMessage(issue: z.core.$ZodRawIssue, examples: Examples = {}
     if (issue.origin === "array") return small ? field.min(Number(issue.minimum)) : field.max(Number(issue.maximum));
     // A number's issue names the one bound it passed; the line names every bound, read off the schema holding them.
     if ((issue.origin === "number" || issue.origin === "int") && issue.schema !== undefined) {
-      return numberMessage(issue.schema) ?? failure.unexpected;
+      return numberMessage(issue.schema) ?? failure.unnamed;
     }
   }
 
   // A value of the wrong shape is shown the shape its box's example names.
   const example = examples[(issue.path ?? []).map(String).join(".")];
-  return example === undefined ? failure.unexpected : field.format(example);
+  return example === undefined ? failure.unnamed : field.format(example);
 }

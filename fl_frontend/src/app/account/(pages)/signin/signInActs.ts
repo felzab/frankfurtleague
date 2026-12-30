@@ -47,7 +47,7 @@ const TYPED_CODE = z.object({ email: SignInAddressSchema, code: z.string().lengt
 const CODE_ANSWERS: Readonly<Record<AddressCode, LaneAnswer>> = {
   passed: { ok: true, value: undefined },
   wrong: { ok: false, reason: PUBLIC_COPY.signIn.refusal.codeWrong },
-  spent: { ok: false, reason: COPY.shared.failure.tooManyAttempts },
+  spent: { ok: false, reason: PUBLIC_COPY.signIn.refusal.codeSpent },
   taken: { ok: false, errorCode: "address_change_taken", reason: SERVER_COPY.refusalLine.address_change_taken },
 };
 

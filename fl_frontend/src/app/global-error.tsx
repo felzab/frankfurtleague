@@ -11,7 +11,7 @@ import { ClassicStatusPage, TO_HOME } from "@/kit/StatusCard";
 import { useReportClientCrash } from "@/shared/hooks/useReportClientCrash";
 
 /** React's `<title>`, since Next reads no `metadata` from this file, worded as the root layout's template words a page's. */
-const TAB_TITLE = `${COPY.shared.failure.unexpected} | ${COPY.brand.name}`;
+const TAB_TITLE = `${COPY.shared.failure.unnamed} | ${COPY.brand.name}`;
 
 /**
  * Next draws this in place of the root layout but inside the router's providers, so it writes its own document and
@@ -27,7 +27,7 @@ export default function GlobalError({ error, retry }: { error: unknown; retry: (
         <title>{TAB_TITLE}</title>
         <ClassicStatusPage
           tone="danger"
-          title={COPY.shared.failure.unexpected}
+          title={COPY.shared.failure.unnamed}
           next={{ retry }}
           quiet={atHome ? undefined : TO_HOME}
         />

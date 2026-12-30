@@ -19848,7 +19848,7 @@
     },
     "/api/bewerbungen/{bewerbung_id}/accept": {
       "post": {
-        "description": "Accept an application once every contact person confirmed their seat, entering its club into the season and creating it for a new school.\n\nIt cannot be undone, as an entered club leaves only by an `austritt`, and every person of the application is mailed\nthe acceptance, with the note verbatim where one is given.",
+        "description": "Accept an application once every contact person confirmed their seat, entering its club into the season and creating it for a new school.\n\nIt cannot be undone: an entered club leaves only by an `austritt` or a replacement. Every person of the application is mailed\nthe acceptance, with the note verbatim where one is given.",
         "operationId": "bewerbungen_accept_bewerbung",
         "parameters": [
           {

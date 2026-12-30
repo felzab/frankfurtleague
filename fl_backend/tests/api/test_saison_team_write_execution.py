@@ -94,7 +94,7 @@ async def stored_row(database: AsyncDatabase, team_id: ObjectId = ADLER) -> Mapp
 
 
 class TestRecordingAnAustrittFromTheSaison:
-    """An austritt is the only way out of a season -- there is no delete -- and it writes the record without moving anyone."""
+    """An austritt keeps the club's row -- there is no delete -- and writes the record without moving anyone."""
 
     async def test_one_that_stands_is_corrected_telling_nobody_and_only_by_a_page_that_read_it(self, mongo_replica_set_url: str):
         """A second round of mails would tell every opponent and pupil that the club has left again."""

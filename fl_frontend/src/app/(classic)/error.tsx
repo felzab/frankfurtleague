@@ -9,7 +9,7 @@ export default function ClassicError({ error, retry }: { error: unknown; retry: 
   return (
     <ClassicStatusPage
       tone="danger"
-      title={COPY.shared.failure.unexpected}
+      title={COPY.shared.failure.unnamed}
       next={{ retry }}
     />
   );

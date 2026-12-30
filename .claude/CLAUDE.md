@@ -3,8 +3,8 @@
 A soccer league site: Next.js in front of FastAPI and MongoDB, deployed with Docker Compose behind
 nginx. Its pages are built from the component kit in `fl_frontend/src/kit/`, on React Aria
 Components. The corpus entry point is [`docs/README.md`](../docs/README.md). The domain vocabulary
-is German and load-bearing: **look a term up in [`docs/glossary.md`](../docs/glossary.md)
-before you first write that term** — in a name, a schema field, a commit message or a sentence.
+is German and load-bearing: **look a term up in [`docs/glossary.md`](../docs/glossary.md) before you
+first write that term** — in a name, a schema field, a commit message or a sentence.
 
 This folder holds only what exists because AI agents write this repository: the quality bar, how a
 change ships, the writer's traps, and this project's configuration and addenda for the orchestra
@@ -78,8 +78,7 @@ local run names the scopes it iterates on, which `--help` lists, or none to run 
 
 - **Report a local run by quoting the gate's closing line and its exit code, read from `verify.sh`
   run alone in one Bash call**: a pipe, a shell `&` or a second command in the call reports another
-  command's code. Never the word "passing", and never one tool standing in for the scope that runs
-  it.
+  command's code. Never one tool standing in for the scope that runs it.
 
 ## 3. Quality bar
 

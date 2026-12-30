@@ -8,7 +8,9 @@ The third-party packages the website and its server are built from keep their
 own licences. Most are listed in fl_frontend/pnpm-lock.yaml, which holds what a
 visitor's browser receives, and in fl_backend/uv.lock. The rest come with the
 published images: the base images and the system packages that
-fl_backend/Dockerfile and fl_frontend/Dockerfile name.
+fl_backend/Dockerfile and fl_frontend/Dockerfile name. The website's image holds
+each package's licence text under /licenses, and those of the typefaces Anton,
+Inter and Raleway, which are kept in fl_frontend/licenses/.
 
 --------------------------------------------------------------------------------
 NOT COVERED BY THAT LICENSE

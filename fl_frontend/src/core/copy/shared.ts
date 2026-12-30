@@ -80,6 +80,8 @@ const ofTotal = (count: number, total: number) => `${formatNumber(count)} von ${
 const onDay = (day: CalendarDay) => `am ${formatDate(day)}`;
 
 /** The words more than one audience reads. */
+const SOMETHING_WRONG = "Etwas ist schiefgelaufen";
+
 export const COPY = catalogue({
   shared: {
     verb: VERB,
@@ -125,12 +127,13 @@ export const COPY = catalogue({
 
     /** What a refusal the catalogue words no sentence for reads, and every failure that is no refusal. */
     failure: {
-      /** The edge's outage page types it by hand, so a rewording here is made there too. */
-      unexpected: "Etwas ist schiefgelaufen",
-      stale: "Die Seite ist nicht mehr aktuell.",
-      signInExpired: "Deine Anmeldung ist abgelaufen.",
-      /** Any limit on tries; the edge's refusal page types it by hand, so a rewording here is made there too. */
-      tooManyAttempts: "Zu viele Versuche",
+      /** An error page's title and a box's message; the edge's outage page types it by hand, so a rewording is made there too. */
+      unnamed: SOMETHING_WRONG,
+      unexpected: `${SOMETHING_WRONG}. Versuch es erneut.`,
+      stale: "Die Seite ist nicht mehr aktuell. Lade sie neu.",
+      signInExpired: "Deine Anmeldung ist abgelaufen. Melde dich neu an.",
+      /** Any limit on tries, whose first sentence the edge's refusal page types by hand. */
+      tooManyAttempts: "Zu viele Versuche. Versuch es später erneut.",
       accessGone: "Dein Zugang zur Verwaltung besteht nicht mehr.",
     },
     saved: SAVED,

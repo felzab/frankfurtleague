@@ -31,7 +31,7 @@ export function RailError({ error, retry, scope }: { error: unknown; retry: () =
   return (
     <StatusPage
       scope={scope}
-      title={COPY.shared.failure.unexpected}
+      title={COPY.shared.failure.unnamed}
       card={{ tone: "danger", next: { retry } }}
     />
   );

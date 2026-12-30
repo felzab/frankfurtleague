@@ -5,7 +5,7 @@ rules:
     # Off while actionlint refuses the `$/` form zizmor's fix writes (rhysd/actionlint#711).
     disable: true
   dependabot-cooldown:
-    # One day, the wait Dependabot's config sets in every ecosystem, where the audit's own floor is
-    # seven; re-open when that wait moves.
+    # One day for the images alone, which no security update reaches; the packages and the actions wait
+    # the audit's own seven.
     config:
       days: 1

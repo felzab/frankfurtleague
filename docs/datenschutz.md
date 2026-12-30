@@ -188,7 +188,7 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
   - Purpose and basis: who may administer the league, and refusing an address the league declined;
     Art. 6(1)(f).
   - People and data: a grant's address and tier, in plain, a waiting addition's date among them; a
-    ban's barred address, in plain, its free-text reason and the last season it covers. An
+    ban's barred address, in plain, its free-text reason and the day it was entered. An
     administrator's address also stands on each referee row whose licence they looked at, until that
     licence has run out.
   - Recipients: administrators, of a grant's and a ban's rows. Every holder in effect and the person

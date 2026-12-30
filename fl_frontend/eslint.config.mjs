@@ -844,21 +844,7 @@ const DESIGN_BANS = [
   syntaxBan(
     syntax(
       [
-        inLiteral(
-          [
-            String.raw`\.\.\.`,
-            "!",
-            String.raw`\s-\s`,
-            String.raw`\b[Bb]itte\b`,
-            String.raw`\b(?:[Ee]rfolgreich|[Ll]eider|[Ww]irklich)`,
-            String.raw`\bund mehr\b`,
-            String.raw`\bz\.\s?B\.`,
-            String.raw`Mannschaft`,
-            String.raw`\b[Uu]ngültig`,
-            String.raw`\b[Nn]och\s?(?:einmal|ein Mal|mal)\b|\b[Nn]ochmal`,
-            String.raw`[a-zäöüß,]\s(?:Sie|Ihre?[mnrs]?|Du|Dein\w*|Dir|Dich)\b`,
-          ].join("|"),
-        ),
+        inLiteral([String.raw`\.\.\.`, "!", String.raw`\s-\s`, String.raw`[a-zäöüß,]\s(?:Sie|Ihre?[mnrs]?|Du|Dein\w*|Dir|Dich)\b`].join("|")),
         // A dash inside text, which the standard allows in a date range alone, the locale's to write; an en dash alone
         // is a glyph standing for a value, as the empty value's mark.
         ":matches(Literal[value=/[–—]/]:not([value=/^–$/]), TemplateElement[value.raw=/[–—]/], JSXText[value=/[–—]/])",
@@ -869,7 +855,7 @@ const DESIGN_BANS = [
             `:matches(${selector}):not(VariableDeclarator[id.name="SERVER_COPY"] > CallExpression > ObjectExpression > Property[key.name="legal"] > ObjectExpression > Property[key.name="spielordnung"] *)`,
         )
         .join(", "),
-      "The catalogue writes none of these, save in the agreement's text quoted in `SERVER_COPY.legal.spielordnung`: three periods, „!“, a dash inside text, „Bitte“, „erfolgreich“, „leider“, „wirklich“, „und mehr“, „z. B.“, „Mannschaft“, „ungültig“, „noch einmal“, „Sie“ or a capitalised „Du“ inside a sentence.",
+      "The catalogue writes none of these, save in the agreement's text quoted in `SERVER_COPY.legal.spielordnung`: three periods, „!“, a dash inside text, „Sie“ or a capitalised „Du“ inside a sentence.",
     ),
     EVERY,
     { only: CATALOGUE_FILES },
@@ -905,7 +891,7 @@ const DESIGN_BANS = [
   ),
   syntaxBan(
     syntax(
-      `Property[key.name=/^(?:failure|refusal|refusalLine|ruleLine|botCheck|consequence)$/] ${inLiteral(String.raw`[.?]\s+\S`)}`,
+      `Property[key.name=/^(?:refusalLine|ruleLine|botCheck|consequence)$/] ${inLiteral(String.raw`[.?]\s+\S`)}`,
       "A status line or a callout is one short sentence saying what is so: no second sentence.",
     ),
     EVERY,

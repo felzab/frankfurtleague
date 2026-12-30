@@ -63,6 +63,8 @@ export const PUBLIC_COPY = catalogue({
     /** A barred address and one holding no record meet one sentence, so nobody can probe the ban list. */
     refusal: {
       codeWrong: "Falsch oder nicht mehr gültig",
+      /** The code itself is used up, so waiting helps nobody. */
+      codeSpent: "Zu viele Versuche. Fordere einen neuen Code an.",
       noRecord: "Mit dieser Adresse ist keine Anmeldung möglich.",
     },
   },

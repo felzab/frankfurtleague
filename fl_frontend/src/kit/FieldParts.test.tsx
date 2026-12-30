@@ -147,6 +147,6 @@ describe("a field's message line", () => {
     render(<Addressed />);
     await userEvent.type(screen.getByRole("textbox"), "lena");
     await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.save }));
-    expect(screen.getByText(COPY.shared.failure.unexpected)).toBeTruthy();
+    expect(screen.getByText(COPY.shared.failure.unnamed)).toBeTruthy();
   });
 });

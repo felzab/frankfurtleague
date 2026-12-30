@@ -51,7 +51,7 @@ function fieldMessage({ validationDetails, validationErrors }: ValidationResult,
   if ((validationDetails.typeMismatch || validationDetails.badInput) && constraints.example !== undefined) {
     return field.format(constraints.example);
   }
-  return validationDetails.customError ? validationErrors[0] : COPY.shared.failure.unexpected;
+  return validationDetails.customError ? validationErrors[0] : COPY.shared.failure.unnamed;
 }
 
 /**
