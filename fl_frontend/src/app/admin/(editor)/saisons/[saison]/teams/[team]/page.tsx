@@ -20,7 +20,8 @@ import { adminIdParamOf } from "@/shared/utils/adminRead";
 import { pageMetadata } from "@/shared/utils/metadata";
 import { metadataFor } from "@/shared/utils/notFoundMetadata";
 
-import { linkFactsOf, sendLockOf } from "./linkFacts";
+import { sendLockOf } from "../../sendLock";
+import { linkFactsOf } from "./linkFacts";
 import { saveTeam } from "./saveTeam";
 import { seatsOf } from "./seats";
 import { recordAustritt, writeSeat } from "./teamActs";
@@ -76,7 +77,7 @@ function rowOf(read: FLTeamSaisonAdminResponse, membership: FLTeamMembership, li
         link.invitation === null
           ? null
           : { id: link.invitation.id, link: registrierungLinkTo(new URL(frontend_config.AUTH_URL).origin, link.invitation.token) },
-      sendLocked: sendLockOf(link, saison),
+      sendLocked: sendLockOf({ end: saison.registrierung_end, isActive: saison.status === "active", paused: link.paused }),
     },
     waiting: read.kader_waiting.map((pupil) => ({
       id: pupil.spieler_id,

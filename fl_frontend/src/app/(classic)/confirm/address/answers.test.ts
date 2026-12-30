@@ -14,6 +14,7 @@ const NEW = "neu@schule.example.org";
 const backend = serveBackend(({ method, path, body }) => {
   if (method !== "POST" || (body as { token?: string } | undefined)?.token !== TOKEN) return undefined;
   if (path === "/address_change/address") return { email: NEW };
+  if (path === "/address_change/confirmation") return { effective_from: null };
   return path === "/address_change/confirmation/stop" ? new Response(null, { status: 204 }) : undefined;
 });
 // Nobody signed in: the link's token is the press's whole credential.
@@ -33,10 +34,21 @@ describe("the new mailbox's press, an account standing at the new address", () =
   });
 });
 
-// The harm: a later visitor of a shared browser meets the link, which the stop uses as an answer does.
+// The harm: the mailbox's owner refuses the change and the press confirms it, so the sign-in moves to them all the same.
+describe("the new mailbox's refusal", () => {
+  it("is posted as declined", async () => {
+    await thrownRedirect(answerAddressChange({ token: TOKEN, act: "secondary" }));
+    expect(backend.sent.map(({ path, body }) => ({ path, body }))).toStrictEqual([
+      { path: "/address_change/confirmation", body: { token: TOKEN, answer: "declined" } },
+    ]);
+  });
+});
+
+// The harm: a stop said and never sent lets the change take effect; and a later visitor of a shared browser meets the link.
 describe("the address on file's stop", () => {
-  it("forgets the link on the page's own path before it leads to the stopped end", async () => {
+  it("is posted, and forgets the link on the page's own path before it leads to the stopped end", async () => {
     expect((await thrownRedirect(stopAddressChange({ token: TOKEN }))).address).toBe(`${ROUTES.addressChangeDone.path()}?end=stopped`);
+    expect(backend.sent.map(({ path }) => path)).toStrictEqual(["/address_change/confirmation/stop"]);
     expect(forgottenLinks()).toStrictEqual([{ value: undefined, path: ROUTES.addressChangeConfirmation.path() }]);
   });
 });

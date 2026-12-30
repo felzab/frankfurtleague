@@ -75,11 +75,14 @@ export const insertOrderedAdapter =
 
 type AdapterQuery = { model?: string; where?: readonly { field: string; value: unknown }[] };
 
+/** What a store answers an operation it fails, and nothing for one it runs. */
+export type StoreFault = (operation: string, query: AdapterQuery) => Error | undefined;
+
 /**
  * `adapter` refusing each operation `fail` answers an error for, `fail` asked at each call so it reads what the running
  * case set, and a transaction's own adapter wrapped alike so a fault reaches the writes inside one.
  */
-export const faultingAdapter = <T extends object>(adapter: T, fail: (operation: string, query: AdapterQuery) => Error | undefined): T =>
+export const faultingAdapter = <T extends object>(adapter: T, fail: StoreFault): T =>
   new Proxy(adapter, {
     get: (target, key) => {
       const value: unknown = Reflect.get(target, key);
@@ -100,10 +103,13 @@ export const faultingAdapter = <T extends object>(adapter: T, fail: (operation: 
 
 /**
  * The Mongo adapter reaches a real server through aggregation pipelines, so the store under the real sign-in
- * library is the library's own in-memory one, over the object held at `globalThis[store]`.
+ * library is the library's own in-memory one, over the object held at `globalThis[store]`, failing what `fail` names.
  */
-export const memoryAdapterDouble = (store: string): DoubledExports => ({
-  mongodbAdapter: () => insertOrderedAdapter(Reflect.get(globalThis, store) as MemoryDB),
+export const memoryAdapterDouble = (store: string, fail: StoreFault = () => undefined): DoubledExports => ({
+  mongodbAdapter: () => {
+    const factory = insertOrderedAdapter(Reflect.get(globalThis, store) as MemoryDB);
+    return (options: Parameters<typeof factory>[0]) => faultingAdapter(factory(options), fail);
+  },
 });
 
 type SentMail = {

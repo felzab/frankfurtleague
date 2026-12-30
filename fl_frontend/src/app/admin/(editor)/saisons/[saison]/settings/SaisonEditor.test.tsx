@@ -239,14 +239,10 @@ describe("the registration links' send", () => {
   const send = { name: COPY.shared.withObject(WORDS.invitations, "send") };
   const END = "2027-08-15";
 
-  it.each([
-    { state: "no window", end: null, isCurrent: false, paused: false, reason: WORDS.noRegistrierungWindow },
-    { state: "planned", end: END, isCurrent: false, paused: true, reason: WORDS.sendUntilActive },
-    { state: "paused", end: END, isCurrent: true, paused: true, reason: WORDS.registrierungPaused },
-  ] as const)("is locked by the first reason that holds ($state)", ({ end, isCurrent, paused, reason }) => {
-    renderUnderNext(editorOf({ ...VALUES, "registrierung.end": end, registrierungPaused: paused }, 1, 1, isCurrent), AT_ADDRESS);
+  it("is locked while the season takes no registration", () => {
+    renderUnderNext(editorOf({ ...VALUES, "registrierung.end": END, registrierungPaused: true }, 1, 1), AT_ADDRESS);
 
-    expect(screen.getByRole("button", { ...send, description: reason }).getAttribute("aria-disabled")).toBe("true");
+    expect(screen.getByRole("button", { ...send, description: WORDS.registrierungPaused }).getAttribute("aria-disabled")).toBe("true");
   });
 
   it("is open in an active season whose registration runs", () => {

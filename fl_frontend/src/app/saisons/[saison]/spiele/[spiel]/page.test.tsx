@@ -9,38 +9,19 @@ import { NOT_FOUND_METADATA } from "@/shared/utils/notFoundMetadata";
 import { serveBackend } from "@/test-support/backend";
 import { renderUnderNext } from "@/test-support/nextContexts";
 import { doubleNextRequest } from "@/test-support/nextRequest";
+import { FRAME_2027, side, SPIEL } from "@/test-support/spielFixtures";
 
-import type { FLSaisonFrameResponse, FLSpielPageResponse } from "@/core/generated/client/types";
+import type { FLSpielPageResponse } from "@/core/generated/client/types";
 import type { ReadRecord } from "@/kit/ReadPage";
 import type { ReactElement } from "react";
 
-const FRAME = {
-  saisons: [{ id: "2027", start_date: "2026-09-01", end_date: "2027-06-30", status: "active" }],
-  active_saison_id: "2027",
-} satisfies FLSaisonFrameResponse;
-
-const SPIEL_ID = "64b000000000000000000001";
-
 const FORFEIT: FLSpielPageResponse = {
   spiel: {
-    id: SPIEL_ID,
-    saison_id: "2027",
-    saison_phase: "gruppenphase",
-    spiel_nr: 4,
-    spieltag_id: "64b000000000000000000002",
-    date: "2027-03-13",
-    time: "14:00:00",
+    ...SPIEL,
     ergebnis: "3:0",
-    elfmeterschiessen: null,
     sonderereignis: "nichtantreten_team2",
-    ansetzung_confirmed: null,
-    for_third_place: false,
-    spielort: null,
-    schiedsrichter: null,
-    team1: { team_id: "64b000000000000000000003", name: "Birke", shorthand: "BIR", gruppe: "A", logo_id: null, exited: null, tore: 3 },
-    team2: { team_id: "64b000000000000000000004", name: "Weide", shorthand: "WEI", gruppe: "A", logo_id: null, exited: null, tore: 0 },
-    team1_quelle: null,
-    team2_quelle: null,
+    team1: side("64b000000000000000000003", "Birke", { tore: 3 }),
+    team2: side("64b000000000000000000004", "Weide", { tore: 0 }),
   },
   spieltag_position: 1,
   count_spieltage_in_phase: 3,
@@ -50,10 +31,25 @@ const FORFEIT: FLSpielPageResponse = {
   photo_ids: [],
 };
 
-const backend = serveBackend(({ method, path }) => (method === "GET" && path === "/saisons/frame" ? FRAME : undefined));
+const backend = serveBackend(({ method, path }) => (method === "GET" && path === "/saisons/frame" ? FRAME_2027 : undefined));
 doubleNextRequest();
 
 const { default: SpielPage, generateMetadata } = await import("./page");
+
+/** The page's record over the match the backend serves it. */
+async function recordOf(served: FLSpielPageResponse): Promise<ReadRecord> {
+  backend.answerWith(({ method, path }) => {
+    if (method !== "GET") return undefined;
+    if (path === "/saisons/frame") return FRAME_2027;
+    return path === `/saisons/2027/spiele/${SPIEL.id}` ? served : undefined;
+  });
+
+  const page = (await SpielPage({
+    params: Promise.resolve({ saison: "2027", spiel: SPIEL.id }),
+    searchParams: Promise.resolve({}),
+  })) as ReactElement<ReadRecord>;
+  return page.props;
+}
 
 describe("the match page's server render", () => {
   // The backend answers a malformed id as a route it does not know, which the read takes for a failure: the page
@@ -68,17 +64,7 @@ describe("the match page's server render", () => {
 
   // The harm: a card the referee reported on a forfeit, adopted and served, missing from the public page.
   it("draws a forfeit's adopted cards", async () => {
-    backend.answerWith(({ method, path }) => {
-      if (method !== "GET") return undefined;
-      if (path === "/saisons/frame") return FRAME;
-      return path === `/saisons/2027/spiele/${SPIEL_ID}` ? FORFEIT : undefined;
-    });
-
-    const page = (await SpielPage({
-      params: Promise.resolve({ saison: "2027", spiel: SPIEL_ID }),
-      searchParams: Promise.resolve({}),
-    })) as ReactElement<ReadRecord>;
-    const { groups } = page.props;
+    const { groups } = await recordOf(FORFEIT);
 
     const events = groups.find((group) => group.kind === "events");
     expect(events?.title).toBe(SERVER_COPY.saison.spiel.toreAndCards);
@@ -98,17 +84,8 @@ describe("the match page's server render", () => {
         cards: [],
       },
     };
-    backend.answerWith(({ method, path }) => {
-      if (method !== "GET") return undefined;
-      if (path === "/saisons/frame") return FRAME;
-      return path === `/saisons/2027/spiele/${SPIEL_ID}` ? played : undefined;
-    });
-
-    const page = (await SpielPage({
-      params: Promise.resolve({ saison: "2027", spiel: SPIEL_ID }),
-      searchParams: Promise.resolve({}),
-    })) as ReactElement<ReadRecord>;
-    const events = page.props.groups.find((group) => group.kind === "events");
+    const { groups } = await recordOf(played);
+    const events = groups.find((group) => group.kind === "events");
     assert(events?.kind === "events");
     expect(events.items).toMatchObject([
       { side: "team2", score: { team1: 0, team2: 1 } },
@@ -131,17 +108,7 @@ describe("the match page's server render", () => {
       spiel: { ...FORFEIT.spiel, sonderereignis: "spielverlust_team2" },
       bericht: { scorers: null, cards: null },
     };
-    backend.answerWith(({ method, path }) => {
-      if (method !== "GET") return undefined;
-      if (path === "/saisons/frame") return FRAME;
-      return path === `/saisons/2027/spiele/${SPIEL_ID}` ? awarded : undefined;
-    });
-
-    const page = (await SpielPage({
-      params: Promise.resolve({ saison: "2027", spiel: SPIEL_ID }),
-      searchParams: Promise.resolve({}),
-    })) as ReactElement<ReadRecord>;
-    const { groups } = page.props;
+    const { groups } = await recordOf(awarded);
 
     expect(groups.map(({ kind }) => kind)).toStrictEqual(["tiles", "folds"]);
   });
@@ -154,16 +121,8 @@ describe("the match page's server render", () => {
         spiel: { ...FORFEIT.spiel, sonderereignis: null, ...spiel },
         bericht: { scorers: null, cards: null },
       };
-      backend.answerWith(({ method, path }) => {
-        if (method !== "GET") return undefined;
-        if (path === "/saisons/frame") return FRAME;
-        return path === `/saisons/2027/spiele/${SPIEL_ID}` ? unadopted : undefined;
-      });
-      const page = (await SpielPage({
-        params: Promise.resolve({ saison: "2027", spiel: SPIEL_ID }),
-        searchParams: Promise.resolve({}),
-      })) as ReactElement<ReadRecord>;
-      const events = page.props.groups.find((group) => group.kind === "events");
+      const { groups } = await recordOf(unadopted);
+      const events = groups.find((group) => group.kind === "events");
       assert(events?.kind === "events");
       return events.empty;
     };
@@ -189,17 +148,8 @@ describe("the match page's server render", () => {
         team2: null,
       },
     };
-    backend.answerWith(({ method, path }) => {
-      if (method !== "GET") return undefined;
-      if (path === "/saisons/frame") return FRAME;
-      return path === `/saisons/2027/spiele/${SPIEL_ID}` ? played : undefined;
-    });
-
-    const page = (await SpielPage({
-      params: Promise.resolve({ saison: "2027", spiel: SPIEL_ID }),
-      searchParams: Promise.resolve({}),
-    })) as ReactElement<ReadRecord>;
-    const folds = page.props.groups.find((group) => group.kind === "folds");
+    const { groups } = await recordOf(played);
+    const folds = groups.find((group) => group.kind === "folds");
     const { unmount } = renderUnderNext(folds?.kind === "folds" ? folds.folds : null);
     onTestFinished(unmount);
 

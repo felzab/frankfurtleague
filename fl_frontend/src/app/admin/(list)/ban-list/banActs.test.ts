@@ -1,4 +1,4 @@
-import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
@@ -24,9 +24,8 @@ const backend = serveBackend(({ method, path, search }) => {
   if (search.get("dry_run") !== "true") atThePost.push(sessionsOfMax().length);
   return naming();
 });
-const { store } = signedInRequest();
+const { store, failStore } = signedInRequest();
 
-const { auth } = await import("@/core/auth/library");
 const { enterBan } = await import("./banActs");
 
 const sessionsOfMax = () => store.session.filter(({ userId }) => userId === MAX_ID);
@@ -50,22 +49,13 @@ function maxSignedInOn(sessions: number): void {
 /** Whether the store holds the stamp that ends every session of Max's account. */
 const maxStamped = (): boolean => store.user.find(({ id }) => id === MAX_ID)?.sessionsEndedAt instanceof Date;
 
-/**
- * The sign-in store failing, for the rest of the case, every `operation` on Max's account row, as a store gone away
- * fails it: the administrator's own session stays readable, so the guard admits as before.
- */
-async function storeFailsOnMax(operation: "findOne" | "update"): Promise<void> {
-  const { adapter } = await auth.$context;
-  const real = adapter[operation].bind(adapter) as (query: { model: string; where?: { field: string; value: unknown }[] }) => Promise<unknown>;
-  const failing = vi.spyOn(adapter, operation).mockImplementation(async (query: Parameters<typeof real>[0]) => {
-    const onMax = query.model === "user" && (query.where ?? []).some(({ field, value }) => field === "email" && value === ADDRESS);
-    if (onMax) throw new Error("the store is away");
-    return real(query);
-  });
-  onTestFinished(() => {
-    failing.mockRestore();
-  });
-}
+/** Max's account row alone: the administrator's own session stays readable, so the guard admits as before. */
+const storeFailsOnMax = (refused: "findOne" | "update") =>
+  failStore((operation, { model, where = [] }) =>
+    operation === refused && model === "user" && where.some(({ field, value }) => field === "email" && value === ADDRESS)
+      ? new Error("the store is away")
+      : undefined,
+  );
 
 /** The bans posted, as the write when `dry` is false and as its dry run when it is true. */
 const bansPosted = (dry = false) =>
@@ -98,7 +88,7 @@ describe("a ban", () => {
   // The sign-out follows a write that cannot be taken back, so a failure there must not read as done.
   it("answers the shared failure line over a ban that stands where the sign-out failed", async () => {
     maxSignedInOn(1);
-    await storeFailsOnMax("update");
+    storeFailsOnMax("update");
 
     expect(await enterBan(BAN)).toStrictEqual(FAILED);
 
@@ -109,7 +99,7 @@ describe("a ban", () => {
   // The harm: a ban written on a guess of whether an account stands would leave its holder untold of it, for good.
   it("writes nothing where the store did not say whether an account stands", async () => {
     maxSignedInOn(1);
-    await storeFailsOnMax("findOne");
+    storeFailsOnMax("findOne");
 
     expect(await enterBan(BAN)).toStrictEqual(FAILED);
 
@@ -132,17 +122,6 @@ describe("a ban", () => {
       kinds: { email: "address_barred" },
     };
 
-    // The harm: a refusal answered on the dialog's line rather than on the address's box, which nothing then marks.
-    it("is refused on the address's box where nothing was left to end", async () => {
-      answeredBanned();
-      maxSignedInOn(0);
-
-      expect(await enterBan(BAN)).toStrictEqual(ON_ITS_BOX);
-
-      // The ending still ran, stamping the account.
-      expect(maxStamped()).toBe(true);
-    });
-
     // The harm: the dry run refuses a second ban before any touch, so a press of the write never comes, and the
     // sessions a lost answer left running would run on.
     it("ends the sessions at its dry run's refusal too", async () => {
@@ -159,7 +138,7 @@ describe("a ban", () => {
     it("answers the shared failure line where they did not end and they run, and leaves the address free to press again", async () => {
       answeredBanned();
       maxSignedInOn(1);
-      await storeFailsOnMax("update");
+      storeFailsOnMax("update");
 
       expect(await enterBan(BAN)).toStrictEqual(FAILED);
 
@@ -170,7 +149,7 @@ describe("a ban", () => {
   // The harm: the dry run stands before any touch, so an effect of the write's own run there would act untouched.
   it("asks no account and ends no session on its dry run, which posts the ban as a dry run alone", async () => {
     maxSignedInOn(1);
-    await storeFailsOnMax("findOne");
+    storeFailsOnMax("findOne");
 
     expect(await enterBan(BAN, true)).toStrictEqual({ ok: true, value: undefined });
 

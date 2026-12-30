@@ -37,6 +37,16 @@ export function RailError({ error, retry, scope }: { error: unknown; retry: () =
   );
 }
 
+/** The `error.tsx` of every signed-in area. */
+export function AreaError(failed: { error: unknown; retry: () => void }) {
+  return (
+    <RailError
+      {...failed}
+      scope="area"
+    />
+  );
+}
+
 function FrameFailure({ signIn, ...frame }: FailedFrame, { error, retry }: ErrorInfo) {
   // Drawn again without the reads that failed: no season and no account, so nothing in it can fail the same way.
   return (

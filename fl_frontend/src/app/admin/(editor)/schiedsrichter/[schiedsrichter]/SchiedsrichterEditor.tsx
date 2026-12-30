@@ -1,13 +1,12 @@
 "use client";
 
+import { spieleSection } from "@/app/admin/(editor)/spieleSection";
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
-import { CardActRow } from "@/kit/Card";
 import { DateField } from "@/kit/DateField";
 import { EditorPage } from "@/kit/EditorPage";
 import { Facts } from "@/kit/Facts";
 import { MailRow } from "@/kit/MailRow";
-import { Section } from "@/kit/Section";
 import { SectionAct } from "@/kit/SectionAct";
 import { Select } from "@/kit/Select";
 import { TextField } from "@/kit/TextField";
@@ -245,25 +244,7 @@ export function SchiedsrichterEditor({
                 ),
               },
             ]),
-        // Edge to edge in a box of its own, as a list of records is.
-        ...(bookings.length === 0
-          ? []
-          : [
-              {
-                id: "bookings",
-                block: (
-                  <Section
-                    title={COPY.page.spiele}
-                    list={bookings.map(({ id, ...row }) => (
-                      <CardActRow
-                        key={id}
-                        {...row}
-                      />
-                    ))}
-                  />
-                ),
-              },
-            ]),
+        ...spieleSection(bookings),
       ]}
     />
   );

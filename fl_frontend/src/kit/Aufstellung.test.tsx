@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { COPY } from "@/core/copy/shared";
 import { renderUnderNext } from "@/test-support/nextContexts";
+import { atRailWidth } from "@/test-support/railWidth";
 
 import { Aufstellung } from "./Aufstellung";
 import { HeldForm } from "./HeldForm";
@@ -92,10 +93,7 @@ function Held({
   );
 }
 
-beforeEach(() => {
-  // A rail's width, where a spot's list opens as a pop-over: jsdom has none of the observers the phone's sheet uses.
-  vi.spyOn(window, "matchMedia").mockImplementation((media) => Object.assign(new EventTarget(), { media, matches: true }) as MediaQueryList);
-});
+beforeEach(atRailWidth);
 
 /** The page, a line or a list, by the two queries the cases ask of it. */
 type Scope = Pick<typeof screen, "getByRole" | "getAllByRole">;

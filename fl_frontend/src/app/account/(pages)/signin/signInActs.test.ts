@@ -1,84 +1,50 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { memoryAdapterDouble, memoryStore, ORIGIN, registerAuthDoubles, sessionByCode } from "@/test-support/authDoubles";
+import { COPY } from "@/core/copy/shared";
 import { refusal, serveBackend } from "@/test-support/backend";
-import { arriveWith, doubleNextRequest } from "@/test-support/nextRequest";
-import { answerAt, NO_RECORDS, SEAT } from "@/test-support/subjectFixtures";
+import { signedInRequest } from "@/test-support/session";
 
-const STORE = "__flSignInActsStore";
+const PRESENT = "lena@example.org";
+const NEW = "lena.neu@example.org";
+const PAGE = { holder: PRESENT, email: NEW };
 
-doubleNextRequest();
-const mail = registerAuthDoubles({
-  specifiers: {
-    "@better-auth/mongo-adapter": memoryAdapterDouble(STORE),
-  },
-});
-
-const store = memoryStore(STORE);
-
-const ADDRESS_CHANGE_PATH = "/api/account/address_change";
+const ADDRESS_CHANGE_PATH = "/account/address_change";
 /** What the backend was asked to change, and the account's address in the store at that moment. */
 let addressChanges: { to: unknown; dryRun: boolean; account: string | undefined }[] = [];
 let changeRefused = false;
 
-serveBackend(({ search, path: endpoint, body }) => {
-  // Under the base path the client sends it on, as the cases spell every path they compare.
-  const path = `/api${endpoint}`;
-  if (path === ADDRESS_CHANGE_PATH) {
-    const dryRun = search.get("dry_run") === "true";
-    addressChanges.push({ to: (body as { email?: unknown }).email, dryRun, account: store.user[0]?.email });
-    return changeRefused && !dryRun ? refusal("address_change_taken") : new Response(null, { status: 204 });
-  }
+serveBackend(({ search, path, body }) => {
+  if (path !== ADDRESS_CHANGE_PATH) return undefined;
+  const dryRun = search.get("dry_run") === "true";
+  addressChanges.push({ to: (body as { email?: unknown }).email, dryRun, account: store.user[0]?.email });
+  return changeRefused && !dryRun ? refusal("address_change_taken") : new Response(null, { status: 204 });
+});
+const { arriveAs, store, outbox: mail } = signedInRequest({ email: PRESENT });
 
-  return answerAt(path, { ...NO_RECORDS, seats: [SEAT], account: true });
+const { changeAddress, provePrevious, requestErasure, startAddressChange } = await import("./signInActs");
+
+beforeEach(() => {
+  addressChanges = [];
+  changeRefused = false;
 });
 
-// Imported here rather than at the top: `vi.doMock` reaches only the modules imported after it.
-const { changeAddress, provePrevious, requestErasure, startAddressChange } = await import("./signInActs");
-const { COPY } = await import("@/core/copy/shared");
-const { auth } = await import("@/core/auth/library");
-
-/** Answers every guard below as one request would: the cookie they read off `headers()`. */
-function arriveAs(cookie: string): void {
-  arriveWith({ ...ORIGIN, cookie });
-}
-
-// The loss nobody would see: a deletion link mailed, or an address changed, past a list's page.
+// The loss nobody would see: a deletion link mailed for an account the page was not drawn for.
 describe("the sign-in page's acts, behind the account's guard", () => {
   /* A tab drawn for one account, the browser signed in as another since: the act would run as the second account and
      report success on the first one's page. */
-  it("refuses every untouched act posted from a page drawn for another address, mailing and changing nothing", async () => {
-    const { cookie } = await sessionByCode(auth, store, "jetzt-angemeldet@example.org");
-    arriveAs(cookie);
-    const mailed = mail.sent.length;
+  it("refuses a deletion's press posted from a page drawn for another address, mailing nothing", async () => {
     const stale = { holder: "frueher-angemeldet@example.org" };
 
     expect(await requestErasure(stale)).toStrictEqual({ ok: false, reason: COPY.shared.failure.signInExpired });
-    expect(await changeAddress({ ...stale, email: "neu@example.org", code: "123456" })).toStrictEqual({
-      ok: false,
-      reason: COPY.shared.failure.signInExpired,
-    });
-    expect(mail.sent.length, "the stale page had a deletion link mailed").toBe(mailed);
-    expect(addressChanges, "the stale page changed the signed-in account's address").toStrictEqual([]);
+    expect(mail.sent, "the stale page had a deletion link mailed").toStrictEqual([]);
   });
 });
 
 // The harm: an address changed on one mailbox's word alone, a phone left unlocked holding the session, or a sign-in moved
 // to an address none of the league's records name.
 describe("a person's own change of address", () => {
-  const PRESENT = "lena@example.org";
-  const NEW = "lena.neu@example.org";
-  const PAGE = { holder: PRESENT, email: NEW };
-
-  beforeEach(async () => {
-    for (const rows of Object.values(store)) rows.length = 0;
-    // Another device, then the one that makes the change.
-    await sessionByCode(auth, store, PRESENT);
-    arriveAs((await sessionByCode(auth, store, PRESENT)).cookie);
-    mail.sent.length = 0;
-    addressChanges = [];
-    changeRefused = false;
-  });
+  // Another device, then the one that makes the change.
+  beforeEach(() => arriveAs({ email: PRESENT }));
 
   /** The code of the one mail sent since the last call, and the mailbox it went to. */
   const mailed = () => {

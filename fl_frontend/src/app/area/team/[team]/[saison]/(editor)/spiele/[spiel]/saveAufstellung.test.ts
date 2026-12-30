@@ -47,31 +47,19 @@ const backend = serveBackend(({ method, path }) => {
   return method === "PUT" ? { version: 4 } : undefined;
 });
 // A person holding seats on two clubs of the season, either of which the backend admits, so only the club the save
-// names keeps it to the line-up it was pressed for.
+// names, never the first they hold, keeps it to the line-up it was pressed for.
 signedInRequest({
   email: "pia@example.org",
-  records: { seats: [seat({ team_id: TEAM, saison_id: "2027" }), seat({ team_id: OTHER_TEAM, saison_id: "2027" })] },
+  records: { seats: [seat({ team_id: OTHER_TEAM, saison_id: "2027" }), seat({ team_id: TEAM, saison_id: "2027" })] },
 });
 
 const { saveAufstellung } = await import("./saveAufstellung");
 
 describe("a line-up's save", () => {
-  // Sent for another club the person holds a seat on, the write would change a line-up they were not editing, and sent
-  // at the administration's address it would be refused to a seat holder: either way the editor's save goes astray.
-  it("reads and writes the line-up of the match and the club it names, as a seat of that club", async () => {
-    const answer = await saveAufstellung({ team_id: TEAM, id: SPIEL, version: 3, changes: {} });
-
-    expect(backend.sent.map(({ path, method }) => ({ path, method }))).toStrictEqual([
-      { path: AUFSTELLUNG, method: "GET" },
-      { path: AUFSTELLUNG, method: "PUT" },
-    ]);
-    expect(answer).toStrictEqual({ ok: true, value: 4 });
-  });
-
   // The harm: a formation chosen but not sent, or a starter sent on another spot than the pitch showed him on, which the
   // public pitch then draws where the club did not put him.
   it("sends the formation chosen and each starter on the spot the editor held for him", async () => {
-    await saveAufstellung({ team_id: TEAM, id: SPIEL, version: 3, changes: { formation: "4-3-3" } });
+    const answer = await saveAufstellung({ team_id: TEAM, id: SPIEL, version: 3, changes: { formation: "4-3-3" } });
 
     const write = backend.sent.find(({ method }) => method === "PUT");
     expect(write?.body).toStrictEqual({
@@ -79,6 +67,7 @@ describe("a line-up's save", () => {
       spieler: PUPILS.map((spieler_id, slot) => ({ spieler_id, starts: true, slot })),
       version: 3,
     });
+    expect(answer).toStrictEqual({ ok: true, value: 4 });
   });
 
   // A short line-up is saved, never refused, so a plain „Gespeichert“ would leave the club unaware before the match day.

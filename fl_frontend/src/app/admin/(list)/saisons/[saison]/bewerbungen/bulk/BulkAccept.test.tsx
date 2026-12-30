@@ -46,6 +46,19 @@ const run = (rows = [row("a", "Goethe-Gymnasium"), row("b", "Schiller-Schule")])
   />
 );
 
+/** Each step moves the address alone, so the page is drawn again after it. */
+async function passBothCards(redraw: () => void) {
+  for (const _card of ["a", "b"]) {
+    await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.next }));
+    redraw();
+  }
+}
+
+async function acceptBoth() {
+  await userEvent.click(screen.getByRole("button", { name: COPY.shared.withObject(ADMIN_COPY.bewerbung.count(2), "accept") }));
+  await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: COPY.shared.verb.accept }));
+}
+
 beforeEach(() => {
   window.history.replaceState(null, "", ADDRESS);
   vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
@@ -61,10 +74,7 @@ describe("the check page's „Stand“ column", () => {
   it("states each application's standing before the run writes it, a Dublette marked as the list marks it", async () => {
     const dublette = () => run([row("a", "Goethe-Gymnasium"), row("b", "Schiller-Schule", true)]);
     const { rerender } = renderUnderNext(dublette(), atThePage);
-    await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.next }));
-    rerender(dublette());
-    await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.next }));
-    rerender(dublette());
+    await passBothCards(() => rerender(dublette()));
 
     const rowOf = (school: string) => screen.getByText(school).closest("tr") as HTMLElement;
     expect(within(rowOf("Goethe-Gymnasium")).queryAllByText(ADMIN_COPY.bewerbung.complete)).not.toHaveLength(0);
@@ -80,12 +90,8 @@ describe("a card reopened for its refusal", () => {
       .mockResolvedValueOnce({ ok: false, fieldErrors: { trikot_farbe: COPY.shared.field.taken } })
       .mockResolvedValueOnce({ ok: true, value: undefined });
     const { rerender } = renderUnderNext(run(), atThePage);
-    for (const _card of ["a", "b"]) {
-      await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.next }));
-      rerender(run());
-    }
-    await userEvent.click(screen.getByRole("button", { name: COPY.shared.withObject(ADMIN_COPY.bewerbung.count(2), "accept") }));
-    await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: COPY.shared.verb.accept }));
+    await passBothCards(() => rerender(run()));
+    await acceptBoth();
     await waitFor(() => expect(acceptBewerbung).toHaveBeenCalledTimes(2));
     expect(vi.mocked(acceptBewerbung).mock.calls.map(([form]) => (form as FormData).has("shorthand"))).toStrictEqual([false, false]);
 
@@ -110,12 +116,8 @@ describe("the run's done card", () => {
   it("takes the focus at its title, and keeps it once the leaving question has looked for a place", async () => {
     vi.mocked(acceptBewerbung).mockResolvedValueOnce({ ok: true, value: undefined }).mockResolvedValueOnce({ ok: true, value: undefined });
     const { rerender } = renderUnderNext(page(), atThePage);
-    for (const _card of ["a", "b"]) {
-      await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.next }));
-      rerender(page());
-    }
-    await userEvent.click(screen.getByRole("button", { name: COPY.shared.withObject(ADMIN_COPY.bewerbung.count(2), "accept") }));
-    await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: COPY.shared.verb.accept }));
+    await passBothCards(() => rerender(page()));
+    await acceptBoth();
 
     const title = await screen.findByRole("heading", { name: ADMIN_COPY.bewerbung.acceptedCount(2) });
     // The question's focus scope looks for a place a frame after it leaves.

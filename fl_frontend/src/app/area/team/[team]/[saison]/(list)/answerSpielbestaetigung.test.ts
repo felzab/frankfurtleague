@@ -29,8 +29,11 @@ const { declineSpielbestaetigung } = await import("./answerSpielbestaetigung");
 describe("a club's decline proposing another slot", () => {
   // The harm: the dialog's two boxes unmarked, the person reading a sentence on the line and „Schon hinterlegt“ nowhere.
   it("stands each fault of the proposal on the dialog's box for it", async () => {
-    const answer = await declineSpielbestaetigung({ id: ROW, date: "2027-03-14", time: "15:30:00", reason: "" });
+    const answer = await declineSpielbestaetigung({ id: ROW, date: "2027-03-14", time: "15:30:00", reason: "Klausur" });
 
+    expect(backend.sent.map(({ body }) => body)).toStrictEqual([
+      { answer: "declined", reason: "Klausur", vorschlag: { date: "2027-03-14", time: "15:30:00" } },
+    ]);
     expect(answer).toStrictEqual({
       ok: false,
       errorCode: "ansetzung_vorschlag_unchanged",

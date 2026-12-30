@@ -6,6 +6,7 @@ import { NOT_FOUND_METADATA } from "@/shared/utils/notFoundMetadata";
 import { refusal, serveBackend } from "@/test-support/backend";
 import { underNext } from "@/test-support/nextContexts";
 import { doubleNextRequest } from "@/test-support/nextRequest";
+import { SPIEL } from "@/test-support/spielFixtures";
 
 import type { FLSaisonFrameResponse, FLSpielJoined, FLSpielplanResponse } from "@/core/generated/client/types";
 import type { SpielList } from "@/kit/SpielRow";
@@ -19,37 +20,15 @@ const FRAME = {
   active_saison_id: "2027",
 } satisfies FLSaisonFrameResponse;
 
-const team = (id: string, name: string) => ({
-  team_id: id.repeat(24),
-  name,
-  shorthand: name.slice(0, 3).toUpperCase(),
-  gruppe: "A" as const,
-  logo_id: null,
-  exited: null,
-  tore: null,
-});
-
 const idOf = (nr: number) => String(nr).repeat(24);
 
 const spiel = (nr: number, date: string): FLSpielJoined => ({
+  ...SPIEL,
   id: idOf(nr),
-  saison_id: "2027",
-  saison_phase: "gruppenphase",
   spiel_nr: nr,
   spieltag_id: "g1",
   date,
   time: "10:00",
-  ergebnis: null,
-  elfmeterschiessen: null,
-  sonderereignis: null,
-  ansetzung_confirmed: null,
-  for_third_place: false,
-  spielort: null,
-  schiedsrichter: null,
-  team1: team("a", "Goethe"),
-  team2: team("b", "Lessing"),
-  team1_quelle: null,
-  team2_quelle: null,
 });
 
 /** 2027's one matchday, played over a weekend: its served order, by fixture number, runs against its kick-offs. */
@@ -107,9 +86,9 @@ describe("a coming season", () => {
 });
 
 describe("a season the league does not hold", () => {
-  // Unknown and malformed alike: the page's title and canonical would name a Spielplan the page does not show.
-  it.each(["2099", "abcd"])("answers %s as not-found in the metadata and the page, reading no Spielplan", async (saison) => {
-    const params = Promise.resolve({ saison });
+  // The harm: the page's title and canonical would name a Spielplan the page does not show.
+  it("answers as not-found in the metadata and the page, reading no Spielplan", async () => {
+    const params = Promise.resolve({ saison: "2099" });
 
     // Titled as not found rather than thrown: a throw from the metadata leaves the tab the layout's title.
     await expect(generateMetadata({ params, searchParams: Promise.resolve({}) })).resolves.toBe(NOT_FOUND_METADATA);

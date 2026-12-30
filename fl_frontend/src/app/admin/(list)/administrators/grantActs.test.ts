@@ -1,4 +1,4 @@
-import { describe, expect, it, onTestFinished } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { ADMIN_EMAIL } from "@/test-support/authDoubles";
 import { refusal, serveBackend } from "@/test-support/backend";
@@ -19,7 +19,7 @@ serveBackend(({ method, path }) => {
   if (method === "DELETE" && path === `/grants/${GRANT_ID}`) return refusal("document_not_found");
   return undefined;
 });
-const { arriveAs, store } = signedInRequest();
+const { arriveAs, store, failStore } = signedInRequest();
 
 const log = captureLog();
 
@@ -43,22 +43,6 @@ const rowsOf = (table: "passkey" | "session") =>
       return table === "session" ? `${String(owner)} ${String((row as { authFactor?: string }).authFactor)}` : String(owner);
     })
     .sort();
-
-/** The sign-in store failing every write to its passkeys for the rest of the case, as an unreachable store fails it. */
-function failThePasskeysTable(): void {
-  const rows = store.passkey;
-  Object.defineProperty(store, "passkey", {
-    configurable: true,
-    enumerable: true,
-    get: () => rows,
-    set: () => {
-      throw new Error("connection closed");
-    },
-  });
-  onTestFinished(() => {
-    Object.defineProperty(store, "passkey", { configurable: true, enumerable: true, writable: true, value: rows });
-  });
-}
 
 // The harm: a removed administrator's passkeys go on signing in, and no page lists them.
 describe("a grant's removal", () => {
@@ -88,7 +72,7 @@ describe("a grant's removal", () => {
   it("answers done where the passkeys may stand, logging the failure and no address", async () => {
     await aGrantHolderSignedInBoth();
     log.clear();
-    failThePasskeysTable();
+    failStore((operation, { model }) => (operation === "deleteMany" && model === "passkey" ? new Error("connection closed") : undefined));
 
     // Done, so the dialog closes: the grant is gone, a second press would meet no row, and the sweep takes the passkeys.
     expect(await removeAdministrator({ id: REMOVED_ID, holder: HOLDER })).toStrictEqual({ ok: true, value: undefined });

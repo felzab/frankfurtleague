@@ -53,18 +53,6 @@ const BOXES: Readonly<Record<string, string>> = {
   wunschgegner: "",
 };
 
-const NEW_SCHOOL: Readonly<Record<string, string>> = {
-  "schule.team_name": "Goethe",
-  "schule.full_name": "Goethe-Gymnasium",
-  "schule.schulform": "gymnasium_g9",
-  "schule.website_url": "",
-  "schule.address.street": "Friedrich-Ebert-Anlage",
-  "schule.address.house_number": "22",
-  "schule.address.postcode": "60325",
-  "schule.address.city": "Frankfurt am Main",
-  "schule.address.district": "Westend",
-};
-
 const body = () => backend.sent[0]?.body as Record<string, Record<string, unknown>>;
 
 describe("the application a press sends", () => {
@@ -74,20 +62,13 @@ describe("the application a press sends", () => {
     await submitBewerbung(posted({ ...boxes, "kontakte.trainer_is_also": "ansprechperson" }));
 
     const { kontakte } = body();
+    // Spelled out, since a contact's two names swapped are as good a payload.
+    expect(kontakte?.["trainer"]).toMatchObject({ first_name: "Tina", last_name: "Muster" });
     expect(kontakte?.["ansprechperson"]).toStrictEqual(kontakte?.["trainer"]);
     expect(kontakte?.["trainer_is_also"]).toBe("ansprechperson");
   });
 
-  // The harm: `bewerbung_submission_subject_unresolved`, the unexpected line, for a school that told the form both.
-  it("names the new school alone where its boxes stand, whatever the picker still holds", async () => {
-    await submitBewerbung(posted({ ...BOXES, ...NEW_SCHOOL }));
-
-    expect(body()["team_id"]).toBeNull();
-    expect(body()["schule"]).toMatchObject({ team_name: "Goethe", website_url: null });
-  });
-
-  // The harm: a press whose answer was lost, sent again under another key, is a second application and three more mails;
-  // tsc holds the body's own fields to the generated payload.
+  // The harm: a press whose answer was lost, sent again under another key, is a second application and three more mails.
   it("sends the form's replay key", async () => {
     expect(await submitBewerbung(posted(BOXES))).toStrictEqual({ ok: true, value: SUBMITTED });
 

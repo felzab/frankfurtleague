@@ -89,7 +89,7 @@ describe("the referee's answer", () => {
   });
 
   // The harm: a link lapsed since the page opened reaching the stale-page line over a form still standing, in place of
-  // the card saying the link holds no more; the three answers read the one set, so this case holds them all.
+  // the card saying the link holds no more.
   it("ends a link lapsed since the page opened as the link no longer valid", async () => {
     backend.answerWith(({ method, path }) =>
       method === "POST" && path === "/schiedsrichter/confirmation" ? refusal("link_expired") : undefined,

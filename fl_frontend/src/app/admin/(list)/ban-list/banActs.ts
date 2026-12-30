@@ -16,7 +16,7 @@ import type { LaneAnswer } from "@/core/action";
 /** Judged by the fault's own kind, since a refusal naming several faults carries its first one's code, whichever it is. */
 const refusedAsListed = (failed: unknown): boolean => asRefusal(failed)?.refusedFields.some(({ kind }) => kind === "address_barred") ?? false;
 
-/** The address is held to the rule every address box shares, since the published one takes an empty box. */
+/** The address is held to the rule every address box shares, since the published one asks for no address's form. */
 const BanForm = z.object({
   email: AddressSchema,
   ban_reason: BanListPostBanListEntryBody.shape.ban_reason,

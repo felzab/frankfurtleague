@@ -37,7 +37,6 @@ const doneAddress = (done: z.infer<typeof Done>): string => `${ROUTES.addressCha
 
 export const DECLINED_AT = doneAddress({ end: "declined" });
 
-/** Leads to the start page, since its reader may hold no sign-in yet. */
 export const confirmedAt = (effectiveFrom: string): string => doneAddress({ end: "waits", from: dayIn(new Date(effectiveFrom)) });
 
 export const STOPPED_AT = doneAddress({ end: "stopped" });
@@ -46,6 +45,7 @@ export async function endOfDone(query: DoneQuery): Promise<EndState> {
   const read = Done.safeParse(await query);
   if (!read.success) notFound();
   const done = read.data;
+  // To the start page, since the new mailbox's reader may hold no sign-in yet.
   return done.end === "waits" ? { tone: "info", title: WORDS.new.confirmedFrom(dayOf(done.from)), next: TO_HOME } : ENDS[done.end];
 }
 

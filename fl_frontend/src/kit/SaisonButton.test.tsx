@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { COPY } from "@/core/copy/shared";
 import { ROUTES } from "@/core/routes";
 import { renderUnderNext } from "@/test-support/nextContexts";
+import { atRailWidth } from "@/test-support/railWidth";
 
 import { RailFrame } from "./RailFrame";
 
@@ -60,10 +61,7 @@ async function switchTo(saison: string, pathname: string, params: Record<string,
   return (await entryFor(saison, pathname, params)).getAttribute("href");
 }
 
-beforeEach(() => {
-  // The rail's width, where a menu opens as a popover: jsdom has none of the observers the phone's sheet uses.
-  vi.spyOn(window, "matchMedia").mockImplementation((media) => Object.assign(new EventTarget(), { media, matches: true }) as MediaQueryList);
-});
+beforeEach(atRailWidth);
 
 // A switch that loses the team or the page still lands on a page that renders, so nothing but the address shows it.
 describe("the season button in a team's frame", () => {

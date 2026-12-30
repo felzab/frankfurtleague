@@ -28,6 +28,7 @@ import { Table } from "@/kit/Table";
 import { judgeOf, TextField } from "@/kit/TextField";
 import { useEditor } from "@/kit/useEditor";
 
+import { sendLockOf } from "../sendLock";
 import { activateSaison, deleteSpielplan, drawSpielplan, replaceTeam, sendInvitations, swapGruppen } from "./saisonActs";
 import { POINTS_DEFAULTS, POINTS_OF_KIND, requiredOf } from "./saisonValues";
 import { saveSaison } from "./saveSaison";
@@ -673,15 +674,8 @@ export function SaisonEditor({
                   // By the stored season, in whose first three states every link opens closed; else the press's own plan may
                   // reach nobody, every team passed over or already mailed.
                   locked:
-                    registrierungEnd === null
-                      ? WORDS.noRegistrierungWindow
-                      : !facts.isCurrent
-                        ? WORDS.sendUntilActive
-                        : record.values.registrierungPaused
-                          ? WORDS.registrierungPaused
-                          : links.mailed === 0
-                            ? WORDS.dispatchLocked
-                            : undefined,
+                    sendLockOf({ end: registrierungEnd, isActive: facts.isCurrent, paused: record.values.registrierungPaused }) ??
+                    (links.mailed === 0 ? WORDS.dispatchLocked : undefined),
                   confirm: {
                     verb: "send",
                     subject: WORDS.invitations,

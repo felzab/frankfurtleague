@@ -1,28 +1,23 @@
 import { assert, beforeEach, describe, expect, it } from "vitest";
 
 import { identityGetReferencesBodyIdentifiersMax } from "@/core/generated/zod/inputs";
-import { answerTheLookup, faultingAdapter, GRANTED, insertOrderedAdapter, memoryStore, registerAuthDoubles } from "@/test-support/authDoubles";
+import { answerTheLookup, GRANTED, memoryAdapterDouble, memoryStore, registerAuthDoubles } from "@/test-support/authDoubles";
 import { networkFailure, refusal, serveBackend } from "@/test-support/backend";
 import { captureLog } from "@/test-support/stdoutCapture";
 import { NO_RECORDS } from "@/test-support/subjectFixtures";
 
 import type { FLReferencesPayload, FLReferencesResponse } from "@/core/generated/client/types";
+import type { StoreFault } from "@/test-support/authDoubles";
 import type { LookupFixture } from "@/test-support/subjectFixtures";
-import type { MemoryDB } from "better-auth/adapters/memory";
 
-const store = memoryStore("__flAccountSweepStore");
+const STORE = "__flAccountSweepStore";
+const store = memoryStore(STORE);
 
 /** Set by a case to make the store fail the operations it names, as a store gone away or a failed transaction does. */
-let failing:
-  ((operation: string, query: { model?: string; where?: readonly { field: string; value: unknown }[] }) => Error | undefined) | undefined;
+let failing: StoreFault | undefined;
 
 const addressOf = (query: { where?: readonly { field: string; value: unknown }[] }): unknown =>
   query.where?.find(({ field }) => field === "email")?.value;
-
-const ADAPTER = {
-  mongodbAdapter: () => (options: Parameters<ReturnType<typeof insertOrderedAdapter>>[0]) =>
-    faultingAdapter(insertOrderedAdapter(store as unknown as MemoryDB)(options), (operation, query) => failing?.(operation, query)),
-};
 
 /** Which of `identifiers` the backend answers unreferenced, handed the batch alone or an address re-asked alone. */
 let references: (identifiers: readonly string[]) => readonly string[] | Response = () => [];
@@ -32,7 +27,9 @@ const backend = serveBackend(({ method, path, body }) => {
   const answer = references((body as FLReferencesPayload).identifiers);
   return answer instanceof Response ? answer : ({ unreferenced: [...answer] } satisfies FLReferencesResponse);
 });
-const { owed } = registerAuthDoubles({ specifiers: { "@better-auth/mongo-adapter": ADAPTER } });
+const { owed } = registerAuthDoubles({
+  specifiers: { "@better-auth/mongo-adapter": memoryAdapterDouble(STORE, (operation, query) => failing?.(operation, query)) },
+});
 const log = captureLog();
 
 /** Each passkey holder's grant as the sign-in read answers it, `null` for a read that fails: none, unless a case names one. */

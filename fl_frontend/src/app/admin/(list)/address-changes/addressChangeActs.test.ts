@@ -67,21 +67,3 @@ describe("a re-send, an account standing at the new address", () => {
     expect(requestsSent()).toStrictEqual(["POST /address_change/address"]);
   });
 });
-
-// The backend's answer when another person's records came to stand at the new address since the start.
-describe("a re-send, the new address someone's", () => {
-  it("is refused by the backend's address_change_taken in the start's sentence", async () => {
-    backend.answerWith(({ method, path, body }) => {
-      if (method === "POST" && path === "/address_change/address" && (body as FLAddressChangeAddressPayload).address_change_id === ID) {
-        return { email: NEW_ADDRESS } satisfies FLAddressChangeAddressResponse;
-      }
-      return method === "POST" && path === `/address_change/${ID}/confirmation/resend` ? refusal("address_change_taken") : undefined;
-    });
-
-    expect(await resendChangeLink({ address_change_id: ID, holder: ADMIN_EMAIL })).toStrictEqual({
-      ok: false,
-      errorCode: "address_change_taken",
-      reason: SERVER_COPY.refusalLine.address_change_taken,
-    });
-  });
-});

@@ -9,7 +9,8 @@ describe("the chip on a pupil's match card", () => {
     expect(spielChipOf({ sonderereignis: "ausgefallen", starts: true })).toBe(undefined);
   });
 
-  it("names the bench of a pupil the line-up does not start", () => {
+  it("names the bench of a pupil the line-up does not start, and nothing while none names them", () => {
     expect(spielChipOf({ sonderereignis: null, starts: false })?.label).toBe(AREA_COPY.spieler.aufstellungPlace.bench);
+    expect(spielChipOf({ sonderereignis: null, starts: null })).toBeUndefined();
   });
 });

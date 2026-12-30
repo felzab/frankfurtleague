@@ -13,12 +13,14 @@ import type { Pair } from "@/core/format";
 import type {
   FLSonderereignis,
   FLSpielJoined,
+  FLSpielJoinedAdmin,
   FLSpielPageResponse,
   FLSpielQuelle,
   FLSpielSideStanding,
   FLSpielSideStandings,
   FLSpielTeamFieldJoined,
 } from "@/core/generated/client/types";
+import type { CardActRowProps } from "@/kit/Card";
 import type { ChipProps } from "@/kit/Chip";
 import type { Fact } from "@/kit/Facts";
 import type { PageTitle } from "@/kit/RailFrame";
@@ -134,6 +136,14 @@ function ergebnisOf(spiel: Played): Pick<SpielRowProps, "result"> {
 /** When a match is played, a day still to come promised for one alone that nothing befell. */
 export const whenOf = (spiel: Pick<FLSpielJoined, "date" | "time"> & Partial<Pick<FLSpielJoined, "sonderereignis">>): Copy =>
   spiel.date === null && spiel.sonderereignis != null ? COPY.spielplan.neverDated : COPY.spielplan.when(dayOf(spiel.date), timeOf(spiel.time));
+
+/** A match as a row of an administrator's page, leading to its editor. */
+export const adminSpielRow = (spiel: FLSpielJoinedAdmin): CardActRowProps & { id: string } => ({
+  id: spiel.id,
+  href: ROUTES.adminSpiel.path(spiel.saison_id, spiel.id),
+  name: adminSpielName(spiel),
+  line: whenOf(spiel),
+});
 
 /**
  * The match editor's Vorschau: the match as it is stored, its pairing, when it is played and its result, else that none

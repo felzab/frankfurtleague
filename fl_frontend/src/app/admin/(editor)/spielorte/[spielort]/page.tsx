@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { boxRulesOf } from "@/core/action";
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { ROUTES } from "@/core/routes";
-import { adminSpielName, whenOf } from "@/features/spiele/blocks";
+import { adminSpielRow } from "@/features/spiele/blocks";
 import { getSpielort } from "@/features/spielorte/queries";
 import { adminIdParamOf } from "@/shared/utils/adminRead";
 import { pageMetadata } from "@/shared/utils/metadata";
@@ -13,8 +13,6 @@ import { saveSpielort } from "./saveSpielort";
 import { SpielortEditor } from "./SpielortEditor";
 import { valuesOf } from "./spielortValues";
 
-import type { FLSpielJoinedAdmin } from "@/core/generated/client/types";
-import type { CardActRowProps } from "@/kit/Card";
 import type { Metadata } from "next";
 
 type Props = PageProps<"/admin/spielorte/[spielort]">;
@@ -31,16 +29,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   );
 }
 
-/** A match still to come at the venue, leading to its editor. */
-function spielRow(spiel: FLSpielJoinedAdmin): CardActRowProps & { id: string } {
-  return {
-    id: spiel.id,
-    href: ROUTES.adminSpiel.path(spiel.saison_id, spiel.id),
-    name: adminSpielName(spiel),
-    line: whenOf(spiel),
-  };
-}
-
 export default async function SpielortEditorPage({ params }: Props) {
   const found = await findSpielort(params);
   if (found === null) notFound();
@@ -53,7 +41,7 @@ export default async function SpielortEditorPage({ params }: Props) {
       retired={spielort.inactive_since !== null}
       // The retirement's own refusal, its matches listed above it.
       {...(found.spiele.length === 0 ? {} : { locked: ADMIN_COPY.spieleToComeLocked })}
-      spiele={found.spiele.map(spielRow)}
+      spiele={found.spiele.map(adminSpielRow)}
     />
   );
 }

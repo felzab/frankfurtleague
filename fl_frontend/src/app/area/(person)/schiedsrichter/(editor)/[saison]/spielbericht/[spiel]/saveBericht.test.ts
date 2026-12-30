@@ -77,7 +77,7 @@ describe("the report's save", () => {
       ["GET", `/spielberichte/spiele/${SPIEL_ID}`],
       ["PUT", `/spielberichte/spiele/${SPIEL_ID}`],
     ]);
-    expect(sentPayload()?.version).toBe(3);
+    expect(sentPayload()).toMatchObject({ version: 3, bericht: { remarks: "Zehn Minuten zu spät" } });
   });
 });
 
@@ -112,6 +112,7 @@ describe("each row the save sends", () => {
       { side: "team2", spieler_id: LENA, minute: "58", eigentor: true },
     ]);
     expect(sentPayload()?.bericht.cards).toStrictEqual([{ side: "team2", spieler_id: LENA, minute: "40", colour: "gelb" }]);
+    expect(sentPayload()?.bericht.remarks).toBe("Pünktlich");
   });
 
   it("sends no row whose player is not chosen, saying so on that row's box", async () => {

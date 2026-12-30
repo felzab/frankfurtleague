@@ -24,7 +24,7 @@ const SaveSchiedsrichter = z.object({
     .object({
       first_name: shape.first_name.options[0],
       last_name: shape.last_name.options[0],
-      email: blankIsNull(kontakt.email),
+      email: kontakt.email,
       phone: blankIsNull(kontakt.phone),
       // The empty choice is a referee of no club.
       team_id: blankIsNull(shape.team_id),

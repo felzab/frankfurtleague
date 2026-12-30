@@ -6,6 +6,7 @@ import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { serveBackend } from "@/test-support/backend";
 import { signedInRequest } from "@/test-support/session";
+import { SPIEL } from "@/test-support/spielFixtures";
 
 import type { FLAccountSchiedsrichterEinwilligung, FLSchiedsrichterSpiel } from "@/core/generated/client/types";
 import type { CalloutProps } from "@/kit/Callout";
@@ -30,38 +31,13 @@ serveBackend(({ method, path }) => {
 signedInRequest({ email: "pia@example.org", records: { schiedsrichter: [{ schiedsrichter_id: "5f00000000000000000000ee" }] } });
 const { SchiedsrichterOverview } = await import("./SchiedsrichterOverview");
 
-const side = (name: string, team_id: string) => ({
-  team_id,
-  name,
-  shorthand: name.slice(0, 3).toUpperCase(),
-  gruppe: "A" as const,
-  logo_id: null,
-  exited: null,
-  tore: null,
-});
-
 /** A booking still to answer, a fixture to come of the group phase's first matchday; each case moves what it is about. */
 const spiel = (overrides: Partial<FLSchiedsrichterSpiel>): FLSchiedsrichterSpiel => ({
-  id: "5f0000000000000000000001",
-  spiel_nr: 1,
-  saison_id: "2027",
-  saison_phase: "gruppenphase",
-  spieltag_id: "5f0000000000000000000d01",
+  ...SPIEL,
   spieltag_position: 1,
   count_spieltage_in_phase: 3,
-  team1: side("Ahorn", "5f0000000000000000000a01"),
-  team2: side("Eiche", "5f0000000000000000000a02"),
-  team1_quelle: null,
-  team2_quelle: null,
   date: "2026-11-17",
   time: "17:00",
-  spielort: null,
-  schiedsrichter: null,
-  ergebnis: null,
-  elfmeterschiessen: null,
-  sonderereignis: null,
-  ansetzung_confirmed: null,
-  for_third_place: false,
   spielbestaetigung_id: "5f0000000000000000000b01",
   state: "valid",
   officiates: true,

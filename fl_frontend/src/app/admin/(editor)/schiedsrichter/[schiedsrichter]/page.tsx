@@ -11,7 +11,7 @@ import { deliveryChip } from "@/features/outbox/deliveryChip";
 import { getSchiedsrichterById } from "@/features/schiedsrichter/queries";
 import { schiedsrichterChip } from "@/features/schiedsrichter/schiedsrichterChip";
 import { schiedsrichterName } from "@/features/schiedsrichter/schiedsrichterName";
-import { adminSpielName, whenOf } from "@/features/spiele/blocks";
+import { adminSpielRow } from "@/features/spiele/blocks";
 import { schiedsrichterTeamOptions } from "@/features/teams/options";
 import { adminIdParamOf } from "@/shared/utils/adminRead";
 import { pageMetadata } from "@/shared/utils/metadata";
@@ -22,8 +22,7 @@ import { SchiedsrichterEditor } from "./SchiedsrichterEditor";
 import { valuesOf } from "./schiedsrichterValues";
 
 import type { Copy } from "@/core/copy";
-import type { FLSchiedsrichterSingleResponse, FLSpielJoinedAdmin } from "@/core/generated/client/types";
-import type { CardActRowProps } from "@/kit/Card";
+import type { FLSchiedsrichterSingleResponse } from "@/core/generated/client/types";
 import type { ChipProps } from "@/kit/Chip";
 import type { Fact } from "@/kit/Facts";
 import type { Metadata } from "next";
@@ -110,21 +109,11 @@ export default async function SchiedsrichterEditorPage({ params }: Props) {
       seen={seenFacts(found)}
       confirmation={confirmationFacts(found)}
       asking={asking}
-      bookings={found.bookings.map(bookingRow)}
+      bookings={found.bookings.map(adminSpielRow)}
       // The retirement's own refusal, its matches listed above it.
       danger={
         retired ? { kind: "reactivate" } : { kind: "retire", ...(found.bookings.length === 0 ? {} : { locked: ADMIN_COPY.spieleToComeLocked }) }
       }
     />
   );
-}
-
-/** A match still to come that books the referee, leading to its editor. */
-function bookingRow(spiel: FLSpielJoinedAdmin): CardActRowProps & { id: string } {
-  return {
-    id: spiel.id,
-    href: ROUTES.adminSpiel.path(spiel.saison_id, spiel.id),
-    name: adminSpielName(spiel),
-    line: whenOf(spiel),
-  };
 }

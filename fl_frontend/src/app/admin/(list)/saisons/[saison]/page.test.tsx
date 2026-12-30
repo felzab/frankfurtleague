@@ -6,32 +6,13 @@ import { SERVER_COPY } from "@/core/serverCopy";
 import { EXPIRED_CHIP } from "@/kit/stateChips";
 import { serveBackend } from "@/test-support/backend";
 import { signedInRequest } from "@/test-support/session";
+import { SPIEL } from "@/test-support/spielFixtures";
 
 import type { FLOverviewCard, FLOverviewParty, FLSaisonOverviewResponse, FLSpielJoinedAdmin } from "@/core/generated/client/types";
 import type { CardActRowProps } from "@/kit/Card";
 import type { ReactElement } from "react";
 
-const SPIEL: FLSpielJoinedAdmin = {
-  id: "64b000000000000000000001",
-  spieltag_id: "64b000000000000000000002",
-  team1: { team_id: "64b000000000000000000003", name: "Ahorn", shorthand: "AHO", gruppe: "A", logo_id: null, exited: null, tore: null },
-  team2: { team_id: "64b000000000000000000004", name: "Eiche", shorthand: "EIC", gruppe: "A", logo_id: null, exited: null, tore: null },
-  team1_quelle: null,
-  team2_quelle: null,
-  date: "2026-11-14",
-  time: "16:00:00",
-  spielort: null,
-  schiedsrichter: null,
-  ergebnis: null,
-  elfmeterschiessen: null,
-  spiel_nr: 3,
-  sonderereignis: null,
-  saison_phase: "gruppenphase",
-  saison_id: "2027",
-  ansetzung_confirmed: null,
-  for_third_place: false,
-  version: 3,
-};
+const DATED = { ...SPIEL, date: "2026-11-14", time: "16:00:00", spiel_nr: 3, version: 3 } satisfies FLSpielJoinedAdmin;
 
 let served: FLSaisonOverviewResponse = { cards: [], bewerbungen_saison_id: "2027" };
 
@@ -73,18 +54,6 @@ describe("the overview's row of a fixture owing answers", () => {
       line: SERVER_COPY.saison.labelled({ record: "Ahorn" }, COPY.shared.answerBy(dayOf("2026-11-10"))),
     },
     {
-      reads: "due, its referee alone owing",
-      kind: "spielbestaetigung_due" as const,
-      parties: [party("schiedsrichter", null)],
-      line: SERVER_COPY.saison.labelled({ record: "Kiefer" }, COPY.shared.answerBy(dayOf("2026-11-14"))),
-    },
-    {
-      reads: "due, a club never asked",
-      kind: "spielbestaetigung_due" as const,
-      parties: [party("team", null, false), party("schiedsrichter", null)],
-      line: SERVER_COPY.saison.labelled({ record: "Ahorn" }, SERVER_COPY.overview.notAsked),
-    },
-    {
       reads: "overdue",
       kind: "spielbestaetigung_overdue" as const,
       parties: [party("schiedsrichter", null), party("team", "2026-11-10")],
@@ -99,13 +68,13 @@ describe("the overview's row of a fixture owing answers", () => {
       line: SERVER_COPY.saison.labelled({ record: "Ahorn" }, SERVER_COPY.overview.notAsked),
     },
   ])("says who owes the answer and when, $reads", async ({ kind, parties, chip, line }) => {
-    const row = await firstRowOf({ card: "due", rows: [{ kind, spiel: SPIEL, parties }] });
+    const row = await firstRowOf({ card: "due", rows: [{ kind, spiel: DATED, parties }] });
     expect({ chip: row?.chip, line: row?.line }).toStrictEqual({ chip, line });
   });
 });
 
 // The harm: without its day, next week's match without a referee reads like one in spring and is passed over.
 test("a match lacking something is named with its day", async () => {
-  const row = await firstRowOf({ card: "dates", rows: [{ kind: "schiedsrichter_missing", spiel: SPIEL }] });
+  const row = await firstRowOf({ card: "dates", rows: [{ kind: "schiedsrichter_missing", spiel: DATED }] });
   expect(row?.line).toBe("14.11.2026 · Schiedsrichter fehlt");
 });

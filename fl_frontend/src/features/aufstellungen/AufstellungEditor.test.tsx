@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { lineOf } from "@/core/copy";
 import { COPY } from "@/core/copy/shared";
 import { renderUnderNext } from "@/test-support/nextContexts";
+import { atRailWidth } from "@/test-support/railWidth";
 
 import { AufstellungEditor } from "./AufstellungEditor";
 import { AUFSTELLUNG_WORDS } from "./spieler";
@@ -28,8 +29,7 @@ const spieler = (nummer: number): AufstellungSpieler => ({
 
 beforeEach(() => {
   sent.length = 0;
-  // A rail's width, where a spot's list opens as a pop-over: jsdom has none of the observers the phone's sheet uses.
-  vi.spyOn(window, "matchMedia").mockImplementation((media) => Object.assign(new EventTarget(), { media, matches: true }) as MediaQueryList);
+  atRailWidth();
 });
 
 function renderEditor() {

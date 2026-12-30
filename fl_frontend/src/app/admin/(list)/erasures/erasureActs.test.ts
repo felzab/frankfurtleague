@@ -1,4 +1,4 @@
-import { assert, beforeEach, describe, expect, it, onTestFinished } from "vitest";
+import { assert, beforeEach, describe, expect, it } from "vitest";
 
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
@@ -36,7 +36,7 @@ const backend = serveBackend(({ method, path, body }) => {
   held.accountAtTheErasure = accounts().includes(ERASED);
   return held.refused ? refusal("own_address") : new Response(null, { status: 204 });
 });
-const { arriveAs, store } = signedInRequest();
+const { arriveAs, store, failStore } = signedInRequest();
 
 const { eraseAddress, readErasureCounts } = await import("./erasureActs");
 
@@ -68,25 +68,6 @@ const asked = async () => {
   assert(answer.ok);
   return answer.value.question;
 };
-
-/**
- * The in-memory store commits by writing each table back, so the account's table refusing its write fails the
- * deletion's commit, its message naming the address as a refused unique key's does.
- */
-function failTheCommit(): void {
-  const rows = store.user;
-  Object.defineProperty(store, "user", {
-    configurable: true,
-    enumerable: true,
-    get: () => rows,
-    set: () => {
-      throw new Error(`E11000 duplicate key error collection: user index: user_email_uidx dup key: { email: "${ERASED}" }`);
-    },
-  });
-  onTestFinished(() => {
-    Object.defineProperty(store, "user", { configurable: true, enumerable: true, writable: true, value: rows });
-  });
-}
 
 beforeEach(() => {
   held.view = NO_RECORDS;
@@ -148,7 +129,12 @@ describe("the erasure's two stores", () => {
   it("stays open on an account deletion of unknown outcome, logging no address", async () => {
     await accountAtTheErasedAddress();
     log.clear();
-    failTheCommit();
+    // Its message names the address, as a refused unique key's does.
+    failStore((operation, { model }) =>
+      operation === "delete" && model === "user"
+        ? new Error(`E11000 duplicate key error collection: user index: user_email_uidx dup key: { email: "${ERASED}" }`)
+        : undefined,
+    );
 
     // Not done: the dialog stands on this answer, and its press repeats the erasure, the one way to reach the account.
     expect(await press()).toStrictEqual({ ok: false, reason: SERVER_COPY.actAnswer.erasurePartial, warn: true });

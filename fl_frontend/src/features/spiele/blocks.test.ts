@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { COPY } from "@/core/copy/shared";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { austrittChip } from "@/features/teams/team";
+import { side, SPIEL } from "@/test-support/spielFixtures";
 
 import { flatSpielRowOf, headOf, outcomeFor, schiedsrichterOf, sonderereignisCalloutOf, spielRowOf, whenOf } from "./blocks";
 import { scoreOutcome } from "./ergebnis";
@@ -15,24 +16,13 @@ const HELMHOLTZ = "1".repeat(24);
 
 /** A group match between Goethe and Helmholtz, with the goals and the event a case gives it. */
 const spiel = (tore: readonly [number, number] | null, sonderereignis: FLSonderereignis | null = null): FLSpielJoined => ({
-  id: "2".repeat(24),
-  saison_id: "2027",
-  saison_phase: "gruppenphase",
-  spiel_nr: 1,
-  spieltag_id: "3".repeat(24),
+  ...SPIEL,
   date: "2027-03-13",
   time: "14:00",
   ergebnis: tore === null ? null : `${String(tore[0])}:${String(tore[1])}`,
-  elfmeterschiessen: null,
   sonderereignis,
-  ansetzung_confirmed: null,
-  for_third_place: false,
-  spielort: null,
-  schiedsrichter: null,
-  team1: { team_id: GOETHE, name: "Goethe", shorthand: "GOE", gruppe: "A", logo_id: null, exited: null, tore: tore?.[0] ?? null },
-  team2: { team_id: HELMHOLTZ, name: "Helmholtz", shorthand: "HEL", gruppe: "A", logo_id: null, exited: null, tore: tore?.[1] ?? null },
-  team1_quelle: null,
-  team2_quelle: null,
+  team1: side(GOETHE, "Goethe", { tore: tore?.[0] ?? null }),
+  team2: side(HELMHOLTZ, "Helmholtz", { tore: tore?.[1] ?? null }),
 });
 
 describe("how a match went for one of its clubs", () => {
@@ -87,7 +77,7 @@ describe("a match as a row", () => {
     const exited = "disqualifikation" as const;
     const left = {
       ...spiel(null),
-      team2: { team_id: HELMHOLTZ, name: "Helmholtz", shorthand: "HEL", gruppe: "A" as const, logo_id: null, exited, tore: null },
+      team2: side(HELMHOLTZ, "Helmholtz", { exited }),
     };
     const spieltag = { spieltag_position: 1, count_spieltage_in_phase: 3 };
     const head = headOf(left, spieltag, { team1: null, team2: null });
