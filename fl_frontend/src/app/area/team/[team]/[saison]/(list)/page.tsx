@@ -89,7 +89,7 @@ function costsOf({ kostenanteil }: FLTeamPanelSpielbestaetigung): Copy | null {
   return WORDS.costs(KOSTENBEITRAG_EUROS + mietpreis + (payment ?? 0), payment !== null);
 }
 
-/** Past its deadline the backend takes no answer, and a declined date waits on the league: neither carries an act. */
+/** Past its deadline the backend still takes an agreement, and a declined date waits on the league, so it carries no act. */
 function spielbestaetigungRow(
   row: FLTeamPanelSpielbestaetigung,
   team: string,
@@ -106,6 +106,20 @@ function spielbestaetigungRow(
     href: ROUTES.teamAufstellung.path(team, saison, row.spiel_id),
     name: spielName(ansetzung.team1_name, ansetzung.team2_name),
   };
+  const agree =
+    locked === undefined ? (
+      <PressAct
+        act={{ verb: "agree" }}
+        run={agreeSpielbestaetigung}
+        payload={{ id: row.spielbestaetigung_id }}
+      />
+    ) : (
+      <Button
+        variant="primary"
+        label={actLabel({ verb: "agree" })}
+        locked={locked}
+      />
+    );
   switch (row.state) {
     case "valid":
     case "vorschlag": {
@@ -116,19 +130,7 @@ function spielbestaetigungRow(
         line: line([when, vorschlag ?? spielortOf(ansetzung), costsOf(row), due]),
         acts: (
           <>
-            {locked === undefined ? (
-              <PressAct
-                act={{ verb: "agree" }}
-                run={agreeSpielbestaetigung}
-                payload={{ id: row.spielbestaetigung_id }}
-              />
-            ) : (
-              <Button
-                variant="primary"
-                label={actLabel({ verb: "agree" })}
-                locked={locked}
-              />
-            )}
+            {agree}
             <DeclineDialog
               id={row.spielbestaetigung_id}
               spiel={base.name}
@@ -144,7 +146,8 @@ function spielbestaetigungRow(
       return {
         ...base,
         chip: EXPIRED_CHIP,
-        line: line([when, spielortOf(ansetzung), TEAM.leagueDecides]),
+        line: line([when, spielortOf(ansetzung), costsOf(row), TEAM.leagueDecides]),
+        acts: agree,
       };
     case "declined":
       return {

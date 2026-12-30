@@ -148,8 +148,8 @@ unlocks a season frozen too early.
 
 - A team is asked about each match once a signatory has confirmed, and answers seven days before it,
   or by the end of the next day for one set later, the site's reading of „unverzüglich“
-  (`fl_backend/app/api/spielbestaetigungen/services.py :: deadline_of`). A referee answers until
-  kick-off.
+  (`fl_backend/app/api/spielbestaetigungen/services.py :: deadline_of`). A late yes still counts,
+  until kick-off, and a late no does not. A referee answers until kick-off.
 - The request states what the team pays, due seven days before the match, or within two days for one
   set later (`:: kostenanteil_of`). A share changed since is told again, once a referee is booked.
 - **Whoever was told of a match hears once what has changed since.** Each party's row holds the

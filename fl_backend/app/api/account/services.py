@@ -1,6 +1,6 @@
 """One module for every kind of own record, deciding from what the routers pass."""
 
-from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 from datetime import datetime
@@ -204,11 +204,18 @@ async def may_always_give(_session: AsyncClientSession) -> bool:
 
 async def judge_press(
     *,
-    blocks: Iterable[Mapping[str, Any]],
+    blocks: Collection[Mapping[str, Any]],
+    shown: Iterable[FLEinwilligungChoice],
     chosen: Mapping[FLEinwilligungChoice, bool],
     may_give: MayGive | None,
 ) -> None:
-    """Refuse a press granting where the record may not take a grant; `may_give` is `None` where it takes none."""
+    """Refuse a press from a page showing other consents than are stored, or granting where the record may not take a grant.
+
+    `may_give` is `None` where it takes none.
+    """
+
+    if set(shown) != {choice for choice in CHOICES if any(is_given(block, choice) for block in blocks)}:
+        raise APIError(HTTPStatus.CONFLICT, Code.CHOICES_STALE)
 
     if gives_anything(blocks=blocks, chosen=chosen) and (may_give is None or not await may_give()):
         raise APIError(HTTPStatus.FORBIDDEN, Code.GIVING_NOT_ALLOWED)
@@ -259,6 +266,7 @@ async def press_own_einwilligung(
 
         await judge_press(
             blocks=[saved],
+            shown=einwilligung_data.shown,
             chosen=chosen,
             may_give=None if may_give is None else partial(may_give, session),
         )
@@ -316,7 +324,12 @@ async def press_own_seats(
         held = {seat: row["kontakte"][seat] for seat in seats}
         blocks = {f"kontakte.{seat}.einwilligung": person["einwilligung"] for seat, person in held.items()}
 
-        await judge_press(blocks=blocks.values(), chosen=chosen, may_give=None if may_give is None else partial(may_give, session))
+        await judge_press(
+            blocks=blocks.values(),
+            shown=einwilligung_data.shown,
+            chosen=chosen,
+            may_give=None if may_give is None else partial(may_give, session),
+        )
 
         update = compose_press(blocks=blocks, chosen=chosen, at=at, text_version=einwilligung_data.text_version)
         if update is not None:

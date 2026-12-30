@@ -69,6 +69,7 @@ const SENT_AS_STORED = {
 const NOTHING_MOVED: FLPatchSpielDataResponse = {
   advanced_to: [],
   released_sides: [],
+  spieltag_ends: null,
   version: 4,
 };
 
@@ -168,14 +169,19 @@ describe("the match editor's save", () => {
     expect(state.sent).toEqual([{ ...SENT_AS_STORED, time: "18:00:00", schiedsrichter: { schiedsrichter_id: null, payment: 25 } }]);
   });
 
-  // The note is the one place the person learns the write moved other fixtures.
-  it("names each other fixture once, a released side's among them, in its number's order", async () => {
+  // The note is the one place the person learns the write moved more than their match.
+  it("names each other fixture once, a released side's among them, in its number's order, and the matchday's new end", async () => {
     // One fixture both moved and released a side, and one only released it.
-    state.answer = { ...NOTHING_MOVED, advanced_to: [31, 12], released_sides: [12, 7] } satisfies FLPatchSpielDataResponse;
+    state.answer = {
+      ...NOTHING_MOVED,
+      advanced_to: [31, 12],
+      released_sides: [12, 7],
+      spieltag_ends: "2027-03-21",
+    } satisfies FLPatchSpielDataResponse;
 
     const answer = await saveSpiel(saving({ time: "18:00:00" }));
 
-    expect(answer).toEqual({ ok: true, value: 4, note: ADMIN_COPY.spiel.alsoChanged([7, 12, 31]) });
+    expect(answer).toEqual({ ok: true, value: 4, note: ADMIN_COPY.spiel.alsoMoved([7, 12, 31], "2027-03-21") });
   });
 
   it("sends no goals and no shoot-out with an event that leaves the match without a typed result", async () => {

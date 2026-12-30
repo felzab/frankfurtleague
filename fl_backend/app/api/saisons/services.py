@@ -6,7 +6,6 @@ from typing import Any
 from app.api.bewerbungen.services import form_window_state
 from app.api.saisons.schedule import knockout_phases_for, qualifier_count, schedule_for
 from app.api.saisons.schemas import (
-    FIRST_SAISON_YEAR,
     MAX_TEAMS_PER_GRUPPE,
     MIN_TEAMS_PER_GRUPPE,
     FLLandingOpeningSpiel,
@@ -239,12 +238,6 @@ def compose_stages(
     )
 
 
-def next_saison_id(newest_id: str | None) -> str:
-    """The id the create mints: the year after the newest stored season's, or the league's first where none is stored."""
-
-    return str(FIRST_SAISON_YEAR) if newest_id is None else str(int(newest_id) + 1)
-
-
 def find_saison_create_refusal(*, future_stands: bool) -> APIError | None:
     """`create_saison_future_stands`, with no path: a planned season stands, so the next one is already made."""
 
@@ -252,6 +245,26 @@ def find_saison_create_refusal(*, future_stands: bool) -> APIError | None:
         return None
 
     return APIError(HTTPStatus.CONFLICT, Code.CREATE_SAISON_FUTURE_STANDS)
+
+
+def find_saison_year_refusal(*, start_date: str, end_date: str, first_year: int, last_year: int) -> tuple[FieldFault, ...]:
+    """`saison_outside_year` on each day outside these years.
+
+    A season's id is the year it is played in, and what belongs to it is deleted by that year, so its two days stand in it.
+    """
+
+    def fault(box: str, bounds: dict[str, Bound]) -> FieldFault:
+        return FieldFault(path=(box,), code=Code.SAISON_OUTSIDE_YEAR, status=HTTPStatus.UNPROCESSABLE_CONTENT, bounds=bounds)
+
+    earliest, latest = f"{first_year}-01-01", f"{last_year}-12-31"
+
+    return faults_of(
+        (
+            fault("start_date", {"earliest": earliest}) if start_date < earliest else None,
+            fault("start_date", {"latest": latest}) if start_date > latest else None,
+            fault("end_date", {"latest": latest}) if end_date > latest else None,
+        )
+    )
 
 
 def find_saison_start_refusal(*, stored_start_date: str, proposed_start_date: str, taken_place: bool) -> FieldFault | None:

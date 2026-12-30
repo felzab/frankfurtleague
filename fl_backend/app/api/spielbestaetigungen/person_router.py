@@ -135,7 +135,11 @@ async def post_schiedsrichter_answer(
         )
         # One snapshot with the row, and the fixture is removed with its rows in one transaction.
         assert ansetzung_state is not None
-        refuse(find_unanswerable_refusal(spielbestaetigung_raw=row, ansetzung_state=ansetzung_state, now=germany_now))
+        refuse(
+            find_unanswerable_refusal(
+                spielbestaetigung_raw=row, ansetzung_state=ansetzung_state, declines=answer_data.answer == "declined", now=germany_now
+            )
+        )
 
         await patch_one_in_db(
             collection=spielbestaetigungen_collection,
@@ -218,7 +222,11 @@ async def post_team_answer(
         # One snapshot with the row, and the fixture is removed with its rows in one transaction.
         assert ansetzung_state is not None
 
-        refuse(find_unanswerable_refusal(spielbestaetigung_raw=row, ansetzung_state=ansetzung_state, now=germany_now))
+        refuse(
+            find_unanswerable_refusal(
+                spielbestaetigung_raw=row, ansetzung_state=ansetzung_state, declines=answer_data.answer == "declined", now=germany_now
+            )
+        )
 
         if vorschlag is not None:
             stored = FLSpiel.model_validate(ansetzung_state.spiel)

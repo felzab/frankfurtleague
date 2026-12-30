@@ -1686,8 +1686,7 @@ export const getSaisonsGetSaisonsAdminUrl = () => {
 /**
  * Every season, the newest first and the `future` ones included, each with its start, play and decision states and its counts.
  *
- * `next_saison_id` is the id the next create mints, and `refusals.create` the code that create would be refused with
- * now, or null.
+ * `refusals.create` is the code a create would be refused with now, or null.
  * @summary Every Saison for the admin surfaces
  */
 export const saisonsGetSaisonsAdmin = async (options?: Parameters<typeof adminKeyTransport>[1]): Promise<FLSaisonsAdminListResponse> => {
@@ -1704,7 +1703,7 @@ export const getSaisonsPostSaisonUrl = () => {
 /**
  * Create the next season, always `future`, from its two days.
  *
- * Its id follows the newest stored season's and its rules carry on from it, its two windows start closed, and a league
+ * Its id is their year, after every stored season's, its rules carry on from the newest, its two windows start closed, and a league
  * holds at most one planned season.
  * @summary Create a Saison
  */

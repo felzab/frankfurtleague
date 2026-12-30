@@ -59,14 +59,13 @@ const HEAD: TableHead = {
 };
 
 export default async function SaisonsPage() {
-  const { saisons, next_saison_id, refusals } = await getAdminSaisons();
-  const next = COPY.shared.saisonName(next_saison_id);
+  const { saisons, refusals } = await getAdminSaisons();
   return (
     <ListPage
       head={{ scope: "area", title: { route: "adminSaisons" } }}
       create={{
-        title: COPY.shared.withObject(next, "create"),
-        act: { verb: "create", object: next },
+        title: COPY.shared.withObject(COPY.shared.saison, "create"),
+        act: { verb: "create", object: COPY.shared.saison },
         run: createSaison,
         rules: boxRulesOf(createSaison),
         // Read newest first, the order `getAdminSaisons` serves.

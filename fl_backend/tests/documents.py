@@ -1,7 +1,7 @@
 """The stored shapes both tiers build from, plain functions, since the runner a case enters and a module's corpus take no fixture."""
 
 import copy
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Any, Final, TypeAliasType, get_args
 from zoneinfo import ZoneInfo
@@ -79,16 +79,20 @@ def person_choices(**given: bool) -> dict[Any, bool]:
     return {**dict.fromkeys(FLPersonChoices.model_fields, False), **given}
 
 
-def person_press(text_version: str, **moved: bool) -> dict[str, Any]:
-    """A press on a pupil's or a referee's record as the page sends one: the choices `moved`, and null for every other."""
+def person_press(text_version: str, *, shown: Iterable[str] = ("website_name",), **moved: bool) -> dict[str, Any]:
+    """A press on a pupil's or a referee's record as the page sends one, drawn over `shown` and what the press takes back."""
 
-    return {**dict.fromkeys(FLPersonChoices.model_fields), **moved, "text_version": text_version}
+    return {**dict.fromkeys(FLPersonChoices.model_fields), **moved, "shown": _shown(shown, moved), "text_version": text_version}
 
 
-def seat_press(**moved: bool) -> dict[str, Any]:
-    """A press on a person's seats as the page sends one."""
+def seat_press(*, shown: Iterable[str] = (), **moved: bool) -> dict[str, Any]:
+    """A press on a person's seats as the page sends one, drawn over `shown` and what the press takes back."""
 
-    return {**dict.fromkeys(FLSeatChoices.model_fields), **moved, "text_version": SEAT_TEXT_VERSION}
+    return {**dict.fromkeys(FLSeatChoices.model_fields), **moved, "shown": _shown(shown, moved), "text_version": SEAT_TEXT_VERSION}
+
+
+def _shown(shown: Iterable[str], moved: Mapping[str, bool]) -> list[str]:
+    return sorted({*shown, *(choice for choice, value in moved.items() if not value)})
 
 
 def confirmed_instant(tag: str) -> str:

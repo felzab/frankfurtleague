@@ -6,7 +6,7 @@ import { action, blankIsNull, fault, numberBox } from "@/core/action";
 import { now } from "@/core/clock";
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
-import { dayIn } from "@/core/format";
+import { dayIn, dayOf } from "@/core/format";
 import { spielePatchSpiel } from "@/core/generated/client/sdk";
 import { SpielePatchSpielBody, SpielePatchSpielParams } from "@/core/generated/zod/inputs";
 import { sweepBehindTheResponse } from "@/features/spielbestaetigungen/sweep";
@@ -160,6 +160,8 @@ export const saveSpiel = action({
     const today = dayIn(now());
     if (read.spiel.date === today || payload.date === today || changed.length > 0) sweepBehindTheResponse();
 
-    return changed.length === 0 ? { ok: true, value } : { ok: true, value, note: ADMIN_COPY.spiel.alsoChanged(changed) };
+    const spieltagEnds = dayOf(written.spieltag_ends);
+    if (changed.length === 0 && spieltagEnds === null) return { ok: true, value };
+    return { ok: true, value, note: ADMIN_COPY.spiel.alsoMoved(changed, spieltagEnds) };
   },
 });

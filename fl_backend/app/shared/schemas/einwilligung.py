@@ -73,9 +73,18 @@ class FLEinwilligungEvidenceSet(BaseReadModel):
     whatsapp: FLEinwilligungEvidence | FLEinwilligungMailWithdrawal | None = None
 
 
-# A press sends the choices its person moved and null for every other, so a page drawn before a withdrawal in another
-# tab grants nothing back.
-class _PersonPressPayload(BasePayload):
+class _PressPayload(BasePayload):
+    """A press on a person's own consents: the choices they moved, null for every other, and what their page showed.
+
+    A page showing anything but what is stored is refused, since a box left alone on it says nothing: it may show a
+    withdrawn consent still ticked, or one given, whose answer was lost, as never given.
+    """
+
+    # The choices the page showed as given.
+    shown: list[FLEinwilligungChoice]
+
+
+class _PersonPressPayload(_PressPayload):
     website_name: bool | None
     website_media: bool | None
     instagram_name: bool | None
@@ -94,7 +103,7 @@ class FLSchiedsrichterEinwilligungPayload(_PersonPressPayload):
     text_version: FLSchiedsrichterTextVersion
 
 
-class FLSeatEinwilligungPayload(BasePayload):
+class FLSeatEinwilligungPayload(_PressPayload):
     """A seat holder's press for every seat they hold on one row."""
 
     whatsapp: bool | None

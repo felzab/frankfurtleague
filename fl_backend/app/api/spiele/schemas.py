@@ -626,12 +626,13 @@ FLSpielbestaetigungParty = Annotated[FLSpielbestaetigungPartyTeam | FLSpielbesta
 
 
 class FLPatchSpielDataResponse(BaseReadModel):
-    """The numbers of every fixture the save moved beyond its own edit, and the fixture's `version` after it.
+    """What the save moved beyond its own edit, and the fixture's `version` after it.
 
     `advanced_to` numbers the fixtures the bracket resolution rewrote and `released_sides` those that gave up a side for
-    this Spieltag.
+    this Spieltag, and `spieltag_ends` is the Spieltag's new last day where the fixture's day moved it.
     """
 
     advanced_to: list[CustomSpielNr]
     released_sides: list[CustomSpielNr]
+    spieltag_ends: CustomOptionalDateString
     version: int

@@ -16,11 +16,11 @@ const { saveEinwilligung } = await import("./saveEinwilligung");
 
 const RECORD = "64b000000000000000000003";
 const BOXES: readonly Readonly<Record<string, string>>[] = [
-  { kind: "spieler", text_version: SPIELER_TEXT_VERSION, drawn: "website_name,website_media", website_name: "on", instagram_name: "on" },
-  { kind: "registrierung", registrierung_id: RECORD, text_version: SPIELER_TEXT_VERSION, drawn: "website_media" },
-  { kind: "schiedsrichter", schiedsrichter_id: RECORD, text_version: SCHIEDSRICHTER_TEXT_VERSION, drawn: "", website_media: "on" },
-  { kind: "seat", team_id: RECORD, saison_id: "2026", text_version: SEAT_TEXT_VERSION, drawn: "", whatsapp: "on" },
-  { kind: "bewerbung", bewerbung_id: RECORD, text_version: SEAT_TEXT_VERSION, drawn: "whatsapp" },
+  { kind: "spieler", text_version: SPIELER_TEXT_VERSION, shown: "website_name,website_media", website_name: "on", instagram_name: "on" },
+  { kind: "registrierung", registrierung_id: RECORD, text_version: SPIELER_TEXT_VERSION, shown: "website_media" },
+  { kind: "schiedsrichter", schiedsrichter_id: RECORD, text_version: SCHIEDSRICHTER_TEXT_VERSION, shown: "", website_media: "on" },
+  { kind: "seat", team_id: RECORD, saison_id: "2026", text_version: SEAT_TEXT_VERSION, shown: "", whatsapp: "on" },
+  { kind: "bewerbung", bewerbung_id: RECORD, text_version: SEAT_TEXT_VERSION, shown: "whatsapp" },
 ];
 
 /** The paths in the boxes' order, each kind's save under its own record. */
@@ -60,12 +60,19 @@ describe("Deine Einträge's consent saves, behind the account's guard", () => {
     expect(backend.sent, "the stale page saved the signed-in account's consents").toStrictEqual([]);
   });
 
-  /* The harm: a page drawn before a withdrawal in another tab gives the consent back, its box still ticked, though the
-     person moved another box. */
-  it("sends the boxes the person moved and leaves every other unanswered", async () => {
+  /* The harm: a page behind the stored consents gives one back or keeps one its person took away, where the write is not
+     told what the page showed. */
+  it("sends the boxes the person moved, every other unanswered, and what the page showed", async () => {
     expect(await saveEinwilligung(posted({ ...PUPIL_BOX, holder: PUPIL }))).toStrictEqual({ ok: true, value: undefined });
     expect(backend.sent.map(({ body }) => body)).toStrictEqual([
-      { website_name: null, website_media: false, instagram_name: true, instagram_media: null, text_version: SPIELER_TEXT_VERSION },
+      {
+        website_name: null,
+        website_media: false,
+        instagram_name: true,
+        instagram_media: null,
+        shown: ["website_name", "website_media"],
+        text_version: SPIELER_TEXT_VERSION,
+      },
     ]);
   });
 

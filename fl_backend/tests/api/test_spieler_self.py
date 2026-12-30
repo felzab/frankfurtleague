@@ -1,4 +1,4 @@
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Iterable
 from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Any
@@ -105,8 +105,8 @@ def _block(einwilligung: dict[str, Any]) -> dict[str, Any]:
     return {key: value for key, value in einwilligung.items() if key != EVIDENCE}
 
 
-def _payload(**moved: bool) -> dict[str, Any]:
-    return person_press(SPIELER_TEXT_VERSION, **moved)
+def _payload(*, shown: Iterable[str] = ("website_name",), **moved: bool) -> dict[str, Any]:
+    return person_press(SPIELER_TEXT_VERSION, shown=shown, **moved)
 
 
 def _person(email: str) -> StampedHeaders:
@@ -426,9 +426,9 @@ class TestTheEvidence:
 
 @pytest.mark.db
 class TestAStalePage:
-    """A press names the choices its person moved alone, so what another tab did to the rest stands."""
+    """A page showing other consents than are stored moves none, whichever way it is behind."""
 
-    async def test_a_page_served_before_a_withdrawal_elsewhere_leaves_it_standing(self, mongo_replica_set_url: str):
+    async def test_a_page_served_before_a_withdrawal_elsewhere_is_refused(self, mongo_replica_set_url: str):
         """Two tabs: the second withdraws the media consent, then the first, still showing it on, withdraws the name."""
 
         async with served(mongo_replica_set_url) as (http, database):
@@ -436,12 +436,22 @@ class TestAStalePage:
             await database[Collection.PICTURES].insert_one(picture_document("spieler", PUPIL_OID))
             withdrawn = await http.patch(PATCH_PATH, json=_payload(website_media=False), headers=_person(IDENTIFIER))
             photos = await database[Collection.PICTURES].count_documents({})
-            stale = await http.patch(PATCH_PATH, json=_payload(website_name=False), headers=_person(IDENTIFIER))
+            stale = await http.patch(PATCH_PATH, json=_payload(website_name=False, shown=["website_media"]), headers=_person(IDENTIFIER))
             after = await _records(database)
 
-        assert (withdrawn.status_code, stale.status_code, photos) == (204, 204, 0)
+        assert (withdrawn.status_code, photos) == (204, 0)
+        assert (stale.status_code, stale.json()["error_code"]) == (409, Code.CHOICES_STALE)
         held = after[PUPIL_OID]["einwilligung"]
-        assert (held["website_name"], held["website_media"]) == (False, False)
+        assert (held["website_name"], held["website_media"]) == (True, False)
+
+    async def test_a_box_left_empty_over_a_grant_whose_answer_was_lost_is_no_withdrawal_done(self, mongo_replica_set_url: str):
+        """The page never learnt that the name was saved, so its box, ticked and unticked again, reads as never moved."""
+
+        async with served(mongo_replica_set_url) as (http, database):
+            response, before, after, _ = await _press(http, database, IDENTIFIER, _payload(shown=[]))
+
+        assert (response.status_code, response.json()["error_code"]) == (409, Code.CHOICES_STALE)
+        assert after == before
 
     async def test_an_instagram_withdrawal_leaves_the_photo_on_the_website(self, mongo_replica_set_url: str):
         async with served(mongo_replica_set_url) as (http, database):

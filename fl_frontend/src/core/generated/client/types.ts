@@ -67,6 +67,7 @@ export const Code = {
   saison_span_below_spielplan: "saison_span_below_spielplan",
   spieltag_start_out_of_order: "spieltag_start_out_of_order",
   saison_start_taken_place: "saison_start_taken_place",
+  saison_outside_year: "saison_outside_year",
   registrierung_window_reaches_saison_start: "registrierung_window_reaches_saison_start",
   invitation_team_not_entered: "invitation_team_not_entered",
   choices_stale: "choices_stale",
@@ -3768,16 +3769,17 @@ export interface FLPatchSpielDataPayload {
 }
 
 /**
- * The numbers of every fixture the save moved beyond its own edit, and the fixture's `version` after it.
+ * What the save moved beyond its own edit, and the fixture's `version` after it.
  *
  * `advanced_to` numbers the fixtures the bracket resolution rewrote and `released_sides` those that gave up a side for
- * this Spieltag.
+ * this Spieltag, and `spieltag_ends` is the Spieltag's new last day where the fixture's day moved it.
  */
 export interface FLPatchSpielDataResponse {
   /** @items.exclusiveMinimum 0 */
   advanced_to: number[];
   /** @items.exclusiveMinimum 0 */
   released_sides: number[];
+  spieltag_ends: string | null;
   version: number;
 }
 
@@ -4514,14 +4516,9 @@ export interface FLSaisonsAdminRefusals {
 }
 
 /**
- * Every season, with the id the next create mints and why a create would be refused now.
+ * Every season, and why a create would be refused now.
  */
 export interface FLSaisonsAdminListResponse {
-  /**
-   * @minLength 4
-   * @maxLength 4
-   */
-  next_saison_id: string;
   refusals: FLSaisonsAdminRefusals;
   saisons: FLSaisonAdminListed[];
 }
@@ -4651,6 +4648,7 @@ export interface FLSchiedsrichterConfirmationViewValid {
 export interface FLSchiedsrichterEinwilligungPayload {
   instagram_media: boolean | null;
   instagram_name: boolean | null;
+  shown: FLEinwilligungChoice[];
   text_version: FLSchiedsrichterTextVersion;
   website_media: boolean | null;
   website_name: boolean | null;
@@ -4761,6 +4759,7 @@ export interface FLSchiedsrichterSweepResponse {
  */
 export interface FLSeatEinwilligungPayload {
   instagram_media: boolean | null;
+  shown: FLEinwilligungChoice[];
   text_version: FLSeatTextVersion;
   website_media: boolean | null;
   whatsapp: boolean | null;
@@ -5429,6 +5428,7 @@ export interface FLSpielerAnswer {
 export interface FLSpielerEinwilligungPayload {
   instagram_media: boolean | null;
   instagram_name: boolean | null;
+  shown: FLEinwilligungChoice[];
   text_version: FLSpielerTextVersion;
   website_media: boolean | null;
   website_name: boolean | null;
@@ -6185,6 +6185,7 @@ export const FieldCode = {
   spiel_outside_spieltag: "spiel_outside_spieltag",
   saison_span_below_spieltage: "saison_span_below_spieltage",
   saison_start_taken_place: "saison_start_taken_place",
+  saison_outside_year: "saison_outside_year",
   spieltag_outside_saison: "spieltag_outside_saison",
   spieltag_span_below_spiele: "spieltag_span_below_spiele",
   spieltag_start_out_of_order: "spieltag_start_out_of_order",

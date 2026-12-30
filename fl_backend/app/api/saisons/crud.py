@@ -1,11 +1,10 @@
-from collections.abc import Collection, Iterable, Mapping
+from collections.abc import Collection, Mapping
 from typing import Any, NamedTuple
 
 from pymongo.asynchronous.client_session import AsyncClientSession
 
 from app.api.bewerbungen.services import form_window_state, saison_takes_bewerbungen
 from app.api.saisons.schemas import FIRST_SAISON_RULES, FLSaisonRules
-from app.api.saisons.services import next_saison_id
 from app.api.spiele.schemas import FLSpielJoinedInternal, FLSpielJoinedInternalListAdapter
 from app.api.spiele.services import build_spiele_pipeline
 from app.core.crud import aggregate_many_from_db, pull_whole_from_db
@@ -15,20 +14,11 @@ CURRENT_SAISON_FILTER = {"status": "active"}
 
 
 class CreateState(NamedTuple):
-    """What the next create makes and judges: the id it mints, the rules it carries on, and whether a `future` season stands."""
+    """What the next create judges and carries on: the newest season's id, its rules, and whether a `future` season stands."""
 
-    saison_id: str
+    newest_id: str | None
     rules: FLSaisonRules
     future_stands: bool
-
-
-def listed_create_state(saisons_raw: Iterable[Mapping[str, Any]]) -> tuple[str, bool]:
-    """The id the next create mints and whether a `future` season stands, judged over every season already read."""
-
-    saisons = list(saisons_raw)
-    newest = max((str(raw["_id"]) for raw in saisons), default=None)
-
-    return next_saison_id(newest), any(raw["status"] == "future" for raw in saisons)
 
 
 async def pull_create_state(*, saisons_collection: ReadCollection, session: AsyncClientSession | None) -> CreateState:
@@ -38,7 +28,7 @@ async def pull_create_state(*, saisons_collection: ReadCollection, session: Asyn
     future = await saisons_collection.find_one({"status": "future"}, projection={"_id": 1}, session=session)
 
     return CreateState(
-        saison_id=next_saison_id(None if newest is None else str(newest["_id"])),
+        newest_id=None if newest is None else str(newest["_id"]),
         rules=FIRST_SAISON_RULES if newest is None else FLSaisonRules.model_validate(newest["rules"]),
         future_stands=future is not None,
     )

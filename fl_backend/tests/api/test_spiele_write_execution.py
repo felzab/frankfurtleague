@@ -632,11 +632,12 @@ class TestAPostponedSpiel:
 
         async with on_a_seeded_saison(mongo_replica_set_url, spiele=bracket_saison()) as (database, client):
             before = await database[Collection.SPIELTAGE].find_one({"_id": SPIELTAG_VIERTELFINALE})
-            await call_patch(database, client, VIERTELFINALE, await payload_for(database, VIERTELFINALE, date=later))
+            saved = await call_patch(database, client, VIERTELFINALE, await payload_for(database, VIERTELFINALE, date=later))
             after = await database[Collection.SPIELTAGE].find_one({"_id": SPIELTAG_VIERTELFINALE})
 
         assert before is not None and after is not None
         assert after == {**before, "end": later, "version": before["version"] + 1}
+        assert saved.spieltag_ends == later
 
 
 class TestAnElfmeterschiessenIsStoredAsItsCounts:

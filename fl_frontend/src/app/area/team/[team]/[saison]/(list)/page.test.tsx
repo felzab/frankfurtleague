@@ -202,12 +202,14 @@ describe("the costs of an open date", () => {
   });
 });
 
-// The backend refuses every answer to these, so a button on them would end on a refusal the person cannot repair.
-describe("a date the team cannot answer", () => {
-  it("carries no act past its deadline or once declined", async () => {
-    const rows = await spielbestaetigungen(spielbestaetigung({ state: "expired" }), spielbestaetigung({ state: "declined" }));
+// The backend refuses the rest, so a button for it would end on a refusal the person cannot repair.
+describe("a date past the team's own word", () => {
+  it("still takes the agreement past its deadline, and nothing once declined", async () => {
+    const [expired, declined] = await spielbestaetigungen(spielbestaetigung({ state: "expired" }), spielbestaetigung({ state: "declined" }));
+    renderUnderNext(expired?.acts as ReactElement);
 
-    expect(rows.map(({ acts }) => acts)).toStrictEqual([undefined, undefined]);
+    expect(screen.getAllByRole("button").map(({ textContent }) => textContent)).toStrictEqual([COPY.shared.verb.agree]);
+    expect(declined?.acts).toBeUndefined();
   });
 });
 

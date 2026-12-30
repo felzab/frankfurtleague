@@ -31,7 +31,7 @@ export type Entry = {
   readonly photo?: { readonly id: string | null; readonly isLocked: boolean };
 };
 
-/** The choices a record gives, the page's own reading, which its save tells the moved boxes by. */
+/** The choices a record gives, which its save tells the moved boxes by. */
 const givenIn = (einwilligung: Entry["einwilligung"]): string =>
   (Object.entries(einwilligung) as [FLEinwilligungChoice, boolean][]).flatMap(([choice, given]) => (given ? [choice] : [])).join(",");
 
@@ -50,7 +50,7 @@ export function EntriesBoxes({
         description={entry.description}
         act={{
           run: saveEinwilligung,
-          carry: { ...entry.carry, text_version: entry.textVersion, drawn: givenIn(entry.einwilligung), holder },
+          carry: { ...entry.carry, text_version: entry.textVersion, shown: givenIn(entry.einwilligung), holder },
           button: { label: COPY.shared.verb.save, variant: "primary" },
           done: COPY.shared.toast.done.save,
         }}>
@@ -58,7 +58,9 @@ export function EntriesBoxes({
           look="free"
           facts={entry.facts}
         />
+        {/* Keyed by what is stored: a refresh after a withdrawal elsewhere would keep its box ticked, and the next save give it back. */}
         <EinwilligungFields
+          key={givenIn(entry.einwilligung)}
           textVersion={entry.textVersion}
           held={{ given: entry.einwilligung, givable: entry.givable, opens: entry.opens }}
         />

@@ -644,7 +644,7 @@ class TestThePersonAnAdmissionNames:
             await patch_registrierung_einwilligung(
                 registrierung_id=registrierung_id,
                 einwilligung_data=FLSpielerEinwilligungPayload.model_validate(
-                    documents.person_press(SPIELER_TEXT_VERSION, website_media=False)
+                    documents.person_press(SPIELER_TEXT_VERSION, shown=[], website_media=False)
                 ),
                 identifier=FOLDED_EMAIL,
                 **wired(patch_registrierung_einwilligung, database),

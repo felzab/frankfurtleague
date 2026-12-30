@@ -120,6 +120,8 @@ class Code(StrEnum):
     # The start every start lock reads, fixed once a fixture of the season has taken place: moved after play, it would
     # reopen the rules, the swap and the replacement on a season somebody already played.
     SAISON_START_TAKEN_PLACE = auto()
+    # A season's id is its year, which the deletion of what belongs to it reckons by.
+    SAISON_OUTSIDE_YEAR = auto()
     REGISTRIERUNG_WINDOW_REACHES_SAISON_START = auto()
     INVITATION_TEAM_NOT_ENTERED = auto()
     # A consent press whose page was served choices that have moved since, one code for every record of the account page.
@@ -320,6 +322,7 @@ type FieldCode = Literal[
     Code.SPIEL_OUTSIDE_SPIELTAG,
     Code.SAISON_SPAN_BELOW_SPIELTAGE,
     Code.SAISON_START_TAKEN_PLACE,
+    Code.SAISON_OUTSIDE_YEAR,
     Code.SPIELTAG_OUTSIDE_SAISON,
     Code.SPIELTAG_SPAN_BELOW_SPIELE,
     Code.SPIELTAG_START_OUT_OF_ORDER,

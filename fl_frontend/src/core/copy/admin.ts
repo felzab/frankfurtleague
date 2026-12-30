@@ -31,7 +31,7 @@ import {
   VALID_UNTIL,
   waitWords,
 } from "../copy";
-import { formatEuro, formatInstantShort, formatList, formatNumber, formatPeriod } from "../format";
+import { formatDate, formatEuro, formatInstantShort, formatList, formatNumber, formatPeriod } from "../format";
 import { COPY } from "./shared";
 
 import type { Copy, Wait, Words } from "../copy";
@@ -244,8 +244,12 @@ export const ADMIN_COPY = catalogue({
     ansetzung: "Ansetzung",
     /** The choice declaring a match lost for a side, by that side's name. */
     spielverlust: (team: Words) => `Spielverlust ${textOf(team)}`,
-    /** Where the write moved other matches too, by their numbers. */
-    alsoChanged: (spiele: readonly number[]) => `Auch ${spieleNamed(spiele)} geändert`,
+    /** Where the write moved more than its match: other matches, by their numbers, and the matchday's last day. */
+    alsoMoved: (spiele: readonly number[], spieltagEnds: CalendarDay | null) =>
+      [
+        ...(spiele.length === 0 ? [] : [`Auch ${spieleNamed(spiele)} geändert`]),
+        ...(spieltagEnds === null ? [] : [`${COPY.spielplan.fact.spieltag} endet jetzt am ${formatDate(spieltagEnds)}`]),
+      ].join(", "),
 
     begegnung: "Begegnung",
     span: (start: CalendarDay | null, end: CalendarDay | null) => (start === null || end === null ? DATE_OPEN : formatPeriod(start, end)),

@@ -624,7 +624,7 @@ async def _save_moving_nothing(
         if not stamped:
             raise APIError(HTTPStatus.CONFLICT, Code.VERSION_STALE)
 
-    return FLPatchSpielDataResponse(advanced_to=[], released_sides=[], version=stored.version)
+    return FLPatchSpielDataResponse(advanced_to=[], released_sides=[], spieltag_ends=None, version=stored.version)
 
 
 async def _owe_the_award_notices(
@@ -774,5 +774,6 @@ async def save_spiel_in_session(
     return FLPatchSpielDataResponse(
         advanced_to=[advancement.spiel_nr for advancement in judged.advancements],
         released_sides=[release.spiel_nr for release in judged.releases],
+        spieltag_ends=judged.patched.date if judged.outlasts_spieltag and not unchanged else None,
         version=saved[VERSION_FIELD],
     )

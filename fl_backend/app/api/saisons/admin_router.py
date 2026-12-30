@@ -31,7 +31,6 @@ from app.api.registrierungen.services import saison_takes_registrierungen
 from app.api.saisons.crud import (
     count_spiele_by_saison,
     count_teams_by_saison,
-    listed_create_state,
     pull_create_state,
     pull_finale_by_saison,
 )
@@ -69,6 +68,7 @@ from app.api.saisons.services import (
     find_saison_past_refusal,
     find_saison_span_refusal,
     find_saison_start_refusal,
+    find_saison_year_refusal,
     find_shape_refusal,
     find_spielplan_refusal,
     find_undraw_refusal,
@@ -195,8 +195,7 @@ async def get_saisons_admin(
 ) -> FLSaisonsAdminListResponse:
     """Every season, the newest first and the `future` ones included, each with its start, play and decision states and its counts.
 
-    `next_saison_id` is the id the next create mints, and `refusals.create` the code that create would be refused with
-    now, or null.
+    `refusals.create` is the code a create would be refused with now, or null.
     """
 
     # Newest first, as every season list orders them: a season's id is its starting year.
@@ -208,8 +207,7 @@ async def get_saisons_admin(
         count_teams_by_saison(saison_teams_collection=saison_teams_collection, saison_ids=saison_ids),
         count_spiele_by_saison(spiele_collection=spiele_collection, saison_ids=saison_ids),
     )
-    next_saison_id, future_stands = listed_create_state(saisons_raw)
-    create_refusal = find_saison_create_refusal(future_stands=future_stands)
+    create_refusal = find_saison_create_refusal(future_stands=any(raw["status"] == "future" for raw in saisons_raw))
     saisons = [
         {
             **raw,
@@ -224,7 +222,6 @@ async def get_saisons_admin(
     return FLSaisonsAdminListResponse.model_validate(
         {
             "saisons": saisons,
-            "next_saison_id": next_saison_id,
             "refusals": FLSaisonsAdminRefusals(create=_code_of(create_refusal)),
         }
     )
@@ -445,7 +442,7 @@ async def post_saison(
 ) -> None:
     """Create the next season, always `future`, from its two days.
 
-    Its id follows the newest stored season's and its rules carry on from it, its two windows start closed, and a league
+    Its id is their year, after every stored season's, its rules carry on from the newest, its two windows start closed, and a league
     holds at most one planned season.
     """
 
@@ -454,7 +451,14 @@ async def post_saison(
         refuse(find_saison_create_refusal(future_stands=state.future_stands))
         refuse(find_shape_refusal(stored=None, proposed=state.rules))
         rules = find_rules_refusal(stored=None, proposed=state.rules, occupancy_by_gruppe={})
+        year = int(saison_data.start_date[:4])
         refuse_faults(
+            find_saison_year_refusal(
+                start_date=saison_data.start_date,
+                end_date=saison_data.end_date,
+                first_year=year if state.newest_id is None else int(state.newest_id) + 1,
+                last_year=year,
+            ),
             rules,
             # Behind the rules: the season's length is read off their schedule.
             find_saison_span_refusal(
@@ -471,12 +475,12 @@ async def post_saison(
                 "rules": state.rules.model_dump(mode="json"),
                 "bewerbung": None,
                 "registrierung": None,
-                "_id": state.saison_id,
+                "_id": str(year),
                 "status": "future",
             },
             session=session,
         )
-        await record_act(collection=saisons_collection, action="saison.created", saison_id=state.saison_id, session=session)
+        await record_act(collection=saisons_collection, action="saison.created", saison_id=str(year), session=session)
 
     await transact(db, enter_the_saison)
 
@@ -566,6 +570,9 @@ async def patch_saison(
         refuse_faults(
             # Listed first, so a start that cannot move leads the answer's code.
             find_saison_start_refusal(stored_start_date=stored_start_date, proposed_start_date=saison_data.start_date, taken_place=taken_place),
+            find_saison_year_refusal(
+                start_date=saison_data.start_date, end_date=saison_data.end_date, first_year=int(saison_id), last_year=int(saison_id)
+            ),
             rules,
             # Behind the rules: the season's length is read off their schedule.
             find_saison_span_refusal(

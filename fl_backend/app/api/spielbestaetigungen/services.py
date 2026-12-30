@@ -347,9 +347,9 @@ def team_state_of(
 ) -> FLSpielbestaetigungTeamState | None:
     """What a team's own pages show of its unclosed row: `state_of`'s state, or `None` where the row asks the team nothing."""
 
-    # Ahead of the pass's close, which takes the row off these pages: a lapsed row would read that the league decides,
-    # and an exit ends the question, which never lapsed.
-    if _reason_now(spielbestaetigung_raw=spielbestaetigung_raw, ansetzung_state=ansetzung_state, now=now) in {"spiel_decided", "austritt"}:
+    # Ahead of the pass's close, which takes the row off these pages: a lapsed row would offer a yes that the
+    # kick-off or the result refuses, and an exit ends the question, which never lapsed.
+    if _reason_now(spielbestaetigung_raw=spielbestaetigung_raw, ansetzung_state=ansetzung_state, now=now) in REASONS_A_LAPSE_PRECEDES:
         return None
 
     match state_of(spielbestaetigung_raw=spielbestaetigung_raw, ansetzung_state=ansetzung_state, now=now, vorschlag_open=vorschlag_open):
@@ -370,14 +370,20 @@ def schiedsrichter_state_of(
     return state
 
 
-def find_unanswerable_refusal(*, spielbestaetigung_raw: Mapping[str, Any], ansetzung_state: AnsetzungState, now: datetime) -> APIError | None:
-    """`unanswerable_refusal` unless the row is unanswered, unclosed, not due to be shut by the pass's next close and not past its deadline."""
+def find_unanswerable_refusal(
+    *, spielbestaetigung_raw: Mapping[str, Any], ansetzung_state: AnsetzungState, declines: bool, now: datetime
+) -> APIError | None:
+    """`unanswerable_refusal` unless the row is unanswered, unclosed and not due to be shut by the pass's next close.
+
+    Its deadline ends a club's decline alone: the league plans on what nobody declined, and an agreement is welcome
+    until the kick-off.
+    """
 
     if (
         spielbestaetigung_raw.get("answer") is None
         and spielbestaetigung_raw.get("closed") is None
         and _reason_now(spielbestaetigung_raw=spielbestaetigung_raw, ansetzung_state=ansetzung_state, now=now) is None
-        and not _past_deadline(spielbestaetigung_raw=spielbestaetigung_raw, now=now)
+        and not (declines and _past_deadline(spielbestaetigung_raw=spielbestaetigung_raw, now=now))
     ):
         return None
 

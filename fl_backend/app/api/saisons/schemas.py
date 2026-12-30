@@ -206,11 +206,6 @@ class FLSaisonAdminListed(_SaisonAdminStates):
     count_spiele: int = Field(ge=0)
 
 
-# The league's first season, the id a create mints where no season is stored. A literal because it is a fact about
-# this league's own history.
-FIRST_SAISON_YEAR: Final = 2026
-
-
 # The rules a league's first season starts from, where no season holds any to carry on: an editable starting value
 # and no hardcoded scoring, since the table always reads the season's stored rules.
 FIRST_SAISON_RULES: Final = FLSaisonRules(
@@ -227,8 +222,7 @@ FIRST_SAISON_RULES: Final = FLSaisonRules(
 )
 
 
-# The season's two days alone, the server naming the next season and giving it the newest season's rules, so no typed
-# year names one out of turn.
+# The season's two days alone: the server names the season by their year and gives it the newest season's rules.
 class FLPostSaisonPayload(_SaisonSpanPayload):
     pass
 
@@ -293,10 +287,9 @@ class FLSaisonsAdminRefusals(BaseReadModel):
 
 
 class FLSaisonsAdminListResponse(BaseReadModel):
-    """Every season, with the id the next create mints and why a create would be refused now."""
+    """Every season, and why a create would be refused now."""
 
     saisons: list[FLSaisonAdminListed]
-    next_saison_id: str = Field(min_length=SAISON_ID_LENGTH, max_length=SAISON_ID_LENGTH)
     refusals: FLSaisonsAdminRefusals
 
 

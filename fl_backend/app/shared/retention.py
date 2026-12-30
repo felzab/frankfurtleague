@@ -1,7 +1,7 @@
 def oldest_kept_saison_id(today: str) -> str:
     """The season before this calendar year's: what belongs to an older one is due, so a season's data ends with the year after it."""
 
-    # An id is its season's year in four ASCII digits, so ids compare as strings.
+    # An id is the year its season is played in (`saison_outside_year`), in four ASCII digits, so ids compare as strings.
     return str(int(today[:4]) - 1)
 
 

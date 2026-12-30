@@ -129,6 +129,7 @@ const PATTERNED = {
   spieltag_span_below_spiele: withinSpan,
   spieltag_start_out_of_order: withinSpan,
   saison_start_taken_place: withinSpan,
+  saison_outside_year: withinSpan,
   saison_ends_before_start: notBeforeStart,
   bewerbung_window_ends_before_start: notBeforeStart,
   spieltag_ends_before_start: notBeforeStart,

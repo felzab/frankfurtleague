@@ -22,9 +22,17 @@ import {
   TeamsPatchEinwilligungParams,
 } from "@/core/generated/zod/inputs";
 
-/** The choices the page showed as given, posted unseen, so a save sends the boxes the person moved and no other. */
+import type { FLEinwilligungChoice } from "@/core/generated/client/types";
+
+/**
+ * The choices the page showed as given, posted unseen: a save sends the boxes the person moved off them, and the write
+ * refuses a page showing anything but what is stored.
+ */
 const DRAWN = {
-  drawn: z.string().transform((given): ReadonlySet<string> => new Set(given.split(","))),
+  shown: z
+    .string()
+    .transform((given) => given.split(",").filter((choice) => choice !== ""))
+    .pipe(SpielerPatchEinwilligungBody.shape.shown),
   ...PAGE_HOLDER,
 };
 
@@ -56,14 +64,15 @@ const Einwilligung = z.discriminatedUnion("kind", [
   }),
 ]);
 
-/** `null` for a box left as the page drew it, so a page drawn before a withdrawal in another tab gives nothing back. */
-const movedIn = <Choice extends string, Label>(
+/** `null` for a box left as the page drew it. */
+const movedIn = <Choice extends FLEinwilligungChoice, Label>(
   boxes: Readonly<Record<Choice, unknown>>,
-  press: Readonly<Record<NoInfer<Choice>, boolean>> & { readonly drawn: ReadonlySet<string>; readonly text_version: Label },
+  press: Readonly<Record<NoInfer<Choice>, boolean>> & { readonly shown: FLEinwilligungChoice[]; readonly text_version: Label },
 ) => ({
   ...(Object.fromEntries(
-    (Object.keys(boxes) as Choice[]).map((choice) => [choice, press[choice] === press.drawn.has(choice) ? null : press[choice]]),
+    (Object.keys(boxes) as Choice[]).map((choice) => [choice, press[choice] === press.shown.includes(choice) ? null : press[choice]]),
   ) as Record<Choice, boolean | null>),
+  shown: press.shown,
   text_version: press.text_version,
 });
 

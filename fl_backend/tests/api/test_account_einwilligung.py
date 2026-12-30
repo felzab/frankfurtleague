@@ -1,6 +1,6 @@
 """The account page's read, and the press its person makes on each record it serves beside the pupil's."""
 
-from collections.abc import AsyncGenerator, Callable, Mapping
+from collections.abc import AsyncGenerator, Callable, Iterable, Mapping
 from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Any
@@ -120,8 +120,8 @@ def _block(einwilligung: dict[str, Any]) -> dict[str, Any]:
 AT = "2026-10-03T10:00:00+00:00"
 
 
-def _payload(**moved: bool) -> dict[str, Any]:
-    return person_press(SCHIEDSRICHTER_TEXT_VERSION, **moved)
+def _payload(*, shown: Iterable[str] = ("website_name",), **moved: bool) -> dict[str, Any]:
+    return person_press(SCHIEDSRICHTER_TEXT_VERSION, shown=shown, **moved)
 
 
 # The administrator whose save a case sends, one the suite's grants hold.
@@ -319,13 +319,18 @@ class TestARecordNotHeld:
         assert after == before
 
 
-async def _withdrawn_then_granted(http: AsyncClient, path: str, press: Callable[..., dict[str, Any]], email: str) -> tuple[int, str | None]:
-    """A media withdrawal, then a grant: the grant's status and code are the record's to answer."""
+async def _withdrawn_then_granted(
+    http: AsyncClient, path: str, press: Callable[..., dict[str, Any]], served_choices: Mapping[str, bool], email: str
+) -> tuple[int, str | None]:
+    """A media withdrawal, then a grant, each from the page as it then stands: the grant's status and code are the record's to answer."""
 
-    withdrawn = await http.patch(path, json=press(website_media=False), headers=_person(email))
+    shown = [choice for choice, given in served_choices.items() if given and choice != "website_media"]
+    before = [*shown, "website_media"] if served_choices["website_media"] else shown
+    moved = {"website_media": False} if served_choices["website_media"] else {}
+    withdrawn = await http.patch(path, json=press(shown=before, **moved), headers=_person(email))
     assert withdrawn.status_code == 204, withdrawn.text
 
-    granted = await http.patch(path, json=press(website_media=True), headers=_person(email))
+    granted = await http.patch(path, json=press(shown=shown, website_media=True), headers=_person(email))
 
     return granted.status_code, None if granted.status_code == 204 else granted.json()["error_code"]
 
@@ -350,11 +355,15 @@ class TestGivableIsTheGrantThePressTakes:
             outcomes: list[tuple[str, bool, tuple[int, str | None]]] = []
 
             for entry in body["schiedsrichter"]:
-                granted = await _withdrawn_then_granted(http, _schiedsrichter_path(entry["schiedsrichter_id"]), _payload, email)
+                granted = await _withdrawn_then_granted(
+                    http, _schiedsrichter_path(entry["schiedsrichter_id"]), _payload, entry["einwilligung"], email
+                )
                 outcomes.append((entry["schiedsrichter_id"], entry["givable"], granted))
 
             for seat in body["seats"]:
-                granted = await _withdrawn_then_granted(http, _seat_path(seat["team_id"], seat["saison_id"]), seat_press, email)
+                granted = await _withdrawn_then_granted(
+                    http, _seat_path(seat["team_id"], seat["saison_id"]), seat_press, seat["einwilligung"], email
+                )
                 outcomes.append((f"{seat['team_id']}/{seat['saison_id']}", seat["givable"], granted))
 
         assert outcomes, "the read served nothing, so nothing was compared"
@@ -430,7 +439,9 @@ async def _seat_press(
     """A press's response, and the rows before and after it."""
 
     stored = await _rows(database)
-    response = await http.patch(_seat_path(team_id, saison_id), json=seat_press(website_media=media), headers=_person(email))
+    response = await http.patch(
+        _seat_path(team_id, saison_id), json=seat_press(shown=["website_media"], website_media=media), headers=_person(email)
+    )
     return response, stored, await _rows(database)
 
 
@@ -498,7 +509,7 @@ class TestTheSeatsWhatsAppChoice:
     async def test_a_past_saisons_withdrawal_lands_on_every_held_seat_naming_the_grant_it_ended(self, mongo_replica_set_url: str):
         async with served(mongo_replica_set_url) as (http, database):
             await _whatsapp_on_every_held_seat(database)
-            body = seat_press(whatsapp=False)
+            body = seat_press(shown=["website_media"], whatsapp=False)
             response = await http.patch(_seat_path(TEAM_A_OID, PAST_SAISON), json=body, headers=_person(IDENTIFIER))
             after = await _rows(database)
 
@@ -536,7 +547,7 @@ class TestTheHoldersNotice:
         async with served(mongo_replica_set_url) as (http, database):
             await database[Collection.GRANTS].insert_many(grants_for_the_suite())
             await _whatsapp_on_every_held_seat(database)
-            body = seat_press(whatsapp=False)
+            body = seat_press(shown=["website_media"], whatsapp=False)
             response = await http.patch(_seat_path(TEAM_B_OID, ACTIVE_SAISON), json=body, headers=_person(IDENTIFIER))
             owed = await _owed_notices(database)
 
@@ -561,7 +572,7 @@ class TestTheHoldersNotice:
                 {"_id": PENDING_OID},
                 {"$set": {f"kontakte.{seat}.einwilligung.whatsapp": True for seat in ("trainer", "ansprechperson")}},
             )
-            body = seat_press(website_media=False)
+            body = seat_press(shown=["whatsapp"], website_media=False)
             response = await http.patch(_bewerbung_path(PENDING_OID), json=body, headers=_person(IDENTIFIER))
             owed = await _owed_notices(database)
 
@@ -789,7 +800,7 @@ class TestAPendingRegistrierung:
         async with served(mongo_replica_set_url) as (http, database):
             await _registrierungen(database)
             before = await _registrierung_docs(database)
-            body = person_press(SPIELER_TEXT_VERSION, website_name=False)
+            body = person_press(SPIELER_TEXT_VERSION, shown=["website_media"], website_name=False)
             response = await http.patch(_registrierung_path(REGISTRIERUNG_OWN), json=body, headers=_person(IDENTIFIER))
             after = await _registrierung_docs(database)
 
@@ -813,7 +824,7 @@ class TestAPendingRegistrierung:
         async with served(mongo_replica_set_url) as (http, database):
             await _registrierungen(database, website_name=False, website_media=False)
             before = await _registrierung_docs(database)
-            body = person_press(SPIELER_TEXT_VERSION, website_name=True)
+            body = person_press(SPIELER_TEXT_VERSION, shown=[], website_name=True)
             response = await http.patch(_registrierung_path(REGISTRIERUNG_OWN), json=body, headers=_person(IDENTIFIER))
             after = await _registrierung_docs(database)
 
@@ -864,7 +875,7 @@ class TestSeatsAnsweredApart:
     async def test_a_past_saisons_media_withdrawal_is_taken_and_leaves_each_seats_whatsapp_answer(self, mongo_replica_set_url: str):
         async with served(mongo_replica_set_url) as (http, database):
             await _seats_disagreeing(database)
-            body = seat_press(website_media=False)
+            body = seat_press(shown=["whatsapp"], website_media=False)
             response = await http.patch(_seat_path(TEAM_A_OID, PAST_SAISON), json=body, headers=_person(IDENTIFIER))
             after = await _rows(database)
 
@@ -884,7 +895,7 @@ class TestSeatsAnsweredApart:
     async def test_a_whatsapp_withdrawal_reaches_the_seat_that_held_it_alone(self, mongo_replica_set_url: str):
         async with served(mongo_replica_set_url) as (http, database):
             await _seats_disagreeing(database)
-            body = seat_press(whatsapp=False)
+            body = seat_press(shown=["website_media"], whatsapp=False)
             response = await http.patch(_seat_path(TEAM_A_OID, PAST_SAISON), json=body, headers=_person(IDENTIFIER))
             after = await _rows(database)
 

@@ -818,6 +818,7 @@ export const BewerbungenPatchEinwilligungParams = zod.object({
 export const BewerbungenPatchEinwilligungBody = zod
   .object({
     instagram_media: zod.union([zod.boolean(), zod.null()]),
+    shown: zod.array(zod.enum(["website_name", "website_media", "instagram_name", "instagram_media", "whatsapp"])),
     text_version: zod.literal("2027-01-kontakt-1"),
     website_media: zod.union([zod.boolean(), zod.null()]),
     whatsapp: zod.union([zod.boolean(), zod.null()]),
@@ -1462,6 +1463,7 @@ export const RegistrierungenPatchEinwilligungBody = zod
   .object({
     instagram_media: zod.union([zod.boolean(), zod.null()]),
     instagram_name: zod.union([zod.boolean(), zod.null()]),
+    shown: zod.array(zod.enum(["website_name", "website_media", "instagram_name", "instagram_media", "whatsapp"])),
     text_version: zod.literal("2027-01-spieler-1"),
     website_media: zod.union([zod.boolean(), zod.null()]),
     website_name: zod.union([zod.boolean(), zod.null()]),
@@ -1471,7 +1473,7 @@ export const RegistrierungenPatchEinwilligungBody = zod
 /**
  * Create the next season, always `future`, from its two days.
  *
- * Its id follows the newest stored season's and its rules carry on from it, its two windows start closed, and a league
+ * Its id is their year, after every stored season's, its rules carry on from the newest, its two windows start closed, and a league
  * holds at most one planned season.
  * @summary Create a Saison
  */
@@ -2053,6 +2055,7 @@ export const SchiedsrichterPatchEinwilligungBody = zod
   .object({
     instagram_media: zod.union([zod.boolean(), zod.null()]),
     instagram_name: zod.union([zod.boolean(), zod.null()]),
+    shown: zod.array(zod.enum(["website_name", "website_media", "instagram_name", "instagram_media", "whatsapp"])),
     text_version: zod.literal("2027-01-schiedsrichter-1"),
     website_media: zod.union([zod.boolean(), zod.null()]),
     website_name: zod.union([zod.boolean(), zod.null()]),
@@ -2426,6 +2429,7 @@ export const SpielerPatchEinwilligungBody = zod
   .object({
     instagram_media: zod.union([zod.boolean(), zod.null()]),
     instagram_name: zod.union([zod.boolean(), zod.null()]),
+    shown: zod.array(zod.enum(["website_name", "website_media", "instagram_name", "instagram_media", "whatsapp"])),
     text_version: zod.literal("2027-01-spieler-1"),
     website_media: zod.union([zod.boolean(), zod.null()]),
     website_name: zod.union([zod.boolean(), zod.null()]),
@@ -3115,6 +3119,7 @@ export const TeamsPatchEinwilligungParams = zod.object({
 export const TeamsPatchEinwilligungBody = zod
   .object({
     instagram_media: zod.union([zod.boolean(), zod.null()]),
+    shown: zod.array(zod.enum(["website_name", "website_media", "instagram_name", "instagram_media", "whatsapp"])),
     text_version: zod.literal("2027-01-kontakt-1"),
     website_media: zod.union([zod.boolean(), zod.null()]),
     whatsapp: zod.union([zod.boolean(), zod.null()]),

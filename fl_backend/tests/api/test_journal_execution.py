@@ -194,7 +194,7 @@ def declined(token: str) -> dict[str, str]:
 async def registrierung_withdrawal(http: AsyncClient, _database: AsyncDatabase) -> Any:
     return await http.patch(
         f"{V}/registrierungen/{REGISTRIERUNG_OID}/einwilligung",
-        json=person_press(SPIELER_TEXT_VERSION, website_name=False),
+        json=person_press(SPIELER_TEXT_VERSION, shown=["website_media"], website_name=False),
         headers=as_person(REGISTRANT),
     )
 
@@ -228,7 +228,7 @@ PRESSES: dict[str, tuple[Press, str, Collection, ObjectId, list[str]]] = {
     "a season seat's withdrawal": (
         lambda http, _database: http.patch(
             f"{V}/teams/{TEAM_OID}/saisons/{SAISON_ID}/einwilligung",
-            json=seat_press(whatsapp=False),
+            json=seat_press(shown=["website_media"], whatsapp=False),
             headers=as_person(PERSON),
         ),
         "withdrawal",
@@ -239,7 +239,7 @@ PRESSES: dict[str, tuple[Press, str, Collection, ObjectId, list[str]]] = {
     "a pending application seat's withdrawal": (
         lambda http, _database: http.patch(
             f"{V}/bewerbungen/{BEWERBUNG_OID}/einwilligung",
-            json=seat_press(website_media=False),
+            json=seat_press(shown=["whatsapp"], website_media=False),
             headers=as_person(PERSON),
         ),
         "withdrawal",
