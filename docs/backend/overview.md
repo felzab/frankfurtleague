@@ -54,8 +54,8 @@ since the session names it. **The tier is marked only where two tiers answer one
 address**, the administration's address then ending in `/admin`
 (`/aufstellungen/spiele/{spiel_id}/teams/{team_id}/admin` beside the seat holder's): FastAPI serves
 one route per method and path, and the first mounted would answer both. An id naming what the call
-addresses is a path segment, and a filter of a list a query
-([the decisions record](../decisions.md)'s **routing** line on a malformed id).
+addresses is a path segment, whose malformed id answers 404, and a filter of a list a query, which
+answers 422 (`fl_backend/tests/api/test_malformed_ids.py`).
 
 ## Write answers
 

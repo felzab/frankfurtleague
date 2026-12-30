@@ -228,7 +228,7 @@ _PRESSED_SEAT_FIELDS: Final = {
 
 
 class OwnWrite(Protocol):
-    """A kind's write of a press's move onto its found record; which count the write moves is the kind's (`docs/decisions.md`, versions)."""
+    """A kind's write of a press's move onto its found record; which count it moves is the kind's (`app/core/crud.py :: VERSION_FIELD`)."""
 
     def __call__(
         self, *, collection: AsyncCollection, db_filter: Mapping[str, Any], update: Mapping[str, Any], session: AsyncClientSession

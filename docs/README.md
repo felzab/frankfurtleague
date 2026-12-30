@@ -18,7 +18,7 @@ rest up when a question needs them.
 | [`writing.md`](writing.md)                                        | How a document, a name, a comment, a commit and a pull request are written; read before writing any of them          |
 | [`domain.md`](domain.md)                                          | How the league's data fits together and what a write is refused; read before changing stored data or a write's rules |
 | [`glossary.md`](glossary.md)                                      | What a German term means, and its name in the code                                                                   |
-| [`decisions.md`](decisions.md)                                    | What is deliberately never done                                                                                      |
+| [`decisions.md`](decisions.md)                                    | What is left out on purpose                                                                                          |
 | [`datenschutz.md`](datenschutz.md)                                | The record of processing under Art. 30 DSGVO, and the deletion concept                                               |
 | [`frontend/copy.md`](frontend/copy.md)                            | How a string a visitor reads is written                                                                              |
 | [`logging.md`](logging.md)                                        | How to follow one request through the logs                                                                           |

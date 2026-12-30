@@ -24,8 +24,8 @@ described in the map. No document outside `.claude/` addresses an agent.
 - **Spell every domain term as [the glossary](glossary.md) does**, and check it there before first
   writing it. A new term is a row of its tables: what it is and where it lives in the code. Only one
   easily mixed up with another gets an entry.
-- **A never is one line in [the decisions record](decisions.md)**, added in the commit that takes
-  it, whose body holds its date and argument; the line has no date.
+- **What is left out on purpose is one line in [the decisions record](decisions.md)**, added in the
+  commit that takes it, whose body holds its date and argument; the line has no date.
 - **A route's or a published model's docstring is its published description**: one or two sentences
   of what a caller may rely on. It names no source path or rule id, and never says how the code is
   built.
@@ -89,9 +89,10 @@ docstring another document names as the home of a fact or its reason.
 - **The scope is the area it changes**: `Frontend`, `Backend`, `Database`, `Docs`, `Ops` (images,
   nginx, the deploy), `CI` or `Repo` (the gate, the checks and `.claude/`), with `deps` behind it
   for its packages, several joined by `+`.
-- **The body is prose wrapped at about 76 characters**, one paragraph per area, led by its area. It
-  carries what the diff cannot: why, what was verified and how (with the exit code), where an
-  earlier assumption was wrong, and the alternative rejected. No emoji.
+- **The body is prose wrapped at about 76 characters.** Only where a change reaches several areas
+  does each have its paragraph, led by its area. It carries what the diff cannot: why, what was
+  verified and how (with the exit code), where an earlier assumption was wrong, and the alternative
+  rejected. No emoji.
 - **A pushed commit message is never rewritten.** The pull request body corrects a false claim.
 
 ## Pull requests

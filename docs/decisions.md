@@ -1,130 +1,67 @@
 # Decisions
 
-What this project never does, grouped by subject, a line closing on the harm it prevents in italics
-where one is recorded. Each clause after a line's key is a separate never, and a semicolon joins
-clauses that stand or fall together. A line changes only by a new decision of the owner, in the
-commit that makes the change.
+What this project leaves out on purpose, where neither a check nor the code beside it gives the
+reason. A line closes on the harm it prevents, in italics. One marked (owner) changes only by a new
+decision of the owner: tell them the line and your evidence. Any other changes where the evidence is
+better, in the commit that makes the change, and its pull request says so.
 
 ## The league
 
-- **bracket** — Store the bracket's German label; flag an override beside `quelle`. _The frontend
-  words every label, and a null `quelle` already marks a side set by hand._
-- **bracket** — Store a bracket fault; report a merely undecided placing. _A fault is derived on
-  each read, and an undecided placing is a running group's normal state._
-- **draw** — Hardcode the qualifier cap. _A knockout round added to the phases would leave a typed
-  cap wrong._
-- **placings** — Recurse the tiebreak chain; seed a placing the group can still change. _A placing
-  seeded early names the wrong team in the bracket once a later result overturns it._
+- **bracket** — Flag an override beside `quelle`. _A null `quelle` already marks a side set by
+  hand._
+- **labels** — Store or serve a German label, of a `Spieltag` or a side of the bracket. _The
+  frontend words every label._
 - **saisons** — Drop the rollover guard. _A closed season never reopens, so its unfinished fixtures
   would stay unplayed for good._
-- **spiele** — Denormalise season-scoped state into `spiele`. _A copy on each fixture goes stale
-  when the season's row changes._
-- **spiele** — Store a shoot-out's winner. _A stored winner can contradict the counts._
-- **spiele** — Refuse a `sonderereignis` that would overwrite its match's own result; delete another
-  match's result in a save. _A later result is removed on its own page, by a person who sees it._
+- **spiele** — Store what a read derives: the season's state on a match, a shoot-out's winner, a
+  bracket fault. _A copy goes stale, or contradicts what it was made from._
+- **spiele** — Refuse a `sonderereignis` that would overwrite a stored result. _The result a save
+  destroys is named to the administrator, who then decides._
 - **spiele** — Add a POST or a DELETE to `/spiele`. _The draw creates every fixture, and the bracket
   is wired to their numbers._
-- **spieler** — Widen a squad row's `position` or `stufe` past their `Literal`s. _A value outside
-  the set fails every read serving it._
-- **spieltage** — Refuse a manual pick as unqualified; field a team twice in a Spieltag. _A manual
-  side is usually a deliberate replacement, and no club plays two fixtures at once._
-- **spieltage** — Derive a `Spieltag`'s position rather than reading it; write one outside the draw;
-  store or serve its German label. _Fixtures are drawn against the stored place, and the frontend
-  words every label._
-- **spieltage** — Add a reorder endpoint; move the rollover off the season editor; re-sort the
-  matchday tabs. _The draw fixes each matchday's place, and a second order would disagree with it._
-- **swap** — Split the group swap into two writes; relax the move lock to serve it. _Half a swap, or
-  a looser lock, leaves a group's clubs and its fixtures disagreeing._
-- **swap** — Refuse a swap for anything beyond its pair, a departed club in it, a finished season
-  and the season's start. _Whatever is still to be played moves with the clubs, so nothing else can
-  break._
-- **teams** — Lift an exit, or mail anybody of a correction to one. _Its mails are out and the
-  club's open registrations deleted, which no press brings back._
-- **table** — Score or sort on `sonderereignis`. _A forfeit carries an event and an awarded result,
-  and that result counts._
+- **spieltage** — Refuse a side set by hand as unqualified. _It is usually a deliberate
+  replacement._
+- **spieltage** — Order the matchdays by anything but the place the draw stored: no reorder
+  endpoint, no tabs sorted anew. _A second order would disagree with the fixtures._
 
 ## The frontend
 
-- **admin** — Render a second `h1` on a page. _A second `h1` names the page twice in the outline a
-  screen reader walks._
-- **cache** — Fault staleness within the `minutes` lifetime after a change no save makes. _A
-  background pass or a hand edit clears no tag, and the lifetime is what bounds it._
-- **copy** — Word a field from anything but its patterns; explain why or how on a status line.
-  _Readers learn one phrase per job, and longer text wraps and shifts the page._
-- **forms** — Judge a typed field between keystrokes; return the editor to a dialog. _Judging
-  mid-typing raises errors, and a page gives every record an address to return to._
-- **forms** — Confirm a clean save; raise the dialog on `info`. _A dialog on every save is clicked
-  past, the warnings it exists for included._
-- **motion** — Stop a loading indicator under reduced motion. _A frozen indicator tells the reader
-  the wait has stopped._
-- **pages** — Remove the `await connection()` from a session read, from `runWithIncomingTrace` or
-  ahead of a cached read a render reaches before any request value. _The build would read the
-  backend, and a prefetched shell would carry what a session decides._
-- **saisons** — Offer in the form wiring the write path refuses. _A choice the save refuses fails
-  only after the form is filled._
-- **spiele** — Write from the „Spiele“ list; save a match outside `saveSpiel`. _The write replaces
-  the whole match, and only `saveSpiel` fills in what a screen leaves out._
+- **forms** (owner) — Judge a typed field between keystrokes; return the editor to a dialog.
+  _Judging mid-typing raises errors, and a page gives every record an address to return to._
+- **forms** — Ask "are you sure?" before a save that destroys nothing. _A question at every save is
+  clicked past, the ones it exists for included._
+- **pages** — Remove an `await connection()`. _It looks needless, but without it the build reads the
+  backend, and a prefetched page carries what a session decides._
+- **spiele** — Save a match outside `saveSpiel`, or guess which later results a save deletes. _Only
+  its dry run names them before they are lost._
 - **structure** — Add a barrel file, an unrequired default export, a folder inside a slice. _A
-  barrel pulls a slice into client bundles, a default import compiles misnamed, and deeper folders
-  scatter one kind._
-- **swap** — Make the club editor the swap's home. _A swap is the season's act on two clubs._
+  barrel pulls a slice into client bundles, and a default import compiles misnamed._
 
 ## The backend
 
-- **db** — Swallow a failed index build. _A unique index is the one guard against two writes racing
-  for a key._
-- **db** — Spell a collection name as a literal; enumerate the field names too. _A literal escapes
-  the one declaration, and a field-name layer would be a hand-kept copy of every model._
-- **routing** — Move a guard onto an endpoint; merge a slice's routers of different tiers. _A guard
-  on the router puts a wrong tier in a wrong file._
-- **routing** — Answer 422 for a malformed path id, or 404 for a query one. _A path names a
-  resource, which a malformed id cannot, while a query carries input._
-- **tests** — Mark a test `db` for a decision the default tier reaches. _A test runs once, at the
-  lowest tier that sees it, and the db tier needs Docker._
+- **tests** — Mark a test `db` for a decision the default tier reaches. _The db tier needs Docker,
+  and a test runs once, at the lowest tier that sees it._
 
 ## Operations and CI
 
-- **ci** — Skip a scope on any event: every push and pull request runs every scope, whatever paths
-  it changed. _A map choosing scopes from changed paths left a scope unrun with every job green._
-- **ci** — Re-add `actions/cache` for an image. _buildx fetches only the layers a build needs, where
-  a cache step downloads the whole tarball._
-- **exit codes** — Collapse a refusal into a failure; move one half of the exit contract alone. _A
-  refusal judged nothing, and a code only one half knows passes in silence._
-- **format** — Let the gate write a formatted file. _A gate that rewrites the tree reports on a
-  state it was not pointed at._
+- **ci** (owner) — Skip a scope on any event, whatever paths it changed. _A map from paths to scopes
+  once left a scope unrun with every job green._
 - **images** — Merge the two images into one package; make either package private. _The deploy pulls
   with no registry login, and one package would mix two services' tags._
-- **logging** — Log our own lines outside the envelope; patch or rewrite a library's or Next's
-  console output into it. _One envelope joins our lines, and rewriting Next's output doubled every
-  crash line._
-- **nginx** — Precompress brotli at build time. _Stock nginx has no brotli module and proxies static
-  files rather than serving them from disk._
-- **patches** — Patch a dependency without its upstream issue named beside the entry; key a patch
-  past one exact version; carry a patch across a bump unread. _pnpm refuses an exactly keyed patch
-  at the next bump, so a reader checks its issue then._
-- **tests** — Move db-marked tests out of the gate. _Only a real database proves what a pipeline
-  returns._
+- **logging** (owner) — Rewrite Next's or a library's console output into our own form. _It doubled
+  every crash line._
 
 ## Security and data
 
-- **auth** — Carry a return destination on the sign-in redirect without the allowlist first. _An
-  unchecked address turns the sign-in into a redirect to any site._
-- **austritt** — Ask a passkey touch for an Austritt. _The touch guards a fixed list of acts, and an
-  Austritt is not on it._
-- **csp** — Disable `react/no-danger`. _The CSP allows inline scripts, so this rule keeps injected
-  markup out._
 - **db** — Add a second direct `MongoClient`. _League data reaches the database only through the
   backend, which validates every write._
-- **grants** — Hold a second `owner`; make an owner outside the handover; make a removal or the
-  handover wait; send a wait's notice only to the person who started it. _A wait started from a
-  hijacked session must reach people who can raise the alarm._
-- **migrations** — Add a one-off database migration to the tree, to a test or to a runbook. _It runs
-  once against one database, then stays as code nothing runs again._
-- **migrations** — Rehearse a migration on a copy of production. _A downloaded copy puts every
-  participant's personal data on the owner's machine._
+- **grants** (owner) — Hold a second `owner`, or make one outside the handover. _One person has the
+  last word, and no two owners can remove each other._
+- **grants** (owner) — Make a removal wait, or tell only the person who started it of a wait.
+  _Access that was misused ends at once, and a wait begun from a stolen session must reach people
+  who can raise the alarm._
+- **migrations** (owner) — Add a one-off migration to the repository, or load a copy of production
+  onto another computer to rehearse one. _It runs once, and the copy holds every participant's data.
+  The server's own copy before a migration stays on the server._
 - **system** — Remove the system key. _The background passes, the Postausgang's hand-out and the
   sign-in's reads authenticate with it._
-- **versions** — Give a part of a document a count of its own; guard a form's save by anything but
-  the `version` of the documents it saves; let a person's own press on their own block that moves no
-  field a form saves, or a job writing only bookkeeping no form saves, raise a record's `version`.
-  _One count answers whether what a form showed has changed, so it moves for nothing else._
