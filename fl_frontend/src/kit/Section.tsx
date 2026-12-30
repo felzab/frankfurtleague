@@ -35,6 +35,7 @@ export const dangerEdge = tv({ base: "border-danger" });
 export const boxHead = tv({
   slots: {
     head: "grid gap-1 p-4",
+    description: "text-sm text-fg-muted",
     content: "grid p-4",
   },
   variants: {
@@ -68,12 +69,15 @@ export const dangerRow = tv({ base: `flex ${rowHeight()} items-center gap-3 px-4
  */
 export function Section({
   title,
+  description,
   isGroup = false,
   danger,
   list,
   children,
 }: {
   title: Copy;
+  /** What the box asks for, where its title alone leaves somebody new to it guessing: one muted sentence under it. */
+  description?: Copy;
   /** Its fields carry another section's labels, so a screen reader says the title before each, as a `FieldGroup`'s name. */
   isGroup?: boolean;
   /** An editor's irreversible and retiring acts, one row each, filling the box's width. */
@@ -97,6 +101,7 @@ export function Section({
           text={title}
           {...(danger === undefined ? {} : { tone: "danger" })}
         />
+        {description !== undefined && <p className={slots.description()}>{description}</p>}
       </div>
       {list !== undefined && <div className={children === undefined ? "grid" : "grid border-b border-border"}>{list}</div>}
       {children !== undefined && (

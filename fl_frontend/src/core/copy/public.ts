@@ -2,6 +2,7 @@ import { catalogue, spieltagName } from "../copy";
 import { COPY } from "./shared";
 
 import type { RecordText, TextLink } from "../copy";
+import type { FLKontaktSeat } from "../generated/client/types";
 
 const SIGN_IN_WITH_PASSKEY = "Mit Passkey anmelden";
 // Konto's set-up composes the same words, so one act reads one label on both pages.
@@ -17,6 +18,12 @@ export const PUBLIC_COPY = catalogue({
     /** Each seat confirms for one person, which a shared inbox would let one person do for two. */
     ownAddress: "Die eigene Adresse der Person",
     seatCovered: "Übernimmt die Trainerin oder der Trainer.",
+    /** Under a seat's name: what whoever is named there takes on, which the form's sender may not know. */
+    seatDuty: {
+      trainer: "Bekommt die E-Mails des Teams und kann seine Aufstellungen eintragen.",
+      ansprechperson: "Unterschreibt den Vertrag, sagt Spiele zu und nimmt Spielerinnen und Spieler auf.",
+      stellvertretung: "Unterschreibt mit und hat dieselben Aufgaben wie die Ansprechperson.",
+    } satisfies Record<FLKontaktSeat, string>,
     /** A promise the form makes, which the privacy record states. */
     addressPublic: "Steht nach der Zusage öffentlich auf der Teamseite",
     trikotSetDescription: "Anzahl und Farbe",

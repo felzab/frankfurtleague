@@ -186,7 +186,8 @@ export function BewerbungFields({ schulen, taken }: { schulen: readonly FLBewerb
         <Section
           key={seat}
           isGroup
-          title={team.seatName[seat]}>
+          title={team.seatName[seat]}
+          description={bewerbung.seatDuty[seat]}>
           {seat === trainerAlso ? (
             <EinwilligungLine
               id={coveredLine}

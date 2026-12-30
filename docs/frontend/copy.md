@@ -65,24 +65,24 @@ on its own only where the reader would not think of it and can act on it, in as 
 Every text is as short as it can be, and stays on one line at 360 px where its place has one line: a
 longer one moves what stands below it. What has a ceiling or a shape of its own:
 
-| Kind                    | Ceiling                                                         | Shape                                                                                                                             |
-| ----------------------- | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| Button                  | 3 words                                                         | a verb from the catalogue's closed set, with an object where needed („Spielort anlegen“)                                          |
-| Field description       | 1 sentence, 90 characters                                       | says what the thing is, or which other value closes it; none where the label suffices; no field has a placeholder                 |
-| Box description         | 1 sentence or phrase, one visible line at 360 px, 42 characters | says what a Konto box holds, under its title; on „Deine Einträge“ a noun phrase adding to the title, no full stop                 |
-| Card info tip (ⓘ)       | 2 sentences, or a key of short lines; about 200 characters      | one per card, after its title, only where a named question needs it; a key, „Mark: meaning“                                       |
-| Field error             | one phrase, 80 characters                                       | a fixed pattern                                                                                                                   |
-| Form refusal            | 1 short sentence, the status line's two lines on a phone        | a plain fact about the whole form, or about a field no pattern words, naming that field                                           |
-| Failure line            | 2 short sentences, the status line's two lines on a phone       | what happened, then the one general next step; an unworded refusal reads `failure.stale`, an outage `failure.unexpected`          |
-| Empty state             | 1 sentence, and a muted line where a list has nothing yet       | which narrowing emptied it                                                                                                        |
-| Toast                   | a title of 1 to 3 words, or 1 short sentence; no body           | done, a past participle or the act's note; refused, its own sentence or its `failure` line                                        |
-| Page or section intro   | none                                                            | a page's title is its explanation                                                                                                 |
-| Landing heading or lead | a heading 6 words; the lead two short paragraphs                | the owner's own picks, on the landing and in the blocks other pages share with it; a heading may be a sentence, with no full stop |
-| List-truncation banner  | none                                                            | the load-more control instead                                                                                                     |
-| Page title              | the page's catalogue title                                      | followed by the one suffix „\| Frankfurt League“; a match is „{Team 1} vs. {Team 2}“                                              |
-| Question and answer     | 1 sentence, and 1 to 3 sentences                                | under „Häufige Fragen“, the answer in the owner's own words                                                                       |
-| Team description        | three lines                                                     | „Mehr“ inside the text at the third line's end, no „…“ before it, opening the rest                                                |
-| Mail subject            | 50 characters                                                   | what it is about first, no league name                                                                                            |
+| Kind                    | Ceiling                                                         | Shape                                                                                                                                      |
+| ----------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Button                  | 3 words                                                         | a verb from the catalogue's closed set, with an object where needed („Spielort anlegen“)                                                   |
+| Field description       | 1 sentence, 90 characters                                       | says what the thing is, or which other value closes it; none where the label suffices; no field has a placeholder                          |
+| Box description         | 1 sentence or phrase, one visible line at 360 px, 42 characters | says what a Konto box holds, under its title; on „Deine Einträge“ a noun phrase adding to the title, no full stop                          |
+| Card info tip (ⓘ)       | 2 sentences, or a key of short lines; about 200 characters      | one per card, after its title, only where a named question needs it; a key, „Mark: meaning“                                                |
+| Field error             | one phrase, 80 characters                                       | a fixed pattern                                                                                                                            |
+| Form refusal            | 1 short sentence, the status line's two lines on a phone        | a plain fact about the whole form, or about a field no pattern words, naming that field                                                    |
+| Failure line            | 2 short sentences, the status line's two lines on a phone       | what happened, then the one general next step; an unworded refusal reads `failure.stale`, an outage `failure.unexpected`                   |
+| Empty state             | 1 sentence, and a muted line where a list has nothing yet       | which narrowing emptied it                                                                                                                 |
+| Toast                   | a title of 1 to 3 words, or 1 short sentence; no body           | done, a past participle or the act's note; refused, its own sentence or its `failure` line                                                 |
+| Page or section intro   | none, but a seat's line on the application form                 | a page's title is its explanation; whoever fills in the form names others, and the line says what each takes on, 1 sentence, 90 characters |
+| Landing heading or lead | a heading 6 words; the lead two short paragraphs                | the owner's own picks, on the landing and in the blocks other pages share with it; a heading may be a sentence, with no full stop          |
+| List-truncation banner  | none                                                            | the load-more control instead                                                                                                              |
+| Page title              | the page's catalogue title                                      | followed by the one suffix „\| Frankfurt League“; a match is „{Team 1} vs. {Team 2}“                                                       |
+| Question and answer     | 1 sentence, and 1 to 3 sentences                                | under „Häufige Fragen“, the answer in the owner's own words                                                                                |
+| Team description        | three lines                                                     | „Mehr“ inside the text at the third line's end, no „…“ before it, opening the rest                                                         |
+| Mail subject            | 50 characters                                                   | what it is about first, no league name                                                                                                     |
 
 A button says „anlegen“ where its act makes a thing that then has a page of its own, such as a
 season, a venue, a referee the league adds, a Spielplan or a link, and „eintragen“ where it writes
@@ -93,9 +93,10 @@ fixture or a goal into a report. A control that only opens, folds out or leads o
 catalogue's set.
 
 Help text is a field description, a box description, one ⓘ per card or a callout, and text the
-reader needs is never hidden behind an ⓘ. Konto's boxes are the only sections carrying a line under
-their title, since they are one shape whatever each holds. No ⓘ stands on a page title or a side
-panel, and no menu carries a hint save the calendar's (`COPY.shared.calendar.notice`).
+reader needs is never hidden behind an ⓘ. Beside the application form's seats, Konto's boxes are the
+only sections carrying a line under their title, since they are one shape whatever each holds. No ⓘ
+stands on a page title or a side panel, and no menu carries a hint save the calendar's
+(`COPY.shared.calendar.notice`).
 
 ## A recurring job takes its fixed pattern
 
