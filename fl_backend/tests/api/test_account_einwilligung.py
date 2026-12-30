@@ -572,6 +572,43 @@ class TestTheHoldersNotice:
             }
         )
 
+    @pytest.mark.parametrize(
+        ("entry", "elsewhere"),
+        [
+            pytest.param("live", True, id="a referee who still officiates"),
+            pytest.param("retired", False, id="a retired referee, who has left the group"),
+            pytest.param("submitted", True, id="an application nobody has decided"),
+            pytest.param("accepted", False, id="a decided application, whose seat stands on the season's row"),
+            pytest.param(None, False, id="no other entry"),
+        ],
+    )
+    async def test_another_entry_allows_whatsapp_only_while_it_keeps_the_person_in_a_group(
+        self, mongo_replica_set_url: str, entry: str | None, elsewhere: bool
+    ):
+        """Said wrongly, a holder leaves the person in a group they withdrew from, or takes them out of one they may stay in."""
+
+        granted = {"$set": {"einwilligung.whatsapp": True}}
+        async with served(mongo_replica_set_url) as (http, database):
+            await database[Collection.GRANTS].insert_many(grants_for_the_suite())
+            await database[Collection.SAISON_TEAMS].update_one(
+                {"team_id": TEAM_B_OID, "saison_id": ACTIVE_SAISON}, {"$set": {"kontakte.stellvertretung.einwilligung.whatsapp": True}}
+            )
+            if entry in ("live", "retired"):
+                await database[Collection.SCHIEDSRICHTER].update_one({"_id": SCHIEDSRICHTER_OID}, granted)
+            if entry == "retired":
+                await database[Collection.SCHIEDSRICHTER].update_one({"_id": SCHIEDSRICHTER_OID}, {"$set": {"inactive_since": "2026-07-01"}})
+            if entry in ("submitted", "accepted"):
+                await _bewerbungen(database)
+                await database[Collection.BEWERBUNGEN].update_one(
+                    {"_id": PENDING_OID if entry == "submitted" else DECIDED_OID}, {"$set": {"kontakte.trainer.einwilligung.whatsapp": True}}
+                )
+            body = seat_press(shown=["website_media"], whatsapp=False)
+            response = await http.patch(_seat_path(TEAM_B_OID, ACTIVE_SAISON), json=body, headers=_person(IDENTIFIER))
+            owed = await _owed_notices(database)
+
+        assert response.status_code == 204, response.text
+        assert {data["whatsapp_elsewhere"] for _, data in owed} == {elsewhere}
+
     async def test_a_pending_bewerbungs_media_withdrawal_names_its_school_and_no_number(self, mongo_replica_set_url: str):
         """WhatsApp stays granted, so the number would reach every holder with nothing for them to do by it."""
 

@@ -602,6 +602,12 @@ class TestTheLicenceLook:
             await correct(database, client, email=EMAIL, schein_expires_on=None)
             looks = [act for act in await acts_of(database) if act[0] == "schiedsrichter.schein_seen"]
             log = await get_action_log(db=database, filters=FLActionLogFilterPayload())
+            by_address = await get_action_log(db=database, filters=FLActionLogFilterPayload(q=EMAIL))
+            await database[Collection.SCHIEDSRICHTER].update_one(
+                {"_id": SCHIEDSRICHTER_OID}, {"$set": {"first_name": FIRST_NAME, "last_name": LAST_NAME}}
+            )
+            by_name = await get_action_log(db=database, filters=FLActionLogFilterPayload(q=f"{FIRST_NAME} {LAST_NAME}".upper()))
+            by_another = await get_action_log(db=database, filters=FLActionLogFilterPayload(q="Zorbanax"))
 
         assert looks == [("schiedsrichter.schein_seen", OPERATOR, None, SCHIEDSRICHTER_OID)]
         # Named on the look alone, or the page lists looks and nobody can say at whose licence.
@@ -610,6 +616,12 @@ class TestTheLicenceLook:
             # The address, since they have yet to confirm and so to give their name.
             ("schiedsrichter.schein_seen", EMAIL),
         }
+        # Found by the words its row shows: „who saw this licence?“ is asked by the referee's name.
+        assert [[entry.schiedsrichter for entry in found.action_log] for found in (by_address, by_name, by_another)] == [
+            [EMAIL],
+            [f"{FIRST_NAME} {LAST_NAME}"],
+            [],
+        ]
 
 
 class TestTheObjection:

@@ -89,6 +89,20 @@ describe("a reading page's contents list", () => {
     expect(marked()).toStrictEqual([[2], [2]]);
   });
 
+  // The harm: a jump stops a boxed section its margin short of the band, so the list marks the section before it.
+  it("marks a section that stands its own scroll margin below the band", () => {
+    render(
+      <ReadingPage
+        title={words.a}
+        sections={SECTIONS}
+      />,
+    );
+    for (const section of document.querySelectorAll("section")) section.style.scrollMarginTop = "24px";
+
+    scrolled([-300, BAND + 24, 400], false);
+    expect(marked()).toStrictEqual([[1], [1]]);
+  });
+
   // The harm: an entry the page's end keeps from the band would show the click as going nowhere.
   it("marks the entry clicked at once, and holds it until the reader scrolls it off", () => {
     render(

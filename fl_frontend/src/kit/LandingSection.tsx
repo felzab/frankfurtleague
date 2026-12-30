@@ -12,9 +12,9 @@ import type { ReactNode } from "react";
 const section = tv({
   slots: {
     // A link to the section stops a gap under the frame's header rather than against it.
-    root: "grid min-w-0 scroll-mt-6 gap-6 print:block",
-    // On paper the head stays with the first of what it heads.
-    head: "grid max-w-measure break-after-avoid justify-items-start gap-2 print:mb-6",
+    root: "grid min-w-0 scroll-mt-6 gap-6 print:block print:*:not-last:mb-6",
+    // On paper the head stays whole, and with the first of what it heads.
+    head: "grid max-w-measure break-inside-avoid break-after-avoid justify-items-start gap-2",
     eyebrow: smallCaps(),
     // A classic page's title at a card's rung, one step under the page's.
     title: classicTitle({ place: "card" }),

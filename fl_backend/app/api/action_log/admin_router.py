@@ -2,14 +2,14 @@ from fastapi import APIRouter
 from pymongo import DESCENDING
 
 from app.api.action_log.schemas import FLActionLogByOptionsResponse, FLActionLogFilterPayload, FLActionLogListResponse
-from app.api.action_log.services import build_action_log_query
+from app.api.action_log.services import LICENCE_LOOK, build_action_log_query, build_schiedsrichter_named_query
 from app.api.grants.guard import ADMIN_TIER
 from app.core.collections import Collection
 from app.core.crud import pull_many_from_db
 from app.core.dependencies import ReadDb
 from app.core.routing import SAFE
 from app.shared.folding import name_of
-from app.shared.schemas.bounds import ACTION_LOG_PAGE_SIZE
+from app.shared.schemas.bounds import ACTION_LOG_PAGE_SIZE, LIST_LIMIT_DEFAULT
 
 router = APIRouter(
     prefix="/action_log",
@@ -23,15 +23,25 @@ router = APIRouter(
 async def get_action_log(db: ReadDb, filters: FLActionLogFilterPayload) -> FLActionLogListResponse:
     """The newest 50 acts the filters keep, starting after `cursor` where one is given."""
 
+    named = (
+        await pull_many_from_db(
+            collection=db[Collection.SCHIEDSRICHTER],
+            db_filter=build_schiedsrichter_named_query(filters.q),
+            projection=["_id"],
+            limit=LIST_LIMIT_DEFAULT,
+        )
+        if filters.q
+        else []
+    )
     # Paged by a range over `_id` rather than a skip, so no row repeats or drops at a seam, and one past the page costs no count.
     read = await pull_many_from_db(
         collection=db[Collection.ACTION_LOG],
-        db_filter=build_action_log_query(filters),
+        db_filter=build_action_log_query(filters, named=[row["_id"] for row in named]),
         limit=ACTION_LOG_PAGE_SIZE + 1,
         sort_by=[("_id", DESCENDING)],
     )
     served = read[:ACTION_LOG_PAGE_SIZE]
-    looks = {row["_id"]: row["record_id"] for row in served if row["action"] == "schiedsrichter.schein_seen"}
+    looks = {row["_id"]: row["record_id"] for row in served if row["action"] == LICENCE_LOOK}
     seen = await pull_many_from_db(
         collection=db[Collection.SCHIEDSRICHTER],
         db_filter={"_id": {"$in": list(looks.values())}},

@@ -271,8 +271,8 @@ person (`fl_backend/app/api/ban_list/schemas.py :: FLBanListRow`).
 ### `Aktion` · `action_log_entry`
 
 One recorded act, a line of the „Protokoll“: who did what to which record, and when. It names no
-person but an administrator or whom a grant names
-(`fl_backend/app/core/recording.py :: record_act`).
+person but an administrator, whom a grant names, and, read from their record, whose
+`Schiedsrichterschein` was seen (`fl_backend/app/core/recording.py :: record_act`).
 
 ### `Meldung` · `report`
 

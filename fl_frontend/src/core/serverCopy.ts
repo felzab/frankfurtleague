@@ -748,7 +748,7 @@ export const SERVER_COPY = catalogue({
       } satisfies Record<FLWithdrawalNoticeChoice, string>,
       /** In place of `act.whatsapp` where another entry of the person still allows WhatsApp. */
       whatsappElsewhere:
-        "Ein anderer Eintrag der Person erlaubt WhatsApp weiterhin. Entferne sie nur aus den Gruppen, in denen sie wegen dieses Eintrags ist.",
+        "Entferne die Person nur aus den WhatsApp-Gruppen, in denen sie wegen des widerrufenen Eintrags ist. Ein anderer Eintrag von ihr erlaubt WhatsApp weiterhin.",
       /** The day the administrators commit to carrying it out by, one month on, around that day set semibold. */
       deadline: (day: string) => ["Erledige alles bis zum ", { strong: day }, "."] as const,
     },

@@ -42,9 +42,10 @@ function useCurrentSection(entries: readonly ContentsEntry[]): string | undefine
     const named = (hash: string) => sections.find((section) => `#${section.id}` === hash);
     let pinned = named(location.hash);
     const mark = () => {
-      // Read on each scroll, since the band is taller from `lg`.
+      // Read on each scroll, since the band is taller from `lg`; a jump stops a section's own scroll margin short of it.
       const line = Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop);
-      const below = (section: Element) => section.getBoundingClientRect().top - line;
+      const below = (section: Element) =>
+        section.getBoundingClientRect().top - line - (Number.parseFloat(getComputedStyle(section).scrollMarginTop) || 0);
       const end = scrollY + innerHeight >= document.documentElement.scrollHeight - 1;
       // A pixel's leeway, for a top a jump leaves a fraction off the line.
       if (pinned !== undefined && !(Math.abs(below(pinned)) <= 1 || (end && below(pinned) > 0))) pinned = undefined;

@@ -88,8 +88,11 @@ describe("the callout", () => {
   it("names the WhatsApp group to a referee who allowed it, else the league's mailbox", async () => {
     const allowed = await calloutOf("2027", { ...SEEN, einwilligung: { whatsapp: true } });
     const refused = await calloutOf("2027", SEEN);
-    expect([allowed?.text, refused?.text]).toStrictEqual([
+    // Retired, their record's consent stands, and they have left the group.
+    const retired = await calloutOf("2027", { ...SEEN, einwilligung: { whatsapp: true }, givable: false }, SEEN);
+    expect([allowed?.text, refused?.text, retired?.text]).toStrictEqual([
       [AREA_COPY.spielTrouble.inSchiedsrichterGroup],
+      AREA_COPY.spielTrouble.byMail(KONTAKT_LINK),
       AREA_COPY.spielTrouble.byMail(KONTAKT_LINK),
     ]);
   });

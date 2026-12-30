@@ -20,8 +20,8 @@ type StepsBand = { open: boolean; sentence: Copy; act: { label: Copy; href: Rout
 const steps = tv({
   slots: {
     // Across, the steps share three rows, each step a subgrid of them, so a title running to two lines moves every
-    // step's text down alike.
-    list: "grid @2xl:grid-cols-4 @2xl:grid-rows-[auto_auto_1fr] @2xl:gap-4",
+    // step's text down alike. Whole on one page of paper, or Chromium lays the band over what the page's end moved.
+    list: "grid break-inside-avoid @2xl:grid-cols-4 @2xl:grid-rows-[auto_auto_1fr] @2xl:gap-4",
     step: `grid grid-cols-[2.5rem_minmax(0,1fr)] content-start gap-x-4 gap-y-2 ${stacked()} py-4 @2xl:row-span-3 @2xl:grid-cols-1 @2xl:grid-rows-subgrid @2xl:border-t-0 @2xl:border-l @2xl:px-6 @2xl:py-0 @2xl:first:border-l-0 @2xl:first:pl-0`,
     number:
       "row-span-2 flex size-10 items-center justify-center rounded-lg bg-brand-solid font-numeric text-base font-semibold text-on-brand @2xl:row-span-1",

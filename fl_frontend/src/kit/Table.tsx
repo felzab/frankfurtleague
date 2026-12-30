@@ -233,6 +233,7 @@ const table = tv({
     // column's label.
     stack: {
       true: {
+        headRow: "@max-2xl:border-b-0",
         head: "@max-2xl:sr-only",
         row: "@max-2xl:grid @max-2xl:grid-cols-1 @max-2xl:gap-1 @max-2xl:px-3 @max-2xl:py-3",
         name: "@max-2xl:col-start-1 @max-2xl:w-auto @max-2xl:px-0 @max-2xl:py-0",
@@ -608,7 +609,7 @@ export function Table({ label, nameLabel, state, columns, rows, empty, bare = fa
   const stacks = stacksOf({ prose, stack });
   const pair = state?.delivery === true;
   const shares = pair || columns.some((column) => column.cut === true);
-  const parts = table({ prose, stacks, shares, pair });
+  const parts = table({ prose, stack, stacks, shares, pair });
   const leadsOn = (row: TableRow) => row.href !== undefined || row.onOpen !== undefined;
   const isLinked = rows.some(leadsOn);
   const kind = { prose, stack, stacks };
