@@ -26,8 +26,10 @@ export const AREA_COPY = catalogue({
     accountLine: (shorthand: Words, seats: readonly FLKontaktSeat[]) => lineOf([textOf(shorthand), seatsText(seats)]),
     /** A team's proposal moves nothing until the league saves a date. */
     declineConsequence: `${LEAGUE_DECIDES}.`,
-    /** A lapsed answer's and a waiting proposal's line: the date and its line-up deadline hold until the league moves it. */
+    /** A waiting proposal's line: the date and its line-up deadline hold until the league moves it. */
     leagueDecides: LEAGUE_DECIDES,
+    /** A lapsed answer's line, whose row still holds „Zusagen“. */
+    lateAgreement: "Zusage noch bis zum Anpfiff möglich",
     /** Why a match answer and an admission stay locked to the Trainer's seat alone: the two seats signing for the team act. */
     signatoriesOnly: `Nur für ${seatsText(["ansprechperson", "stellvertretung"])}`,
     /** The squad's rows the cap counts, against the cap. */

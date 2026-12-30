@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 
 import { COPY } from "@/core/copy/shared";
-import { EINWILLIGUNG_WORDINGS, SPIELER_TEXT_VERSION } from "@/core/einwilligungWordings";
+import { SPIELER_TEXT_VERSION } from "@/core/einwilligungWordings";
 import { renderUnderNext } from "@/test-support/nextContexts";
 
 import { EntriesBoxes } from "./EntriesBoxes";
@@ -33,17 +34,14 @@ const boxes = (einwilligung: FLPersonChoices) => (
   />
 );
 
-const NAME = EINWILLIGUNG_WORDINGS[SPIELER_TEXT_VERSION].groups[0].boxes[0].label;
-
-// The website's box stands ahead of Instagram's, whose label is the same.
-const nameBox = () => screen.getAllByRole<HTMLInputElement>("checkbox", { name: NAME })[0];
-
 /* The harm: a consent withdrawn on another device stays ticked through a refresh, so the next save of any box gives it back. */
-it("draws a box anew once what is stored has changed", () => {
+it("follows what is stored, and keeps a box moved and not yet saved", async () => {
   const { rerender } = renderUnderNext(boxes(GIVEN));
-  expect(nameBox()?.checked).toBe(true);
+  const [name, media] = screen.getAllByRole<HTMLInputElement>("checkbox");
+  expect([name?.checked, media?.checked]).toStrictEqual([true, false]);
+  await userEvent.click(media as HTMLElement);
 
   rerender(boxes({ ...GIVEN, website_name: false }));
 
-  expect(nameBox()?.checked).toBe(false);
+  expect([name?.checked, media?.checked]).toStrictEqual([false, true]);
 });

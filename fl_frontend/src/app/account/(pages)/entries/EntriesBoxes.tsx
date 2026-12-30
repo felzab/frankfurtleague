@@ -58,9 +58,7 @@ export function EntriesBoxes({
           look="free"
           facts={entry.facts}
         />
-        {/* Keyed by what is stored: a refresh after a withdrawal elsewhere would keep its box ticked, and the next save give it back. */}
         <EinwilligungFields
-          key={givenIn(entry.einwilligung)}
           textVersion={entry.textVersion}
           held={{ given: entry.einwilligung, givable: entry.givable, opens: entry.opens }}
         />

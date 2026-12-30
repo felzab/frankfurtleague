@@ -83,7 +83,9 @@ taken out of a season, so the groups can then only grow (`rules_gruppen_in_use`,
 
 **Each of these judges the step, never the state it finds**, so a season with an odd value stays
 repairable. The start day moves until a match has taken place (`saison_start_taken_place`), which
-unlocks a season frozen too early.
+unlocks a season frozen too early. A season's id is the year of its start, given once at its
+creation, and its two days stay in that year (`saison_outside_year`), since what belongs to it is
+deleted by that year.
 
 ### What is retired and what is deleted
 

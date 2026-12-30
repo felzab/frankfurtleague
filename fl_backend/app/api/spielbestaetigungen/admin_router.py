@@ -28,7 +28,7 @@ from app.api.spielbestaetigungen.services import (
     vorschlag_payload,
 )
 from app.api.spiele.crud import SpielSaveHandles, save_spiel_in_session
-from app.api.spiele.schemas import FLSpiel
+from app.api.spiele.schemas import FLPatchSpielDataResponse, FLSpiel
 from app.core.crud import patch_one_in_db, pull_one_from_db, pull_whole_from_db, refuse
 from app.core.dependencies import (
     DBClient,
@@ -179,7 +179,6 @@ async def discard_spielbestaetigung(
 
 @router.post(
     f"{by_id('spielbestaetigung_id')}/adopt",
-    status_code=status.HTTP_204_NO_CONTENT,
     summary="Adopt a club's proposed date",
 )
 async def adopt_spielbestaetigung(
@@ -189,14 +188,14 @@ async def adopt_spielbestaetigung(
     db: DBClient,
     today: GermanDay,
     germany_now: GermanyNow,
-) -> None:
+) -> FLPatchSpielDataResponse:
     """Move a fixture to the date and hour a club's open decline proposes, through the fixture's own save and refused as it is.
 
     The next confirmation pass closes every party's row about the slot left, tells each of the move and asks about the
     new slot.
     """
 
-    async def adopt_the_vorschlag(session: AsyncClientSession) -> None:
+    async def adopt_the_vorschlag(session: AsyncClientSession) -> FLPatchSpielDataResponse:
         row = await pull_one_from_db(collection=spielbestaetigungen_collection, db_filter={"_id": spielbestaetigung_id}, session=session)
         # The whole fixture, which the save carries every field of but the day and the hour, and the clubs' exits.
         state = await pull_ansetzung_state(
@@ -215,7 +214,7 @@ async def adopt_spielbestaetigung(
         # A discard of the same proposal anchors the fixture this save writes, so the two conflict and the retry refuses
         # the later one: a club is never told both that its date was taken and that the date stands.
         try:
-            await save_spiel_in_session(
+            return await save_spiel_in_session(
                 spiel_id=row["spiel_id"],
                 payload=vorschlag_payload(FLSpiel.model_validate(state.spiel), vorschlag),
                 collections=collections,
@@ -227,6 +226,6 @@ async def adopt_spielbestaetigung(
         except APIError as refused:
             # The paths the save names are its body's, which this request does not carry: kept, they pick the status
             # line's sentence and mark no box.
-            refuse(as_judged_on_the_stored_vorschlag(refused))
+            raise as_judged_on_the_stored_vorschlag(refused) or refused from None
 
-    await transact(db, adopt_the_vorschlag)
+    return await transact(db, adopt_the_vorschlag)

@@ -247,8 +247,10 @@ def find_saison_create_refusal(*, future_stands: bool) -> APIError | None:
     return APIError(HTTPStatus.CONFLICT, Code.CREATE_SAISON_FUTURE_STANDS)
 
 
-def find_saison_year_refusal(*, start_date: str, end_date: str, first_year: int, last_year: int) -> tuple[FieldFault, ...]:
-    """`saison_outside_year` on each day outside these years.
+def find_saison_year_refusal(
+    *, start_date: str, end_date: str, first_year: int, last_year: int, kept: Sequence[str] = ()
+) -> tuple[FieldFault, ...]:
+    """`saison_outside_year` on each day outside these years, save on a box of `kept`, whose stored day the save leaves.
 
     A season's id is the year it is played in, and what belongs to it is deleted by that year, so its two days stand in it.
     """
@@ -260,9 +262,9 @@ def find_saison_year_refusal(*, start_date: str, end_date: str, first_year: int,
 
     return faults_of(
         (
-            fault("start_date", {"earliest": earliest}) if start_date < earliest else None,
-            fault("start_date", {"latest": latest}) if start_date > latest else None,
-            fault("end_date", {"latest": latest}) if end_date > latest else None,
+            fault("start_date", {"earliest": earliest}) if start_date < earliest and "start_date" not in kept else None,
+            fault("start_date", {"latest": latest}) if start_date > latest and "start_date" not in kept else None,
+            fault("end_date", {"latest": latest}) if end_date > latest and "end_date" not in kept else None,
         )
     )
 

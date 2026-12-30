@@ -209,3 +209,16 @@ class TestTheRegistrierungWindowEndsBeforeTheStart:
             (Code.REGISTRIERUNG_WINDOW_REACHES_SAISON_START, ("registrierung", "end"), {"latest": THE_DAY_BEFORE})
         ]
         assert stored.get("registrierung") is None, "a refused save stored the window"
+
+
+class TestTheSaisonsOwnYear:
+    async def test_a_moved_day_stays_in_it_and_a_stored_one_outside_it_is_no_fault_of_the_save(self, mongo_replica_set_url: str):
+        """Judged too, a stored day a played match keeps from moving would refuse every later save of its season."""
+
+        async with on_a_database(mongo_replica_set_url) as database:
+            await database[Collection.SAISONS].update_one({"_id": SAISON_ID}, {"$set": {"start_date": "2025-12-01"}})
+            await patch_the_rules(database, today="2025-11-01", start_date="2025-12-01", max_kader_size=LIVE_KADER_SIZE)
+            with pytest.raises(APIError) as refusal:
+                await patch_the_rules(database, today="2025-11-01", start_date="2025-12-02")
+
+        assert refusal.value.error_code == Code.SAISON_OUTSIDE_YEAR

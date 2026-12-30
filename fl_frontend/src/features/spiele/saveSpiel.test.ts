@@ -93,7 +93,7 @@ serveBackend(({ method, path, search, body }) => {
   if (method === "POST" && path === "/outbox/handout") return { lease: null, mails: [], abandoned: 0 };
   if (method === "POST" && path.startsWith("/spielbestaetigungen/")) {
     confirmations.push(path);
-    return path.endsWith("/sweep") ? {} : new Response(null, { status: 204 });
+    return path.endsWith("/adopt") ? ({ ...NOTHING_MOVED, spieltag_ends: "2027-03-21" } satisfies FLPatchSpielDataResponse) : {};
   }
   if (method !== "PATCH" || path !== `/spiele/${SPIEL_ID}`) return undefined;
 
@@ -330,8 +330,8 @@ describe("the pass over the Spielbestätigungen behind an act", () => {
     expect(await behindTheResponse()).toStrictEqual(passes);
   });
 
-  it("runs behind an adopted Vorschlag whatever the day", async () => {
-    await adoptVorschlag({ id: PICKED });
+  it("runs behind an adopted Vorschlag whatever the day, whose answer names the matchday's new end", async () => {
+    expect(await adoptVorschlag({ id: PICKED })).toMatchObject({ ok: true, note: ADMIN_COPY.spiel.alsoMoved([], "2027-03-21") });
 
     expect(await behindTheResponse()).toStrictEqual([`/spielbestaetigungen/${PICKED}/adopt`, SWEEP]);
   });

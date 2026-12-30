@@ -1,6 +1,6 @@
 "use client";
 
-import { useId } from "react";
+import { useId, useState } from "react";
 
 import { EINWILLIGUNG_WORDINGS } from "@/core/einwilligungWordings";
 
@@ -11,9 +11,30 @@ import { BoxGroup } from "./FieldGroup";
 import type { Copy } from "@/core/copy";
 import type { CurrentTextVersion, EinwilligungGroup } from "@/core/einwilligungWordings";
 import type { FLEinwilligungChoice } from "@/core/generated/client/types";
+import type { ComponentProps } from "react";
 
 /** What the person's record holds, and whether a grant may be given here, `opens` naming when it may where it may not yet. */
 type Held = { given: Readonly<Partial<Record<FLEinwilligungChoice, boolean>>>; givable: boolean; opens?: Copy };
+
+/**
+ * One choice's box, which follows what is stored: a refresh after a withdrawal elsewhere would keep it ticked, and the
+ * next save give the consent back. A box beside it moved and not yet saved stays as the person left it.
+ */
+function ChoiceBox({ isGiven, ...box }: { isGiven: boolean } & Omit<ComponentProps<typeof Checkbox>, "isSelected" | "onChange">) {
+  const [stored, setStored] = useState(isGiven);
+  const [isTicked, setTicked] = useState(isGiven);
+  if (stored !== isGiven) {
+    setStored(isGiven);
+    setTicked(isGiven);
+  }
+  return (
+    <Checkbox
+      {...box}
+      isSelected={isTicked}
+      onChange={setTicked}
+    />
+  );
+}
 
 function Group({ group, lineId, held }: { group: EinwilligungGroup; lineId: string; held?: Held }) {
   const ownLine = useId();
@@ -22,12 +43,12 @@ function Group({ group, lineId, held }: { group: EinwilligungGroup; lineId: stri
     const isGiven = held?.given[choice] === true;
     const isClosed = held?.givable === false && !isGiven;
     return (
-      <Checkbox
+      <ChoiceBox
         key={choice}
         name={choice}
         label={{ record: label }}
         aria-describedby={asksItself ? `${ownLine} ${lineId}` : undefined}
-        defaultSelected={isGiven}
+        isGiven={isGiven}
         isDisabled={isClosed}
         description={isClosed ? held.opens : undefined}
       />

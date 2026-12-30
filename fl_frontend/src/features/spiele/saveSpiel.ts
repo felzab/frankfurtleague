@@ -4,13 +4,13 @@ import { z } from "zod";
 
 import { action, blankIsNull, fault, numberBox } from "@/core/action";
 import { now } from "@/core/clock";
-import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
-import { dayIn, dayOf } from "@/core/format";
+import { dayIn } from "@/core/format";
 import { spielePatchSpiel } from "@/core/generated/client/sdk";
 import { SpielePatchSpielBody, SpielePatchSpielParams } from "@/core/generated/zod/inputs";
 import { sweepBehindTheResponse } from "@/features/spielbestaetigungen/sweep";
 
+import { movedBy } from "./movedBy";
 import { getAdminSpiel } from "./queries";
 import { ergebnisOf, NOBODY, requiredOf, valuesOf } from "./spielValues";
 
@@ -116,9 +116,6 @@ function payloadOf(read: FLSpieleAdminSingleResponse, changes: Changes): Omit<FL
   };
 }
 
-/** The other fixtures a write moved or would move, each once, in their numbers' order. */
-const numbersOf = (numbers: readonly number[]) => [...new Set(numbers)].toSorted((first, second) => first - second);
-
 /**
  * Saves the match editor's changes, answering the fixture's new version, which the editor takes as its own. The
  * version sent is the one the editor was read at: where the fixture has changed since, the write refuses the save as
@@ -152,16 +149,12 @@ export const saveSpiel = action({
       },
     );
 
-    // The other fixtures the write changed: a later round's occupant, or a side it released on the same Spieltag.
-    const value = written.version;
-    const changed = numbersOf([...written.advanced_to, ...written.released_sides]);
+    const { others, note } = movedBy(written);
     // On the day left or the day taken the kick-off may come before the hourly pass, which tells nobody of a slot gone by;
     // of the other fixtures the answer names no day.
     const today = dayIn(now());
-    if (read.spiel.date === today || payload.date === today || changed.length > 0) sweepBehindTheResponse();
+    if (read.spiel.date === today || payload.date === today || others) sweepBehindTheResponse();
 
-    const spieltagEnds = dayOf(written.spieltag_ends);
-    if (changed.length === 0 && spieltagEnds === null) return { ok: true, value };
-    return { ok: true, value, note: ADMIN_COPY.spiel.alsoMoved(changed, spieltagEnds) };
+    return { ok: true, value: written.version, ...note };
   },
 });

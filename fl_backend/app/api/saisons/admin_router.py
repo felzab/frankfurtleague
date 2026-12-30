@@ -571,7 +571,11 @@ async def patch_saison(
             # Listed first, so a start that cannot move leads the answer's code.
             find_saison_start_refusal(stored_start_date=stored_start_date, proposed_start_date=saison_data.start_date, taken_place=taken_place),
             find_saison_year_refusal(
-                start_date=saison_data.start_date, end_date=saison_data.end_date, first_year=int(saison_id), last_year=int(saison_id)
+                start_date=saison_data.start_date,
+                end_date=saison_data.end_date,
+                first_year=int(saison_id),
+                last_year=int(saison_id),
+                kept=[box for box in ("start_date", "end_date") if getattr(saison_data, box) == stored_raw[box]],
             ),
             rules,
             # Behind the rules: the season's length is read off their schedule.

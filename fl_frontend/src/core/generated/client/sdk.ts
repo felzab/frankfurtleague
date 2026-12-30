@@ -2493,8 +2493,8 @@ export const getSpielbestaetigungenAdoptSpielbestaetigungUrl = (spielbestaetigun
 export const spielbestaetigungenAdoptSpielbestaetigung = async (
   spielbestaetigungId: string,
   options?: Parameters<typeof adminKeyTransport>[1],
-): Promise<void> => {
-  return adminKeyTransport<void>(getSpielbestaetigungenAdoptSpielbestaetigungUrl(spielbestaetigungId), {
+): Promise<FLPatchSpielDataResponse> => {
+  return adminKeyTransport<FLPatchSpielDataResponse>(getSpielbestaetigungenAdoptSpielbestaetigungUrl(spielbestaetigungId), {
     ...options,
     method: "POST",
   });

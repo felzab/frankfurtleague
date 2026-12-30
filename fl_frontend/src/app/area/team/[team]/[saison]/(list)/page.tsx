@@ -146,7 +146,7 @@ function spielbestaetigungRow(
       return {
         ...base,
         chip: EXPIRED_CHIP,
-        line: line([when, spielortOf(ansetzung), costsOf(row), TEAM.leagueDecides]),
+        line: line([when, spielortOf(ansetzung), costsOf(row), TEAM.lateAgreement]),
         acts: agree,
       };
     case "declined":

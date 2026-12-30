@@ -474,7 +474,7 @@ class TestTheDiscard:
         assert (outcome, row["closed"], told) == (Code.ANSETZUNG_NOT_ACTIONABLE, None, 0)
 
 
-async def adopt(database: AsyncDatabase, client: AsyncMongoClient, row_id: ObjectId, *, today: str = TODAY, **replaced: Any) -> None:
+async def adopt(database: AsyncDatabase, client: AsyncMongoClient, row_id: ObjectId, *, today: str = TODAY, **replaced: Any) -> Any:
     return await adopt_spielbestaetigung(
         spielbestaetigung_id=row_id,
         **wired(adopt_spielbestaetigung, database),
