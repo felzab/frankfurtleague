@@ -115,8 +115,9 @@ const syntaxBan = (entry, reach, options) => ban("no-restricted-syntax", entry, 
 /** A layer named through the `@/` alias or a relative path, so a package's own, as `next/dist/shared/...`, crosses none. */
 const LAYER_BOUNDARY = {
   core: {
-    regex: String.raw`^(?:@/|\.{1,2}/(?:.*/)?)(?:features|shared)/`,
-    message: "core is infrastructure: it must not depend on shared or features. Move what it needs into core, or have the caller hand it in.",
+    regex: String.raw`^(?:@/|\.{1,2}/(?:.*/)?)(?:features|kit|shared)/`,
+    message:
+      "core is infrastructure: it must not depend on the kit, shared or features. Move what it needs into core, or have the caller hand it in.",
   },
   shared: {
     regex: String.raw`^(?:@/|\.{1,2}/(?:.*/)?)features/`,

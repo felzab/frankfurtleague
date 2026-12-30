@@ -33,7 +33,7 @@ person read lives in a slice's `queries.ts`. A slice holds only the modules it n
 - `sweep.ts` for its hourly pass.
 
 **Imports run one way**, which ESLint holds (`fl_frontend/eslint.config.mjs`): `src/core/` imports
-neither `src/shared/` nor `src/features/`, `src/shared/` not `src/features/`, and `src/kit/` neither
+none of `src/kit/`, `src/shared/` and `src/features/`, `src/shared/` not `src/features/`, and `src/kit/` neither
 `src/features/` nor `src/app/`. A module some `src/core/` module imports belongs in `src/core/`.
 Exports are named and no folder has a barrel file.
 

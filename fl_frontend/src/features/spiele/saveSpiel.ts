@@ -11,9 +11,8 @@ import { spielePatchSpiel } from "@/core/generated/client/sdk";
 import { SpielePatchSpielBody, SpielePatchSpielParams } from "@/core/generated/zod/inputs";
 import { sweepBehindTheResponse } from "@/features/spielbestaetigungen/sweep";
 
-import { admitsElfmeterschiessen, isForfeit } from "./ergebnis";
 import { getAdminSpiel } from "./queries";
-import { NOBODY, requiredOf, takesNoErgebnis, valuesOf } from "./spielValues";
+import { ergebnisOf, NOBODY, requiredOf, valuesOf } from "./spielValues";
 
 import type { LaneAnswer } from "@/core/action";
 import type { FLPatchSpielDataPayload, FLSpieleAdminSingleResponse } from "@/core/generated/client/types";
@@ -71,7 +70,6 @@ function payloadOf(read: FLSpieleAdminSingleResponse, changes: Changes): Omit<FL
   const schiedsrichter = changes.schiedsrichter === undefined ? stored.schiedsrichter : changes.schiedsrichter;
   const payment = changes.payment === undefined ? storedFigure(stored.payment) : changes.payment;
   const sonderereignis = changes.sonderereignis === undefined ? saved.sonderereignis : changes.sonderereignis;
-  const hasErgebnis = changes.hasErgebnis ?? stored.hasErgebnis;
   const tore1 = changes.tore1 === undefined ? storedFigure(stored.tore1) : changes.tore1;
   const tore2 = changes.tore2 === undefined ? storedFigure(stored.tore2) : changes.tore2;
   const elfmeterschiessen1 = changes.elfmeterschiessen1 === undefined ? storedFigure(stored.elfmeterschiessen1) : changes.elfmeterschiessen1;
@@ -81,21 +79,25 @@ function payloadOf(read: FLSpieleAdminSingleResponse, changes: Changes): Omit<FL
     const picked = changes[side];
     return picked === undefined ? (saved[side]?.team_id ?? null) : picked;
   };
-  const merged = { team1: pickedOf("team1"), team2: pickedOf("team2"), spielort, mietpreis, schiedsrichter, payment, hasErgebnis };
-  const required = requiredOf(
-    { ...merged, tore1, tore2, elfmeterschiessen1, elfmeterschiessen2, sonderereignis },
-    saved.saison_phase,
-    elfmeterschiessenInGruppenphase,
-  );
+  const merged = {
+    team1: pickedOf("team1"),
+    team2: pickedOf("team2"),
+    spielort,
+    mietpreis,
+    schiedsrichter,
+    payment,
+    hasErgebnis: changes.hasErgebnis ?? stored.hasErgebnis,
+    tore1,
+    tore2,
+    elfmeterschiessen1,
+    elfmeterschiessen2,
+    sonderereignis,
+  };
+  const required = requiredOf(merged, saved.saison_phase, elfmeterschiessenInGruppenphase);
   if (required.length > 0) return { ok: false, faults: required.map((box) => fault(`changes.${box}`, "required")) };
 
-  // A forfeit's goals are the award the write composes, and a match called off or annulled takes none.
-  const scored = hasErgebnis && !isForfeit(sonderereignis) && !takesNoErgebnis(sonderereignis);
+  const { scored, takesElfmeterschiessen } = ergebnisOf(merged, saved.saison_phase, elfmeterschiessenInGruppenphase);
   const sideOf = (team: string | null, tore: number | null) => (team === null ? null : { team_id: team, tore: scored ? tore : null });
-  const team1 = sideOf(merged.team1, tore1);
-  const team2 = sideOf(merged.team2, tore2);
-  // A shoot-out typed before the goals moved off level is dropped, as the write drops it.
-  const takesElfmeterschiessen = admitsElfmeterschiessen(saved.saison_phase, elfmeterschiessenInGruppenphase, team1, team2, sonderereignis);
   const elfmeterschiessen =
     !takesElfmeterschiessen || elfmeterschiessen1 === null || elfmeterschiessen2 === null
       ? null
@@ -107,8 +109,8 @@ function payloadOf(read: FLSpieleAdminSingleResponse, changes: Changes): Omit<FL
     spielort: spielort === null || mietpreis === null ? null : { spielort_id: spielort, mietpreis },
     schiedsrichter:
       schiedsrichter === null || payment === null ? null : { schiedsrichter_id: schiedsrichter === NOBODY ? null : schiedsrichter, payment },
-    team1,
-    team2,
+    team1: sideOf(merged.team1, tore1),
+    team2: sideOf(merged.team2, tore2),
     elfmeterschiessen,
     sonderereignis,
   };

@@ -8,8 +8,6 @@ import { spielerPatchSpielerSaison } from "@/core/generated/client/sdk";
 import { SpielerPatchSpielerSaisonBody, SpielerPatchSpielerSaisonParams } from "@/core/generated/zod/inputs";
 import { getSpielerSaison } from "@/features/spieler/queries";
 
-import { requiredOf, valuesOf } from "./spielerValues";
-
 import type { LaneAnswer } from "@/core/action";
 
 const { shape } = SpielerPatchSpielerSaisonBody;
@@ -49,22 +47,20 @@ export const saveSpieler = action({
     const read = await getSpielerSaison(id, saison);
     if (read === null) return { ok: false, reason: COPY.shared.failure.stale };
 
-    const stored = valuesOf(read);
-    const merged = { ...stored, ...changes };
-    const { first_name, birth_date } = merged;
-    if (birth_date === null) return { ok: false, faults: requiredOf(merged).map((box) => fault(`changes.${box}`, "required")) };
+    const { person, kader } = read;
+    const { birth_date, ...facts } = {
+      first_name: person.first_name,
+      last_name: person.last_name,
+      birth_date: person.birth_date,
+      nummer: kader.nummer,
+      position: kader.position,
+      stufe: kader.stufe,
+      rolle: kader.rolle,
+      ...changes,
+    };
+    if (birth_date === null) return { ok: false, faults: [fault("changes.birth_date", "required")] };
 
-    const { kader, person } = read;
-    const written = await spielerPatchSpielerSaison(id, saison, {
-      first_name,
-      last_name: changes.last_name === undefined ? person.last_name : changes.last_name,
-      birth_date,
-      nummer: changes.nummer === undefined ? kader.nummer : changes.nummer,
-      position: changes.position === undefined ? kader.position : changes.position,
-      stufe: changes.stufe === undefined ? kader.stufe : changes.stufe,
-      rolle: changes.rolle === undefined ? kader.rolle : changes.rolle,
-      version,
-    });
+    const written = await spielerPatchSpielerSaison(id, saison, { ...facts, birth_date, version });
     return { ok: true, value: written.version };
   },
 });

@@ -1,10 +1,10 @@
 import { COPY } from "@/core/copy/shared";
-import { dayOf, formatPeriod } from "@/core/format";
 import { rolesOf } from "@/core/roles";
 import { ROUTES } from "@/core/routes";
 import { getSubjectSession } from "@/core/subject";
 import { readAccount } from "@/features/account/account";
 import { standardSaisonOf } from "@/features/roles/places";
+import { saisonEntryOf } from "@/features/saisons/saisonEntryOf";
 import { GuardedRailFrame } from "@/kit/GuardedRailFrame";
 
 import type { TeamSeat } from "@/features/roles/personGuards";
@@ -49,10 +49,7 @@ async function readTeams(): Teams {
     const saisons = [...new Map(held.map((seat) => [seat.saison_id, seat])).values()].sort(newerFirst);
     return {
       team,
-      entries: saisons.map((seat) => ({
-        id: seat.saison_id,
-        span: formatPeriod(dayOf(seat.saison_start_date), dayOf(seat.saison_end_date)),
-      })),
+      entries: saisons.map((seat) => saisonEntryOf({ id: seat.saison_id, start_date: seat.saison_start_date, end_date: seat.saison_end_date })),
       // The season the person's place of the team opens on, so the landing and the button agree.
       standard: standardSaisonOf(held),
     };

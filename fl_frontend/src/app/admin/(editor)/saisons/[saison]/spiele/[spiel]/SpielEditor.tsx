@@ -8,9 +8,9 @@ import { COPY } from "@/core/copy/shared";
 import { formatNumber } from "@/core/format";
 import { FLSonderereignis } from "@/core/generated/client/types";
 import { removePicture } from "@/features/reports/removalActs";
-import { admitsElfmeterschiessen, isForfeit, scoreOutcome } from "@/features/spiele/ergebnis";
+import { isForfeit, scoreOutcome } from "@/features/spiele/ergebnis";
 import { saveSpiel } from "@/features/spiele/saveSpiel";
-import { adoptsBerichtOf, requiredOf, takesNoErgebnis } from "@/features/spiele/spielValues";
+import { adoptsBerichtOf, ergebnisOf, requiredOf, takesNoErgebnis } from "@/features/spiele/spielValues";
 import { byShirtNumber } from "@/features/spieler/spielerName";
 import { createSpielort } from "@/features/spielorte/createSpielort";
 import { SpielortFields } from "@/features/spielorte/SpielortFields";
@@ -79,8 +79,6 @@ export type Spielbericht = {
 type Booking<Price extends number | null = number> = { option: Option; price: Price };
 
 type Draft = SpielValues & { adopting: boolean; settingAside: boolean };
-
-const toreCount = (text: string) => (text === "" ? null : Number(text));
 
 export function SpielEditor({
   title,
@@ -235,24 +233,10 @@ export function SpielEditor({
     if (!begun && !takesNoErgebnis(id)) return ADMIN_COPY.untilStart;
     return !bothSides && isForfeit(id) ? ADMIN_COPY.bothTeamsLocked : undefined;
   };
-  const sonderereignis = draft.sonderereignis === "" ? null : (draft.sonderereignis as FLSonderereignis);
-  // A result is entered on a match that was played, an abandoned one included; a forfeit's is composed, and a match
-  // called off or struck out carries none.
-  const ergebnisShown = !isForfeit(sonderereignis) && !takesNoErgebnis(sonderereignis);
-  const scored = ergebnisShown && draft.hasErgebnis;
+  const { takesErgebnis, scored, takesElfmeterschiessen: elfmeterschiessen } = ergebnisOf(draft, phase, elfmeterschiessenInGruppenphase);
   // Before the start the write takes no result: the fields stand locked, and a result stored earlier stands as it is.
   const ergebnisLocked = !begun;
   const locks: LockReason[] = ergebnisLocked ? ["untilStart"] : [];
-  const elfmeterschiessen =
-    scored &&
-    bothSides &&
-    admitsElfmeterschiessen(
-      phase,
-      elfmeterschiessenInGruppenphase,
-      { tore: toreCount(draft.tore1) },
-      { tore: toreCount(draft.tore2) },
-      sonderereignis,
-    );
   const elfmeterschiessenTyped = draft.elfmeterschiessen1 !== "" || draft.elfmeterschiessen2 !== "";
   // Whether the score, its shoot-out typed whole or left empty, is not the standing report's, proposed or adopted, a shoot-out
   // counted only while shown.
@@ -389,7 +373,7 @@ export function SpielEditor({
       lead={preview}
       editor={editor}
       rules={rules}
-      requiredOf={(values) => requiredOf({ ...values, hasErgebnis: draft.hasErgebnis, sonderereignis }, phase, elfmeterschiessenInGruppenphase)}
+      requiredOf={(values) => requiredOf({ ...values, hasErgebnis: draft.hasErgebnis }, phase, elfmeterschiessenInGruppenphase)}
       closed={closed}
       locks={locks}
       {...(spielPage === undefined ? {} : { link: { href: spielPage, label: COPY.shared.toSpiel } })}
@@ -500,13 +484,13 @@ export function SpielEditor({
               <Switch
                 label={COPY.shared.withObject(COPY.spielplan.ergebnis, "enter")}
                 name="hasErgebnis"
-                isSelected={ergebnisShown && draft.hasErgebnis}
-                isDisabled={!bothSides || !ergebnisShown}
+                isSelected={scored}
+                isDisabled={!bothSides || !takesErgebnis}
                 isLocked={ergebnisLocked}
                 onChange={(on) => set("hasErgebnis", on)}
                 {...(ergebnisLocked
                   ? {}
-                  : !ergebnisShown
+                  : !takesErgebnis
                     ? { description: COPY.spielplan.bySonderereignis }
                     : bothSides
                       ? {}
@@ -585,9 +569,9 @@ export function SpielEditor({
               onChange={(id) => {
                 if (id !== null) set("sonderereignis", id);
               }}
-              {...(storedScore !== null && !ergebnisShown ? { consequence: WORDS.ergebnisDropped(storedScore) } : {})}
+              {...(storedScore !== null && !takesErgebnis ? { consequence: WORDS.ergebnisDropped(storedScore) } : {})}
               // Whether an abandoned match's score counts.
-              {...(sonderereignis === "abgebrochen"
+              {...(draft.sonderereignis === "abgebrochen"
                 ? {
                     description: scored
                       ? COPY.spielplan.sonderereignis.consequence.abgebrochenScored

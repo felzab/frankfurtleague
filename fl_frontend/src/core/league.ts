@@ -1,6 +1,6 @@
 import { VORSTAND } from "./brand";
 
-import type { Sponsor } from "@/kit/TileGrid";
+import type { RecordText } from "./copy";
 import type { CalendarDay } from "./format";
 
 // Content in code and not data: no database backing and no admin surface, so a change here is a deploy. The
@@ -18,6 +18,8 @@ export const ORGANISERS: ReadonlyArray<{ name: string; amt: string } | { name: s
   { name: "Lovis", role: "organisation" },
   { name: "Nael", role: "organisation" },
 ];
+
+export type Sponsor = { name: RecordText; short?: RecordText; logo: string; href: string };
 
 /**
  * The league's sponsors, each with its logo as the sponsor serves it, under `public/icons/sponsors/`, where the

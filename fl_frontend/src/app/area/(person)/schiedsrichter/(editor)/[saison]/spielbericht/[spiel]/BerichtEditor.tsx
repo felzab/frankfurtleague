@@ -3,7 +3,7 @@
 import { AREA_COPY } from "@/core/copy/area";
 import { COPY } from "@/core/copy/shared";
 import { FLCardColour } from "@/core/generated/client/types";
-import { admitsElfmeterschiessen, isNoShow, scoreOutcome } from "@/features/spiele/ergebnis";
+import { isNoShow, scoreOutcome } from "@/features/spiele/ergebnis";
 import { CardMark } from "@/kit/CardMark";
 import { Checkbox } from "@/kit/Checkbox";
 import { Segmented } from "@/kit/ChoiceButtons";
@@ -16,12 +16,12 @@ import { Select } from "@/kit/Select";
 import { TextField } from "@/kit/TextField";
 import { useEditor } from "@/kit/useEditor";
 
-import { counted, requiredOf, UNKNOWN_SPIELER } from "./berichtValues";
+import { counted, requiredOf, takesElfmeterschiessen, UNKNOWN_SPIELER } from "./berichtValues";
 
 import type { ActionAnswer } from "@/core/action";
 import type { BoxRules } from "@/core/boxRules";
 import type { Copy, RecordText, Words } from "@/core/copy";
-import type { FLSaisonPhase, FLSonderereignis, FLSpielSide } from "@/core/generated/client/types";
+import type { FLSaisonPhase, FLSpielSide } from "@/core/generated/client/types";
 import type { CalloutProps } from "@/kit/Callout";
 import type { ChipProps } from "@/kit/Chip";
 import type { Option } from "@/kit/OptionList";
@@ -104,11 +104,9 @@ export function BerichtEditor({
   const editor = useEditor(record, save, { countOf: changesIn });
   const { draft, set } = editor;
 
-  const sonderereignis = draft.sonderereignis === "" ? null : (draft.sonderereignis as FLSonderereignis);
-  const noShow = isNoShow(sonderereignis);
+  const noShow = isNoShow(draft.sonderereignis);
   const tore = counted(draft.scorers);
-  const elfmeterschiessen =
-    !noShow && admitsElfmeterschiessen(phase, elfmeterschiessenInGruppenphase, { tore: tore.team1 }, { tore: tore.team2 }, sonderereignis);
+  const elfmeterschiessen = takesElfmeterschiessen(draft, phase, elfmeterschiessenInGruppenphase);
   const elfmeterschiessenTyped = draft.elfmeterschiessen1 !== "" || draft.elfmeterschiessen2 !== "";
 
   /** What the counted goals decide, after a shoot-out with its goals added; nothing while a shoot-out figure is missing. */
@@ -184,7 +182,7 @@ export function BerichtEditor({
       lead={lead}
       editor={editor}
       rules={rules}
-      requiredOf={(values) => requiredOf({ ...values, scorers: draft.scorers, sonderereignis }, phase, elfmeterschiessenInGruppenphase)}
+      requiredOf={(values) => requiredOf({ ...values, scorers: draft.scorers }, phase, elfmeterschiessenInGruppenphase)}
       closed={closed}
       callout={callout}
       {...(spielPage === undefined ? {} : { link: { href: spielPage, label: COPY.shared.toSpiel } })}

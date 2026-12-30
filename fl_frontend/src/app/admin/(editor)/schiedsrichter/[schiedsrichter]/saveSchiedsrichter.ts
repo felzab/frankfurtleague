@@ -54,29 +54,17 @@ export const saveSchiedsrichter = action({
     if (read === null) return { ok: false, reason: COPY.shared.failure.stale };
 
     const stored = read.schiedsrichter;
-    const {
-      first_name: firstName,
-      last_name: lastName,
-      email,
-      phone,
-      team_id: teamId,
-      default_payment: typed,
-      schein_expires_on: scheinExpiresOn,
-    } = changes;
-    const written = await schiedsrichterPatchSchiedsrichter(
-      id,
-      {
-        first_name: firstName ?? stored.first_name,
-        last_name: lastName ?? stored.last_name,
-        team_id: teamId === undefined ? stored.team_id : teamId,
-        schein_expires_on: scheinExpiresOn === undefined ? stored.schein_expires_on : scheinExpiresOn,
-        kontakt: { email: email ?? stored.kontakt.email, phone: phone === undefined ? stored.kontakt.phone : phone },
-        // The stored figure where the fee was left alone, never the text the editor shows it as; an emptied box clears it.
-        default_payment: typed === undefined ? stored.default_payment : typed,
-        version,
-      },
-      { dry_run: dryRun },
-    );
+    const { email, phone, ...facts } = {
+      first_name: stored.first_name,
+      last_name: stored.last_name,
+      team_id: stored.team_id,
+      schein_expires_on: stored.schein_expires_on,
+      // The stored figure, never the text the editor shows it as; an emptied box clears it.
+      default_payment: stored.default_payment,
+      ...stored.kontakt,
+      ...changes,
+    };
+    const written = await schiedsrichterPatchSchiedsrichter(id, { ...facts, kontakt: { email, phone }, version }, { dry_run: dryRun });
     // A passing dry run answers 204, which the client reads as no body: the version it was judged on stands, and the
     // editor's touch reads past the answer to the save.
     if (!written) return { ok: true, value: version };

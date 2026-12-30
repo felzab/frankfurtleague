@@ -13,9 +13,8 @@ import {
   SpielberichtePutSpielberichtBerichtParams,
 } from "@/core/generated/zod/inputs";
 import { getOwnSpielbericht } from "@/features/spielberichte/queries";
-import { admitsElfmeterschiessen } from "@/features/spiele/ergebnis";
 
-import { counted, requiredOf, UNKNOWN_SPIELER, valuesOf } from "./berichtValues";
+import { requiredOf, takesElfmeterschiessen, UNKNOWN_SPIELER, valuesOf } from "./berichtValues";
 
 import type { Fault, LaneAnswer } from "@/core/action";
 import type { FLSpielberichtBerichtPayload, FLSpielberichtSchiedsrichterResponse } from "@/core/generated/client/types";
@@ -78,8 +77,7 @@ function storedRows<Row>(schema: z.ZodType<readonly Row[]>, rows: unknown, name:
 }
 
 /**
- * Every field the form did not change is sent as the form opened at it, since the write replaces the whole block; a
- * shoot-out typed before the goals moved off level is dropped, as the write would refuse it.
+ * Every field the form did not change is sent as the form opened at it, since the write replaces the whole block.
  */
 function payloadOf(read: FLSpielberichtSchiedsrichterResponse, changes: Changes): FLSpielberichtBerichtPayload | LaneAnswer<never> {
   const stored = read.bericht;
@@ -103,20 +101,13 @@ function payloadOf(read: FLSpielberichtSchiedsrichterResponse, changes: Changes)
     faults.push(fault(`changes.${box}`, "required"));
   if (faults.length > 0) return { ok: false, faults };
 
-  const score = counted(tore);
-  const takesElfmeterschiessen = admitsElfmeterschiessen(
-    phase,
-    elfmeterschiessenInGruppenphase,
-    { tore: score.team1 },
-    { tore: score.team2 },
-    sonderereignis,
-  );
-
   return {
     ergebnis_vorschlag: {
       sonderereignis,
       elfmeterschiessen:
-        takesElfmeterschiessen && elfmeterschiessen1 !== null && elfmeterschiessen2 !== null
+        takesElfmeterschiessen({ scorers: tore, sonderereignis }, phase, elfmeterschiessenInGruppenphase) &&
+        elfmeterschiessen1 !== null &&
+        elfmeterschiessen2 !== null
           ? { team1: elfmeterschiessen1, team2: elfmeterschiessen2 }
           : null,
     },

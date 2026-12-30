@@ -14,10 +14,10 @@ import { ToastRegion } from "./Toast";
 import { NavigationBar, PageContent } from "./WholePage";
 
 import type { Copy } from "@/core/copy";
+import type { Sponsor } from "@/core/league";
 import type { Route } from "next";
 import type { ReactNode } from "react";
 import type { HeaderLink } from "./HeaderLinks";
-import type { Sponsor } from "./TileGrid";
 
 /** The year the © line names, kept a day at most rather than read on every request: a save's tag clears it sooner. */
 async function Year() {

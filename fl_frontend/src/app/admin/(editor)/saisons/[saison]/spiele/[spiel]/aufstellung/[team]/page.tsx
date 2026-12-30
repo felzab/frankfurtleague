@@ -6,6 +6,7 @@ import { ContractBreakError } from "@/core/errors";
 import { dayOf, timeOf } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
+import { AufstellungEditor } from "@/features/aufstellungen/AufstellungEditor";
 import { getAufstellung } from "@/features/aufstellungen/queries";
 import { AUFSTELLUNG_WORDS, CLOSED_AUFSTELLUNG_WORDS, spielerOf } from "@/features/aufstellungen/spieler";
 import { sonderereignisChipOf, spielName, spieltagOf } from "@/features/spiele/blocks";
@@ -14,7 +15,6 @@ import { adminIdParamOf } from "@/shared/utils/adminRead";
 import { pageMetadata } from "@/shared/utils/metadata";
 import { metadataFor } from "@/shared/utils/notFoundMetadata";
 
-import { AdminAufstellung } from "./AdminAufstellung";
 import { saveAufstellung } from "./saveAufstellung";
 
 import type { Copy } from "@/core/copy";
@@ -78,7 +78,8 @@ export default async function AdminAufstellungPage({ params }: Props) {
     );
   }
   return (
-    <AdminAufstellung
+    <AufstellungEditor
+      save={saveAufstellung}
       rules={boxRulesOf(saveAufstellung)}
       team={found.team_id}
       title={title}
@@ -92,7 +93,7 @@ export default async function AdminAufstellungPage({ params }: Props) {
       words={closed === undefined ? AUFSTELLUNG_WORDS : CLOSED_AUFSTELLUNG_WORDS}
       pastLock={found.marks?.phase === "locked"}
       // A finished season's line-up takes no write again, so it stands read-only, the lock line saying why.
-      {...(closed === undefined ? {} : { closed, readOnly: true })}
+      closed={closed}
     />
   );
 }

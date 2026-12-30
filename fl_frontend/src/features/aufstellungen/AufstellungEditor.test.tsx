@@ -5,10 +5,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { lineOf } from "@/core/copy";
 import { COPY } from "@/core/copy/shared";
-import { AUFSTELLUNG_WORDS } from "@/features/aufstellungen/spieler";
 import { renderUnderNext } from "@/test-support/nextContexts";
 
-import { TeamAufstellung } from "./TeamAufstellung";
+import { AufstellungEditor } from "./AufstellungEditor";
+import { AUFSTELLUNG_WORDS } from "./spieler";
 
 import type { AufstellungSpieler } from "@/kit/Aufstellung";
 import type { NextContexts } from "@/test-support/nextContexts";
@@ -16,16 +16,9 @@ import type { NextContexts } from "@/test-support/nextContexts";
 const TEAM = "6890a1b2c3d4e5f607250011";
 const SPIEL = "6890a1b2c3d4e5f607250021";
 
-const state = vi.hoisted(() => ({ sent: [] as unknown[] }));
+const sent: unknown[] = [];
 
 const AT_ADDRESS: NextContexts = { pathname: "/area/team/aho/2027/spiele/spiel", params: {} };
-vi.mock("./saveAufstellung", () => ({
-  saveAufstellung: async (input: unknown) => {
-    state.sent.push(input);
-    return { ok: true, value: 4 };
-  },
-}));
-
 const spieler = (nummer: number): AufstellungSpieler => ({
   id: `p${String(nummer)}`,
   name: { record: `Spieler ${String(nummer)}` },
@@ -34,14 +27,18 @@ const spieler = (nummer: number): AufstellungSpieler => ({
 });
 
 beforeEach(() => {
-  state.sent = [];
+  sent.length = 0;
   // A rail's width, where a spot's list opens as a pop-over: jsdom has none of the observers the phone's sheet uses.
   vi.spyOn(window, "matchMedia").mockImplementation((media) => Object.assign(new EventTarget(), { media, matches: true }) as MediaQueryList);
 });
 
 function renderEditor() {
   renderUnderNext(
-    <TeamAufstellung
+    <AufstellungEditor
+      save={async (change) => {
+        sent.push(change);
+        return { ok: true, value: 4 };
+      }}
       team={TEAM}
       rules={{}}
       title={{ record: "Ahorn vs. Eiche" }}
@@ -75,7 +72,7 @@ async function benchToPitch() {
   await userEvent.click(screen.getByRole("option", { name: /Spieler 3/ }));
 }
 
-describe("the line-up's editor at the team's address", () => {
+describe("the line-up's editor", () => {
   // The harm: a bar counting the named pupils, or the stored starters rather than the spots, so a team reads eleven
   // starting where ten stand; or leaving out the start of an entry naming nobody, which the write counts.
   it("counts the starters the spots and the entries naming nobody hold on its bar, beside the pupils moved", async () => {
@@ -93,8 +90,8 @@ describe("the line-up's editor at the team's address", () => {
     await benchToPitch();
     await userEvent.click(within(bar()).getByRole("button", { name: COPY.shared.verb.save }));
 
-    await waitFor(() => expect(state.sent).toHaveLength(1));
-    expect(state.sent[0]).toStrictEqual({
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toStrictEqual({
       team_id: TEAM,
       id: SPIEL,
       version: 3,

@@ -2,7 +2,7 @@ import { COPY } from "@/core/copy/shared";
 
 import type { Words } from "@/core/copy";
 import type { Pair } from "@/core/format";
-import type { FLSaisonPhase, FLSonderereignis, FLSpielSide } from "@/core/generated/client/types";
+import type { FLSaisonPhase, FLSpielSide } from "@/core/generated/client/types";
 import type { ScoreOutcome } from "@/kit/ScoreRows";
 
 /** Whether a Sonderereignis, or a select's choice of one, is one of the two no-shows, whose side did not turn up. */
@@ -42,7 +42,7 @@ export function admitsElfmeterschiessen(
   elfmeterschiessenInGruppenphase: boolean,
   team1: Side,
   team2: Side,
-  sonderereignis: FLSonderereignis | null,
+  sonderereignis: string | null,
 ): boolean {
   if (saisonPhase === "gruppenphase" && !elfmeterschiessenInGruppenphase) return false;
 

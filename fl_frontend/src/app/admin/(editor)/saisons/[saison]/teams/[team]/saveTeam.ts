@@ -8,8 +8,6 @@ import { teamsPatchTeamSaison } from "@/core/generated/client/sdk";
 import { TeamsPatchTeamSaisonBody, TeamsPatchTeamSaisonParams } from "@/core/generated/zod/inputs";
 import { getTeamSaisonAdmin } from "@/features/teams/queries";
 
-import { valuesOf } from "./teamValues";
-
 import type { LaneAnswer } from "@/core/action";
 
 const { shape } = TeamsPatchTeamSaisonBody;
@@ -54,22 +52,23 @@ export const saveTeam = action({
     if (read === null) return { ok: false, reason: COPY.shared.failure.stale };
 
     const { team, membership } = read;
-    const { schulform, website_url, trikot_farbe, gruppe, ...text } = changes;
-    const { name, shorthand, full_name, description, street, house_number, postcode, district, city } = {
-      ...valuesOf(team, membership),
-      ...text,
+    const { street, house_number, postcode, district, city, gruppe, ...facts } = {
+      name: team.name,
+      shorthand: team.shorthand,
+      full_name: team.full_name,
+      description: team.description,
+      schulform: team.schulform,
+      website_url: team.website_url,
+      trikot_farbe: membership?.trikot_farbe ?? null,
+      gruppe: null,
+      ...team.address,
+      ...changes,
     };
     const written = await teamsPatchTeamSaison(id, saison_id, {
-      name,
-      shorthand,
-      full_name,
-      description,
-      schulform: schulform === undefined ? team.schulform : schulform,
-      website_url: website_url === undefined ? team.website_url : website_url,
+      ...facts,
       address: { street, house_number, postcode, district, city },
       // Null only without a row, since a null group beside one leaves its colour unwritten too.
       gruppe: gruppe ?? membership?.gruppe ?? null,
-      trikot_farbe: trikot_farbe === undefined ? (membership?.trikot_farbe ?? null) : trikot_farbe,
       version,
     });
     return { ok: true, value: written.version };

@@ -1,8 +1,8 @@
 import { connection } from "next/server";
 
-import { dayOf, formatPeriod } from "@/core/format";
 import { ROUTES, SAISON_PAGES } from "@/core/routes";
 import { getSaisonFrame } from "@/features/saisons/queries";
+import { saisonEntryOf } from "@/features/saisons/saisonEntryOf";
 import { GuardedRailFrame } from "@/kit/GuardedRailFrame";
 
 import type { Saisons } from "@/kit/FrameNav";
@@ -27,7 +27,7 @@ async function readSaisons(): Promise<Saisons | null> {
   const { saisons, active_saison_id: active } = await getSaisonFrame();
   if (active === null) return null;
   return {
-    entries: saisons.map((saison) => ({ id: saison.id, span: formatPeriod(dayOf(saison.start_date), dayOf(saison.end_date)) })),
+    entries: saisons.map(saisonEntryOf),
     standard: active,
   };
 }

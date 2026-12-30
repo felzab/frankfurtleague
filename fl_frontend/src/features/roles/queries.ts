@@ -2,11 +2,11 @@ import "server-only";
 
 import { cache } from "react";
 
-import { dayOf, formatPeriod } from "@/core/format";
 import { schiedsrichterGetSelfSaisons, spielerGetSelfSaisons } from "@/core/generated/client/sdk";
 import { rolesOf } from "@/core/roles";
 import { getSubjectSession } from "@/core/subject";
 import { getSaisonFrame } from "@/features/saisons/queries";
+import { saisonEntryOf } from "@/features/saisons/saisonEntryOf";
 import { runPersonRead } from "@/shared/utils/personRead";
 
 import type { Role } from "@/core/roles";
@@ -31,7 +31,7 @@ export const readOwnSaisons = cache(async (kind: PersonKind): Promise<Saisons | 
   if (newest === undefined) return null;
   const { active_saison_id: running } = await getSaisonFrame();
   return {
-    entries: own.map((saison) => ({ id: saison.id, span: formatPeriod(dayOf(saison.start_date), dayOf(saison.end_date)) })),
+    entries: own.map(saisonEntryOf),
     standard: own.find((saison) => saison.id === running)?.id ?? newest.id,
   };
 });

@@ -1,7 +1,8 @@
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 import { FLSchulform } from "@/core/generated/client/types";
-import { trikotFarbeOptions } from "@/core/trikotFarben";
+
+import { trikotFarbeOptions } from "./trikotFarbeOptions";
 
 import type { FLGruppenNames, FLTeamEntryTeam, FLTeamGruppeOffer } from "@/core/generated/client/types";
 import type { Option } from "@/kit/OptionList";

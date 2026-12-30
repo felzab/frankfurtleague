@@ -1,8 +1,6 @@
 import { COPY } from "./copy/shared";
 import { FLTrikotFarbe } from "./generated/client/types";
 
-import type { Option } from "@/kit/OptionList";
-
 /**
  * Copied from the league's colour sheet: a changed hex recolours every row stored under its slug and contradicts every
  * acceptance mail already sent, which states the hex to the school.
@@ -37,13 +35,3 @@ const TRIKOT_HEX = {
 export const TRIKOT_FARBEN: readonly { readonly value: FLTrikotFarbe; readonly label: string; readonly hex: `#${string}` }[] = Object.values(
   FLTrikotFarbe,
 ).map((value) => ({ value, label: COPY.team.trikotFarbeName[value], hex: TRIKOT_HEX[value] }));
-
-/**
- * The colours as a list's choices, each beside its swatch, a colour `taken` muted and closed with no word why: a
- * season's colour is one team's, and the write refuses a second.
- */
-export const trikotFarbeOptions = (taken: readonly string[]): readonly Option[] =>
-  TRIKOT_FARBEN.map(({ value, label, hex }) => {
-    const option = { id: value, label: { record: label }, swatch: hex };
-    return taken.includes(value) ? { ...option, isDisabled: true } : option;
-  });

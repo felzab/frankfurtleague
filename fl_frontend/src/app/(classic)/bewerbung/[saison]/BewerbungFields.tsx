@@ -4,9 +4,9 @@ import { useEffect, useId, useRef, useState } from "react";
 
 import { PUBLIC_COPY } from "@/core/copy/public";
 import { COPY } from "@/core/copy/shared";
-import { trikotFarbeOptions } from "@/core/trikotFarben";
 import { BEWERBUNG_MIN_AGE } from "@/features/bewerbungen/constants";
 import { KONTAKT_SEATS } from "@/features/teams/team";
+import { trikotFarbeOptions } from "@/features/teams/trikotFarbeOptions";
 import { AddressFields } from "@/kit/AddressFields";
 import { ComboBox } from "@/kit/ComboBox";
 import { EinwilligungLine } from "@/kit/EinwilligungLine";

@@ -9,11 +9,11 @@ import { TeamPlaque } from "./TeamPlaque";
 import { tv } from "./tv";
 
 import type { Copy, RecordText } from "@/core/copy";
+import type { Sponsor } from "@/core/league";
 import type { Route } from "next";
 import type { ChipProps } from "./Chip";
 
 /** A sponsor, a code constant with its logo under `/icons/sponsors/`, its short name shown where one is common. */
-export type Sponsor = { name: RecordText; short?: RecordText; logo: string; href: string };
 
 /** A club of the season, its `line` a fact under its name, such as its group. */
 export type SchoolTile = {

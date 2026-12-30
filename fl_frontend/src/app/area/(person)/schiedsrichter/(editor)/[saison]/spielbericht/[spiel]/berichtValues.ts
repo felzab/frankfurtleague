@@ -1,13 +1,7 @@
 import { FLSpielberichtSonderereignis } from "@/core/generated/client/types";
 import { admitsElfmeterschiessen, creditedSide, needsElfmeterschiessen } from "@/features/spiele/ergebnis";
 
-import type {
-  FLCardColour,
-  FLSaisonPhase,
-  FLSonderereignis,
-  FLSpielberichtSchiedsrichterResponse,
-  FLSpielSide,
-} from "@/core/generated/client/types";
+import type { FLCardColour, FLSaisonPhase, FLSpielberichtSchiedsrichterResponse, FLSpielSide } from "@/core/generated/client/types";
 
 /**
  * A player nobody can name, the null player of the write; a row's `null` is a player not yet chosen, which the form
@@ -86,10 +80,20 @@ export type RequiredValues = {
   readonly scorers: ReadonlyArray<{ side: FLSpielSide | null; eigentor: boolean }>;
   readonly elfmeterschiessen1: Figure;
   readonly elfmeterschiessen2: Figure;
-  readonly sonderereignis: FLSonderereignis | "" | null;
+  readonly sonderereignis: string | null;
 };
 
 const isBlank = (value: Figure) => value === null || value === "";
+
+/** Whether the goals these values count take a shoot-out: one typed before they moved off level is dropped, as the write would refuse it. */
+export function takesElfmeterschiessen(
+  { scorers, sonderereignis }: Pick<RequiredValues, "scorers" | "sonderereignis">,
+  saisonPhase: FLSaisonPhase,
+  elfmeterschiessenInGruppenphase: boolean,
+): boolean {
+  const { team1, team2 } = counted(scorers);
+  return admitsElfmeterschiessen(saisonPhase, elfmeterschiessenInGruppenphase, { tore: team1 }, { tore: team2 }, sonderereignis);
+}
 
 /**
  * Where the fixture takes a shoot-out, both its figures are required once either is typed or the write needs the pair;
@@ -100,12 +104,9 @@ export function requiredOf(
   saisonPhase: FLSaisonPhase,
   elfmeterschiessenInGruppenphase: boolean,
 ): readonly ("elfmeterschiessen1" | "elfmeterschiessen2")[] {
-  const score = counted(values.scorers);
-  const sonderereignis = values.sonderereignis === "" ? null : values.sonderereignis;
-  if (!admitsElfmeterschiessen(saisonPhase, elfmeterschiessenInGruppenphase, { tore: score.team1 }, { tore: score.team2 }, sonderereignis))
-    return [];
+  if (!takesElfmeterschiessen(values, saisonPhase, elfmeterschiessenInGruppenphase)) return [];
   const empty = (["elfmeterschiessen1", "elfmeterschiessen2"] as const).filter((box) => isBlank(values[box]));
   // An abandonment's result is the committee's to decide, so its report may propose one without a shoot-out.
-  const needed = needsElfmeterschiessen(saisonPhase) && sonderereignis === null;
+  const needed = needsElfmeterschiessen(saisonPhase) && (values.sonderereignis === null || values.sonderereignis === "");
   return empty.length === 1 || needed ? empty : [];
 }
