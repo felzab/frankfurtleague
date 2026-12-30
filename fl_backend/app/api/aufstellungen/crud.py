@@ -14,7 +14,6 @@ from app.core.collections import Collection
 from app.core.crud import (
     aggregate_many_from_db,
     anchor_in_db,
-    delete_many_from_db,
     patch_many_in_db,
     patch_one_in_db,
     post_one_to_db,
@@ -167,19 +166,3 @@ async def drop_nameless_entries(
         update={"$pull": {"spieler": {"spieler_id": {"$type": "null"}}}},
         session=session,
     )
-
-
-async def remove_the_saisons_aufstellungen(
-    *,
-    aufstellungen_collection: AsyncCollection,
-    saison_id: str,
-    # One club's alone where it is named: a replaced club's line-ups go with its place in the season.
-    team_id: ObjectId | None = None,
-    # The removal is one half of what its caller does in its transaction.
-    session: AsyncClientSession,
-) -> int:
-    """Remove the line-ups naming fixtures or a club the season no longer holds."""
-
-    db_filter: dict[str, Any] = {"saison_id": saison_id} if team_id is None else {"saison_id": saison_id, "team_id": team_id}
-
-    return (await delete_many_from_db(collection=aufstellungen_collection, db_filter=db_filter, session=session)).deleted_count

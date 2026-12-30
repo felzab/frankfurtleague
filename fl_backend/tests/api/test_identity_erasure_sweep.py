@@ -57,7 +57,7 @@ JUST_ENDED = "2025"
 async def on_a_league(url: str, *, mutates_schema: bool = False) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     """The shipped indexes, the seasons and one team."""
 
-    async with a_clean_database(url, DATABASE_NAME, constraints=True, mutates_schema=mutates_schema) as (client, database):
+    async with a_clean_database(url, DATABASE_NAME, mutates_schema=mutates_schema) as (client, database):
         await the_league(database)
 
         yield database, client

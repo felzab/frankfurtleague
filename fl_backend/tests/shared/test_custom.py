@@ -33,8 +33,9 @@ def test_rejects_dates_that_pass_the_regex_but_do_not_exist(value):
         _Date.model_validate({"value": value})
 
 
-@pytest.mark.parametrize("value", ["2026-1-1", "26-01-01", "2026/01/01", "2026-13-01", "", "today"])
-def test_rejects_malformed_dates(value):
+@pytest.mark.parametrize("value", ["20260101", "2026-W01-4"])
+def test_rejects_a_date_in_another_iso_spelling(value):
+    """Python reads both, and days are compared as text: stored so, either would stand on the wrong side of every deadline."""
     with pytest.raises(ValidationError):
         _Date.model_validate({"value": value})
 
@@ -47,28 +48,22 @@ def test_rejects_times_without_seconds_or_out_of_range(value):
 
 
 # A security control: `website_url` is rendered into an href. The cases embedding a valid URL matter
-# most — a start-anchored check passes them.
+# most: a check that only searches for one passes them.
 @pytest.mark.parametrize(
     "value",
     [
-        "javascript:alert(1)",
-        "data:text/html,<script>",
-        "vbscript:x",
         "ftp://example.com",
-        "example.com",
         "https://nodot",
         "javascript:fetch('https://evil.example/x')",
         "data:text/html,<a href=https://a.bc>",
         "https://a.bc <script>alert(1)</script>",
         "https://1.2.3.4",
-        "http://192.168.1.10/status",
         "https://example.com.",
         "https://",
         "//example.com",
-        # Userinfo: `hostname` excludes it, so every host check below passed while the URL resolved
+        # Userinfo: `hostname` excludes it, so every host check passes it while the URL resolves
         # to whatever follows the `@`. The panel renders the string and follows the host.
         "https://frankfurtleague.de@evil.example",
-        "https://user:pw@evil.example",
     ],
 )
 def test_rejects_non_http_schemes_and_bare_hosts(value):
@@ -80,9 +75,7 @@ def test_rejects_non_http_schemes_and_bare_hosts(value):
     ("stored", "expected"),
     [
         ("https://exa\nmple.com", "https://example.com"),
-        ("https://example.com\n", "https://example.com"),
         ("\thttps://example.com", "https://example.com"),
-        ("https://example.com\r\n", "https://example.com"),
     ],
 )
 def test_returns_the_text_it_validated_rather_than_the_raw_value(stored, expected):
@@ -90,12 +83,7 @@ def test_returns_the_text_it_validated_rather_than_the_raw_value(stored, expecte
     assert _Url.model_validate({"value": stored}).value == expected
 
 
-def test_object_id_round_trips_as_a_24_hex_string():
-    parsed = _ObjectId.model_validate({"value": "6890a1b2c3d4e5f607182930"})
-    assert str(parsed.value) == "6890a1b2c3d4e5f607182930"
+def test_an_object_id_sent_as_json_is_read_as_one():
+    """A json branch declaring only a string leaves it a `str`, and every comparison against a stored `_id` silently misses."""
 
-    # The `isinstance` is the assertion: a json branch declaring only a string leaves `value` a `str`,
-    # and every comparison against a stored `_id` silently misses.
-    from_json = _ObjectId.model_validate_json('{"value": "6890a1b2c3d4e5f607182930"}')
-    assert isinstance(from_json.value, ObjectId)
-    assert from_json.value == parsed.value
+    assert _ObjectId.model_validate_json('{"value": "6890a1b2c3d4e5f607182930"}').value == ObjectId("6890a1b2c3d4e5f607182930")

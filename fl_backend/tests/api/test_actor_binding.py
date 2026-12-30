@@ -46,8 +46,8 @@ def answer(response: Any) -> tuple[int, str]:
     return response.status_code, response.json()["error_code"]
 
 
-def signed_in_before(age_s: int, *, email: str = ACTOR, factor: FLAuthFactor = PASSKEY_FACTOR) -> dict[str, str]:
-    return {**ADMIN_KEY, **actor_headers(email, signed_in_before_s=age_s, factor=factor)}
+def signed_in_before(age_s: int, *, factor: FLAuthFactor = PASSKEY_FACTOR) -> dict[str, str]:
+    return {**ADMIN_KEY, **actor_headers(ACTOR, signed_in_before_s=age_s, factor=factor)}
 
 
 def test_an_administrator_s_session_beside_the_base_key_is_refused_at_the_key():
@@ -149,8 +149,8 @@ MIXED_CASE = "Anna@BeispielSchule.EXAMPLE.ORG"
 PERSON_READ_PATH = "/api/spieler/self/saisons"
 
 
-def as_person(email: str = KNOWN_IDENTIFIER, *, age_s: int = SESSION_AGE_S, factor: FLAuthFactor = "code") -> dict[str, str]:
-    return {**ADMIN_KEY, **actor_headers(email, signed_in_before_s=age_s, factor=factor)}
+def as_person(*, age_s: int = SESSION_AGE_S) -> dict[str, str]:
+    return {**ADMIN_KEY, **actor_headers(KNOWN_IDENTIFIER, signed_in_before_s=age_s, factor="code")}
 
 
 class TestThePersonsSession:

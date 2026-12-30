@@ -27,7 +27,7 @@ ANNA_OID = ObjectId("6890a1b2c3d4e5f608410011")
 async def on_a_league(url: str) -> AsyncGenerator[AsyncDatabase]:
     """Anna in one club's squad of two seasons, each row its own number, the running season's its captain."""
 
-    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (_, database):
+    async with a_clean_database(url, DATABASE_NAME) as (_, database):
         await database[Collection.SAISONS].insert_one(saison_document(SAISON_ID, "active", rules=rules_document()))
         await database[Collection.SAISONS].insert_one(saison_document(OTHER_SAISON_ID, "past", rules=rules_document()))
         await database[Collection.SPIELER].insert_one(spieler_document(ANNA_OID, "Anna", "Arndt", email="anna@beispielschule.example.org"))

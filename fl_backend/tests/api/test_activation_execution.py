@@ -15,6 +15,7 @@ from tests.database import DOCUMENT_VALIDATION_FAILED, a_clean_database, refuse_
 from tests.documents import saison_document, spiel_document
 from tests.isolation import refused_code
 from tests.saison_routes import call_activate
+from tests.stored import statuses_now
 from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
@@ -81,14 +82,6 @@ async def on_a_league(
             await database[Collection.SPIELTAGE].insert_many(spieltage)
 
         yield database, client
-
-
-async def statuses_now(database: AsyncDatabase) -> dict[str, str]:
-    """Read outside any transaction -- what a later request would see."""
-
-    rows = await database[Collection.SAISONS].find({}).to_list(length=None)
-
-    return {row["_id"]: row["status"] for row in rows}
 
 
 class TestTheRolloverLeavesExactlyOneActiveSaison:

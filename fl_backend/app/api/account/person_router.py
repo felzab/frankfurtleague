@@ -36,7 +36,6 @@ from app.api.address_change.services import (
     masked_address,
     nothing_to_change,
     stored_instant,
-    waits_on,
 )
 from app.api.identity.crud import roles_from
 from app.api.identity.lookup import MoveHandles, SubjectLookup
@@ -116,7 +115,6 @@ async def get_address_change(
     return FLAccountAddressChangeResponse(
         open=FLAccountAddressChangeOpen(
             email=masked_address(str(record["email"])),
-            waits_on=waits_on(record),
             valid_until=stored_instant(record.get("valid_until")),
             effective_from=stored_instant(record.get("effective_from")),
         )

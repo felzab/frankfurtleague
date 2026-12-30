@@ -1,4 +1,4 @@
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any, Literal
 
 from app.api.outbox.schemas import FLOutboxLink, FLOutboxReference
@@ -18,7 +18,7 @@ def rows_seating(*identifiers: str) -> Mapping[str, Any]:
 
 
 def find_matching_seats(row: Mapping[str, Any], identifier: str) -> tuple[str, ...]:
-    """Which of this row's seats name the asker, each stored address on the sign-in fold the identifier was taken on."""
+    """Which of this row's seats this person holds, each stored address on the sign-in fold the identifier was taken on."""
 
     # Every shape checked before it is read: a block or a seat may stand emptied, and a person's Widerspruch must not
     # answer 500 over one.
@@ -29,14 +29,6 @@ def find_matching_seats(row: Mapping[str, Any], identifier: str) -> tuple[str, .
     named = zip(KONTAKT_SEATS, emails, strict=True)
 
     return tuple(seat for seat, email in named if isinstance(email, str) and sign_in_identifier(email) == identifier)
-
-
-def departing_seats(row: Mapping[str, Any], identifiers: Iterable[str]) -> tuple[str, ...]:
-    """The seats these people hold in one row, by address on the fold."""
-
-    seats = {seat for identifier in identifiers for seat in find_matching_seats(row, identifier)}
-
-    return tuple(seat for seat in KONTAKT_SEATS if seat in seats)
 
 
 def build_clearing_update(seats: Sequence[str], *, confirmations: bool) -> Mapping[str, Any]:

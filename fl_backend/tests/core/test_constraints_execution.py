@@ -183,7 +183,7 @@ async def on_a_database(url: str) -> AsyncGenerator[AsyncDatabase]:
 async def on_the_shipped_schema(url: str) -> AsyncGenerator[AsyncDatabase]:
     """A database the shipped constraints were built on once, emptied for a case that only inserts and reads."""
 
-    async with a_clean_database(url, SHIPPED_DATABASE_NAME, constraints=True) as (_, database):
+    async with a_clean_database(url, SHIPPED_DATABASE_NAME) as (_, database):
         yield database
 
 

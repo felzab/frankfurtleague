@@ -65,7 +65,6 @@ OTHER_SCHIEDSRICHTER_EMAIL = "ella.engel@example.com"
 NOBODY = "niemand@example.com"
 
 NAMES = {TEAM1: ("Adler", "ADX"), TEAM2: ("Biber", "BIX")}
-PEOPLE = {TEAM1: ("Ida", "Albers"), TEAM2: ("Lea", "Dietz")}
 
 
 def side(team_id: ObjectId) -> dict[str, Any]:
@@ -106,19 +105,8 @@ def schiedsrichter(schiedsrichter_id: ObjectId, name: str, email: str) -> dict[s
 async def seed(database: AsyncDatabase) -> None:
     await database[Collection.SAISONS].insert_one(documents.saison_document(SAISON_ID, "active"))
     for team_id, (name, shorthand) in NAMES.items():
-        first_name, last_name = PEOPLE[team_id]
         await database[Collection.TEAMS].insert_one(documents.team_document(team_id, name, shorthand))
-        await database[Collection.SAISON_TEAMS].insert_one(
-            documents.saison_team_document(
-                SAISON_ID,
-                team_id,
-                name,
-                shorthand,
-                kontakte=documents.kontakte_document(
-                    trainer=documents.kontaktperson_document(first_name, last_name=last_name, email=f"{first_name.lower()}@example.com")
-                ),
-            )
-        )
+        await database[Collection.SAISON_TEAMS].insert_one(documents.saison_team_document(SAISON_ID, team_id, name, shorthand))
     await database[Collection.SPIELER].insert_many(
         [
             documents.spieler_document(LINA, "Lina", "Krause"),
@@ -618,38 +606,27 @@ VORJAHRESSPIEL = ObjectId("6890a1b2c3d4e5f607e50013")
 
 
 async def seed_the_saison_before(database: AsyncDatabase) -> None:
-    """Adler's season row of the year before, its trainer Gerda Vogt, and a reported fixture of that season booked to the referee."""
+    """Adler's season row of the year before, and a reported fixture of that season booked to the referee."""
 
     await database[Collection.SAISONS].insert_one(documents.saison_document(VORSAISON_ID, "past"))
-    await database[Collection.SAISON_TEAMS].insert_one(
-        documents.saison_team_document(
-            VORSAISON_ID,
-            TEAM1,
-            *NAMES[TEAM1],
-            kontakte=documents.kontakte_document(
-                trainer=documents.kontaktperson_document("Gerda", last_name="Vogt", email="gerda@example.com")
-            ),
-        )
-    )
+    await database[Collection.SAISON_TEAMS].insert_one(documents.saison_team_document(VORSAISON_ID, TEAM1, *NAMES[TEAM1]))
     last_years = spiel(spiel_id=VORJAHRESSPIEL, saison_id=VORSAISON_ID, date="2026-05-14")
     await database[Collection.SPIELE].insert_one(last_years)
     await database[Collection.SPIELBERICHTE].insert_one(documents.spielbericht_document(last_years))
 
 
 class TestEachSpielberichtReadKeepsToTheSpieleSaison:
-    async def test_another_saison_s_spielbericht_and_seat_holders_reach_none_of_this_saison_s_reads(self, mongo_replica_set_url: str):
-        """The season's report states, its count of submitted reports, and the names the remarks are judged against."""
+    async def test_another_saison_s_spielbericht_reaches_none_of_this_saison_s_reads(self, mongo_replica_set_url: str):
+        """The season's report states and its count of submitted reports."""
 
         async with on_the_league(mongo_replica_set_url) as (database, client):
             await seed_the_saison_before(database)
-            # Last season's trainer of Adler, nobody this fixture's people hold.
-            written = await outcome_of(put(database, client, bericht(remarks="Frau Vogt sah von der Tribüne zu.")))
+            await put(database, client, bericht())
             states = await spielbericht_states(database)
             counted = await count_submitted_berichte(
                 spielberichte_collection=database[Collection.SPIELBERICHTE], saison_id=SAISON_ID, session=None
             )
 
-        assert written == COMMITTED, "a name of another season's seat holder was refused in the remarks"
         assert ([spiel_id for spiel_id, _ in states], counted) == ([SPIEL], 1), "the season before's report was read as this season's"
 
 

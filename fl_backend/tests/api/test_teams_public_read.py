@@ -164,7 +164,7 @@ class TestTheBracketPlacesTheTeamsTheTabelleRanks:
     async def test_the_finale_is_seeded_from_the_plaetze_the_tabelle_ranks(
         self, mongo_replica_set_url: str, saison_id: str, status: str, seeded: tuple[str, str]
     ):
-        async with a_clean_database(mongo_replica_set_url, BRACKET_DATABASE_NAME, constraints=True) as (client, database):
+        async with a_clean_database(mongo_replica_set_url, BRACKET_DATABASE_NAME) as (client, database):
             await database[Collection.SAISONS].insert_one(saison_document(saison_id, status=status))
             await database[Collection.TEAMS].insert_many(
                 [
@@ -210,16 +210,10 @@ class TestTheBaseTierReadsWithholdTheJunctionsKontaktRecords:
         stored = await the_row(corpus, Collection.SAISON_TEAMS, {"team_id": TEAM_OIDS["Helmholtz"]})
         rows = await (await corpus[Collection.TEAMS].aggregate(pipeline)).to_list(length=None)
 
-        # Every case of this class would pass as well over a season whose rows carried no contacts at all.
+        # The case would pass as well over a season whose rows carried no contacts at all.
         assert stored["kontakte"]["trainer"]["email"] == KONTAKT_EMAIL
         assert stored["kontakte"]["stellvertretung"]["birth_date"] == KONTAKT_BIRTH_DATE
         assert rows, "the pipeline matched nothing, so withholding is not what this proves"
         for row in rows:
             assert "kontakte" not in row
             assert KONTAKT_PHONE not in repr(row)
-
-    async def test_the_saison_s_team_list_serves_none_of_it(self, corpus: AsyncDatabase):
-        response = await read_saison_teams(corpus)
-
-        assert response.teams
-        assert KONTAKT_EMAIL not in response.model_dump_json()

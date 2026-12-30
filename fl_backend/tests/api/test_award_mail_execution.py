@@ -14,7 +14,7 @@ from app.api.spiele.schemas import FLSpiel
 from app.api.spiele.services import award_notices_of
 from app.core.collections import Collection
 from tests.database import a_clean_database
-from tests.documents import kontaktperson_document
+from tests.documents import kontakte_document, kontaktperson_document
 from tests.outbox import drained
 from tests.spiel_saves import (
     ADOPTED_AT,
@@ -49,16 +49,16 @@ def mailboxes(team_id: ObjectId) -> list[str]:
 def kontakte(team_id: ObjectId) -> dict[str, Any]:
     """The club's seats as its season row stores them, each address confirmed."""
 
-    seats = {seat: kontaktperson_document(first_name, confirmed_at="2026-03-01") for seat, first_name in SEATS[team_id].items()}
-
-    return {**seats, "trainer_is_also": None}
+    return kontakte_document(
+        **{seat: kontaktperson_document(first_name, confirmed_at="2026-03-01") for seat, first_name in SEATS[team_id].items()}
+    )
 
 
 @asynccontextmanager
 async def on_the_bracket(url: str, spiele: list[dict[str, Any]]) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     """The season `spiele` make, each club's seats confirmed."""
 
-    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
+    async with a_clean_database(url, DATABASE_NAME) as (client, database):
         await the_saison(database, spiele)
         for team_id in SEATS:
             await database[Collection.SAISON_TEAMS].update_one({"team_id": team_id}, {"$set": {"kontakte": kontakte(team_id)}})

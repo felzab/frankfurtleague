@@ -127,6 +127,7 @@ def spielberichte_rows(spiele: list[dict[str, Any]]) -> list[dict[str, Any]]:
             {"side": "team2", "spieler_id": None, "minute": "77", "eigentor": False},
         ],
         cards=[{"side": "team2", "spieler_id": MIA, "minute": "40", "colour": "gelb"}],
+        remarks="Nach dem Gelb lief die Partie ruhig.",
         sides=documents.spielbericht_sides(bericht_spiel),
         adopted=True,
     )
@@ -257,7 +258,7 @@ async def test_the_spielbericht_panel_shows_this_spiels_spielbericht_by_its_stor
             {"side": "team2", "spieler_id": None, "minute": "77", "eigentor": False},
         ],
         "cards": [{"side": "team2", "spieler_id": str(MIA), "minute": "40", "colour": "gelb"}],
-        "remarks": None,
+        "remarks": "Nach dem Gelb lief die Partie ruhig.",
         "named": [
             {"spieler_id": str(LINA), "first_name": "Lina", "last_name": "Krause"},
             {"spieler_id": str(OLE), "first_name": "Ole", "last_name": "Brettschneider"},

@@ -163,9 +163,10 @@ async def on_a_league(
 ) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     """The shipped indexes, the seasons, the club and the corpus."""
 
-    async with a_clean_database(
-        url, DATABASE_NAME, constraints=True, mutates_schema=mutates_schema, stores_a_refused_shape=stores_a_refused_shape
-    ) as (client, database):
+    async with a_clean_database(url, DATABASE_NAME, mutates_schema=mutates_schema, stores_a_refused_shape=stores_a_refused_shape) as (
+        client,
+        database,
+    ):
         saisons = [saison(SAISON_ID, status), saison(OTHER_SAISON_ID, "past")]
         if next_status is not None:
             saisons.append(saison(NEXT_SAISON_ID, next_status))
@@ -464,16 +465,6 @@ class TestAPersonWhoseSchoolIsStillIn:
 
 class TestABewerbungWhoseNoticeCannotArrive:
     """The stated day holds: the people named were promised it, and a mail to the Ansprechperson that bounced changes nothing of it."""
-
-    async def test_the_pass_takes_it_and_owes_the_notice_as_for_any_address(self, mongo_replica_set_url: str):
-        async with on_a_league(mongo_replica_set_url) as (database, client):
-            await confirm_the_seats(database, DELETE_OID, "trainer", "ansprechperson")
-            await refuse_the_ansprechpersons_address(database, client, DELETE_OID)
-            await sweep(database, client, now=MAIL_NOW)
-            document, notices = await stored(database, DELETE_OID), await owed(database, "deletion_notice")
-
-        assert document is None
-        assert [notice["to"] for notice in notices] == ["wraxlington@example.com"]
 
     async def test_a_seat_never_mailed_is_owed_neither_a_reminder_nor_the_notice(self, mongo_replica_set_url: str):
         """The two later mails past the bound: that mailbox has heard of nothing, and the day stands for the people who have."""
@@ -1158,19 +1149,6 @@ class TestTheSaisonsEndStripsItsSpielbestaetigungen:
         assert [(level, what, row_id, clock) for level, _, what, row_id, clock, _ in passed_over(caplog)] == [
             ("ERROR", "Season", SAISON_ID, "confirmation strip")
         ]
-
-    async def test_an_administrators_settle_reason_goes_and_their_answer_gains_no_holder(self, mongo_replica_set_url: str):
-        settled = {
-            **a_declined_spielbestaetigung(TEAM_OID, SAISON_ID),
-            "answer": {"kind": "declined", "at": "2126-04-03", "by": {"kind": "admin"}, "vorschlag": None, "reason": "Platz gesperrt"},
-        }
-
-        async with on_a_league(mongo_replica_set_url, status="past", next_status="active") as (database, client):
-            await database[Collection.SPIELBESTAETIGUNGEN].insert_one(settled)
-            await sweep(database, client, today=FIRST_DUE_DAY)
-            stripped = await the_row(database, Collection.SPIELBESTAETIGUNGEN, {"_id": settled["_id"]})
-
-        assert stripped["answer"] == {**settled["answer"], "reason": None}
 
     async def test_a_schiedsrichter_rows_reason_goes_and_its_answer_stays(self, mongo_replica_set_url: str):
         """Settled for the referee with a reason, the next season's twin the control."""

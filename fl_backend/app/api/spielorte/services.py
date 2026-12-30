@@ -20,9 +20,7 @@ def find_spielort_retire_refusal(*, upcoming_spiel_nrs: Sequence[int]) -> APIErr
     return APIError(
         HTTPStatus.CONFLICT,
         Code.SPIELORT_STILL_BOOKED,
-        subject=Subject(
-            path=("spielort_id",), location="path", bounds={"spiel_nrs": list(upcoming_spiel_nrs), "count": len(upcoming_spiel_nrs)}
-        ),
+        subject=Subject(path=("spielort_id",), location="path", bounds={"spiel_nrs": list(upcoming_spiel_nrs)}),
     )
 
 

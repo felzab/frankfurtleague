@@ -1,5 +1,5 @@
 import json
-from collections.abc import AsyncGenerator, Iterator, Mapping
+from collections.abc import AsyncGenerator, Mapping
 from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Any
@@ -42,7 +42,7 @@ from tests.isolation import COMMITTED, InterleavedCollection, outcome_of, refuse
 from tests.outbox import MAIL_NOW, drained
 from tests.records import record_collections
 from tests.session_headers import StampedHeaders
-from tests.stored import the_row
+from tests.stored import keys_anywhere, the_row
 from tests.whole_database import everything_in, where_held
 from tests.worker import worker_database
 
@@ -99,7 +99,7 @@ def kontakte(*, ansprechperson: str, stellvertretung: str | None = None, trainer
 async def on_a_league(url: str, *, kader_size: int = 0, registrierung: Any = None) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     """Two clubs in one active season, each with seats, and `kader_size` live rows on the first, which plays the next season too."""
 
-    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
+    async with a_clean_database(url, DATABASE_NAME) as (client, database):
         await database[Collection.SAISONS].insert_one(
             documents.saison_document(SAISON_ID, "active", start_date=AFTER_TODAY, rules=dict(RULES), registrierung=registrierung)
         )
@@ -987,16 +987,6 @@ class TestTheDecline:
         assert sent == [("zweite@beispielschule.example.org", "registrierung_confirmation")]
 
 
-def keys_at_every_depth(value: Any) -> Iterator[str]:
-    if isinstance(value, Mapping):
-        for key, inner in value.items():
-            yield key
-            yield from keys_at_every_depth(inner)
-    elif isinstance(value, list):
-        for inner in value:
-            yield from keys_at_every_depth(inner)
-
-
 class TestThePendingReadServesTheShirtNumbers:
     async def test_each_row_carries_its_number_and_one_the_kader_wears_is_marked(self, mongo_replica_set_url: str):
         """The team decides on the mark before it admits: a number left unread would serve none and mark no double."""
@@ -1100,7 +1090,7 @@ class TestThePendingReadServesNoAddress:
 
         assert status == 200
         assert len(served["registrierungen"]) == 3
-        assert "person" in keys_at_every_depth(served)
-        assert not {"email", "phone", "birth_date", "einwilligung"} & set(keys_at_every_depth(served))
+        assert "person" in keys_anywhere(served)
+        assert not {"email", "phone", "birth_date", "einwilligung"} & keys_anywhere(served)
         text = json.dumps(served)
         assert not any(value in text for value in ("beispielschule.example.org", BIRTH_DATE, "@"))

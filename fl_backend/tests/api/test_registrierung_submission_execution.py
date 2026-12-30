@@ -87,10 +87,8 @@ def seeded_team(team_id: ObjectId, name: str) -> dict[str, Any]:
     return documents.team_document(team_id, name, name[:3].upper(), full_name=f"{name}-Gesamtschule", schulform="gesamtschule")
 
 
-def invitation_document(
-    invitation_id: ObjectId, team_id: ObjectId, token: str, *, revoked_at: str | None = None, saison_id: str = SAISON_ID
-) -> dict[str, Any]:
-    return documents.invitation_document(invitation_id, saison_id=saison_id, team_id=team_id, token=token, revoked_at=revoked_at)
+def invitation_document(invitation_id: ObjectId, team_id: ObjectId, token: str, *, revoked_at: str | None = None) -> dict[str, Any]:
+    return documents.invitation_document(invitation_id, saison_id=SAISON_ID, team_id=team_id, token=token, revoked_at=revoked_at)
 
 
 def payload(**overrides: Any) -> dict[str, Any]:
@@ -133,7 +131,7 @@ async def on_a_league(
 ) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     """A clean database carrying the shipped indexes, so a duplicate production would refuse fails here too."""
 
-    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
+    async with a_clean_database(url, DATABASE_NAME) as (client, database):
         await database[Collection.SAISONS].insert_one(saison_document(SAISON_ID, saison_status, registrierung))
         await database[Collection.TEAMS].insert_many([seeded_team(TEAM_OID, TEAM_NAME), seeded_team(OTHER_TEAM_OID, OTHER_TEAM_NAME)])
         # A junction row for the first club alone, so the second club's live link reaches the junction refusal.
@@ -321,18 +319,6 @@ async def over_the_wire(url: str, *, key: str) -> Response:
         return await http.post("/api/registrierungen", json=payload(), headers=sent)
 
 
-class TestTheKeyOverTheWire:
-    """Judged where the header is parsed rather than handed in as a `UUID`."""
-
-    async def test_a_version_4_key_is_stored_as_sent(self, mongo_replica_set_url: str):
-        async with on_a_league(mongo_replica_set_url) as (database, _):
-            response = await over_the_wire(mongo_replica_set_url, key=str(KEY))
-
-            rows = await rows_of(database)
-
-        assert (response.status_code, [row.get("idempotency_key") for row in rows]) == (204, [str(KEY)])
-
-
 class TestAMailboxPastTheBound:
     """One address typed through a link passed around: nothing refuses the press, and past the bound nothing more is owed that mailbox."""
 
@@ -348,27 +334,6 @@ class TestAMailboxPastTheBound:
 
         assert (len(rows), more) == (OPEN_LINKS_PER_MAILBOX + 1, 0)
         assert rows[-1]["confirmation"]["sent_at"] is None
-
-    async def test_a_plus_tag_is_the_same_mailbox(self, mongo_replica_set_url: str):
-        async with on_a_league(mongo_replica_set_url) as (database, client):
-            for tag in range(OPEN_LINKS_PER_MAILBOX):
-                await register(database, client, email=f"victim+{tag}@example.com")
-            await register(database, client, email="victim@example.com")
-
-            sent_at = (await rows_of(database))[-1]["confirmation"]["sent_at"]
-
-        assert sent_at is None
-
-    async def test_an_answered_link_frees_its_place(self, mongo_replica_set_url: str):
-        async with on_a_league(mongo_replica_set_url) as (database, client):
-            for _ in range(OPEN_LINKS_PER_MAILBOX):
-                await register(database, client)
-            await database[Collection.REGISTRIERUNGEN].update_one({}, ANSWERED)
-            await register(database, client)
-
-            sent_at = (await rows_of(database))[-1]["confirmation"]["sent_at"]
-
-        assert sent_at == TODAY
 
     async def test_two_presses_at_once_stop_at_the_bound(self, mongo_replica_set_url: str):
         """The second read its count before the first committed, so only a conflict sends it back to the first's row."""

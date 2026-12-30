@@ -8,7 +8,6 @@ from fastapi import APIRouter, Query, Response, status
 from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
 
-from app.api.aufstellungen.crud import remove_the_saisons_aufstellungen
 from app.api.bewerbungen.services import PressedSeat, assigned_trikot_farben, find_seat_kontakt_refusal
 from app.api.grants.guard import ADMIN_TIER
 from app.api.invitations.schemas import (
@@ -108,6 +107,7 @@ from app.core.crud import (
     aggregate_many_from_db,
     anchor_in_db,
     composite_version,
+    delete_many_from_db,
     find_stale_save_refusal,
     patch_many_in_db,
     patch_one_in_db,
@@ -1074,9 +1074,7 @@ async def replace_saison_team(
             session=session,
         )
         # The outgoing club's line-ups go with its place: each names pupils of a squad the fixture no longer fields.
-        await remove_the_saisons_aufstellungen(
-            aufstellungen_collection=aufstellungen_collection, saison_id=saison_id, team_id=team_id, session=session
-        )
+        await delete_many_from_db(collection=aufstellungen_collection, db_filter={"saison_id": saison_id, "team_id": team_id}, session=session)
         await record_act(
             collection=saison_teams_collection,
             action="team.replaced",

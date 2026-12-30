@@ -32,9 +32,17 @@ async def test_a_saisons_match_pictures_and_registration_links_go_once_the_year_
             [documents.saison_document("2025", "past"), documents.saison_document("2026", "past"), documents.saison_document("2027", "active")]
         )
         await database[Collection.PICTURES].insert_many([*due, *kept])
+        await database[Collection.INVITATIONS].insert_many(
+            [
+                documents.invitation_document(ObjectId(), saison_id=saison_id, team_id=ObjectId(), token=f"seeded-{saison_id}")
+                for saison_id in ("2025", "2026", "2027")
+            ]
+        )
         response = await sweep_saison_retention(**wired(sweep_saison_retention, database, db=client, today="2027-03-15"))
         stored = await database[Collection.PICTURES].distinct("_id")
+        links = await database[Collection.INVITATIONS].distinct("saison_id")
         deletions = await deletions_of(database, "retention.spiel_photos")
 
     assert (response.failed, set(stored)) == (0, {picture["_id"] for picture in kept})
+    assert links == ["2026", "2027"]
     assert deletions == [("system", "2025", 2, None)]

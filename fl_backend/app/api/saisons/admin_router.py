@@ -9,7 +9,6 @@ from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
 from pymongo.errors import PyMongoError
 
-from app.api.aufstellungen.crud import remove_the_saisons_aufstellungen
 from app.api.bewerbungen.services import build_bewerbungen_sort, find_unconfirmed_kontakte_refusal, schule_name
 from app.api.grants.guard import ADMIN_TIER
 from app.api.invitations.schemas import (
@@ -949,7 +948,7 @@ async def delete_spielplan(
         # All that names a fixture before the fixtures, and those before their matchdays, the reverse of the draw.
         await delete_many_from_db(collection=spielbestaetigungen_collection, db_filter={"saison_id": saison_id}, session=session)
         await delete_many_from_db(collection=spielberichte_collection, db_filter={"saison_id": saison_id}, session=session)
-        await remove_the_saisons_aufstellungen(aufstellungen_collection=aufstellungen_collection, saison_id=saison_id, session=session)
+        await delete_many_from_db(collection=aufstellungen_collection, db_filter={"saison_id": saison_id}, session=session)
         await delete_many_from_db(collection=pictures_collection, db_filter={"saison_id": saison_id}, session=session)
         await delete_many_from_db(collection=spiele_collection, db_filter={"saison_id": saison_id}, session=session)
         await delete_many_from_db(collection=spieltage_collection, db_filter={"saison_id": saison_id}, session=session)

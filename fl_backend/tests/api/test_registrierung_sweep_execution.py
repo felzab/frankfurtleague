@@ -134,7 +134,7 @@ async def on_a_league(
 ) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     """The shipped indexes, the seasons, the club and the corpus."""
 
-    async with a_clean_database(url, DATABASE_NAME, constraints=True, mutates_schema=mutates_schema) as (client, database):
+    async with a_clean_database(url, DATABASE_NAME, mutates_schema=mutates_schema) as (client, database):
         await database[Collection.SAISONS].insert_many([saison(SAISON_ID, status), saison(OTHER_SAISON_ID, "past")])
         await database[Collection.TEAMS].insert_one(team_document(TEAM_OID, TEAM_NAME, "ADX", website_url=None, schulform="gymnasium_g9"))
         await database[Collection.SAISON_TEAMS].insert_one(saison_team_document(SAISON_ID, TEAM_OID, TEAM_NAME, "ADX"))

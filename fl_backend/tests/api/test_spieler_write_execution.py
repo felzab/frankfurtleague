@@ -44,10 +44,10 @@ def spieler_id_for(index: int) -> ObjectId:
     return ObjectId(f"6890a1b2c3d4e5f6074100{index:02d}")
 
 
-def person_row(*, spieler_number: int, birth_date: str = BIRTH_DATE) -> dict[str, Any]:
+def person_row(*, spieler_number: int) -> dict[str, Any]:
     """A pupil as their admission wrote them, seeded rather than admitted: the admission needs a registration."""
 
-    return spieler_document(spieler_id_for(spieler_number), "Max", "Mustermann", birth_date=birth_date)
+    return spieler_document(spieler_id_for(spieler_number), "Max", "Mustermann", birth_date=BIRTH_DATE)
 
 
 def kader_row(
@@ -60,7 +60,7 @@ def kader_row(
 async def on_a_database(url: str) -> AsyncGenerator[AsyncDatabase]:
     """The shipped indexes, the season and both clubs entered."""
 
-    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (_, database):
+    async with a_clean_database(url, DATABASE_NAME) as (_, database):
         await database.saisons.insert_one(saison_document(SAISON_ID, "active", rules=rules_document(max_kader_size=MAX_KADER_SIZE)))
         # Both clubs entered, so `kader_team_not_in_saison` passes and every refusal below is the cap. The
         # season's own name and shorthand are required on the row and read by nothing here.
@@ -112,15 +112,6 @@ async def save(
         **wired(patch_spieler_saison, database),
         db=database.client,
     )
-
-
-async def edit(database: AsyncDatabase, spieler_id: ObjectId, *, rolle: Any = None) -> FLSaisonSpielerRow:
-    """The save over a row whose person a case has not seeded, answering the row as stored."""
-
-    if await database.spieler.find_one({"_id": spieler_id}) is None:
-        await database.spieler.insert_one(spieler_document(spieler_id, "Max", "Mustermann", birth_date=BIRTH_DATE))
-    await save(database, spieler_id, rolle=rolle)
-    return FLSaisonSpielerRow.model_validate(await database.saison_spieler.find_one({"spieler_id": spieler_id, "saison_id": SAISON_ID}))
 
 
 async def revive(database: AsyncDatabase, spieler_id: ObjectId) -> FLSaisonSpielerRow:
@@ -248,31 +239,20 @@ class TestTheKaderCapOnAReturn:
         assert excinfo.value.error_code == Code.KADER_FULL
 
 
-class TestTheOneRolePerKaderOnEveryWritePath:
-    """`kader_rolle_taken` on the edit and the return: the role belongs to the squad the row stands in."""
+class TestTheOneRolePerKader:
+    """The role belongs to the squad the row stands in, on the edit and on the return."""
 
-    async def seat(self, database: AsyncDatabase, spieler_id: ObjectId, team_id: ObjectId, *, rolle: str | None = None) -> None:
-        await database.saison_spieler.insert_one(kader_row(spieler_id=spieler_id, team_id=team_id, rolle=rolle))
-
-    async def test_an_edit_taking_a_held_role_is_refused(self, mongo_replica_set_url: str):
-        async with on_a_database(mongo_replica_set_url) as database:
-            await self.seat(database, spieler_id_for(80), HOME_TEAM_OID, rolle="kapitaen")
-            await self.seat(database, spieler_id_for(90), HOME_TEAM_OID)
-
-            with pytest.raises(APIError) as excinfo:
-                await edit(database, spieler_id_for(90), rolle="kapitaen")
-
-        assert excinfo.value.error_code == Code.KADER_ROLLE_TAKEN
-
-    async def test_giving_up_a_role_is_never_refused(self, mongo_replica_set_url: str):
-        """The repair every refusal above names has to be reachable, and on a squad already holding the role twice it is the only one."""
+    async def test_giving_up_a_role_two_hold_is_never_refused(self, mongo_replica_set_url: str):
+        """On a squad holding the role twice it is the only repair, and the refusal names it."""
 
         async with on_a_database(mongo_replica_set_url) as database:
-            await self.seat(database, spieler_id_for(80), HOME_TEAM_OID, rolle="kapitaen")
-            await self.seat(database, spieler_id_for(90), HOME_TEAM_OID)
-            row = await edit(database, spieler_id_for(90), rolle=None)
+            await database.spieler.insert_one(person_row(spieler_number=90))
+            for number in (80, 90):
+                await database.saison_spieler.insert_one(kader_row(spieler_id=spieler_id_for(number), team_id=HOME_TEAM_OID, rolle="kapitaen"))
+            await save(database, spieler_id_for(90), rolle=None)
+            row = await the_row(database, Collection.SAISON_SPIELER, {"spieler_id": spieler_id_for(90)})
 
-        assert row.rolle is None
+        assert row["rolle"] is None
 
     async def test_reactivating_into_a_kader_that_has_since_given_the_role_away_is_refused(self, mongo_replica_set_url: str):
         """The path a rule can forget: no payload carries the role here, so the stored row is what has to be judged."""

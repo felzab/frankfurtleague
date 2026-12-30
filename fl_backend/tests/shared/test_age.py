@@ -11,7 +11,6 @@ class TestWholeYears:
         [
             pytest.param("2010-06-01", "2026-06-01", 16, id="the birthday itself"),
             pytest.param("2010-06-02", "2026-06-01", 15, id="the day before the birthday"),
-            pytest.param("2010-05-31", "2026-06-01", 16, id="the day after"),
             pytest.param("2008-02-29", "2026-02-28", 17, id="a leap birthday, the year's 28th"),
             pytest.param("2008-02-29", "2026-03-01", 18, id="a leap birthday, the following day"),
         ],

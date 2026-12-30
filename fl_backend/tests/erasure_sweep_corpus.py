@@ -41,8 +41,8 @@ def address_of(position: int) -> str:
     return f"schuelerin.{position}@beispielschule.example.org"
 
 
-def pupil(spieler_id: ObjectId, email: str, *, last_name: str = "Muster", **fields: Any) -> dict[str, Any]:
-    return spieler_document(spieler_id, "Quintessa", last_name, email=email, **fields)
+def pupil(spieler_id: ObjectId, email: str, *, last_name: str = "Muster") -> dict[str, Any]:
+    return spieler_document(spieler_id, "Quintessa", last_name, email=email)
 
 
 def kader_row(spieler_id: ObjectId, saison_id: str, **fields: Any) -> dict[str, Any]:
@@ -92,10 +92,10 @@ async def seeded(database: AsyncDatabase, *shapes: Mapping[Collection, list[dict
             await database[collection].insert_many(documents)
 
 
-async def the_league(database: AsyncDatabase, *, saisons: Mapping[str, str] = LEAGUE) -> None:
+async def the_league(database: AsyncDatabase) -> None:
     """The seasons and the one team every pupil a case seeds plays for."""
 
-    await database[Collection.SAISONS].insert_many([saison_document(saison_id, status) for saison_id, status in saisons.items()])
+    await database[Collection.SAISONS].insert_many([saison_document(saison_id, status) for saison_id, status in LEAGUE.items()])
     await database[Collection.TEAMS].insert_one(team_document(TEAM_OID, "Lindenschule", "LSX"))
 
 

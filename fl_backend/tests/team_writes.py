@@ -3,7 +3,7 @@
 import secrets
 from collections.abc import Mapping
 from datetime import datetime
-from typing import Any, NamedTuple
+from typing import Any
 
 from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.database import AsyncDatabase
@@ -78,12 +78,6 @@ async def save_the_team(
     )
 
 
-class BlockWritten(NamedTuple):
-    """Each person the write owed a link."""
-
-    confirmations: list[FLKontaktMint]
-
-
 def seat_sent(seat: Mapping[str, Any], *, today: str) -> dict[str, Any]:
     """One seat as `compose_seat_block` hands it on: the person as the seat write's payload takes them, under the record it bears them with."""
 
@@ -102,13 +96,13 @@ async def write_the_block(
     version: int,
     today: str,
     germany_now: datetime,
-) -> BlockWritten:
-    """What `put_kontakt_seat` stores, for a block placed whole as no route sends it: a seed or a rival beside what a case is about."""
+) -> list[FLKontaktMint]:
+    """Each person owed a link by what `put_kontakt_seat` stores, for a block placed whole: a seed, or a rival write."""
 
     proposed = {seat: seat_sent(person, today=today) if isinstance(person, Mapping) else person for seat, person in block.items()}
     nonce = secrets.token_hex(8)
 
-    async def write(session: AsyncClientSession) -> BlockWritten:
+    async def write(session: AsyncClientSession) -> list[FLKontaktMint]:
         stored = await pull_one_from_db(
             collection=database[Collection.SAISON_TEAMS],
             db_filter={"team_id": team_id, "saison_id": saison_id},
@@ -128,7 +122,7 @@ async def write_the_block(
             session=session,
         )
 
-        return BlockWritten(confirmations=confirmations)
+        return confirmations
 
     async with transaction_session(database.client) as session:
         return await session.with_transaction(write)

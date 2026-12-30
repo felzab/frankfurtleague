@@ -57,7 +57,7 @@ NEW_EMAIL = "lenore.q@neupost.example.org"
 OTHER_EMAIL = "jonte.wirbelauer@schule.example"
 FOREIGN_EMAIL = "fremd@anderswo.example"
 
-OWNER, ADMIN, SECOND_ADMIN, THIRD_ADMIN = ADMINISTRATORS
+OWNER, ADMIN, SECOND_ADMIN, _ = ADMINISTRATORS
 
 SPIELER_OID = ObjectId("6890a1b2c3d4e5f607850001")
 OTHER_OID = ObjectId("6890a1b2c3d4e5f607850002")
@@ -207,16 +207,16 @@ async def _seed(database: AsyncDatabase, *, pupil: bool, records: bool) -> None:
 async def on_a_person(
     url: str, database_name: str, *, pupil: bool = True, records: bool = True, stores_a_refused_shape: str | None = None
 ) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
-    async with a_clean_database(url, database_name, constraints=True, stores_a_refused_shape=stores_a_refused_shape) as (client, database):
+    async with a_clean_database(url, database_name, stores_a_refused_shape=stores_a_refused_shape) as (client, database):
         await _seed(database, pupil=pupil, records=records)
         yield database, client
 
 
-async def granted(database: AsyncDatabase, address: str = EMAIL, *, admin_tier: str = "administration") -> ObjectId:
+async def granted(database: AsyncDatabase, address: str = EMAIL) -> ObjectId:
     """A grant at `address`, written as a hand-written grant is, before the clock's first sight of it."""
 
     grant_id = ObjectId()
-    await database[Collection.GRANTS].insert_one(documents.grant_document(address, admin_tier, effective_from=GRANTED_FROM, _id=grant_id))
+    await database[Collection.GRANTS].insert_one(documents.grant_document(address, "administration", effective_from=GRANTED_FROM, _id=grant_id))
 
     return grant_id
 

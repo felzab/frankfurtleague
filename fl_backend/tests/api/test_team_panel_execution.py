@@ -16,6 +16,7 @@ from tests.app_client import app_client, app_under_test
 from tests.config import ADMIN_KEY
 from tests.database import a_clean_database
 from tests.session_headers import StampedHeaders
+from tests.stored import keys_anywhere
 from tests.worker import worker_database
 
 # Module level: each read opens a snapshot session against a real mongod.
@@ -245,26 +246,16 @@ async def seed(database: AsyncDatabase) -> None:
     )
 
 
-async def read(url: str, what: str, *, identifier: str = THEO, saison_id: str = SAISON_ID) -> tuple[int, Any]:
-    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (_, database):
+async def read(url: str, what: str, *, identifier: str = THEO) -> tuple[int, Any]:
+    async with a_clean_database(url, DATABASE_NAME) as (_, database):
         await seed(database)
         async with app_client(url, app=app_under_test(DATABASE_NAME), now=NOW) as http:
             response = await http.get(
-                f"/api/teams/{TEAM}/saisons/{saison_id}/{what}",
+                f"/api/teams/{TEAM}/saisons/{SAISON_ID}/{what}",
                 headers=StampedHeaders(identifier, ADMIN_KEY, lane="person"),
             )
 
         return response.status_code, response.json()
-
-
-def keys_at_every_depth(value: Any) -> Iterator[str]:
-    if isinstance(value, Mapping):
-        for key, inner in value.items():
-            yield key
-            yield from keys_at_every_depth(inner)
-    elif isinstance(value, list):
-        for inner in value:
-            yield from keys_at_every_depth(inner)
 
 
 def values_at_every_depth(value: Any) -> Iterator[str]:
@@ -299,9 +290,7 @@ class TestEachReadAnswersTheTeamsSeatHoldersAlone:
 
         # A refused read would pass the scan below with nothing scanned.
         assert status == 200
-        assert not {"email", "phone", "birth_date", "einwilligung", "confirmed_at", "by", "schein_expires_on"} & set(
-            keys_at_every_depth(served)
-        )
+        assert not {"email", "phone", "birth_date", "einwilligung", "confirmed_at", "by", "schein_expires_on"} & set(keys_anywhere(served))
         text = json.dumps(served)
         assert not any(value in text for value in ("+49", "2009-05-04", CONFIRMED_ON, OTHERS_REASON))
         assert [value for value in values_at_every_depth(served) if "@" in value] == addresses

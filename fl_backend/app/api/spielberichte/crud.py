@@ -28,6 +28,7 @@ from app.api.spielberichte.services import (
 )
 from app.api.spiele.schemas import team_id_of
 from app.api.spiele.services import build_named_spiele_pipeline
+from app.api.spieler.names import pull_pupil_names
 from app.core.crud import (
     GERMAN_COLLATION,
     VERSION_FIELD,
@@ -37,7 +38,6 @@ from app.core.crud import (
     patch_one_in_db,
     post_one_to_db,
     pull_one_from_db,
-    pull_whole_from_db,
 )
 from app.core.exceptions import DocumentNotFoundError
 from app.core.readonly import ReadCollection
@@ -100,18 +100,7 @@ async def pull_named(
     rows = {row["spieler_id"]: row for row in context.kader if row["spieler_id"] in outside}
     # A pupil of neither side's club, such as one of a club a knockout slot has since replaced: read off their record.
     rest = outside - rows.keys()
-    people = (
-        []
-        if not rest
-        else await pull_whole_from_db(
-            collection=spieler_collection,
-            db_filter={"_id": {"$in": sorted(rest)}},
-            projection=["first_name", "last_name"],
-            session=session,
-        )
-    )
-
-    named = {person["_id"]: person for person in people}
+    named = await pull_pupil_names(spieler_collection=spieler_collection, spieler_ids=rest, session=session)
 
     return [
         *(FLSpielberichtSpieler.model_validate(row) for row in rows.values()),

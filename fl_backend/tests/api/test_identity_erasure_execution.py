@@ -165,7 +165,7 @@ ELSEWHERE_HOLDS = {
 async def on_a_league(url: str, *, mutates_schema: bool = False) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     """The shipped indexes, and the person seeded with their whole history."""
 
-    async with a_clean_database(url, DATABASE_NAME, constraints=True, mutates_schema=mutates_schema) as (client, database):
+    async with a_clean_database(url, DATABASE_NAME, mutates_schema=mutates_schema) as (client, database):
         await a_person_holding_everything(database)
 
         yield database, client
@@ -734,7 +734,7 @@ class TestAnAdmissionInsideTheErasure:
 async def on_a_league_of_its_own(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     """An empty league, the case seeding what it needs."""
 
-    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
+    async with a_clean_database(url, DATABASE_NAME) as (client, database):
         yield database, client
 
 

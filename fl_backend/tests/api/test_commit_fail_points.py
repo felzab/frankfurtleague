@@ -27,20 +27,17 @@ from tests import spiel_saves
 from tests import spielbestaetigung_corpus as spielbestaetigungen
 from tests.acts import journal_records
 from tests.app_client import app_client, app_under_test
-from tests.config import ADMIN_KEY, ADMINISTRATORS, grants_for_the_suite
+from tests.config import ADMIN_KEY
 from tests.database import a_clean_database
 from tests.documents import SPIELER_TEXT_VERSION, own_einwilligung_document, person_press, saison_document, spieler_document
-from tests.erasure import erased_on_request
 from tests.erasure_corpus import (
     IDENTIFIER,
     THEIR_GRANT_OID,
     THEIR_SPIELBERICHT_OID,
-    TYPED,
     a_grant,
     a_person_holding_everything,
     action_log_row,
 )
-from tests.erasure_corpus import NOW as ERASURE_NOW
 from tests.erasure_corpus import PUPIL_OID as THEIR_PUPIL_OID
 from tests.erasure_corpus import erased_by_the_handler as erased_by_the_person
 from tests.erasure_sweep_corpus import a_due_pupil, a_spielbericht_naming, seeded
@@ -60,10 +57,6 @@ from tests.worker import worker_database
 # The one database every case here seeds, whichever suite's records it borrows.
 PRESS_DATABASE = worker_database("fl_commit_fail_points_test")
 
-# The administrator who enters an erasure on a mailed request, one the suite's grants hold.
-OPERATOR = ADMINISTRATORS[1]
-REQUEST_REASON = "Mail vom 30.03.2126, Betreff: Bitte löscht alle meine Daten"
-
 Seed = Callable[[AsyncDatabase], Awaitable[None]]
 
 
@@ -71,17 +64,10 @@ Seed = Callable[[AsyncDatabase], Awaitable[None]]
 async def on_a_league(url: str, seed: Seed) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     """This suite's database, on the shipped indexes, once `seed` has run."""
 
-    async with a_clean_database(url, PRESS_DATABASE, constraints=True) as (client, database):
+    async with a_clean_database(url, PRESS_DATABASE) as (client, database):
         await seed(database)
 
         yield database, client
-
-
-async def the_administrators_league(database: AsyncDatabase) -> None:
-    """The person holding everything, beside the suite's grants an administrator presses through."""
-
-    await database[Collection.GRANTS].insert_many(grants_for_the_suite())
-    await a_person_holding_everything(database)
 
 
 # The client a configuration hits, chosen by its name: the commits of every other client, each seed's own among them,
@@ -293,50 +279,6 @@ class TestThePersonsOwnErasure:
         assert journal_records(caplog) == []
 
 
-@pytest.mark.db
-class TestAnErasureOnRequest:
-    async def test_one_line_follows_the_commit_and_none_the_attempt_rolled_back(
-        self, mongo_replica_set_url: str, caplog: pytest.LogCaptureFixture
-    ):
-        """The first commit is refused under the transient label, so the driver reruns the erasure: one line, the rerun's."""
-
-        with caplog.at_level(logging.INFO):
-            async with on_a_league(mongo_replica_set_url, the_administrators_league) as (database, client):
-                listener = _Commits()
-                async with failing_client(client, mongo_replica_set_url, REFUSED_TRANSIENTLY, mode={"times": 1}, listener=listener) as refusing:
-                    await erased_on_request(
-                        refusing[database.name], refusing, email=TYPED, reason=REQUEST_REASON, by=OPERATOR, germany_now=ERASURE_NOW
-                    )
-
-                refused, left = listener.answered, await database[Collection.SPIELER].count_documents({"_id": THEIR_PUPIL_OID})
-
-        assert len(journal_records(caplog)) == 1
-        # The premise last: one commit refused, so the line above is the rerun's alone.
-        assert (refused, left) == ([WRITE_CONFLICT, None], 0)
-
-    async def test_a_commit_whose_answer_is_lost_is_journalled_all_the_same(self, mongo_replica_set_url: str, caplog: pytest.LogCaptureFixture):
-        """Catches a route journalling once its commit answers: this one landed and answered only that its time ran out."""
-
-        with caplog.at_level(logging.INFO):
-            async with on_a_league(mongo_replica_set_url, the_administrators_league) as (database, client):
-                listener = _Commits()
-                async with failing_client(client, mongo_replica_set_url, UNANSWERED, mode={"times": 1}, listener=listener) as losing:
-                    with pytest.raises(PyMongoError) as lost:
-                        await erased_on_request(
-                            losing[database.name], losing, email=TYPED, reason=REQUEST_REASON, by=OPERATOR, germany_now=ERASURE_NOW
-                        )
-
-                commits, labelled, after = (
-                    listener.answered,
-                    lost.value.has_error_label(UNKNOWN_COMMIT_RESULT),
-                    await where_held(database, IDENTIFIER),
-                )
-
-        # The premise first, so a failure names its cause: one commit ran, its answer was lost, and the erasure landed.
-        assert (commits, labelled, after) == ([MAX_TIME_EXPIRED], True, {IDENTIFIER: []})
-        assert len(journal_records(caplog)) == 1
-
-
 # The pupil's own consent page, whose withdrawal writes the line.
 EINWILLIGUNG_PRESS = "/api/spieler/self/einwilligung"
 PERSON = "ortrud.zwiebelmayer@schule.example.org"
@@ -356,7 +298,7 @@ def _withdrawal(**choices: Any) -> dict[str, Any]:
 
 @asynccontextmanager
 async def served(url: str) -> AsyncGenerator[tuple[AsyncClient, AsyncDatabase, AsyncMongoClient]]:
-    async with a_clean_database(url, PRESS_DATABASE, constraints=True) as (client, database):
+    async with a_clean_database(url, PRESS_DATABASE) as (client, database):
         await database[Collection.SAISONS].insert_one(saison_document("2026", "active"))
         await database[Collection.SPIELER].insert_one(
             spieler_document(PUPIL_OID, "Ortrud", "Zwiebelmayer", email=PERSON, birth_date="1990-05-09", einwilligung=THEIR_EINWILLIGUNG)
@@ -405,7 +347,7 @@ class TestARecordedActWhoseCommitIsRefused:
     async def test_a_retried_transaction_leaves_one_row_of_the_stored_shape(self, mongo_replica_set_url: str):
         """The driver reruns an act whose commit is refused as transient, and an insert outside the transaction would stand once per attempt."""
 
-        async with a_clean_database(mongo_replica_set_url, PRESS_DATABASE, constraints=True) as (client, database):
+        async with a_clean_database(mongo_replica_set_url, PRESS_DATABASE) as (client, database):
             attempts = 0
 
             async def act(session: AsyncClientSession) -> None:

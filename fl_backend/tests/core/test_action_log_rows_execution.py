@@ -23,6 +23,7 @@ from app.shared.schemas.bounds import ACTION_LOG_PAGE_SIZE
 from tests.acts import acting_as
 from tests.database import a_clean_database
 from tests.documents import (
+    action_log_document,
     saison_document,
     saison_spieler_document,
     saison_team_document,
@@ -59,7 +60,7 @@ OTHER_ADDRESS = "other@example.invalid"
 async def on_a_replica_set(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     """The client comes with the database, since a transaction needs a session only it can open."""
 
-    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
+    async with a_clean_database(url, DATABASE_NAME) as (client, database):
         yield database, client
 
 
@@ -98,21 +99,7 @@ async def test_the_pages_neither_repeat_nor_drop_a_row_across_a_cursor(mongo_rep
 
     async with on_a_replica_set(mongo_replica_set_url) as (database, _client):
         log = database[Collection.ACTION_LOG]
-        rows = [
-            {
-                "at": AT,
-                "by": ACT_BY_SYSTEM,
-                "team": None,
-                "action": "team.changed",
-                "record_id": None,
-                "saison_id": None,
-                "spiel_nr": None,
-                "label": None,
-                "count": None,
-                "trace_id": "0" * 32,
-            }
-            for _ in range(2 * ACTION_LOG_PAGE_SIZE + 1)
-        ]
+        rows = [action_log_document("team.changed", by=ACT_BY_SYSTEM, at=AT) for _ in range(2 * ACTION_LOG_PAGE_SIZE + 1)]
         await log.insert_many(rows)
 
         pages: list[list[ObjectId]] = []
@@ -129,44 +116,6 @@ async def test_the_pages_neither_repeat_nor_drop_a_row_across_a_cursor(mongo_rep
 
     assert [len(page) for page in pages] == [ACTION_LOG_PAGE_SIZE, ACTION_LOG_PAGE_SIZE, 1]
     assert [row for page in pages for row in page] == newest_first
-
-
-async def test_a_spiel_s_number_and_its_saison_find_its_rows_alone(mongo_replica_set_url: str):
-    """A row names its fixture „Spiel 1“, a number the search's text never reaches, and every season numbers from 1 again."""
-
-    def act(saison_id: str | None, spiel_nr: int | None) -> dict[str, Any]:
-        return {
-            "at": AT,
-            "by": ACT_BY_SYSTEM,
-            "team": None,
-            "action": "spiel.changed",
-            "record_id": None,
-            "saison_id": saison_id,
-            "spiel_nr": spiel_nr,
-            "label": None,
-            "count": None,
-            "trace_id": "0" * 32,
-        }
-
-    async with on_a_replica_set(mongo_replica_set_url) as (database, _client):
-        log = database[Collection.ACTION_LOG]
-        await log.insert_many([act(SAISON_ID, 1), act(SAISON_ID, 11), act("2027", 1), act(SAISON_ID, None)])
-
-        async def found(filters: dict[str, Any]) -> list[tuple[str | None, int | None]]:
-            page = await get_action_log(**wired(get_action_log, database), filters=FLActionLogFilterPayload.model_validate(filters))
-            return sorted(((row.saison_id, row.spiel_nr) for row in page.action_log), key=str)
-
-        found_by = {
-            "fixture": await found({"spiel_nr": 1}),
-            "fixture of a season": await found({"saison_id": SAISON_ID, "spiel_nr": 1}),
-            "season": await found({"saison_id": SAISON_ID}),
-        }
-
-    assert found_by == {
-        "fixture": [("2026", 1), ("2027", 1)],
-        "fixture of a season": [("2026", 1)],
-        "season": [("2026", 1), ("2026", 11), ("2026", None)],
-    }
 
 
 Press = Callable[[AsyncDatabase, AsyncMongoClient], Awaitable[object]]

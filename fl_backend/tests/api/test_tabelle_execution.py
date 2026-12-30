@@ -41,9 +41,6 @@ NAMES = {ANNA: "Anna", BODO: "Bodo", CARO: "Caro", DIRK: "Dirk", EXTERN: "Extern
 
 SPIELTAG_ID = ObjectId("6890a1b2c3d4e5f6072300a1")
 
-# On Anna's season row, figures matching nothing her fixtures produce, so a read of the stored copy shows.
-STALE_STATISTIK = {field: 99 for field in FLTeamStatistik.model_fields}
-
 
 def team_document(team_id: ObjectId) -> dict[str, Any]:
     name = NAMES[team_id]
@@ -54,12 +51,9 @@ def team_document(team_id: ObjectId) -> dict[str, Any]:
 
 def junction(team_id: ObjectId) -> dict[str, Any]:
     name = NAMES[team_id]
-    row = documents.saison_team_document(
+    return documents.saison_team_document(
         SAISON_ID, team_id, name, name[:3].upper(), gruppe="B" if team_id == DIRK else "A", austritt=dict(AUSTRITT) if team_id == DIRK else None
     )
-
-    # Added past the record model, which holds no stored figures.
-    return {**row, "statistik": STALE_STATISTIK} if team_id == ANNA else row
 
 
 def side(team_id: ObjectId, tore: int | None) -> dict[str, Any]:
@@ -232,9 +226,7 @@ async def seeded(mongo_replica_set_url: str) -> AsyncIterator[AsyncDatabase]:
 
         return database
 
-    async with held_corpus(
-        mongo_replica_set_url, DATABASE_NAME, seed, stores_a_refused_shape="Anna's season row holds stale figures past its record model"
-    ) as database:
+    async with held_corpus(mongo_replica_set_url, DATABASE_NAME, seed) as database:
         yield database
 
 

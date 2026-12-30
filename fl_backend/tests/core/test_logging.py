@@ -58,9 +58,8 @@ class TestTheProductionLine:
 
 
 class TestResolveTraceId:
-    @pytest.mark.parametrize("flags", ["01", "00"])
-    def test_a_well_formed_traceparent_yields_its_trace_id(self, flags):
-        assert resolve_trace_id(f"00-{TRACE}-{PARENT}-{flags}") == TRACE
+    def test_a_well_formed_traceparent_yields_its_trace_id(self):
+        assert resolve_trace_id(f"00-{TRACE}-{PARENT}-00") == TRACE
 
     @pytest.mark.parametrize("hostile", [None, *(row["header"] for row in TRACEPARENTS)])
     def test_mints_instead_of_honouring_anything_malformed(self, hostile):

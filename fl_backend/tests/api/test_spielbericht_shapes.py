@@ -31,7 +31,6 @@ TEAM1 = ObjectId("650000000000000000000201")
 TEAM2 = ObjectId("650000000000000000000202")
 SCHIEDSRICHTER = ObjectId("650000000000000000000203")
 LIVE1 = ObjectId("650000000000000000000211")
-DEREGISTERED_1 = ObjectId("650000000000000000000212")
 LIVE2 = ObjectId("650000000000000000000221")
 SPIEL_ID = ObjectId("650000000000000000000209")
 
@@ -76,14 +75,6 @@ def context(*, saison_status: str = "active", elfmeterschiessen_in_gruppenphase:
         spiel=spiel(**spiel_fields),
         kader=[
             {"spieler_id": LIVE1, "team_id": TEAM1, "first_name": "Lina", "last_name": "Krause", "nummer": "7", "inactive_since": None},
-            {
-                "spieler_id": DEREGISTERED_1,
-                "team_id": TEAM1,
-                "first_name": "Ole",
-                "last_name": "Brettschneider",
-                "nummer": None,
-                "inactive_since": "2027-04-01",
-            },
             {"spieler_id": LIVE2, "team_id": TEAM2, "first_name": "Mia", "last_name": "Westphal", "nummer": "9", "inactive_since": None},
         ],
     )
@@ -276,14 +267,6 @@ def played(team1: int, team2: int, **fields: Any) -> dict[str, Any]:
 class TestTheAdoptedStateIsDerivedFromTwo:
     """The administrator's decision and the stored result; the 1:0 proposal of `bericht_document` throughout."""
 
-    def test_adopted_and_matching_reads_adopted(self):
-        assert bericht_state_of(saved(adopted=True), played(1, 0)) == "adopted"
-
-    def test_a_decision_over_another_result_reads_set_aside(self):
-        """Closed: read as differing, a report the administrator decided against would stay open for good."""
-
-        assert bericht_state_of(saved(adopted=True), played(0, 1)) == "set_aside"
-
     def test_an_ergebnis_matching_a_spielbericht_nobody_adopted_reads_proposed_and_one_not_matching_differing(self):
         """A typed result, or a report corrected since adopted, reads differing only where the goals differ, or it could never be adopted."""
 
@@ -295,6 +278,8 @@ class TestTheAdoptedStateIsDerivedFromTwo:
         assert bericht_state_of(saved(adopted=True), spiel()) == "proposed"
 
     def test_a_no_show_matches_on_its_sonderereignis_whatever_tore_the_forfeit_composed(self):
+        """Read as differing, a report the administrator decided against would stay open for good."""
+
         no_show = {"team1_tore": None, "team2_tore": None, "elfmeterschiessen": None, "sonderereignis": "nichtantreten_team2"}
         bericht = saved(adopted=True, ergebnis_vorschlag=no_show, scorers=[])
 
@@ -340,10 +325,10 @@ class TestASpielberichtAboutOtherTeamsReadsItsOwnState:
         assert bericht_state_of(saved(sides={**SIDES, "team1": ObjectId()}), spiel(sonderereignis="ausgefallen")) == "cancelled"
 
 
-def level(team1: int, team2: int, elfmeterschiessen: dict[str, int] | None) -> FLSpielberichtBericht:
+def level(elfmeterschiessen: dict[str, int] | None) -> FLSpielberichtBericht:
     """An adopted 1:1 proposal, with or without a shoot-out."""
 
-    vorschlag = {"team1_tore": team1, "team2_tore": team2, "elfmeterschiessen": elfmeterschiessen, "sonderereignis": None}
+    vorschlag = {"team1_tore": 1, "team2_tore": 1, "elfmeterschiessen": elfmeterschiessen, "sonderereignis": None}
     return saved(adopted=True, ergebnis_vorschlag=vorschlag)
 
 
@@ -361,12 +346,12 @@ class TestAnElfmeterschiessenIsComparedWhereTheSpielKeepsOne:
     def test_a_level_knockout_matches_on_its_elfmeterschiessen(self, stored: dict[str, int] | None, state: str):
         spiel = played(1, 1, saison_phase="achtelfinale", elfmeterschiessen=stored)
 
-        assert bericht_state_of(level(1, 1, {"team1": 4, "team2": 3}), spiel) == state
+        assert bericht_state_of(level({"team1": 4, "team2": 3}), spiel) == state
 
     def test_a_level_knockout_proposing_none_differs_from_one_saved_with_one(self):
         spiel = played(1, 1, saison_phase="achtelfinale", elfmeterschiessen={"team1": 4, "team2": 3})
 
-        assert bericht_state_of(level(1, 1, None), spiel) == "set_aside"
+        assert bericht_state_of(level(None), spiel) == "set_aside"
 
 
 class TestAGruppeUnentschiedenFollowsItsSaison:

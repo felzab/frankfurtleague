@@ -16,6 +16,7 @@ from app.api.spieltage.services import build_spielplan
 from tests.app_client import app_under_test
 from tests.core.app_source import api_routes
 from tests.documents import AUSTRITT, spiel_document, spieltag_document
+from tests.stored import keys_anywhere
 
 # The two figures the base tier never serves, the rent and the fee, spelled as a document spells them: the
 # assertions below search published property names, where a model's field name need not match.
@@ -93,18 +94,6 @@ def joined_document() -> dict[str, Any]:
         # A referee publishing their name and agreeing to this fixture: both gates pass, so the reduction is what is left.
         "schiedsrichter": {**document["schiedsrichter"], "name": SCHIEDSRICHTER_NAME, "name_is_public": True, "einsatz_confirmed": True},
     }
-
-
-def keys_anywhere(payload: Any) -> set[str]:
-    """Every mapping key at every depth, since a per-path check proves only the paths somebody thought of."""
-
-    if isinstance(payload, Mapping):
-        return set(payload) | {key for value in payload.values() for key in keys_anywhere(value)}
-
-    if isinstance(payload, list):
-        return {key for item in payload for key in keys_anywhere(item)}
-
-    return set()
 
 
 def keys_under(payload: Any, field: str) -> set[str]:

@@ -14,6 +14,7 @@ from app.core.collections import Collection
 from tests.acts import acting_as
 from tests.database import a_clean_database
 from tests.documents import (
+    kontakte_document,
     kontaktperson_document,
     saison_document,
     saison_spieler_document,
@@ -47,12 +48,12 @@ def _kontakte() -> dict[str, Any]:
     ansprech, stell = (
         kontaktperson_document(name, confirmed_at="2026-03-01", email=email) for name, email in zip(("Anna", "Bert"), SEATS, strict=True)
     )
-    return {"trainer": None, "ansprechperson": ansprech, "stellvertretung": stell, "trainer_is_also": None}
+    return kontakte_document(ansprechperson=ansprech, stellvertretung=stell)
 
 
 @asynccontextmanager
 async def on_a_league(url: str) -> AsyncGenerator[AsyncDatabase]:
-    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (_, database):
+    async with a_clean_database(url, DATABASE_NAME) as (_, database):
         await database[Collection.SAISONS].insert_one(saison_document(SAISON_ID, "active"))
         await database[Collection.TEAMS].insert_many([team_document(TEAM, "Adler", "ADL"), team_document(OTHER, "Bieber", "BIE")])
         await database[Collection.SAISON_TEAMS].insert_many(

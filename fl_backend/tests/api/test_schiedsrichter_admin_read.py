@@ -24,6 +24,7 @@ from tests.documents import (
     team_document,
 )
 from tests.handles import wired
+from tests.stored import keys_anywhere
 from tests.worker import worker_database
 
 DATABASE_NAME = worker_database("fl_schiedsrichter_admin_read_test")
@@ -74,7 +75,7 @@ SAISON_ID = "2026"
 async def on_a_league(url: str) -> AsyncGenerator[AsyncDatabase]:
     """Three referees, one in each state: Anna confirmed, Ben asked, Carl's link lapsed."""
 
-    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (_, database):
+    async with a_clean_database(url, DATABASE_NAME) as (_, database):
         await database[Collection.SCHIEDSRICHTER].insert_many(
             [
                 confirmed_schiedsrichter_document(
@@ -90,16 +91,6 @@ async def on_a_league(url: str) -> AsyncGenerator[AsyncDatabase]:
         )
 
         yield database
-
-
-def keys_anywhere(served: Any) -> set[str]:
-    """Every key the served answer holds, however deep."""
-
-    if isinstance(served, Mapping):
-        return {*served.keys(), *(key for value in served.values() for key in keys_anywhere(value))}
-    if isinstance(served, list):
-        return {key for value in served for key in keys_anywhere(value)}
-    return set()
 
 
 @pytest.mark.db

@@ -41,10 +41,6 @@ NOW = datetime(2027, 5, 1, 12, tzinfo=clock.GERMANY)
 DEADLINE = "2027-05-07"
 DATE = "2027-05-14"
 
-SEATS = {
-    TEAM1: {"trainer": ("Ida", "Albers"), "ansprechperson": ("Jonas", "Brandt"), "stellvertretung": ("Klara", "Cordes")},
-    TEAM2: {"trainer": ("Lea", "Dietz"), "ansprechperson": ("Mats", "Ernst"), "stellvertretung": ("Nora", "Funke")},
-}
 SCHIEDSRICHTER_NAME = "Otto Gruber"
 
 
@@ -74,16 +70,10 @@ def spiel(**overrides: Any) -> dict[str, Any]:
 
 
 def junction(team_id: ObjectId, *, austritt: str | None = None) -> dict[str, Any]:
-    kontakte = {
-        seat: {"first_name": first_name, "last_name": last_name, "email": f"{first_name.lower()}@example.com"}
-        for seat, (first_name, last_name) in SEATS[team_id].items()
-    }
-
     return {
         "team_id": team_id,
         "name": "Adler" if team_id == TEAM1 else "Biber",
         "austritt": None if austritt is None else {"date": austritt},
-        "kontakte": kontakte,
     }
 
 

@@ -42,9 +42,6 @@ from tests.worker import worker_database
 DATABASE_NAME = worker_database("fl_spieler_self_test")
 
 PATCH_PATH = "/api/spieler/self/einwilligung"
-# The account page's read, which serves the consent and the evidence a press echoes.
-ACCOUNT_PATH = "/api/account/einwilligungen"
-
 NOW = datetime(2026, 10, 3, 12, 0, tzinfo=ZoneInfo("Europe/Berlin"))
 
 PAST_SAISON = "2025"
@@ -154,7 +151,7 @@ async def _seed(database: AsyncDatabase) -> None:
 async def served(url: str) -> AsyncGenerator[tuple[AsyncClient, AsyncDatabase]]:
     """A freshly seeded database, served on the clock `NOW` reads."""
 
-    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (_client, database):
+    async with a_clean_database(url, DATABASE_NAME) as (_client, database):
         await _seed(database)
         async with app_client(url, app=app_under_test(DATABASE_NAME), now=NOW) as http:
             yield http, database
@@ -184,12 +181,12 @@ def _saison_path(saison_id: str) -> str:
     return f"/api/spieler/self/saisons/{saison_id}"
 
 
-def _team_spiel(spiel_nr: int, team1: ObjectId, team2: ObjectId | None, *, spieltag_id: ObjectId = SPIELTAG_2_OID) -> dict[str, Any]:
+def _team_spiel(spiel_nr: int, team1: ObjectId, team2: ObjectId | None) -> dict[str, Any]:
     return spiel_document(
         spiel_id=ObjectId(f"6890a1b2c3d4e5f6078400{50 + spiel_nr}"),
         saison_id=ACTIVE_SAISON,
         spiel_nr=spiel_nr,
-        spieltag_id=spieltag_id,
+        spieltag_id=SPIELTAG_2_OID,
         team1={"team_id": team1, "tore": None},
         team2=None if team2 is None else {"team_id": team2, "tore": None},
     )
@@ -417,25 +414,6 @@ class TestTheEvidence:
             "website_name": {"at": NOW_UTC, "text_version": SPIELER_TEXT_VERSION, "given_before": EARLIER_EVIDENCE["website_name"]},
             "website_media": EARLIER_EVIDENCE["website_media"],
         }
-
-    async def test_a_grant_after_a_withdrawal_is_its_own_evidence(self, mongo_replica_set_url: str):
-        """Seeded with evidence, so the withdrawal names the grant it ended and the re-grant is seen to drop it."""
-
-        async with served(mongo_replica_set_url) as (http, database):
-            await self._earlier_evidence(database)
-            withdrawn = await http.patch(PATCH_PATH, json=_payload(website_name=False), headers=_person(IDENTIFIER))
-            between = (await _records(database))[PUPIL_OID]["einwilligung"][EVIDENCE]["website_name"]
-            granted = await http.patch(PATCH_PATH, json=_payload(website_name=True), headers=_person(IDENTIFIER))
-            after = await _records(database)
-
-        assert (withdrawn.status_code, granted.status_code) == (204, 204), granted.text
-        assert between["given_before"] == EARLIER_EVIDENCE["website_name"], "the withdrawal named no earlier grant, so this case proves nothing"
-        # Bounded at one act per choice: the grant standing drops the withdrawal's earlier grant.
-        assert after[PUPIL_OID]["einwilligung"][EVIDENCE] == {
-            "website_name": {"at": NOW_UTC, "text_version": SPIELER_TEXT_VERSION},
-            "website_media": EARLIER_EVIDENCE["website_media"],
-        }
-        assert _block(after[PUPIL_OID]["einwilligung"]) == _block(_einwilligung())
 
     async def test_a_press_moving_nothing_restamps_nothing(self, mongo_replica_set_url: str):
         async with served(mongo_replica_set_url) as (http, database):

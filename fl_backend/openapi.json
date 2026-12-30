@@ -272,14 +272,10 @@
               }
             ],
             "title": "Valid Until"
-          },
-          "waits_on": {
-            "$ref": "#/components/schemas/FLAddressChangeWaitsOn"
           }
         },
         "required": [
           "email",
-          "waits_on",
           "valid_until",
           "effective_from"
         ],

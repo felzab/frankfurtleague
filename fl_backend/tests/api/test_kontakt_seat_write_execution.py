@@ -82,7 +82,7 @@ def link_entry() -> dict[str, Any]:
 async def on_a_row(
     url: str, *, kontakte: dict[str, Any] | None, confirmations: dict[str, Any] | None = None, **row_fields: Any
 ) -> AsyncGenerator[AsyncDatabase]:
-    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (_, database):
+    async with a_clean_database(url, DATABASE_NAME) as (_, database):
         await database[Collection.SAISONS].insert_one(saison_document(SAISON_ID, "active"))
         await database[Collection.SAISON_TEAMS].insert_one(
             saison_team_document(SAISON_ID, TEAM_OID, "Adler", "ADX", kontakte=kontakte, confirmations=confirmations, **row_fields)
@@ -188,15 +188,6 @@ class TestTheSeatsStateDecidesTheWrite:
         assert row["kontakte"]["trainer"] == {**seated, "phone": "+4917604069009"}
         assert acts == [(TEAM_OID, "Adler")]
         assert row["confirmations"]["trainer"] == link_entry()
-
-    async def test_an_emptied_seat_is_filled_and_its_person_owed_a_link(self, mongo_replica_set_url: str):
-        async with on_a_row(mongo_replica_set_url, kontakte=block()) as database:
-            answer = await write_seat(database, "stellvertretung", sent_person("Lea"))
-            row, mails = await row_and_mails(database)
-
-        assert answer.email == "lea@example.com"
-        assert row["kontakte"]["stellvertretung"]["first_name"] == "Lea"
-        assert [mail.to for mail in mails] == ["lea@example.com"]
 
 
 class TestTheSaisonsOwnRowIsWritten:

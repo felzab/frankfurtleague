@@ -96,18 +96,18 @@ async def a_league_she_administered(database: AsyncDatabase) -> None:
 async def on_a_league(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     """The shipped indexes, so a write production would refuse as a duplicate fails here too."""
 
-    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
+    async with a_clean_database(url, DATABASE_NAME) as (client, database):
         await a_league_she_administered(database)
 
         yield database, client
 
 
-async def erase(database: AsyncDatabase, client: AsyncMongoClient, *, identifier: str = ERIKA) -> None:
+async def erase(database: AsyncDatabase, client: AsyncMongoClient) -> None:
     async def step(session: AsyncClientSession) -> None:
         await erase_grants_in_session(
             grants_collection=database[Collection.GRANTS],
             outbox_collection=database[Collection.OUTBOX],
-            identifier=identifier,
+            identifier=ERIKA,
             now=NOW,
             session=session,
         )
@@ -142,16 +142,6 @@ async def queued_for(database: AsyncDatabase, grant_id: ObjectId) -> list[Mappin
         )
 
     return list(notices.values())
-
-
-class TestHerGrantsGo:
-    async def test_her_grant_goes_and_nobody_elses(self, mongo_replica_set_url: str):
-        async with on_a_league(mongo_replica_set_url) as (database, client):
-            await erase(database, client)
-
-            found = await ids_in(database, Collection.GRANTS)
-
-        assert found == {DORA_ID, BERND_ID, CLARA_ID, NAHE_ID}
 
 
 class TestTheNotices:

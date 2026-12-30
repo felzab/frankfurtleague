@@ -44,7 +44,7 @@ EMAIL = "mustermann@example.com"
 async def on_a_league(url: str, *, schiedsrichter: list[dict[str, Any]]) -> AsyncGenerator[tuple[AsyncDatabase, AsyncClient]]:
     """Two clubs of the running season, each with one confirmed seat, and the referees the case stores."""
 
-    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (_, database):
+    async with a_clean_database(url, DATABASE_NAME) as (_, database):
         await database[Collection.SAISONS].insert_one(documents.saison_document(SAISON_ID, "active"))
         await database[Collection.TEAMS].insert_many(
             [documents.team_document(TEAM, "Zorbanax", "ZOX"), documents.team_document(OTHER, "Quillhilde", "QUX")]
@@ -68,18 +68,18 @@ async def on_a_league(url: str, *, schiedsrichter: list[dict[str, Any]]) -> Asyn
             yield database, http
 
 
-async def enter(http: AsyncClient, email: str = EMAIL, *, identifier: str = THEO) -> tuple[int, Any]:
+async def enter(http: AsyncClient, *, identifier: str = THEO) -> tuple[int, Any]:
     response = await http.post(
         f"/api/schiedsrichter/teams/{TEAM}/saisons/{SAISON_ID}",
-        json={"email": email},
+        json={"email": EMAIL},
         headers=StampedHeaders(identifier, ADMIN_KEY, lane="person"),
     )
 
     return response.status_code, response.json()
 
 
-async def rows_at(database: AsyncDatabase, email: str = EMAIL) -> list[Mapping[str, Any]]:
-    return await database[Collection.SCHIEDSRICHTER].find({"kontakt.email": email}).to_list()
+async def rows_at(database: AsyncDatabase) -> list[Mapping[str, Any]]:
+    return await database[Collection.SCHIEDSRICHTER].find({"kontakt.email": EMAIL}).to_list()
 
 
 async def mails(database: AsyncDatabase) -> list[tuple[str, Any]]:

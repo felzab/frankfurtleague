@@ -43,7 +43,7 @@ async def test_the_pass_forgets_who_looked_once_the_licence_has_run_out(mongo_re
             schein_seen_at=LOOKED_AT,
         )
 
-    async with a_clean_database(mongo_replica_set_url, DATABASE_NAME, constraints=True) as (client, database):
+    async with a_clean_database(mongo_replica_set_url, DATABASE_NAME) as (client, database):
         await database[Collection.SCHIEDSRICHTER].insert_many(
             [looked(LAPSED_OID, "abgelaufen@example.org", YESTERDAY), looked(VALID_OID, "gueltig@example.org", TODAY)]
         )

@@ -17,6 +17,7 @@ from tests.config import ADMIN_KEY
 from tests.documents import (
     SCHIEDSRICHTER_TEXT_VERSION,
     SPIELER_TEXT_VERSION,
+    action_log_document,
     aufstellung_document,
     bericht_document,
     bewerbung_document,
@@ -94,8 +95,7 @@ THEIR_GRANT_OID = ObjectId("6890a1b2c3d4e5f607b00071")
 MOVING_PUPIL_OID = ObjectId("6890a1b2c3d4e5f607b00081")
 # A pupil once entered under the person's address and corrected to another: the row is the other's.
 READDRESSED_PUPIL_OID = ObjectId("6890a1b2c3d4e5f607b00082")
-# Another mailbox at the person's local part, whose records every read narrowed by that local part reaches: the fold
-# after each read alone keeps them. Lower case, so no exact scan for the person's names finds it.
+# Another mailbox at the person's local part, which no read may take for theirs. Lower case, so no exact scan for the person's names finds it.
 ELSEWHERE = IDENTIFIER.replace("@example.org", "@anderswo.example.net")
 ELSEWHERE_REGISTRIERUNG_OID = ObjectId("6890a1b2c3d4e5f607b00091")
 ELSEWHERE_SCHIEDSRICHTER_OID = ObjectId("6890a1b2c3d4e5f607b00092")
@@ -449,19 +449,7 @@ async def a_grant(database: AsyncDatabase, grant_id: ObjectId, address: str, adm
 
 
 def action_log_row(row_id: ObjectId, *, by: str, label: str | None = None) -> dict[str, Any]:
-    return {
-        "_id": row_id,
-        "at": NOW,
-        "by": by,
-        "team": None,
-        "action": "ban.added",
-        "record_id": None,
-        "saison_id": None,
-        "spiel_nr": None,
-        "label": label,
-        "count": None,
-        "trace_id": "t",
-    }
+    return action_log_document("ban.added", by=by, at=NOW, _id=row_id, label=label)
 
 
 def as_person(email: str) -> StampedHeaders:

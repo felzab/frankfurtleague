@@ -30,9 +30,6 @@ THIRD_OID = ObjectId("6890a1b2c3d4e5f607300005")
 OTHER_SAISON_OID = ObjectId("6890a1b2c3d4e5f607300006")
 OTHER_SAISON_ID = "2025"
 
-SAISON_START = "2026-01-01"
-SAISON_END = "2026-06-30"
-
 # Late in the season, with room inside it on both sides for the moves the cases below make.
 SPIELTAG_START = "2026-06-20"
 SPIELTAG_END = "2026-06-21"
@@ -58,11 +55,9 @@ BEFORE_THE_FIRST_END = "2026-06-16"
 OTHER_SAISON_START = "2025-06-25"
 OTHER_SAISON_END = "2025-06-26"
 
-RULES = documents.rules_document(number_of_gruppen=4, teams_per_gruppe=4, qualifiers_per_gruppe=2)
-
 
 def saison_document() -> dict[str, Any]:
-    return documents.saison_document(SAISON_ID, "active", start_date=SAISON_START, end_date=SAISON_END, rules=dict(RULES))
+    return documents.saison_document(SAISON_ID, "active")
 
 
 def spieltag() -> dict[str, Any]:

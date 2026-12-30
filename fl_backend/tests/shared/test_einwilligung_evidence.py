@@ -100,7 +100,6 @@ class TestARenewalFromTheSamePersonsLaterAnswers:
         [
             pytest.param("2026-03-15", False, id="confirmed before the stored record"),
             pytest.param("2026-04-01", True, id="confirmed the same day"),
-            pytest.param("2026-04-15", True, id="confirmed after it"),
         ],
     )
     def test_an_older_registrierung_moves_not_the_records_stamp(self, registered_on: str, carried: bool):

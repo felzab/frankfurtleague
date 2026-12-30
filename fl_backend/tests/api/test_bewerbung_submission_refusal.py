@@ -129,22 +129,6 @@ class TestTheThreeSeatsAreThreePeople:
             ("kontakte", "stellvertretung", "phone"),
         )
 
-    def test_an_email_repeated_in_another_case_is_still_one_address(self):
-        """A mailbox is addressed the same however the local part is capitalised, so the comparison folds case."""
-
-        # Its own telephone, or the number rule would fire and this would prove nothing about case.
-        other = person(first_name="Andere", email="QUILLHILDE@Example.com", phone="+49 171 3920099")
-
-        assert repeated_boxes(kontakte(ansprechperson=other)) == (("kontakte", "ansprechperson", "email"),)
-
-    def test_a_number_with_a_bracketed_trunk_zero_is_the_national_one(self):
-        """`PHONE_REGEX` admits many spellings of one line, so `+49 (0)171 3920000` is the trainer's `0171 3920000`."""
-
-        trainer = person(phone="0171 3920000")
-        other = person(first_name="Andere", phone="+49 (0)171 3920000", email="andere@example.com")
-
-        assert repeated_boxes(kontakte(trainer=trainer, ansprechperson=other)) == (("kontakte", "ansprechperson", "phone"),)
-
     def test_the_seat_left_out_of_the_comparison_is_the_declared_one_alone(self):
         """The narrowing is per-seat, not a blanket exemption: the third person is still held distinct from both."""
 

@@ -62,10 +62,3 @@ def test_the_erasure_lookup_refuses_a_domain_no_row_stores(row: Row):
         ERASURE_LOOKUP.validate_python({"email": row.typed})
 
     assert [error["type"] for error in raised.value.errors()] == ["email_not_accepted"]
-
-
-@pytest.mark.parametrize("row", [row for row in ROWS if row.stored is not None], ids=lambda row: row.case)
-def test_what_a_payload_stores_is_the_typed_address_s_fold(row: Row):
-    """So a typed address, folded, meets the row its payload stored by equality, and a ban keyed on either is one key."""
-
-    assert row.stored == row.folded

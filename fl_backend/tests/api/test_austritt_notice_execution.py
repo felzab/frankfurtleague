@@ -41,7 +41,7 @@ DATABASE_NAME = worker_database("fl_austritt_notice_test")
 
 @asynccontextmanager
 async def on_a_league(url: str, *, spiele: list[dict[str, Any]]) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
-    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
+    async with a_clean_database(url, DATABASE_NAME) as (client, database):
         await the_league(database, spiele=spiele)
 
         yield database, client

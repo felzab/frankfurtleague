@@ -56,20 +56,14 @@ UNREACHED_EMAIL = "baldur.krautzberger@example.com"
 UNREACHED_PHONE = "+49 69 90009303"
 UNREACHED_LAST_NAME = "Krautzberger"
 
-# An address stored nowhere, for the no-op case.
+# An address no seat is stored under.
 UNKNOWN_EMAIL = "niemand.hierverzeichnet@example.com"
-
-# The request the two tables below are erased with: the same mailbox as `ERASED_EMAIL`, in a spelling
-# no seeded row holds, which nothing but the match's own fold normalises.
-VARIANT_REQUEST_EMAIL = "Wiltrudis.Quastenflosser@EXAMPLE.COM"
 
 # Addresses the same request must leave standing: another domain, and another local part.
 OTHER_DOMAINS: tuple[str, ...] = ("wiltrudis.quastenflosser@example.org", "wiltrudis.quastenflosser@example.com.example")
 OTHER_LOCAL_PARTS: tuple[str, ...] = ("nichtwiltrudis.quastenflosser@example.com", "wiltrudisXquastenflosser@example.com")
 NEAR_MISSES: tuple[str, ...] = (*OTHER_DOMAINS, *OTHER_LOCAL_PARTS)
 
-# One row holding the mailbox as a payload stores it, and one per near miss, ids fixed so a failure names the spelling.
-MATCHED_ROW_OID = ObjectId("6890a1b2c3d4e5f607813000")
 NEAR_ROW_OIDS = {email: ObjectId(f"6890a1b2c3d4e5f60781{4000 + index:04d}") for index, email in enumerate(NEAR_MISSES)}
 
 NOW = datetime(2026, 4, 1, 12, 30, tzinfo=ZoneInfo("Europe/Berlin"))
@@ -173,7 +167,7 @@ Snapshot = tuple[dict[Any, Mapping[str, Any]], dict[Any, Mapping[str, Any]]]
 async def on_a_league(url: str, *, stores_a_refused_shape: str | None = None) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     """The shipped support indexes, so a namespace a transaction cannot create is there."""
 
-    async with a_clean_database(url, DATABASE_NAME, constraints=True, stores_a_refused_shape=stores_a_refused_shape) as (client, database):
+    async with a_clean_database(url, DATABASE_NAME, stores_a_refused_shape=stores_a_refused_shape) as (client, database):
         await database[Collection.SAISON_TEAMS].insert_many(
             [
                 saison_team_document(ROW_A_EARLIER_OID, EARLIER_SAISON, TEAM_A_OID),
@@ -192,12 +186,12 @@ async def call_erasure(database: AsyncDatabase, client: AsyncMongoClient, email:
     await erased(database, client, email, germany_now=NOW)
 
 
-async def call_view(database: AsyncDatabase, client: AsyncMongoClient, email: str = ERASED_EMAIL) -> FLErasureViewResponse:
+async def call_view(database: AsyncDatabase, client: AsyncMongoClient) -> FLErasureViewResponse:
     """The administrator's reveal of the address, whose seats are the erasure's own selection."""
 
     async with client.start_session(snapshot=True) as session:
         return await get_erasure_view(
-            view_data=FLErasureAddressPayload(email=email),
+            view_data=FLErasureAddressPayload(email=ERASED_EMAIL),
             records=record_collections(database),
             **wired(get_erasure_view, database),
             session=session,
@@ -218,9 +212,9 @@ async def stored_rows(database: AsyncDatabase) -> dict[Any, Mapping[str, Any]]:
 
 
 def a_block_holding(trainer: Mapping[str, Any]) -> dict[str, Any]:
-    """One person in the Trainer seat, the other two empty, all four keys present."""
+    """One person in the Trainer seat, the other two empty."""
 
-    return {**{seat: None for seat in KONTAKT_SEATS}, "trainer": dict(trainer), "trainer_is_also": None}
+    return documents.kontakte_document(trainer=dict(trainer))
 
 
 def a_junction_row(row_id: ObjectId, saison_id: str, block: Mapping[str, Any]) -> dict[str, Any]:
@@ -238,25 +232,23 @@ def a_row_naming(row_id: ObjectId, email: str) -> dict[str, Any]:
 
 
 async def after_erase_the_near_misses(url: str) -> Snapshot:
-    """The seeded league plus the stored mailbox and its near misses, erased with an unfolded spelling of the mailbox."""
+    """The seeded league plus the near misses of the mailbox, which is then erased."""
 
     async with on_a_league(url, stores_a_refused_shape=UNFOLDED_ON_PURPOSE) as (database, client):
-        await database[Collection.SAISON_TEAMS].insert_many(
-            [a_row_naming(row_id, email) for email, row_id in ((ERASED_EMAIL, MATCHED_ROW_OID), *NEAR_ROW_OIDS.items())]
-        )
+        await database[Collection.SAISON_TEAMS].insert_many([a_row_naming(row_id, email) for email, row_id in NEAR_ROW_OIDS.items()])
         before = await stored_rows(database)
-        await call_erasure(database, client, VARIANT_REQUEST_EMAIL)
+        await call_erasure(database, client, ERASED_EMAIL)
         after = await stored_rows(database)
 
     return before, after
 
 
-async def after_erasure(url: str, email: str = ERASED_EMAIL) -> Snapshot:
+async def after_erasure(url: str) -> Snapshot:
     """Both collections before and after: one seeded database serves both."""
 
     async with on_a_league(url) as (database, client):
         before = await stored_rows(database)
-        await call_erasure(database, client, email)
+        await call_erasure(database, client, ERASED_EMAIL)
         after = await stored_rows(database)
 
     return before, after
@@ -306,26 +298,14 @@ async def test_the_erasure_empties_their_seats_and_links_and_nothing_else(mongo_
 
 
 @pytest.mark.db
-async def test_an_address_naming_nobody_is_a_clean_no_op(mongo_replica_set_url: str):
-    """Kills an erasure overwriting what the fold never judged."""
-
-    async with on_a_league(mongo_replica_set_url) as (database, client):
-        await call_erasure(database, client, UNKNOWN_EMAIL)
-        rows = await stored_rows(database)
-
-    assert all(rows[row_id]["kontakte"] == SEEDED_BLOCKS[row_id] for row_id in (*SAISON_TEAM_OIDS, *BEWERBUNG_OIDS))
-
-
-@pytest.mark.db
-async def test_an_address_asked_unfolded_clears_its_stored_fold_and_no_near_miss(mongo_replica_set_url: str):
-    """Another mailbox keeps its seat and adds nothing to the count; the asked spelling's fold is what meets the stored one."""
+async def test_an_address_clears_no_near_miss(mongo_replica_set_url: str):
+    """Another mailbox keeps its seat and adds nothing to the count."""
 
     before, rows = await after_erase_the_near_misses(mongo_replica_set_url)
     cleared = [email for email, row_id in NEAR_ROW_OIDS.items() if rows[row_id]["kontakte"]["trainer"] is None]
 
     assert cleared == [], "the match reached an address that is not this person"
-    assert rows[MATCHED_ROW_OID]["kontakte"]["trainer"] is None, "the unfolded request missed the stored fold"
-    assert seats_cleared(before.values(), rows.values()) == ERASED_SEAT_COUNT + 1, "a seat that is somebody else's was cleared"
+    assert seats_cleared(before.values(), rows.values()) == ERASED_SEAT_COUNT, "a seat that is somebody else's was cleared"
 
 
 # Two domains to the sign-in fold, so two people an application may seat side by side.

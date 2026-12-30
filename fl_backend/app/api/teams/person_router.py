@@ -67,6 +67,7 @@ from app.core.readonly import ReadCollection
 from app.core.routing import by_id
 from app.core.security import PERSON_TIER, PersonIdentifier
 from app.shared.einwilligung import is_confirmed, seat_is_confirmed
+from app.shared.folding import name_of
 from app.shared.schemas.custom import CustomObjectId
 from app.shared.schemas.einwilligung import FLSeatEinwilligungPayload
 from app.shared.schemas.literals import KONTAKT_SEATS, SIDES, FLKontaktSeat, FLSpielSide
@@ -85,7 +86,7 @@ def _as_seat(kontakte: Mapping[str, Any], seat: FLKontaktSeat, *, also: FLKontak
     return FLTeamSeat.model_validate(
         {
             "seats": [seat] if also is None else [seat, also],
-            "name": " ".join(str(person.get(field) or "").strip() for field in ("first_name", "last_name")).strip() or None,
+            "name": name_of(person) or None,
             "confirmed": seat_is_confirmed(person),
         }
     )

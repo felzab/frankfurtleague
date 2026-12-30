@@ -46,7 +46,7 @@ def person(seat: dict[str, Any]) -> dict[str, Any]:
 
 @asynccontextmanager
 async def on_a_row(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
-    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
+    async with a_clean_database(url, DATABASE_NAME) as (client, database):
         await database[Collection.SAISONS].insert_one(documents.saison_document(SAISON_ID, "active"))
         await database[Collection.TEAMS].insert_one(documents.team_document(TEAM, "Zorbanax", "ZOX"))
         await database[Collection.SAISON_TEAMS].insert_one(

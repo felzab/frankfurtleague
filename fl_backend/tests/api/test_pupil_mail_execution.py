@@ -49,7 +49,7 @@ OTHER_ADDRESS = "bea.biber@beispielschule.example.org"
 async def on_a_league(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     """One active season, one club with a confirmed seat, and both pupils in its squad, live."""
 
-    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
+    async with a_clean_database(url, DATABASE_NAME) as (client, database):
         await database[Collection.SAISONS].insert_one(
             documents.saison_document(SAISON_ID, "active", start_date="2026-04-20", rules=documents.rules_document(allowed_stufen=["Q1", "Q2"]))
         )
@@ -197,14 +197,7 @@ async def test_a_pupil_taken_out_brought_back_and_taken_out_again_is_told_each_t
     async with on_a_league(mongo_replica_set_url) as (database, client):
         outbox = database[Collection.OUTBOX]
         await take_out_as_the_league(database, client, outbox)
-        with acting_as(ADMINISTRATOR):
-            await admin_router.reactivate_saison_spieler(
-                spieler_id=PUPIL,
-                saison_id=SAISON_ID,
-                **wired(admin_router.reactivate_saison_spieler, database),
-                db=client,
-                germany_now=NOW,
-            )
+        await bring_back_as_the_league(database, client, outbox)
         await take_out_as_the_league(database, client, outbox)
         # A second press on a row already out moves nothing and owes nothing.
         await take_out_as_the_league(database, client, outbox)

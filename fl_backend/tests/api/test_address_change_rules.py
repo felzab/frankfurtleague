@@ -20,9 +20,10 @@ class TestTheMask:
         ("email", "masked"),
         [
             pytest.param("Max.Mustermann@Postamt.example.org", "m•••@p•••.org", id="folded before it is cut"),
-            pytest.param("a@b.example.org", "a•••@b•••.org", id="a one-letter part shows the letter and its three bullets"),
             pytest.param(
-                "x@mail.schule.co.example", "x•••@m•••.example", id="a subdomain and a two-label suffix show the leftmost and the last"
+                "x@mail.schule.co.example",
+                "x•••@m•••.example",
+                id="one letter keeps its three bullets, and of the labels the leftmost and the last show",
             ),
         ],
     )

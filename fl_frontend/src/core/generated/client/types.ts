@@ -209,13 +209,6 @@ export interface FLAcceptBewerbungPayload {
   version: number;
 }
 
-export type FLAddressChangeWaitsOn = (typeof FLAddressChangeWaitsOn)[keyof typeof FLAddressChangeWaitsOn];
-
-export const FLAddressChangeWaitsOn = {
-  new_address: "new_address",
-  waiting_period: "waiting_period",
-} as const;
-
 /**
  * The change an administrator started for the signed-in address.
  */
@@ -223,7 +216,6 @@ export interface FLAccountAddressChangeOpen {
   effective_from: string | null;
   email: string;
   valid_until: string | null;
-  waits_on: FLAddressChangeWaitsOn;
 }
 
 export interface FLAccountAddressChangeResponse {
@@ -658,6 +650,13 @@ export interface FLOutboxStatus {
   /** Whether the mail did not arrive: given up, or refused, suppressed or marked as spam by its recipient. */
   readonly undeliverable: boolean;
 }
+
+export type FLAddressChangeWaitsOn = (typeof FLAddressChangeWaitsOn)[keyof typeof FLAddressChangeWaitsOn];
+
+export const FLAddressChangeWaitsOn = {
+  new_address: "new_address",
+  waiting_period: "waiting_period",
+} as const;
 
 /**
  * One live change, with both its addresses.

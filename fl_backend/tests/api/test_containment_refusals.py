@@ -232,7 +232,7 @@ class TestRetiringASpielortOrASchiedsrichter:
         assert spielort is not None and spielort.error_code == Code.SPIELORT_STILL_BOOKED
         assert schiedsrichter is not None and schiedsrichter.error_code == Code.SCHIEDSRICHTER_STILL_ASSIGNED
         for refusal, field in ((spielort, "spielort_id"), (schiedsrichter, "schiedsrichter_id")):
-            assert refusal.subject == Subject(path=(field,), location="path", bounds={"spiel_nrs": [3, 8], "count": 2})
+            assert refusal.subject == Subject(path=(field,), location="path", bounds={"spiel_nrs": [3, 8]})
 
     @pytest.mark.db
     async def test_a_booking_still_to_play_refuses_the_route_naming_it_in_order_and_writes_nothing(self, mongo_replica_set_url: str):
@@ -271,7 +271,7 @@ class TestRetiringASpielortOrASchiedsrichter:
             after = await everything_in(database)
 
         assert refusals == [
-            (Code.SPIELORT_STILL_BOOKED, {"spiel_nrs": [3, 8], "count": 2}),
-            (Code.SCHIEDSRICHTER_STILL_ASSIGNED, {"spiel_nrs": [3, 8], "count": 2}),
+            (Code.SPIELORT_STILL_BOOKED, {"spiel_nrs": [3, 8]}),
+            (Code.SCHIEDSRICHTER_STILL_ASSIGNED, {"spiel_nrs": [3, 8]}),
         ]
         assert after == before

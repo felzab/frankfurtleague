@@ -91,7 +91,7 @@ async def on_a_league(
 ) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     """A clean database carrying the shipped indexes."""
 
-    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
+    async with a_clean_database(url, DATABASE_NAME) as (client, database):
         # The other club first, so a link reading whichever club comes first names that one rather than its own.
         await database[Collection.TEAMS].insert_many(
             [

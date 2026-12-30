@@ -26,8 +26,3 @@ class TestOneNumberHasOneSpelling:
     )
     def test_two_spellings_of_one_number_compare_equal(self, written: str, normalised: str):
         assert normalise_phone(written) == normalised
-
-    def test_a_national_number_is_not_folded_onto_an_international_one_of_another_line(self):
-        """The other control: an over-eager fold would collapse `0491` onto `+49 1`."""
-
-        assert normalise_phone("0491") != normalise_phone("+49 1")

@@ -220,13 +220,13 @@ async def seat_reads(
 
 
 async def admin_reads(
-    database: AsyncDatabase, client: AsyncMongoClient, *, team_id: ObjectId = HOME, spiel_id: ObjectId = SPIEL, now: datetime = OPEN
+    database: AsyncDatabase, client: AsyncMongoClient, *, team_id: ObjectId = HOME, now: datetime = OPEN
 ) -> FLAufstellungResponse:
     """A club's line-up screen, the home club's unless named, read through the administrator's handler."""
 
     async with client.start_session(snapshot=True) as session:
         return await get_aufstellung(
-            spiel_id=spiel_id,
+            spiel_id=SPIEL,
             team_id=team_id,
             reads=AufstellungReads(**wired(AufstellungReads, database)),
             session=session,
@@ -503,6 +503,8 @@ class TestWhatTheSaveAnchorsMovingInsideItIsRefusedInItsTransaction:
             # The administrator's save, since a finished season grants no seat.
             pytest.param(the_saison_is_ended, admin_saves, Code.SAISON_PAST, id="the-season-ended"),
             pytest.param(lina_is_erased, seat_saves, Code.SPIELER_NOT_IN_KADER, id="the-pupil-erased"),
+            # Otherwise the line-up would stand on a fixture no longer dated.
+            pytest.param(the_spiel_is_undated, seat_saves, Code.AUFSTELLUNG_SPIEL_UNDATED, id="the-fixture-undated"),
         ],
     )
     async def test_the_save_retries_and_writes_nothing(
@@ -519,22 +521,6 @@ class TestWhatTheSaveAnchorsMovingInsideItIsRefusedInItsTransaction:
             saved = await nothing_saved(database)
 
         assert (outcome, saved) == (str(code), (None, []))
-
-
-class TestAnAufstellungAndASpielSaveCrossing:
-    """The save anchors the fixture it judged, so a fixture's save landing inside it conflicts with it."""
-
-    async def test_a_spiel_undated_inside_the_save_refuses_it(self, mongo_replica_set_url: str):
-        """Unanchored, the line-up would stand on a fixture no longer dated."""
-
-        async with on_a_saison(mongo_replica_set_url) as (database, client):
-            aufstellungen = InterleavedCollection(
-                database[Collection.AUFSTELLUNGEN], lambda: the_spiel_is_undated(database, client), before="find_one"
-            )
-            outcome = await outcome_of(seat_saves(database, client, _payload(LINA), aufstellungen=aufstellungen))
-            saved = await nothing_saved(database)
-
-        assert (outcome, saved) == (str(Code.AUFSTELLUNG_SPIEL_UNDATED), (None, []))
 
 
 async def stored_aufstellungen(database: AsyncDatabase) -> list[tuple[ObjectId, list[ObjectId], int]]:

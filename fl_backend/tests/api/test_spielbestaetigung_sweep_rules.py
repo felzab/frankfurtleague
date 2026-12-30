@@ -238,8 +238,6 @@ class TestADiscardEndsWhereAnAgreementWouldEnd:
 # `spiel()`'s kick-off, on the zone the request's clock reads, as the report's own rule converts it.
 ANPFIFF = clock.german_instant(spiel()["date"], spiel()["time"]).astimezone(clock.GERMANY)
 
-A_MINUTE_BEFORE_AND_AT_THE_ANPFIFF = (ANPFIFF - timedelta(minutes=1), ANPFIFF)
-
 
 class TestATeamsPagesDropARowItsSpielDecided:
     @pytest.mark.parametrize(

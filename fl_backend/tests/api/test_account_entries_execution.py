@@ -50,7 +50,7 @@ PAST, ACTIVE = "2025", "2026"
 WILTRUDIS = "wiltrudis.ehrenpreis@schule.example.org"
 # Asked with its domain in capitals, stored folded.
 KAETHE = "kaethe@XN--MLLER-KVA.EXAMPLE.ORG"
-# The every-kind address's local part at another domain: a read narrowed by the local part reaches its records.
+# Another mailbox at the every-kind address's local part, which no read may take for theirs.
 ELSEWHERE = WILTRUDIS.replace("@schule.example.org", "@anderswo.example.org")
 NOBODY = "niemand@schule.example.org"
 

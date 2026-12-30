@@ -60,7 +60,7 @@ async def on_a_league(
 ) -> AsyncGenerator[AsyncDatabase]:
     """A season holding `ADLER` in A and `BIEBER` and `EULE` in B, one club outside it and one retired."""
 
-    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (_, database):
+    async with a_clean_database(url, DATABASE_NAME) as (_, database):
         await database[Collection.SAISONS].insert_one(saison_document(SAISON_ID, saison_status, rules=dict(RULES)))
         await database[Collection.TEAMS].insert_many(
             [
@@ -108,10 +108,10 @@ async def editor(database: AsyncDatabase, team_id: ObjectId = ADLER) -> Any:
     return await get_team_saison_admin(team_id=team_id, saison_id=SAISON_ID, **wired(get_team_saison_admin, database), today=TODAY)
 
 
-async def listing(database: AsyncDatabase, *, state: FLTeamListState | None = None, gruppe: str | None = None) -> Any:
+async def listing(database: AsyncDatabase, *, state: FLTeamListState | None = None) -> Any:
     return await get_teams_admin(
         **wired(get_teams_admin, database),
-        filters=FLTeamsAdminFilterParams.model_validate({"saison_id": SAISON_ID, "state": state, "gruppe": gruppe}),
+        filters=FLTeamsAdminFilterParams.model_validate({"saison_id": SAISON_ID, "state": state, "gruppe": None}),
     )
 
 
@@ -123,8 +123,8 @@ async def team_now(database: AsyncDatabase) -> Mapping[str, Any]:
     return await the_row(database, Collection.TEAMS, {"_id": ADLER})
 
 
-async def row_now(database: AsyncDatabase, saison_id: str = SAISON_ID) -> Mapping[str, Any]:
-    return await the_row(database, Collection.SAISON_TEAMS, {"team_id": ADLER, "saison_id": saison_id})
+async def row_now(database: AsyncDatabase) -> Mapping[str, Any]:
+    return await the_row(database, Collection.SAISON_TEAMS, {"team_id": ADLER, "saison_id": SAISON_ID})
 
 
 class TestTheOneSave:

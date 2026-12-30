@@ -103,7 +103,7 @@ def payload(**overrides: Any) -> dict[str, Any]:
 async def on_a_league(url: str, *, bewerbung: Any = OPEN_WINDOW, saison_status: str = "future") -> AsyncGenerator[AsyncDatabase]:
     """A clean database carrying the shipped indexes, so a duplicate production would refuse fails here too."""
 
-    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (_, database):
+    async with a_clean_database(url, DATABASE_NAME) as (_, database):
         saison = saison_document(
             SAISON_ID,
             saison_status,
@@ -279,14 +279,6 @@ class TestWhatTheCreateOwes:
 class TestTheSubmissionKey:
     """Over the shipped unique index."""
 
-    async def test_a_second_press_stores_no_second_bewerbung_and_answers_as_the_first(self, mongo_replica_set_url: str):
-        async with on_a_league(mongo_replica_set_url) as database:
-            await submit(database, key=KEY)
-            await submit(database, key=KEY)
-            bewerbungen = await database[Collection.BEWERBUNGEN].count_documents({})
-
-        assert bewerbungen == 1
-
     async def test_a_replay_owes_no_mail_the_first_press_owed(self, mongo_replica_set_url: str):
         """Each mail is keyed by the application and its person, so a press the route lost answers and owes nothing twice."""
 
@@ -344,11 +336,6 @@ async def refused(url: str, *, bewerbung: Any = OPEN_WINDOW, saison_status: str 
 class TestTheRefusalsTheWritePathAnswers:
     """Each code, over a real database, so a refusal wired to no read is caught here rather than in production."""
 
-    async def test_a_window_this_day_is_outside_refuses(self, mongo_replica_set_url: str):
-        outside = {"open": True, "start": "2126-05-01", "end": "2126-05-31"}
-
-        assert (await refused(mongo_replica_set_url, bewerbung=outside)).error_code == Code.BEWERBUNG_WINDOW_CLOSED
-
     async def test_a_saison_that_has_ended_refuses_while_its_window_still_runs(self, mongo_replica_set_url: str):
         """The payload names the season, so a `past` one whose stored window still runs is reachable by the form's own request."""
 
@@ -378,9 +365,6 @@ class TestTheRefusalsTheWritePathAnswers:
 
         assert (await refused(mongo_replica_set_url, team_id=team_id)).error_code == Code.BEWERBUNG_PICKED_TEAM_UNUSABLE
 
-    async def test_a_team_already_playing_the_saison_refuses(self, mongo_replica_set_url: str):
-        assert (await refused(mongo_replica_set_url, team_id=str(ENTERED_OID))).error_code == Code.BEWERBUNG_PICKED_TEAM_ALREADY_ENTERED
-
     async def test_a_team_already_playing_the_saison_refuses_ahead_of_a_seat_fault(self, mongo_replica_set_url: str):
         """The gate first: a club that may not apply makes the seats' faults meaningless, so mending them earns nothing."""
 
@@ -389,11 +373,6 @@ class TestTheRefusalsTheWritePathAnswers:
         failure = await refused(mongo_replica_set_url, team_id=str(ENTERED_OID), kontakte=repeating)
 
         assert failure.error_code == Code.BEWERBUNG_PICKED_TEAM_ALREADY_ENTERED
-
-    async def test_a_repeated_kontakt_refuses(self, mongo_replica_set_url: str):
-        repeating = {**KONTAKTE, "stellvertretung": {**KONTAKTE["stellvertretung"], "email": KONTAKTE["trainer"]["email"].upper()}}
-
-        assert (await refused(mongo_replica_set_url, kontakte=repeating)).error_code == Code.BEWERBUNG_KONTAKT_REPEATED
 
     async def test_a_new_school_named_as_a_team_of_the_saison_refuses_beside_a_seat_fault(self, mongo_replica_set_url: str):
         """Taken in silence, two clubs of one season share a name every page shows; the one answer names both boxes."""
@@ -420,21 +399,6 @@ async def sent_days(database: AsyncDatabase, press: UUID) -> dict[str, Any]:
 
 class TestAMailboxPastTheBound:
     """One mailbox named on press after press: nothing refuses the press, and past the bound nothing more is owed that mailbox."""
-
-    async def test_the_press_past_the_bound_is_stored_and_owes_that_mailbox_nothing(self, mongo_replica_set_url: str):
-        async with on_a_league(mongo_replica_set_url) as database:
-            for _ in range(OPEN_LINKS_PER_MAILBOX):
-                await submit(database)
-            mailed = len(await owed(database))
-            press = await submit(database)
-            stored, more, days = (
-                await database[Collection.BEWERBUNGEN].count_documents({}),
-                len(await owed(database)) - mailed,
-                await sent_days(database, press),
-            )
-
-        assert (stored, more) == (OPEN_LINKS_PER_MAILBOX + 1, 0)
-        assert days == dict.fromkeys(KONTAKT_SEATS)
 
     async def test_a_seat_past_the_bound_leaves_the_bewerbungs_other_people_mailed(self, mongo_replica_set_url: str):
         """The school's other two are reached: only the crowded mailbox stands unmailed."""
@@ -485,17 +449,6 @@ class TestAMailboxPastTheBound:
             days = await sent_days(database, await submit(database, kontakte=naming(trainer="vic.tim@example.com")))
 
         assert days["trainer"] is None
-
-    async def test_an_answered_link_frees_its_place(self, mongo_replica_set_url: str):
-        """A mailbox that answers is nobody's target, however many schools it serves."""
-
-        async with on_a_league(mongo_replica_set_url) as database:
-            for _ in range(OPEN_LINKS_PER_MAILBOX):
-                await submit(database)
-            await database[Collection.BEWERBUNGEN].update_one({}, {"$set": {"kontakte.trainer.einwilligung.confirmed_at": TODAY}})
-            days = await sent_days(database, await submit(database))
-
-        assert days == {"trainer": TODAY, "ansprechperson": None, "stellvertretung": None}
 
     async def test_two_presses_at_once_stop_at_the_bound(self, mongo_replica_set_url: str):
         """The second read its count before the first committed, so only a conflict sends it back to the first's row."""

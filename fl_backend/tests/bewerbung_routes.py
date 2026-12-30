@@ -16,14 +16,12 @@ from app.shared.schemas.literals import FLKontaktSeat
 from tests.handles import wired
 
 
-async def answered(
-    database: AsyncDatabase, client: AsyncMongoClient, body: Mapping[str, Any], *, today: str, germany_now: datetime, **replaced: Any
-) -> Any:
+async def answered(database: AsyncDatabase, client: AsyncMongoClient, body: Mapping[str, Any], *, today: str, germany_now: datetime) -> Any:
     """`body` answered through a seat's link, a consent or a Widerspruch as its `answer` says."""
 
     return await post_confirmation(
         answer_data=TypeAdapter(FLBewerbungEinwilligungAnswerPayload).validate_python(dict(body)),
-        **wired(post_confirmation, database, **replaced),
+        **wired(post_confirmation, database),
         db=client,
         today=today,
         germany_now=germany_now,

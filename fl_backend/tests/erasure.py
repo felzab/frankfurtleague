@@ -7,14 +7,11 @@ from typing import Any
 from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.api.identity.admin_router import post_erasure
 from app.api.identity.lookup import ErasureCollections
 from app.api.identity.person_router import post_account_erasure
-from app.api.identity.schemas import FLErasurePayload
 from app.core.collections import Collection
 from app.shared.folding import sign_in_identifier
 from app.shared.schemas.literals import KONTAKT_SEATS
-from tests.acts import acting_as
 from tests.handles import wired
 
 
@@ -36,28 +33,6 @@ async def erased(
         db=client,
         germany_now=germany_now,
     )
-
-
-async def erased_on_request(
-    database: AsyncDatabase | Mapping[Collection, Any],
-    client: AsyncMongoClient,
-    *,
-    email: str,
-    reason: str,
-    by: str,
-    germany_now: datetime,
-    **replaced: Any,
-) -> None:
-    """The erasure administrator `by` enters on a mailed request, run by the administrator route's own function."""
-
-    with acting_as(by):
-        await post_erasure(
-            erasure_data=FLErasurePayload(email=email, reason=reason),
-            collections=erasure_collections(database, **replaced),
-            db=client,
-            operator=by,
-            germany_now=germany_now,
-        )
 
 
 type Snapshot = Mapping[str, Sequence[Mapping[str, Any]]]

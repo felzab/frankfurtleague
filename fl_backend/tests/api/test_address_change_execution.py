@@ -187,11 +187,11 @@ THE_WAIT_ENDS = (NOW + timedelta(days=ADDRESS_CHANGE_WAITING_PERIOD_DAYS)).astim
 
 class TestTheLinks:
     @pytest.mark.parametrize(
-        ("confirmed", "waits_on", "deadline", "wait_ends"),
-        [(False, "new_address", A_LINK_S_DEADLINE, None), (True, "waiting_period", None, THE_WAIT_ENDS)],
+        ("confirmed", "deadline", "wait_ends"),
+        [(False, A_LINK_S_DEADLINE, None), (True, None, THE_WAIT_ENDS)],
     )
     async def test_the_account_page_and_the_stop_link_name_the_step_and_mask_the_new_address(
-        self, mongo_replica_set_url: str, confirmed: bool, waits_on: str, deadline: datetime | None, wait_ends: datetime | None
+        self, mongo_replica_set_url: str, confirmed: bool, deadline: datetime | None, wait_ends: datetime | None
     ):
         async with on_a_person(mongo_replica_set_url) as (database, client):
             minted = await start(database, client)
@@ -200,9 +200,9 @@ class TestTheLinks:
             open = (await read(database, client)).open
             assert open is not None
             seen = await view(database, client, minted.stop_token)
-            found = open.waits_on, open.valid_until, open.effective_from, seen.state, seen.email, seen.effective_from
+            found = open.valid_until, open.effective_from, seen.state, seen.email, seen.effective_from
 
-        assert found == (waits_on, deadline, wait_ends, "open", MASKED_NEW_EMAIL, wait_ends)
+        assert found == (deadline, wait_ends, "open", MASKED_NEW_EMAIL, wait_ends)
 
     async def test_the_account_page_names_no_change_whose_link_lapsed(self, mongo_replica_set_url: str):
         """The hourly pass ends it within the hour, and until then the page would name a link nobody can press."""
@@ -902,6 +902,7 @@ class TestTheRunningChanges:
             NEW_EMAIL,
             "new_address",
         )
+        assert seen[OWNER][0].waits_on == "waiting_period"
         # Each row the end of the step it waits on: the page dates a link by the one and a wait by the other.
         assert (seen[OWNER][2].valid_until, seen[OWNER][2].effective_from) == (A_LINK_S_DEADLINE, None)
         assert (seen[OWNER][0].valid_until, seen[OWNER][0].effective_from) == (None, THE_WAIT_ENDS)

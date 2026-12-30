@@ -179,7 +179,7 @@ class TestALeagueWithoutAnOwner:
     """An empty or foreign database answers every address unreferenced, and the sweep would delete every account on it."""
 
     async def test_the_whole_batch_is_refused(self, mongo_replica_set_url: str):
-        async with a_clean_database(mongo_replica_set_url, EMPTY_DATABASE, constraints=True):
+        async with a_clean_database(mongo_replica_set_url, EMPTY_DATABASE):
             status, body = await _ask(mongo_replica_set_url, [NOBODY, SEAT_OPEN], database_name=EMPTY_DATABASE)
 
         assert (status, body["error_code"]) == (409, Code.NO_OWNER), body

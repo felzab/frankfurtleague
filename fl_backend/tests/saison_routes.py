@@ -79,27 +79,21 @@ async def call_saison_save(
     )
 
 
-def rules_document(*, gruppen: int = GRUPPEN, teams: int = TEAMS_PER_GRUPPE, qualifiers: int = QUALIFIERS) -> dict[str, Any]:
-    return documents.rules_document(qualifiers_per_gruppe=qualifiers, number_of_gruppen=gruppen, teams_per_gruppe=teams)
+def rules_document(*, gruppen: int = GRUPPEN, qualifiers: int = QUALIFIERS) -> dict[str, Any]:
+    return documents.rules_document(qualifiers_per_gruppe=qualifiers, number_of_gruppen=gruppen, teams_per_gruppe=TEAMS_PER_GRUPPE)
 
 
-def saison_document(
-    *, saison_id: str = SAISON_ID, status: str = "future", rules: dict[str, Any] | None = None, spielplan: dict[str, Any] | None = None
-) -> dict[str, Any]:
-    """`spielplan` omitted where absent, as an undrawn season holds it."""
-
-    document = documents.saison_document(saison_id, status, rules=rules or rules_document())
-
-    return document if spielplan is None else {**document, "spielplan": spielplan}
+def saison_document(*, saison_id: str = SAISON_ID, status: str = "future", rules: dict[str, Any] | None = None) -> dict[str, Any]:
+    return documents.saison_document(saison_id, status, rules=rules or rules_document())
 
 
-def entry_rows(*, saison_id: str = SAISON_ID, offset: int = 0, gruppen: int = GRUPPEN, teams: int = TEAMS_PER_GRUPPE) -> list[dict[str, Any]]:
+def entry_rows(*, saison_id: str = SAISON_ID, offset: int = 0, gruppen: int = GRUPPEN) -> list[dict[str, Any]]:
     """Every club of a full season as its `saison_teams` row, `offset` moving the ids for a second season sharing none."""
 
     rows: list[dict[str, Any]] = []
     # Interleaved, so entry order and group membership disagree: a draw partitioning by list
     # position pairs clubs that never meet.
-    for index, (seat, gruppe) in enumerate(product(range(teams), offered_gruppen(gruppen))):
+    for index, (seat, gruppe) in enumerate(product(range(TEAMS_PER_GRUPPE), offered_gruppen(gruppen))):
         rows.append(
             documents.saison_team_document(
                 saison_id,
@@ -140,7 +134,7 @@ async def on_a_seeded_saison(
 
     seeded = seed or Seed()
 
-    async with a_clean_database(url, database_name, constraints=True, mutates_schema=mutates_schema) as (client, database):
+    async with a_clean_database(url, database_name, mutates_schema=mutates_schema) as (client, database):
         await database[Collection.SAISONS].insert_one(seeded.saison)
         await database[Collection.SAISON_TEAMS].insert_many(seeded.entered)
 

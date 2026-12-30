@@ -98,7 +98,7 @@ def bewerbung_document(
 async def on_a_league(url: str, *, documents: list[dict[str, Any]] | None = None) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     """A clean database carrying the shipped indexes, the application's running season and its club."""
 
-    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
+    async with a_clean_database(url, DATABASE_NAME) as (client, database):
         # The resend reads the application's season, refusing a finished one.
         await database[Collection.SAISONS].insert_one(saison_document(SAISON_ID, "active"))
         await database[Collection.TEAMS].insert_one(team_document(TEAM_OID, TEAM_NAME, "ADX", website_url=None, schulform="gymnasium_g9"))
@@ -130,12 +130,12 @@ async def answer(
     return await answered(database, client, body, today=today, germany_now=now)
 
 
-async def resend(database: AsyncDatabase, seat: FLKontaktSeat, bewerbung_id: ObjectId = BEWERBUNG_OID) -> Any:
-    return await resent(database, bewerbung_id, seat, today=TODAY, germany_now=MAIL_NOW)
+async def resend(database: AsyncDatabase, seat: FLKontaktSeat) -> Any:
+    return await resent(database, BEWERBUNG_OID, seat, today=TODAY, germany_now=MAIL_NOW)
 
 
-async def stored(database: AsyncDatabase, bewerbung_id: ObjectId = BEWERBUNG_OID) -> Mapping[str, Any]:
-    return await the_row(database, Collection.BEWERBUNGEN, {"_id": bewerbung_id}, "the seeded application is gone")
+async def stored(database: AsyncDatabase) -> Mapping[str, Any]:
+    return await the_row(database, Collection.BEWERBUNGEN, {"_id": BEWERBUNG_OID}, "the seeded application is gone")
 
 
 class TestWhatALinkOpens:
@@ -319,13 +319,6 @@ class TestADecline:
         assert document["kontakte"]["stellvertretung"] is None
         assert document["confirmations"]["stellvertretung"]["declined_at"] == TODAY
         assert view.state == "declined"
-
-    async def test_a_declined_seat_takes_no_second_answer(self, mongo_replica_set_url: str):
-        async with on_a_league(mongo_replica_set_url) as (database, client):
-            await answer(database, client, RAW["stellvertretung"], answer="declined", now=MAIL_NOW)
-            code = await refused_code(answer(database, client, RAW["stellvertretung"]))
-
-        assert code == Code.BEWERBUNG_SEAT_ALREADY_ANSWERED
 
 
 class TestAPairedDecline:

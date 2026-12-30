@@ -38,13 +38,13 @@ from app.api.spielberichte.crud import anchor_the_pupils_named
 from app.api.spielbestaetigungen.services import joined_decision_of
 from app.api.spiele.schemas import team_id_of
 from app.api.spiele.services import build_spiele_pipeline
+from app.api.spieler.names import pull_pupil_names
 from app.core.crud import (
     GERMAN_COLLATION,
     VERSION_FIELD,
     aggregate_many_from_db,
     anchor_in_db,
     find_stale_first_save_refusal,
-    pull_whole_from_db,
     refuse,
 )
 from app.core.dependencies import (
@@ -181,18 +181,8 @@ async def _pull_people(
 
     rows = {row["spieler_id"] for row in state.kader}
     named = set() if saved is None else {entry["spieler_id"] for entry in saved["spieler"] if entry["spieler_id"] is not None}
-    rest = sorted(named - rows)
-    if not rest:
-        return {}
 
-    people = await pull_whole_from_db(
-        collection=spieler_collection,
-        db_filter={"_id": {"$in": rest}},
-        projection=["first_name", "last_name"],
-        session=session,
-    )
-
-    return {person["_id"]: person for person in people}
+    return await pull_pupil_names(spieler_collection=spieler_collection, spieler_ids=named - rows, session=session)
 
 
 async def _pull_last(

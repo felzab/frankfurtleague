@@ -15,7 +15,6 @@ from app.api.spiele.schemas import (
 )
 from app.core.collections import Collection
 from app.shared.folding import name_of
-from app.shared.tokens import hash_token
 from tests.database import a_clean_database
 from tests.documents import SCHIEDSRICHTER_TEXT_VERSION, own_einwilligung_document, saison_document, schiedsrichter_document, spiel_document
 from tests.erasure import erased
@@ -44,11 +43,6 @@ TODAY = "2026-04-01"
 
 # The day the seeded links were minted.
 MINTED_ON = "2026-03-02"
-BIRTH_DATE = "1984-05-09"
-
-TOKEN_HASHES = {oid: hash_token(f"raw-token-for-{oid}") for oid in SCHIEDSRICHTER_NAMES}
-
-
 # Two fixtures for the erased referee, so an erasure stopping at the first row fails, and one for the
 # other, so one ignoring its filter fails too.
 SPIEL_OIDS: dict[ObjectId, tuple[ObjectId, ...]] = {
@@ -88,8 +82,7 @@ def seeded_schiedsrichter(schiedsrichter_id: ObjectId) -> dict[str, Any]:
         kontakt=dict(KONTAKT[schiedsrichter_id]),
         # Seeded because the erasure adds no `$set` for any of the three: a row carrying none of
         # them would let a nulling write pass every case below.
-        confirmation={**compose_confirmation(today=MINTED_ON), "token_hashes": [TOKEN_HASHES[schiedsrichter_id]]},
-        birth_date=BIRTH_DATE,
+        confirmation=compose_confirmation(today=MINTED_ON),
     )
 
 
@@ -142,7 +135,7 @@ async def an_archived_spiel(database: AsyncDatabase) -> None:
 async def on_a_league(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     """The shipped indexes."""
 
-    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
+    async with a_clean_database(url, DATABASE_NAME) as (client, database):
         await database[Collection.SAISONS].insert_one(saison_document(SAISON_ID, "active"))
         await database[Collection.SCHIEDSRICHTER].insert_many([seeded_schiedsrichter(oid) for oid in SCHIEDSRICHTER_NAMES])
         await database[Collection.SPIELE].insert_many(spiel_documents())

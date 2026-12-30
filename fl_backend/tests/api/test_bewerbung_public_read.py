@@ -80,22 +80,11 @@ def _junction(
     return saison_team_document(saison_id, team_id, name, shorthand, austritt=austritt, trikot_farbe=trikot_farbe)
 
 
-DESCRIPTION = "Eine Schule mit langer Tradition."
-SCHULFORM = "gymnasium_g9"
-
-
-def website_host(name: str) -> str:
-    return f"{name.lower()}.example.net"
-
-
 def _team(name: str, shorthand: str, team_id: ObjectId, *, inactive_since: str | None = None) -> dict[str, Any]:
     return team_document(
         team_id,
         name,
         shorthand,
-        description=DESCRIPTION,
-        website_url=f"https://{website_host(name)}",
-        schulform=SCHULFORM,
         inactive_since=inactive_since,
     )
 
@@ -148,7 +137,7 @@ async def answered(uri: str, path: str, *, database_name: str = CORPUS_DATABASE)
 async def served_with(mongo_replica_set_url: str, saisons: list[dict[str, Any]], path: str) -> Response:
     """`path` served over exactly the seasons handed in, since a boundary season would sort behind the corpus's fixed answer."""
 
-    async with a_clean_database(mongo_replica_set_url, WINDOW_DATABASE, constraints=True) as (_, database):
+    async with a_clean_database(mongo_replica_set_url, WINDOW_DATABASE) as (_, database):
         await database[Collection.SAISONS].insert_many(saisons)
 
         # Inside the clean database, so its checks judge what the read left.

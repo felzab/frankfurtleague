@@ -181,7 +181,7 @@ async def entered(
 ) -> tuple[Response, dict[str, dict[str, Any]], dict[str, dict[str, Any]], list[Any], list[Any], int]:
     """The entry posted once, each kind's record before and after, the Protokoll's rows and their labels, and the photos left."""
 
-    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (_client, database):
+    async with a_clean_database(url, DATABASE_NAME) as (_client, database):
         await seeded(database)
         before = await records_of(database)
         async with app_client(url, app=app_under_test(DATABASE_NAME), now=NOW) as http:
@@ -268,7 +268,7 @@ async def test_each_choice_ends_its_own_einwilligung_and_leaves_the_others_grant
 
 
 async def test_the_dry_run_answers_the_entrys_report_and_writes_nothing(mongo_replica_set_url: str, caplog: pytest.LogCaptureFixture):
-    async with a_clean_database(mongo_replica_set_url, DATABASE_NAME, constraints=True) as (_client, database):
+    async with a_clean_database(mongo_replica_set_url, DATABASE_NAME) as (_client, database):
         await seeded(database)
         before = await everything_in(database)
         with caplog.at_level(logging.INFO):
@@ -286,7 +286,7 @@ async def test_a_choice_already_withheld_is_left_out_and_a_second_mail_moves_not
 ):
     """The second mail's answer names nothing, the first entry's evidence stands, and the Protokoll holds the first's acts alone."""
 
-    async with a_clean_database(mongo_replica_set_url, DATABASE_NAME, constraints=True) as (_client, database):
+    async with a_clean_database(mongo_replica_set_url, DATABASE_NAME) as (_client, database):
         await seeded(database)
         async with app_client(mongo_replica_set_url, app=app_under_test(DATABASE_NAME), now=NOW) as http:
             first = await http.post(URL, json={"email": TYPED, "choices": EVERY_CHOICE}, headers=ADMIN_AUTH)

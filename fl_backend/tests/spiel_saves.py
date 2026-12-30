@@ -76,7 +76,7 @@ def junction(team_id: ObjectId) -> dict[str, Any]:
 
 
 def saison_document() -> dict[str, Any]:
-    """`rules` is all this path reads a season for: the points and the tiebreak decide the placings `bracket_saison` resolves."""
+    """The points and the tiebreak decide the placings `bracket_saison` resolves."""
 
     rules = documents.rules_document(points=documents.unentschieden_points(), qualifiers_per_gruppe=2, tiebreak_order="tordifferenz")
 
@@ -233,7 +233,6 @@ async def call_patch(
     aufstellungen: Any = None,
     spiele: Any = None,
     saisons: Any = None,
-    spielbestaetigungen: Any = None,
 ) -> FLPatchSpielDataResponse:
     """The save as the editor sends it."""
 
@@ -241,7 +240,6 @@ async def call_patch(
         "spiele_collection": spiele,
         "aufstellungen_collection": aufstellungen,
         "saisons_collection": saisons,
-        "spielbestaetigungen_collection": spielbestaetigungen,
     }
 
     return await patch_spiel(

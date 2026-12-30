@@ -49,6 +49,7 @@ from app.api.spiele.services import (
     judge_spieltag_occupancy,
     stored_in_slice,
 )
+from app.api.spieler.names import pull_pupil_names
 from app.core import clock
 from app.core.collections import Collection
 from app.core.concurrency import concurrently
@@ -322,16 +323,7 @@ async def _spielbericht_of(
     bericht = FLSpielberichtBericht.model_validate(document["bericht"])
     named = sorted({entry.spieler_id for entry in [*bericht.scorers, *bericht.cards] if entry.spieler_id is not None})
     # The pupils the goals and cards name, off their own records: the page names nobody else the report names.
-    people = (
-        []
-        if not named
-        else await pull_whole_from_db(
-            collection=spieler_collection,
-            db_filter={"_id": {"$in": named}},
-            projection=["first_name", "last_name"],
-        )
-    )
-    found = {person["_id"]: person for person in people}
+    found = await pull_pupil_names(spieler_collection=spieler_collection, spieler_ids=named)
 
     return FLSpielEditorBericht(
         # Against the editor's own read of the fixture, which holds every stored field the report's state reads.

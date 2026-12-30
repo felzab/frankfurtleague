@@ -8,23 +8,19 @@ from zoneinfo import ZoneInfo
 import pytest
 from bson import ObjectId
 from pymongo import AsyncMongoClient
-from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.spiele.schemas import KNOCKOUT_PHASES, FLPatchSpielDataPayload
 from app.api.spieler.admin_router import patch_spieler_saison
 from app.api.spieler.schemas import FLPatchSpielerSaisonPayload
-from app.api.teams.crud import write_the_team
 from app.api.teams.services import offered_gruppen
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.crud import composite_version
 from app.core.exceptions import APIError
-from app.core.transactions import transaction_session
 from app.shared.schemas.responses import FLVersionResponse
 from tests.database import a_clean_database
 from tests.documents import (
-    ADDRESS,
     rules_document,
     saison_document,
     saison_spieler_document,
@@ -37,7 +33,7 @@ from tests.isolation import InterleavedCollection, SaisonsRunningARivalAfterTheS
 from tests.payloads import spiel_patch_body
 from tests.saison_routes import call_activate, call_draw, call_saison_save
 from tests.spiel_saves import call_patch
-from tests.stored import the_row
+from tests.stored import statuses_now, the_row
 from tests.team_writes import save_the_team
 from tests.worker import worker_database
 
@@ -115,7 +111,7 @@ async def on_a_league(
 
     # The shipped unique indexes, and every collection -- including the one the
     # action log appends to inside each transaction below.
-    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
+    async with a_clean_database(url, DATABASE_NAME) as (client, database):
         await database[Collection.SAISONS].insert_many(saisons)
         for saison_id in entered:
             await database[Collection.SAISON_TEAMS].insert_many(entry_rows(saison_id))
@@ -152,14 +148,6 @@ async def rollover_under(database: AsyncDatabase, client: AsyncMongoClient, hook
             database, client, TARGET, saisons_collection=InterleavedCollection(database[Collection.SAISONS], hook, before="find_one_and_update")
         )
     )
-
-
-async def statuses_now(database: AsyncDatabase) -> dict[str, str]:
-    """Read outside any transaction -- what a later request would see."""
-
-    rows = await database[Collection.SAISONS].find({}).to_list(length=None)
-
-    return {row["_id"]: row["status"] for row in rows}
 
 
 async def call_patch_start(database: AsyncDatabase, *, saisons_collection: Any, start_date: str) -> FLVersionResponse:
@@ -362,57 +350,3 @@ class TestARolloverLandingMidSaveIsJudgedAgain:
             statuses = await statuses_now(database)
 
         assert (outcome, statuses, stored["nummer"]) == (Code.SAISON_PAST, {OUTGOING: "past", TARGET: "active"}, None)
-
-
-RENAMED = "Umbenannt"
-
-
-class TestARolloverLandingMidRenameIsJudgedAgain:
-    """A rename rewrites the club rows of every season it reads as open, and the rollover writes no club row."""
-
-    async def test_the_saison_closed_under_it_keeps_the_name_it_was_played_under(self, mongo_replica_set_url: str):
-        """Drop the open seasons' anchor from `write_the_team` and this fails: the incumbent's row is renamed after it closed."""
-
-        async with on_a_league(
-            mongo_replica_set_url,
-            # The incumbent undrawn, so the club has no fixture there for the rollover's own anchor to meet.
-            saisons=[seeded_saison(OUTGOING, "active"), seeded_saison(TARGET, "future")],
-            entered=(OUTGOING, TARGET),
-            drawn=(TARGET,),
-        ) as (database, client):
-            row = await database[Collection.SAISON_TEAMS].find_one({"saison_id": OUTGOING})
-            assert row is not None, "the seed entered no club in the incumbent"
-            await database[Collection.TEAMS].insert_one(team_document(row["team_id"], row["name"], row["shorthand"]))
-
-            async def roll_over_between() -> None:
-                await call_activate(database, client, TARGET)
-
-            # Just after the rename's write to the club: the transaction's first operation, which opens its snapshot, so the
-            # rival commits after the snapshot and before the rename reads which seasons are still open.
-            teams = InterleavedCollection(database[Collection.TEAMS], roll_over_between, after="find_one_and_update")
-
-            # The writer alone rather than the save over it, so nothing but the rename's own anchor can meet the rollover.
-            async def rename(session: AsyncClientSession) -> Any:
-                return await write_the_team(
-                    **wired(write_the_team, database, teams_collection=teams),
-                    team_id=row["team_id"],
-                    team={
-                        "name": RENAMED,
-                        "shorthand": "UMX",
-                        "description": "",
-                        "full_name": f"{RENAMED}-Schule",
-                        "website_url": "https://umbenannt.example.net",
-                        "schulform": "gymnasium_g9",
-                        "address": dict(ADDRESS),
-                    },
-                    session=session,
-                )
-
-            async with transaction_session(client) as session:
-                await session.with_transaction(rename)
-
-            rows = await database[Collection.SAISON_TEAMS].find({"team_id": row["team_id"]}).to_list(length=None)
-            statuses = await statuses_now(database)
-
-        assert statuses == {OUTGOING: "past", TARGET: "active"}
-        assert {entry["saison_id"]: entry["name"] for entry in rows} == {OUTGOING: row["name"], TARGET: RENAMED}

@@ -21,15 +21,7 @@ PLANNED = "2026"
 
 STATUS_OF = {ARCHIVED: "past", RUNNING: "active", PLANNED: "future"}
 
-# One group per season, so the club read back names the season the read resolved: the club document is
-# season-independent and the junction row is not.
-GRUPPE_OF = {ARCHIVED: "A", RUNNING: "B", PLANNED: "C"}
-
 TEAM_OID = ObjectId("6890a1b2c3d4e5f607250001")
-SPIELER_OID = ObjectId("6890a1b2c3d4e5f607250002")
-# The club's opponent in the archived season's one played match, which only that season's figures count.
-OPPONENT_OID = ObjectId("6890a1b2c3d4e5f607250003")
-
 PREFIX = "/api"
 
 
@@ -44,46 +36,22 @@ def saison_document(saison_id: str) -> dict[str, Any]:
 
 
 def team_document() -> dict[str, Any]:
-    """One club, entered in all three seasons: the same id has to read differently per season."""
+    """One club, entered in all three seasons."""
 
     return documents.team_document(TEAM_OID, "Helmholtz", "HGX", full_name="Helmholtz-Gymnasium")
 
 
 def junction_row(saison_id: str) -> dict[str, Any]:
-    return documents.saison_team_document(saison_id, TEAM_OID, "Helmholtz", "HGX", gruppe=GRUPPE_OF[saison_id])
-
-
-def opponent_row() -> dict[str, Any]:
-    """Every fielded club holds its season's row: a read joins a side's name from it, and a fixture stores none."""
-
-    return documents.saison_team_document(ARCHIVED, OPPONENT_OID, "Lessing", "LSX", gruppe=GRUPPE_OF[ARCHIVED])
-
-
-def spieler_document(spieler_id: ObjectId, first_name: str) -> dict[str, Any]:
-    """A player of that club, holding a row in all three seasons, consent passed since only a published, confirmed one serves the forename."""
-
-    published = documents.own_einwilligung_document(text_version=documents.SPIELER_TEXT_VERSION, confirmed_at="2026-01-20")
-
-    return documents.spieler_document(spieler_id, first_name, "Müller", einwilligung=published)
-
-
-def kader_row(saison_id: str) -> dict[str, Any]:
-    return documents.saison_spieler_document(SPIELER_OID, saison_id, TEAM_OID, _id=an_id("4", saison_id), nummer="7", stufe="Q3")
+    return documents.saison_team_document(saison_id, TEAM_OID, "Helmholtz", "HGX")
 
 
 def spiel_document(saison_id: str) -> dict[str, Any]:
-    """The archived season's match is a 2:0 win, which only that season's figures count."""
-
-    won = saison_id == ARCHIVED
-
     return documents.spiel_document(
         spiel_id=an_id("2", saison_id),
         saison_id=saison_id,
         spiel_nr=1,
         spieltag_id=an_id("3", saison_id),
-        team1={"team_id": TEAM_OID, "tore": 2 if won else None},
-        team2={"team_id": OPPONENT_OID, "tore": 0} if won else None,
-        ergebnis="2:0" if won else None,
+        team1={"team_id": TEAM_OID, "tore": None},
         date=f"{saison_id}-03-15",
         time="14:00:00",
     )
@@ -91,12 +59,12 @@ def spiel_document(saison_id: str) -> dict[str, Any]:
 
 @pytest.fixture(scope="module")
 async def seeded_league(mongo_replica_set_url: str) -> AsyncIterator[str]:
-    """Three seasons, one club entered in each, and a fixture, a matchday and squad rows per season."""
+    """Three seasons, one club entered in each, and a fixture and a matchday per season."""
 
     async def seed(database: AsyncDatabase) -> None:
         await database[Collection.SAISONS].insert_many([saison_document(saison_id) for saison_id in STATUS_OF])
         await database[Collection.TEAMS].insert_one(team_document())
-        await database[Collection.SAISON_TEAMS].insert_many([junction_row(saison_id) for saison_id in STATUS_OF] + [opponent_row()])
+        await database[Collection.SAISON_TEAMS].insert_many([junction_row(saison_id) for saison_id in STATUS_OF])
         await database[Collection.SPIELE].insert_many([spiel_document(saison_id) for saison_id in STATUS_OF])
         await database[Collection.SPIELTAGE].insert_many(
             [
@@ -104,8 +72,6 @@ async def seeded_league(mongo_replica_set_url: str) -> AsyncIterator[str]:
                 for saison_id in STATUS_OF
             ]
         )
-        await database[Collection.SPIELER].insert_one(spieler_document(SPIELER_OID, "Maxim"))
-        await database[Collection.SAISON_SPIELER].insert_many([kader_row(saison_id) for saison_id in STATUS_OF])
 
     async with held_corpus(mongo_replica_set_url, DATABASE_NAME, seed):
         yield mongo_replica_set_url

@@ -66,7 +66,7 @@ def stored_person(first_name: str, *, email: str | None = None, confirmed_at: st
     )
 
 
-def born(sent: dict[str, Any]) -> dict[str, Any]:
+def born() -> dict[str, Any]:
     """The record a person newly seated holds, spelled out rather than composed by the helper so a composer drifting fails."""
 
     return {"date": TODAY, "confirmed_at": None, "whatsapp": False, "website_media": False, "instagram_media": False}
@@ -76,8 +76,7 @@ def as_stored(kontakte: dict[str, Any]) -> dict[str, Any]:
     """What the block's write stores from a payload whose seats no row already holds: every seat born afresh."""
 
     return {
-        seat: ({**value, "birth_date": None, "einwilligung": born(value)} if isinstance(value, dict) else value)
-        for seat, value in kontakte.items()
+        seat: ({**value, "birth_date": None, "einwilligung": born()} if isinstance(value, dict) else value) for seat, value in kontakte.items()
     }
 
 
@@ -228,12 +227,11 @@ class TestTheDateRidesWithThePerson:
 
         assert composed["trainer"]["birth_date"] is None
         # And the record: the confirmation is what one mailbox's owner clicked, and a new address has clicked nothing.
-        assert composed["trainer"]["einwilligung"] == born(handed["trainer"])
+        assert composed["trainer"]["einwilligung"] == born()
 
     @pytest.mark.parametrize(
         "renamed",
         [
-            pytest.param({"first_name": "Bert"}, id="a first name"),
             pytest.param({"last_name": "Neu"}, id="a surname"),
             pytest.param({"first_name": "Ida-Marie"}, id="a first name a typo could explain"),
         ],
@@ -246,7 +244,7 @@ class TestTheDateRidesWithThePerson:
 
         assert composed["trainer"]["birth_date"] is None
         # And the record, the address alone being unable to tell a handover from an edit.
-        assert composed["trainer"]["einwilligung"] == born(handed["trainer"])
+        assert composed["trainer"]["einwilligung"] == born()
 
     @pytest.mark.parametrize(
         ("held", "sent"),

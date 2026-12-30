@@ -60,7 +60,7 @@ REASON = "Mail vom 30.03.2026, Betreff: Bitte löscht alle meine Daten"
 async def on_a_league(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     """The person holding everything, beside the suite's grants, on the shipped indexes."""
 
-    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
+    async with a_clean_database(url, DATABASE_NAME) as (client, database):
         await database[Collection.GRANTS].insert_many(grants_for_the_suite())
         await a_person_holding_everything(database)
 
@@ -71,7 +71,7 @@ async def on_a_league(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMong
 async def on_a_league_of_its_own(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     """The suite's grants alone, the case seeding what else it needs."""
 
-    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
+    async with a_clean_database(url, DATABASE_NAME) as (client, database):
         await database[Collection.GRANTS].insert_many(grants_for_the_suite())
 
         yield database, client

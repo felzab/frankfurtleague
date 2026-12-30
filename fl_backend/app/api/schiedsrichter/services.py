@@ -91,9 +91,7 @@ def find_schiedsrichter_retire_refusal(*, upcoming_spiel_nrs: Sequence[int]) -> 
     return APIError(
         HTTPStatus.CONFLICT,
         Code.SCHIEDSRICHTER_STILL_ASSIGNED,
-        subject=Subject(
-            path=("schiedsrichter_id",), location="path", bounds={"spiel_nrs": list(upcoming_spiel_nrs), "count": len(upcoming_spiel_nrs)}
-        ),
+        subject=Subject(path=("schiedsrichter_id",), location="path", bounds={"spiel_nrs": list(upcoming_spiel_nrs)}),
     )
 
 
@@ -313,16 +311,6 @@ def _address_moves(*, stored: Mapping[str, Any], payload_email: str) -> bool:
     return payload_email != stored["kontakt"]["email"]
 
 
-def save_moves_the_link(*, stored: Mapping[str, Any], payload_email: str) -> bool:
-    """Whether a save retires the referee's link or mints a fresh one: an unanswered referee's address moving to another mailbox."""
-
-    # A confirmed referee's address is never the save's to move.
-    if is_confirmed(einwilligung=stored.get(EINWILLIGUNG_FIELD)):
-        return False
-
-    return _address_moves(stored=stored, payload_email=payload_email)
-
-
 def find_confirmed_address_refusal(*, stored: Mapping[str, Any], payload_email: str) -> APIError | None:
     """`schiedsrichter_address_only_per_change`: a save moving a confirmed referee's address, which keys their sign-in."""
 
@@ -338,7 +326,8 @@ def compose_correction_update(
 ) -> tuple[dict[str, Any], bool]:
     """The save's update, and whether it owes a fresh consent link."""
 
-    if not save_moves_the_link(stored=stored, payload_email=payload_email):
+    # A confirmed referee's moved address is refused before this, so what moves here is an unanswered one's.
+    if not _address_moves(stored=stored, payload_email=payload_email):
         return {"$set": dict(payload)}, False
 
     # A retired unconfirmed referee's new address is stored and mailed nothing, and their old link

@@ -71,7 +71,7 @@ PICKED, ALSO_PICKED, NEW_SCHOOL, DECLINED, ANOTHER_SAISON = 9101, 9102, 9103, 91
 async def on_the_view_corpus(mongo_replica_set_url: str) -> AsyncGenerator[AsyncDatabase]:
     """A `future` season with one full group and one with room, a pair naming one club, a new school, a declined row and another season's."""
 
-    async with a_clean_database(mongo_replica_set_url, VIEW_DATABASE, constraints=True) as (_, database):
+    async with a_clean_database(mongo_replica_set_url, VIEW_DATABASE) as (_, database):
         rules = documents.rules_document(teams_per_gruppe=2, number_of_gruppen=2)
         await database[Collection.SAISONS].insert_one(documents.saison_document(VIEW_SAISON, "future", rules=rules))
         await database[Collection.TEAMS].insert_one(documents.team_document(PICKED_TEAM, "Adlerhorst", "ADX"))

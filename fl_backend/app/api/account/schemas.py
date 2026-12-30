@@ -7,7 +7,6 @@ from app.api.spieler.schemas import FLSpielerSelfPerson
 from app.shared.schemas.custom import CustomObjectId, CustomOptionalDateString
 from app.shared.schemas.einwilligung import FLPersonChoices, FLSeatChoices
 from app.shared.schemas.literals import (
-    FLAddressChangeWaitsOn,
     FLKontaktSeat,
 )
 from app.shared.schemas.responses import BaseReadModel
@@ -98,7 +97,6 @@ class FLAccountAddressChangeOpen(BaseModel):
 
     # Masked: the start may be a pretext whose target the holder of the address on file must not learn.
     email: str
-    waits_on: FLAddressChangeWaitsOn
     valid_until: datetime | None
     effective_from: datetime | None
 

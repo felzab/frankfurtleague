@@ -22,7 +22,6 @@ from tests.documents import (
     address_change_document,
     kontakte_document,
     kontaktperson_document,
-    rules_document,
     saison_document,
     saison_team_document,
     spieler_document,
@@ -57,14 +56,14 @@ ACTIVE_SAISON_ID = "2026"
 # The last day of a ban entered on `TODAY`.
 BARRED_UNTIL = "2131-12-31"
 
-SAISON_DOCUMENT: dict[str, Any] = saison_document(ACTIVE_SAISON_ID, "active", rules=rules_document(number_of_gruppen=2, allowed_stufen=["E1"]))
+SAISON_DOCUMENT: dict[str, Any] = saison_document(ACTIVE_SAISON_ID, "active")
 
 
 @asynccontextmanager
 async def on_a_clean_list(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     """The shipped unique index, so a duplicate production would refuse fails here too."""
 
-    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
+    async with a_clean_database(url, DATABASE_NAME) as (client, database):
         # The ban re-judges its actor's grant inside its transaction.
         await database[Collection.GRANTS].insert_many(grants_for_the_suite())
         await database[Collection.SAISONS].insert_one(dict(SAISON_DOCUMENT))
@@ -78,10 +77,9 @@ async def ban(
     *,
     email: str = BANNED,
     ban_reason: str = BAN_REASON,
-    by: str = ADMIN,
     notify: bool = False,
 ) -> None:
-    await ban_through_the_route(database, client, email=email, ban_reason=ban_reason, by=by, today=TODAY, notify=notify)
+    await ban_through_the_route(database, client, email=email, ban_reason=ban_reason, by=ADMIN, today=TODAY, notify=notify)
 
 
 async def id_of(database: AsyncDatabase, address: str) -> ObjectId:

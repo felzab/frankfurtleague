@@ -165,7 +165,7 @@ def test_every_role_list_is_drawn_from_the_own_records():
 
 @pytest.mark.db
 async def test_the_mounted_route_answers_the_four_flags_and_nothing_else(seeded_league: str):
-    """The whole body through the mounted route: a lookup bound to the wrong handle answers a flag false, which no keyword call can tell."""
+    """The whole body through the mounted route, so a flag the answer gains is seen here."""
 
     async with app_client(seeded_league, app=app_under_test(DATABASE_NAME)) as http:
         response = await http.post(PATH, headers=SYSTEM_AUTH, json={"email": REGISTERED.upper()})

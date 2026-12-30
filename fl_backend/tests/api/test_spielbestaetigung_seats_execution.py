@@ -85,7 +85,7 @@ Write = Callable[[AsyncDatabase, AsyncMongoClient], Awaitable[Any]]
 async def on_a_league(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     """The season, two clubs, and this team's row holding `STORED` and its own links."""
 
-    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
+    async with a_clean_database(url, DATABASE_NAME) as (client, database):
         await database[Collection.GRANTS].insert_many(grants_for_the_suite())
         await database[Collection.SAISONS].insert_one(documents.saison_document(SAISON_ID, "active", start_date="2026-04-02"))
         for team_id, name, shorthand in ((TEAM_OID, "Adler", "ADX"), (OTHER_TEAM_OID, "Falken", "FAX")):

@@ -91,7 +91,7 @@ def before_the_anchor(database: AsyncDatabase, rival: Callable[[], Awaitable[Non
 async def on_a_league(url: str, seed: dict[str, list[Any]]) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     """A transaction cannot create a collection, so every one a case writes in is built by the seed."""
 
-    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
+    async with a_clean_database(url, DATABASE_NAME) as (client, database):
         for name, rows in seed.items():
             if rows:
                 await database[name].insert_many(rows)

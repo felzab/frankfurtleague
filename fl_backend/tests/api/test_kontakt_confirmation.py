@@ -124,7 +124,7 @@ async def on_a_league(
 ) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
     """The season, its club, and the club's row holding `kontakte`; `rows` seeded first, so a filter missing the row reaches them."""
 
-    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
+    async with a_clean_database(url, DATABASE_NAME) as (client, database):
         # Starting the day after `TODAY`, so the club's replacement is still open to it.
         await database[Collection.SAISONS].insert_one(documents.saison_document(SAISON_ID, saison_status, start_date="2126-04-02"))
         for team_id, name, shorthand in (
@@ -193,7 +193,7 @@ async def save(database: AsyncDatabase, kontakte: Any) -> Mailed:
     row = await database[Collection.SAISON_TEAMS].find_one({"_id": ROW_OID})
     assert row is not None
 
-    answer = await write_the_block(
+    confirmations = await write_the_block(
         database,
         kontakte,
         team_id=TEAM_OID,
@@ -203,7 +203,7 @@ async def save(database: AsyncDatabase, kontakte: Any) -> Mailed:
         germany_now=MAIL_NOW,
     )
 
-    return await mailed(database, answer, answer.confirmations)
+    return await mailed(database, None, confirmations)
 
 
 async def write_seat(database: AsyncDatabase, seat: FLKontaktSeat, sent: Mapping[str, Any]) -> Mailed:
@@ -247,14 +247,13 @@ async def answer(
     *,
     answer: str = "given",
     today: str = TODAY,
-    media: bool = False,
 ) -> Any:
     body: dict[str, Any] = {"token": token, "answer": answer}
     if answer == "given":
         body |= {
             "birth_date": AN_ADULTS_BIRTHDATE,
             "whatsapp": True,
-            "website_media": media,
+            "website_media": False,
             "instagram_media": False,
             "text_version": documents.SEAT_TEXT_VERSION,
         }
@@ -361,15 +360,9 @@ class TestTheResend:
         assert response.confirmation.seats == ["trainer", "stellvertretung"]
         assert row["confirmations"]["trainer"] == row["confirmations"]["stellvertretung"] is not None
 
-    @pytest.mark.parametrize(
-        "kontakte",
-        [
-            pytest.param({**STORED_UNCONFIRMED, "trainer": stored("Ida", confirmed_at="2126-03-20")}, id="a seat its person has confirmed"),
-        ],
-    )
-    async def test_a_seat_with_nothing_left_to_confirm_is_refused_and_writes_nothing(
-        self, mongo_replica_set_url: str, kontakte: dict[str, Any]
-    ):
+    async def test_a_seat_its_person_has_confirmed_is_refused_and_writes_nothing(self, mongo_replica_set_url: str):
+        kontakte = {**STORED_UNCONFIRMED, "trainer": stored("Ida", confirmed_at="2126-03-20")}
+
         async with on_a_league(mongo_replica_set_url, kontakte=kontakte) as (database, _):
             before = await row_now(database)
 
@@ -569,17 +562,15 @@ class TestARowNoLongerInTheSaison:
         assert reopened.state == "declined"
 
     @pytest.mark.parametrize(
-        ("saison_status", "row_fields"),
+        ("saison_status", "row_fields", "write"),
         [
-            pytest.param("past", {}, id="a season that has ended"),
-            pytest.param("active", {"austritt": AUSTRITT}, id="a team that left"),
-        ],
-    )
-    @pytest.mark.parametrize(
-        "write",
-        [
-            pytest.param(lambda database: resend(database, "trainer"), id="the resend"),
-            pytest.param(lambda database: write_seat(database, "trainer", person("Lea")), id="the seat write"),
+            pytest.param("past", {}, lambda database: resend(database, "trainer"), id="the resend in a season that has ended"),
+            pytest.param(
+                "active",
+                {"austritt": AUSTRITT},
+                lambda database: write_seat(database, "trainer", person("Lea")),
+                id="the seat write of a team that left",
+            ),
         ],
     )
     async def test_a_write_owing_a_link_is_refused_and_writes_nothing(

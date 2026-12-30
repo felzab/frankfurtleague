@@ -360,7 +360,7 @@ MAIL_PATH = f"/api/saisons/{SAISON_ID}/invitations/mail"
 async def _pressed(url: str, stand_in: Callable[[AsyncCollection], Any]) -> tuple[int, tuple[int, int]]:
     """One press over ASGI on an app of its own, the route handed `stand_in` for its `invitations` collection: its status and its two counts."""
 
-    async with a_clean_database(url, DATABASE_NAME, constraints=True) as (client, database):
+    async with a_clean_database(url, DATABASE_NAME) as (client, database):
         await database[Collection.SAISONS].insert_one(
             saison_document(
                 SAISON_ID,

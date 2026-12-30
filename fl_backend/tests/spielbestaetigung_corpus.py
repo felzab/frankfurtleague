@@ -73,8 +73,8 @@ def seated(first_name: str) -> dict[str, Any]:
     return kontaktperson_document(first_name, confirmed_at=CONFIRMED_ON)
 
 
-def kontakte(team_id: ObjectId, **overrides: Any) -> dict[str, Any]:
-    return {**{seat: seated(first_name) for seat, first_name in SEATS[team_id].items()}, "trainer_is_also": None, **overrides}
+def kontakte(team_id: ObjectId) -> dict[str, Any]:
+    return {**{seat: seated(first_name) for seat, first_name in SEATS[team_id].items()}, "trainer_is_also": None}
 
 
 def address(team_id: ObjectId, seat: str) -> str:
