@@ -17,9 +17,10 @@ from app.core import clock
 from app.core.collections import Collection
 from app.core.crud import pull_whole_from_db
 from app.core.transactions import Saved, save_each
+from app.shared.schemas.bounds import REGISTRIERUNG_REMINDER_DAYS
 from app.shared.schemas.literals import SIGNATORY_SEATS
 
-WAITING_FOR: Final = timedelta(days=3)
+WAITING_FOR: Final = timedelta(days=REGISTRIERUNG_REMINDER_DAYS)
 EVERY: Final = timedelta(days=7)
 
 

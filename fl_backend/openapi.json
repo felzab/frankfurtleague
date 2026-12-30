@@ -1916,6 +1916,10 @@
         "const": 24,
         "type": "integer"
       },
+      "FLAufstellungDueDays": {
+        "const": 1,
+        "type": "integer"
+      },
       "FLAufstellungEntry": {
         "additionalProperties": false,
         "description": "One pupil a club fields in one match: on the pitch from the start, or on the bench.\n\nA null `spieler_id` names nobody: a pupil erased after the match was played, whose place in it stands.",
@@ -2078,6 +2082,10 @@
         "title": "FLAufstellungLast",
         "type": "object"
       },
+      "FLAufstellungLockHours": {
+        "const": 1,
+        "type": "integer"
+      },
       "FLAufstellungMarks": {
         "description": "What a team's read serves about a line-up: whether one is stored, and where the clock stands against its fixture's kick-off.\n\nTwo facts and the instants it is due and locks at, never one combined state: a page calls a line-up due where it is\n`open` with none stored, and overdue where the due mark has passed with none stored.",
         "properties": {
@@ -2213,6 +2221,10 @@
         ],
         "title": "FLAufstellungReminderData",
         "type": "object"
+      },
+      "FLAufstellungReminderDays": {
+        "const": 2,
+        "type": "integer"
       },
       "FLAufstellungResponse": {
         "description": "One club's line-up screen for one fixture: the squad to pick from, the stored line-up and what its save sends back.\n\nA finished season's line-up, which `saison_status` marks, is read-only.",
@@ -5132,7 +5144,6 @@
             "type": "string"
           },
           "released": {
-            "default": false,
             "title": "Released",
             "type": "boolean"
           },
@@ -6360,7 +6371,7 @@
                 "spiel_cancelled": "#/components/schemas/FLSpielNoticeData",
                 "spiel_einteilung": "#/components/schemas/FLSpielEinteilungData",
                 "spiel_einteilung_lifted": "#/components/schemas/FLSpielEinteilungLiftedData",
-                "spiel_kostenbeitrag": "#/components/schemas/FLSpielKostenbeitragData",
+                "spiel_kostenanteil": "#/components/schemas/FLSpielKostenanteilData",
                 "spiel_moved": "#/components/schemas/FLSpielMovedData",
                 "spiel_reinstated": "#/components/schemas/FLSpielReinstatedData",
                 "spiel_reminder": "#/components/schemas/FLSpielRequestData",
@@ -6411,7 +6422,7 @@
                 "$ref": "#/components/schemas/FLSpielRequestData"
               },
               {
-                "$ref": "#/components/schemas/FLSpielKostenbeitragData"
+                "$ref": "#/components/schemas/FLSpielKostenanteilData"
               },
               {
                 "$ref": "#/components/schemas/FLSpielEinteilungData"
@@ -9152,6 +9163,10 @@
         ],
         "title": "FLRegistrierungReminderData",
         "type": "object"
+      },
+      "FLRegistrierungReminderDays": {
+        "const": 3,
+        "type": "integer"
       },
       "FLRemovePicturePayload": {
         "additionalProperties": false,
@@ -12603,28 +12618,28 @@
         "title": "FLSpielJoinedAdmin",
         "type": "object"
       },
-      "FLSpielKostenbeitragData": {
+      "FLSpielKostenanteilData": {
         "description": "A club's share of a fixture's costs after a change, its half of the booked referee's fee included.",
         "properties": {
           "ansetzung": {
             "$ref": "#/components/schemas/FLSpielMailAnsetzung"
           },
           "kind": {
-            "const": "spiel_kostenbeitrag",
+            "const": "spiel_kostenanteil",
             "title": "Kind",
             "type": "string"
           },
-          "kostenbeitrag_due_on": {
+          "kostenanteil_due_on": {
             "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
-            "title": "Kostenbeitrag Due On",
+            "title": "Kostenanteil Due On",
             "type": "string"
           },
-          "kostenbeitrag_mietpreis": {
-            "title": "Kostenbeitrag Mietpreis",
+          "kostenanteil_mietpreis": {
+            "title": "Kostenanteil Mietpreis",
             "type": "number"
           },
-          "kostenbeitrag_payment": {
-            "title": "Kostenbeitrag Payment",
+          "kostenanteil_payment": {
+            "title": "Kostenanteil Payment",
             "type": "number"
           },
           "spiel_nr": {
@@ -12641,11 +12656,11 @@
           "team",
           "spiel_nr",
           "ansetzung",
-          "kostenbeitrag_mietpreis",
-          "kostenbeitrag_payment",
-          "kostenbeitrag_due_on"
+          "kostenanteil_mietpreis",
+          "kostenanteil_payment",
+          "kostenanteil_due_on"
         ],
-        "title": "FLSpielKostenbeitragData",
+        "title": "FLSpielKostenanteilData",
         "type": "object"
       },
       "FLSpielMailAnsetzung": {
@@ -13033,6 +13048,10 @@
         "title": "FLSpielReinstatedData",
         "type": "object"
       },
+      "FLSpielReminderDays": {
+        "const": 3,
+        "type": "integer"
+      },
       "FLSpielRequestData": {
         "description": "A club's request to confirm a fixture, or the reminder of it, each leading to the club's own pages.",
         "properties": {
@@ -13056,16 +13075,16 @@
             "title": "Kind",
             "type": "string"
           },
-          "kostenbeitrag_due_on": {
+          "kostenanteil_due_on": {
             "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
-            "title": "Kostenbeitrag Due On",
+            "title": "Kostenanteil Due On",
             "type": "string"
           },
-          "kostenbeitrag_mietpreis": {
-            "title": "Kostenbeitrag Mietpreis",
+          "kostenanteil_mietpreis": {
+            "title": "Kostenanteil Mietpreis",
             "type": "number"
           },
-          "kostenbeitrag_payment": {
+          "kostenanteil_payment": {
             "anyOf": [
               {
                 "type": "number"
@@ -13074,7 +13093,7 @@
                 "type": "null"
               }
             ],
-            "title": "Kostenbeitrag Payment"
+            "title": "Kostenanteil Payment"
           },
           "moved_from": {
             "anyOf": [
@@ -13116,15 +13135,19 @@
           "spiel_nr",
           "ansetzung",
           "deadline",
-          "kostenbeitrag_mietpreis",
-          "kostenbeitrag_payment",
-          "kostenbeitrag_due_on",
+          "kostenanteil_mietpreis",
+          "kostenanteil_payment",
+          "kostenanteil_due_on",
           "moved_from",
           "reinstated",
           "asked_again"
         ],
         "title": "FLSpielRequestData",
         "type": "object"
+      },
+      "FLSpielRequestLeadDays": {
+        "const": 14,
+        "type": "integer"
       },
       "FLSpielSchiedsrichterField": {
         "description": "The referee as the admin reads serve them: the whole name and the payment.",
@@ -14361,6 +14384,10 @@
         ],
         "title": "FLSpielbestaetigungBySchiedsrichter",
         "type": "object"
+      },
+      "FLSpielbestaetigungDeadlineDays": {
+        "const": 7,
+        "type": "integer"
       },
       "FLSpielbestaetigungEditorRow": {
         "description": "A Spielbestätigung row as the match editor reads it, the state it stands in, a closed row's included, and the league's acts it takes.\n\nNever `vorschlag`: an open row reads `valid` while its party may still answer.",

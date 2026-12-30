@@ -31,8 +31,8 @@ from app.api.spielbestaetigungen.services import (
     compose_spielbestaetigung,
     compose_told,
     holds_its_question,
+    kostenanteil_data_of,
     kostenanteil_of,
-    kostenbeitrag_data_of,
     parties_due,
     party_key,
     reason_to_close,
@@ -249,9 +249,9 @@ def _request(state: SpielState, row: Mapping[str, Any], kind: Literal["spiel_req
         spiel_nr=spiel["spiel_nr"],
         ansetzung=spiel_mail_ansetzung_of(view_ansetzung_of(spiel)),
         deadline=row["deadline"],
-        kostenbeitrag_mietpreis=kostenanteil.mietpreis,
-        kostenbeitrag_payment=kostenanteil.payment,
-        kostenbeitrag_due_on=kostenanteil.due_on,
+        kostenanteil_mietpreis=kostenanteil.mietpreis,
+        kostenanteil_payment=kostenanteil.payment,
+        kostenanteil_due_on=kostenanteil.due_on,
         moved_from=moved_from,
         reinstated=reinstated,
         # Told of the fixture before, the club may have paid.
@@ -323,4 +323,4 @@ def _share_news(state: SpielState, party: Mapping[str, Any], told: Mapping[str, 
     if party["kind"] != "team" or told["off"] is not None or share in (None, told["share"]) or not state.stands_for(party):
         return None
 
-    return kostenbeitrag_data_of(spiel=state.spiel, side=_side_of(state, party), today=state.today), {**told, "share": share}
+    return kostenanteil_data_of(spiel=state.spiel, side=_side_of(state, party), today=state.today), {**told, "share": share}

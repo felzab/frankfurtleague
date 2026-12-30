@@ -12,7 +12,7 @@ from app.api.outbox.schemas import (
     FLOutboxData,
     FLOutboxReference,
     FLOutboxTeam,
-    FLSpielKostenbeitragData,
+    FLSpielKostenanteilData,
     FLSpielMailAnsetzung,
     FLSpielMailAppointment,
     FLSpielMailEntry,
@@ -662,7 +662,7 @@ def settled_share_of(spiel: Mapping[str, Any]) -> float | None:
     return None if payment is None else mietpreis + payment
 
 
-def kostenbeitrag_data_of(*, spiel: Mapping[str, Any], side: FLSpielSide, today: str) -> FLSpielKostenbeitragData:
+def kostenanteil_data_of(*, spiel: Mapping[str, Any], side: FLSpielSide, today: str) -> FLSpielKostenanteilData:
     """The changed share `side`'s club is told, of a fixture read through the name join, due as a request asked today would state it."""
 
     kostenanteil = kostenanteil_of(spiel=spiel, asked_on=today)
@@ -670,14 +670,14 @@ def kostenbeitrag_data_of(*, spiel: Mapping[str, Any], side: FLSpielSide, today:
     if ansetzung is None or kostenanteil.payment is None:
         raise ValueError("a share is told to a club asked about the fixture as it stands, which holds its slot, and of a booked referee's fee")
 
-    return FLSpielKostenbeitragData(
-        kind="spiel_kostenbeitrag",
+    return FLSpielKostenanteilData(
+        kind="spiel_kostenanteil",
         team=spiel[side]["name"],
         spiel_nr=spiel["spiel_nr"],
         ansetzung=ansetzung,
-        kostenbeitrag_mietpreis=kostenanteil.mietpreis,
-        kostenbeitrag_payment=kostenanteil.payment,
-        kostenbeitrag_due_on=kostenanteil.due_on,
+        kostenanteil_mietpreis=kostenanteil.mietpreis,
+        kostenanteil_payment=kostenanteil.payment,
+        kostenanteil_due_on=kostenanteil.due_on,
     )
 
 

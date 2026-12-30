@@ -179,9 +179,9 @@ class FLSpielRequestData(BaseReadModel):
     # The row's stored deadline, which a reminder repeats.
     deadline: CustomDateString
     # Exact as a float, since each cost is whole euros; the fee's half is null while no referee is booked.
-    kostenbeitrag_mietpreis: float
-    kostenbeitrag_payment: float | None
-    kostenbeitrag_due_on: CustomDateString
+    kostenanteil_mietpreis: float
+    kostenanteil_payment: float | None
+    kostenanteil_due_on: CustomDateString
     # The slot the club was last told, where it is another, so this is the one mail telling it of the move.
     moved_from: FLSpielMailAppointment | None
     # Whether the club was last told the fixture is off, so this is the one mail telling it that it takes place after all.
@@ -190,18 +190,18 @@ class FLSpielRequestData(BaseReadModel):
     asked_again: bool
 
 
-class FLSpielKostenbeitragData(BaseReadModel):
+class FLSpielKostenanteilData(BaseReadModel):
     """A club's share of a fixture's costs after a change, its half of the booked referee's fee included."""
 
-    kind: Literal["spiel_kostenbeitrag"]
+    kind: Literal["spiel_kostenanteil"]
     # The reader's own club, one of the two sides.
     team: str
     spiel_nr: int
     ansetzung: FLSpielMailAnsetzung
     # The request's three facts, named as there, the fee's half never null here.
-    kostenbeitrag_mietpreis: float
-    kostenbeitrag_payment: float
-    kostenbeitrag_due_on: CustomDateString
+    kostenanteil_mietpreis: float
+    kostenanteil_payment: float
+    kostenanteil_due_on: CustomDateString
 
 
 class FLSpielEinteilungData(BaseReadModel):
@@ -395,8 +395,8 @@ class FLKaderNoticeData(BaseReadModel):
     # The club's name in that season.
     team: str
     saison_id: str
-    # The league's release, which a pupil brought back keeps from before; false on a mail queued before the field stood.
-    released: bool = False
+    # The league's release, which a pupil brought back keeps from before.
+    released: bool
 
 
 class FLKaderReleaseData(BaseReadModel):
@@ -525,7 +525,7 @@ FLOutboxData = Annotated[
     | FLAddressChangeDiscardedData
     | FLSchiedsrichterConfirmationData
     | FLSpielRequestData
-    | FLSpielKostenbeitragData
+    | FLSpielKostenanteilData
     | FLSpielEinteilungData
     | FLSpielMovedData
     | FLSpielNoticeData
@@ -572,7 +572,7 @@ type FLOutboxKind = Literal[
     "schiedsrichter_confirmation",
     "spiel_request",
     "spiel_reminder",
-    "spiel_kostenbeitrag",
+    "spiel_kostenanteil",
     "spiel_einteilung",
     "spiel_moved",
     "spiel_cancelled",

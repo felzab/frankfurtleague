@@ -257,7 +257,7 @@ async def delete_kader_row(
             saison_id=saison_id,
             session=session,
         )
-        notice = FLKaderNoticeData(kind="kader_retired", team=team, saison_id=saison_id)
+        notice = FLKaderNoticeData(kind="kader_retired", team=team, saison_id=saison_id, released=retired.get("released_on") is not None)
         await owe_the_kader_notice(
             spieler_collection=spieler_collection,
             outbox_collection=outbox_collection,

@@ -1,5 +1,14 @@
 import "server-only";
 
+import {
+  AUFSTELLUNG_DUE_DAYS,
+  AUFSTELLUNG_LOCK_HOURS,
+  AUFSTELLUNG_REMINDER_DAYS,
+  REGISTRIERUNG_REMINDER_DAYS,
+  SPIEL_REMINDER_DAYS,
+  SPIEL_REQUEST_LEAD_DAYS,
+  SPIELBESTAETIGUNG_DEADLINE_DAYS,
+} from "./bounds";
 import { KONTAKT_EMAIL, VEREIN_ADDRESS, VEREIN_NAME, VEREINSREGISTER, VORSTAND_JOINTLY } from "./brand";
 import {
   boundBy,
@@ -13,9 +22,12 @@ import {
   SIEG,
   spieleNamed,
   textOf,
+  VERB,
   waitWords,
 } from "./copy";
 import { ADMIN_COPY } from "./copy/admin";
+import { AREA_COPY } from "./copy/area";
+import { PUBLIC_COPY } from "./copy/public";
 import { COPY } from "./copy/shared";
 import {
   dayOf,
@@ -128,9 +140,14 @@ const MAIL_NAME = {
   addressUnchanged: "E-Mail-Adresse nicht geändert",
   reported: "Bild gemeldet",
 };
-// The 21 days are the backend's 14 days of lead before an answer's deadline and the 7 from there to the match, which
-// it does not publish, so a change there is made here too.
-const BEFORE_SPIEL = "21\u00A0Tage vor dem Spiel, nach einer Änderung erneut";
+const counted = (count: number, one: string, many: string) => boundBy(formatNumber(count), count === 1 ? one : many);
+/** A span of days, in weeks where they make whole ones: „3 Wochen“, „1 Tag“. */
+const daySpan = (days: number) => (days % 7 === 0 ? counted(days / 7, "Woche", "Wochen") : counted(days, "Tag", "Tage"));
+/** How long before a match its parties are first asked: the lead ahead of an answer's deadline, and from there to the match. */
+const SPIEL_REQUEST_DAYS = SPIEL_REQUEST_LEAD_DAYS + SPIELBESTAETIGUNG_DEADLINE_DAYS;
+const BEFORE_SPIEL = `${counted(SPIEL_REQUEST_DAYS, "Tag", "Tage")} vor dem Spiel, nach einer Änderung erneut`;
+const SIGN_IN_SUBJECT = "Dein Anmeldecode";
+const DATES = "Termine";
 const PERSON_ONLY = "Die Person selbst";
 const ERASURE = "Löschung";
 const ADMINISTRATION_ACCESS = "Zugang zur Verwaltung";
@@ -242,7 +259,6 @@ export const SERVER_COPY = catalogue({
     address_change_nothing: COPY.shared.nothingAtAddress,
     /** The new address another person stands at, a pupil, an entry or a grant, on the re-send, which holds no box. */
     address_change_taken: "Die neue Adresse ist schon vergeben.",
-    /** A person's own start pressed again too soon after the last mail its change owed: the edge's own rate refusal. */
     /** A venue retired while matches still to come are booked there, named by their numbers so they can be moved first. */
     spielort_still_booked: ({ spiel_nrs }: FLRefusedField["ctx"]) =>
       Array.isArray(spiel_nrs) && spiel_nrs.length > 0 ? `Der Spielort ist noch für ${spieleNamed(spiel_nrs)} gebucht.` : undefined,
@@ -326,7 +342,7 @@ export const SERVER_COPY = catalogue({
       due: "Heute und überfällig",
       ergebnisse: "Ergebnisse",
       teams: COPY.page.teams,
-      dates: "Termine",
+      dates: DATES,
       bewerbungen: COPY.page.adminBewerbungen,
     } satisfies Record<FLOverviewCardName, string>,
     answerDue: "Antwort heute fällig",
@@ -577,7 +593,7 @@ export const SERVER_COPY = catalogue({
 
     /** The sign-in code: no button, since a link carrying the code would sign in whoever opened a forwarded mail. */
     signInCode: {
-      subject: "Dein Anmeldecode",
+      subject: SIGN_IN_SUBJECT,
       lead: "Mit diesem Code meldest du dich an:",
       validity: (minutes: number) => `Er gilt ${boundBy(formatNumber(minutes), "Minuten")} und nur einmal.`,
       /** Around the host the code is typed on, set semibold. */
@@ -759,8 +775,7 @@ export const SERVER_COPY = catalogue({
       passOn: (saison: string, team: string) =>
         `Gib diesen Link an alle weiter, die in der ${COPY.shared.saisonNameBound(saison)} für ${team} spielen.`,
       /** The two seats that admit, by name, since every seat reads it: named as the team, each would wait for another. */
-      admission:
-        "Hat sich jemand registriert, nimmt die Ansprechperson oder die Stellvertretung die Person in den Kader auf: auf der Website anmelden und „Registrierungen“ öffnen.",
+      admission: `Hat sich jemand registriert, nimmt die Ansprechperson oder die Stellvertretung die Person in den Kader auf: auf der Website anmelden und „${COPY.page.registrierungen}“ öffnen.`,
       /** Around the guide's address. */
       guide: (url: string) => ["Wie alles funktioniert, steht im Leitfaden: ", { url }] as const,
       /** A link replacing one the seat was mailed, which opens nothing since. */
@@ -839,7 +854,7 @@ export const SERVER_COPY = catalogue({
     kind: {
       spiel_request: { name: MAIL_NAME.request, occasion: BEFORE_SPIEL },
       spiel_reminder: { name: "Erinnerung an die Anfrage" },
-      spiel_kostenbeitrag: {
+      spiel_kostenanteil: {
         name: MAIL_NAME.kostenanteil,
         occasion: `Wenn sich der ${MAIL_NAME.kostenanteil} nach der Anfrage ändert`,
       },
@@ -1716,7 +1731,7 @@ export const SERVER_COPY = catalogue({
 
   /**
    * The two guides: what a team's contact people and its pupils do on the site, in the order it falls due. A button, a
-   * menu or a state is quoted as the catalogue spells it, and the days before a match are the backend's, unpublished.
+   * menu or a state is quoted from its own entry, and each day before a match is the backend's.
    */
   guide: {
     signIn: {
@@ -1726,7 +1741,7 @@ export const SERVER_COPY = catalogue({
           ["Öffne „", link, "“ und gib deine E-Mail-Adresse ein. Es muss die sein, die du als Kontaktperson bestätigt hast."] as const,
         spieler: (link: TextLink) => ["Öffne „", link, "“ und gib die E-Mail-Adresse ein, mit der du dich registriert hast."] as const,
       },
-      send: "Tippe auf „Code senden“. Du bekommst eine E-Mail mit dem Betreff „Dein Anmeldecode“.",
+      send: `Tippe auf „${PUBLIC_COPY.signIn.sendCode}“. Du bekommst eine E-Mail mit dem Betreff „${SIGN_IN_SUBJECT}“.`,
       type: (minutes: number) => `Gib den 6-stelligen Code ein. Er gilt ${boundBy(formatNumber(minutes), "Minuten")}.`,
       stays: (idle: number, most: number) =>
         `Ein Passwort brauchst du nicht. Du bleibst bis zu ${boundBy(formatNumber(most), "Tage")} angemeldet, wenn du die Website mindestens alle ${boundBy(formatNumber(idle), "Tage")} öffnest.`,
@@ -1738,7 +1753,7 @@ export const SERVER_COPY = catalogue({
         question: "Wie ändere ich meine E-Mail-Adresse?",
         answer: (link: TextLink) =>
           [
-            "Unter „Konto“ und „",
+            `Unter „${COPY.template.account}“ und „`,
             link,
             "“. Wir schicken einen Code an deine alte und einen an deine neue Adresse, und du gibst beide dort ein.",
           ] as const,
@@ -1757,8 +1772,8 @@ export const SERVER_COPY = catalogue({
         what: "Aufgabe",
         rows: [
           { when: "Vor der Saison", what: "Registrierungslink verschicken und Kader zusammenstellen" },
-          { when: "Bis 1\u00A0Woche vor dem Spiel", what: "Termin zusagen oder ablehnen" },
-          { when: "Bis 1\u00A0Tag vor dem Spiel", what: "Aufstellung eintragen" },
+          { when: `Bis ${daySpan(SPIELBESTAETIGUNG_DEADLINE_DAYS)} vor dem Spiel`, what: "Termin zusagen oder ablehnen" },
+          { when: `Bis ${daySpan(AUFSTELLUNG_DUE_DAYS)} vor dem Spiel`, what: "Aufstellung eintragen" },
           { when: "Nach dem Spiel", what: "Nichts. Das Ergebnis trägt die Liga ein." },
         ],
         signatories:
@@ -1769,44 +1784,44 @@ export const SERVER_COPY = catalogue({
         heading: "Kader zusammenstellen",
         pass: (link: TextLink) =>
           [
-            "Öffne „Registrierungen“ und tippe auf „Registrierungslink kopieren“. Schick den Link an alle, die mitspielen sollen, am besten zusammen mit dem ",
+            `Öffne „${COPY.page.registrierungen}“ und tippe auf „${AREA_COPY.team.registrierung.copyLink}“. Schick den Link an alle, die mitspielen sollen, am besten zusammen mit dem `,
             link,
             ".",
           ] as const,
         confirm: (days: number) =>
           `Alle registrieren sich selbst und bestätigen das innerhalb von ${boundBy(formatNumber(days), "Tagen")} über den Link in ihrer E-Mail.`,
-        admit: "Steht bei einem Namen „Bestätigt“, tippe darauf und wähle „Aufnehmen“ oder „Ablehnen“.",
-        keep: "Unter „Kader“ kannst du Nummer, Position, Stufe und Rolle ändern und Personen austragen, die nicht mehr mitspielen.",
+        admit: `Steht bei einem Namen „${COPY.shared.state.confirmed}“, tippe darauf und wähle „${VERB.admit}“ oder „${VERB.decline}“.`,
+        keep: `Unter „${COPY.shared.kader}“ kannst du Nummer, Position, Stufe und Rolle ändern und Personen austragen, die nicht mehr mitspielen.`,
         private: {
           title: "Link nicht veröffentlichen",
           text: "Mit dem Link kann sich jede Person für dein Team registrieren. Gib ihn nur im Team weiter.",
         },
         facts: (minAge: number) => [
           `Alle brauchen eine eigene E-Mail-Adresse und müssen mindestens ${boundBy(formatNumber(minAge), "Jahre")} alt sein.`,
-          "Wartet eine Registrierung länger als 3\u00A0Tage auf deine Antwort, erinnern wir dich per E-Mail.",
+          `Wartet eine Registrierung länger als ${daySpan(REGISTRIERUNG_REMINDER_DAYS)} auf deine Antwort, erinnern wir dich per E-Mail.`,
           "Spielen darf, wen die Liga freigegeben hat. Du bekommst dann eine E-Mail.",
           "Wer sich erst nach der Frist registriert, gilt als nachnominiert und zählt nicht zur Kadergröße.",
         ],
       },
       dates: {
         heading: "Termine zusagen",
-        ask: "3\u00A0Wochen vor dem Spiel bekommst du eine E-Mail mit Datum, Uhrzeit, Ort und Kosten. Das Spiel steht dann auch auf der Übersicht unter „Termine“.",
-        answer: "Passt der Termin, tippe auf „Zusagen“. Passt er nicht, tippe auf „Ablehnen“ und schlag einen anderen vor.",
+        ask: `${daySpan(SPIEL_REQUEST_DAYS)} vor dem Spiel bekommst du eine E-Mail mit Datum, Uhrzeit, Ort und Kosten. Das Spiel steht dann auch auf der Übersicht unter „${DATES}“.`,
+        answer: `Passt der Termin, tippe auf „${VERB.agree}“. Passt er nicht, tippe auf „${VERB.decline}“ und schlag einen anderen vor.`,
         decides:
           "Über deinen Vorschlag entscheidet die Liga. Bis dahin gilt der alte Termin. Wird das Spiel verlegt, müssen beide Teams neu zusagen.",
         facts: [
-          "Antworte spätestens 1\u00A0Woche vor dem Spiel. 3\u00A0Tage vor Ablauf der Frist erinnern wir dich.",
+          `Antworte spätestens ${daySpan(SPIELBESTAETIGUNG_DEADLINE_DAYS)} vor dem Spiel. ${daySpan(SPIEL_REMINDER_DAYS)} vor Ablauf der Frist erinnern wir dich.`,
           "Es zählt die erste Antwort aus deinem Team. Danach kann nur noch die Liga sie ändern.",
         ],
       },
       aufstellung: {
         heading: "Aufstellung eintragen",
-        open: "Öffne das Spiel unter „Spiele“ oder auf der Übersicht unter „Aufstellungen“.",
+        open: `Öffne das Spiel unter „${COPY.page.spiele}“ oder auf der Übersicht unter „${COPY.aufstellung.plural}“.`,
         place: "Wähle eine Formation und tippe auf einen freien Platz, um ihn zu besetzen. Setze alle anderen, die dabei sind, auf die Bank.",
-        save: "Tippe auf „Speichern“. Beim nächsten Spiel kannst du diese Aufstellung übernehmen.",
+        save: `Tippe auf „${VERB.save}“. Beim nächsten Spiel kannst du diese Aufstellung übernehmen.`,
         facts: [
-          "Trag sie spätestens 1\u00A0Tag vor dem Spiel ein. Fehlt sie 2\u00A0Tage vor dem Spiel noch, erinnern wir dich.",
-          "1\u00A0Stunde vor Anpfiff wird sie öffentlich. Danach kann nur noch die Liga sie ändern.",
+          `Trag sie spätestens ${daySpan(AUFSTELLUNG_DUE_DAYS)} vor dem Spiel ein. Fehlt sie ${daySpan(AUFSTELLUNG_REMINDER_DAYS)} vor dem Spiel noch, erinnern wir dich.`,
+          `${counted(AUFSTELLUNG_LOCK_HOURS, "Stunde", "Stunden")} vor Anpfiff wird sie öffentlich. Danach kann nur noch die Liga sie ändern.`,
         ],
       },
       trouble: {
@@ -1826,7 +1841,7 @@ export const SERVER_COPY = catalogue({
             "Schau im Spam-Ordner nach und prüfe, ob du die richtige Adresse eingegeben hast. Einen Code bekommst du nur an die Adresse, die du als Kontaktperson bestätigt hast.",
         },
         full: {
-          question: "Was heißt „Der Kader ist voll“?",
+          question: `Was heißt „${COPY.kader.full}“?`,
           answer: "Dein Team hat die Kadergröße erreicht. Erst wenn du jemanden austrägst, können sich wieder andere registrieren.",
         },
         noMail: {
@@ -1847,7 +1862,7 @@ export const SERVER_COPY = catalogue({
         open: "Öffne den Registrierungslink, den du von deinem Team bekommst.",
         fill: "Fülle das Formular aus und schick es ab.",
         confirm: (days: number) =>
-          `Öffne die E-Mail „Registrierung bestätigen“ und tippe auf den Link. Du hast dafür ${boundBy(formatNumber(days), "Tage")} Zeit.`,
+          `Öffne die E-Mail „${COPY.page.registrierungConfirmation}“ und tippe auf den Link. Du hast dafür ${boundBy(formatNumber(days), "Tage")} Zeit.`,
         choose: "Gib dein Geburtsdatum ein, entscheide, was die Liga von dir zeigen darf, und bestätige.",
         wait: "Sobald dein Team dich aufgenommen hat, bekommst du eine E-Mail. Spielen darfst du, wenn die Liga dich freigegeben hat.",
         facts: (minAge: number) => [
@@ -1858,16 +1873,15 @@ export const SERVER_COPY = catalogue({
       overview: {
         heading: "Deine Übersicht",
         text: "Hier siehst du dein Team, deine Angaben im Kader und alle Spiele mit Termin, Ergebnis und deinem Platz in der Aufstellung.",
-        calendar: "Mit „Kalender-Abo“ kommen die Spiele auch in deinen Kalender.",
+        calendar: `Mit „${COPY.shared.calendar.trigger}“ kommen die Spiele auch in deinen Kalender.`,
         wrong: "Stimmen Nummer, Position oder Stufe nicht, sag deinem Team Bescheid. Es kann sie ändern.",
       },
       name: {
         heading: "Dein Name und deine Fotos",
-        shown:
-          "Wenn du zustimmst, stehen auf der Website dein Vorname und der Anfangsbuchstabe deines Nachnamens, zum Beispiel „Mia A.“. Wenn nicht, steht dort „anonym“.",
+        shown: `Wenn du zustimmst, stehen auf der Website dein Vorname und der Anfangsbuchstabe deines Nachnamens, zum Beispiel „Mia A.“. Wenn nicht, steht dort „${COPY.shared.anonymous}“.`,
         apart: (link: TextLink) =>
           [
-            "Über deinen Namen und deine Fotos entscheidest du einzeln, jeweils für die Website und für Instagram. Das kannst du jederzeit ändern, unter „Konto“ und „",
+            `Über deinen Namen und deine Fotos entscheidest du einzeln, jeweils für die Website und für Instagram. Das kannst du jederzeit ändern, unter „${COPY.template.account}“ und „`,
             link,
             "“.",
           ] as const,
@@ -1894,7 +1908,8 @@ export const SERVER_COPY = catalogue({
         },
         leave: {
           question: "Wie lösche ich mein Konto?",
-          answer: (link: TextLink) => ["Unter „Konto“ und „", link, "“. Damit verlierst du auch sofort deinen Platz im Kader."] as const,
+          answer: (link: TextLink) =>
+            [`Unter „${COPY.template.account}“ und „`, link, "“. Damit verlierst du auch sofort deinen Platz im Kader."] as const,
         },
       },
     },

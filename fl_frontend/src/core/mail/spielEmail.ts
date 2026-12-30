@@ -26,7 +26,7 @@ import type {
   FLSpielAwardedData,
   FLSpielEinteilungData,
   FLSpielEinteilungLiftedData,
-  FLSpielKostenbeitragData,
+  FLSpielKostenanteilData,
   FLSpielMailAnsetzung,
   FLSpielMailAppointment,
   FLSpielMailEntry,
@@ -141,10 +141,10 @@ function ansetzungBlock(
 function costFacts({
   team,
   spiel_nr: spielNr,
-  kostenbeitrag_mietpreis: mietpreis,
-  kostenbeitrag_payment: payment,
-  kostenbeitrag_due_on: dueOn,
-}: Pick<FLSpielRequestData, "team" | "spiel_nr" | "kostenbeitrag_mietpreis" | "kostenbeitrag_payment" | "kostenbeitrag_due_on">): Fact[] {
+  kostenanteil_mietpreis: mietpreis,
+  kostenanteil_payment: payment,
+  kostenanteil_due_on: dueOn,
+}: Pick<FLSpielRequestData, "team" | "spiel_nr" | "kostenanteil_mietpreis" | "kostenanteil_payment" | "kostenanteil_due_on">): Fact[] {
   const iban = frontend_config.KOSTENBEITRAG_IBAN;
   return [
     { label: WORDS.costs.kostenbeitrag, value: formatEuro(KOSTENBEITRAG_EUROS) },
@@ -192,7 +192,7 @@ export function buildSpielRequestEmail(data: FLSpielRequestData, { origin }: Mai
  * A club's share after a save changed it, in the request's own block with the fee's half filled; no button, nothing being
  * left to answer.
  */
-export function buildSpielKostenbeitragEmail(data: FLSpielKostenbeitragData, { origin }: MailOrigin): Mail {
+export function buildSpielKostenanteilEmail(data: FLSpielKostenanteilData, { origin }: MailOrigin): Mail {
   const { ansetzung } = data;
 
   return {

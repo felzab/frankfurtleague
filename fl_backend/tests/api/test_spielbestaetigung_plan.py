@@ -313,7 +313,7 @@ class TestAClubsShare:
     """Half of the rent and of the referee's fee, told where it differs from the one last stated."""
 
     def shares(self, mails: dict[str, list[Any]]) -> dict[str, list[tuple[str, float, float | None]]]:
-        return {to: [(data.kind, data.kostenbeitrag_mietpreis, data.kostenbeitrag_payment) for data in owed] for to, owed in mails.items()}
+        return {to: [(data.kind, data.kostenanteil_mietpreis, data.kostenanteil_payment) for data in owed] for to, owed in mails.items()}
 
     def test_a_booking_after_the_request_tells_each_club_once(self):
         match = Match(schiedsrichter=None)
@@ -323,9 +323,9 @@ class TestAClubsShare:
         dearer = match.a_pass(schiedsrichter=booked(FLAGGE, payment=30))
 
         assert self.shares(requests) == {to: [("spiel_request", 40.0, None)] for to in CLUBS}
-        assert {to: self.shares({to: first[to]})[to] for to in CLUBS} == {to: [("spiel_kostenbeitrag", 40.0, 10.0)] for to in CLUBS}
+        assert {to: self.shares({to: first[to]})[to] for to in CLUBS} == {to: [("spiel_kostenanteil", 40.0, 10.0)] for to in CLUBS}
         assert set(same_fee) == {"Pfiff", "Flagge"}
-        assert self.shares(dearer) == {to: [("spiel_kostenbeitrag", 40.0, 15.0)] for to in CLUBS}
+        assert self.shares(dearer) == {to: [("spiel_kostenanteil", 40.0, 15.0)] for to in CLUBS}
 
     def test_a_move_beside_it_states_it_in_the_request(self):
         match = asked()

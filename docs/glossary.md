@@ -185,9 +185,7 @@ in it, a name or pictures, on the website or on Instagram, or WhatsApp, stands a
 
 What a team pays for a match. The Kostenbeitrag is the fixed sum of the agreement. The Kostenanteil
 is the team's half of the rent and of the referee's fee, and alone has a cap. Neither is stored on
-the match. The stored names beginning `kostenbeitrag_` and the mail `spiel_kostenbeitrag` hold the
-Kostenanteil, since renaming one is a migration
-(`fl_backend/app/api/spielbestaetigungen/services.py :: kostenanteil_of`).
+the match (`fl_backend/app/api/spielbestaetigungen/services.py :: kostenanteil_of`).
 
 ### `Spielordnung`
 

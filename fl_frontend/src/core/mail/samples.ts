@@ -68,9 +68,9 @@ const REQUEST: Omit<FLSpielRequestData, "kind"> = {
   ansetzung: ANSETZUNG,
   asked_again: false,
   deadline: DEADLINE,
-  kostenbeitrag_due_on: DEADLINE,
-  kostenbeitrag_mietpreis: 40,
-  kostenbeitrag_payment: 25,
+  kostenanteil_due_on: DEADLINE,
+  kostenanteil_mietpreis: 40,
+  kostenanteil_payment: 25,
   moved_from: null,
   reinstated: false,
   saison_id: SAISON,
@@ -123,7 +123,7 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
       {
         ...MAILED,
         key: "moved",
-        data: { ...REQUEST, kind: "spiel_request", kostenbeitrag_payment: null, moved_from: EARLIER_APPOINTMENT, asked_again: true },
+        data: { ...REQUEST, kind: "spiel_request", kostenanteil_payment: null, moved_from: EARLIER_APPOINTMENT, asked_again: true },
       },
       { ...MAILED, key: "new_paarung", data: { ...REQUEST, kind: "spiel_request", moved_from: EARLIER_PAARUNG, asked_again: true } },
       { ...MAILED, key: "reinstated", data: { ...REQUEST, kind: "spiel_request", reinstated: true, asked_again: true } },
@@ -134,7 +134,7 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
     roles: ["kontakt"],
     cases: [{ ...MAILED, key: "default", data: { ...REQUEST, kind: "spiel_reminder" } }],
   },
-  spiel_kostenbeitrag: {
+  spiel_kostenanteil: {
     group: "saisonsAndSpiele",
     roles: ["kontakt"],
     cases: [
@@ -142,13 +142,13 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
         ...MAILED,
         key: "default",
         data: {
-          kind: "spiel_kostenbeitrag",
+          kind: "spiel_kostenanteil",
           ansetzung: ANSETZUNG,
           spiel_nr: REQUEST.spiel_nr,
           team: TEAM,
-          kostenbeitrag_mietpreis: REQUEST.kostenbeitrag_mietpreis,
-          kostenbeitrag_payment: 25,
-          kostenbeitrag_due_on: REQUEST.kostenbeitrag_due_on,
+          kostenanteil_mietpreis: REQUEST.kostenanteil_mietpreis,
+          kostenanteil_payment: 25,
+          kostenanteil_due_on: REQUEST.kostenanteil_due_on,
         },
       },
     ],

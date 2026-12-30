@@ -169,7 +169,7 @@ async def bring_back_as_the_league(database: AsyncDatabase, client: AsyncMongoCl
 # The seeded row is released, which a return keeps, so its mail names no release to wait for.
 WRITES: Mapping[str, tuple[Write, str, bool]] = {
     "the admission": (admit_a_registrierung, "kader_admitted", False),
-    "a seat's removal": (take_out_as_the_seat, "kader_retired", False),
+    "a seat's removal": (take_out_as_the_seat, "kader_retired", True),
     "the league's removal": (take_out_as_the_league, "kader_retired", True),
     "the league's return": (bring_back_as_the_league, "kader_admitted", True),
 }

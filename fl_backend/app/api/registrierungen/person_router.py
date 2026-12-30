@@ -384,7 +384,7 @@ async def admit(
             spieler_collection=spieler_collection,
             outbox_collection=outbox_collection,
             spieler_id=spieler_id,
-            data=FLKaderNoticeData(kind="kader_admitted", team=team, saison_id=saison_id),
+            data=FLKaderNoticeData(kind="kader_admitted", team=team, saison_id=saison_id, released=False),
             # A registration is admitted once: this transaction erases the row it read.
             key=f"{Collection.REGISTRIERUNGEN}/{registrierung_id}/admitted",
             now=germany_now,

@@ -102,23 +102,44 @@ MAILBOX_ANCHOR_RETENTION_SECONDS: Final = MAILBOX_ANCHOR_RETENTION_HOURS * 60 * 
 RETENTION_BOUNDS: Final = (FLActionLogRetentionYears, FLMailboxAnchorRetentionHours)
 
 # A row stores the deadline it was given, so raising this moves no request already sent.
-SPIELBESTAETIGUNG_DEADLINE_DAYS: Final = 7
+type FLSpielbestaetigungDeadlineDays = Literal[7]
+SPIELBESTAETIGUNG_DEADLINE_DAYS: Final[FLSpielbestaetigungDeadlineDays] = 7
 # How long before its deadline a fixture's parties are first asked about it; a fixture moved after they were asked is
 # asked about again at once, however far out.
-SPIEL_REQUEST_LEAD_TIME_DAYS: Final = 14
+type FLSpielRequestLeadDays = Literal[14]
+SPIEL_REQUEST_LEAD_TIME_DAYS: Final[FLSpielRequestLeadDays] = 14
 # The one reminder falls this many days before a team row's deadline.
-SPIEL_REMINDER_DAYS: Final = 3
+type FLSpielReminderDays = Literal[3]
+SPIEL_REMINDER_DAYS: Final[FLSpielReminderDays] = 3
 
 # A line-up's three marks counted back from the kick-off, the reminder, the overdue mark and the lock: the first two in
 # days at the kick-off's Berlin clock time, so a team reads the same hour all year, and the lock in real hours.
-AUFSTELLUNG_REMINDER_DAYS: Final = 2
-AUFSTELLUNG_DUE_DAYS: Final = 1
-AUFSTELLUNG_LOCK_HOURS: Final = 1
+type FLAufstellungReminderDays = Literal[2]
+AUFSTELLUNG_REMINDER_DAYS: Final[FLAufstellungReminderDays] = 2
+type FLAufstellungDueDays = Literal[1]
+AUFSTELLUNG_DUE_DAYS: Final[FLAufstellungDueDays] = 1
+type FLAufstellungLockHours = Literal[1]
+AUFSTELLUNG_LOCK_HOURS: Final[FLAufstellungLockHours] = 1
 
 # Each mark inside the one before it, the lock inside the 23 real hours a day back across the spring clock change makes
 # of the due mark.
 if not (AUFSTELLUNG_LOCK_HOURS < 24 * AUFSTELLUNG_DUE_DAYS - 1 and AUFSTELLUNG_DUE_DAYS < AUFSTELLUNG_REMINDER_DAYS):
     raise RuntimeError("A line-up's marks nest: the lock inside the due mark, the due mark inside the reminder's.")
+
+# How long a confirmed registration waits before its team's signatories are reminded of it.
+type FLRegistrierungReminderDays = Literal[3]
+REGISTRIERUNG_REMINDER_DAYS: Final[FLRegistrierungReminderDays] = 3
+
+# Published as schemas of their own: the team's guide states each, and the frontend checks its constants against them.
+GUIDE_BOUNDS: Final = (
+    FLSpielbestaetigungDeadlineDays,
+    FLSpielRequestLeadDays,
+    FLSpielReminderDays,
+    FLAufstellungReminderDays,
+    FLAufstellungDueDays,
+    FLAufstellungLockHours,
+    FLRegistrierungReminderDays,
+)
 
 # A missing report's one reminder, in days after the kick-off at its Berlin clock time: owed from the first to the second,
 # an end that keeps a pass from owing it afresh once the Postausgang erased the first one's row.

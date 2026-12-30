@@ -40,9 +40,9 @@ const REQUEST = {
   saison_id: "2026",
   spiel_nr: 35,
   deadline: "2026-11-13",
-  kostenbeitrag_mietpreis: 40,
-  kostenbeitrag_payment: null,
-  kostenbeitrag_due_on: "2026-11-13",
+  kostenanteil_mietpreis: 40,
+  kostenanteil_payment: null,
+  kostenanteil_due_on: "2026-11-13",
   moved_from: null,
   reinstated: false,
   asked_again: true,
@@ -59,8 +59,8 @@ describe("the fixture request", () => {
       spielort: null,
       spielort_note: null,
     },
-    kostenbeitrag_mietpreis: 42.5,
-    kostenbeitrag_payment: 10,
+    kostenanteil_mietpreis: 42.5,
+    kostenanteil_payment: 10,
     asked_again: false,
   };
 
@@ -91,7 +91,7 @@ describe("the fixture request", () => {
       fee: [{ label: WORDS.costs.payment, value: WORDS.unsettled }],
     },
   ])("states the Kostenbeitrag, the team's half of an odd rent and of $of, due on one day, in a $kind", ({ kind, payment, fee }) => {
-    const mail = mailFor(kind, { ...data, kind, kostenbeitrag_payment: payment }, HANDOUT);
+    const mail = mailFor(kind, { ...data, kind, kostenanteil_payment: payment }, HANDOUT);
     const block = mail.block;
     const facts = block !== undefined && "facts" in block ? block.facts : [];
 

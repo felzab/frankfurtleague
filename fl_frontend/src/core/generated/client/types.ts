@@ -874,6 +874,8 @@ export interface FLAddressPayload {
 
 export type FLAdminWindowHours = 24;
 
+export type FLAufstellungDueDays = 1;
+
 /**
  * One pupil a club fields in one match: on the pitch from the start, or on the bench.
  *
@@ -928,6 +930,8 @@ export interface FLAufstellungLast {
   formation: FLAufstellungFormation;
   spieler: FLAufstellungEntry[];
 }
+
+export type FLAufstellungLockHours = 1;
 
 export type FLAufstellungPhase = (typeof FLAufstellungPhase)[keyof typeof FLAufstellungPhase];
 
@@ -994,6 +998,8 @@ export interface FLAufstellungReminderData {
   /** @pattern ^[0-9a-fA-F]{24}$ */
   team_id: string;
 }
+
+export type FLAufstellungReminderDays = 2;
 
 export type FLSpielerPosition = (typeof FLSpielerPosition)[keyof typeof FLSpielerPosition];
 
@@ -2844,9 +2850,9 @@ export interface FLSpielRequestData {
   deadline: string;
   kind: FLSpielRequestDataKind;
   /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
-  kostenbeitrag_due_on: string;
-  kostenbeitrag_mietpreis: number;
-  kostenbeitrag_payment: number | null;
+  kostenanteil_due_on: string;
+  kostenanteil_mietpreis: number;
+  kostenanteil_payment: number | null;
   moved_from: FLSpielMailAppointment | null;
   reinstated: boolean;
   saison_id: string;
@@ -2859,13 +2865,13 @@ export interface FLSpielRequestData {
 /**
  * A club's share of a fixture's costs after a change, its half of the booked referee's fee included.
  */
-export interface FLSpielKostenbeitragData {
+export interface FLSpielKostenanteilData {
   ansetzung: FLSpielMailAnsetzung;
-  kind: "spiel_kostenbeitrag";
+  kind: "spiel_kostenanteil";
   /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
-  kostenbeitrag_due_on: string;
-  kostenbeitrag_mietpreis: number;
-  kostenbeitrag_payment: number;
+  kostenanteil_due_on: string;
+  kostenanteil_mietpreis: number;
+  kostenanteil_payment: number;
   spiel_nr: number;
   team: string;
 }
@@ -3077,7 +3083,7 @@ export interface FLOutboxHandout {
     | FLAddressChangeDiscardedData
     | FLSchiedsrichterConfirmationData
     | FLSpielRequestData
-    | FLSpielKostenbeitragData
+    | FLSpielKostenanteilData
     | FLSpielEinteilungData
     | FLSpielMovedData
     | FLSpielNoticeData
@@ -4153,6 +4159,8 @@ export interface FLRegistrierungDeclinePayload {
 
 export type FLRegistrierungMinAgeYears = 16;
 
+export type FLRegistrierungReminderDays = 3;
+
 /**
  * Why the administration removes a picture, which the photo's person or the club's contact people are told.
  */
@@ -5030,6 +5038,10 @@ export interface FLSpielPageResponse {
   standings: FLSpielSideStandings;
 }
 
+export type FLSpielReminderDays = 3;
+
+export type FLSpielRequestLeadDays = 14;
+
 /**
  * The clubs the fixture fielded at the block's last write, null on a slot then open.
  *
@@ -5208,6 +5220,8 @@ export interface FLSpielbestaetigungAnswer {
   reason: string | null;
   vorschlag: FLSpielbestaetigungAppointment | null;
 }
+
+export type FLSpielbestaetigungDeadlineDays = 7;
 
 export type FLSpielbestaetigungState = (typeof FLSpielbestaetigungState)[keyof typeof FLSpielbestaetigungState];
 

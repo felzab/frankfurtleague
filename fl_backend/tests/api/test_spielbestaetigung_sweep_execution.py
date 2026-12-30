@@ -129,7 +129,7 @@ def row_of(stored: list[Mapping[str, Any]], *, team_id: Any = None, schiedsricht
 def costs_of(data: Mapping[str, Any]) -> tuple[float, float, str]:
     """A mail's halves of the rent and the fee, and the day both are due."""
 
-    return data["kostenbeitrag_mietpreis"], data["kostenbeitrag_payment"], data["kostenbeitrag_due_on"]
+    return data["kostenanteil_mietpreis"], data["kostenanteil_payment"], data["kostenanteil_due_on"]
 
 
 class TestTheSweepAsksAboutNothingItCannotHelp:
@@ -212,8 +212,8 @@ class TestAPassComparesWithWhatEachRowSaysWasTold:
             lifted, stored = await sweep(database, client), await rows(database)
 
         assert (dearer.answer.mails, called_off.answer.mails, again.answer.mails, lifted.answer.mails) == (6, 7, 0, 7)
-        assert dearer.told("spiel_kostenbeitrag") == EVERY_SEAT
-        assert {costs_of(data)[:2] for _, data in dearer.mails["spiel_kostenbeitrag"]} == {(40.0, 15.0)}
+        assert dearer.told("spiel_kostenanteil") == EVERY_SEAT
+        assert {costs_of(data)[:2] for _, data in dearer.mails["spiel_kostenanteil"]} == {(40.0, 15.0)}
         assert called_off.told("spiel_cancelled") == sorted([*EVERY_SEAT, SCHIEDSRICHTER_EMAIL])
         assert (lifted.told("spiel_request"), lifted.told("spiel_einteilung")) == (EVERY_SEAT, [SCHIEDSRICHTER_EMAIL])
         assert {data["reinstated"] for owed in lifted.mails.values() for _, data in owed} == {True}
