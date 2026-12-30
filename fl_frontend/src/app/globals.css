@@ -13,6 +13,16 @@
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
+/* Where a list's rows stack: in a box below 42 rem, and in one named `wide` below 62. */
+@custom-variant stacked {
+  @container (width < 42rem) {
+    @slot;
+  }
+  @container wide (width < 62rem) {
+    @slot;
+  }
+}
+
 @layer base {
   /* Anton ships one weight and no italic, so without this a stray weight or an `italic` on it is smeared in silence
      rather than inert. */

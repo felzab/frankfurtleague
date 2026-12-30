@@ -5,7 +5,6 @@ import { COPY } from "@/core/copy/shared";
 import { Button } from "./Button";
 import { askingLook } from "./buttonStyles";
 import { Menu } from "./Menu";
-import { tv } from "./tv";
 
 import type { Copy } from "@/core/copy";
 import type { ReactNode } from "react";
@@ -30,32 +29,11 @@ export type SideAct = {
 export const entryOf = ({ label, tone, locked, onPress }: SideAct): MenuEntry =>
   locked === undefined ? { kind: "action", label, tone, onAction: onPress } : { kind: "locked", label, reason: locked };
 
-/** Both forms are drawn and the list's box shows one by its own width, a `wide` list's parting at 62 rem as its rows do. */
-const sideForms = tv({
-  slots: { buttons: "contents", folded: "contents" },
-  variants: {
-    wide: {
-      false: { buttons: "@max-2xl:hidden", folded: "@2xl:hidden" },
-      true: { buttons: "@max-[62rem]:hidden", folded: "@min-[62rem]:hidden" },
-    },
-  },
-});
-
 /**
  * A row's side acts, labelled buttons in a wide box and one „⋯“ in a narrow one, the list rather than the row deciding,
  * so the rows of one list stand alike.
  */
-export function SideActs({
-  acts,
-  wide = false,
-  children,
-}: {
-  acts: ReadonlyArray<SideAct>;
-  /** The acts of a `wide` list's rows, whose forms part where its rows stack. */
-  wide?: boolean;
-  children?: ReactNode;
-}) {
-  const s = sideForms({ wide });
+export function SideActs({ acts, children }: { acts: ReadonlyArray<SideAct>; children?: ReactNode }) {
   const menu = (
     <Menu
       label={COPY.template.more}
@@ -73,7 +51,8 @@ export function SideActs({
   );
   return (
     <>
-      <span className={s.buttons()}>
+      {/* Both forms are drawn, and the list's box shows one, parting where its rows stack. */}
+      <span className="contents stacked:hidden">
         {acts.map((act) => (
           <Button
             key={act.label}
@@ -85,7 +64,7 @@ export function SideActs({
           />
         ))}
       </span>
-      <span className={s.folded()}>{menu}</span>
+      <span className="hidden stacked:contents">{menu}</span>
       {children}
     </>
   );

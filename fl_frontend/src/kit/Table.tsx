@@ -139,6 +139,9 @@ export type TableProps = {
 /** A table's heads, its columns and how its cells set, which a page states once, beside the rows it reads. */
 export type TableHead = Pick<TableProps, "nameLabel" | "state" | "columns" | "stack" | "wide">;
 
+/** The box a list's rows judge their form by; `wide` by its name, which `stacked` reads (`globals.css`). */
+const listBox = tv({ base: "@container w-full overflow-x-auto", variants: { wide: { true: "@container/wide" } } });
+
 /**
  * The table's look, the list's own width picking its rows' form, since the rail resizes the box under one viewport;
  * stacked, several lines are what no table row can be, so the table is a grid there and its rows subgrids.
@@ -192,7 +195,7 @@ const table = tv({
     // A phone is a box narrower than 42 rem, judged by the box's own width: a column has one width over all its rows,
     // so no row's name can decide.
     phone: {
-      hidden: { head: "@max-2xl:hidden", cell: "@max-2xl:hidden" },
+      hidden: {},
       // From 20 rem a date column, the chevron and the padding leave a name some twenty characters.
       narrow: { head: "@max-xs:hidden", cell: "@max-xs:hidden" },
       shown: {},
@@ -237,46 +240,29 @@ const table = tv({
         label: "text-xs text-fg-muted @2xl:hidden",
       },
     },
-    // Where a list's rows are stacked; `none` is a table whose rows stack in a form of their own, a `prose` and a `stack`
-    // table's, and `wide` a list whose table form needs 62 rem, its classes `list`'s at that width.
+    // A list's rows, stacked where its box is narrow (`stacked`, `globals.css`); `none` is a table whose rows stack in a form
+    // of their own, a `prose` and a `stack` table's.
     stacks: {
       none: { row: rowHeight({ form: "table" }) },
       list: {
-        sheet: "@max-2xl:grid",
-        part: "@max-2xl:contents",
-        headRow: "@max-2xl:col-span-full @max-2xl:grid @max-2xl:grid-cols-subgrid",
-        head: "@max-2xl:row-start-1 @max-2xl:leading-10",
-        row: `${rowHeight({ form: "table" })} @max-2xl:col-span-full @max-2xl:grid ${rowHeight({ form: "stacked" })} @max-2xl:grid-cols-subgrid @max-2xl:content-center @max-2xl:items-center @max-2xl:py-1 pointer-coarse:@max-2xl:py-1.5`,
-        name: "@max-2xl:contents",
+        sheet: "stacked:grid",
+        part: "stacked:contents",
+        headRow: "stacked:col-span-full stacked:grid stacked:grid-cols-subgrid",
+        head: "stacked:row-start-1 stacked:leading-10",
+        row: `${rowHeight({ form: "fixed" })} stacked:col-span-full stacked:grid ${rowHeight({ form: "stacked" })} stacked:grid-cols-subgrid stacked:content-center stacked:items-center stacked:py-1 pointer-coarse:stacked:py-1.5`,
+        name: "stacked:contents",
         // A stacked row's chips stand on its name's line.
-        state: "@max-2xl:hidden",
-        line: "@max-2xl:col-start-1 @max-2xl:-col-end-2 @max-2xl:row-start-2 @max-2xl:px-3 @max-2xl:pt-0.5",
-        picture: "@max-2xl:absolute @max-2xl:inset-y-0",
-        lineWords: "@max-2xl:wrap-anywhere @max-2xl:whitespace-normal",
-        refusal: "@max-2xl:col-start-1 @max-2xl:-col-end-2 @max-2xl:row-start-3 @max-2xl:px-3 @max-2xl:pt-0.5",
-        cell: "@max-2xl:row-start-1",
-        end: "@max-2xl:-col-start-2 @max-2xl:row-span-4 @max-2xl:row-start-1 @max-2xl:flex @max-2xl:w-auto @max-2xl:items-center",
+        state: "stacked:hidden",
+        line: "stacked:col-start-1 stacked:-col-end-2 stacked:row-start-2 stacked:px-3 stacked:pt-0.5",
+        picture: "stacked:absolute stacked:inset-y-0",
+        lineWords: "stacked:wrap-anywhere stacked:whitespace-normal",
+        refusal: "stacked:col-start-1 stacked:-col-end-2 stacked:row-start-3 stacked:px-3 stacked:pt-0.5",
+        cell: "stacked:row-start-1",
+        end: "stacked:-col-start-2 stacked:row-span-4 stacked:row-start-1 stacked:flex stacked:w-auto stacked:items-center",
         // The cell's size counts nothing, since a cell spanning the lines would share the taller button's height out over
         // them and stand a lone name above the button's centre.
-        acts: "@max-2xl:-col-start-2 @max-2xl:-col-end-1 @max-2xl:row-span-4 @max-2xl:row-start-1 @max-2xl:flex @max-2xl:w-11 @max-2xl:items-center @max-2xl:px-0 @max-2xl:pe-3 @max-2xl:contain-size pointer-coarse:@max-2xl:w-13",
-        actsLine: "@2xl:justify-end",
-      },
-      wide: {
-        sheet: "@max-[62rem]:grid",
-        part: "@max-[62rem]:contents",
-        headRow: "@max-[62rem]:col-span-full @max-[62rem]:grid @max-[62rem]:grid-cols-subgrid",
-        head: "@max-[62rem]:row-start-1 @max-[62rem]:leading-10",
-        row: `${rowHeight({ form: "tableWide" })} @max-[62rem]:col-span-full @max-[62rem]:grid ${rowHeight({ form: "stackedWide" })} @max-[62rem]:grid-cols-subgrid @max-[62rem]:content-center @max-[62rem]:items-center @max-[62rem]:py-1 pointer-coarse:@max-[62rem]:py-1.5`,
-        name: "@max-[62rem]:contents",
-        state: "@max-[62rem]:hidden",
-        line: "@max-[62rem]:col-start-1 @max-[62rem]:-col-end-2 @max-[62rem]:row-start-2 @max-[62rem]:px-3 @max-[62rem]:pt-0.5",
-        picture: "@max-[62rem]:absolute @max-[62rem]:inset-y-0",
-        lineWords: "@max-[62rem]:wrap-anywhere @max-[62rem]:whitespace-normal",
-        refusal: "@max-[62rem]:col-start-1 @max-[62rem]:-col-end-2 @max-[62rem]:row-start-3 @max-[62rem]:px-3 @max-[62rem]:pt-0.5",
-        cell: "@max-[62rem]:row-start-1",
-        end: "@max-[62rem]:-col-start-2 @max-[62rem]:row-span-4 @max-[62rem]:row-start-1 @max-[62rem]:flex @max-[62rem]:w-auto @max-[62rem]:items-center",
-        acts: "@max-[62rem]:-col-start-2 @max-[62rem]:-col-end-1 @max-[62rem]:row-span-4 @max-[62rem]:row-start-1 @max-[62rem]:flex @max-[62rem]:w-11 @max-[62rem]:items-center @max-[62rem]:px-0 @max-[62rem]:pe-3 @max-[62rem]:contain-size pointer-coarse:@max-[62rem]:w-13",
-        actsLine: "@min-[62rem]:justify-end",
+        acts: "stacked:-col-start-2 stacked:-col-end-1 stacked:row-span-4 stacked:row-start-1 stacked:flex stacked:w-11 stacked:items-center stacked:px-0 stacked:pe-3 stacked:contain-size pointer-coarse:stacked:w-13",
+        actsLine: "justify-end stacked:justify-start",
       },
     },
     // Where the chips on the name's line show: at every width on a table that names no status column, and on the
@@ -308,34 +294,23 @@ const table = tv({
   compoundVariants: [
     // Restated after the variants, so a `prose` or a `stack` table's stacked row, whose cells are grids there, never
     // draws a column a narrow box leaves out: the merger keeps the later of two `display` classes.
-    { phone: "hidden", class: { head: "@max-2xl:hidden", cell: "@max-2xl:hidden" } },
-    // A secondary column leaves wherever the rows stack, as a phone's do.
-    { phone: "hidden", stacks: "wide", class: { head: "@max-[62rem]:hidden", cell: "@max-[62rem]:hidden" } },
-    { chipsOnLine: "stacked", stacks: "list", class: { lineChips: "@2xl:hidden" } },
-    { chipsOnLine: "stacked", stacks: "wide", class: { lineChips: "@min-[62rem]:hidden" } },
+    { phone: "hidden", stacks: "none", class: { head: "@max-2xl:hidden", cell: "@max-2xl:hidden" } },
+    { phone: "hidden", stacks: "list", class: { head: "stacked:hidden", cell: "stacked:hidden" } },
+    { chipsOnLine: "stacked", stacks: "list", class: { lineChips: "hidden stacked:flex" } },
     // In a stacked list a cut value counts nothing towards its track, which its head's least width alone sets.
-    { cut: true, stacks: "list", class: { cell: "@max-2xl:contain-inline-size" } },
-    { cut: true, stacks: "wide", class: { cell: "@max-[62rem]:contain-inline-size" } },
+    { cut: true, stacks: "list", class: { cell: "stacked:contain-inline-size" } },
     // The table form alone: a stacked row's cells are grid items, which `w-0` would draw as wide as nothing.
-    { shares: true, stacks: "list", class: { name: "@2xl:w-auto", cell: "@2xl:w-0", state: "@2xl:w-0" } },
-    { shares: true, stacks: "list", cut: true, class: { cell: "@2xl:w-auto" } },
-    { shares: true, stacks: "list", pair: true, class: { state: "@2xl:w-auto" } },
-    { shares: true, stacks: "wide", class: { name: "@min-[62rem]:w-auto", cell: "@min-[62rem]:w-0", state: "@min-[62rem]:w-0" } },
-    { shares: true, stacks: "wide", cut: true, class: { cell: "@min-[62rem]:w-auto" } },
-    { shares: true, stacks: "wide", pair: true, class: { state: "@min-[62rem]:w-auto" } },
-    { lone: true, stacks: "list", class: { head: "@max-2xl:hidden" } },
-    { lone: true, stacks: "wide", class: { head: "@max-[62rem]:hidden" } },
+    { shares: true, stacks: "list", class: { name: "w-auto", cell: "w-0 stacked:w-auto", state: "w-0" } },
+    { shares: true, stacks: "list", cut: true, class: { cell: "w-auto" } },
+    { shares: true, stacks: "list", pair: true, class: { state: "w-auto" } },
+    { lone: true, stacks: "list", class: { head: "stacked:hidden" } },
   ],
 });
 
-/**
- * How a table's rows stack: a list's by its box, below 42 rem or a `wide` list's below 62 rem, and not as a list's where
- * the table has a stacked form of its own, a `prose` and a `stack` table, which stacks below 42 rem.
- */
-type Stacks = "none" | "list" | "wide";
+/** How a table's rows stack: a list's, or a `prose` and a `stack` table's in a form of its own, below 42 rem. */
+type Stacks = "none" | "list";
 
-const stacksOf = (kind: { prose: boolean; stack: boolean; wide: boolean }): Stacks =>
-  kind.prose || kind.stack ? "none" : kind.wide ? "wide" : "list";
+const stacksOf = (kind: { prose: boolean; stack: boolean }): Stacks => (kind.prose || kind.stack ? "none" : "list");
 
 /**
  * Where a row's chips stand on its name's line: at every width on a table that names no status column, on the stacked
@@ -416,10 +391,13 @@ function linePartsOf(columns: ReadonlyArray<TableColumn>, row: TableRow): LinePa
 }
 
 /** Where a part of a secondary column leaves: in the list's table form, where its column shows. */
-const tableGone = (stacks: Stacks) => (stacks === "wide" ? "@min-[62rem]:hidden" : "@2xl:hidden");
+const tableGone = (stacks: Stacks) => (stacks === "list" ? "hidden stacked:inline" : "@2xl:hidden");
 
 /** Where a line of parts alone leaves: where the widest-shown of its columns shows again. */
-const lineGone = (parts: readonly LinePart[], stacks: Stacks) => (parts.some((part) => !part.narrow) ? tableGone(stacks) : "@xs:hidden");
+const lineGone = (parts: readonly LinePart[], stacks: Stacks) => {
+  if (!parts.some((part) => !part.narrow)) return "@xs:hidden";
+  return stacks === "list" ? "hidden stacked:grid" : "@2xl:hidden";
+};
 
 const partText = (part: LinePart) => (part.label === undefined ? textOf(part.words) : boundBy(part.label, textOf(part.words)));
 
@@ -480,8 +458,7 @@ const nameLine = tv({
     },
     stacks: {
       none: "",
-      list: "@max-2xl:col-start-1 @max-2xl:row-start-1 @max-2xl:px-3",
-      wide: "@max-[62rem]:col-start-1 @max-[62rem]:row-start-1 @max-[62rem]:px-3",
+      list: "stacked:col-start-1 stacked:row-start-1 stacked:px-3",
     },
     // An address wraps instead, a chip beside its first line.
     address: { true: "items-start" },
@@ -626,7 +603,7 @@ function NameCell({
 export function Table({ label, nameLabel, state, columns, rows, empty, bare = false, prose = false, stack = false, wide = false }: TableProps) {
   // Any row's acts give the whole table its column, whose head names nothing, as the chevrons' does.
   const hasActs = rows.some((row) => row.acts !== undefined);
-  const stacks = stacksOf({ prose, stack, wide });
+  const stacks = stacksOf({ prose, stack });
   const pair = state?.delivery === true;
   const shares = pair || columns.some((column) => column.cut === true);
   const parts = table({ stacks, shares, pair });
@@ -636,7 +613,7 @@ export function Table({ label, nameLabel, state, columns, rows, empty, bare = fa
   const pictured = rows.some((row) => row.picture !== undefined);
   return (
     // `w-full`: a Section's grid starts its children, which would shrink the table and cut its cells.
-    <div className={bare ? "@container w-full overflow-x-auto" : cardSurface({ class: "@container w-full overflow-x-auto" })}>
+    <div className={bare ? listBox({ wide }) : cardSurface({ class: listBox({ wide }) })}>
       {rows.length === 0 ? (
         <EmptyState {...empty} />
       ) : (
