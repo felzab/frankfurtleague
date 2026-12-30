@@ -35,10 +35,10 @@ export default function SpielordnungPage() {
           blocks: [
             {
               kind: "placed",
- flush: true,
+              flush: true,
               part: (
                 <Table
-bare
+                  bare
                   label={scoring.heading}
                   nameLabel={scoring.ergebnis}
                   columns={[{ key: "points", label: scoring.punkte, figures: true, width: "count" }]}
