@@ -95,6 +95,7 @@ export function buildBewerbungConfirmationEmail(data: FLBewerbungLinkData, { ori
       [openingOf(data), SERVER_COPY.entryConfirmation.confirmOrOppose],
       [SERVER_COPY.kontaktConfirmation.duty(data.seats)],
       [deadlineSentence(data)],
+      [SERVER_COPY.mail.guide(`${origin}${ROUTES.guideKontakt.path()}`)],
     ],
     button: { label: COPY.page.entryConfirmation, href: mailedLinkTo(origin, ROUTES.kontaktConfirmation, token) },
   };

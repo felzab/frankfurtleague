@@ -203,7 +203,7 @@ function nomineeLine(endsOn: string | null, today: CalendarDay): Words | undefin
 
 /** A row's seats are its key, since no seat is held twice. */
 function seatRow(seat: FLTeamSeat) {
-  const held = COPY.team.seatLine(seat.seats, null, null);
+  const held = COPY.team.seatLine(seat.seats);
   return seat.name === null
     ? { id: seat.seats.join(" "), name: COPY.team.seatEmpty, chips: [], line: held, muted: true }
     : {

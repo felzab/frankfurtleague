@@ -126,13 +126,13 @@ RECORDS: Final[dict[str, tuple[Collection, ObjectId, tuple[str, ...], list[str]]
         Collection.SAISON_TEAMS,
         ROW_OID,
         ("kontakte.trainer.einwilligung", "kontakte.ansprechperson.einwilligung"),
-        ["trainer", "ansprechperson"],
+        ["ansprechperson", "trainer"],
     ),
     "bewerbung_seats": (
         Collection.BEWERBUNGEN,
         BEWERBUNG_OID,
         ("kontakte.trainer.einwilligung", "kontakte.ansprechperson.einwilligung"),
-        ["trainer", "ansprechperson"],
+        ["ansprechperson", "trainer"],
     ),
     "registrierungen": (Collection.REGISTRIERUNGEN, REGISTRIERUNG_OID, ("einwilligung",), []),
 }

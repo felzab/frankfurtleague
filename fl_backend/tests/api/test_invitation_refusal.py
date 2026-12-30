@@ -39,7 +39,7 @@ class TestWhoALinkIsMailedTo:
         )
 
         assert [(entry.seat, entry.email) for entry in confirmed_recipients(kontakte=block)] == [
-            ("trainer", "bramblewick@example.com"),
+            ("ansprechperson", "bramblewick@example.com"),
             ("stellvertretung", "quillhilde@example.com"),
         ]
 

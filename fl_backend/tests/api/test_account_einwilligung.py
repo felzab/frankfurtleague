@@ -410,11 +410,11 @@ class TestTheAccountPagesRead:
         ortrud = {"first_name": "Ortrud", "last_name": "Ortrud-Mustermann", "phone": "+49 69 90009101", "birth_date": ADULT_BIRTHDATE}
         [past] = [seat for seat in body["seats"] if seat["saison_id"] == PAST_SAISON]
         assert past["persons"] == [
-            {"seat": "trainer", **ortrud},
             {"seat": "ansprechperson", **ortrud, "last_name": "Zwiebelmeyer", "phone": "+49 69 90009102"},
+            {"seat": "trainer", **ortrud},
         ]
         assert [bewerbung["persons"] for bewerbung in body["bewerbungen"]] == [
-            [{"seat": "trainer", **ortrud}, {"seat": "ansprechperson", **ortrud}]
+            [{"seat": "ansprechperson", **ortrud}, {"seat": "trainer", **ortrud}]
         ]
 
 
@@ -674,7 +674,7 @@ class TestAPendingBewerbungsSeats:
                 "saison_id": ACTIVE_SAISON,
                 "seats_confirmed": 3,
                 "seats_asked": 3,
-                "seats": ["trainer", "ansprechperson"],
+                "seats": ["ansprechperson", "trainer"],
                 "persons": [
                     {
                         "seat": seat,
@@ -683,7 +683,7 @@ class TestAPendingBewerbungsSeats:
                         "phone": "+49 69 90009101",
                         "birth_date": ADULT_BIRTHDATE,
                     }
-                    for seat in ("trainer", "ansprechperson")
+                    for seat in ("ansprechperson", "trainer")
                 ],
                 "einwilligung": {"whatsapp": False, "website_media": True, "instagram_media": False},
             }

@@ -8,8 +8,8 @@ import type { Copy } from "@/core/copy";
 import type { CurrentTextVersion } from "@/core/einwilligungWordings";
 import type { CalendarDay } from "@/core/format";
 
-/** A referee's own: the declaration of a licence, its sentence and the line saying who sees the licence, and when. */
-type Schein = { label: Copy; line: Copy };
+/** A referee's own: the line under their birthdate, and the declaration of a licence with who sees it, and when. */
+type Schiedsrichter = { age: Copy; label: Copy; line: Copy };
 
 export function ConfirmationFields({
   textVersion,
@@ -23,7 +23,7 @@ export function ConfirmationFields({
   earliestBirth: CalendarDay;
   latestBirth: CalendarDay;
   /** A referee's confirmation: their names and number, which only an address entered, and the licence they declare. */
-  schiedsrichter?: Schein;
+  schiedsrichter?: Schiedsrichter;
 }) {
   return (
     <>
@@ -51,7 +51,7 @@ export function ConfirmationFields({
       )}
       <DateField
         label={COPY.shared.facts.birthday}
-        description={COPY.shared.ageFloor(minimumAge)}
+        description={schiedsrichter?.age ?? COPY.shared.ageFloor(minimumAge)}
         name="birth_date"
         minValue={earliestBirth}
         maxValue={latestBirth}

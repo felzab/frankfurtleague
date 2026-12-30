@@ -72,9 +72,9 @@ class FLBewerbungConfirmation(_FLBewerbungConfirmationBase):
 class FLBewerbungConfirmations(BaseModel):
     """The three seats' bookkeeping, each null where an erasure emptied the seat."""
 
-    trainer: FLBewerbungConfirmation | None
     ansprechperson: FLBewerbungConfirmation | None
     stellvertretung: FLBewerbungConfirmation | None
+    trainer: FLBewerbungConfirmation | None
 
 
 class FLBewerbungSchule(BaseModel):
@@ -156,9 +156,9 @@ class FLBewerbungConfirmationRecord(_FLBewerbungConfirmationBase):
 
 
 class FLBewerbungConfirmationsRecord(FLBewerbungConfirmations):
-    trainer: FLBewerbungConfirmationRecord | None
     ansprechperson: FLBewerbungConfirmationRecord | None
     stellvertretung: FLBewerbungConfirmationRecord | None
+    trainer: FLBewerbungConfirmationRecord | None
 
 
 class FLBewerbungRecord(FLBewerbung):
@@ -314,9 +314,9 @@ class FLBewerbungKontaktpersonPayload(_KontaktpersonWritablePayload):
 class FLBewerbungKontaktePayload(BasePayload):
     """The three people an application is reached through, all three required."""
 
-    trainer: FLBewerbungKontaktpersonPayload
     ansprechperson: FLBewerbungKontaktpersonPayload
     stellvertretung: FLBewerbungKontaktpersonPayload
+    trainer: FLBewerbungKontaktpersonPayload
     trainer_is_also: FLTrainerAlso | None
 
     @model_validator(mode="after")

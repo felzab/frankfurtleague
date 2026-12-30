@@ -1,4 +1,4 @@
-import { catalogue, lineOf, seatsText, textOf } from "../copy";
+import { catalogue, KONTAKT_SEAT_LABEL, lineOf, seatsText, textOf } from "../copy";
 import { formatNumber } from "../format";
 import { COPY } from "./shared";
 
@@ -25,7 +25,7 @@ export const AREA_COPY = catalogue({
   },
 
   team: {
-    accountLine: (shorthand: Words, seats: readonly FLKontaktSeat[]) => lineOf([textOf(shorthand), seatsText(seats)]),
+    accountLine: (shorthand: Words, seats: readonly FLKontaktSeat[]) => lineOf([textOf(shorthand), seatsText(seats, KONTAKT_SEAT_LABEL)]),
     /** A team's proposal moves nothing until the league saves a date. */
     declineConsequence: `${LEAGUE_DECIDES}.`,
     /** A waiting proposal's line: the date and its line-up deadline hold until the league moves it. */

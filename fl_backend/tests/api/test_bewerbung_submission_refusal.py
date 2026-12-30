@@ -125,8 +125,8 @@ class TestTheThreeSeatsAreThreePeople:
         other = person(first_name="Andere", email="QUILLHILDE@example.com", phone="0171 3920000")
 
         assert repeated_boxes(kontakte(stellvertretung=other)) == (
-            ("kontakte", "stellvertretung", "email"),
-            ("kontakte", "stellvertretung", "phone"),
+            ("kontakte", "trainer", "email"),
+            ("kontakte", "trainer", "phone"),
         )
 
     def test_the_seat_left_out_of_the_comparison_is_the_declared_one_alone(self):

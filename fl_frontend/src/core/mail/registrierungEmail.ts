@@ -34,6 +34,7 @@ export function buildRegistrierungConfirmationEmail(
     paragraphs: [
       [SERVER_COPY.registrierungConfirmation.opening({ record: team }, saisonId)],
       [WORDS.confirmation.deadline(formatDateLong(dayOf(deadline)))],
+      [SERVER_COPY.mail.guide(`${origin}${ROUTES.guideSpieler.path()}`)],
     ],
     button: { label: COPY.page.registrierungConfirmation, href: mailedLinkTo(origin, ROUTES.registrierungConfirmation, token) },
   };

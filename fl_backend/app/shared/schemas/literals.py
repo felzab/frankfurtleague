@@ -73,8 +73,8 @@ type FLTrikotFarbe = Literal[
     "rosa",
 ]
 
-# The three seats as a closed set, in the order a season team's contact block declares them.
-type FLKontaktSeat = Literal["trainer", "ansprechperson", "stellvertretung"]
+# The three seats as a closed set, in the order every surface lists them: the two who sign, then the optional Trainer.
+type FLKontaktSeat = Literal["ansprechperson", "stellvertretung", "trainer"]
 
 # The one spelling of the seat set every module iterates, so a fourth seat is added in one place.
 KONTAKT_SEATS: Final[tuple[FLKontaktSeat, ...]] = get_args(FLKontaktSeat.__value__)

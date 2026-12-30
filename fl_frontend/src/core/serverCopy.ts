@@ -149,6 +149,7 @@ const BEFORE_SPIEL = `${counted(SPIEL_REQUEST_DAYS, "Tag", "Tage")} vor dem Spie
 const SIGN_IN_SUBJECT = "Dein Anmeldecode";
 const DATES = "Termine";
 const OVERVIEW_HEADING = "Auf einen Blick";
+const PARENTS_CONSENT = "unter 18 mit der Zustimmung deiner Eltern";
 const TROUBLE_HEADING = "Bei Problemen";
 const NO_CODE_QUESTION = "Warum bekomme ich keinen Code?";
 /** The pupils' and the referees' guide, who decide on their name and their photos alike. */
@@ -552,6 +553,12 @@ export const SERVER_COPY = catalogue({
     },
 
     /**
+     * The guide of the reader's role, around its address, in every first mail to a contact, a pupil or a referee and in
+     * the registration link's.
+     */
+    guide: (url: string) => ["Wie alles abläuft, steht im Leitfaden: ", { url }] as const,
+
+    /**
      * An application's mails. A link mail names no submitter, the form recording none, and no school, which anyone sending
      * the form types. A lead sets the name it holds semibold.
      */
@@ -791,8 +798,6 @@ export const SERVER_COPY = catalogue({
         `Gib diesen Link an alle weiter, die in der ${COPY.shared.saisonNameBound(saison)} für ${team} spielen.`,
       /** The two seats that admit, by name, since every seat reads it: named as the team, each would wait for another. */
       admission: `Hat sich jemand registriert, nimmt die Ansprechperson oder die Stellvertretung die Person in den Kader auf: auf der Website anmelden und „${COPY.page.registrierungen}“ öffnen.`,
-      /** Around the guide's address. */
-      guide: (url: string) => ["Wie alles funktioniert, steht im Leitfaden: ", { url }] as const,
       /** A link replacing one the seat was mailed, which opens nothing since. */
       replaced: COPY.team.linkVoidConsequence,
     },
@@ -1068,7 +1073,7 @@ export const SERVER_COPY = catalogue({
       schiedsrichter: {
         question: "Kann ich Spiele pfeifen?",
         answer: (minAge: number) =>
-          `Grundsätzlich darf jede Person pfeifen, die mindestens ${boundBy(formatNumber(minAge), "Jahre")} alt ist und einen Schiedsrichterschein hat. Sie wird dafür wie für ein normales Spiel vergütet. Jedes Team sollte im Laufe der Saison mindestens einmal eine Schiedsrichterin oder einen Schiedsrichter stellen, aber nicht beim eigenen Spiel.`,
+          `Grundsätzlich darf jede Person pfeifen, die mindestens ${boundBy(formatNumber(minAge), "Jahre")} alt ist und einen Schiedsrichterschein hat, unter 18 mit der Zustimmung der Eltern. Sie wird dafür wie für ein normales Spiel vergütet. Jedes Team sollte im Laufe der Saison mindestens einmal eine Schiedsrichterin oder einen Schiedsrichter stellen, aber nicht beim eigenen Spiel.`,
       },
       publishedName: {
         question: "Steht mein Name auf der Website?",
@@ -1722,8 +1727,8 @@ export const SERVER_COPY = catalogue({
     /** A declaration, not a consent: nothing stores it, and the league sees the licence itself before any booking. */
     scheinHeld: "Ich habe einen gültigen Schiedsrichterschein.",
     scheinShow: "Zeig ihn der Liga in der DFBnet-App, bevor sie dich einteilt.",
-    /** In the mail alone, around the guide's address. */
-    guide: (url: string) => ["Was du als Schiedsrichterin oder Schiedsrichter tust, steht im Leitfaden: ", { url }] as const,
+    /** Under the birthdate: the league settles the parents' consent with the person, so the site asks and stores nothing. */
+    age: (minAge: number) => `${COPY.shared.ageFloor(minAge)}, ${PARENTS_CONSENT}`,
     /** What an objection does, the objection's question's sentence: it erases the entry at once, as a seat's empties the seat. */
     objectionEffect: OBJECTION_DELETES_ENTRY,
     /** The last words of the page's first paragraph, around the privacy notice's title, which the page sets as its link. */
@@ -1788,13 +1793,28 @@ export const SERVER_COPY = catalogue({
         when: "Wann",
         what: "Aufgabe",
         rows: [
+          { when: "Zu Beginn", what: "Eintrag bestätigen" },
           { when: "Vor der Saison", what: "Registrierungslink verschicken und Kader zusammenstellen" },
           { when: `Bis ${daySpan(SPIELBESTAETIGUNG_DEADLINE_DAYS)} vor dem Spiel`, what: "Termin zusagen oder ablehnen" },
           { when: `Bis ${daySpan(AUFSTELLUNG_DUE_DAYS)} vor dem Spiel`, what: "Aufstellung eintragen" },
-          { when: "Nach dem Spiel", what: "Nichts. Das Ergebnis trägt die Liga ein." },
+          { when: "Nach dem Spiel", what: "Nichts, das Ergebnis trägt die Liga ein" },
         ],
         signatories:
-          "Alle Kontaktpersonen können sich anmelden und bekommen dieselben E-Mails. Termine zusagen und Registrierungen annehmen können nur Ansprechperson und Stellvertretung.",
+          "Alle Kontaktpersonen können sich anmelden und bekommen dieselben E-Mails. Termine zusagen und Personen in den Kader aufnehmen können nur Ansprechperson und Stellvertretung.",
+        contract:
+          "Ansprechperson und Stellvertretung unterschreiben außerdem den Vertrag mit der Liga, unter 18 mit der Zustimmung ihrer Eltern.",
+      },
+      start: {
+        heading: COPY.page.entryConfirmation,
+        open: (days: number) =>
+          `Öffne die E-Mail „${COPY.page.entryConfirmation}“ und tippe auf den Link. Du hast dafür ${boundBy(formatNumber(days), "Tage")} Zeit.`,
+        fill: "Gib dein Geburtsdatum ein, entscheide, was du der Liga erlaubst, und bestätige.",
+        change: (minAge: number, link: TextLink) =>
+          [
+            `Du musst mindestens ${boundBy(formatNumber(minAge), "Jahre")} alt sein. Was du erlaubt hast, kannst du jederzeit ändern, unter „${COPY.template.account}“ und „`,
+            link,
+            "“.",
+          ] as const,
       },
       signedIn: "Danach siehst du die Übersicht deines Teams. Dort steht, was gerade zu tun ist.",
       kader: {
@@ -1841,15 +1861,29 @@ export const SERVER_COPY = catalogue({
           `${counted(AUFSTELLUNG_LOCK_HOURS, "Stunde", "Stunden")} vor Anpfiff wird sie öffentlich. Danach kann nur noch die Liga sie ändern.`,
         ],
       },
+      schiedsrichter: {
+        heading: "Schiedsrichter stellen",
+        text: "Jedes Team sollte in der Saison mindestens einmal eine Schiedsrichterin oder einen Schiedsrichter stellen, aber nicht für ein eigenes Spiel.",
+        enter: (link: TextLink) =>
+          [
+            `Tippe dafür auf der Übersicht unter „${COPY.shared.schiedsrichter}“ auf „${VERB.enter}“ und gib die E-Mail-Adresse der Person ein. Wie es für sie weitergeht, steht im „`,
+            link,
+            "“.",
+          ] as const,
+      },
+      logo: {
+        heading: "Logo hochladen",
+        text: `Unter „${COPY.shared.logo}“ kannst du das Logo deines Teams hochladen. Es ist dann für alle auf der Website zu sehen.`,
+      },
       trouble: {
         heading: TROUBLE_HEADING,
         text: (league: TextLink<Words>) =>
           [
             "Kann dein Team nicht antreten oder gibt es am Spieltag ein Problem, schreib sofort an ",
             league,
-            " oder in eure WhatsApp-Gruppe.",
+            " oder in die WhatsApp-Gruppe deiner Gruppe, wenn du darin bist.",
           ] as const,
-        forfeit: "Tritt dein Team nicht an, kann das Spiel gegen euch gewertet werden.",
+        forfeit: "Tritt dein Team nicht an, kann das Spiel gegen dein Team gewertet werden.",
       },
       questions: {
         noCode: {
@@ -1869,11 +1903,15 @@ export const SERVER_COPY = catalogue({
           question: "Ich habe jemanden aus Versehen abgelehnt oder ausgetragen. Was jetzt?",
           answer: "Die Person registriert sich über den Link neu, und du nimmst sie auf.",
         },
+        handOver: {
+          question: "Ich möchte nicht mehr Kontaktperson sein. Was jetzt?",
+          answer: "Schreib der Liga, wer deine Aufgabe übernimmt. Sie trägt die Person ein.",
+        },
       },
     },
 
     spieler: {
-      lead: "So kommst du in den Kader deines Teams, und das findest du danach auf der Website.",
+      lead: "Dein Weg in den Kader, Schritt für Schritt.",
       join: {
         heading: "In den Kader kommen",
         open: "Öffne den Registrierungslink, den du von deinem Team bekommst.",
@@ -1897,6 +1935,7 @@ export const SERVER_COPY = catalogue({
         heading: NAME_HEADING,
         shown: `Wenn du zustimmst, stehen auf der Website dein Vorname und der Anfangsbuchstabe deines Nachnamens, zum Beispiel „Mia A.“. Wenn nicht, steht dort „${COPY.shared.anonymous}“.`,
         apart: nameApart,
+        photo: "Erlaubst du beides für die Website, kannst du dort auch ein Foto von dir hochladen.",
         team: (link: TextLink) =>
           [
             "Dein Team sieht deinen vollen Namen, aber nicht deine E-Mail-Adresse und dein Geburtsdatum. Mehr dazu unter „",
@@ -1946,7 +1985,7 @@ export const SERVER_COPY = catalogue({
         fill: "Gib deinen Namen, deine Telefonnummer und dein Geburtsdatum ein, entscheide, was du der Liga erlaubst, und bestätige.",
         schein: `Zeig der Liga deinen ${SCHIEDSRICHTERSCHEIN} in der DFBnet-App. Ein Screenshot reicht nicht.`,
         facts: (minAge: number) => [
-          `Du musst mindestens ${boundBy(formatNumber(minAge), "Jahre")} alt sein.`,
+          `Du musst mindestens ${boundBy(formatNumber(minAge), "Jahre")} alt sein, ${PARENTS_CONSENT}.`,
           "Eingeteilt wirst du nur, wenn dein Schein am Tag des Spiels noch gilt. Hast du einen neuen, zeig ihn der Liga.",
           "Spiele deines eigenen Teams pfeifst du nicht.",
         ],

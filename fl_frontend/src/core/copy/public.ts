@@ -17,12 +17,18 @@ export const PUBLIC_COPY = catalogue({
     stufengroesseDescription: "Wie viele im Abi-Jahrgang sind",
     /** Each seat confirms for one person, which a shared inbox would let one person do for two. */
     ownAddress: "Die eigene Adresse der Person",
-    seatCovered: "Übernimmt die Trainerin oder der Trainer.",
+    /** Who coaches the team: somebody named here, or one of the two named above it. */
+    trainer: {
+      label: "Wer trainiert das Team?",
+      another: "Eine weitere Person",
+      ansprechperson: "Die Ansprechperson",
+      stellvertretung: "Die Stellvertretung",
+    },
     /** Under a seat's name: what whoever is named there takes on, which the form's sender may not know. */
     seatDuty: {
-      trainer: "Bekommt die E-Mails des Teams und kann seine Aufstellungen eintragen.",
       ansprechperson: "Unterschreibt den Vertrag, sagt Spiele zu und nimmt Spielerinnen und Spieler auf.",
       stellvertretung: "Unterschreibt mit und hat dieselben Aufgaben wie die Ansprechperson.",
+      trainer: "Bekommt die E-Mails des Teams und kann seine Aufstellungen eintragen.",
     } satisfies Record<FLKontaktSeat, string>,
     /** A promise the form makes, which the privacy record states. */
     addressPublic: "Steht nach der Zusage öffentlich auf der Teamseite",

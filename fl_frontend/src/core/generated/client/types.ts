@@ -236,9 +236,9 @@ export interface FLSeatChoices {
 export type FLKontaktSeat = (typeof FLKontaktSeat)[keyof typeof FLKontaktSeat];
 
 export const FLKontaktSeat = {
-  trainer: "trainer",
   ansprechperson: "ansprechperson",
   stellvertretung: "stellvertretung",
+  trainer: "trainer",
 } as const;
 
 /**

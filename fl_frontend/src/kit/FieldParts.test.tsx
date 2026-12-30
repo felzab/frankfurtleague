@@ -53,7 +53,7 @@ describe("a field's label", () => {
       </>,
     );
     expect([...container.querySelectorAll("label")].map((label) => label.textContent)).toStrictEqual([
-      `${COPY.shared.emailAddress} *`,
+      `${COPY.shared.emailAddress}\u00A0*`,
       COPY.shared.emailAddress,
     ]);
   });

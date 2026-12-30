@@ -10,7 +10,7 @@ import {
   GRANT,
   GRUPPE,
   K_O_RUNDE,
-  KONTAKT_SEAT_LONG_FORM,
+  KONTAKT_SEAT_LABEL,
   KONTAKTPERSONEN,
   lineOf,
   LOCK,
@@ -55,8 +55,6 @@ const PERIOD = "Zeitraum";
 const UNENTSCHIEDEN = "Unentschieden";
 // The season settings' box that replaces a club, which an exit locked before the start names.
 const REPLACEMENT = "Ersatz";
-// The seats in a tooltip's five words, the Trainer's in the masculine a tight label allows.
-const SEAT_SHORT_FORM = { ...KONTAKT_SEAT_LONG_FORM, trainer: "Trainer" } as const satisfies Record<FLKontaktSeat, string>;
 
 /** The administration's own words, which no page outside it reads. */
 export const ADMIN_COPY = catalogue({
@@ -301,7 +299,7 @@ export const ADMIN_COPY = catalogue({
     /** An undecided application's last day, after which the deletion pass takes it unless every seat confirmed. */
     validUntil: VALID_UNTIL,
     /** Why „Annehmen“ is locked while seats are unconfirmed, naming them in the seats' order: „Unbestätigt: Trainer“. */
-    unconfirmedSeats: (seats: readonly FLKontaktSeat[]) => `${COPY.shared.state.unconfirmed}: ${seatsText(seats, SEAT_SHORT_FORM)}`,
+    unconfirmedSeats: (seats: readonly FLKontaktSeat[]) => `${COPY.shared.state.unconfirmed}: ${seatsText(seats, KONTAKT_SEAT_LABEL)}`,
     /** Why „Annehmen“ is locked while every group of the season is full. */
     allGruppenFull: "Alle Gruppen voll",
     toBewerbungen: "Zu den Bewerbungen",

@@ -26,7 +26,7 @@ export function buildInvitationEmail(
     afterBlock: [
       ...(replacesMailedLink ? [[WORDS.replaced] as const] : []),
       [WORDS.admission],
-      [WORDS.guide(`${origin}${ROUTES.guideKontakt.path()}`)],
+      [SERVER_COPY.mail.guide(`${origin}${ROUTES.guideKontakt.path()}`)],
     ],
   };
 }

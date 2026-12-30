@@ -333,9 +333,9 @@ class TestTheOverview:
             for registrierung in served["registrierungen"]
         ] == [("Pia", None, None, False), ("Ole", "Abwehr", "Q2", True)]
         assert [(entry["seats"], entry["name"], entry["confirmed"]) for entry in served["seats"]] == [
-            (["trainer"], "Theo Theo-Mustermann", True),
             (["ansprechperson"], "Anna Anna-Mustermann", False),
             (["stellvertretung"], None, False),
+            (["trainer"], "Theo Theo-Mustermann", True),
         ]
         assert served["registrierung_ends_on"] == REGISTRIERUNG_END
 

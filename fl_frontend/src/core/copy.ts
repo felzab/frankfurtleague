@@ -5,15 +5,18 @@ import type { Route } from "next";
 
 declare const copyBrand: unique symbol;
 
-export const KONTAKT_SEAT_LONG_FORM = {
+const KONTAKT_SEAT_LONG_FORM = {
   ansprechperson: "Ansprechperson",
   stellvertretung: "Stellvertretung",
   trainer: "Trainerin oder Trainer",
 } as const satisfies Record<FLKontaktSeat, string>;
 
+/** The seats as a label names them, a box's title or a row's line, where the masculine alone stands. */
+export const KONTAKT_SEAT_LABEL = { ...KONTAKT_SEAT_LONG_FORM, trainer: "Trainer" } as const satisfies Record<FLKontaktSeat, string>;
+
 /**
  * The seats one reader holds as one phrase, in the order the backend publishes, so a person holding two seats reads one
- * phrase whichever record the seats came from; a tight place names them in its own `form`.
+ * phrase whichever record the seats came from; a label names them in `KONTAKT_SEAT_LABEL`.
  */
 export function seatsText(seats: readonly FLKontaktSeat[], form: Record<FLKontaktSeat, string> = KONTAKT_SEAT_LONG_FORM): string {
   return formatList(

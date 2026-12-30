@@ -78,15 +78,15 @@ PEOPLE: dict[str, tuple[str, str]] = {
 # the Trainer also holds. Every case the erasure has to answer is one row here.
 SEEDED_ROLES: dict[ObjectId, tuple[tuple[str, str, str], str | None]] = {
     # One seat naming the erased person, and two people beside them who asked for nothing.
-    ROW_A_EARLIER_OID: ((ERASED_LAST_NAME, BYSTANDER_LAST_NAME, UNREACHED_LAST_NAME), None),
+    ROW_A_EARLIER_OID: ((BYSTANDER_LAST_NAME, UNREACHED_LAST_NAME, ERASED_LAST_NAME), None),
     # The same person a season later, and in two seats: `trainer_is_also` stores one
     # person twice, so clearing the first alone would leave this block naming them.
-    ROW_A_LATER_OID: ((ERASED_LAST_NAME, ERASED_LAST_NAME, BYSTANDER_LAST_NAME), "ansprechperson"),
+    ROW_A_LATER_OID: ((ERASED_LAST_NAME, BYSTANDER_LAST_NAME, ERASED_LAST_NAME), "ansprechperson"),
     # Nobody the erasure may reach.
-    ROW_B_OID: ((UNREACHED_LAST_NAME, BYSTANDER_LAST_NAME, UNREACHED_LAST_NAME), None),
+    ROW_B_OID: ((BYSTANDER_LAST_NAME, UNREACHED_LAST_NAME, UNREACHED_LAST_NAME), None),
     # The application, the second store, with the person in a different seat than on the junction.
-    BEWERBUNG_OID: ((BYSTANDER_LAST_NAME, ERASED_LAST_NAME, UNREACHED_LAST_NAME), None),
-    OTHER_BEWERBUNG_OID: ((UNREACHED_LAST_NAME, BYSTANDER_LAST_NAME, UNREACHED_LAST_NAME), None),
+    BEWERBUNG_OID: ((ERASED_LAST_NAME, UNREACHED_LAST_NAME, BYSTANDER_LAST_NAME), None),
+    OTHER_BEWERBUNG_OID: ((BYSTANDER_LAST_NAME, UNREACHED_LAST_NAME, UNREACHED_LAST_NAME), None),
 }
 
 

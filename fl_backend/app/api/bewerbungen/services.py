@@ -681,7 +681,8 @@ def find_repeated_kontakt_refusal(*, kontakte: Mapping[str, Any]) -> tuple[Field
     boxes: list[FieldPath] = []
 
     for seat in KONTAKT_SEATS:
-        if seat == kontakte["trainer_is_also"]:
+        # A Trainer who also holds another seat is typed on that seat's boxes alone.
+        if seat == "trainer" and kontakte["trainer_is_also"] is not None:
             continue
         # On the sign-in fold: two seats one sign-in reaches are one identity.
         address, number = sign_in_identifier(kontakte[seat]["email"]), normalise_phone(kontakte[seat]["phone"])
@@ -946,7 +947,7 @@ def state_undeliverable(state: FLOutboxStatus | None) -> bool:
 def people_with_address(
     *, kontakte: Mapping[str, Any] | None, seats: Sequence[FLKontaktSeat] = KONTAKT_SEATS
 ) -> list[tuple[str, list[FLKontaktSeat]]]:
-    """Each person these seats name who holds an address, with their seats, the Trainer last, so a delivery is read by the mirrored seat."""
+    """Each person these seats name who holds an address, with their seats in `KONTAKT_SEATS` order, by whose first a delivery is read."""
 
     grouped: dict[str, list[FLKontaktSeat]] = {}
     for seat in KONTAKT_SEATS:
@@ -955,7 +956,7 @@ def people_with_address(
         if seat in seats and email:
             grouped.setdefault(email, []).append(seat)
 
-    return [(email, sorted(held, key=lambda seat: seat == "trainer")) for email, held in grouped.items()]
+    return list(grouped.items())
 
 
 def owed_link(

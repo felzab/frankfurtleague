@@ -113,9 +113,9 @@ class FLSaisonTeamKontakte(BaseModel):
 
     # Nullable per seat: a person's erasure empties the seats naming them and must not reach the
     # two people beside them.
-    trainer: FLKontaktperson | None
     ansprechperson: FLKontaktperson | None
     stellvertretung: FLKontaktperson | None
+    trainer: FLKontaktperson | None
     # Which other seat the Trainer also holds, or nobody: one field so no row claims both, and stored, since two people
     # can share every field.
     trainer_is_also: FLTrainerAlso | None
@@ -130,9 +130,9 @@ class FLKontaktpersonRecord(FLKontaktperson):
 class FLSaisonTeamKontakteRecord(FLSaisonTeamKontakte):
     """The three seats as stored, for the record models alone, so a stray row is named by the read-back, never refusing a page."""
 
-    trainer: FLKontaktpersonRecord | None
     ansprechperson: FLKontaktpersonRecord | None
     stellvertretung: FLKontaktpersonRecord | None
+    trainer: FLKontaktpersonRecord | None
 
 
 # No `token_hashes`: the raw document key the link's lookup alone reads.
@@ -150,9 +150,9 @@ class FLSaisonTeamConfirmation(BaseModel):
 class FLSaisonTeamConfirmations(BaseModel):
     """The three seats' links, outside `kontakte` and mirroring its seats; nullable per seat, as the person beside each is."""
 
-    trainer: FLSaisonTeamConfirmation | None
     ansprechperson: FLSaisonTeamConfirmation | None
     stellvertretung: FLSaisonTeamConfirmation | None
+    trainer: FLSaisonTeamConfirmation | None
 
 
 class FLSaisonTeamConfirmationRecord(FLSaisonTeamConfirmation):
@@ -162,9 +162,9 @@ class FLSaisonTeamConfirmationRecord(FLSaisonTeamConfirmation):
 
 
 class FLSaisonTeamConfirmationsRecord(FLSaisonTeamConfirmations):
-    trainer: FLSaisonTeamConfirmationRecord | None
     ansprechperson: FLSaisonTeamConfirmationRecord | None
     stellvertretung: FLSaisonTeamConfirmationRecord | None
+    trainer: FLSaisonTeamConfirmationRecord | None
 
 
 class FLSaisonTeamRecord(Anchored):
@@ -196,9 +196,9 @@ class FLSaisonTeamConfirmationView(FLSaisonTeamConfirmation, BaseReadModel):
 
 
 class FLSaisonTeamConfirmationsView(BaseModel):
-    trainer: FLSaisonTeamConfirmationView | None
     ansprechperson: FLSaisonTeamConfirmationView | None
     stellvertretung: FLSaisonTeamConfirmationView | None
+    trainer: FLSaisonTeamConfirmationView | None
 
 
 # Private, apart from `FLKontaktperson` since Pydantic cannot un-inherit its birthdate and consent record, which no
@@ -398,9 +398,9 @@ class FLKontaktpersonAdmin(BaseReadModel):
 class FLSaisonTeamKontakteAdmin(BaseReadModel):
     """The three seats as the team editor reads them, nullable per seat as stored."""
 
-    trainer: FLKontaktpersonAdmin | None
     ansprechperson: FLKontaktpersonAdmin | None
     stellvertretung: FLKontaktpersonAdmin | None
+    trainer: FLKontaktpersonAdmin | None
     trainer_is_also: FLTrainerAlso | None
 
 
@@ -579,7 +579,7 @@ class FLTeamSeat(BaseModel):
     only administrators seeing those.
     """
 
-    # The seats the entry's person holds: the Trainer's first, and the seat `trainer_is_also` names beside it.
+    # The seats the entry's person holds, the Trainer's beside the one `trainer_is_also` names.
     seats: list[FLKontaktSeat]
     # Null for an empty seat, which is answered rather than omitted: a missing line reads as a team
     # with two seats rather than one with a seat unfilled.

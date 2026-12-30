@@ -44,11 +44,11 @@ export function trikotFarbeLabel(farbe: FLTrikotFarbe): Copy {
   return COPY.team.trikotFarbeName[farbe];
 }
 
-/** Every seat, in the contract's order, which is every surface's: the Trainer first. */
+/** Every seat, in the order the backend publishes, which is every surface's: the optional Trainer last. */
 export const KONTAKT_SEATS: readonly FLKontaktSeat[] = Object.values(FLKontaktSeat);
 
 /**
- * The seat a double-seated Trainer's row stands for, none for an emptied one, since one person holds both and one link
+ * The seat a double-seated Trainer stands at, none for an emptied one, since one person holds both and one link
  * answers both, so a second row would offer a second press for one mail.
  */
 export function seatBesideTrainer({
@@ -59,4 +59,14 @@ export function seatBesideTrainer({
   trainer_is_also: FLTrainerAlso | null;
 }): FLTrainerAlso | null {
   return trainer === null ? null : also;
+}
+
+/** Each person's row, by the seat its writes name, and every seat they hold: a double-seated Trainer's stands at their other seat. */
+export function seatRowsOf(
+  kontakte: Parameters<typeof seatBesideTrainer>[0] | null,
+): ReadonlyArray<{ seat: FLKontaktSeat; seats: readonly FLKontaktSeat[] }> {
+  const also = kontakte === null ? null : seatBesideTrainer(kontakte);
+  return KONTAKT_SEATS.filter((seat) => also === null || seat !== "trainer").map((seat) =>
+    seat === also ? { seat: "trainer", seats: [seat, "trainer"] } : { seat, seats: [seat] },
+  );
 }

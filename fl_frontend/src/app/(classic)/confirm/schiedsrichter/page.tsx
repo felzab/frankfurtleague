@@ -73,7 +73,7 @@ const readState = cache(async (): Promise<MailedState> => {
             minimumAge={view.minimum_age}
             earliestBirth={bornAfter(today, view.maximum_age)}
             latestBirth={bornBy(today, view.minimum_age)}
-            schiedsrichter={{ label: WORDS.scheinHeld, line: WORDS.scheinShow }}
+            schiedsrichter={{ age: WORDS.age(view.minimum_age), label: WORDS.scheinHeld, line: WORDS.scheinShow }}
           />
         ),
       };

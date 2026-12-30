@@ -60,7 +60,7 @@ describe("a contact's place on a team held in two seasons", () => {
       {
         href: ROUTES.teamOverview.path(TEAM.team_id, TEAM.saison_id),
         name: { record: TEAM.team_name },
-        seats: COPY.team.seatsHeld(["ansprechperson", "trainer"]),
+        seats: COPY.team.seatLine(["ansprechperson", "trainer"]),
         parts: [
           {
             href: ROUTES.teamOverview.path(TEAM.team_id, NEXT_SAISON.saison_id),

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { PUBLIC_COPY } from "@/core/copy/public";
 import { COPY } from "@/core/copy/shared";
@@ -9,7 +9,6 @@ import { KONTAKT_SEATS } from "@/features/teams/team";
 import { trikotFarbeOptions } from "@/features/teams/trikotFarbeOptions";
 import { AddressFields } from "@/kit/AddressFields";
 import { ComboBox } from "@/kit/ComboBox";
-import { EinwilligungLine } from "@/kit/EinwilligungLine";
 import { FieldGroup } from "@/kit/FieldGroup";
 import { Section } from "@/kit/Section";
 import { Select } from "@/kit/Select";
@@ -106,7 +105,6 @@ export function BewerbungFields({ schulen, taken }: { schulen: readonly FLBewerb
   const [trainerAlso, setTrainerAlso] = useState("");
   // Written as it is typed and read when a box comes back, so no render follows a keystroke.
   const [typed] = useState(() => new Map<string, string>());
-  const coveredLine = useId();
   const teamName = useRef<HTMLInputElement>(null);
   const isEntryPressed = useRef(false);
 
@@ -188,28 +186,24 @@ export function BewerbungFields({ schulen, taken }: { schulen: readonly FLBewerb
           isGroup
           title={team.seatName[seat]}
           description={bewerbung.seatDuty[seat]}>
-          {seat === trainerAlso ? (
-            <EinwilligungLine
-              id={coveredLine}
-              line={[bewerbung.seatCovered]}
-            />
-          ) : (
-            <SeatBoxes
-              seat={seat}
-              box={box}
-            />
-          )}
+          {/* Asked ahead of the boxes, which it takes away: the person's own stand further up. */}
           {seat === "trainer" && (
             <Select
-              label={team.trainerAlso.label}
+              label={bewerbung.trainer.label}
               name="kontakte.trainer_is_also"
               value={trainerAlso}
               onChange={(value) => setTrainerAlso(value ?? "")}
               options={[
-                { id: "", label: team.trainerAlso.none },
-                { id: "ansprechperson", label: team.seatName.ansprechperson },
-                { id: "stellvertretung", label: team.seatName.stellvertretung },
+                { id: "", label: bewerbung.trainer.another },
+                { id: "ansprechperson", label: bewerbung.trainer.ansprechperson },
+                { id: "stellvertretung", label: bewerbung.trainer.stellvertretung },
               ]}
+            />
+          )}
+          {(seat !== "trainer" || trainerAlso === "") && (
+            <SeatBoxes
+              seat={seat}
+              box={box}
             />
           )}
         </Section>

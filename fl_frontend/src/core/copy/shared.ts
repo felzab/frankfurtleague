@@ -9,7 +9,7 @@ import {
   GRANT,
   GRUPPE,
   K_O_RUNDE,
-  KONTAKT_SEAT_LONG_FORM,
+  KONTAKT_SEAT_LABEL,
   KONTAKTPERSONEN,
   lineOf,
   LOCK,
@@ -462,11 +462,13 @@ export const COPY = catalogue({
   /** A club's fields, one word each wherever a person meets them. */
   team: {
     kontakte: KONTAKTPERSONEN,
-    seatName: KONTAKT_SEAT_LONG_FORM,
+    seatName: KONTAKT_SEAT_LABEL,
     seat: "Sitz",
+    /** To their holder, or of them in a sentence. */
     seatsHeld: (seats: readonly FLKontaktSeat[]) => seatsText(seats),
-    /** An emptied seat holds no address, an erased one no day. */
-    seatLine: (seats: readonly FLKontaktSeat[], address: string | null, day: Copy | null) => lineOf([seatsText(seats), address, day]),
+    /** A row's line or a dialog's lead. An emptied seat holds no address, an erased one no day. */
+    seatLine: (seats: readonly FLKontaktSeat[], address: string | null = null, day: Copy | null = null) =>
+      lineOf([seatsText(seats, KONTAKT_SEAT_LABEL), address, day]),
     seatEmpty: "Niemand",
     teamName: "Teamname",
     fullName: "Vollständiger Name",

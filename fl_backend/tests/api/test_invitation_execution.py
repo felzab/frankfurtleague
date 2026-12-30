@@ -343,7 +343,7 @@ class TestTheTeamsMailPress:
             mailed, owed, opens = first.mailed, await owed_for(database, TWO_SEATS), copied is not None
 
         assert mailed == 2
-        assert owed == ["bramblewick@example.com", "quillhilde@example.com"]
+        assert owed == ["quillhilde@example.com", "bramblewick@example.com"]
         assert opens
 
     async def test_a_row_whose_austritt_stands_owes_its_confirmed_seat_nothing(self, mongo_replica_set_url: str):
@@ -447,7 +447,7 @@ class TestTheSaisonWidePress:
         assert counts == {str(TWO_SEATS): 1, str(UNCONFIRMED): 0, str(NO_BLOCK): 0, str(ALREADY_MAILED): 1, str(WITHDRAWN): 0}
         # The mails carry the very link the team's page shows.
         assert mailed == [token, token]
-        assert owed[str(TWO_SEATS)] == ["bramblewick@example.com", "quillhilde@example.com"]
+        assert owed[str(TWO_SEATS)] == ["quillhilde@example.com", "bramblewick@example.com"]
         # Nobody is owed a mail for a team the press skipped.
         assert owed[str(UNCONFIRMED)] == []
         assert owed[str(NO_BLOCK)] == []
@@ -468,7 +468,7 @@ class TestTheSaisonWidePress:
             stamped = (copied["_id"], copied["sent_at"])
 
         assert stamped == (minted.invitation_id, TODAY)
-        assert (owed, replaced) == (["bramblewick@example.com", "quillhilde@example.com"], [False, False])
+        assert (owed, replaced) == (["quillhilde@example.com", "bramblewick@example.com"], [False, False])
 
     async def test_it_tells_a_team_whose_mailed_link_was_replaced_that_the_earlier_one_died(self, mongo_replica_set_url: str):
         """A replacement left unsent is mailed by this press, whose seats would otherwise keep passing on the dead link."""
@@ -532,5 +532,5 @@ class TestTheSaisonWidePress:
         # The failed team, counted apart from the one mailed; the three the plan skips are counted in neither.
         assert (done.mailed, done.failed) == (1, 1)
         # Every other team is served as though nothing had gone wrong, its seats owed.
-        assert owed == ["bramblewick@example.com", "quillhilde@example.com"]
+        assert owed == ["quillhilde@example.com", "bramblewick@example.com"]
         assert live == 1

@@ -5594,9 +5594,9 @@
       },
       "FLKontaktSeat": {
         "enum": [
-          "trainer",
           "ansprechperson",
-          "stellvertretung"
+          "stellvertretung",
+          "trainer"
         ],
         "type": "string"
       },

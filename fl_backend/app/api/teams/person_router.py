@@ -80,11 +80,11 @@ def _as_seat(kontakte: Mapping[str, Any], seat: FLKontaktSeat, *, also: FLKontak
 
 
 def _seats_of(kontakte: Mapping[str, Any]) -> list[FLTeamSeat]:
-    """One entry per person in `KONTAKT_SEATS` order, a standing Trainer holding the seat `trainer_is_also` names being one entry."""
+    """One entry per person in `KONTAKT_SEATS` order, a Trainer who also holds the seat `trainer_is_also` names standing at that seat."""
 
     also: FLKontaktSeat | None = kontakte.get("trainer_is_also") if kontakte.get("trainer") is not None else None
 
-    return [_as_seat(kontakte, seat, also=also if seat == "trainer" else None) for seat in KONTAKT_SEATS if seat != also]
+    return [_as_seat(kontakte, seat, also="trainer" if seat == also else None) for seat in KONTAKT_SEATS if also is None or seat != "trainer"]
 
 
 @router.patch(

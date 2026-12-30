@@ -56,14 +56,14 @@ const BOXES: Readonly<Record<string, string>> = {
 const body = () => backend.sent[0]?.body as Record<string, Record<string, unknown>>;
 
 describe("the application a press sends", () => {
-  // The harm: the write refuses a seat differing from the Trainer's as a drifted client, naming no box.
-  it("fills a seat the Trainer also holds from the Trainer's own boxes", async () => {
-    const { "kontakte.ansprechperson.email": _, ...boxes } = BOXES;
+  // The harm: the write refuses a Trainer differing from the seat they also hold as a drifted client, naming no box.
+  it("fills the Trainer who also holds another seat from that seat's boxes", async () => {
+    const boxes = Object.fromEntries(Object.entries(BOXES).filter(([name]) => !name.startsWith("kontakte.trainer.")));
     await submitBewerbung(posted({ ...boxes, "kontakte.trainer_is_also": "ansprechperson" }));
 
     const { kontakte } = body();
     // Spelled out, since a contact's two names swapped are as good a payload.
-    expect(kontakte?.["trainer"]).toMatchObject({ first_name: "Tina", last_name: "Muster" });
+    expect(kontakte?.["trainer"]).toMatchObject({ first_name: "Anna", last_name: "Muster" });
     expect(kontakte?.["ansprechperson"]).toStrictEqual(kontakte?.["trainer"]);
     expect(kontakte?.["trainer_is_also"]).toBe("ansprechperson");
   });

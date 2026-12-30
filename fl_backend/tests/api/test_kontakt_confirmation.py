@@ -55,7 +55,7 @@ AN_ADULTS_BIRTHDATE = "2084-05-09"
 
 PHONE = {"Ida": "+491713920001", "Jonas": "+491713920002", "Klara": "+491713920003", "Lea": "+491713920004"}
 
-SEATS = ("trainer", "ansprechperson", "stellvertretung")
+SEATS = ("ansprechperson", "stellvertretung", "trainer")
 
 AUSTRITT = {"type": "rueckzug", "reason": "Keine Mannschaft mehr", "date": "2126-03-01"}
 
@@ -103,6 +103,12 @@ STORED_UNCONFIRMED = {
     "stellvertretung": stored("Klara"),
     "trainer_is_also": None,
 }
+
+
+def token_for(response: Any, seat: str) -> str:
+    """The link this answer minted for the person on `seat`."""
+
+    return next(mint.token for mint in response.confirmations if seat in mint.seats)
 
 
 def junction(
@@ -302,13 +308,13 @@ class TestTheSeatWriteMintsForEachPersonItNewlySeats:
 
         assert [mint.seats for mint in response.confirmations] == [["trainer", "stellvertretung"]]
         assert row["confirmations"]["trainer"] == row["confirmations"]["stellvertretung"]
-        assert (view.seat, view.also_seat) == ("trainer", "stellvertretung")
+        assert (view.seat, view.also_seat) == ("stellvertretung", "trainer")
 
     async def test_a_seat_handed_to_another_person_leaves_the_first_link_opening_nothing(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url) as (database, _):
             first = await save(database, THREE)
             handed = await write_seat(database, "ansprechperson", person("Lea"))
-            old_token = next(mint.token for mint in first.confirmations if mint.seats == ["ansprechperson"])
+            old_token = token_for(first, "ansprechperson")
 
             code, view = await refused_code(read_view(database, old_token)), await read_view(database, handed.confirmations[0].token)
 
@@ -338,12 +344,12 @@ class TestTheResend:
             first = await save(database, THREE)
             again = await resend(database, "trainer", today="2126-04-05")
 
-            code, row = await refused_code(read_view(database, first.confirmations[0].token)), await row_now(database)
+            code, row = await refused_code(read_view(database, token_for(first, "trainer"))), await row_now(database)
 
         assert code == Code.LINK_INVALID
         assert row["confirmations"]["trainer"]["deadline"] == confirmation_deadline_from(today="2126-04-05") == again.confirmation.deadline
         # The two seats the re-send did not name keep the links already in their inboxes.
-        assert row["confirmations"]["ansprechperson"]["token_hashes"] == [hash_token(first.confirmations[1].token)]
+        assert row["confirmations"]["ansprechperson"]["token_hashes"] == [hash_token(token_for(first, "ansprechperson"))]
 
     async def test_a_resend_for_a_trainer_holding_a_second_seat_answers_both(self, mongo_replica_set_url: str):
         paired = {**STORED_UNCONFIRMED, "stellvertretung": stored("Ida"), "trainer_is_also": "stellvertretung"}
@@ -375,7 +381,7 @@ class TestTheLinkConfirms:
         async with on_a_league(mongo_replica_set_url) as (database, client):
             response = await save(database, THREE)
             before = await seats_of(database, client, "jonas@example.com")
-            await answer(database, response.confirmations[1].token)
+            await answer(database, token_for(response, "ansprechperson"))
 
             row, after = await row_now(database), await seats_of(database, client, "jonas@example.com")
 
@@ -389,11 +395,11 @@ class TestTheLinkConfirms:
     async def test_a_trainer_holding_a_second_seat_confirms_both_with_one_press(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url) as (database, _):
             response = await save(database, PAIRED)
-            await answer(database, response.confirmations[0].token)
+            await answer(database, token_for(response, "trainer"))
 
             row = await row_now(database)
 
-        assert [row["kontakte"][seat]["einwilligung"]["confirmed_at"] for seat in SEATS] == [TODAY, None, TODAY]
+        assert [row["kontakte"][seat]["einwilligung"]["confirmed_at"] for seat in SEATS] == [None, TODAY, TODAY]
 
     @pytest.mark.parametrize(
         ("confirmed", "newly"),
@@ -414,8 +420,8 @@ class TestTheLinkConfirms:
             mongo_replica_set_url, kontakte=before, row_fields={"confirmations": {seat: spent if seat == confirmed else None for seat in SEATS}}
         ) as (database, _):
             response = await save(database, PAIRED)
-            view = await read_view(database, response.confirmations[0].token)
-            await answer(database, response.confirmations[0].token)
+            view = await read_view(database, token_for(response, newly))
+            await answer(database, token_for(response, newly))
 
             row = await row_now(database)
 
@@ -428,7 +434,7 @@ class TestTheLinkConfirms:
     async def test_an_objection_empties_the_seat_and_records_it(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url) as (database, _):
             response = await save(database, THREE)
-            token = response.confirmations[2].token
+            token = token_for(response, "stellvertretung")
             await answer(database, token, answer="declined")
 
             row, view = await row_now(database), await read_view(database, token)
@@ -455,8 +461,8 @@ class TestTheLinkConfirms:
 
         async with on_a_league(mongo_replica_set_url, rows=[other]) as (database, _):
             response = await save(database, THREE)
-            view = await read_view(database, response.confirmations[0].token)
-            await answer(database, response.confirmations[0].token)
+            view = await read_view(database, token_for(response, "trainer"))
+            await answer(database, token_for(response, "trainer"))
 
             row, other_row = await row_now(database), await row_now(database, OTHER_ROW_OID)
 
@@ -469,7 +475,7 @@ class TestTheDeadline:
     async def test_a_link_past_its_deadline_reads_as_over_and_takes_no_einwilligung(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url) as (database, _):
             response = await save(database, THREE)
-            token = response.confirmations[0].token
+            token = token_for(response, "trainer")
 
             on_the_day, after, code = (
                 await read_view(database, token, today=DEADLINE),
@@ -486,7 +492,7 @@ class TestTheDeadline:
 
         async with on_a_league(mongo_replica_set_url) as (database, _):
             response = await save(database, THREE)
-            token = response.confirmations[0].token
+            token = token_for(response, "trainer")
             await answer(database, token)
 
             code = await refused_code(answer(database, token, today=AFTER_THE_DEADLINE))
@@ -510,7 +516,7 @@ class TestARowsPeopleLeavingTakeTheirLinks:
             response = await save(database, THREE)
             await erased(database, "jonas@example.com", germany_now=NOW)
 
-            code = await refused_code(read_view(database, response.confirmations[1].token))
+            code = await refused_code(read_view(database, token_for(response, "ansprechperson")))
 
         assert code == Code.LINK_INVALID
 
@@ -521,7 +527,7 @@ class TestARowsPeopleLeavingTakeTheirLinks:
             response = await save(database, THREE)
             await database[Collection.SAISON_TEAMS].update_one({"_id": ROW_OID}, {"$set": {"kontakte.ansprechperson": None}})
 
-            code = await refused_code(read_view(database, response.confirmations[1].token))
+            code = await refused_code(read_view(database, token_for(response, "ansprechperson")))
 
         assert code == Code.LINK_INVALID
 
@@ -544,7 +550,7 @@ class TestARowNoLongerInTheSaison:
             await database[Collection.SAISONS].update_one({"_id": SAISON_ID}, {"$set": {"status": saison_status}})
             if row_fields:
                 await database[Collection.SAISON_TEAMS].update_one({"_id": ROW_OID}, {"$set": row_fields})
-            token = response.confirmations[0].token
+            token = token_for(response, "trainer")
             view = await read_view(database, token)
             consent = await refused_code(answer(database, token))
             await answer(database, token, answer="declined")

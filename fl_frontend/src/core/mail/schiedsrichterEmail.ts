@@ -27,7 +27,7 @@ export function buildSchiedsrichterConfirmationEmail({ deadline, team }: FLSchie
     paragraphs: [
       [opening, ENTRY.confirmOrOppose],
       [ENTRY.mailDeadline(formatDateLong(dayOf(deadline)))],
-      [PAGE.guide(`${origin}${ROUTES.guideSchiedsrichter.path()}`)],
+      [SERVER_COPY.mail.guide(`${origin}${ROUTES.guideSchiedsrichter.path()}`)],
     ],
     button: { label: COPY.page.entryConfirmation, href: mailedLinkTo(origin, ROUTES.schiedsrichterConfirmation, token) },
   };

@@ -2,6 +2,7 @@ import { CONFIRMATION_DEADLINE_DAYS } from "@/core/bounds";
 import { KONTAKT_LINK } from "@/core/brand";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
+import { BEWERBUNG_MIN_AGE } from "@/features/bewerbungen/constants";
 import { REGISTRIERUNG_MIN_AGE } from "@/features/registrierungen/constants";
 import { PrintButton } from "@/kit/PrintButton";
 import { ReadingPage } from "@/kit/Prose";
@@ -9,7 +10,7 @@ import { pageMetadata } from "@/shared/utils/metadata";
 
 import { list, overviewSection, paragraph, questionsSection, signInSection, steps } from "../blocks";
 
-const { lead, overview, signedIn, kader, dates, aufstellung, trouble, questions } = SERVER_COPY.guide.kontakt;
+const { lead, overview, start, signedIn, kader, dates, aufstellung, schiedsrichter, logo, trouble, questions } = SERVER_COPY.guide.kontakt;
 
 export const metadata = pageMetadata(ROUTES.guideKontakt);
 
@@ -20,7 +21,14 @@ export default function KontaktGuidePage() {
       lead={[lead]}
       act={<PrintButton />}
       sections={[
-        overviewSection(overview, paragraph(overview.signatories)),
+        overviewSection(overview, paragraph(overview.signatories), paragraph(overview.contract)),
+        {
+          heading: start.heading,
+          blocks: [
+            steps(start.open(CONFIRMATION_DEADLINE_DAYS), start.fill),
+            paragraph(...start.change(BEWERBUNG_MIN_AGE, { href: ROUTES.accountEntries.path(), label: ROUTES.accountEntries.title })),
+          ],
+        },
         signInSection("kontakt", paragraph(signedIn)),
         {
           heading: kader.heading,
@@ -40,9 +48,17 @@ export default function KontaktGuidePage() {
           heading: aufstellung.heading,
           blocks: [steps(aufstellung.open, aufstellung.place, aufstellung.save), list(aufstellung.facts)],
         },
+        {
+          heading: schiedsrichter.heading,
+          blocks: [
+            paragraph(schiedsrichter.text),
+            paragraph(...schiedsrichter.enter({ href: ROUTES.guideSchiedsrichter.path(), label: ROUTES.guideSchiedsrichter.title })),
+          ],
+        },
+        { heading: logo.heading, blocks: [paragraph(logo.text)] },
         { heading: trouble.heading, blocks: [paragraph(...trouble.text(KONTAKT_LINK)), paragraph(trouble.forfeit)] },
         questionsSection(
-          ...[questions.noCode, questions.full, questions.noMail, questions.undo].map(({ question, answer }) => ({
+          ...[questions.noCode, questions.full, questions.noMail, questions.undo, questions.handOver].map(({ question, answer }) => ({
             question,
             answer: [answer],
           })),

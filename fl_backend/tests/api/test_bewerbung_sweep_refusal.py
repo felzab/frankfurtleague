@@ -127,7 +127,7 @@ class TestTheReminderMark:
 
         block = confirmations(stellvertretung={**confirmations()["stellvertretung"], "sent_at": TODAY})
 
-        assert reminder_seats(bewerbung_raw=bewerbung(confirmations=block), today=TODAY, unreachable=()) == ["trainer", "ansprechperson"]
+        assert reminder_seats(bewerbung_raw=bewerbung(confirmations=block), today=TODAY, unreachable=()) == ["ansprechperson", "trainer"]
 
     @pytest.mark.parametrize(
         "stored",
@@ -156,8 +156,8 @@ class TestTheReminderMark:
         """The one reminder a seat gets is spent on nobody where the address is already known to reject it."""
 
         assert reminder_seats(bewerbung_raw=bewerbung(), today=TODAY, unreachable=refusing("ansprechperson", delivery=delivery)) == [
-            "trainer",
             "stellvertretung",
+            "trainer",
         ]
 
     def test_a_seat_whose_mail_was_never_sent_is_not_chased(self):
@@ -247,7 +247,7 @@ class TestWhatTheNoticesNeed:
         assert ansprechperson_mailbox(kontakte=kontakte(), confirmations=mailed) == ("ansgar@example.com", ["ansprechperson"])
         assert ansprechperson_mailbox(kontakte=kontakte(trainer=kontaktperson_document("Ansgar")), confirmations=mailed) == (
             "ansgar@example.com",
-            ["trainer", "ansprechperson"],
+            ["ansprechperson", "trainer"],
         )
         assert ansprechperson_mailbox(kontakte=kontakte(ansprechperson=None), confirmations=mailed) == (None, [])
 

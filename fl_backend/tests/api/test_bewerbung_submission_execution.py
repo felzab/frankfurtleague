@@ -380,7 +380,7 @@ class TestTheRefusalsTheWritePathAnswers:
         failure = await refused(mongo_replica_set_url, team_id=None, schule=schule_block(team_name=ENTERED_NAME), kontakte=repeating)
 
         assert [(fault.code, fault.path) for fault in failure.faults] == [
-            (Code.BEWERBUNG_KONTAKT_REPEATED, ("kontakte", "stellvertretung", "email")),
+            (Code.BEWERBUNG_KONTAKT_REPEATED, ("kontakte", "trainer", "email")),
             (Code.TEAM_NAME_TAKEN, ("schule", "team_name")),
         ]
 
@@ -434,7 +434,7 @@ class TestAMailboxPastTheBound:
             )
 
         assert len(addresses) == OPEN_LINKS_PER_MAILBOX
-        assert days == {"trainer": TODAY, "ansprechperson": None, "stellvertretung": None}
+        assert days == {"ansprechperson": TODAY, "stellvertretung": None, "trainer": None}
 
     async def test_a_pattern_s_character_in_an_address_is_that_character(self, mongo_replica_set_url: str):
         """An unescaped dot would fill the bounded read with its neighbours' rows, and `vic.tim@` would be mailed past its bound."""

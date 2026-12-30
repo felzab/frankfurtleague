@@ -33,6 +33,7 @@ export default function SpielerGuidePage() {
           blocks: [
             paragraph(name.shown),
             paragraph(...name.apart({ href: ROUTES.accountEntries.path(), label: ROUTES.accountEntries.title })),
+            paragraph(name.photo),
             paragraph(...name.team({ href: ROUTES.privacyNotice.path(), label: ROUTES.privacyNotice.title })),
           ],
         },
