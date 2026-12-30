@@ -3,6 +3,7 @@ import { formatNumber } from "@/core/format";
 import { Callout } from "./Callout";
 import { ClassicPage, PageHead } from "./ClassicPage";
 import { Contents } from "./Contents";
+import { LandingSection } from "./LandingSection";
 import { Run } from "./Link";
 import { checkpoint } from "./Timeline";
 import { tv } from "./tv";
@@ -22,7 +23,12 @@ export type ProseBlock =
   | { kind: "placed"; part: ReactElement }
   | { kind: "callout"; callout: CalloutProps };
 
-export type ProseSection = { heading: Copy; blocks: ReadonlyArray<ProseBlock> };
+export type ProseSection = {
+  heading: Copy;
+  blocks: ReadonlyArray<ProseBlock>;
+  /** Heads the section as About heads its own, for a part standing on both, such as the questions. */
+  eyebrow?: Copy;
+};
 
 const prose = tv({
   extend: checkpoint,
@@ -128,21 +134,37 @@ function Text({ sections }: { sections: ReturnType<typeof identified> }) {
   const slots = prose();
   return (
     <div className={slots.text()}>
-      {sections.map(({ id, heading, blocks }) => (
-        // Unnamed, so a long text's sections do not bury the page's own landmarks.
-        <section
-          key={id}
-          id={id}
-          className={slots.section()}>
-          <h2 className={slots.heading()}>{heading}</h2>
-          {blocks.map((block, place) => (
-            <Block
-              key={place}
-              block={block}
-            />
-          ))}
-        </section>
-      ))}
+      {sections.map(({ id, heading, eyebrow, blocks }) => {
+        const body = blocks.map((block, place) => (
+          <Block
+            key={place}
+            block={block}
+          />
+        ));
+        if (eyebrow !== undefined)
+          return (
+            <div
+              key={id}
+              className={slots.section()}>
+              <LandingSection
+                anchor={id}
+                eyebrow={eyebrow}
+                title={heading}>
+                {body}
+              </LandingSection>
+            </div>
+          );
+        return (
+          // Unnamed, so a long text's sections do not bury the page's own landmarks.
+          <section
+            key={id}
+            id={id}
+            className={slots.section()}>
+            <h2 className={slots.heading()}>{heading}</h2>
+            {body}
+          </section>
+        );
+      })}
     </div>
   );
 }

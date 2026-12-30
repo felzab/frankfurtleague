@@ -761,7 +761,7 @@ export const SERVER_COPY = catalogue({
       admission:
         "Hat sich jemand registriert, nimmt die Ansprechperson oder die Stellvertretung die Person in den Kader auf: auf der Website anmelden und „Registrierungen“ öffnen.",
       /** Around the guide's address. */
-      guide: (url: string) => ["Wie alles geht, steht im Leitfaden: ", { url }] as const,
+      guide: (url: string) => ["Wie alles funktioniert, steht im Leitfaden: ", { url }] as const,
       /** A link replacing one the seat was mailed, which opens nothing since. */
       replaced: COPY.team.linkVoidConsequence,
     },
@@ -1722,15 +1722,16 @@ export const SERVER_COPY = catalogue({
       heading: COPY.page.signIn,
       address: {
         kontakt: (link: TextLink) =>
-          ["Öffne „", link, "“ und gib die E-Mail-Adresse ein, mit der du dich als Kontaktperson bestätigt hast."] as const,
+          ["Öffne „", link, "“ und gib deine E-Mail-Adresse ein. Es muss die sein, die du als Kontaktperson bestätigt hast."] as const,
         spieler: (link: TextLink) => ["Öffne „", link, "“ und gib die E-Mail-Adresse ein, mit der du dich registriert hast."] as const,
       },
-      send: "Tippe auf „Code senden“ und öffne die E-Mail „Dein Anmeldecode“.",
-      type: (minutes: number) => `Gib die 6 Ziffern ein. Der Code gilt ${boundBy(formatNumber(minutes), "Minuten")}, ein neuer ersetzt ihn.`,
+      send: "Tippe auf „Code senden“. Du bekommst eine E-Mail mit dem Betreff „Dein Anmeldecode“.",
+      type: (minutes: number) => `Gib den 6-stelligen Code ein. Er gilt ${boundBy(formatNumber(minutes), "Minuten")}.`,
       stays: (idle: number, most: number) =>
-        `Ein Passwort gibt es nicht. Du bleibst angemeldet, solange du die Website alle ${boundBy(formatNumber(idle), "Tage")} nutzt, höchstens ${boundBy(formatNumber(most), "Tage")}.`,
+        `Ein Passwort brauchst du nicht. Du bleibst bis zu ${boundBy(formatNumber(most), "Tage")} angemeldet, wenn du die Website mindestens alle ${boundBy(formatNumber(idle), "Tage")} öffnest.`,
     },
     questions: {
+      eyebrow: "Gut zu wissen",
       heading: "Häufige Fragen",
       address: {
         question: "Wie ändere ich meine E-Mail-Adresse?",
@@ -1738,154 +1739,161 @@ export const SERVER_COPY = catalogue({
           [
             "Unter „Konto“ und „",
             link,
-            "“ trägst du die neue ein. Du bestätigst mit einem Code aus deinem bisherigen Postfach und einem aus dem neuen.",
+            "“. Wir schicken einen Code an deine alte und einen an deine neue Adresse, und du gibst beide dort ein.",
           ] as const,
       },
       other: {
-        question: "Und wenn ich eine andere Frage habe?",
-        answer: (league: TextLink<Words>) => ["Schreib an ", league, "."] as const,
+        question: "An wen wende ich mich bei anderen Fragen?",
+        answer: (league: TextLink<Words>) => ["Schreib uns an ", league, "."] as const,
       },
     },
 
     kontakt: {
-      lead: "Was für dein Team zu tun ist, bis wann und wie es geht.",
+      lead: "Deine Aufgaben als Kontaktperson, Schritt für Schritt.",
       overview: {
         heading: "Auf einen Blick",
         when: "Wann",
-        what: "Was zu tun ist",
+        what: "Aufgabe",
         rows: [
-          { when: "Vor der Saison", what: "Registrierungslink weitergeben, Registrierungen beantworten, Kader pflegen" },
+          { when: "Vor der Saison", what: "Registrierungslink verschicken und Kader zusammenstellen" },
           { when: "Bis 1\u00A0Woche vor dem Spiel", what: "Termin zusagen oder ablehnen" },
           { when: "Bis 1\u00A0Tag vor dem Spiel", what: "Aufstellung eintragen" },
-          { when: "Nach dem Spiel", what: "Nichts, das Ergebnis trägt die Liga ein" },
+          { when: "Nach dem Spiel", what: "Nichts. Das Ergebnis trägt die Liga ein." },
         ],
         signatories:
-          "Alle Kontaktpersonen sehen dasselbe und bekommen dieselben E-Mails. Termine und Registrierungen beantworten nur Ansprechperson und Stellvertretung.",
+          "Alle Kontaktpersonen können sich anmelden und bekommen dieselben E-Mails. Termine zusagen und Registrierungen annehmen können nur Ansprechperson und Stellvertretung.",
       },
-      signedIn: "Danach siehst du die Übersicht deines Teams mit allem, was gerade offen ist.",
+      signedIn: "Danach siehst du die Übersicht deines Teams. Dort steht, was gerade zu tun ist.",
       kader: {
-        heading: "Kader aufbauen",
+        heading: "Kader zusammenstellen",
         pass: (link: TextLink) =>
           [
-            "Öffne „Registrierungen“ und tippe auf „Registrierungslink kopieren“. Schick den Link an alle, die mitspielen, und dazu den ",
+            "Öffne „Registrierungen“ und tippe auf „Registrierungslink kopieren“. Schick den Link an alle, die mitspielen sollen, am besten zusammen mit dem ",
             link,
             ".",
           ] as const,
         confirm: (days: number) =>
-          `Alle füllen das Formular selbst aus und bestätigen es innerhalb von ${boundBy(formatNumber(days), "Tagen")} über den Link in ihrer E-Mail.`,
-        admit:
-          "Steht bei einem Namen „Bestätigt“, tippe ihn an und dann auf „Aufnehmen“. Bei allen, die nicht zum Team gehören, wählst du „Ablehnen“.",
-        keep: "Unter „Kader“ änderst du Nummer, Position, Stufe und Rolle und trägst aus, wer nicht mehr mitspielt.",
-        private: { title: "Nur im Team weitergeben", text: "Mit dem Link kann sich jede Person registrieren. Poste ihn nicht öffentlich." },
+          `Alle registrieren sich selbst und bestätigen das innerhalb von ${boundBy(formatNumber(days), "Tagen")} über den Link in ihrer E-Mail.`,
+        admit: "Steht bei einem Namen „Bestätigt“, tippe darauf und wähle „Aufnehmen“ oder „Ablehnen“.",
+        keep: "Unter „Kader“ kannst du Nummer, Position, Stufe und Rolle ändern und Personen austragen, die nicht mehr mitspielen.",
+        private: {
+          title: "Link nicht veröffentlichen",
+          text: "Mit dem Link kann sich jede Person für dein Team registrieren. Gib ihn nur im Team weiter.",
+        },
         facts: (minAge: number) => [
-          `Jede Person braucht eine eigene E-Mail-Adresse und muss mindestens ${boundBy(formatNumber(minAge), "Jahre")} alt sein.`,
-          "Wartet eine Registrierung länger als 3\u00A0Tage, erinnern wir dich per E-Mail.",
-          "Mitspielen darf, wen die Liga freigegeben hat. Darüber bekommst du eine E-Mail.",
-          "Wer sich nach der Frist registriert, steht als „Nachnominiert“ im Kader und zählt nicht zur Kadergröße.",
+          `Alle brauchen eine eigene E-Mail-Adresse und müssen mindestens ${boundBy(formatNumber(minAge), "Jahre")} alt sein.`,
+          "Wartet eine Registrierung länger als 3\u00A0Tage auf deine Antwort, erinnern wir dich per E-Mail.",
+          "Spielen darf, wen die Liga freigegeben hat. Du bekommst dann eine E-Mail.",
+          "Wer sich erst nach der Frist registriert, gilt als nachnominiert und zählt nicht zur Kadergröße.",
         ],
       },
       dates: {
-        heading: "Termin beantworten",
-        ask: "3\u00A0Wochen vor dem Spiel bekommst du eine E-Mail mit Datum, Uhrzeit, Ort und Kosten. Auf der Übersicht steht das Spiel unter „Termine“.",
-        answer: "Passt der Termin, tippe auf „Zusagen“. Passt er nicht, tippe auf „Ablehnen“ und schlag Datum und Uhrzeit vor.",
+        heading: "Termine zusagen",
+        ask: "3\u00A0Wochen vor dem Spiel bekommst du eine E-Mail mit Datum, Uhrzeit, Ort und Kosten. Das Spiel steht dann auch auf der Übersicht unter „Termine“.",
+        answer: "Passt der Termin, tippe auf „Zusagen“. Passt er nicht, tippe auf „Ablehnen“ und schlag einen anderen vor.",
         decides:
-          "Über einen Vorschlag entscheidet die Liga. Bis dahin gilt der bisherige Termin. Verlegt sie das Spiel, fragt sie beide Teams neu.",
+          "Über deinen Vorschlag entscheidet die Liga. Bis dahin gilt der alte Termin. Wird das Spiel verlegt, müssen beide Teams neu zusagen.",
         facts: [
-          "Die Antwort muss 1\u00A0Woche vor dem Spiel da sein. 3\u00A0Tage vor Ablauf erinnern wir dich.",
-          "Es gilt die erste Antwort aus deinem Team. Danach kann nur die Liga sie ändern.",
+          "Antworte spätestens 1\u00A0Woche vor dem Spiel. 3\u00A0Tage vor Ablauf der Frist erinnern wir dich.",
+          "Es zählt die erste Antwort aus deinem Team. Danach kann nur noch die Liga sie ändern.",
         ],
       },
       aufstellung: {
         heading: "Aufstellung eintragen",
         open: "Öffne das Spiel unter „Spiele“ oder auf der Übersicht unter „Aufstellungen“.",
-        place:
-          "Wähle eine Formation und tippe auf einen freien Platz, um jemanden einzusetzen. Alle anderen, die dabei sind, setzt du auf die Bank.",
-        save: "Tippe auf „Speichern“. Beim nächsten Spiel kannst du die letzte Aufstellung übernehmen.",
+        place: "Wähle eine Formation und tippe auf einen freien Platz, um ihn zu besetzen. Setze alle anderen, die dabei sind, auf die Bank.",
+        save: "Tippe auf „Speichern“. Beim nächsten Spiel kannst du diese Aufstellung übernehmen.",
         facts: [
-          "Sie muss 1\u00A0Tag vor dem Spiel stehen. Fehlt sie 2\u00A0Tage vorher noch, erinnern wir dich.",
-          "1\u00A0Stunde vor Anpfiff wird sie öffentlich. Ab dann ändert nur noch die Liga etwas.",
+          "Trag sie spätestens 1\u00A0Tag vor dem Spiel ein. Fehlt sie 2\u00A0Tage vor dem Spiel noch, erinnern wir dich.",
+          "1\u00A0Stunde vor Anpfiff wird sie öffentlich. Danach kann nur noch die Liga sie ändern.",
         ],
       },
       trouble: {
-        heading: "Wenn etwas schiefgeht",
+        heading: "Bei Problemen",
         text: (league: TextLink<Words>) =>
           [
             "Kann dein Team nicht antreten oder gibt es am Spieltag ein Problem, schreib sofort an ",
             league,
-            " oder in die WhatsApp-Gruppe deiner Gruppe.",
+            " oder in eure WhatsApp-Gruppe.",
           ] as const,
-        forfeit: "Tritt dein Team nicht an, wird das Spiel für das andere Team gewertet.",
+        forfeit: "Tritt dein Team nicht an, kann das Spiel gegen euch gewertet werden.",
       },
       questions: {
         noCode: {
           question: "Warum bekomme ich keinen Code?",
-          answer: "Schau im Spam-Ordner nach und prüfe die Adresse. Einen Code gibt es nur für die, mit der du dich bestätigt hast.",
+          answer:
+            "Schau im Spam-Ordner nach und prüfe, ob du die richtige Adresse eingegeben hast. Einen Code bekommst du nur an die Adresse, die du als Kontaktperson bestätigt hast.",
         },
         full: {
           question: "Was heißt „Der Kader ist voll“?",
-          answer: "Erst wenn du jemanden austrägst, ist wieder ein Platz frei. So lange nimmt auch der Registrierungslink niemanden an.",
+          answer: "Dein Team hat die Kadergröße erreicht. Erst wenn du jemanden austrägst, können sich wieder andere registrieren.",
         },
         noMail: {
-          question: "Was, wenn jemand die E-Mail zum Bestätigen nicht findet?",
-          answer: "Sie liegt oft im Spam-Ordner. Kommt nichts an, registriert sich die Person über den Link neu.",
+          question: "Jemand findet die E-Mail zum Bestätigen nicht. Was jetzt?",
+          answer: "Oft liegt sie im Spam-Ordner. Sonst kann sich die Person über den Link neu registrieren.",
         },
         undo: {
-          question: "Kann ich eine Absage zurücknehmen?",
-          answer: "Ja, auch nach dem Austragen. Die Person registriert sich über den Link neu, und du nimmst sie wieder auf.",
+          question: "Ich habe jemanden aus Versehen abgelehnt oder ausgetragen. Was jetzt?",
+          answer: "Die Person registriert sich über den Link neu, und du nimmst sie auf.",
         },
       },
     },
 
     spieler: {
-      lead: "Wie du in den Kader deines Teams kommst und was du danach auf der Website findest.",
+      lead: "So kommst du in den Kader deines Teams, und das findest du danach auf der Website.",
       join: {
         heading: "In den Kader kommen",
-        open: "Öffne den Registrierungslink. Du bekommst ihn von deinem Team.",
-        fill: "Fülle das Formular mit deinem Namen und deiner E-Mail-Adresse aus und schick es ab.",
+        open: "Öffne den Registrierungslink, den du von deinem Team bekommst.",
+        fill: "Fülle das Formular aus und schick es ab.",
         confirm: (days: number) =>
-          `Öffne die E-Mail „Registrierung bestätigen“ und tippe auf den Link. Dafür hast du ${boundBy(formatNumber(days), "Tage")} Zeit.`,
-        choose: "Gib dein Geburtsdatum ein, entscheide, was die Liga von dir veröffentlichen darf, und bestätige.",
-        wait: "Dein Team nimmt dich auf, und du bekommst eine E-Mail. Mitspielen darfst du, sobald die Liga dich freigegeben hat.",
+          `Öffne die E-Mail „Registrierung bestätigen“ und tippe auf den Link. Du hast dafür ${boundBy(formatNumber(days), "Tage")} Zeit.`,
+        choose: "Gib dein Geburtsdatum ein, entscheide, was die Liga von dir zeigen darf, und bestätige.",
+        wait: "Sobald dein Team dich aufgenommen hat, bekommst du eine E-Mail. Spielen darfst du, wenn die Liga dich freigegeben hat.",
         facts: (minAge: number) => [
-          `Mitspielen kannst du ab ${boundBy(formatNumber(minAge), "Jahren")}.`,
-          "Nimm deine eigene E-Mail-Adresse, nicht die deiner Eltern oder Geschwister, und in jeder Saison dieselbe.",
+          `Du musst mindestens ${boundBy(formatNumber(minAge), "Jahre")} alt sein.`,
+          "Gib deine eigene E-Mail-Adresse an, nicht die deiner Eltern oder Geschwister. Bleib in jeder Saison bei derselben.",
         ],
       },
       overview: {
         heading: "Deine Übersicht",
-        text: "Nach der Aufnahme siehst du dein Team, deine Angaben im Kader und alle Spiele mit Termin, Ergebnis und deinem Platz in der Aufstellung.",
-        calendar: "Mit „Kalender-Abo“ stehen die Spiele auch in deinem Kalender.",
+        text: "Hier siehst du dein Team, deine Angaben im Kader und alle Spiele mit Termin, Ergebnis und deinem Platz in der Aufstellung.",
+        calendar: "Mit „Kalender-Abo“ kommen die Spiele auch in deinen Kalender.",
         wrong: "Stimmen Nummer, Position oder Stufe nicht, sag deinem Team Bescheid. Es kann sie ändern.",
       },
       name: {
         heading: "Dein Name und deine Fotos",
         shown:
-          "Stimmst du zu, stehen auf der Website dein Vorname und der Anfangsbuchstabe deines Nachnamens, zum Beispiel „Mia A.“. Sonst steht dort „anonym“.",
+          "Wenn du zustimmst, stehen auf der Website dein Vorname und der Anfangsbuchstabe deines Nachnamens, zum Beispiel „Mia A.“. Wenn nicht, steht dort „anonym“.",
         apart: (link: TextLink) =>
           [
-            "Über Website und Instagram, Namen und Fotos entscheidest du einzeln. Ändern kannst du das jederzeit unter „Konto“ und „",
+            "Über deinen Namen und deine Fotos entscheidest du einzeln, jeweils für die Website und für Instagram. Das kannst du jederzeit ändern, unter „Konto“ und „",
             link,
             "“.",
           ] as const,
         team: (link: TextLink) =>
-          ["Dein Team sieht deinen ganzen Namen, aber weder deine E-Mail-Adresse noch dein Geburtsdatum. Mehr unter ", link, "."] as const,
+          [
+            "Dein Team sieht deinen vollen Namen, aber nicht deine E-Mail-Adresse und dein Geburtsdatum. Mehr dazu unter „",
+            link,
+            "“.",
+          ] as const,
       },
       questions: {
         noMail: {
-          question: "Warum kommt keine E-Mail zum Bestätigen?",
-          answer: "Schau im Spam-Ordner nach. Kommt nichts an, registriere dich über den Link neu und prüfe dabei die Adresse.",
+          question: "Ich habe keine E-Mail zum Bestätigen bekommen. Was jetzt?",
+          answer: "Schau im Spam-Ordner nach. Ist sie dort nicht, registriere dich über den Link neu und achte auf die richtige Adresse.",
         },
         noCode: {
           question: "Warum bekomme ich keinen Code?",
-          answer: "Einen Code gibt es erst, wenn du deine Registrierung bestätigt hast. Schau sonst im Spam-Ordner nach und prüfe die Adresse.",
+          answer:
+            "Schau im Spam-Ordner nach und prüfe, ob du die richtige Adresse eingegeben hast. Einen Code bekommst du erst, wenn du deine Registrierung bestätigt hast.",
         },
         link: {
-          question: "Was, wenn der Registrierungslink nicht funktioniert?",
-          answer: "Frag dein Team. Vielleicht ist die Registrierung gerade geschlossen, der Kader voll oder der Link ersetzt.",
+          question: "Der Registrierungslink funktioniert nicht. Was jetzt?",
+          answer: "Frag dein Team. Vielleicht ist der Kader voll, die Registrierung geschlossen oder der Link nicht mehr aktuell.",
         },
         leave: {
           question: "Wie lösche ich mein Konto?",
-          answer: (link: TextLink) => ["Unter „Konto“ und „", link, "“. Dein Platz im Kader endet dann sofort."] as const,
+          answer: (link: TextLink) => ["Unter „Konto“ und „", link, "“. Damit verlierst du auch sofort deinen Platz im Kader."] as const,
         },
       },
     },

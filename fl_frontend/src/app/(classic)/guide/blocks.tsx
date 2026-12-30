@@ -32,6 +32,7 @@ export const signInSection = (reader: "kontakt" | "spieler", ...after: readonly 
 
 /** Each guide's own questions, then the two both end on. */
 export const questionsSection = (...items: ComponentProps<typeof QuestionFolds>["items"]): ProseSection => ({
+  eyebrow: questions.eyebrow,
   heading: questions.heading,
   blocks: [
     {
