@@ -72,7 +72,7 @@ const link = (href: string, words: string) => (
   </NavigationLink>
 );
 
-const bar = () => document.querySelector("[aria-hidden][data-shown]");
+const bar = () => document.querySelector("[aria-hidden][data-pending]");
 
 afterEach(async () => {
   vi.useRealTimers();
@@ -94,23 +94,15 @@ describe("a navigation under `WholePages`", () => {
     expect(navigation).toHaveBeenCalledTimes(2);
   });
 
-  // The harm: a bar shown at once would flash on every fast click, which most are; one never shown says nothing.
-  it("shows the frame's bar once it has been pending 200 ms, and takes it away when the page arrives", async () => {
-    vi.useFakeTimers();
+  // The harm: a slow navigation with no sign reads as a press that did nothing.
+  it("marks the frame's bar while it is pending, until the page arrives", async () => {
     const { router } = heldRouter();
     page(router, link("/admin/spielorte", "Spielorte"));
+    expect(bar()).toBeNull();
 
     fireEvent.click(screen.getByText("Spielorte"));
-    act(() => {
-      vi.advanceTimersByTime(199);
-    });
-    expect(bar()).toBeNull();
-    act(() => {
-      vi.advanceTimersByTime(1);
-    });
     expect(bar()).not.toBeNull();
 
-    vi.useRealTimers();
     await arrive();
     expect(bar()).toBeNull();
   });

@@ -17,11 +17,10 @@ const WORDS = ADMIN_COPY.withdrawal;
 
 export const metadata = pageMetadata(ROUTES.adminWithdrawals);
 
-/**
- * Each choice is a box of its own name rather than one group's, since a posted form keeps one value per name; no league
- * read stands on this page, so the session's own judgement turns a refused reader away.
- */
-export default function WithdrawalsPage() {
+/** Each choice is a box of its own name rather than one group's, since a posted form keeps one value per name. */
+export default async function WithdrawalsPage() {
+  // No league read stands on this page, so the session's own judgement turns a refused reader away.
+  await runAdminRead(getAdminHolder);
   return (
     <QuestionPage
       title={{ route: "adminWithdrawals" }}
@@ -29,8 +28,7 @@ export default function WithdrawalsPage() {
       tone="primary"
       read={readWithdrawal}
       rules={boxRulesOf(readWithdrawal)}
-      run={enterWithdrawal}
-      holder={runAdminRead(getAdminHolder)}>
+      run={enterWithdrawal}>
       <TextField
         label={COPY.shared.emailAddress}
         name="email"

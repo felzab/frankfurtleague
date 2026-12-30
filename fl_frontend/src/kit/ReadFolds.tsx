@@ -20,7 +20,7 @@ import type { TableProps } from "./Table";
 export type FoldedCard = {
   title: Words;
   count?: number;
-  open?: true;
+  open?: boolean;
 } & ({ table: TableProps } | { parts: ReadonlyArray<{ head: Copy; content: ReactNode }> } | { empty: EmptyStateProps });
 
 // Each card keeps its own height, so one opening leaves its neighbour folded to its head rather than stretched.

@@ -3,7 +3,7 @@ import { screen } from "@testing-library/react";
 import { describe, expect, it, onTestFinished } from "vitest";
 
 import { ROUTES } from "@/core/routes";
-import { ListQueryScope, ListSpiele } from "@/kit/ListTable";
+import { ListQueryScope } from "@/kit/ListTable";
 import { serveBackend } from "@/test-support/backend";
 import { renderUnderNext } from "@/test-support/nextContexts";
 import { doubleNextRequest } from "@/test-support/nextRequest";
@@ -84,16 +84,10 @@ doubleNextRequest();
 const { default: SpielSearchPage } = await import("./page");
 
 async function found(typed: string) {
-  const page = SpielSearchPage({ params: Promise.resolve({ saison: "2027" }), searchParams: Promise.resolve({}) }) as ReactElement<
+  const page = (await SpielSearchPage({ params: Promise.resolve({ saison: "2027" }), searchParams: Promise.resolve({}) })) as ReactElement<
     ComponentProps<typeof ListPage>
   >;
-  const { list } = page.props;
-  if (list.kind !== "spiele") throw new Error("the Spielsuche lists matches");
-  const { unmount } = renderUnderNext(
-    <ListQueryScope initial={typed}>
-      <ListSpiele {...await list.content} />
-    </ListQueryScope>,
-  );
+  const { unmount } = renderUnderNext(<ListQueryScope initial={typed}>{page.props.children}</ListQueryScope>);
   onTestFinished(unmount);
   return screen.getAllByRole("link").map((card) => card.getAttribute("href"));
 }

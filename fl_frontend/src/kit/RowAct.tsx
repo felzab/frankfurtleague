@@ -50,7 +50,7 @@ export function RowAct({
           label: COPY.shared.verb[verb],
           tone: "danger",
           isBusy: isActing,
-          ...(locked === undefined ? {} : { locked }),
+          locked,
           onPress: () => setAsking(true),
         },
       ]}>

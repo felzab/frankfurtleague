@@ -10,20 +10,6 @@ import { useBoxRule } from "./HeldForm";
 import { Icon } from "./Icon";
 
 import type { Copy, Words } from "@/core/copy";
-import type { CheckboxFieldProps } from "react-aria-components/Checkbox";
-
-/** Required where its lane's rule says so: a box only a tick meets, such as a declaration, never a yes or no. */
-function BoxField(field: Omit<CheckboxFieldProps, "isReadOnly" | "isRequired">) {
-  const lock = useFieldLock(false, useBoxRule(field.name).required);
-  return (
-    <CheckboxField
-      inert={useFieldWait()}
-      {...field}
-      isReadOnly={lock.isReadOnly}
-      isRequired={lock.isRequired}
-    />
-  );
-}
 
 /** The ring goes around the box alone, so the box is its button's direct child. */
 function Box({ selected, invalid }: { selected: boolean; invalid: boolean }) {
@@ -62,15 +48,20 @@ export function Checkbox({
   defaultSelected?: boolean;
   onChange?: (isSelected: boolean) => void;
 }) {
+  // Required where its lane's rule says so: a box only a tick meets, such as a declaration, never a yes or no.
+  const lock = useFieldLock(false, useBoxRule(name).required);
   return (
-    <BoxField
+    <CheckboxField
+      inert={useFieldWait()}
       className={toggleField()}
       aria-describedby={described["aria-describedby"]}
       name={name}
       isSelected={isSelected}
       defaultSelected={defaultSelected}
       onChange={onChange}
-      isDisabled={isDisabled}>
+      isDisabled={isDisabled}
+      isReadOnly={lock.isReadOnly}
+      isRequired={lock.isRequired}>
       <CheckboxButton className={toggleRow({ in: "field" })}>
         {({ isSelected: selected, isInvalid: invalid, isRequired: required }) => (
           <>
@@ -89,6 +80,6 @@ export function Checkbox({
       <div className={toggleLine()}>
         <MessageLine description={description} />
       </div>
-    </BoxField>
+    </CheckboxField>
   );
 }

@@ -10,6 +10,7 @@ import { rowNote, rowState } from "@/features/spieler/rowChip";
 import { personName } from "@/features/spieler/spielerName";
 import { filterValue } from "@/kit/filterValue";
 import { ListPage } from "@/kit/ListPage";
+import { ListTable } from "@/kit/ListTable";
 import { pageMetadata } from "@/shared/utils/metadata";
 import { metadataFor } from "@/shared/utils/notFoundMetadata";
 
@@ -83,20 +84,6 @@ function filtersOf(rows: readonly FLSpielerAdminRow[], team: string | string[] |
   ];
 }
 
-async function readSaison(params: Props["params"], searchParams: Props["searchParams"]) {
-  const { saison } = await params;
-  // The season list is the frame's own read, so its state costs no request of its own.
-  const [answer, { saisons }] = await Promise.all([getSpielerAdmin(saison), getAdminSaisons()]);
-  if (answer === null) notFound();
-  const named = await searchParams;
-  const stateId = filterValue(named.state, STATE_OPTIONS);
-  const [team, state] = filtersOf(answer.spieler, named.team, stateId);
-  const chosen = stateId === null ? null : STATES[stateId];
-  const shown = answer.spieler.filter((row) => (team.value === null || row.team_id === team.value) && (chosen === null || chosen.holds(row)));
-  const closed = saisons.some((listed) => listed.id === saison && listed.status === "past");
-  return { saison, closed, filters: [team, state] as const, shown };
-}
-
 const HEAD: TableHead = {
   nameLabel: COPY.shared.name,
   state: { label: COPY.shared.facts.state },
@@ -108,29 +95,35 @@ const HEAD: TableHead = {
 };
 
 /** No create, since every player enters through their team's registration link. */
-export default function SpielerPage({ params, searchParams }: Props) {
-  const read = readSaison(params, searchParams);
+export default async function SpielerPage({ params, searchParams }: Props) {
+  const { saison } = await params;
+  // The season list is the frame's own read, so its state costs no request of its own.
+  const [answer, { saisons }] = await Promise.all([getSpielerAdmin(saison), getAdminSaisons()]);
+  if (answer === null) notFound();
+  const named = await searchParams;
+  const stateId = filterValue(named.state, STATE_OPTIONS);
+  const [team, state] = filtersOf(answer.spieler, named.team, stateId);
+  const chosen = stateId === null ? null : STATES[stateId];
+  const shown = answer.spieler.filter((row) => (team.value === null || row.team_id === team.value) && (chosen === null || chosen.holds(row)));
+  const closed = saisons.some((listed) => listed.id === saison && listed.status === "past");
   return (
     <ListPage
       head={{ scope: "area", title: { route: "adminSpieler" } }}
-      filters={read.then(({ filters }) => filters)}
-      list={{
-        kind: "table",
-        search: { label: COPY.kader.search },
-        head: HEAD,
-        content: read.then(({ saison, closed, filters, shown }) => ({
-          table: {
-            label: ROUTES.adminSpieler.title,
-            rows: shown.map((row) => rowOf(saison, row)),
-            empty: {
-              // A finished season registers no more players, so one holding none never had any.
-              kind: filters.some((filter) => filter.value !== null) ? "filter" : closed ? "unrecorded" : "none",
-              plural: ROUTES.adminSpieler.title,
-              glyph: "spieler",
-            } as const,
+      search={{ label: COPY.kader.search }}
+      filters={[team, state]}>
+      <ListTable
+        table={{
+          ...HEAD,
+          label: ROUTES.adminSpieler.title,
+          rows: shown.map((row) => rowOf(saison, row)),
+          empty: {
+            // A finished season registers no more players, so one holding none never had any.
+            kind: team.value !== null || stateId !== null ? "filter" : closed ? "unrecorded" : "none",
+            plural: ROUTES.adminSpieler.title,
+            glyph: "spieler",
           },
-        })),
-      }}
-    />
+        }}
+      />
+    </ListPage>
   );
 }

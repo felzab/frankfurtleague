@@ -27,7 +27,7 @@ export function CardFold({
   /** The title's heading step: the third under a section's own heading. */
   level?: 2 | 3;
   count?: number;
-  open?: true;
+  open?: boolean;
   children: ReactNode;
 }) {
   const s = card({ body: "rows", fold: true });

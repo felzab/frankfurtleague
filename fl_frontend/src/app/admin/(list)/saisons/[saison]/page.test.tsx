@@ -43,11 +43,10 @@ const { AdminOverview } = await import("./AdminOverview");
 /** The first row of one card, as the page hands it to the kit. */
 async function firstRowOf(card: FLOverviewCard) {
   served = { cards: [card], bewerbungen_saison_id: "2027" };
-  const page = AdminOverview({ saison: Promise.resolve("2027") }) as ReactElement<{
-    list: { content: Promise<{ cards: ReadonlyArray<{ rows: ReadonlyArray<CardActRowProps> }> }> };
+  const page = (await AdminOverview({ saison: "2027" })) as ReactElement<{
+    children: ReactElement<{ cards: ReadonlyArray<{ rows: ReadonlyArray<CardActRowProps> }> }>;
   }>;
-  const { cards } = await page.props.list.content;
-  return cards[0]?.rows[0];
+  return page.props.children.props.cards[0]?.rows[0];
 }
 
 /**

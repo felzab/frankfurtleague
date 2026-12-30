@@ -37,8 +37,8 @@ const NOTICE_ID = "registrierung-notice";
 const NOTICE = PUBLIC_COPY.registrierung.notice({ href: ROUTES.privacyNotice.path(), label: COPY.page.privacyNotice });
 
 /** A team's link is opened by every pupil of the class, so the page has no state of having been answered. */
-export default function RegistrierungPage({ searchParams }: Props) {
-  return <MailedPage page={searchParams.then((query) => readState(tokenOf(query)))} />;
+export default async function RegistrierungPage({ searchParams }: Props) {
+  return <MailedPage {...await readState(tokenOf(await searchParams))} />;
 }
 
 /** A repeated or an empty parameter is no link. */

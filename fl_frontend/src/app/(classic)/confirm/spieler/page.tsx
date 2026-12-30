@@ -36,8 +36,8 @@ const WORDS = SERVER_COPY.registrierungConfirmation;
 const REPLACES_ID = "replaces-earlier";
 
 /** A pupil the league already holds meets the same question as a new one, told beside the act that it replaces their earlier answer. */
-export default function RegistrierungConfirmationPage() {
-  return <MailedPage page={readState()} />;
+export default async function RegistrierungConfirmationPage() {
+  return <MailedPage {...await readState()} />;
 }
 
 function question(view: FLRegistrierungConfirmationViewValid, token: string): MailedState {

@@ -97,9 +97,9 @@ async function pageOf(held: Partial<Pick<FLTeamOverviewResponse, "spielbestaetig
   const page = (await TeamOverviewPage({ params: Promise.resolve({ team: TEAM, saison: "2027" }) } as Parameters<
     typeof TeamOverviewPage
   >[0])) as {
-    props: { list: { content: Promise<{ cards: ReadonlyArray<{ id: string; rows: Rows }>; seats: { foot: { text: ProseText } } }> } };
+    props: { children: ReactElement<{ cards: ReadonlyArray<{ id: string; rows: Rows }>; seats: { foot: { text: ProseText } } }> };
   };
-  return page.props.list.content;
+  return page.props.children.props;
 }
 
 async function rowsOf(card: string, held: Parameters<typeof pageOf>[0]): Promise<Rows> {

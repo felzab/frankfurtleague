@@ -5,6 +5,7 @@ import { dayOf, formatDate } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { getBanList } from "@/features/ban-list/queries";
 import { ListPage } from "@/kit/ListPage";
+import { ListTable } from "@/kit/ListTable";
 import { RowAct } from "@/kit/RowAct";
 import { pageMetadata } from "@/shared/utils/metadata";
 
@@ -52,25 +53,21 @@ const rowOf = (ban: FLBanListRow, holder: string): TableRow => ({
   ),
 });
 
-async function readBans(holder: Promise<string>) {
-  const [{ ban_list }, address] = await Promise.all([getBanList(), holder]);
-  return {
-    table: {
-      label: ROUTES.adminBanList.title,
-      rows: ban_list.map((ban) => rowOf(ban, address)),
-      empty: { kind: "none", plural: WORDS.plural, glyph: "banList" } as const,
-    },
-  };
-}
-
-export default function BanListPage() {
-  const holder = getAdminHolder();
-  const bans = readBans(holder);
+export default async function BanListPage() {
+  const [{ ban_list }, holder] = await Promise.all([getBanList(), getAdminHolder()]);
   return (
     <ListPage
       head={{ scope: "area", title: { route: "adminBanList" } }}
-      create={holder.then((address) => banDialog(address))}
-      list={{ kind: "table", search: { label: WORDS.search }, head: HEAD, content: bans }}
-    />
+      search={{ label: WORDS.search }}
+      create={banDialog(holder)}>
+      <ListTable
+        table={{
+          ...HEAD,
+          label: ROUTES.adminBanList.title,
+          rows: ban_list.map((ban) => rowOf(ban, holder)),
+          empty: { kind: "none", plural: WORDS.plural, glyph: "banList" },
+        }}
+      />
+    </ListPage>
   );
 }

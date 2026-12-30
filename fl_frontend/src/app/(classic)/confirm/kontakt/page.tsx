@@ -34,8 +34,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const WORDS = SERVER_COPY.kontaktConfirmation;
 
-export default function KontaktConfirmationPage() {
-  return <MailedPage page={readState()} />;
+export default async function KontaktConfirmationPage() {
+  return <MailedPage {...await readState()} />;
 }
 
 type SeatView = FLBewerbungEinwilligungViewValid | FLBewerbungEinwilligungViewSaisonPast;

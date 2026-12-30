@@ -8,15 +8,6 @@ import type { ReactElement, ReactNode } from "react";
 
 type HeroAct = { label: Copy; href: Route };
 
-export type LandingContent = {
-  /** The season, in every state. */
-  primary: HeroAct;
-  /** Applying while a window is open, the league's own page while none is. */
-  secondary: HeroAct;
-  /** The season's card. */
-  aside: ReactElement;
-};
-
 /** The space between the landing's sections, the same on every page that places them. */
 const sectionGap = tv({ base: "grid gap-12 lg:gap-16" });
 
@@ -40,31 +31,6 @@ export function SectionStack({ children }: { children: ReactNode }) {
   return <div className={sectionGap()}>{children}</div>;
 }
 
-async function Acts({ content }: { content: Promise<LandingContent> }) {
-  const { primary, secondary } = await content;
-  return (
-    <div className={hero().acts()}>
-      <Link
-        href={primary.href}
-        placement="button"
-        look="primary"
-        label={primary.label}
-      />
-      <Link
-        href={secondary.href}
-        placement="button"
-        look="secondary"
-        label={secondary.label}
-      />
-    </div>
-  );
-}
-
-async function Aside({ content }: { content: Promise<LandingContent> }) {
-  const { aside } = await content;
-  return aside;
-}
-
 /**
  * The landing's template, whose split hero writes the page's one `h1`, its tagline, over the lead and its two ways on,
  * the season's card beside them, and the page's sections under it.
@@ -72,13 +38,20 @@ async function Aside({ content }: { content: Promise<LandingContent> }) {
 export function LandingPage({
   title,
   lead,
-  content,
+  primary,
+  secondary,
+  aside,
   sections,
 }: {
   /** The tagline, the page's one heading. */
   title: Copy;
   lead: Copy;
-  content: Promise<LandingContent>;
+  /** The season, in every state. */
+  primary: HeroAct;
+  /** Applying while a window is open, the league's own page while none is. */
+  secondary: HeroAct;
+  /** The season's card. */
+  aside: ReactElement;
   sections: ReactNode;
 }) {
   const slots = hero();
@@ -88,11 +61,22 @@ export function LandingPage({
         <h1 className={slots.title()}>{title}</h1>
         <div className={slots.words()}>
           <p className={slots.lead()}>{lead}</p>
-          <Acts content={content} />
+          <div className={slots.acts()}>
+            <Link
+              href={primary.href}
+              placement="button"
+              look="primary"
+              label={primary.label}
+            />
+            <Link
+              href={secondary.href}
+              placement="button"
+              look="secondary"
+              label={secondary.label}
+            />
+          </div>
         </div>
-        <div className={slots.aside()}>
-          <Aside content={content} />
-        </div>
+        <div className={slots.aside()}>{aside}</div>
         <div className={slots.sections()}>{sections}</div>
       </div>
     </ClassicPage>

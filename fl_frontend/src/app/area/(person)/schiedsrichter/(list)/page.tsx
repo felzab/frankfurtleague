@@ -6,6 +6,6 @@ import { SchiedsrichterOverview } from "./[saison]/SchiedsrichterOverview";
 
 export const metadata = pageMetadata(ROUTES.areaSchiedsrichter);
 
-export default function SchiedsrichterPage() {
-  return <SchiedsrichterOverview saison={standardSaison("schiedsrichter")} />;
+export default async function SchiedsrichterPage() {
+  return <SchiedsrichterOverview saison={await standardSaison("schiedsrichter")} />;
 }

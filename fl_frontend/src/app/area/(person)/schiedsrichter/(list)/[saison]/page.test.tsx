@@ -79,14 +79,8 @@ type ListedRow = { id: string; href?: string; chip?: ChipProps };
 async function drawnOf(...spiele: readonly FLSchiedsrichterSpiel[]): Promise<{ open: readonly OpenRow[]; listed: readonly ListedRow[] }> {
   held.spiele = [...spiele];
   type Drawn = [ReactElement<{ rows: OpenRow[] }>, ReactElement<{ groups?: ReadonlyArray<{ spiel: ListedRow }> }>];
-  const page = SchiedsrichterOverview({ saison: Promise.resolve("2027") }) as {
-    props: { list: { content: Promise<ReactElement<{ children: Drawn }>> } };
-  };
-  const {
-    props: {
-      children: [card, list],
-    },
-  } = await page.props.list.content;
+  const page = (await SchiedsrichterOverview({ saison: "2027" })) as ReactElement<{ children: Drawn }>;
+  const [card, list] = page.props.children;
   // The games' blocks, or the empty state where there are none, which holds no `groups`.
   return { open: card.props.rows, listed: (list.props.groups ?? []).map((group) => group.spiel) };
 }
@@ -98,8 +92,8 @@ describe("the callout", () => {
     const unseen = { givable: true, schein_expires_on: null };
     const titleOf = async (saison: string | null, ...records: Held[]) => {
       held.records = records;
-      const page = SchiedsrichterOverview({ saison: Promise.resolve(saison) }) as { props: { callout: Promise<CalloutProps | null> } };
-      return (await page.props.callout)?.title;
+      const page = (await SchiedsrichterOverview({ saison })) as ReactElement<{ callout: CalloutProps | null }>;
+      return page.props.callout?.title;
     };
 
     const { schein } = SERVER_COPY.area.schiedsrichter;

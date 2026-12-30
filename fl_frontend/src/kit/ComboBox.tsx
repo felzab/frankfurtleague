@@ -54,7 +54,6 @@ function MissingMark() {
 /** Pick one of many records by typing part of its name, a record the list lacks created from its last entry. */
 export function ComboBox({
   label,
-  labelHidden = false,
   description,
   consequence,
   options,
@@ -68,8 +67,6 @@ export function ComboBox({
   onChange,
 }: {
   label: Words;
-  /** Whether the label names the field to a screen reader alone, the place around it naming it on the screen. */
-  labelHidden?: boolean;
   description?: Copy;
   consequence?: Copy;
   options: readonly Option[];
@@ -94,7 +91,6 @@ export function ComboBox({
     <AriaComboBox
       inert={useFieldWait()}
       className={fieldRoot()}
-      aria-label={labelHidden ? textOf(label) : undefined}
       name={name}
       // The form receives the chosen record's id, not the text typed to find it, unless the text is the answer.
       formValue="key"
@@ -118,13 +114,11 @@ export function ComboBox({
       isRequired={lock.isRequired}
       isDisabled={isDisabled}
       isReadOnly={lock.isReadOnly}>
-      {!labelHidden && (
-        <FieldLabel
-          label={label}
-          isRequired={lock.isRequired}
-          isLocked={lock.isMarked}
-        />
-      )}
+      <FieldLabel
+        label={label}
+        isRequired={lock.isRequired}
+        isLocked={lock.isMarked}
+      />
       <Group
         data-kit-focus="field"
         className={fieldFrame({ width: "standard", inset: "start", layout: "group" })}>

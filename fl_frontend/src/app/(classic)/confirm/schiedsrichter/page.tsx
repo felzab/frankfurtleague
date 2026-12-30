@@ -30,8 +30,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const WORDS = SERVER_COPY.schiedsrichterConfirmation;
 
-export default function SchiedsrichterConfirmationPage() {
-  return <MailedPage page={readState()} />;
+export default async function SchiedsrichterConfirmationPage() {
+  return <MailedPage {...await readState()} />;
 }
 
 const readState = cache(async (): Promise<MailedState> => {

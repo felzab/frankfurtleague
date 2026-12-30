@@ -31,8 +31,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const WORDS = SERVER_COPY.addressChange;
 
-export default function AddressChangeConfirmationPage() {
-  return <MailedPage page={readState()} />;
+export default async function AddressChangeConfirmationPage() {
+  return <MailedPage {...await readState()} />;
 }
 
 const readState = cache(async (): Promise<MailedState> => {

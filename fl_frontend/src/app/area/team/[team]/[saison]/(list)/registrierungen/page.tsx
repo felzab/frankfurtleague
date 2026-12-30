@@ -89,41 +89,22 @@ const EMPTY = {
   glyph: "registrierungen",
 } as const;
 
-async function readRegistrierungen(params: Props["params"]) {
+export default async function RegistrierungenPage({ params }: Props) {
   const seats = await requireTeamSeats(params, address);
-  return { ...(await registrierungenOf(seats[0])), barred: signatoryLock(seats) };
-}
-
-async function drawn(read: ReturnType<typeof readRegistrierungen>) {
-  const { kader_room, invitation_token, registrierungen, barred } = await read;
-  return {
-    drawn: (
+  const { kader_room, invitation_token: token, registrierungen } = await registrierungenOf(seats[0]);
+  const barred = signatoryLock(seats);
+  return (
+    <ListPage
+      head={{ scope: "area", title: { route: "teamRegistrierungen" } }}
+      count={AREA_COPY.team.kaderCount(kader_room.size, kader_room.cap)}
+      search={{ label: AREA_COPY.team.registrierung.search }}
+      copy={token === null ? null : { label: WORDS.copyLink, text: registrierungLinkTo(new URL(frontend_config.AUTH_URL).origin, token) }}>
       <RegistrierungTable
         head={HEAD}
         rows={registrierungen.map((row) => rowOf(row, barred))}
         // Only the league makes a team's registration link.
-        empty={kader_room.size === 0 && invitation_token === null ? { ...EMPTY, line: WORDS.linkFromLeague(KONTAKT_LINK) } : EMPTY}
+        empty={kader_room.size === 0 && token === null ? { ...EMPTY, line: WORDS.linkFromLeague(KONTAKT_LINK) } : EMPTY}
       />
-    ),
-  };
-}
-
-export default function RegistrierungenPage({ params }: Props) {
-  // One read for the count and the rows, so a missing seat is turned away once.
-  const read = readRegistrierungen(params);
-  return (
-    <ListPage
-      head={{ scope: "area", title: { route: "teamRegistrierungen" } }}
-      count={read.then(({ kader_room }) => AREA_COPY.team.kaderCount(kader_room.size, kader_room.cap))}
-      copy={read.then(({ invitation_token: token }) =>
-        token === null ? null : { label: WORDS.copyLink, text: registrierungLinkTo(new URL(frontend_config.AUTH_URL).origin, token) },
-      )}
-      list={{
-        kind: "table",
-        search: { label: AREA_COPY.team.registrierung.search },
-        head: HEAD,
-        content: drawn(read),
-      }}
-    />
+    </ListPage>
   );
 }

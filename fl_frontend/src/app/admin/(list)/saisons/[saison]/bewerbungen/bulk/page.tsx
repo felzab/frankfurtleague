@@ -23,39 +23,31 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 /** Oldest first, as the applications came in. */
-async function readRun(params: Props["params"]) {
+export default async function BulkAcceptPage({ params }: Props) {
   const { saison } = await params;
   const read = await getBewerbungenOfSaison(saison);
   if (read === null) notFound();
-  // An acceptance enters its club, which the write does in a planned season alone, so no card of another is offered.
-  if (read.saison.status !== "future") {
-    return (
-      <RailCardBody
-        card={{
-          tone: "info",
-          title: ADMIN_COPY.onlyPlanned,
-          next: { label: ADMIN_COPY.bewerbung.toTeams, href: ROUTES.adminTeams.path(saison) },
-        }}
-        scope="area"
-      />
-    );
-  }
   return (
-    <BulkAccept
-      saison={saison}
-      rows={read.bewerbungen.filter((row) => standingOf(row) === "complete").toReversed()}
-      gruppen={read.saison.gruppen}
-      taken={read.saison.taken}
-      rules={boxRulesOf(acceptBewerbung)}
-    />
-  );
-}
-
-export default function BulkAcceptPage({ params }: Props) {
-  return (
-    <StepsPage
-      title={{ route: "adminBewerbungenBulk" }}
-      steps={readRun(params)}
-    />
+    <StepsPage title={{ route: "adminBewerbungenBulk" }}>
+      {/* An acceptance enters its club, which the write does in a planned season alone, so no card of another is offered. */}
+      {read.saison.status === "future" ? (
+        <BulkAccept
+          saison={saison}
+          rows={read.bewerbungen.filter((row) => standingOf(row) === "complete").toReversed()}
+          gruppen={read.saison.gruppen}
+          taken={read.saison.taken}
+          rules={boxRulesOf(acceptBewerbung)}
+        />
+      ) : (
+        <RailCardBody
+          card={{
+            tone: "info",
+            title: ADMIN_COPY.onlyPlanned,
+            next: { label: ADMIN_COPY.bewerbung.toTeams, href: ROUTES.adminTeams.path(saison) },
+          }}
+          scope="area"
+        />
+      )}
+    </StepsPage>
   );
 }

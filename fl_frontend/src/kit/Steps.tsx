@@ -34,24 +34,8 @@ const steps = tv({
   },
 });
 
-async function Band({ band }: { band: Promise<StepsBand> }) {
-  const slots = steps();
-  const { open, sentence, act } = await band;
-  return (
-    <div className={slots.band()}>
-      <p className={slots.sentence()}>{sentence}</p>
-      <Link
-        href={act.href}
-        placement="button"
-        look={open ? "primary" : "secondary"}
-        label={act.label}
-      />
-    </div>
-  );
-}
-
 /** How a school joins: the numbered steps, then the band with the application window's state. */
-export function Steps({ items, band }: { items: readonly Step[]; band: Promise<StepsBand> }) {
+export function Steps({ items, band }: { items: readonly Step[]; band: StepsBand }) {
   const slots = steps();
   return (
     <>
@@ -74,7 +58,15 @@ export function Steps({ items, band }: { items: readonly Step[]; band: Promise<S
           ))}
         </ol>
       </BlockBox>
-      <Band band={band} />
+      <div className={slots.band()}>
+        <p className={slots.sentence()}>{band.sentence}</p>
+        <Link
+          href={band.act.href}
+          placement="button"
+          look={band.open ? "primary" : "secondary"}
+          label={band.act.label}
+        />
+      </div>
     </>
   );
 }

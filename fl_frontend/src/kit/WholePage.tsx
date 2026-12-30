@@ -2,7 +2,7 @@
 
 // Imports no kit module but `tv` and `LeaveGuard`, which import none: every kit link comes from here, so any other kit
 // import could close a cycle, whose module would then be read before it is defined.
-import { createContext, startTransition, useContext, useEffect, useOptimistic, useState } from "react";
+import { createContext, startTransition, useContext, useOptimistic, useState } from "react";
 import NextLink from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -22,8 +22,6 @@ type NavigateOptions = { replace?: boolean; scroll?: boolean };
 type Navigation = {
   /** The address a client navigation is on its way to, from the press until the render that commits its page. */
   pending: Pending | null;
-  /** Whether the pending navigation has lasted `SHOWN_AFTER`, from when the sign shows until the commit. */
-  shown: boolean;
   navigate: (href: string, options?: NavigateOptions) => void;
   /** The last page of an area a client navigation left, its query kept, where Konto leads back to; gone after a reload. */
   leftArea: string | null;
@@ -33,9 +31,6 @@ type Navigation = {
 const AREAS = [ROUTES.admin.path(), ROUTES.area.path()];
 
 const inArea = (path: string) => AREAS.some((area) => path === area || path.startsWith(`${area}/`));
-
-/** How long a navigation is pending before its sign shows, so the fast ones, most of them, show nothing. */
-const SHOWN_AFTER = 200;
 
 const NavigationContext = createContext<Navigation | null>(null);
 
@@ -63,7 +58,6 @@ export function WholePages({ children }: { children: ReactNode }) {
   const [pending, setPending] = useOptimistic<Pending | null>(null);
   // Held here, since the server rendering Konto knows only where the person's landing leads.
   const [leftArea, setLeftArea] = useState<string | null>(null);
-  const shown = useShownAfterDelay(pending !== null);
   const navigate = (href: string, { replace = false, scroll = true }: NavigateOptions = {}) => {
     const next = pendingTo(href);
     // A second press of the address already on its way asks nothing new of the server.
@@ -76,24 +70,7 @@ export function WholePages({ children }: { children: ReactNode }) {
       else router.push(href, { scroll });
     });
   };
-  return <NavigationContext value={{ pending, shown, navigate, leftArea }}>{children}</NavigationContext>;
-}
-
-/**
- * Whether `on` has held for `SHOWN_AFTER`: one timer from the moment it turns on, which a second navigation superseding
- * the first leaves running, so the sign never gaps; off the moment `on` is.
- */
-function useShownAfterDelay(on: boolean) {
-  const [waited, setWaited] = useState(false);
-  useEffect(() => {
-    if (!on) return;
-    const timer = window.setTimeout(() => setWaited(true), SHOWN_AFTER);
-    return () => {
-      window.clearTimeout(timer);
-      setWaited(false);
-    };
-  }, [on]);
-  return on && waited;
+  return <NavigationContext value={{ pending, navigate, leftArea }}>{children}</NavigationContext>;
 }
 
 /**
@@ -140,8 +117,9 @@ export function usePendingQuery(): URLSearchParams | null {
 }
 
 const bar = tv({
-  // Never pressed and never read: the page under it stays the one to press, and the sign is a visual one alone.
-  base: "pointer-events-none fixed inset-x-0 z-20 h-0.75 overflow-hidden opacity-0 data-shown:opacity-100 data-shown:transition-opacity data-shown:duration-(--motion-in)",
+  // Never pressed and never read: the page under it stays the one to press, and the sign is a visual one alone. It waits
+  // out the fast navigations, most of them, and goes at once, since the transition stands on the pending bar alone.
+  base: "group pointer-events-none fixed inset-x-0 z-20 h-0.75 overflow-hidden opacity-0 data-pending:opacity-100 data-pending:transition-opacity data-pending:delay-200 data-pending:duration-(--motion-in)",
   variants: {
     // At the top edge of the page area, under the band on a phone and under the title strip beside the rail on desktop,
     // its start following the rail's width as it collapses; under the classic header.
@@ -154,20 +132,19 @@ const bar = tv({
 
 /**
  * The one sign that a navigation is under way: a thin bar at the top of the page area, which each frame places once,
- * outside every link and every scroll box. It shows once a navigation has been pending `SHOWN_AFTER`, fading in where
- * motion is welcome and at once where it is not, and goes in the render that commits the new page. Where motion is
- * welcome a segment crosses it (`kit-navigation`, in the tokens); where it is not the whole bar pulses, since a
+ * outside every link and every scroll box. It fades in where motion is welcome and shows at once where it is not, and goes in the
+ * render that commits the new page. Where motion is welcome a segment crosses it (`kit-navigation`, in the tokens); where it is not the whole bar pulses, since a
  * loading sign never stops. Its segment is the brand green, which keeps 4.5:1 on every ground of the page in both
  * themes.
  */
 export function NavigationBar({ placement }: { placement: "rail" | "classic" }) {
-  const { shown } = useNavigation("NavigationBar");
+  const { pending } = useNavigation("NavigationBar");
   return (
     <span
       aria-hidden
-      data-shown={shown || undefined}
+      data-pending={pending !== null || undefined}
       className={bar({ placement })}>
-      <span className="block h-full w-1/3 animate-[kit-navigation_1.2s_ease-in-out_infinite] rounded-full bg-brand motion-reduce:w-full motion-reduce:animate-pulse" />
+      <span className="block h-full w-1/3 rounded-full bg-brand group-data-pending:animate-[kit-navigation_1.2s_ease-in-out_infinite] motion-reduce:w-full motion-reduce:group-data-pending:animate-pulse" />
     </span>
   );
 }

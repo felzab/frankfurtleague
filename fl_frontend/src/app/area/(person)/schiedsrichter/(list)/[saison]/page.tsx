@@ -13,6 +13,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return metadataFor(spieleOf(saison), () => pageMetadata(ROUTES.schiedsrichterOverview, ROUTES.schiedsrichterOverview.path(saison)));
 }
 
-export default function SchiedsrichterOverviewPage({ params }: Props) {
-  return <SchiedsrichterOverview saison={params.then(({ saison }) => saison)} />;
+export default async function SchiedsrichterOverviewPage({ params }: Props) {
+  return <SchiedsrichterOverview saison={(await params).saison} />;
 }

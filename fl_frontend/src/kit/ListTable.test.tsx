@@ -337,7 +337,7 @@ describe("the Spielsuche's matches", () => {
     render(
       <Searched>
         <ListSpiele
-          spiele={[spiel("s1", "Ahorn", "Kastanie", "Sportplatz Ahornweg Anna Ahrens"), spiel("s2", "Birke", "Linde", "Kunstrasen Eichenhain")]}
+          items={[spiel("s1", "Ahorn", "Kastanie", "Sportplatz Ahornweg Anna Ahrens"), spiel("s2", "Birke", "Linde", "Kunstrasen Eichenhain")]}
           empty={{ kind: "none", plural: COPY.page.spiele }}
         />
       </Searched>,
@@ -367,7 +367,7 @@ describe("Teams' tiles", () => {
     render(
       <Searched>
         <ListTiles
-          tiles={[tile("1", "Elisabethenschule", "ELS"), tile("2", "Birken-Schule", "BKS")]}
+          items={[tile("1", "Elisabethenschule", "ELS"), tile("2", "Birken-Schule", "BKS")]}
           empty={{ kind: "none", plural: COPY.page.teams }}
         />
       </Searched>,

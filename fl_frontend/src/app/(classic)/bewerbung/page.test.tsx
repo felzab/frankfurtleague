@@ -34,7 +34,7 @@ doubleNextRequest();
 const { default: BewerbungRootPage } = await import("./page");
 
 async function state(): Promise<MailedState> {
-  return (BewerbungRootPage() as ReactElement<{ page: Promise<MailedState> }>).props.page;
+  return ((await BewerbungRootPage()) as ReactElement<MailedState>).props;
 }
 
 // The harm: the footer's one way to applying leads every visitor here, so an address that showed no form while a window

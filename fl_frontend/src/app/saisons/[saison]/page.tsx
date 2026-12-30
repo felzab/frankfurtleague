@@ -25,32 +25,25 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   );
 }
 
-export default function SaisonPage({ params }: Props) {
-  return (
-    <ListPage
-      head={{ scope: "saison", title: { route: "saison" } }}
-      list={{ kind: "drawn", content: readLine(params) }}
-    />
-  );
-}
-
-async function readLine(params: Props["params"]) {
+export default async function SaisonPage({ params }: Props) {
   const id = await resolveListedSaisonParam(params);
   const [stages, spielplan, teams] = await Promise.all([getStages(id), getSpielplan(id), getSaisonTeams(id)]);
   if (stages === null) notFound();
   // The countdown reads the clock, which Next refuses in a prerender even after the address is known.
   await connection();
   return (
-    <StageLine
-      label={COPY.shared.saisonName(id)}
-      {...lineOf({
-        id,
-        stages,
-        spieltage: spielplan?.spieltage ?? [],
-        // A planned season answers its clubs' read as missing, which the stage line says as such.
-        teams: teams?.teams ?? null,
-        underway: Date.parse(countdownTarget(stages.starts_at, stages.opening_spiel)) <= now().getTime(),
-      })}
-    />
+    <ListPage head={{ scope: "saison", title: { route: "saison" } }}>
+      <StageLine
+        label={COPY.shared.saisonName(id)}
+        {...lineOf({
+          id,
+          stages,
+          spieltage: spielplan?.spieltage ?? [],
+          // A planned season answers its clubs' read as missing, which the stage line says as such.
+          teams: teams?.teams ?? null,
+          underway: Date.parse(countdownTarget(stages.starts_at, stages.opening_spiel)) <= now().getTime(),
+        })}
+      />
+    </ListPage>
   );
 }

@@ -21,25 +21,20 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   );
 }
 
-export default function KoRundePage({ params }: Props) {
-  return (
-    <ListPage
-      head={{ scope: "saison", title: { route: "kORunde" } }}
-      list={{ kind: "drawn", content: readTree(params) }}
-    />
-  );
-}
-
-async function readTree(params: Props["params"]) {
+export default async function KoRundePage({ params }: Props) {
   const read = await getKoRunde(await resolveListedSaisonParam(params));
   const tree = treeOf(read?.spieltage ?? []);
-  return tree === null ? (
-    <EmptyBox
-      kind="none"
-      plural={COPY.shared.kORunde}
-      glyph="kORunde"
-    />
-  ) : (
-    <BracketTree {...tree} />
+  return (
+    <ListPage head={{ scope: "saison", title: { route: "kORunde" } }}>
+      {tree === null ? (
+        <EmptyBox
+          kind="none"
+          plural={COPY.shared.kORunde}
+          glyph="kORunde"
+        />
+      ) : (
+        <BracketTree {...tree} />
+      )}
+    </ListPage>
   );
 }

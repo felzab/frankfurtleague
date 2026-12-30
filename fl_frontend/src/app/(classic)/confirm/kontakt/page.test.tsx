@@ -43,8 +43,8 @@ async function stateFor(served: View): Promise<MailedState> {
   view = served;
   // The link as the proxy left it: its token in the page's cookie.
   arriveWith({ cookie: "mailed_link=tok" });
-  const page = KontaktConfirmationPage() as ReactElement<{ page: Promise<MailedState> }>;
-  return page.props.page;
+  const page = (await KontaktConfirmationPage()) as ReactElement<MailedState>;
+  return page.props;
 }
 
 // The harm: a link opened again offers no press, so the end it shows is the only account of what the person did, and an

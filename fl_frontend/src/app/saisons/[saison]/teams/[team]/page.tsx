@@ -53,11 +53,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   );
 }
 
-export default function TeamPage({ params }: Props) {
+export default async function TeamPage({ params }: Props) {
   return (
     <ReadPage
       scope="saison"
-      record={readRecord(params)}
+      {...await readRecord(params)}
     />
   );
 }

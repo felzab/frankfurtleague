@@ -31,8 +31,8 @@ async function stateFor(served: View): Promise<MailedState> {
   view = served;
   // The link as the proxy left it: its token in the page's cookie.
   arriveWith({ cookie: "mailed_link=tok" });
-  const page = AddressChangeConfirmationPage() as ReactElement<{ page: Promise<MailedState> }>;
-  return page.props.page;
+  const page = (await AddressChangeConfirmationPage()) as ReactElement<MailedState>;
+  return page.props;
 }
 
 // A link opened again after its answer offers no press the backend could refuse, so the end it shows is the only

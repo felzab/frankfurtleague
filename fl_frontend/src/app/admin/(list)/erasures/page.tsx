@@ -13,17 +13,16 @@ import { eraseAddress, readErasureCounts } from "./erasureActs";
 export const metadata = pageMetadata(ROUTES.adminErasures);
 
 /** No league read stands on this page, so the session's own judgement turns a refused reader away. */
-export default function ErasuresPage() {
+export default async function ErasuresPage() {
   return (
     <QuestionPage
       title={{ route: "adminErasures" }}
       verb="delete"
       tone="danger"
-      touch
+      touch={{ holder: await runAdminRead(getAdminHolder) }}
       read={readErasureCounts}
       rules={boxRulesOf(readErasureCounts)}
-      run={eraseAddress}
-      holder={runAdminRead(getAdminHolder)}>
+      run={eraseAddress}>
       <TextField
         label={COPY.shared.emailAddress}
         name="email"

@@ -139,8 +139,6 @@ export type TableProps = {
 /** A table's heads, its columns and how its cells set, which a page states once, beside the rows it reads. */
 export type TableHead = Pick<TableProps, "nameLabel" | "state" | "columns" | "stack" | "wide">;
 
-export type TableBody = Omit<TableProps, keyof TableHead>;
-
 /**
  * The table's look, the list's own width picking its rows' form, since the rail resizes the box under one viewport;
  * stacked, several lines are what no table row can be, so the table is a grid there and its rows subgrids.

@@ -41,24 +41,24 @@ const change = (address: string, effective_from: string | null, holder: FLAddres
 
 type Drawn = {
   props: {
-    side: Promise<ListCreate>;
-    create: Promise<ListCreate>;
-    list: { content: Promise<ReactElement<{ cards: readonly FoldedCard[] }>> };
+    side: ListCreate;
+    create: ListCreate;
+    children: ReactElement<{ cards: readonly FoldedCard[] }>;
   };
 };
 
 async function read(grants: readonly FLGrantRow[], changes: readonly FLAddressChangeAdminOpen[] = []) {
   state.grants = [...grants];
   state.changes = [...changes];
-  const { props } = AdministratorsPage() as unknown as Drawn;
-  const { cards } = (await props.list.content).props;
+  const { props } = (await AdministratorsPage()) as unknown as Drawn;
+  const { cards } = props.children.props;
   const tableOf = (title: string) => {
     const card = cards.find((one) => one.title === title);
     return card !== undefined && "table" in card ? card.table : undefined;
   };
   return {
-    side: await props.side,
-    create: await props.create,
+    side: props.side,
+    create: props.create,
     cards: cards.map(({ title, count }) => ({ title, count })),
     active: tableOf(COPY.shared.state.active)?.rows ?? [],
     waiting: tableOf(ADMIN_COPY.administrators.pending)?.rows ?? [],

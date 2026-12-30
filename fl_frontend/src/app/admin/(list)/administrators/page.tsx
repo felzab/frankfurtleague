@@ -211,34 +211,6 @@ const tableOf = (label: Copy, head: Pick<TableProps, "columns" | "state" | "empt
   rows,
 });
 
-async function foldsOf(access: Promise<Access>) {
-  const read = await access;
-  const waiting = waitingRows(read);
-  return (
-    <ReadFolds
-      column
-      cards={[
-        {
-          title: COPY.shared.state.active,
-          count: read.active.length,
-          open: true,
-          table: tableOf(
-            ROUTES.adminAdministrators.title,
-            { columns: HEAD.columns, state: HEAD.state, empty: EMPTY },
-            read.active.map((grant) => activeRow(grant, read)),
-          ),
-        },
-        {
-          title: WORDS.pending,
-          count: waiting.length,
-          ...(waiting.length > 0 ? { open: true } : {}),
-          table: tableOf(WORDS.pending, { columns: [], empty: { kind: "clear" } }, waiting),
-        },
-      ]}
-    />
-  );
-}
-
 function addOf({ reader, readerIsOwner }: Access): ListCreate {
   if (!readerIsOwner) return { ...ADD_FACE, children: null, locked: WORDS.ownerOnly };
   return {
@@ -288,14 +260,35 @@ function handoverOf({ reader, readerIsOwner, active }: Access): ListCreate {
 }
 
 /** An administrator sees the owner's acts locked with their reason, so every reader's page stands in one shape. */
-export default function AdministratorsPage() {
-  const access = readAccess();
+export default async function AdministratorsPage() {
+  const read = await readAccess();
+  const waiting = waitingRows(read);
   return (
     <ListPage
       head={{ scope: "area", title: { route: "adminAdministrators" } }}
-      side={access.then(handoverOf)}
-      create={access.then(addOf)}
-      list={{ kind: "drawn", content: foldsOf(access) }}
-    />
+      side={handoverOf(read)}
+      create={addOf(read)}>
+      <ReadFolds
+        column
+        cards={[
+          {
+            title: COPY.shared.state.active,
+            count: read.active.length,
+            open: true,
+            table: tableOf(
+              ROUTES.adminAdministrators.title,
+              { ...HEAD, empty: EMPTY },
+              read.active.map((grant) => activeRow(grant, read)),
+            ),
+          },
+          {
+            title: WORDS.pending,
+            count: waiting.length,
+            open: waiting.length > 0,
+            table: tableOf(WORDS.pending, { columns: [], empty: { kind: "clear" } }, waiting),
+          },
+        ]}
+      />
+    </ListPage>
   );
 }

@@ -22,7 +22,6 @@ import { readLanding, stateOf } from "./landing";
 import { OrganisersSection, PillarsSection, SaisonSection } from "./LeagueSections";
 
 import type { FLBewerbungWindow, FLLandingResponse } from "@/core/generated/client/types";
-import type { LandingContent } from "@/kit/LandingPage";
 import type { ComponentProps, ReactElement, ReactNode } from "react";
 import type { LandingSaison } from "./landing";
 
@@ -47,12 +46,6 @@ const DOORS = {
   },
 } satisfies Pick<ComponentProps<typeof Doors>, "eyebrow" | "more" | "question">;
 
-/** The landing's read, on a request: the countdown seeds from the server's clock, and the build reaches no backend. */
-async function readOnRequest(): Promise<FLLandingResponse> {
-  await connection();
-  return readLanding();
-}
-
 function asideOf(saison: LandingSaison | null, window: FLBewerbungWindow | null): ReactElement {
   if (saison === null) {
     return window === null ? (
@@ -75,8 +68,7 @@ function asideOf(saison: LandingSaison | null, window: FLBewerbungWindow | null)
   );
 }
 
-async function heroOf(read: Promise<FLLandingResponse>): Promise<LandingContent> {
-  const { saison, bewerbung_window: window } = await read;
+function heroOf({ saison, bewerbung_window: window }: FLLandingResponse) {
   return {
     primary:
       saison === null
@@ -87,8 +79,7 @@ async function heroOf(read: Promise<FLLandingResponse>): Promise<LandingContent>
   };
 }
 
-async function bandOf(read: Promise<FLLandingResponse>): ComponentProps<typeof Steps>["band"] {
-  const { bewerbung_window: window, bewerbung_opens_on: opensOn } = await read;
+function bandOf({ bewerbung_window: window, bewerbung_opens_on: opensOn }: FLLandingResponse): ComponentProps<typeof Steps>["band"] {
   if (window !== null) {
     return {
       open: true,
@@ -100,8 +91,7 @@ async function bandOf(read: Promise<FLLandingResponse>): ComponentProps<typeof S
   return { open: false, sentence: STAGE.bewerbungClosed, act: ABOUT };
 }
 
-async function FiguresSection({ read }: { read: Promise<FLLandingResponse> }) {
-  const { counts } = await read;
+function FiguresSection({ counts }: Pick<FLLandingResponse, "counts">) {
   if (counts.count_saisons === 0) return null;
   return (
     <LandingSection
@@ -120,8 +110,7 @@ async function FiguresSection({ read }: { read: Promise<FLLandingResponse> }) {
   );
 }
 
-async function DoorsSection({ read }: { read: Promise<FLLandingResponse> }) {
-  const { bewerbung_window: window } = await read;
+function DoorsSection({ window }: { window: FLBewerbungWindow | null }) {
   return (
     <Doors
       {...DOORS}
@@ -140,8 +129,7 @@ async function DoorsSection({ read }: { read: Promise<FLLandingResponse> }) {
   );
 }
 
-async function SchoolsSection({ read }: { read: Promise<FLLandingResponse> }) {
-  const { saison } = await read;
+function SchoolsSection({ saison }: Pick<FLLandingResponse, "saison">) {
   if (saison === null || saison.teams.length === 0) return null;
   return (
     <LandingSection
@@ -160,7 +148,7 @@ async function SchoolsSection({ read }: { read: Promise<FLLandingResponse> }) {
   );
 }
 
-function sectionsOf(read: Promise<FLLandingResponse>): ReactNode {
+function sectionsOf(read: FLLandingResponse): ReactNode {
   return (
     <>
       <PillarsSection />
@@ -179,7 +167,7 @@ function sectionsOf(read: Promise<FLLandingResponse>): ReactNode {
         />
       </LandingSection>
       <SaisonSection />
-      <FiguresSection read={read} />
+      <FiguresSection counts={read.counts} />
       <OrganisersSection more={ABOUT} />
       <LandingSection
         eyebrow={words.sponsors.eyebrow}
@@ -187,21 +175,23 @@ function sectionsOf(read: Promise<FLLandingResponse>): ReactNode {
         more={{ label: COPY.page.sponsors, href: ROUTES.sponsors.path() }}>
         <SponsorTiles sponsors={SPONSORS} />
       </LandingSection>
-      <DoorsSection read={read} />
-      <SchoolsSection read={read} />
+      <DoorsSection window={read.bewerbung_window} />
+      <SchoolsSection saison={read.saison} />
     </>
   );
 }
 
-export default function HomePage() {
-  const read = readOnRequest();
+export default async function HomePage() {
+  // On a request alone: the countdown seeds from the server's clock, and the build reaches no backend.
+  await connection();
+  const read = await readLanding();
   return (
     <>
       <OrganizationJsonLd />
       <LandingPage
         title={words.tagline}
         lead={words.lead}
-        content={heroOf(read)}
+        {...heroOf(read)}
         sections={sectionsOf(read)}
       />
     </>

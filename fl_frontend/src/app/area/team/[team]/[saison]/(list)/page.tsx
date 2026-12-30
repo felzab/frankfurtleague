@@ -22,6 +22,7 @@ import { getTeamOverview } from "@/features/teams/queries";
 import { Button } from "@/kit/Button";
 import { actLabel } from "@/kit/dialogAct";
 import { ListPage } from "@/kit/ListPage";
+import { OverviewCards } from "@/kit/OverviewCards";
 import { PressAct } from "@/kit/PressAct";
 import { CONFIRMED_CHIP, DECLINED_CHIP, EXPIRED_CHIP, UNCONFIRMED_CHIP } from "@/kit/stateChips";
 import { StatusPage } from "@/kit/StatusPage";
@@ -45,6 +46,7 @@ import type {
 import type { TeamSeat } from "@/features/roles/personGuards";
 import type { CardActRowProps } from "@/kit/Card";
 import type { Metadata } from "next";
+import type { ComponentProps } from "react";
 
 type Props = PageProps<"/area/team/[team]/[saison]">;
 
@@ -209,7 +211,7 @@ function seatRow(seat: FLTeamSeat) {
       };
 }
 
-async function readOverview(params: Props["params"]) {
+async function readOverview(params: Props["params"]): Promise<ComponentProps<typeof OverviewCards>> {
   const seats = await requireTeamSeats(params, address);
   const [seat] = seats;
   const { team_id: team, saison_id: saison } = seat;
@@ -235,7 +237,7 @@ async function readOverview(params: Props["params"]) {
         id: "registrierungen",
         title: TITLES.registrierungen,
         href: ROUTES.teamRegistrierungen.path(team, saison),
-        ...(nominees === undefined ? {} : { line: nominees }),
+        line: nominees,
         rows: read.registrierungen.map(registrierungRow),
       },
     ],
@@ -277,9 +279,8 @@ export default async function TeamOverviewPage({ params }: Props) {
     );
   }
   return (
-    <ListPage
-      head={{ scope: "area", title: { route: "teamOverview" } }}
-      list={{ kind: "cards", content: readOverview(params) }}
-    />
+    <ListPage head={{ scope: "area", title: { route: "teamOverview" } }}>
+      <OverviewCards {...await readOverview(params)} />
+    </ListPage>
   );
 }

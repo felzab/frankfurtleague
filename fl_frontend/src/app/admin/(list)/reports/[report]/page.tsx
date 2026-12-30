@@ -119,11 +119,11 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
   };
 }
 
-export default function ReportPage({ params }: Props) {
+export default async function ReportPage({ params }: Props) {
   return (
     <ReadPage
       scope="area"
-      record={readRecord(params)}
+      {...await readRecord(params)}
     />
   );
 }

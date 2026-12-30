@@ -52,8 +52,7 @@ function More({ more }: { more: PrivacyMore }) {
   );
 }
 
-async function MailedBody({ page }: { page: Promise<MailedState> }) {
-  const props = await page;
+function MailedBody(props: MailedState) {
   switch (props.state) {
     case "end":
       return (
@@ -95,15 +94,12 @@ async function MailedBody({ page }: { page: Promise<MailedState> }) {
   }
 }
 
-/**
- * The one shape of the pages a mail opens and of the application's address naming no season, whose state is a function
- * of the page's read, so the page arrives whole with it.
- */
-export function MailedPage({ page }: { page: Promise<MailedState> }) {
+/** The one shape of the pages a mail opens and of the application's address naming no season. */
+export function MailedPage(page: MailedState) {
   return (
     // Outermost, so the state a done answer's re-render reads never takes the end.
     <OneShotEnd>
-      <MailedBody page={page} />
+      <MailedBody {...page} />
     </OneShotEnd>
   );
 }

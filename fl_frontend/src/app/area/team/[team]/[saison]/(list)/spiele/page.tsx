@@ -51,41 +51,32 @@ function openOn(spiel: FLTeamPanelSpiel): ChipProps | undefined {
   return spielbestaetigung === "expired" ? EXPIRED_CHIP : undefined;
 }
 
-async function readSpiele(params: Props["params"]) {
+export default async function TeamSpielePage({ params }: Props) {
   const [seat] = await requireTeamSeats(params, address);
   const { spiele } = await spieleOf(seat);
-  if (spiele.length === 0) {
-    return (
-      <EmptyBox
-        kind="none"
-        plural={COPY.page.spiele}
-        glyph="spielplan"
-      />
-    );
-  }
   return (
-    <SpielCards
-      groups={spiele.map((spiel) => {
-        const { head, spiel: row } = headedSpielOf(spiel);
-        const chip = spiel.sonderereignis === null ? (openOn(spiel) ?? row.chip) : row.chip;
-        return {
-          head,
-          spiel: {
-            ...row,
-            href: ROUTES.teamAufstellung.path(seat.team_id, seat.saison_id, spiel.id),
-            ...(chip === undefined ? {} : { chip }),
-          },
-        };
-      })}
-    />
-  );
-}
-
-export default function TeamSpielePage({ params }: Props) {
-  return (
-    <ListPage
-      head={{ scope: "area", title: { route: "teamSpiele" } }}
-      list={{ kind: "drawn", content: readSpiele(params) }}
-    />
+    <ListPage head={{ scope: "area", title: { route: "teamSpiele" } }}>
+      {spiele.length === 0 ? (
+        <EmptyBox
+          kind="none"
+          plural={COPY.page.spiele}
+          glyph="spielplan"
+        />
+      ) : (
+        <SpielCards
+          groups={spiele.map((spiel) => {
+            const { head, spiel: row } = headedSpielOf(spiel);
+            return {
+              head,
+              spiel: {
+                ...row,
+                href: ROUTES.teamAufstellung.path(seat.team_id, seat.saison_id, spiel.id),
+                chip: spiel.sonderereignis === null ? (openOn(spiel) ?? row.chip) : row.chip,
+              },
+            };
+          })}
+        />
+      )}
+    </ListPage>
   );
 }

@@ -1,4 +1,5 @@
 import { COPY } from "@/core/copy/shared";
+import { filterValue, TAB_PARAM } from "@/kit/filterValue";
 
 import type { Copy } from "@/core/copy";
 import type { FLSaisonPhase, FLSpielJoined } from "@/core/generated/client/types";
@@ -29,6 +30,30 @@ export function spieltagNamer(spieltage: readonly Placed[]): (spieltag: Placed) 
   }
   return (spieltag) =>
     spieltagLabel({ phase: spieltag.saison_phase, ordinal: spieltag.position, countInPhase: countByPhase.get(spieltag.saison_phase) ?? 1 });
+}
+
+/** The matchdays as the tabs above their matches. */
+export function spieltagTabs(spieltage: readonly Placed[]) {
+  const nameOf = spieltagNamer(spieltage);
+  return spieltage.map((spieltag) => ({ id: spieltagTab(spieltag), label: nameOf(spieltag) }));
+}
+
+/**
+ * The matchday a page of tabs shows, the address's or else the one to be played, none while the season has none: chosen
+ * on the server, so a tab pressed before the page hydrates opens on the matchday it named.
+ */
+export function chosenSpieltag<Spieltag extends Placed & { id: string }>(
+  searchParams: Readonly<Record<string, string | string[] | undefined>>,
+  spieltage: readonly Spieltag[],
+  current: string | null | undefined,
+): Spieltag | undefined {
+  const opening = spieltage.find(({ id }) => id === current);
+  if (opening === undefined) return undefined;
+  const named = filterValue(
+    searchParams[TAB_PARAM],
+    spieltage.map((spieltag) => ({ id: spieltagTab(spieltag) })),
+  );
+  return spieltage.find((spieltag) => spieltagTab(spieltag) === named) ?? opening;
 }
 
 /** A stored day or time before a later one, and a missing one after both: an ISO day or time sorts as its text. */

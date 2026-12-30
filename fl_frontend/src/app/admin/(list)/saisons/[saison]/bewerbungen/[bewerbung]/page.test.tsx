@@ -78,8 +78,8 @@ function readOf({ duplicate }: { duplicate: boolean }) {
 async function seatRows(read: unknown = readOf({ duplicate: false })): Promise<readonly SeatRow[]> {
   state.read = read;
 
-  const page = BewerbungPage(PARAMS) as { props: { record: Promise<ReadRecord> } };
-  const { groups } = await page.props.record;
+  const page = (await BewerbungPage(PARAMS)) as { props: ReadRecord };
+  const { groups } = page.props;
   const seats = groups.find((group) => group.kind === "seats");
   if (seats?.kind !== "seats") throw new Error("no seats on the page");
   return seats.rows;
@@ -114,8 +114,8 @@ describe("an accepted application", () => {
       entry: { gruppe: "A", trikot_farbe: null },
     };
 
-    const page = BewerbungPage(PARAMS) as { props: { record: Promise<ReadRecord> } };
-    const { groups, acts } = await page.props.record;
+    const page = (await BewerbungPage(PARAMS)) as { props: ReadRecord };
+    const { groups, acts } = page.props;
 
     expect(groups.map(({ kind }) => kind)).toStrictEqual(["facts"]);
     expect(acts).toHaveLength(1);

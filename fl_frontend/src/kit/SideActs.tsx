@@ -28,9 +28,7 @@ export type SideAct = {
 };
 
 export const entryOf = ({ label, tone, locked, onPress }: SideAct): MenuEntry =>
-  locked === undefined
-    ? { kind: "action", label, ...(tone === undefined ? {} : { tone }), onAction: onPress }
-    : { kind: "locked", label, reason: locked };
+  locked === undefined ? { kind: "action", label, tone, onAction: onPress } : { kind: "locked", label, reason: locked };
 
 /** Both forms are drawn and the list's box shows one by its own width, a `wide` list's parting at 62 rem as its rows do. */
 const sideForms = tv({

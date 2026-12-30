@@ -7,6 +7,7 @@ import { listedSaisonOf, resolveListedSaisonParam } from "@/features/saisons/res
 import { flatSpielRowOf, sidesOf, whenOf } from "@/features/spiele/blocks";
 import { byAnpfiff, spieltagNamer } from "@/features/spieltage/spieltagLabel";
 import { ListPage } from "@/kit/ListPage";
+import { ListSpiele } from "@/kit/ListTable";
 import { pageMetadata } from "@/shared/utils/metadata";
 import { metadataFor } from "@/shared/utils/notFoundMetadata";
 
@@ -45,18 +46,16 @@ function wordsOf(spiel: FLSpielJoined, spieltag: Copy): string {
     .join(" ");
 }
 
-export default function SpielSearchPage({ params }: Props) {
+export default async function SpielSearchPage({ params }: Props) {
+  const spiele = await readSpiele(params);
   return (
     <ListPage
       head={{ scope: "saison", title: { route: "spielSearch" } }}
-      list={{
-        kind: "spiele",
-        search: { label: COPY.shared.search(COPY.page.spiele) },
-        content: readSpiele(params).then((spiele) => ({
-          spiele: spiele.map(({ spiel, spieltag }) => ({ row: flatSpielRowOf(spiel), words: wordsOf(spiel, spieltag) })),
-          empty: { kind: "none", plural: COPY.page.spiele, glyph: "search" },
-        })),
-      }}
-    />
+      search={{ label: COPY.shared.search(COPY.page.spiele) }}>
+      <ListSpiele
+        items={spiele.map(({ spiel, spieltag }) => ({ row: flatSpielRowOf(spiel), words: wordsOf(spiel, spieltag) }))}
+        empty={{ kind: "none", plural: COPY.page.spiele, glyph: "search" }}
+      />
+    </ListPage>
   );
 }

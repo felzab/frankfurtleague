@@ -114,7 +114,7 @@ export function QuestionForm<Input>(
         }
         onClose={() => setAsked(null)}
         transition={acting}
-        {...(props.touch === undefined ? {} : { touch: true })}
+        touch={props.touch && true}
         onConfirm={
           // Unasked, the question shows no button to press.
           asked === null

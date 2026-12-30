@@ -37,8 +37,8 @@ const WORDS = SERVER_COPY.accountErasure;
 const ENTRIES = ACCOUNT_COPY.entries;
 
 /** No already-done state: the library spends the token as the account goes, so a link opened again reads as no longer valid. */
-export default function AccountErasurePage() {
-  return <MailedPage page={readState()} />;
+export default async function AccountErasurePage() {
+  return <MailedPage {...await readState()} />;
 }
 
 const readState = cache(async (): Promise<MailedState> => {

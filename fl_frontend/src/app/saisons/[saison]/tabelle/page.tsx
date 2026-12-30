@@ -24,15 +24,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   );
 }
 
-export default function TabellePage({ params }: Props) {
-  return (
-    <ListPage
-      head={{ scope: "saison", title: { route: "tabelle" } }}
-      list={{ kind: "drawn", content: readGruppen(params) }}
-    />
-  );
-}
-
 const { column } = SERVER_COPY.saison;
 
 type Columns = TabelleTableProps["columns"];
@@ -103,29 +94,30 @@ function rowOf(saison: string, row: FLTabelleRow, qualifiers: number, rows: read
 
 const EMPTY = { kind: "none", plural: COPY.page.tabelle, glyph: "tabelle" } as const;
 
-async function readGruppen(params: Props["params"]) {
+export default async function TabellePage({ params }: Props) {
   const saison = await resolveListedSaisonParam(params);
   const tabelle = await getTabelle(saison);
-  if (tabelle === null) return <EmptyBox {...EMPTY} />;
-  const elfmeterschiessenInGruppenphase = tabelle.points.kind === "elfmeterschiessen";
-  const gruppen = Object.entries(tabelle.gruppen).sort(([one], [other]) => one.localeCompare(other));
-  if (gruppen.length === 0) return <EmptyBox {...EMPTY} />;
+  const gruppen = Object.entries(tabelle?.gruppen ?? {}).sort(([one], [other]) => one.localeCompare(other));
   return (
-    <>
-      {gruppen.map(([gruppe, rows]) => (
-        <Card
-          key={gruppe}
-          title={SERVER_COPY.saison.gruppe(gruppe)}
-          // One ⓘ for each group's card, each explaining how its standing is scored and the marks it draws.
-          help={SERVER_COPY.saison.tabelle.help(tabelle)}>
-          <TabelleTable
-            {...headOf(elfmeterschiessenInGruppenphase)}
-            label={SERVER_COPY.saison.gruppe(gruppe)}
-            rows={rows.map((row) => rowOf(saison, row, tabelle.qualifiers_per_gruppe, rows))}
-            empty={EMPTY}
-          />
-        </Card>
-      ))}
-    </>
+    <ListPage head={{ scope: "saison", title: { route: "tabelle" } }}>
+      {tabelle === null || gruppen.length === 0 ? (
+        <EmptyBox {...EMPTY} />
+      ) : (
+        gruppen.map(([gruppe, rows]) => (
+          <Card
+            key={gruppe}
+            title={SERVER_COPY.saison.gruppe(gruppe)}
+            // One ⓘ for each group's card, each explaining how its standing is scored and the marks it draws.
+            help={SERVER_COPY.saison.tabelle.help(tabelle)}>
+            <TabelleTable
+              {...headOf(tabelle.points.kind === "elfmeterschiessen")}
+              label={SERVER_COPY.saison.gruppe(gruppe)}
+              rows={rows.map((row) => rowOf(saison, row, tabelle.qualifiers_per_gruppe, rows))}
+              empty={EMPTY}
+            />
+          </Card>
+        ))
+      )}
+    </ListPage>
   );
 }

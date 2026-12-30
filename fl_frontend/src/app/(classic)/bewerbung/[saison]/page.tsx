@@ -28,6 +28,6 @@ async function readState(params: Props["params"]): Promise<MailedState> {
   return formStateOf(saison, form, window);
 }
 
-export default function BewerbungPage({ params }: Props) {
-  return <MailedPage page={readState(params)} />;
+export default async function BewerbungPage({ params }: Props) {
+  return <MailedPage {...await readState(params)} />;
 }

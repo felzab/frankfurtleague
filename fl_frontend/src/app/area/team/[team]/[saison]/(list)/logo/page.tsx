@@ -43,11 +43,11 @@ async function readLogo(params: Props["params"]): Promise<ReadRecord> {
   };
 }
 
-export default function LogoPage({ params }: Props) {
+export default async function LogoPage({ params }: Props) {
   return (
     <ReadPage
       scope="area"
-      record={readLogo(params)}
+      {...await readLogo(params)}
     />
   );
 }

@@ -117,7 +117,7 @@ export function AccountBox(props: { title: Words; description: Copy; act: Accoun
     <>
       <SectionTitle
         text={props.title}
-        {...(danger ? { tone: "danger" } : {})}
+        tone={danger ? "danger" : undefined}
       />
       <p className={slots.description()}>{props.description}</p>
     </>
@@ -295,7 +295,7 @@ function Row({ record }: { record: AccountRow }) {
       label: COPY.shared.verb[remove.verb],
       tone: "danger",
       isBusy: isRemoving,
-      ...(remove.locked === undefined ? {} : { locked: remove.locked }),
+      locked: remove.locked,
       onPress: () => setAsking(true),
     },
   ];
@@ -332,7 +332,7 @@ function Row({ record }: { record: AccountRow }) {
                 }
               : null
           }
-          {...(remove.touch === undefined ? {} : { touch: true })}
+          touch={remove.touch}
           onConfirm={remove.run}
           onClose={() => setAsking(false)}
           transition={removing}

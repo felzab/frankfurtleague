@@ -74,13 +74,11 @@ describe("the match page's server render", () => {
       return path === `/saisons/2027/spiele/${SPIEL_ID}` ? FORFEIT : undefined;
     });
 
-    const page = SpielPage({
+    const page = (await SpielPage({
       params: Promise.resolve({ saison: "2027", spiel: SPIEL_ID }),
       searchParams: Promise.resolve({}),
-    }) as ReactElement<{
-      record: Promise<ReadRecord>;
-    }>;
-    const { groups } = await page.props.record;
+    })) as ReactElement<ReadRecord>;
+    const { groups } = page.props;
 
     const events = groups.find((group) => group.kind === "events");
     expect(events?.title).toBe(SERVER_COPY.saison.spiel.toreAndCards);
@@ -106,13 +104,11 @@ describe("the match page's server render", () => {
       return path === `/saisons/2027/spiele/${SPIEL_ID}` ? played : undefined;
     });
 
-    const page = SpielPage({
+    const page = (await SpielPage({
       params: Promise.resolve({ saison: "2027", spiel: SPIEL_ID }),
       searchParams: Promise.resolve({}),
-    }) as ReactElement<{
-      record: Promise<ReadRecord>;
-    }>;
-    const events = (await page.props.record).groups.find((group) => group.kind === "events");
+    })) as ReactElement<ReadRecord>;
+    const events = page.props.groups.find((group) => group.kind === "events");
     assert(events?.kind === "events");
     expect(events.items).toMatchObject([
       { side: "team2", score: { team1: 0, team2: 1 } },
@@ -141,13 +137,11 @@ describe("the match page's server render", () => {
       return path === `/saisons/2027/spiele/${SPIEL_ID}` ? awarded : undefined;
     });
 
-    const page = SpielPage({
+    const page = (await SpielPage({
       params: Promise.resolve({ saison: "2027", spiel: SPIEL_ID }),
       searchParams: Promise.resolve({}),
-    }) as ReactElement<{
-      record: Promise<ReadRecord>;
-    }>;
-    const { groups } = await page.props.record;
+    })) as ReactElement<ReadRecord>;
+    const { groups } = page.props;
 
     expect(groups.map(({ kind }) => kind)).toStrictEqual(["tiles", "folds"]);
   });
@@ -165,13 +159,11 @@ describe("the match page's server render", () => {
         if (path === "/saisons/frame") return FRAME;
         return path === `/saisons/2027/spiele/${SPIEL_ID}` ? unadopted : undefined;
       });
-      const page = SpielPage({
+      const page = (await SpielPage({
         params: Promise.resolve({ saison: "2027", spiel: SPIEL_ID }),
         searchParams: Promise.resolve({}),
-      }) as ReactElement<{
-        record: Promise<ReadRecord>;
-      }>;
-      const events = (await page.props.record).groups.find((group) => group.kind === "events");
+      })) as ReactElement<ReadRecord>;
+      const events = page.props.groups.find((group) => group.kind === "events");
       assert(events?.kind === "events");
       return events.empty;
     };
@@ -203,13 +195,11 @@ describe("the match page's server render", () => {
       return path === `/saisons/2027/spiele/${SPIEL_ID}` ? played : undefined;
     });
 
-    const page = SpielPage({
+    const page = (await SpielPage({
       params: Promise.resolve({ saison: "2027", spiel: SPIEL_ID }),
       searchParams: Promise.resolve({}),
-    }) as ReactElement<{
-      record: Promise<ReadRecord>;
-    }>;
-    const folds = (await page.props.record).groups.find((group) => group.kind === "folds");
+    })) as ReactElement<ReadRecord>;
+    const folds = page.props.groups.find((group) => group.kind === "folds");
     const { unmount } = renderUnderNext(folds?.kind === "folds" ? folds.folds : null);
     onTestFinished(unmount);
 

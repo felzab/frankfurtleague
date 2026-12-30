@@ -23,15 +23,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   );
 }
 
-export default function TorschuetzenPage({ params }: Props) {
-  return (
-    <ListPage
-      head={{ scope: "saison", title: { route: "torschuetzen" } }}
-      list={{ kind: "drawn", content: readTorschuetzen(params) }}
-    />
-  );
-}
-
 const rowOf = (saison: string, pupil: FLTorschuetze): TorschuetzenRow => ({
   platz: pupil.platz,
   picture: (
@@ -49,17 +40,22 @@ const rowOf = (saison: string, pupil: FLTorschuetze): TorschuetzenRow => ({
   tore: pupil.tore,
 });
 
-async function readTorschuetzen(params: Props["params"]) {
+export default async function TorschuetzenPage({ params }: Props) {
   const saison = await resolveListedSaisonParam(params);
   // A listed season the read answers with `null` is still to come, so it holds no goal yet.
   const torschuetzen = (await getTorschuetzen(saison))?.torschuetzen ?? [];
-  if (torschuetzen.length > 0) return <TorschuetzenTable rows={torschuetzen.map((pupil) => rowOf(saison, pupil))} />;
   return (
-    <EmptyBox
-      // A finished season takes no report any more, so its goals were never recorded rather than still to come.
-      kind={(await isDecidedSaison(saison)) ? "unrecorded" : "none"}
-      plural={COPY.spielplan.scorers}
-      glyph="torschuetzen"
-    />
+    <ListPage head={{ scope: "saison", title: { route: "torschuetzen" } }}>
+      {torschuetzen.length > 0 ? (
+        <TorschuetzenTable rows={torschuetzen.map((pupil) => rowOf(saison, pupil))} />
+      ) : (
+        <EmptyBox
+          // A finished season takes no report any more, so its goals were never recorded rather than still to come.
+          kind={(await isDecidedSaison(saison)) ? "unrecorded" : "none"}
+          plural={COPY.spielplan.scorers}
+          glyph="torschuetzen"
+        />
+      )}
+    </ListPage>
   );
 }

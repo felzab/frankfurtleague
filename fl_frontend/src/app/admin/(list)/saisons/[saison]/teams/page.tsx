@@ -11,6 +11,7 @@ import { getTeamsAdmin } from "@/features/teams/queries";
 import { adminTeamChip, trikotFarbeLabel } from "@/features/teams/team";
 import { filterValue } from "@/kit/filterValue";
 import { ListPage } from "@/kit/ListPage";
+import { ListTable } from "@/kit/ListTable";
 import { pageMetadata } from "@/shared/utils/metadata";
 import { metadataFor } from "@/shared/utils/notFoundMetadata";
 
@@ -42,12 +43,6 @@ async function queryOf(searchParams: Props["searchParams"]) {
 async function read({ params, searchParams }: Pick<Props, "params" | "searchParams">): Promise<FLTeamsAdminListResponse | null> {
   const [{ saison }, { state, gruppe }] = await Promise.all([params, queryOf(searchParams)]);
   return getTeamsAdmin(saison, state, gruppe);
-}
-
-async function readOrNotFound(props: Pick<Props, "params" | "searchParams">): Promise<FLTeamsAdminListResponse> {
-  const found = await read(props);
-  if (found === null) notFound();
-  return found;
 }
 
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
@@ -83,29 +78,7 @@ const HEAD: TableHead = {
   ],
 };
 
-/** The states „Stillgelegt“ and „Nicht eingetragen“ are the one way to a club the season holds no row of. */
-export default function AdminTeamsPage({ params, searchParams }: Props) {
-  const list = readOrNotFound({ params, searchParams });
-  return (
-    <ListPage
-      head={{ scope: "area", title: { route: "adminTeams" } }}
-      filters={readFilters(list, searchParams)}
-      copy={list.then(({ kontakt_emails: emails }) =>
-        emails.length === 0 ? null : { label: WORDS.copyEmails, text: emails.join(", "), done: WORDS.emailsCopied },
-      )}
-      create={readCreate(list, params)}
-      list={{
-        kind: "table",
-        search: { label: WORDS.search },
-        head: HEAD,
-        content: readTeams(list, params, searchParams),
-      }}
-    />
-  );
-}
-
-async function readFilters(list: Promise<FLTeamsAdminListResponse>, searchParams: Props["searchParams"]): Promise<Filter[]> {
-  const [{ entry }, { state, gruppe }] = await Promise.all([list, queryOf(searchParams)]);
+function filtersOf(entry: FLTeamsAdminListResponse["entry"], state: FLTeamListState | null, gruppe: FLGruppenNames | null): Filter[] {
   return [
     {
       name: "gruppe",
@@ -129,9 +102,7 @@ async function readFilters(list: Promise<FLTeamsAdminListResponse>, searchParams
   ];
 }
 
-async function readCreate(list: Promise<FLTeamsAdminListResponse>, params: Props["params"]): Promise<ListCreate & { more: ListCreate[] }> {
-  const [{ entry }, { saison }] = await Promise.all([list, params]);
-  const locked = entry.closed ? ADMIN_COPY.onlyPlanned : entry.teams.length === 0 ? WORDS.allEntered : undefined;
+function createOf(entry: FLTeamsAdminListResponse["entry"], saison: string): ListCreate & { more: ListCreate[] } {
   return {
     title: COPY.shared.withObject(TEAM, "enter"),
     act: { verb: "enter", object: TEAM },
@@ -146,7 +117,7 @@ async function readCreate(list: Promise<FLTeamsAdminListResponse>, params: Props
         colours={trikotOptions(entry.taken)}
       />
     ),
-    ...(locked === undefined ? {} : { locked }),
+    locked: entry.closed ? ADMIN_COPY.onlyPlanned : entry.teams.length === 0 ? WORDS.allEntered : undefined,
     more: [
       {
         title: COPY.shared.withObject(TEAM, "create"),
@@ -161,14 +132,28 @@ async function readCreate(list: Promise<FLTeamsAdminListResponse>, params: Props
   };
 }
 
-async function readTeams(list: Promise<FLTeamsAdminListResponse>, params: Props["params"], searchParams: Props["searchParams"]) {
-  const [{ teams }, { saison }, { state, gruppe }] = await Promise.all([list, params, queryOf(searchParams)]);
+/** The states „Stillgelegt“ and „Nicht eingetragen“ are the one way to a club the season holds no row of. */
+export default async function AdminTeamsPage({ params, searchParams }: Props) {
+  const list = await read({ params, searchParams });
+  if (list === null) notFound();
+  const [{ saison }, { state, gruppe }] = await Promise.all([params, queryOf(searchParams)]);
+  const { teams, entry, kontakt_emails: emails } = list;
   const plural = ROUTES.adminTeams.title;
-  return {
-    table: {
-      label: plural,
-      rows: teams.map((team) => rowOf(saison, team)),
-      empty: state === null && gruppe === null ? ({ kind: "none", plural, glyph: "teams" } as const) : ({ kind: "filter", plural } as const),
-    },
-  };
+  return (
+    <ListPage
+      head={{ scope: "area", title: { route: "adminTeams" } }}
+      search={{ label: WORDS.search }}
+      filters={filtersOf(entry, state, gruppe)}
+      copy={emails.length === 0 ? null : { label: WORDS.copyEmails, text: emails.join(", "), done: WORDS.emailsCopied }}
+      create={createOf(entry, saison)}>
+      <ListTable
+        table={{
+          ...HEAD,
+          label: plural,
+          rows: teams.map((team) => rowOf(saison, team)),
+          empty: state === null && gruppe === null ? { kind: "none", plural, glyph: "teams" } : { kind: "filter", plural },
+        }}
+      />
+    </ListPage>
+  );
 }

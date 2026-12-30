@@ -66,11 +66,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 /** Opened from a match card, the pop-up shows in this page's place, so the page serves a direct load and a reload. */
-export default function SpielPage({ params }: Props) {
+export default async function SpielPage({ params }: Props) {
   return (
     <ReadPage
       scope="saison"
-      record={readRecord(params)}
+      {...await readRecord(params)}
     />
   );
 }

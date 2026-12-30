@@ -56,7 +56,7 @@ export function CutHost({ className, children }: { className: string; children: 
  * Words cut with „…“, whole in the browser's tooltip only while they are cut, judged as the pointer arrives, so that a
  * name shown in full is never repeated over it.
  */
-export function CutText({ text, className, id, children }: { text: string; className: string; id?: string; children?: ReactNode }) {
+export function CutText({ text, className, children }: { text: string; className: string; children?: ReactNode }) {
   const probes = useContext(RowProbes);
   const box = useRef<HTMLSpanElement>(null);
   const [title, setTitle, underPointer] = useWordsUnderPointer(probes);
@@ -76,7 +76,6 @@ export function CutText({ text, className, id, children }: { text: string; class
   return (
     <span
       ref={box}
-      id={id}
       className={className}
       title={title}
       onPointerEnter={probes === null ? (event) => setTitle(isCut(event.currentTarget) ? text : undefined) : undefined}
