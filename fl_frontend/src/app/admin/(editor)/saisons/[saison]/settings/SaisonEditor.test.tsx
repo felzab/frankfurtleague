@@ -13,7 +13,7 @@ import { SaisonEditor } from "./SaisonEditor";
 import { saveSaison } from "./saveSaison";
 
 import type { NextContexts } from "@/test-support/nextContexts";
-import type { SaisonTeam } from "./SaisonEditor";
+import type { SaisonFacts, SaisonTeam } from "./SaisonEditor";
 import type { SaisonValues } from "./saisonValues";
 
 // The editor's server actions, as the client calls them.
@@ -60,14 +60,14 @@ const VALUES: SaisonValues = {
 };
 
 /** A season not yet begun, two clubs in it and a known school's application wishing for green. */
-const editorOf = (values: SaisonValues, version = 1, mailed = 0, isCurrent = true) => (
+const editorOf = (values: SaisonValues, version = 1, mailed = 0, isCurrent = true, spielplan: SaisonFacts["spielplan"] = null) => (
   <SaisonEditor
     saison={SAISON}
     title={COPY.shared.saisonName(SAISON)}
     chip={saisonChipOf({ begun: false, decided: false })}
     record={{ id: SAISON, version, values }}
     rules={{}}
-    facts={{ begun: false, takenPlace: false, isCurrent, today: "2027-08-01", siteShows: SAISON, spielplan: null, locked: {} }}
+    facts={{ begun: false, takenPlace: false, isCurrent, today: "2027-08-01", siteShows: SAISON, spielplan, locked: {} }}
     shapes={[]}
     teams={[AHORN, EICHE]}
     incoming={[{ id: BEWERBUNG, name: "Linde", bewerbung: { version: 2, newSchool: false, wish: "gruen" } }]}
@@ -84,6 +84,23 @@ async function choose(label: string, name: string) {
   await userEvent.type(box, name);
   await userEvent.click(screen.getByRole("option", { name: new RegExp(name) }));
 }
+
+// The harm: the grounds and referees booked by hand go with the Spielplan, and the question never said so.
+describe("the Spielplan's deletion", () => {
+  const drawn = (booked: number) => editorOf(VALUES, 1, 0, false, { spieltage: 3, spiele: 12, booked, drawnOn: "2027-08-01" });
+  const askedOver = async (booked: number) => {
+    const { unmount } = renderUnderNext(drawn(booked), AT_ADDRESS);
+    await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.delete }));
+    const label = within(screen.getByRole("alertdialog")).queryByText(WORDS.spieleBooked);
+    const count = label?.nextElementSibling?.textContent ?? null;
+    unmount();
+    return count;
+  };
+
+  it("names how many matches lose a booking, and nothing of bookings where none stands", async () => {
+    expect([await askedOver(5), await askedOver(0)]).toStrictEqual(["5", null]);
+  });
+});
 
 // The harm: a box bound to another worth than its label names, or a typed value lost on a flip, would store points the
 // administrator never saw; a value typed into a box the switch then hid, counted as a change, would make a save of

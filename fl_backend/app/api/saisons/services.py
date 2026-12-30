@@ -561,9 +561,10 @@ RECORDED_FACT_FIELDS: tuple[str, ...] = (
     "team2_quelle",
     "ergebnis",
     "sonderereignis",
-    "spielort.spielort_id",
-    "schiedsrichter.schiedsrichter_id",
 )
+
+# The projection `holds_a_booking` reads.
+BOOKING_FIELDS: tuple[str, ...] = ("spielort.spielort_id", "schiedsrichter.schiedsrichter_id")
 
 # The one phase the draw fills the sides of; every other it wires and leaves empty.
 DRAWN_HOLDING_ITS_SIDES: FLSaisonPhase = "gruppenphase"
@@ -585,7 +586,7 @@ def _a_side_is_off_the_spielplan(spiel: Mapping[str, Any]) -> bool:
 
 
 def holds_a_recorded_fact(spiel: Mapping[str, Any]) -> bool:
-    """Whether anything but a date has been entered against this fixture since the draw wrote it."""
+    """Whether anything but a date or a booking has been entered against this fixture since the draw wrote it."""
 
     if spiel.get("ergebnis") is not None or spiel.get("sonderereignis") is not None:
         return True
@@ -594,12 +595,15 @@ def holds_a_recorded_fact(spiel: Mapping[str, Any]) -> bool:
     if (spiel.get("team1") or {}).get("tore") is not None or (spiel.get("team2") or {}).get("tore") is not None:
         return True
 
-    if _a_side_is_off_the_spielplan(spiel):
-        return True
+    return _a_side_is_off_the_spielplan(spiel)
 
-    # A referee's booking by its block, never its id: one naming nobody keeps a played match's fee once its referee was
-    # erased, and is a record all the same.
-    return (spiel.get("spielort") or {}).get("spielort_id") is not None or spiel.get("schiedsrichter") is not None
+
+def holds_a_booking(spiel: Mapping[str, Any]) -> bool:
+    """Whether this fixture books a ground or a referee, which an undraw gives up with it."""
+
+    return (spiel.get("spielort") or {}).get("spielort_id") is not None or (
+        (spiel.get("schiedsrichter") or {}).get("schiedsrichter_id") is not None
+    )
 
 
 def lacks_its_winner(spiel: FLSpielCommon) -> bool:
@@ -681,14 +685,21 @@ def find_berichte_refusal(*, berichte: int) -> APIError | None:
     return APIError(HTTPStatus.CONFLICT, Code.SPIELPLAN_BERICHTE_SUBMITTED)
 
 
-def find_undraw_refusal(*, saison_status: str, recorded_spiele: int) -> APIError | None:
-    """Why removing this season's Spielplan must be refused, or `None`: the season is not `future`, or something is recorded against it."""
+def find_undraw_refusal(*, saison_status: str, started: bool, recorded_spiele: int) -> APIError | None:
+    """Why removing this season's Spielplan must be refused, or `None`: the season is under way or over, or a match of it is recorded.
+
+    A booked ground or referee is no record: it goes with the match, and who was told of the match is told so.
+    """
+
+    # A planned season is under way on no day: nothing of it was asked or played before its activation.
+    if saison_status == "past" or (saison_status == "active" and started):
+        return APIError(HTTPStatus.CONFLICT, Code.SPIELPLAN_UNDRAW_OUTSIDE_ITS_WINDOW)
+
+    if recorded_spiele > 0:
+        return APIError(HTTPStatus.CONFLICT, Code.SPIELPLAN_SPIELE_RECORDED)
 
     # A season already undrawn passes and removes nothing, rather than refusing.
-    if saison_status == "future" and recorded_spiele == 0:
-        return None
-
-    return APIError(HTTPStatus.CONFLICT, Code.SPIELPLAN_UNDRAW_OUTSIDE_ITS_WINDOW)
+    return None
 
 
 def find_gruppe_swap_refusal(

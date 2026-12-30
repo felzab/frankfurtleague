@@ -56,13 +56,13 @@ A word in `code` after a rule is the code the backend refuses with; search for i
 
 ## The life of a season
 
-| Stage   | What opens it                         | What may happen                                                                                                                                                | What ends it                                                                               |
-| ------- | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Planned | Creating it; always `future`          | Applications within their window, entries, the draw, an undraw. The public sees its stages alone                                                               | The activation, which nothing takes back                                                   |
-| Drawn   | `POST /saisons/{saison_id}/spielplan` | Dating the matchdays, booking grounds and referees. Its groups and shape stand (`rules_shape_after_spielplan`, `entry_gruppe_locked`)                          | An undraw, while nothing is recorded (`spielplan_undraw_outside_its_window`)               |
-| Active  | `POST /saisons/{saison_id}/activate`  | Registrations until their window ends, before the start (`registrierung_window_reaches_saison_start`); a departed club's replacement and the swap of two clubs | Its `start_date`                                                                           |
-| Started | The day of its start                  | Results, reports, line-ups. Points, seeding, order of ties and the forfeit's score stand (`rules_saison_started`)                                              | The next season's activation, once nothing is left unplayed (`activate_saison_unfinished`) |
-| Past    | The next season's activation          | Correcting its last day. Its contacts reach no team page any more                                                                                              | Nothing: one closed by mistake is repaired at the database                                 |
+| Stage   | What opens it                         | What may happen                                                                                                                                                | What ends it                                                                                                                                                                                                                                          |
+| ------- | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Planned | Creating it; always `future`          | Applications within their window, entries, the draw, an undraw. The public sees its stages alone                                                               | The activation, which nothing takes back                                                                                                                                                                                                              |
+| Drawn   | `POST /saisons/{saison_id}/spielplan` | Dating the matchdays, booking grounds and referees. Its groups and shape stand (`rules_shape_after_spielplan`, `entry_gruppe_locked`)                          | An undraw, which gives up every booking, until an active season's start (`spielplan_undraw_outside_its_window`) and while no result, call-off or side set by hand (`spielplan_spiele_recorded`) and no report (`spielplan_berichte_submitted`) stands |
+| Active  | `POST /saisons/{saison_id}/activate`  | Registrations until their window ends, before the start (`registrierung_window_reaches_saison_start`); a departed club's replacement and the swap of two clubs | Its `start_date`                                                                                                                                                                                                                                      |
+| Started | The day of its start                  | Results, reports, line-ups. Points, seeding, order of ties and the forfeit's score stand (`rules_saison_started`)                                              | The next season's activation, once nothing is left unplayed (`activate_saison_unfinished`)                                                                                                                                                            |
+| Past    | The next season's activation          | Correcting its last day. Its contacts reach no team page any more                                                                                              | Nothing: one closed by mistake is repaired at the database                                                                                                                                                                                            |
 
 **Entering a club.**
 
@@ -76,10 +76,11 @@ A word in `code` after a rule is the code the backend refuses with; search for i
 4. Once the groups are full, an application enters only in a departed club's place, until the start
    (`replace_saison_started`). From that start the hourly pass deletes what is still undecided.
 
-**Changing the rules after the draw** means undrawing, changing them and drawing again. No club is
-taken out of a season, so the groups can then only grow (`rules_gruppen_in_use`,
-`rules_capacity_below_use`). The squad's cap may fall as far as the largest squad
-(`rules_kader_below_use`).
+**Changing the rules after the draw** means undrawing, changing them and drawing again. Every date,
+booking, answer and line-up goes with the old Spielplan, and whoever was told of a match still to
+come is mailed that it no longer holds. No club is taken out of a season, so the groups can then
+only grow (`rules_gruppen_in_use`, `rules_capacity_below_use`). The squad's cap may fall as far as
+the largest squad (`rules_kader_below_use`).
 
 **Each of these judges the step, never the state it finds**, so a season with an odd value stays
 repairable. The start day moves until a match has taken place (`saison_start_taken_place`), which

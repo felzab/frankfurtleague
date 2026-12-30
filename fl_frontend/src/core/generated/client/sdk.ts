@@ -1942,9 +1942,10 @@ export const getSaisonsDeleteSpielplanUrl = (saisonId: string) => {
 };
 
 /**
- * Return the season to undrawn: its matchdays and fixtures, their confirmations, reports, line-ups and pictures, and the draw's day.
+ * Return the season to undrawn: its matchdays and fixtures with their bookings, confirmations, line-ups and pictures, and the draw's day.
  *
- * Undoing the draw reopens the shape rules to an edit and the groups to an entry.
+ * Refused from an active season's first day on, and while a match holds a result, a call-off, a side set by hand or a
+ * report. Undoing the draw reopens the shape rules to an edit and the groups to an entry.
  * @summary Undraw this Saison's Spielplan
  */
 export const saisonsDeleteSpielplan = async (saisonId: string, options?: Parameters<typeof adminKeyTransport>[1]): Promise<void> => {

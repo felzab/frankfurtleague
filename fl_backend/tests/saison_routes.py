@@ -3,6 +3,7 @@
 from collections.abc import AsyncGenerator, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
+from datetime import datetime
 from itertools import product
 from typing import Any
 
@@ -12,7 +13,9 @@ from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.saisons.admin_router import activate_saison, delete_spielplan, patch_saison, post_spielplan
 from app.api.saisons.schemas import FLPatchSaisonPayload, FLSaisonRegistrierung, FLSaisonRules
+from app.api.spielbestaetigungen.crud import PassCollections
 from app.api.teams.services import offered_gruppen
+from app.core.clock import GERMANY
 from app.core.collections import Collection
 from app.shared.schemas.responses import FLVersionResponse
 from tests import documents
@@ -30,6 +33,9 @@ NEIGHBOUR_OID_OFFSET = 100
 # Fixed rather than the real day, so the watermark a draw stamps is a value the suite chose.
 TODAY = "2026-08-21"
 
+# Noon of that day, for a route that reads the instant.
+NOW = datetime(2026, 8, 21, 12, 0, tzinfo=GERMANY)
+
 GRUPPEN = 4
 TEAMS_PER_GRUPPE = 4
 QUALIFIERS = 2
@@ -41,8 +47,14 @@ async def call_draw(database: AsyncDatabase, client: AsyncMongoClient, *, saison
     await post_spielplan(saison_id=saison_id, **wired(post_spielplan, database), db=client, today=today)
 
 
-async def call_undraw(database: AsyncDatabase, client: AsyncMongoClient, *, saison_id: str = SAISON_ID) -> None:
-    await delete_spielplan(saison_id=saison_id, **wired(delete_spielplan, database), db=client)
+async def call_undraw(database: AsyncDatabase, client: AsyncMongoClient, *, saison_id: str = SAISON_ID, now: datetime = NOW) -> None:
+    await delete_spielplan(
+        saison_id=saison_id,
+        **wired(delete_spielplan, database),
+        collections=PassCollections(**wired(PassCollections, database)),
+        db=client,
+        germany_now=now,
+    )
 
 
 async def call_activate(database: AsyncDatabase, client: AsyncMongoClient, saison_id: str, **replaced: Any) -> None:

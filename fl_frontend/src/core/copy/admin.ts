@@ -193,6 +193,8 @@ export const ADMIN_COPY = catalogue({
     bewerbungPaused: "Bewerbung pausiert",
 
     deleteConsequence: "Alle Spieltage und Spiele werden gelöscht.",
+    /** The matches a deletion takes a booking from, their count beside it. */
+    spieleBooked: "Mit Spielort oder Schiedsrichter",
 
     outgoing: "Ausscheidendes Team",
     incoming: "Nachrückendes Team",
@@ -229,9 +231,11 @@ export const ADMIN_COPY = catalogue({
       spielplan_berichte_submitted: "Spielberichte liegen vor",
       // A group too full or one the season does not run is refused before it is stored, so a short group is the one case.
       spielplan_gruppen_off_rules: "Erst mit vollen Gruppen",
-      spielplan_undraw_outside_its_window: (planned: boolean) => (planned ? "Spiele sind schon bearbeitet" : "Schon auf der Website gezeigt"),
+      spielplan_undraw_outside_its_window: "Nur vor Saisonbeginn",
+      // A side set by hand is the third, the bracket's place given to a club before its group decided it.
+      spielplan_spiele_recorded: "Ergebnis, Absage oder Team eingetragen",
       create_saison_future_stands: "Eine Saison ist schon geplant",
-    } satisfies Partial<Record<Code, string | ((planned: boolean) => string)>>,
+    } satisfies Partial<Record<Code, string>>,
     /** A season's act locked by a refusal `locks` holds no phrase for, which only a page older than the API meets. */
     lockedOtherwise: "Zurzeit gesperrt",
   },

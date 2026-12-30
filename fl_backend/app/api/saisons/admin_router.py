@@ -54,6 +54,7 @@ from app.api.saisons.schemas import (
     FLSwapGruppenPayload,
 )
 from app.api.saisons.services import (
+    BOOKING_FIELDS,
     RECORDED_FACT_FIELDS,
     WORKABLE_SHAPES,
     decided_podium,
@@ -73,12 +74,15 @@ from app.api.saisons.services import (
     find_spielplan_refusal,
     find_undraw_refusal,
     has_started,
+    holds_a_booking,
     holds_a_recorded_fact,
     lacks_its_winner,
 )
 from app.api.saisons.spielplan import EnteredTeam, draw_spielplan
 from app.api.spielberichte.crud import count_submitted_berichte
+from app.api.spielbestaetigungen.crud import PassHandles
 from app.api.spielbestaetigungen.services import austritte_of
+from app.api.spielbestaetigungen.settle import owe_the_undraw_notices_in_session
 from app.api.spiele.crud import bracket_faults_of
 from app.api.spiele.schemas import (
     KNOCKOUT_PHASES,
@@ -90,6 +94,7 @@ from app.api.spiele.schemas import (
 )
 from app.api.spieler.services import CAPPED_KADER_ROW
 from app.api.teams.crud import pull_held_clubs, pull_team_names_and_codes
+from app.core import clock
 from app.core.codes import Code
 from app.core.concurrency import concurrently
 from app.core.crud import (
@@ -336,6 +341,7 @@ async def get_saison_admin(
         else FLSaisonDrawn(
             spieltage=count_spieltage,
             spiele=len(recorded_rows),
+            booked=sum(1 for spiel in recorded_rows if holds_a_booking(spiel)),
             generated_at=FLSaisonSpielplan.model_validate(saison_raw["spielplan"]).generated_at,
         )
     )
@@ -348,10 +354,11 @@ async def get_saison_admin(
         bewerbungen_collection=bewerbungen_collection,
         teams_collection=teams_collection,
     )
+    started = has_started(start_date=str(saison_raw["start_date"]), today=today)
     saison = FLSaisonAdmin.model_validate(
         {
             **saison_raw,
-            "begun": has_started(start_date=str(saison_raw["start_date"]), today=today),
+            "begun": started,
             "taken_place": any(has_taken_place(spiel) for spiel in recorded_rows),
             "decided": decided_podium(finale_by_saison.get(saison_id, [])) is not None,
         }
@@ -378,7 +385,9 @@ async def get_saison_admin(
                     saison_status=saison_status, spiele_drawn=len(recorded_rows), rules=saison.rules, occupancy_by_gruppe=occupancy
                 )
             ),
-            undraw=_code_of(_find_undraw_refusal_of(saison_status=saison_status, recorded_spiele=recorded_spiele, berichte=berichte)),
+            undraw=_code_of(
+                _find_undraw_refusal_of(saison_status=saison_status, started=started, recorded_spiele=recorded_spiele, berichte=berichte)
+            ),
         ),
         invitations=[
             FLInvitationLinkRow(
@@ -664,20 +673,22 @@ async def _judge_the_activation(
 async def _pull_recorded_fact_rows(
     *, spiele_collection: ReadCollection, saison_id: str, session: AsyncClientSession | None
 ) -> list[Mapping[str, Any]]:
-    """The season's fixtures on the recorded-fact and taken-place predicates' own fields, so the projection never falls behind them."""
+    """The season's fixtures on the fields of the predicates judging them, so the projection never falls behind them."""
 
     return await pull_whole_from_db(
         collection=spiele_collection,
         db_filter={"saison_id": saison_id},
-        projection=[*RECORDED_FACT_FIELDS, *TAKEN_PLACE_FIELDS],
+        projection=[*RECORDED_FACT_FIELDS, *BOOKING_FIELDS, *TAKEN_PLACE_FIELDS],
         session=session,
     )
 
 
-def _find_undraw_refusal_of(*, saison_status: str, recorded_spiele: int, berichte: int) -> APIError | None:
-    """The undraw's whole judgement, in its order: its window, then the reports it would delete."""
+def _find_undraw_refusal_of(*, saison_status: str, started: bool, recorded_spiele: int, berichte: int) -> APIError | None:
+    """The undraw's whole judgement, in its order: its window and the matches' records, then the reports it would delete."""
 
-    return find_undraw_refusal(saison_status=saison_status, recorded_spiele=recorded_spiele) or find_berichte_refusal(berichte=berichte)
+    return find_undraw_refusal(saison_status=saison_status, started=started, recorded_spiele=recorded_spiele) or find_berichte_refusal(
+        berichte=berichte
+    )
 
 
 @router.post(
@@ -930,16 +941,21 @@ async def delete_spielplan(
     spielberichte_collection: SpielberichteCollection,
     aufstellungen_collection: AufstellungenCollection,
     pictures_collection: PicturesCollection,
+    collections: PassHandles,
     db: DBClient,
+    germany_now: GermanyNow,
 ) -> None:
-    """Return the season to undrawn: its matchdays and fixtures, their confirmations, reports, line-ups and pictures, and the draw's day.
+    """Return the season to undrawn: its matchdays and fixtures with their bookings, confirmations, line-ups and pictures, and the draw's day.
 
-    Undoing the draw reopens the shape rules to an edit and the groups to an entry.
+    Refused from an active season's first day on, and while a match holds a result, a call-off, a side set by hand or a
+    report. Undoing the draw reopens the shape rules to an edit and the groups to an entry.
     """
 
     async def undraw_the_whole_saison(session: AsyncClientSession) -> None:
         # A season id naming nothing raises the 404 here.
-        saison_raw = await pull_one_from_db(collection=saisons_collection, db_filter={"_id": saison_id}, projection=["status"], session=session)
+        saison_raw = await pull_one_from_db(
+            collection=saisons_collection, db_filter={"_id": saison_id}, projection=["status", "start_date"], session=session
+        )
 
         # The stored rows, never the watermark: they are what the window weighs and the undraw removes.
         stored_spiele = await _pull_recorded_fact_rows(spiele_collection=spiele_collection, saison_id=saison_id, session=session)
@@ -949,12 +965,16 @@ async def delete_spielplan(
         refuse(
             _find_undraw_refusal_of(
                 saison_status=str(saison_raw["status"]),
+                started=has_started(start_date=str(saison_raw["start_date"]), today=clock.german_day(germany_now)),
                 recorded_spiele=sum(1 for spiel in stored_spiele if holds_a_recorded_fact(spiel)),
                 berichte=await count_submitted_berichte(
                     spielberichte_collection=spielberichte_collection, saison_id=saison_id, session=session
                 ),
             )
         )
+
+        # Ahead of the removals, since who was told of a match stands in the rows they take.
+        await owe_the_undraw_notices_in_session(collections=collections, saison_id=saison_id, now=germany_now, session=session)
 
         # All that names a fixture before the fixtures, and those before their matchdays, the reverse of the draw.
         await delete_many_from_db(collection=spielbestaetigungen_collection, db_filter={"saison_id": saison_id}, session=session)

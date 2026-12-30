@@ -1,4 +1,5 @@
 from collections.abc import Awaitable, Callable
+from datetime import datetime
 from typing import Literal
 
 import pytest
@@ -8,6 +9,7 @@ from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.saisons.admin_router import get_saison_admin
 from app.api.saisons.schemas import FLSaisonAdminResponse
+from app.core.clock import GERMANY
 from app.core.codes import Code
 from app.core.collections import Collection
 from tests.database import a_clean_database
@@ -33,6 +35,7 @@ DATABASE_NAME = worker_database("fl_saison_admin_read_test")
 SAISON_ID = "2026"
 # The day both writes and the read judge on, before the season's start, so the start lock answers none of them.
 TODAY, START = "2026-03-01", "2026-03-02"
+NOON = datetime(2026, 3, 1, 12, 0, tzinfo=GERMANY)
 
 
 async def read(database: AsyncDatabase) -> FLSaisonAdminResponse:
@@ -68,6 +71,10 @@ async def a_team_short(database: AsyncDatabase) -> None:
     await database[Collection.SAISON_TEAMS].delete_one({"saison_id": SAISON_ID, "team_id": next(iter(TEAMS))})
 
 
+async def the_saison_running(database: AsyncDatabase) -> None:
+    await database[Collection.SAISONS].update_one({"_id": SAISON_ID}, {"$set": {"status": "active", "start_date": TODAY}})
+
+
 async def the_saison_past(database: AsyncDatabase) -> None:
     await database[Collection.SAISONS].update_one({"_id": SAISON_ID}, {"$set": {"status": "past"}})
 
@@ -90,7 +97,7 @@ async def pressed(act: Act, database: AsyncDatabase, client: AsyncMongoClient) -
     if act == "activate":
         return await outcome_of(call_activate(database, client, SAISON_ID))
     if act == "undraw":
-        return await outcome_of(call_undraw(database, client, saison_id=SAISON_ID))
+        return await outcome_of(call_undraw(database, client, saison_id=SAISON_ID, now=NOON))
 
     return await outcome_of(call_draw(database, client, saison_id=SAISON_ID, today=TODAY))
 
@@ -137,8 +144,9 @@ class TestTheEditorsActsAreRefusedAsTheirWritesRefuse:
             pytest.param("create", False, a_team_short, Code.SPIELPLAN_GRUPPEN_OFF_RULES, id="a first draw a club short"),
             pytest.param("create", True, as_drawn, Code.SPIELPLAN_ALREADY_DRAWN, id="a first draw of a drawn season"),
             pytest.param("undraw", True, as_drawn, None, id="an undraw of a season nothing is recorded on"),
-            pytest.param("undraw", True, an_ergebnis_entered, Code.SPIELPLAN_UNDRAW_OUTSIDE_ITS_WINDOW, id="an undraw past a result"),
+            pytest.param("undraw", True, an_ergebnis_entered, Code.SPIELPLAN_SPIELE_RECORDED, id="an undraw past a result"),
             pytest.param("undraw", True, a_spielbericht_submitted, Code.SPIELPLAN_BERICHTE_SUBMITTED, id="an undraw over a report"),
+            pytest.param("undraw", True, the_saison_running, Code.SPIELPLAN_UNDRAW_OUTSIDE_ITS_WINDOW, id="an undraw of a running season"),
             pytest.param("activate", False, as_drawn, Code.ACTIVATE_TARGET_UNDRAWN, id="activating an undrawn season"),
             pytest.param("activate", True, as_drawn, Code.ACTIVATE_SPIELTAGE_UNDATED, id="activating a season with undated matchdays"),
             pytest.param("activate", True, spieltage_dated, None, id="activating a dated season in a fresh league"),

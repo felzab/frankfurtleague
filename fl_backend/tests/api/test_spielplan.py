@@ -20,6 +20,7 @@ from app.api.saisons.services import (
     find_rules_refusal,
     find_shape_refusal,
     find_spielplan_refusal,
+    holds_a_booking,
     holds_a_recorded_fact,
 )
 from app.api.saisons.spielplan import EnteredTeam, Spielplan, bracket_seeding, circle_rounds, draw_spielplan
@@ -578,13 +579,11 @@ RECORDED_EDITS: Mapping[str, RecordedEdit] = {
     # The value awarding nothing on purpose: `has_taken_place` reads it as untouched, so reaching for
     # that narrower question instead of this window is the mistake this entry is here to fail.
     "sonderereignis": RecordedEdit(why="a cancellation, which awards nothing and is still a record", gruppe={"sonderereignis": "ausgefallen"}),
-    "spielort.spielort_id": RecordedEdit(why="a booked venue", gruppe={"spielort": {"spielort_id": SPIELORT}}),
-    "schiedsrichter.schiedsrichter_id": RecordedEdit(why="a booked referee", gruppe={"schiedsrichter": {"schiedsrichter_id": SCHIEDSRICHTER}}),
 }
 
 
 class TestWhatCountsAsRecordedAgainstASpiel:
-    """`holds_a_recorded_fact`, which the undraw's refusal only counts: the window closes on a cancellation and a booking as on a result."""
+    """`holds_a_recorded_fact`, which the undraw's refusal only counts: the window closes on a cancellation as on a result."""
 
     def test_every_projected_field_is_answered_by_an_edit_and_nothing_else_is(self):
         """A field added to `RECORDED_FACT_FIELDS` fails here by name, since one projected and never read changes no answer."""
@@ -608,10 +607,19 @@ class TestWhatCountsAsRecordedAgainstASpiel:
         if edit.ko is not None:
             assert holds_a_recorded_fact({**UNTOUCHED_BRACKET, **edit.ko}) is True, f"{projected} left the bracket window open: {edit.why}"
 
-    def test_a_booking_naming_nobody_closes_the_window(self):
-        """A played match's booking keeps its fee once its referee was erased: read by its id, it would read as no record."""
+    @pytest.mark.parametrize(
+        "booking",
+        [
+            pytest.param({"spielort": {"spielort_id": SPIELORT}}, id="a ground"),
+            pytest.param({"schiedsrichter": {"schiedsrichter_id": SCHIEDSRICHTER}}, id="a referee"),
+        ],
+    )
+    def test_a_booking_leaves_the_window_open_and_is_counted(self, booking: dict[str, Any]):
+        """Uncounted, the undraw's question says nothing of the booking it gives up."""
 
-        assert holds_a_recorded_fact({**UNTOUCHED_SPIEL, "schiedsrichter": {"schiedsrichter_id": None}}) is True
+        spiel = {**UNTOUCHED_SPIEL, **booking}
+
+        assert (holds_a_recorded_fact(spiel), holds_a_booking(spiel), holds_a_booking(UNTOUCHED_SPIEL)) == (False, True, False)
 
 
 class TestASideMovedOffTheSpielplanClosesTheWindow:

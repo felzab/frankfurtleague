@@ -204,9 +204,9 @@ class Code(StrEnum):
     # One code, because one repair reaches all three: every offered group holding exactly
     # `teams_per_gruppe`, short or over, and no club standing outside them.
     SPIELPLAN_GRUPPEN_OFF_RULES = auto()
-    # One code for both halves of the window -- `future`, and nothing recorded.
     SPIELPLAN_UNDRAW_OUTSIDE_ITS_WINDOW = auto()
-    # A code of its own beside the window's: a report is no field of a fixture.
+    # Codes of their own beside the window's, since each is put right by another act.
+    SPIELPLAN_SPIELE_RECORDED = auto()
     SPIELPLAN_BERICHTE_SUBMITTED = auto()
     SPIELTAG_OCCUPIED = auto()
     # Its own code beside `SPIELTAG_OCCUPIED`, because the repair differs and no side of this save named

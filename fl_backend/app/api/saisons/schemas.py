@@ -350,6 +350,8 @@ class FLSaisonDrawn(BaseReadModel):
 
     spieltage: int = Field(ge=0)
     spiele: int = Field(ge=0)
+    # The fixtures booking a ground or a referee, which the undraw's question names since it gives them up.
+    booked: int = Field(ge=0)
     generated_at: CustomDateString
 
 

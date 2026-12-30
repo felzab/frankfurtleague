@@ -1,7 +1,5 @@
 from contextlib import AbstractAsyncContextManager
-from datetime import datetime
 from typing import Any, NamedTuple
-from zoneinfo import ZoneInfo
 
 import pytest
 from bson import ObjectId
@@ -12,11 +10,13 @@ from pymongo.errors import OperationFailure
 from app.api.spiele.schemas import FLPatchSpielDataPayload
 from app.core.codes import Code
 from app.core.collections import Collection
-from tests.database import DOCUMENT_VALIDATION_FAILED, refuse_writes_breaking
-from tests.isolation import refused_code
+from tests.database import DOCUMENT_VALIDATION_FAILED, a_clean_database, refuse_writes_breaking
+from tests.isolation import COMMITTED, outcome_of, refused_code
+from tests.outbox import drained
 from tests.saison_routes import (
     BESIDE_A_NEIGHBOUR,
     NEIGHBOUR_SAISON_ID,
+    NOW,
     SAISON_ID,
     TODAY,
     Seed,
@@ -29,24 +29,14 @@ from tests.saison_routes import (
 )
 from tests.saison_routes import on_a_seeded_saison as on_a_named_database
 from tests.spiel_saves import call_patch
+from tests.spielbestaetigung_corpus import NEXT_WEEK, SCHIEDSRICHTER_EMAIL, SPIEL, a_spiel, clock_of, sweep, the_league
+from tests.spielbestaetigung_corpus import NOW as PASS_NOW
 from tests.worker import worker_database
 
 pytestmark = pytest.mark.db
 
 DATABASE_NAME = worker_database("fl_undraw_write_test")
 
-# Noon of the draw's day, the instant a match save reads its day from.
-NOW = datetime(2026, 8, 21, 12, 0, tzinfo=ZoneInfo("Europe/Berlin"))
-
-
-# One field on one fixture, so nothing else about the season moves to reach a state the window reads as recorded.
-RECORDS_CLOSING_THE_WINDOW = (
-    pytest.param({"sonderereignis": "ausgefallen"}, id="a cancellation, which has_taken_place reads as untouched"),
-    pytest.param(
-        {"spielort": {"spielort_id": ObjectId("6890a1b2c3d4e5f607300001"), "mietpreis": 40}},
-        id="a booked venue, which only the recorded facts project",
-    ),
-)
 
 # `spielplan` moved into `required`, so the `$unset` that clears the watermark is the write the
 # server refuses -- by which point both removals have already run.
@@ -153,20 +143,66 @@ class TestAnAbortedUndrawLeavesAllThreeStanding:
 class TestTheWindowIsReachedThroughTheRoute:
     """The undraw's window as the endpoint wires it, reading its fixtures' recorded facts inside the transaction."""
 
-    @pytest.mark.parametrize("record", RECORDS_CLOSING_THE_WINDOW)
-    async def test_a_single_recorded_spiel_keeps_the_whole_spielplan(self, mongo_replica_set_url: str, record: dict[str, Any]):
-        """Count these off anything but the stored rows and this fails; drop the venue from the projection and the last one does."""
+    async def test_a_single_recorded_spiel_keeps_the_whole_spielplan(self, mongo_replica_set_url: str):
+        """Count these off anything but the stored rows and this fails."""
 
-        # The season drawn, its window closed by `record` on one fixture, then the undraw asked for.
+        # The season drawn, one fixture called off, which `has_taken_place` reads as untouched, then the undraw asked for.
         async with on_a_seeded_saison(mongo_replica_set_url) as (database, client):
             drawn = await draw(database, client)
-            await database[Collection.SPIELE].update_one({"spiel_nr": 1}, {"$set": record})
+            await database[Collection.SPIELE].update_one({"spiel_nr": 1}, {"$set": {"sonderereignis": "ausgefallen"}})
 
             refused = await refused_code(call_undraw(database, client))
             counts = await counts_now(database)
 
-        assert refused == Code.SPIELPLAN_UNDRAW_OUTSIDE_ITS_WINDOW
+        assert refused == Code.SPIELPLAN_SPIELE_RECORDED
         assert counts == drawn
+
+    @pytest.mark.parametrize(
+        ("today", "refused"),
+        [
+            pytest.param("2026-07-31", COMMITTED, id="the day before its first"),
+            pytest.param("2026-08-01", Code.SPIELPLAN_UNDRAW_OUTSIDE_ITS_WINDOW, id="its first day"),
+        ],
+    )
+    async def test_an_active_saison_keeps_its_spielplan_from_its_first_day_on(self, mongo_replica_set_url: str, today: str, refused: str):
+        """Judged on another day than Berlin's now, or on the status alone, a running season loses its matches at one press."""
+
+        async with on_a_seeded_saison(mongo_replica_set_url) as (database, client):
+            await call_draw(database, client)
+            await database[Collection.SAISONS].update_one({"_id": SAISON_ID}, {"$set": {"status": "active", "start_date": "2026-08-01"}})
+
+            answered = await outcome_of(call_undraw(database, client, now=clock_of(today)))
+
+        assert answered == refused
+
+
+class TestAnUndrawTellsWhoWasToldOfAMatch:
+    """The parties the pass asked about a match, which the undraw takes from them without a pass ever coming by again."""
+
+    async def test_both_clubs_and_the_schiedsrichter_hear_that_it_no_longer_holds(self, mongo_replica_set_url: str):
+        """Left out, two teams and a referee stand on a ground for a match nobody holds any more."""
+
+        async with a_clean_database(mongo_replica_set_url, DATABASE_NAME) as (client, database):
+            # The second match lies past the window the pass asks in, so nobody was told of it.
+            await the_league(
+                database,
+                spiele=[a_spiel(SPIEL, 1, NEXT_WEEK), a_spiel(ObjectId("6890a1b2c3d4e5f6077500d2"), 2, "2126-06-01")],
+            )
+            await database[Collection.SAISONS].update_one({"_id": SAISON_ID}, {"$set": {"start_date": NEXT_WEEK}})
+            asked = await sweep(database, client)
+
+            await call_undraw(database, client, now=PASS_NOW)
+
+            owed = [(mail.data.model_dump(), mail.to) for mail in await drained(database, client, now=PASS_NOW)]
+            left = await database[Collection.SPIELE].count_documents({"saison_id": SAISON_ID})
+
+        assert left == 0
+        assert {data["appointment"]["date"] for data, _ in owed} == {NEXT_WEEK}
+        assert sorted(to for data, to in owed if data["kind"] == "spiel_moved" and not data["stays"]) == asked.told("spiel_request")
+        assert (
+            [to for data, to in owed if data["kind"] == "spiel_einteilung_lifted"] == asked.told("spiel_einteilung") == [SCHIEDSRICHTER_EMAIL]
+        )
+        assert len(owed) == len(asked.told("spiel_request")) + 1, "somebody was told twice, or told something else"
 
 
 def seeding_payload(stored: dict[str, Any], team_id: ObjectId) -> FLPatchSpielDataPayload:
@@ -214,4 +250,4 @@ class TestABracketSlotSeededByHandKeepsTheWholeSpielplan:
         assert stored.get("team1") is not None
         assert stored["team1"]["team_id"] == entered["team_id"]
         assert stored.get("team1_quelle") is None
-        assert refused == Code.SPIELPLAN_UNDRAW_OUTSIDE_ITS_WINDOW
+        assert refused == Code.SPIELPLAN_SPIELE_RECORDED

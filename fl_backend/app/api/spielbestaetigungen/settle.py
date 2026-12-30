@@ -1,11 +1,12 @@
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from datetime import datetime
 from typing import Any
 
 from pymongo import ASCENDING, AsyncMongoClient
 from pymongo.asynchronous.client_session import AsyncClientSession
 
-from app.api.outbox.services import enqueue_mails
+from app.api.outbox.services import OwedMail, enqueue_mails
 from app.api.spielbestaetigungen.crud import (
     ASKED_SPIEL_FIELDS,
     PassCollections,
@@ -87,6 +88,35 @@ async def settle_spiel(*, collections: PassCollections, spiel_id: Any, now: date
     await enqueue_mails(outbox_collection=collections.outbox_collection, session=session, mails=plan.mails, now=now)
 
     return PassCount(closed=plan.closed, asked=plan.asked, reminded=plan.reminded, mails=len(plan.mails))
+
+
+async def owe_the_undraw_notices_in_session(
+    *, collections: PassCollections, saison_id: str, now: datetime, session: AsyncClientSession
+) -> None:
+    """Tell each party told of a match still to come that it no longer holds, on the rows as they stand before the undraw deletes them."""
+
+    told = {"saison_id": saison_id, "told": {"$ne": None}}
+    asked = await collections.spielbestaetigungen_collection.distinct("spiel_id", told, session=session)
+    mails: list[OwedMail] = []
+    told_schiedsrichter: set[Any] = set()
+    for spiel_id in asked:
+        state = await _pull_state(collections=collections, spiel_id=spiel_id, now=now, session=session)
+        if state is None:
+            continue
+        # The fixture as the undraw leaves it: nobody's, on no day. Each side keeps its name, which a notice of a replaced club reads.
+        sides = {side: {"team_id": None, "name": (state.spiel.get(side) or {}).get("name", "")} for side in SIDES}
+        gone = {**state.spiel, **sides, "schiedsrichter": None, "spielort": None, "date": None, "time": None}
+        mails += plan_of(replace(state, spiel=gone)).mails
+        told_schiedsrichter |= set(state.schiedsrichter)
+
+    # So a referee erased or re-addressed since conflicts with this write, as in the pass.
+    if told_schiedsrichter:
+        await anchor_the_schiedsrichter_told(
+            schiedsrichter_collection=collections.schiedsrichter_collection,
+            schiedsrichter_ids=sorted(told_schiedsrichter, key=str),
+            session=session,
+        )
+    await enqueue_mails(outbox_collection=collections.outbox_collection, session=session, mails=mails, now=now)
 
 
 async def _pull_state(*, collections: PassCollections, spiel_id: Any, now: datetime, session: AsyncClientSession) -> SpielState | None:

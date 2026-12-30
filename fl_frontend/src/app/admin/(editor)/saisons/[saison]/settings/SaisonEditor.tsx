@@ -75,8 +75,8 @@ export type SaisonFacts = {
   today: CalendarDay;
   /** `null` before the league's first season. */
   siteShows: string | null;
-  /** Counted off the stored matchdays and fixtures, as the draw's writes judge them. */
-  spielplan: { spieltage: number; spiele: number; drawnOn: CalendarDay } | null;
+  /** Counted off the stored matchdays and fixtures, as the draw's writes judge them, and the fixtures holding a booking. */
+  spielplan: { spieltage: number; spiele: number; booked: number; drawnOn: CalendarDay } | null;
   /** Why the draw and each danger act cannot run now, by the refusal its write would answer, which the read serves. */
   locked: { activate?: Copy; create?: Copy; undraw?: Copy };
 };
@@ -379,6 +379,12 @@ export function SaisonEditor({
           { label: COPY.spielplan.spieltage, value: { record: formatNumber(facts.spielplan.spieltage) }, figures: true },
           { label: COPY.page.spiele, value: { record: formatNumber(facts.spielplan.spiele) }, figures: true },
         ];
+
+  // Beside the counts, so nobody gives up a booking the question did not name.
+  const deletedCounts =
+    facts.spielplan === null || facts.spielplan.booked === 0
+      ? spielplanCounts
+      : [...spielplanCounts, { label: WORDS.spieleBooked, value: { record: formatNumber(facts.spielplan.booked) }, figures: true }];
 
   const siteSaisons = [
     { label: COPY.shared.facts.before, value: facts.siteShows === null ? COPY.shared.noValue : COPY.shared.saisonName(facts.siteShows) },
@@ -744,7 +750,7 @@ export function SaisonEditor({
               verb: "delete",
               subject: SPIELPLAN,
               consequence: WORDS.deleteConsequence,
-              facts: spielplanCounts,
+              facts: deletedCounts,
               tone: "danger",
               onConfirm: () => deleteSpielplan(of),
               touch: true,

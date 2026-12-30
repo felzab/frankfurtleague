@@ -258,21 +258,37 @@ class TestADrawnSaisonKeepsTheShapeItWasDrawnFrom:
         assert refusal.error_code == Code.RULES_SHAPE_AFTER_SPIELPLAN
 
 
-# Every state of the window, and whether the undraw runs in it.
-UNDRAW_WINDOW_CASES: tuple[tuple[str, int, bool], ...] = (
-    ("future", 0, True),
-    ("future", 2, False),
-    ("active", 0, False),
-    ("past", 0, False),
+OUTSIDE = Code.SPIELPLAN_UNDRAW_OUTSIDE_ITS_WINDOW
+RECORDED = Code.SPIELPLAN_SPIELE_RECORDED
+
+# Every state of the window, and what refuses the undraw in it.
+UNDRAW_WINDOW_CASES: tuple[tuple[str, bool, int, Code | None], ...] = (
+    ("future", False, 0, None),
+    ("future", False, 2, RECORDED),
+    ("future", True, 0, None),
+    ("active", False, 0, None),
+    ("active", False, 2, RECORDED),
+    ("active", True, 0, OUTSIDE),
+    ("past", True, 0, OUTSIDE),
 )
 
 # In case order: a row added above without one here fails `parametrize` rather than mislabelling a case.
-WINDOW_IDS: tuple[str, ...] = ("planned and untouched", "planned but carrying a record", "running", "finished")
+WINDOW_IDS: tuple[str, ...] = (
+    "planned and untouched",
+    "planned but carrying a record",
+    "planned past its start, never activated",
+    "active before its first day",
+    "active before its first day but carrying a record",
+    "running",
+    "finished",
+)
 
 
 class TestTheUndrawWindow:
-    """`spielplan_undraw_outside_its_window`: a planned season with nothing recorded against it, and no other."""
+    """A season not under way with nothing recorded against it, and no other."""
 
-    @pytest.mark.parametrize(("status", "recorded", "undraw_runs"), UNDRAW_WINDOW_CASES, ids=WINDOW_IDS)
-    def test_the_undraw_runs_only_inside_the_window(self, status: str, recorded: int, undraw_runs: bool):
-        assert (find_undraw_refusal(saison_status=status, recorded_spiele=recorded) is None) is undraw_runs
+    @pytest.mark.parametrize(("status", "started", "recorded", "refused"), UNDRAW_WINDOW_CASES, ids=WINDOW_IDS)
+    def test_the_undraw_runs_only_inside_the_window(self, status: str, started: bool, recorded: int, refused: Code | None):
+        refusal = find_undraw_refusal(saison_status=status, started=started, recorded_spiele=recorded)
+
+        assert (None if refusal is None else refusal.error_code) == refused

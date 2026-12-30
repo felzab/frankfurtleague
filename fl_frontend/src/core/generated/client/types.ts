@@ -124,6 +124,7 @@ export const Code = {
   spielplan_already_drawn: "spielplan_already_drawn",
   spielplan_gruppen_off_rules: "spielplan_gruppen_off_rules",
   spielplan_undraw_outside_its_window: "spielplan_undraw_outside_its_window",
+  spielplan_spiele_recorded: "spielplan_spiele_recorded",
   spielplan_berichte_submitted: "spielplan_berichte_submitted",
   spieltag_occupied: "spieltag_occupied",
   spieltag_occupied_by_the_resolution: "spieltag_occupied_by_the_resolution",
@@ -4360,6 +4361,8 @@ export interface FLSpielplanShape {
  * A season's Spielplan as every write judges it: the matchdays and fixtures it holds, counted per read, and the draw's day.
  */
 export interface FLSaisonDrawn {
+  /** @minimum 0 */
+  booked: number;
   /** @pattern ^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$ */
   generated_at: string;
   /** @minimum 0 */

@@ -49,14 +49,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 /**
  * Why a danger act cannot run now, by the refusal its write would answer, which the read serves: never a rule of the
- * page's own. The planning window's codes say which way it closed by the season's status, a planned season's matches
- * holding an entry or the season gone live. A code the table holds no phrase for means a page older than the API.
+ * page's own. A code the table holds no phrase for means a page older than the API.
  */
-function lockedOf(code: Code | null, status: FLSaisonStatus): Copy | undefined {
+function lockedOf(code: Code | null): Copy | undefined {
   if (code === null) return undefined;
-  if (!ownKeyOf(WORDS.locks, code)) return WORDS.lockedOtherwise;
-  const lock = WORDS.locks[code];
-  return typeof lock === "function" ? lock(status === "future") : lock;
+  return ownKeyOf(WORDS.locks, code) ? WORDS.locks[code] : WORDS.lockedOtherwise;
 }
 
 /** A finished season's press is shut, so nothing a link waits on can follow there, and its waiting states draw grey. */
@@ -100,11 +97,13 @@ export default async function SaisonSettingsPage({ params }: Props) {
         today: dayIn(now()),
         siteShows: saisons.find((listed) => listed.status === "active")?.id ?? null,
         spielplan:
-          spielplan === null ? null : { spieltage: spielplan.spieltage, spiele: spielplan.spiele, drawnOn: dayOf(spielplan.generated_at) },
+          spielplan === null
+            ? null
+            : { spieltage: spielplan.spieltage, spiele: spielplan.spiele, booked: spielplan.booked, drawnOn: dayOf(spielplan.generated_at) },
         locked: {
-          activate: lockedOf(refusals.activate, saison.status),
-          create: lockedOf(refusals.create, saison.status),
-          undraw: lockedOf(refusals.undraw, saison.status),
+          activate: lockedOf(refusals.activate),
+          create: lockedOf(refusals.create),
+          undraw: lockedOf(refusals.undraw),
         },
       }}
       shapes={shapes}

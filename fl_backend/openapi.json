@@ -158,6 +158,7 @@
           "spielplan_already_drawn",
           "spielplan_gruppen_off_rules",
           "spielplan_undraw_outside_its_window",
+          "spielplan_spiele_recorded",
           "spielplan_berichte_submitted",
           "spieltag_occupied",
           "spieltag_occupied_by_the_resolution",
@@ -9950,6 +9951,11 @@
       "FLSaisonDrawn": {
         "description": "A season's Spielplan as every write judges it: the matchdays and fixtures it holds, counted per read, and the draw's day.",
         "properties": {
+          "booked": {
+            "minimum": 0.0,
+            "title": "Booked",
+            "type": "integer"
+          },
           "generated_at": {
             "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
             "title": "Generated At",
@@ -9969,6 +9975,7 @@
         "required": [
           "spieltage",
           "spiele",
+          "booked",
           "generated_at"
         ],
         "title": "FLSaisonDrawn",
@@ -22267,7 +22274,7 @@
     },
     "/api/saisons/{saison_id}/spielplan": {
       "delete": {
-        "description": "Return the season to undrawn: its matchdays and fixtures, their confirmations, reports, line-ups and pictures, and the draw's day.\n\nUndoing the draw reopens the shape rules to an edit and the groups to an entry.",
+        "description": "Return the season to undrawn: its matchdays and fixtures with their bookings, confirmations, line-ups and pictures, and the draw's day.\n\nRefused from an active season's first day on, and while a match holds a result, a call-off, a side set by hand or a\nreport. Undoing the draw reopens the shape rules to an edit and the groups to an entry.",
         "operationId": "saisons_delete_spielplan",
         "parameters": [
           {
