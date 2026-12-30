@@ -2,7 +2,7 @@
 
 from collections.abc import AsyncGenerator, Mapping
 from contextlib import asynccontextmanager
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -145,15 +145,25 @@ async def queued_for(database: AsyncDatabase, grant_id: ObjectId) -> list[Mappin
 
 
 class TestTheNotices:
-    """No notice still queued names her, and every administrator is told her grant ended."""
+    """No notice still queued names her, and every administrator is told how her grant ended."""
 
-    async def test_her_grants_end_is_queued_with_no_address(self, mongo_replica_set_url: str):
+    @pytest.mark.parametrize(
+        ("effective_from", "change", "stage"),
+        [
+            pytest.param(NOW, "revoked", "completed", id="in-effect"),
+            pytest.param(NOW + timedelta(hours=1), "granted", "withdrawn", id="still-waiting"),
+        ],
+    )
+    async def test_her_grants_end_is_queued_with_no_address(
+        self, effective_from: datetime, change: str, stage: str, mongo_replica_set_url: str
+    ):
         async with on_a_league(mongo_replica_set_url) as (database, client):
+            await database[Collection.GRANTS].update_one({"_id": ERIKA_ID}, {"$set": {"effective_from": effective_from}})
             await erase(database, client)
 
             found = await queued_for(database, ERIKA_ID)
 
-        assert found == [{"change": "revoked", "stage": "completed", "address": None}]
+        assert found == [{"change": change, "stage": stage, "address": None}]
 
     async def test_every_notice_about_her_goes_and_no_other_moves(self, mongo_replica_set_url: str):
         """A notice owed any holder naming her, or her mask, is deleted whole; only a full address stands on a line."""

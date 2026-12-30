@@ -691,6 +691,8 @@ export const SERVER_COPY = catalogue({
         },
       },
       effectiveFrom: (moment: string) => `Die Änderung gilt ab ${formatInstant(moment)}.`,
+      /** The same to the person added, whose sign-in may bring no code before then. */
+      opensFrom: (moment: string) => `Du kannst die Verwaltung ab ${formatInstant(moment)} öffnen.`,
       /** The controller's instruction a newly added administrator works under (Art. 29 and 32(4) DSGVO). */
       instruction: "Nutze die Daten der Verwaltung nur für Aufgaben der Liga.",
       button: "Zur Verwaltung",

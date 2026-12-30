@@ -61,8 +61,9 @@ function leadOf({ change, stage, address, new_address }: FLGrantData): Copy {
  */
 export function buildGrantEmail(data: FLGrantData, { origin }: MailOrigin): Mail {
   const { effective_from: effectiveFrom, concerned, owner } = data;
-  const takesEffect: Paragraph[] = effectiveFrom === null ? [] : [[WORDS.effectiveFrom(effectiveFrom)]];
   const firstContact = data.change === "granted" && data.stage === "started" && concerned;
+  const effectWords = firstContact ? WORDS.opensFrom : WORDS.effectiveFrom;
+  const takesEffect: Paragraph[] = effectiveFrom === null ? [] : [[effectWords(effectiveFrom)]];
   const closing: Paragraph[] = firstContact ? [[WORDS.instruction]] : owner ? [] : [[NOT_YOU]];
 
   return {
