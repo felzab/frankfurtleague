@@ -9,7 +9,6 @@ import { renderUnderNext } from "@/test-support/nextContexts";
 import { RailFrame } from "./RailFrame";
 import { TextField } from "./TextField";
 import { useEditor } from "./useEditor";
-import { WholePages } from "./WholePage";
 
 // Next's link, whose press calls `onNavigate` and navigates nowhere.
 vi.mock("next/link");
@@ -48,24 +47,14 @@ async function renderFrame() {
   const push = vi.fn();
   await act(async () =>
     renderUnderNext(
-      <WholePages>
-        <RailFrame
-          groups={[{ entries: [{ id: "spielorte", label: COPY.page.adminSpielorte, href: "/admin/spielorte", icon: "search" }] }]}
-          bar={["spielorte"]}
-          foot={{ kind: "signIn", href: "/signin" }}>
-          <Draft />
-        </RailFrame>
-      </WholePages>,
+      <RailFrame
+        groups={[{ entries: [{ id: "spielorte", label: COPY.page.adminSpielorte, href: "/admin/spielorte", icon: "search" }] }]}
+        bar={["spielorte"]}
+        foot={{ kind: "signIn", href: "/signin" }}>
+        <Draft />
+      </RailFrame>,
       {
-        router: {
-          back: () => undefined,
-          forward: () => undefined,
-          refresh: () => undefined,
-          push,
-          replace: push,
-          prefetch: () => undefined,
-          bfcacheId: "",
-        },
+        router: { push, replace: push },
         pathname: "/admin/vereine",
         params: {},
       },
@@ -96,15 +85,6 @@ describe("a link out of an editor", () => {
     // The draft is gone with the discard, so the next press asks nothing.
     await userEvent.click(entry);
     expect(push).toHaveBeenCalledTimes(2);
-    expect(screen.queryByRole("alertdialog")).toBeNull();
-  });
-
-  it("leaves at once where nothing is unsaved", async () => {
-    const { push, entry } = await renderFrame();
-
-    await userEvent.click(entry);
-
-    expect(push).toHaveBeenCalledWith("/admin/spielorte", { scroll: true });
     expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 });

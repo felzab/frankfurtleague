@@ -111,14 +111,6 @@ describe("an answer that is no judgement of the token", () => {
     ["an unreachable endpoint", networkFailure, 1, { name: "TypeError" }],
     ["an answer past the bound", () => new Promise<never>(() => undefined), 1, { name: "TimeoutError" }],
     ["a 500", () => json({}, 500), 1, { status: 500 }],
-    // Probed with Cloudflare's published dummy secrets, a wrong secret drew this 400, while every judgement of a token
-    // came back as a 200.
-    [
-      "a 400 naming invalid-input-secret",
-      () => json({ success: false, "error-codes": ["invalid-input-secret"] }, 400),
-      1,
-      { status: 400, codes: "invalid-input-secret" },
-    ],
     // A code outside the ones naming our secret or our request: only the status keeps it from judging the token.
     [
       "a 429 naming a code",

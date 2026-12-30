@@ -143,18 +143,15 @@ async function guardInScope(): Promise<{ answer: Awaited<ReturnType<typeof getSu
   });
 }
 
-/** Zero before any case has reached the session read, so a case run alone still counts. */
-const headerReads = (): number => headerReadCount;
-
 /**
  * The header reads one call of `guard` makes on a fresh render pass, leaving a fresh pass behind it: a case counting a
  * pass's reads compares against this rather than a figure naming which reads a guard makes.
  */
 async function readsOfOneGuard(guard: () => Promise<unknown>): Promise<number> {
   beginRenderPass();
-  const before = headerReads();
+  const before = headerReadCount;
   await guard();
-  const reads = headerReads() - before;
+  const reads = headerReadCount - before;
   beginRenderPass();
 
   assert.ok(reads > 0, "one guard read nothing off the request, so the counts compared against it count nothing");
@@ -292,7 +289,7 @@ describe("the request the seam makes", () => {
     arriveAs(cookie);
     answerTheLookupOnce({ error_code: "payload_refused" }, 500);
 
-    await expect((() => getSubjectSession())()).rejects.toThrow();
+    await expect(getSubjectSession()).rejects.toThrow();
   });
 
   // A lookup that stores nothing, posted only to keep the address out of the URL: its timeout is a read
@@ -445,25 +442,25 @@ describe("the administrator's guard across a server action", () => {
 
     leaveRenderPass();
     // The read each trace scope makes for the edge's trace, which the action and each admin read open.
-    const traceBefore = headerReads();
+    const traceBefore = headerReadCount;
     await runWithIncomingTrace(() => Promise.resolve());
-    const oneTrace = headerReads() - traceBefore;
+    const oneTrace = headerReadCount - traceBefore;
 
-    const before = { reads: headerReads(), sent: backend.sent.length };
+    const before = { reads: headerReadCount, sent: backend.sent.length };
     await runWithIncomingTrace(async () => {
       assert.ok(await getAdminSession(), "the guard refused the administrator, so the counts below count a refusal");
       await runAdminRead(() => Promise.resolve());
       await runAdminRead(() => Promise.resolve());
     });
 
-    expect(headerReads() - before.reads, "an admin read in the action's body read the session again").toBe(oneGuard + 3 * oneTrace);
+    expect(headerReadCount - before.reads, "an admin read in the action's body read the session again").toBe(oneGuard + 3 * oneTrace);
     expect(backend.sent.length - before.sent, "an admin read in the action's body asked the backend for the grant again").toBe(1);
 
     // The render after the write, an admin read in it: a request scope of its own, so a write that
     // changed the grant is seen.
     beginRenderPass();
-    const renderBefore = headerReads();
+    const renderBefore = headerReadCount;
     await runWithIncomingTrace(() => runAdminRead(() => Promise.resolve()));
-    expect(headerReads() - renderBefore, "the render after the action was answered from the action's verdict").toBe(oneGuard + 2 * oneTrace);
+    expect(headerReadCount - renderBefore, "the render after the action was answered from the action's verdict").toBe(oneGuard + 2 * oneTrace);
   });
 });

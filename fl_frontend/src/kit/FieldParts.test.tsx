@@ -15,14 +15,10 @@ import { FormClosed } from "./formClosed";
 import { Select } from "./Select";
 import { TextField as KitTextField } from "./TextField";
 
-import type { ComponentProps } from "react";
-
 /** An address box whose native check, `type="email"`, its constraints leave unworded: it names no example. */
-function Addressed({ validationErrors }: Pick<ComponentProps<typeof Form>, "validationErrors">) {
+function Addressed() {
   return (
-    <Form
-      validationErrors={validationErrors}
-      onSubmit={(event) => event.preventDefault()}>
+    <Form onSubmit={(event) => event.preventDefault()}>
       <TextField
         name="adresse"
         type="email"

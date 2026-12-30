@@ -18,9 +18,6 @@ const builds: Build[] = [];
 
 const log = captureLog();
 
-/** Each error line written, by its event and fields. */
-const errorLines = () => log.lines().flatMap(({ level, message, fields }) => (level === "ERROR" ? [{ event: message, fields }] : []));
-
 /** The builds still running, by collection, which `afterHeartbeat` waits out. */
 const running = new Map<string, number>();
 
@@ -114,9 +111,9 @@ describe("the sign-in store's index build", () => {
     const session = builds.filter(({ collection }) => collection === "session").map(({ name }) => name);
     expect(session[0], "the token index was not asked for first, so no refusal ahead of others was driven").toBe("session_token_uidx");
     assert.ok(session.length > 1, "nothing after the refused index was asked for");
-    expect(errorLines()).toStrictEqual([
+    expect(log.errors()).toStrictEqual([
       {
-        event: "auth.index_unbuilt",
+        message: "auth.index_unbuilt",
         fields: { index: "session_token_uidx", name: "MongoServerError", code: 11000, codeName: "DuplicateKey" },
       },
     ]);

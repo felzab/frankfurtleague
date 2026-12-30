@@ -8,6 +8,7 @@ import { IDEMPOTENCY_KEY_FIELD } from "@/core/idempotencyKey";
 import { ROUTES } from "@/core/routes";
 import { TURNSTILE_FIELD } from "@/core/turnstileToken";
 import { renderUnderNext } from "@/test-support/nextContexts";
+import { turnstileWidget } from "@/test-support/turnstileWidget";
 
 import { OneShotEnd, OneShotForm } from "./OneShot";
 import { TextField } from "./TextField";
@@ -16,28 +17,10 @@ import type { ActionAnswer } from "@/core/action";
 import type { ReactNode } from "react";
 import type { EndState, OneShotActs } from "./OneShot";
 
-/** The options the form's check rendered Cloudflare's widget with, whose callbacks the case calls as Cloudflare would. */
-let widget: Record<string, unknown> | undefined;
+let cloudflare: ReturnType<typeof turnstileWidget>;
 
-/** Cloudflare's callback of that name, as the widget was handed it. */
-const cloudflare = (name: string) => {
-  const callback = widget?.[name];
-  if (typeof callback !== "function") throw new Error(`the widget was rendered without its ${name}`);
-  return (...args: unknown[]) => act(() => void Reflect.apply(callback, undefined, args));
-};
-
-// Cloudflare's script, loaded before the form mounts: jsdom fetches no script, and the check renders its widget through
-// these calls of the client-side rendering page alone.
 beforeEach(() => {
-  widget = undefined;
-  vi.stubGlobal("turnstile", {
-    render: (_: HTMLElement, options: Record<string, unknown>) => {
-      widget = options;
-      return "widget";
-    },
-    reset: () => undefined,
-    remove: () => undefined,
-  });
+  cloudflare = turnstileWidget();
 });
 
 const REFUSED: ActionAnswer<EndState> = { ok: false, reason: COPY.shared.failure.tooManyAttempts };
@@ -62,7 +45,7 @@ describe("a form anybody may send", () => {
     const run = vi.fn(async () => REFUSED);
     renderUnderNext(form(run));
     // Cloudflare asks the visitor to click, so no token is minted until they do.
-    cloudflare("before-interactive-callback")();
+    cloudflare("before-interactive-callback");
 
     await press();
 
@@ -85,14 +68,12 @@ describe("a form anybody may send", () => {
       ),
     );
     // Each press spends the token it posts, and Cloudflare mints the next one after it.
-    const minted = cloudflare("callback");
-
-    minted("first");
+    cloudflare("callback", "first");
     await press();
-    minted("second");
+    cloudflare("callback", "second");
     await press();
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "Mia" } });
-    minted("third");
+    cloudflare("callback", "third");
     await press();
 
     const [first, retry, edited] = run.mock.calls.map(([sent]) => sent);

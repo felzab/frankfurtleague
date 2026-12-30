@@ -4,7 +4,7 @@ import { enteredDialog, enteredQuestion, typeInto } from "../support/controls";
 import { test } from "../support/journey";
 import { PEOPLE } from "../support/madeUpLeague";
 import { filedMessages, mailedMessage } from "../support/mailSink";
-import { assertionsSigned, enrolPasskey, expectLandedAt, PERSON_LANDING, signInWithCode } from "../support/signIn";
+import { assertionsSigned, enrolPasskey, signInAsPerson, signInWithCode } from "../support/signIn";
 
 /** The person this journey bans, whom no other journey signs in as. */
 const PERSON = PEOPLE.access.banned.address;
@@ -14,8 +14,7 @@ const ADMINISTRATOR = PEOPLE.administrators.banning;
 
 test("a banned person is told and loses their session", async ({ page, secondDevice: desk }) => {
   // The person: an account, so the ban owes its mail, and a session, which the ban ends.
-  await signInWithCode(page, PERSON);
-  await expectLandedAt(page, PERSON_LANDING);
+  await signInAsPerson(page, PERSON);
 
   // The ban, behind the administrator's touch.
   await signInWithCode(desk, ADMINISTRATOR);

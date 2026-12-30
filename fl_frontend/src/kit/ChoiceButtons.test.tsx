@@ -16,39 +16,43 @@ const CHOICES = [
   { id: "no", label: COPY.shared.bank },
 ];
 
-// The harm: a required choice sent empty, which the form's own check lets through to the server.
-describe("a required short choice", () => {
-  it.each([
-    [
-      "a segmented choice",
-      "radiogroup",
+const CHOICE_KINDS = [
+  [
+    "a segmented choice",
+    "radiogroup",
+    () => (
       <Segmented
-        key="segmented"
         label={LABEL}
         name="choice"
         value={null}
         choices={CHOICES}
-      />,
-    ],
-    [
-      "toggle boxes",
-      "group",
+      />
+    ),
+  ],
+  [
+    "toggle boxes",
+    "group",
+    () => (
       <ToggleBoxes
-        key="boxes"
         label={LABEL}
         name="choice"
         value={[]}
         choices={CHOICES}
-      />,
-    ],
-  ] as const)("keeps a send that finds it empty, marking it invalid under the required line: %s", (_kind, role, field) => {
+      />
+    ),
+  ],
+] as const;
+
+// The harm: a required choice sent empty, which the form's own check lets through to the server.
+describe("a required short choice", () => {
+  it.each(CHOICE_KINDS)("keeps a send that finds it empty, marking it invalid under the required line: %s", (_kind, role, field) => {
     const { container } = render(
       <HeldForm
         fieldErrors={undefined}
         rules={{ choice: { required: true } }}
         isBusy={false}
         onSend={() => undefined}>
-        {field}
+        {field()}
       </HeldForm>,
     );
     const group = screen.getByRole(role, { name: LABEL });
@@ -62,33 +66,6 @@ describe("a required short choice", () => {
     expect(screen.getByText(COPY.shared.field.required)).toBeTruthy();
   });
 });
-
-const CHOICE_KINDS = [
-  [
-    "a segmented choice",
-    "radiogroup",
-    () => (
-      <Segmented
-        label={LABEL}
-        name="choice"
-        value="yes"
-        choices={CHOICES}
-      />
-    ),
-  ],
-  [
-    "toggle boxes",
-    "group",
-    () => (
-      <ToggleBoxes
-        label={LABEL}
-        name="choice"
-        value={["yes"]}
-        choices={CHOICES}
-      />
-    ),
-  ],
-] as const;
 
 /** One choice in a form answering `fieldErrors`, as an editor's page holds its season's Stufen. */
 function Answered({ field, fieldErrors }: { field: () => ReactElement; fieldErrors?: Readonly<Record<string, Copy>> }) {

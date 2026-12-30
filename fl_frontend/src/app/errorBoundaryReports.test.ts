@@ -133,18 +133,9 @@ describe("the rail frame's own boundary", () => {
       if (!answered) throw new Error("gepflanzt");
       return h("p", null, "gelesen");
     }
-    const router = {
-      back: () => undefined,
-      forward: () => undefined,
-      refresh,
-      push: () => undefined,
-      replace: () => undefined,
-      prefetch: () => undefined,
-      bfcacheId: "",
-    };
 
     await act(async () => {
-      renderUnderNext(h(RailFrameBoundary, { groups: [], bar: ["overview"] }, h(ReadOnceRefreshed)), { ...ROUTED, router });
+      renderUnderNext(h(RailFrameBoundary, { groups: [], bar: ["overview"] }, h(ReadOnceRefreshed)), { ...ROUTED, router: { refresh } });
     });
     await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.retry }));
 

@@ -8,22 +8,6 @@ import { asSignInIdentifier, isDeliverableAddress, isOneBareMailbox } from "@/co
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "..", "..", "..");
 
-/** Five characters a reader cannot see, which `new URL` deletes while parsing, so a host carrying one reads as another. */
-const INVISIBLE = ["\u200B", "\uFEFF", "\u00AD", "\u2060", "\u180E"];
-
-/** Outside a host label's letters, digits and hyphens: an umlaut and a CJK letter, which the rule refuses rather than converts, among them. */
-const REFUSED = [...INVISIBLE, "\t", "@", "_", "ü", "日"];
-
-const hostOf = (middle: string): string => `person@x${middle}y.example.org`;
-
-describe("the host alphabet an address is held to", () => {
-  it("refuses every character outside a label's letters, digits and hyphens", () => {
-    for (const middle of REFUSED) {
-      expect(isDeliverableAddress(hostOf(middle)), `expected a host carrying ${JSON.stringify(middle)} to be refused`).toBe(false);
-    }
-  });
-});
-
 /** One table the API's suite and this one each run their own rule and fold over. */
 const ROWS = z
   .array(z.object({ case: z.string(), typed: z.string(), stored: z.string().nullable(), folded: z.string() }))

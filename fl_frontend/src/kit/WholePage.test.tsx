@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { renderUnderNext } from "@/test-support/nextContexts";
 
-import { NavigationBar, NavigationLink, PageContent, WholePages } from "./WholePage";
+import { NavigationBar, NavigationLink, PageContent } from "./WholePage";
 
 import type { NextContexts } from "@/test-support/nextContexts";
 import type { ReactNode } from "react";
@@ -40,25 +40,17 @@ function heldRouter() {
       await read.promise;
     });
   });
-  const router: Router = {
-    back: () => undefined,
-    forward: () => undefined,
-    refresh: () => undefined,
-    push: navigation,
-    replace: navigation,
-    prefetch: () => undefined,
-    bfcacheId: "",
-  };
+  const router: Router = { push: navigation, replace: navigation };
   return { router, navigation };
 }
 
-/** A page under `WholePages`, its content and the frame's bar beside it, as a frame places them. */
+/** A page's content and the frame's bar beside it, as a frame places them. */
 function page(router: Router, content: ReactNode) {
   return renderUnderNext(
-    <WholePages>
+    <>
       <NavigationBar placement="rail" />
       <PageContent>{content}</PageContent>
-    </WholePages>,
+    </>,
     { router },
   );
 }

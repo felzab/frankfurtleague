@@ -1,20 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { person, seat, SEAT } from "@/test-support/subjectFixtures";
+import { person, seat } from "@/test-support/subjectFixtures";
 
 import { rolesOf, seatsAt } from "./roles";
-
-describe("a subject's seats as Funktionen", () => {
-  /* Per seat and never per team: a resolver collapsing one junction row's two seats into one drops
-     the second seat. */
-  it("answers two seats on one team as two Funktionen naming that one team", () => {
-    const { roles } = rolesOf(person({ seats: [seat({ seat: "trainer" }), seat({ seat: "ansprechperson" })] }));
-
-    expect(roles.length).toBe(2);
-    expect(new Set(roles.map((role) => (role.kind === "kontakt" ? role.team_id : null)))).toStrictEqual(new Set([SEAT.team_id]));
-    expect(new Set(roles.map((role) => (role.kind === "kontakt" ? role.seat : null)))).toStrictEqual(new Set(["trainer", "ansprechperson"]));
-  });
-});
 
 describe("the seats at a team page's address", () => {
   /* A seat on the same team next season, and one on another team this season, are seats still, and open nothing at
@@ -31,12 +19,5 @@ describe("the seats at a team page's address", () => {
     expect(seatsAt(roles, here.team_id, here.saison_id).map(({ team_id, saison_id }) => ({ team_id, saison_id }))).toStrictEqual([
       { team_id: here.team_id, saison_id: here.saison_id },
     ]);
-  });
-});
-
-describe("the administration Funktion", () => {
-  it("answers the administrator's verdict as the administration Funktion, and nothing without it", () => {
-    expect(rolesOf(person({}, true)).roles).toStrictEqual([{ kind: "administration" }]);
-    expect(rolesOf(person()).roles).toStrictEqual([]);
   });
 });

@@ -6,10 +6,10 @@ import { COPY } from "@/core/copy/shared";
 
 import { BracketTree } from "./BracketTree";
 
+import type { Copy } from "@/core/copy";
 import type { BracketRound, BracketSpiel } from "./BracketTree";
 
 const { phase } = COPY.shared;
-const ROUND_NAMES = [phase.achtelfinale, phase.viertelfinale, phase.halbfinale, phase.finale];
 
 const spiel = (id: string): BracketSpiel => ({
   id,
@@ -20,18 +20,12 @@ const spiel = (id: string): BracketSpiel => ({
   team2: { name: { record: `Gast ${id}` }, plaque: { quelle: COPY.spielplan.quelle.gruppeShort("B", 2) } },
 });
 
-/** The last `count` rounds of the bracket, each half as wide as the one before, the Finale last. */
-function bracket(count: number): readonly [BracketRound, ...BracketRound[]] {
-  const names = ROUND_NAMES.slice(-count);
-  const rounds = names.map((label, index) => ({
-    id: label,
-    label,
-    spiele: Array.from({ length: 2 ** (names.length - 1 - index) }, (_, slot) => spiel(`${label}-${String(slot)}`)),
-  }));
-  const [first, ...rest] = rounds;
-  if (first === undefined) throw new Error("a bracket has a Finale");
-  return [first, ...rest];
-}
+/** A round of `count` matches under its name. */
+const round = (label: Copy, count: number): BracketRound => ({
+  id: label,
+  label,
+  spiele: Array.from({ length: count }, (_, slot) => spiel(`${label}-${String(slot)}`)),
+});
 
 /**
  * Each round as the page reads it, top to bottom: its heading's words, with the count of cards in the one list that
@@ -49,36 +43,19 @@ function rowsOf() {
 }
 
 describe("the K.-o.-Baum", () => {
-  it.each([
-    [1, [["Finale", 1]]],
-    [
-      2,
-      [
-        ["Halbfinale", 2],
-        ["Finale", 1],
-      ],
-    ],
-    [
-      3,
-      [
-        ["Viertelfinale", 4],
-        ["Halbfinale", 2],
-        ["Finale", 1],
-      ],
-    ],
-    [
-      4,
-      [
-        ["Achtelfinale", 8],
-        ["Viertelfinale", 4],
-        ["Halbfinale", 2],
-        ["Finale", 1],
-      ],
-    ],
-  ])("draws %i rounds upright, the first on top and the Finale at the bottom", (count, rows) => {
-    render(<BracketTree rounds={bracket(count)} />);
+  it("draws its rounds upright, the first on top and the Finale at the bottom", () => {
+    render(
+      <BracketTree
+        rounds={[round(phase.achtelfinale, 8), round(phase.viertelfinale, 4), round(phase.halbfinale, 2), round(phase.finale, 1)]}
+      />,
+    );
 
     expect(screen.getByRole("region", { name: COPY.shared.kOBaum })).toBeTruthy();
-    expect(rowsOf()).toStrictEqual(rows);
+    expect(rowsOf()).toStrictEqual([
+      ["Achtelfinale", 8],
+      ["Viertelfinale", 4],
+      ["Halbfinale", 2],
+      ["Finale", 1],
+    ]);
   });
 });

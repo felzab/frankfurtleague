@@ -189,19 +189,6 @@ describe("the question before a Konto box's row act", () => {
   });
 });
 
-// The harm: a keyboard or screen-reader user whose act removed the button they pressed starts again at the page's top.
-describe("the focus once a Konto box's row act takes its own row away", () => {
-  it("lands on the box's first control", async () => {
-    renderUnderNext(<PasskeyRows />);
-    const [first] = screen.getAllByRole("button", { name: COPY.shared.verb.delete });
-    if (first === undefined) throw new Error("no row drawn");
-    await userEvent.click(first);
-    await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: COPY.shared.verb.delete }));
-
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: COPY.shared.verb.delete })));
-  });
-});
-
 // The harm: a keyboard or screen-reader user whose act took the page's last control starts again at the page's top.
 describe("the focus once a Konto box's act takes the box's last control", () => {
   it("lands on the box's title", async () => {

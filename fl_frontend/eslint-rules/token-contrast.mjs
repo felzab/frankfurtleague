@@ -12,7 +12,7 @@ const GROUNDS = ["bg", "bg-surface", "bg-muted", "bg-card", "bg-card-head", "bg-
 /** [foreground, ground, floor, the job named in the report], a list every button look and chip tone must paint from. */
 export const PAIRS = [
   ...["fg", "fg-muted", "brand", "success", "info", "warn", "danger"].flatMap((ink) => GROUNDS.map((ground) => [ink, ground, TEXT, "text"])),
-  ["on-brand", "brand-solid", TEXT, "text on the primary button"],
+  ["on-brand", "brand-solid", TEXT, "text on the primary button and the focus ring on the band"],
   ["on-brand", "brand-solid-hover", TEXT, "text on the primary button, hovered"],
   ["on-brand", "danger-solid", TEXT, "text on the destructive button"],
   ["on-brand", "danger-solid-hover", TEXT, "text on the destructive button, hovered"],
@@ -21,7 +21,6 @@ export const PAIRS = [
   ["border-control", "bg-surface", EDGE, "a control's edge"],
   ["border-control", "bg-card", EDGE, "a control's edge"],
   ["border-control", "bg-overlay", EDGE, "a control's edge"],
-  ["on-brand", "brand-solid", EDGE, "the focus ring on the band"],
   // A chip's word on its own tint, which is opaque (a six-digit hex, as every measured token is), so no ground
   // beneath the chip enters the pair; a callout's title and a status card's glyph are the same pair.
   ...["success", "info", "warn", "danger", "fg-muted"].map((hue) => [hue, `${hue}-tint`, TEXT, "a chip's word on its tint"]),

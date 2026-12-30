@@ -77,10 +77,7 @@ describe("a grant's removal", () => {
     // Done, so the dialog closes: the grant is gone, a second press would meet no row, and the sweep takes the passkeys.
     expect(await removeAdministrator({ id: REMOVED_ID, holder: HOLDER })).toStrictEqual({ ok: true, value: undefined });
 
-    const errors = log.lines().filter(({ level }) => level === "ERROR");
-    expect(errors.map(({ message, fields }) => ({ message, fields }))).toStrictEqual([
-      { message: "grants.passkeys_not_deleted", fields: { name: "Error" } },
-    ]);
+    expect(log.errors()).toStrictEqual([{ message: "grants.passkeys_not_deleted", fields: { name: "Error" } }]);
     // The logger writes an address it meets as its placeholder, so a line carrying either carried the address.
     for (const { raw } of log.lines()) {
       expect(raw).not.toContain(REMOVED);

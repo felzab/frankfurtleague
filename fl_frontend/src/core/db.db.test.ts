@@ -2,7 +2,7 @@ import { isAPIError } from "better-auth/api";
 import { assert, describe, expect, it } from "vitest";
 
 import { ADMIN_EMAIL, configDouble, cookieHeader, ORIGIN, overriding, registerAuthDoubles, signInByCode } from "@/test-support/authDoubles";
-import { settledWithin, startReplicaSet } from "@/test-support/replicaSet";
+import { endedWithin, STAGE_BOUND, startReplicaSet } from "@/test-support/replicaSet";
 import { signInIndexesForTheFile } from "@/test-support/signInIndexes";
 import { captureLog } from "@/test-support/stdoutCapture";
 import { StoreRelay } from "@/test-support/storeRelay";
@@ -16,10 +16,6 @@ closing(() => relay.close());
 const RELAYED_URL = `mongodb://127.0.0.1:${await relay.listen()}/?directConnection=true`;
 
 const log = captureLog();
-
-/** Each error line written, its event beside its fields. */
-const errorLines = (): Record<string, unknown>[] =>
-  log.lines().flatMap(({ level, message, fields }) => (level === "ERROR" ? [{ event: message, ...fields }] : []));
 
 // The real store module, which the auth doubles replace by default: the client under test is the one it builds.
 const PRODUCTION_DB = "@/core/db";
@@ -41,24 +37,6 @@ const authIndexes = await import("./authIndexes");
 const { MONGO_DB_NAME, buildAuthIndexes } = authIndexes;
 
 signInIndexesForTheFile(authIndexes, mongod);
-
-// What a timer firing late on a loaded machine adds to the bound.
-const LATENESS_MS = 2000;
-
-// The most a visitor waits on one stage, which the store module gives every stage alike, never read off the client,
-// where a removed option reads as the driver's 30 s or as none, and so would the bound.
-const STAGE_BOUND = 3000;
-
-/**
- * What `run` settled with, its failure included, or the case fails at its bound, since an operation whose bound is gone
- * never ends while the server's heartbeats still pass the relay.
- */
-const endedWithin = (bound: number, what: string, run: () => Promise<unknown>): Promise<unknown> =>
-  settledWithin(
-    run().catch((error: unknown) => error),
-    bound + LATENESS_MS,
-    `${what} had not settled ${String(bound + LATENESS_MS)} ms in`,
-  );
 
 describe("the sign-in store's client bounds every operation it sends", () => {
   /* The read every admin request makes twice, in the proxy and in each guard, ended by the socket's bound and its retry's
@@ -93,8 +71,8 @@ describe("the sign-in store's indexes recover with the store", () => {
       // A severed store fails each index of a collection on its own server selection, under its own bound.
       await relay.sever(() => buildAuthIndexes());
       assert.ok(
-        errorLines().some((line) => line.event === "auth.index_unbuilt" && line.index === "expiresAt_1"),
-        `the run met no outage: ${JSON.stringify(errorLines())}`,
+        log.errors().some(({ message, fields }) => message === "auth.index_unbuilt" && fields["index"] === "expiresAt_1"),
+        `the run met no outage: ${JSON.stringify(log.errors())}`,
       );
       const indexed = async () => (await sessions.indexes()).some(({ name }) => name === "expiresAt_1");
 

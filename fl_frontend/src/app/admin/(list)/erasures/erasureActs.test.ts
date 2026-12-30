@@ -139,10 +139,7 @@ describe("the erasure's two stores", () => {
     // Not done: the dialog stands on this answer, and its press repeats the erasure, the one way to reach the account.
     expect(await press()).toStrictEqual({ ok: false, reason: SERVER_COPY.actAnswer.erasurePartial, warn: true });
 
-    const errors = log.lines().filter(({ level }) => level === "ERROR");
-    expect(errors.map(({ message, fields }) => ({ message, fields }))).toStrictEqual([
-      { message: "erasure.account_not_deleted", fields: { name: "Error" } },
-    ]);
+    expect(log.errors()).toStrictEqual([{ message: "erasure.account_not_deleted", fields: { name: "Error" } }]);
     // The logger writes an address it meets as its placeholder, so a line carrying either carried the address.
     for (const { raw } of log.lines()) {
       expect(raw).not.toContain(ERASED);

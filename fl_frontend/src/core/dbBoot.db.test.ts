@@ -3,7 +3,7 @@ import { once } from "node:events";
 import { describe, expect, it } from "vitest";
 
 import { configDouble, overriding, registerAuthDoubles } from "@/test-support/authDoubles";
-import { settledWithin, startReplicaSet } from "@/test-support/replicaSet";
+import { endedWithin, STAGE_BOUND, startReplicaSet } from "@/test-support/replicaSet";
 import { StoreRelay } from "@/test-support/storeRelay";
 
 import type { MongoClient } from "mongodb";
@@ -32,21 +32,6 @@ const { signInStore, connectSignInStore } = (await import(PRODUCTION_DB)) as {
 };
 const client = signInStore();
 closing(() => client.close());
-
-// What a timer firing late on a loaded machine adds to the bound.
-const LATENESS_MS = 2000;
-
-// The most a visitor waits on one stage, which the store module gives every stage alike, never read off the client,
-// where a removed option reads as the driver's 30 s or as none, and so would the bound.
-const STAGE_BOUND = 3000;
-
-/** What `run` settled with, its failure included, or the case fails at its bound rather than waiting on. */
-const endedWithin = (bound: number, what: string, run: () => Promise<unknown>): Promise<unknown> =>
-  settledWithin(
-    run().catch((error: unknown) => error),
-    bound + LATENESS_MS,
-    `${what} had not settled ${String(bound + LATENESS_MS)} ms in`,
-  );
 
 describe("the boot's connect recovers from a cold start the store refused", () => {
   /* The driver closes the topology a refused connect built and builds no other on its own, so only the boot's retry

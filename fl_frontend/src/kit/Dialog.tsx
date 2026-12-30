@@ -264,6 +264,8 @@ function ActDialog({
             ref={form}
             className="grid gap-6"
             {...held}
+            // A locked button is no submit button, and a form without one still sends on Enter from a lone field.
+            isBusy={isPending || locked !== undefined}
             rules={rules}
             carry={carry}
             onEdit={() => setOutdated(refused)}

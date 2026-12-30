@@ -58,12 +58,6 @@ const unreferencedBut =
   (identifiers: readonly string[]): readonly string[] =>
     identifiers.filter((identifier) => !referenced.includes(identifier));
 
-const errorFields = () =>
-  log
-    .lines()
-    .filter(({ level }) => level === "ERROR")
-    .map(({ message, fields }) => ({ message, fields }));
-
 const failures = (): Record<string, unknown>[] =>
   log
     .lines()
@@ -133,7 +127,7 @@ describe("a pass meeting a failure", () => {
     expect((await runAccountSweep()).open).toBe(identityGetReferencesBodyIdentifiersMax);
 
     expect(standing()).toStrictEqual(accounts.slice(0, identityGetReferencesBodyIdentifiersMax));
-    expect(errorFields()).toStrictEqual([
+    expect(log.errors()).toStrictEqual([
       { message: "account.references_failed", fields: { name: "APINetworkError", count: identityGetReferencesBodyIdentifiersMax } },
     ]);
   });
@@ -145,7 +139,7 @@ describe("a pass meeting a failure", () => {
     await runAccountSweep();
 
     expect(standing()).toStrictEqual(["b@schule.example.org"]);
-    expect(errorFields()).toStrictEqual([{ message: "account.delete_failed", fields: { name: "APINetworkError" } }]);
+    expect(log.errors()).toStrictEqual([{ message: "account.delete_failed", fields: { name: "APINetworkError" } }]);
   });
 
   /* The store unreachable: the scheduler's heartbeat names the job only where it rejects, and a completion line would
@@ -309,7 +303,7 @@ describe("the passkeys a pass deletes", () => {
 
     expect([count.passkeys_deleted, count.passkeys_failed, open]).toStrictEqual([1, 1, 1]);
     expect(heldBy().passkeys).toStrictEqual(["ungelesen@schule.example.org"]);
-    expect(errorFields()).toStrictEqual([{ message: "account.passkeys_failed", fields: { name: "APINetworkError" } }]);
+    expect(log.errors()).toStrictEqual([{ message: "account.passkeys_failed", fields: { name: "APINetworkError" } }]);
     for (const { raw } of log.lines()) assert.ok(!raw.includes("@") && !raw.includes("[address]"), `a line carries an address: ${raw}`);
   });
 });

@@ -31,30 +31,26 @@ const acts = vi.hoisted(() => ({ read: vi.fn(), run: vi.fn(), touch: vi.fn() }))
 vi.mock("@/core/auth/browserClient", () => browserClientDouble(acts.touch));
 const box = () => screen.getByRole<HTMLInputElement>("textbox");
 
-const FORM = (
-  <QuestionForm
-    rules={{}}
-    verb="delete"
-    tone="danger"
-    read={acts.read}
-    run={acts.run}
-    touch={{ holder: HOLDER }}>
-    <TextField
-      label={COPY.shared.emailAddress}
-      name="email"
-      kind="email"
-    />
-  </QuestionForm>
-);
-
 /** The question the press opens, by its name: a toast is an alert dialog too. */
 const QUESTION = COPY.shared.question(COPY.template.account, "delete");
 
-/** The form typed and pressed, the frame's toast region beside it. */
-async function press() {
+/** The form typed and pressed, the frame's toast region beside it, its act behind the holder's touch unless `touch` says otherwise. */
+async function press({ touch = true }: { touch?: boolean } = {}) {
   renderUnderNext(
     <>
-      {FORM}
+      <QuestionForm
+        rules={{}}
+        verb="delete"
+        tone="danger"
+        read={acts.read}
+        run={acts.run}
+        {...(touch ? { touch: { holder: HOLDER } } : {})}>
+        <TextField
+          label={COPY.shared.emailAddress}
+          name="email"
+          kind="email"
+        />
+      </QuestionForm>
       <ToastRegion frame="rail" />
     </>,
   );
@@ -95,25 +91,8 @@ describe("a form asking its question over what the press read", () => {
   // The harm: a passkey touch asked for an act off its fixed list, such as a withdrawal entered from a mail.
   it("runs an act off the touch's list inside its question, asking no touch", async () => {
     acts.run.mockResolvedValue({ ok: true, value: undefined, note: COPY.shared.state.erased });
-    renderUnderNext(
-      <>
-        <QuestionForm
-          rules={{}}
-          verb="delete"
-          tone="danger"
-          read={acts.read}
-          run={acts.run}>
-          <TextField
-            label={COPY.shared.emailAddress}
-            name="email"
-            kind="email"
-          />
-        </QuestionForm>
-        <ToastRegion frame="rail" />
-      </>,
-    );
-    await userEvent.type(box(), ADDRESS);
-    await userEvent.click(screen.getByRole("button", { name: VERB }));
+    await press({ touch: false });
+
     await userEvent.click(within(await screen.findByRole("alertdialog", { name: QUESTION })).getByRole("button", { name: VERB }));
 
     expect(await screen.findByRole("alertdialog", { name: COPY.shared.state.erased })).toBeTruthy();

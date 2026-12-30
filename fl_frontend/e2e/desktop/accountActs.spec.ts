@@ -4,9 +4,15 @@ import { enteredQuestion, typeInto } from "../support/controls";
 import { test } from "../support/journey";
 import { PEOPLE } from "../support/madeUpLeague";
 import { filedMessages, mailedCode, mailedLink } from "../support/mailSink";
-import { expectAccountPageOf, expectLandedAt, PERSON_LANDING, sessionCookies, signInWithCode, signInWithCodeHere } from "../support/signIn";
-
-import type { Page } from "@playwright/test";
+import {
+  expectAccountPageOf,
+  expectLandedAt,
+  PERSON_LANDING,
+  sessionCookies,
+  signInAsPerson,
+  signInWithCode,
+  signInWithCodeHere,
+} from "../support/signIn";
 
 /** A referee's address these acts move to a new mailbox, no other journey's to sign in as. */
 const MOVER = PEOPLE.projects.desktop.mover.address;
@@ -14,15 +20,10 @@ const MOVER = PEOPLE.projects.desktop.mover.address;
 /** A referee's address these acts delete, no other journey's to sign in as. */
 const LEAVER = PEOPLE.projects.desktop.leaver.address;
 
-async function signIn(page: Page, address: string): Promise<void> {
-  await signInWithCode(page, address);
-  await expectLandedAt(page, PERSON_LANDING);
-}
-
 test("a person changes their address with a code from the address on file, then one from the new mailbox", async ({ page, context }) => {
   // A mailbox of their own the change moves them to.
   const newAddress = MOVER.replace("@", ".neu@");
-  await signIn(page, MOVER);
+  await signInAsPerson(page, MOVER);
 
   await page.goto("/account/signin");
   const box = page.getByRole("main");
@@ -48,7 +49,7 @@ test("a person changes their address with a code from the address on file, then 
 });
 
 test("the person deletes their account from the mailed link, signed out when it opens", async ({ page, context, baseURL }) => {
-  await signIn(page, LEAVER);
+  await signInAsPerson(page, LEAVER);
 
   // Konto's deletion box mails the link; its dialog asks first.
   await page.goto("/account/signin");

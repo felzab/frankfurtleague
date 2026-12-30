@@ -17,7 +17,7 @@ import type { ContextType, ReactNode } from "react";
  * The router `useRouter` reads, typed from Next's own interface so that a member Next adds is a type error here, where a
  * literal short of one renders until a component calls it.
  */
-function nextRouter(overrides: Partial<AppRouterInstance> = {}): AppRouterInstance {
+function nextRouter(overrides: Partial<AppRouterInstance>): AppRouterInstance {
   return {
     back: () => undefined,
     forward: () => undefined,
@@ -35,7 +35,7 @@ function nextRouter(overrides: Partial<AppRouterInstance> = {}): AppRouterInstan
  * segments below the layout the tree stands in, route groups among them, as `useSelectedLayoutSegments` answers them.
  */
 export type NextContexts = {
-  router?: AppRouterInstance;
+  router?: Partial<AppRouterInstance>;
   search?: URLSearchParams | string;
   pathname?: string | null;
   params?: Params | null;
@@ -65,7 +65,7 @@ function layoutRouter(segments: readonly string[]): LayoutRouter {
 export function underNext(
   tree: ReactNode,
   {
-    router = nextRouter(),
+    router = {},
     search = new URLSearchParams(),
     // `null` is what the context carries with no provider at all, so a caller naming no path keeps
     // whatever the component does without one.
@@ -77,7 +77,7 @@ export function underNext(
   }: NextContexts = {},
 ): ReactNode {
   return h(AppRouterContext.Provider, {
-    value: router,
+    value: nextRouter(router),
     children: h(LayoutRouterContext.Provider, {
       value: layoutRouter(segments),
       children: h(SearchParamsContext.Provider, {

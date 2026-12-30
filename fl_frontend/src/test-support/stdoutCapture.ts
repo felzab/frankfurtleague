@@ -89,7 +89,12 @@ function readDocument(raw: string): LoggedLine {
  * Every line the application's logger really writes from this call to the end of the file, called at module level
  * before the subject's import, so a line written while the subject loads is caught too.
  */
-export function captureLog(): { lines(): readonly LoggedLine[]; clear(): void } {
+export function captureLog(): {
+  lines(): readonly LoggedLine[];
+  /** The error lines alone, each by its message and fields. */
+  errors(): Pick<LoggedLine, "message" | "fields">[];
+  clear(): void;
+} {
   const lines: LoggedLine[] = [];
   /** Whether a case's window is open, from the case's start to the capture's `afterEach`. */
   let inCase = false;
@@ -114,6 +119,7 @@ export function captureLog(): { lines(): readonly LoggedLine[]; clear(): void } 
 
   return {
     lines: () => [...lines],
+    errors: () => lines.filter(({ level }) => level === "ERROR").map(({ message, fields }) => ({ message, fields })),
     clear: () => void (lines.length = 0),
   };
 }

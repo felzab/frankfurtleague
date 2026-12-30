@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
-import { act, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 
 import { PUBLIC_COPY } from "@/core/copy/public";
 import { COPY } from "@/core/copy/shared";
 import { renderUnderNext } from "@/test-support/nextContexts";
+import { turnstileWidget } from "@/test-support/turnstileWidget";
 
 import { SignInFlow } from "./SignInFlow";
 
@@ -20,16 +21,7 @@ vi.mock("./actions", () => ({ handleSignIn: async () => ({ ok: true, value: ADDR
 // The harm: six empty boxes inviting a code that can never be accepted again, the right one included, and no press
 // beside them that says it sends a new one.
 it("returns to the address view, the address kept for the next code, once a code's tries are used up", async () => {
-  let mint: ((token: string) => void) | undefined;
-  // Cloudflare's script, loaded before the form shows: jsdom fetches no script.
-  vi.stubGlobal("turnstile", {
-    render: (_: HTMLElement, options: { callback: (token: string) => void }) => {
-      mint = options.callback;
-      return "widget";
-    },
-    reset: () => undefined,
-    remove: () => undefined,
-  });
+  const cloudflare = turnstileWidget();
   renderUnderNext(
     <SignInFlow
       next="/area"
@@ -38,7 +30,7 @@ it("returns to the address view, the address kept for the next code, once a code
     />,
   );
   await userEvent.type(screen.getByRole("textbox"), ADDRESS);
-  act(() => mint?.("token"));
+  cloudflare("callback", "token");
   await userEvent.click(screen.getByRole("button", { name: PUBLIC_COPY.signIn.sendCode }));
   await userEvent.type(await screen.findByRole("textbox", { name: PUBLIC_COPY.signIn.code }), "123456");
 

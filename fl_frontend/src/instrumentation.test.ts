@@ -247,12 +247,9 @@ describe("the one scheduler", () => {
 
     expect(seen).toStrictEqual(EVERY_JOB);
     // The job's name and the error's alone: a failure on any job's path can carry an address.
-    expect(
-      log
-        .lines()
-        .filter(({ level }) => level === "ERROR")
-        .map(({ message, fields }) => ({ message, fields })),
-    ).toStrictEqual([{ message: "scheduler.job_failed", fields: { job: "address-change", name: "APIBadStatusError", status: 503 } }]);
+    expect(log.errors()).toStrictEqual([
+      { message: "scheduler.job_failed", fields: { job: "address-change", name: "APIBadStatusError", status: 503 } },
+    ]);
   });
 
   /* A job making several calls answers their failures as one error, which logged alone carries no request and nothing
@@ -263,12 +260,7 @@ describe("the one scheduler", () => {
 
     await bootAndStep([MINUTE_MS]);
 
-    expect(
-      log
-        .lines()
-        .filter(({ level }) => level === "ERROR")
-        .map(({ message, fields }) => ({ message, fields })),
-    ).toStrictEqual([
+    expect(log.errors()).toStrictEqual([
       { message: "scheduler.job_failed", fields: { job: "saisons", name: "APIBadStatusError", status: 503 } },
       { message: "scheduler.job_failed", fields: { job: "saisons", name: "APIBadStatusError", status: 500 } },
     ]);

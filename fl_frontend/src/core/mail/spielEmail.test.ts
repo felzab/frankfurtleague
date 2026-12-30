@@ -30,6 +30,9 @@ const moment = ({ date, time }: Slot) => ({ strong: formatDayAndTime(dayOf(date)
 
 const ORIGIN = "http://localhost:3000";
 
+/** A mail that carries no link of its own, as the drain hands one out. */
+const HANDOUT = { token: null, secret: null, origin: ORIGIN };
+
 const REQUEST = {
   kind: "spiel_request",
   team: "Goethe-Gymnasium",
@@ -47,10 +50,7 @@ const REQUEST = {
 
 describe("the fixture request", () => {
   const data = {
-    team: "Goethe-Gymnasium",
-    team_id: "6890a1b2c3d4e5f607000001",
-    saison_id: "2026",
-    spiel_nr: 35,
+    ...REQUEST,
     ansetzung: {
       team1: "Ernst-Reuter-Schule",
       team2: "Goethe-Gymnasium",
@@ -59,20 +59,15 @@ describe("the fixture request", () => {
       spielort: null,
       spielort_note: null,
     },
-    deadline: "2026-11-13",
     kostenbeitrag_mietpreis: 42.5,
     kostenbeitrag_payment: 10,
-    kostenbeitrag_due_on: "2026-11-13",
-    moved_from: null,
-    reinstated: false,
     asked_again: false,
   };
 
   /* The request carries no link: the club answers on its own Übersicht, signed in. Built from a token the hand-out no
      longer mints, it would throw at the drain and no club would hear of its fixture, with nothing else failing. */
   it("leads to the team's Übersicht on the serving origin with no token handed out", () => {
-    const request = { kind: "spiel_request", ...data } as const;
-    const mail = mailFor("spiel_request", request, { token: null, secret: null, origin: `${ORIGIN}/` });
+    const mail = mailFor("spiel_request", data, { ...HANDOUT, origin: `${ORIGIN}/` });
 
     expect(mail.button?.href).toBe(`${ORIGIN}${ROUTES.teamOverview.path(data.team_id, data.saison_id)}`);
   });
@@ -96,7 +91,7 @@ describe("the fixture request", () => {
       fee: [{ label: WORDS.costs.payment, value: WORDS.unsettled }],
     },
   ])("states the Kostenbeitrag, the team's half of an odd rent and of $of, due on one day, in a $kind", ({ kind, payment, fee }) => {
-    const mail = mailFor(kind, { ...data, kind, kostenbeitrag_payment: payment }, { token: null, secret: null, origin: ORIGIN });
+    const mail = mailFor(kind, { ...data, kind, kostenbeitrag_payment: payment }, HANDOUT);
     const block = mail.block;
     const facts = block !== undefined && "facts" in block ? block.facts : [];
 
@@ -112,7 +107,7 @@ describe("the fixture request", () => {
      shown with no account set, a request names none. */
   it("names the league's account and the transfer's reference in a request exactly while the host sets one", () => {
     const facts = () => {
-      const block = mailFor("spiel_request", { ...data, kind: "spiel_request" }, { token: null, secret: null, origin: ORIGIN }).block;
+      const block = mailFor("spiel_request", data, HANDOUT).block;
       return block !== undefined && "facts" in block ? block.facts : [];
     };
 
@@ -126,8 +121,7 @@ describe("the fixture request", () => {
 
   /* Left out, a team that has paid reads the costs of a fixture called off and dated again as a second demand. */
   it("says what the team has paid counts on a request asking again", () => {
-    const request = { kind: "spiel_request", ...data, asked_again: true } as const;
-    const mail = mailFor("spiel_request", request, { token: null, secret: null, origin: ORIGIN });
+    const mail = mailFor("spiel_request", { ...data, asked_again: true }, HANDOUT);
 
     expect(mail.afterBlock?.flat()).toContain(WORDS.costs.paidCounts);
   });
@@ -148,7 +142,7 @@ describe("the Einteilung", () => {
     const mail = mailFor(
       "spiel_einteilung",
       { kind: "spiel_einteilung", ansetzung, payment: 50, moved_from: null, reinstated: false },
-      { token: null, secret: null, origin: ORIGIN },
+      HANDOUT,
     );
 
     expect(mail.paragraphs).toStrictEqual([[WORDS.booked(paarung(ansetzung)), WORDS.sayYesOrNo]]);
@@ -172,11 +166,7 @@ describe("the notice of a move", () => {
   const request = { ...REQUEST, moved_from: left };
 
   it("tells a staying party of the move, promising nothing, where the fixture holds no new slot", () => {
-    const mail = mailFor(
-      "spiel_moved",
-      { kind: "spiel_moved", appointment: left, moved_to: null, stays: true },
-      { token: null, secret: null, origin: ORIGIN },
-    );
+    const mail = mailFor("spiel_moved", { kind: "spiel_moved", appointment: left, moved_to: null, stays: true }, HANDOUT);
 
     expect(mail.subjectLine).toBe(WORDS.movedFromSubject(dayOf(left.date)));
     expect(mail.paragraphs).toStrictEqual([[WORDS.moved(paarung(left))]]);
@@ -184,11 +174,7 @@ describe("the notice of a move", () => {
   });
 
   it("tells a club taken off the fixture that its request no longer holds", () => {
-    const mail = mailFor(
-      "spiel_moved",
-      { kind: "spiel_moved", appointment: left, moved_to: null, stays: false },
-      { token: null, secret: null, origin: ORIGIN },
-    );
+    const mail = mailFor("spiel_moved", { kind: "spiel_moved", appointment: left, moved_to: null, stays: false }, HANDOUT);
 
     expect(mail.subjectLine).toBe(WORDS.voidSubject(dayOf(left.date)));
     expect(mail.paragraphs).toStrictEqual([[WORDS.void(paarung(left), moment(left).strong)]]);
@@ -197,11 +183,7 @@ describe("the notice of a move", () => {
   /* The day and the hour the reader knows stand unchanged beside it, so a ground not marked new sends them to the old one. */
   it("marks the ground as new where the move changed nothing else", () => {
     const sameHour = { ...next, date: left.date };
-    const mail = mailFor(
-      "spiel_moved",
-      { kind: "spiel_moved", appointment: left, moved_to: sameHour, stays: true },
-      { token: null, secret: null, origin: ORIGIN },
-    );
+    const mail = mailFor("spiel_moved", { kind: "spiel_moved", appointment: left, moved_to: sameHour, stays: true }, HANDOUT);
     const block = mail.block;
     const facts = block !== undefined && "facts" in block ? block.facts : [];
 
@@ -215,14 +197,13 @@ describe("the notice of a move", () => {
      new day that does not exist. */
   it("words a new pairing at its slot as no move, in a request, an Einteilung and a notice", () => {
     const replaced = { ...left, team1: "Carl-Schurz-Schule", spielort: "Halle Nord", spielort_note: null };
-    const origin = { token: null, secret: null, origin: ORIGIN };
     const day = dayOf(replaced.date);
     // Each mail under the subject its kind gives a fixture nothing moved.
     const mails = [
       {
         subject: WORDS.requestSubject(day),
         more: [WORDS.costs.kostenbeitrag, WORDS.costs.mietpreis, WORDS.costs.payment, WORDS.costs.dueOn],
-        mail: mailFor("spiel_request", { ...request, ansetzung: replaced }, origin),
+        mail: mailFor("spiel_request", { ...request, ansetzung: replaced }, HANDOUT),
       },
       {
         subject: WORDS.bookedSubject(day),
@@ -230,13 +211,13 @@ describe("the notice of a move", () => {
         mail: mailFor(
           "spiel_einteilung",
           { kind: "spiel_einteilung", ansetzung: replaced, payment: 50, moved_from: left, reinstated: false },
-          origin,
+          HANDOUT,
         ),
       },
       {
         subject: WORDS.keptSubject(day),
         more: [],
-        mail: mailFor("spiel_moved", { kind: "spiel_moved", appointment: left, moved_to: replaced, stays: true }, origin),
+        mail: mailFor("spiel_moved", { kind: "spiel_moved", appointment: left, moved_to: replaced, stays: true }, HANDOUT),
       },
     ];
 
@@ -262,11 +243,7 @@ describe("the notice of a move", () => {
   /* The shell lowers a mail's first letter after „Hallo,“ unless the mail opens on a noun: a lead opening on the pairing
      loses that mark, and the first club's name would reach the reader lower-cased. */
   it("renders a moved fixture's lead with the pairing as the catalogue writes it, capital first, and both days with their weekday", () => {
-    const mail = mailFor(
-      "spiel_moved",
-      { kind: "spiel_moved", appointment: left, moved_to: next, stays: true },
-      { token: null, secret: null, origin: ORIGIN },
-    );
+    const mail = mailFor("spiel_moved", { kind: "spiel_moved", appointment: left, moved_to: next, stays: true }, HANDOUT);
 
     expect(renderMail(mail).text.split("\n")).toContain(WORDS.moved(paarung(next)));
     expect(mail.block).toMatchObject({
@@ -278,11 +255,10 @@ describe("the notice of a move", () => {
      subject comes at the old hour. */
   it("names the new hour in the subject of a move that keeps its day, in a request, an Einteilung and a notice", () => {
     const replaced = { ...left, team1: "Carl-Schurz-Schule", time: "16:00:00", spielort: "Halle Nord", spielort_note: null };
-    const origin = { token: null, secret: null, origin: ORIGIN };
     const mails = [
-      mailFor("spiel_request", { ...request, ansetzung: replaced }, origin),
-      mailFor("spiel_einteilung", { kind: "spiel_einteilung", ansetzung: replaced, payment: 50, moved_from: left, reinstated: false }, origin),
-      mailFor("spiel_moved", { kind: "spiel_moved", appointment: left, moved_to: replaced, stays: true }, origin),
+      mailFor("spiel_request", { ...request, ansetzung: replaced }, HANDOUT),
+      mailFor("spiel_einteilung", { kind: "spiel_einteilung", ansetzung: replaced, payment: 50, moved_from: left, reinstated: false }, HANDOUT),
+      mailFor("spiel_moved", { kind: "spiel_moved", appointment: left, moved_to: replaced, stays: true }, HANDOUT),
     ];
 
     for (const mail of mails) {
@@ -304,7 +280,7 @@ describe("the reminder of a missing report", () => {
       spielort_note: null,
     };
     const data = { kind: "bericht_reminder", spiel_id: "6890a1b2c3d4e5f607000002", saison_id: "2026", ansetzung } as const;
-    const mail = mailFor("bericht_reminder", data, { token: null, secret: null, origin: ORIGIN });
+    const mail = mailFor("bericht_reminder", data, HANDOUT);
 
     expect(mail.button?.href).toBe(`${ORIGIN}/area/schiedsrichter/2026/spielbericht/6890a1b2c3d4e5f607000002`);
   });
@@ -315,11 +291,7 @@ describe("the reminder of a missing report", () => {
 describe("the notice of a match that will not be played", () => {
   it("names the second side as the one that stayed away, and the first as the one the match counts for", () => {
     const appointment = { team1: "Ernst-Reuter-Schule", team2: "Goethe-Gymnasium", date: "2026-11-20", time: "14:30:00" };
-    const mail = mailFor(
-      "spiel_cancelled",
-      { kind: "spiel_cancelled", appointment, sonderereignis: "nichtantreten_team2" },
-      { token: null, secret: null, origin: ORIGIN },
-    );
+    const mail = mailFor("spiel_cancelled", { kind: "spiel_cancelled", appointment, sonderereignis: "nichtantreten_team2" }, HANDOUT);
 
     expect(mail.paragraphs).toStrictEqual([
       [
@@ -345,7 +317,7 @@ describe("the notice of a match the league declared lost", () => {
         before: { tore: { team1: 1, team2: 1 }, elfmeterschiessen: { team1: 4, team2: 6 } },
         after: { tore: { team1: 3, team2: 0 }, elfmeterschiessen: null },
       },
-      { token: null, secret: null, origin: ORIGIN },
+      HANDOUT,
     );
     const block = mail.block;
     const facts = block !== undefined && "facts" in block ? block.facts : [];
@@ -366,13 +338,12 @@ describe("a call-off lifted", () => {
   it("opens on it in the notice, and ahead of the question in a request and an Einteilung", () => {
     const appointment = { team1: "Ernst-Reuter-Schule", team2: "Goethe-Gymnasium", date: "2026-11-20", time: "14:30:00" };
     const ansetzung = { ...appointment, spielort: "Halle Nord", spielort_note: null };
-    const handout = { token: null, secret: null, origin: ORIGIN };
-    const notice = mailFor("spiel_reinstated", { kind: "spiel_reinstated", appointment }, handout);
-    const request = mailFor("spiel_request", { ...REQUEST, ansetzung, reinstated: true }, handout);
+    const notice = mailFor("spiel_reinstated", { kind: "spiel_reinstated", appointment }, HANDOUT);
+    const request = mailFor("spiel_request", { ...REQUEST, ansetzung, reinstated: true }, HANDOUT);
     const einteilung = mailFor(
       "spiel_einteilung",
       { kind: "spiel_einteilung", ansetzung, payment: 50, moved_from: null, reinstated: true },
-      handout,
+      HANDOUT,
     );
     const lead = WORDS.reinstated(paarung(appointment), moment(appointment).strong);
 
@@ -402,7 +373,7 @@ describe("the notice of a club's exit", () => {
           { ...sides, date: null, time: null },
         ],
       },
-      { token: null, secret: null, origin: ORIGIN },
+      HANDOUT,
     );
     const block = mail.block;
     const labels = block !== undefined && "facts" in block ? block.facts.map((fact) => fact.label) : [];
@@ -418,7 +389,7 @@ describe("the notice of a club's exit", () => {
   it("speaks of one match in the singular", () => {
     const spiele = [{ ...sides, date: "2027-03-14", time: "15:30:00" }];
     const data = { kind: "austritt_notice", team: "Goethe-Gymnasium", saison_id: "2027", spiele } as const;
-    const mail = mailFor("austritt_notice", data, { token: null, secret: null, origin: ORIGIN });
+    const mail = mailFor("austritt_notice", data, HANDOUT);
 
     expect(mail.afterBlock).toStrictEqual([["Dieses Spiel findet voraussichtlich nicht statt."]]);
   });
@@ -428,10 +399,9 @@ describe("the notice of a club's exit", () => {
    by an exit nobody recorded would name a day that means nothing. */
 describe("the departed club's own notice", () => {
   const data = { kind: "austritt_departed", team: "Goethe-Gymnasium", saison_id: "2027" } as const;
-  const handout = { token: null, secret: null, origin: ORIGIN };
 
   it("names an exit's route and its day", () => {
-    const mail = mailFor("austritt_departed", { ...data, austritt: { type: "disqualifikation", date: "2027-03-14" } }, handout);
+    const mail = mailFor("austritt_departed", { ...data, austritt: { type: "disqualifikation", date: "2027-03-14" } }, HANDOUT);
 
     expect(mail.subjectLine).toBe(SERVER_COPY.mail.austrittNotice.subject(data.team));
     expect(mail.block).toStrictEqual({
@@ -441,7 +411,7 @@ describe("the departed club's own notice", () => {
   });
 
   it("names neither for a replacement", () => {
-    const mail = mailFor("austritt_departed", { ...data, austritt: null }, handout);
+    const mail = mailFor("austritt_departed", { ...data, austritt: null }, HANDOUT);
 
     const { lead, registrierungenDeleted } = SERVER_COPY.mail.austrittNotice;
     expect(mail.paragraphs).toStrictEqual([[lead(data.team, data.saison_id), registrierungenDeleted]]);

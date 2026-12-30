@@ -35,8 +35,8 @@ const TEAMS = [
   },
 ];
 
-/** The season button's entry for the season, from the team frame's rail at this address. */
-async function entryFor(saison: string, pathname: string, params: Record<string, string>) {
+/** Where the season button's entry for the season leads, from the team frame's rail at this address. */
+async function switchTo(saison: string, pathname: string, params: Record<string, string>) {
   await act(async () =>
     renderUnderNext(
       <RailFrame
@@ -53,12 +53,7 @@ async function entryFor(saison: string, pathname: string, params: Record<string,
   const [button] = screen.getAllByRole("button", { name: new RegExp(COPY.shared.saisonName(params.saison ?? "")) });
   if (button === undefined) throw new Error("the frame draws no season button");
   await userEvent.click(button);
-  return screen.getByRole("menuitemradio", { name: COPY.shared.saisonName(saison) });
-}
-
-/** Where that entry leads. */
-async function switchTo(saison: string, pathname: string, params: Record<string, string>) {
-  return (await entryFor(saison, pathname, params)).getAttribute("href");
+  return screen.getByRole("menuitemradio", { name: COPY.shared.saisonName(saison) }).getAttribute("href");
 }
 
 beforeEach(atRailWidth);

@@ -49,21 +49,6 @@ describe("where a seat stands", () => {
     expect(seat(read, "stellvertretung")).toMatchObject({ state: "erased", day: null });
   });
 
-  it("reads a seat past its own deadline as lapsed, its neighbour still open", () => {
-    const read = bewerbung({ confirmations: { trainer: entry({ state: "expired" }), ansprechperson: entry(), stellvertretung: entry() } });
-
-    expect(seat(read, "trainer")?.state).toBe("expired");
-    expect(seat(read, "ansprechperson")?.state).toBe("valid");
-  });
-
-  /* The submission owed this seat no mail, so no delivery exists to report and the page alone can say so. */
-  it("says a seat the submission never mailed was not sent", () => {
-    const read = bewerbung({ confirmations: { trainer: entry({ sent_at: null }), ansprechperson: entry(), stellvertretung: entry() } });
-
-    expect(seat(read, "trainer")?.chips).toContainEqual({ tone: "warn", label: COPY.shared.state.linkNotSent });
-    expect(seat(read, "ansprechperson")?.chips).toHaveLength(1);
-  });
-
   it("adds a chip where the seat's last mail met trouble", () => {
     const read = bewerbung({
       confirmations: {

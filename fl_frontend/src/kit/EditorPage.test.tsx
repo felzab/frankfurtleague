@@ -15,7 +15,6 @@ import { useEditor } from "./useEditor";
 
 import type { ActionAnswer } from "@/core/action";
 import type { NextContexts } from "@/test-support/nextContexts";
-import type { ConfirmQuestion } from "./ConfirmDialog";
 
 const NAME = COPY.page.adminSpielorte;
 const DONE: ActionAnswer = { ok: true, value: undefined };
@@ -24,9 +23,13 @@ const AT_ADDRESS: NextContexts = { pathname: "/admin/spielorte/ort-1", params: {
 
 const saved = async (): Promise<ActionAnswer<number>> => ({ ok: true, value: 2 });
 
-/** An editor holding an act of its own in a section and one in its danger box, each writing the record. */
+/**
+ * An editor holding an act of its own in a section and one in its danger box, each writing the record, the second taking
+ * its box away with its button once done.
+ */
 function ActingEditor({ act }: { act: () => Promise<ActionAnswer> }) {
   const editor = useEditor({ id: "ort-1", version: 1, values: { name: "Riedberg" } }, saved);
+  const [shown, setShown] = useState(true);
   return (
     <EditorPage
       rules={{}}
@@ -52,60 +55,24 @@ function ActingEditor({ act }: { act: () => Promise<ActionAnswer> }) {
       ]}
       danger={{
         title: COPY.kader.fromKader,
-        acts: [
-          {
-            name: COPY.shared.withObject(COPY.kader.fromKader, "deregister"),
-            consequence: COPY.kader.deregisterConsequence,
-            confirm: {
-              verb: "deregister",
-              subject: COPY.kader.fromKader,
-              consequence: COPY.kader.deregisterConsequence,
-              tone: "danger",
-              onConfirm: act,
-            },
-          },
-        ],
-      }}
-    />
-  );
-}
-
-/** An editor whose danger box holds one act, which takes the box away with its button once done. */
-function LeavingEditor() {
-  const editor = useEditor({ id: "ort-1", version: 1, values: { name: "Riedberg" } }, saved);
-  const [shown, setShown] = useState(true);
-  const confirm: ConfirmQuestion = {
-    verb: "deregister",
-    subject: COPY.kader.fromKader,
-    tone: "danger",
-    onConfirm: async () => {
-      setShown(false);
-      return DONE;
-    },
-  };
-  return (
-    <EditorPage
-      rules={{}}
-      title={{ record: "Riedberg" }}
-      editor={editor}
-      sections={[
-        {
-          id: "ort",
-          title: NAME,
-          fields: (
-            <TextField
-              label={NAME}
-              name="name"
-              kind="text"
-              value={editor.draft.name}
-              onChange={(name) => editor.set("name", name)}
-            />
-          ),
-        },
-      ]}
-      danger={{
-        title: COPY.kader.fromKader,
-        acts: shown ? [{ name: COPY.shared.withObject(COPY.kader.fromKader, "deregister"), confirm }] : [],
+        acts: shown
+          ? [
+              {
+                name: COPY.shared.withObject(COPY.kader.fromKader, "deregister"),
+                consequence: COPY.kader.deregisterConsequence,
+                confirm: {
+                  verb: "deregister",
+                  subject: COPY.kader.fromKader,
+                  consequence: COPY.kader.deregisterConsequence,
+                  tone: "danger",
+                  onConfirm: async () => {
+                    setShown(false);
+                    return act();
+                  },
+                },
+              },
+            ]
+          : [],
       }}
     />
   );
@@ -114,7 +81,7 @@ function LeavingEditor() {
 // The harm: a keyboard user whose act took its part away with its button starts again at the page's top.
 describe("the focus once an editor's act takes its own part away", () => {
   it("lands on the editor's first control", async () => {
-    renderUnderNext(<LeavingEditor />, AT_ADDRESS);
+    renderUnderNext(<ActingEditor act={async () => DONE} />, AT_ADDRESS);
     await userEvent.click(screen.getByRole("button", { name: COPY.shared.verb.deregister }));
     await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: COPY.shared.verb.deregister }));
 
