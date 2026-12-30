@@ -284,9 +284,10 @@ next deploy, which would otherwise boot held.
 **The copy is the way back while the site stands still.** The daily snapshot can be a day old and
 comes back only onto a cluster ([section 13](#13-after-a-restore-from-a-snapshot)); the copy holds
 the minute before the migration and goes back in place. It stands on the server alone, readable by
-root alone, and the server deletes it by itself once it is two days old. **Neither command below has
-been tried yet**: the first real run is the trial, so step 3 waits until the copy has ended with
-exit 0.
+root alone, and the server deletes it by itself once it is two days old. Both commands were tried on
+a made-up database of the pinned version (2026-12-30): each collection and index came back as it
+was, and a refused login ended with exit 1. **Neither has run against Atlas yet**, so step 3 waits
+until the copy has ended with exit 0.
 
 Once on each server, the folder and its rule, which systemd's daily clean-up keeps:
 
