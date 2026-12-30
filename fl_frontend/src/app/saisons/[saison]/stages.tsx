@@ -154,12 +154,12 @@ function cardOf({ id, state, spieltag }: SaisonStage, saison: Saison): Card {
 
 /**
  * The season's line and the stage open on load: the one marked now, the last once every stage is done, and between the
- * application window and the start the stage counting down to it.
+ * application window and the start the stage counting down to it, a season whose draw was taken back included.
  */
 export function lineOf(saison: Saison): { stages: Stage[]; open: string | undefined } {
   const stages = stagesOf(saison.stages);
   const now = stages.findIndex(({ state }) => state === "now");
-  const waits = now > 0 && now < EARLY.length;
+  const waits = (now > 0 && now < EARLY.length) || (now === -1 && saison.stages.spieltage.length === 0);
   return {
     stages: stages.map((stage) => ({ ...stage, card: cardOf(stage, saison) })),
     open: stages.at(waits ? EARLY.length : now)?.id,
