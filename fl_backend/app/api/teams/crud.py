@@ -65,7 +65,7 @@ from app.shared.schemas.literals import FLGruppenNames, FLTrikotFarbe
 
 async def find_taken_trikot_farbe_refusal(
     *,
-    db: AsyncDatabase,
+    db: ReadDatabase,
     saison_id: str,
     trikot_farbe: FLTrikotFarbe | None,
     # The row the write saves, whose own colour is no other's; `None` for an entry.
@@ -91,7 +91,7 @@ async def find_taken_trikot_farbe_refusal(
     return FieldFault(path=("trikot_farbe",), code=Code.TRIKOT_FARBE_TAKEN, status=HTTPStatus.CONFLICT)
 
 
-async def find_taken_shorthand_refusal(*, db: AsyncDatabase, shorthand: str, own_id: Any, session: AsyncClientSession) -> FieldFault | None:
+async def find_taken_shorthand_refusal(*, db: ReadDatabase, shorthand: str, own_id: Any, session: AsyncClientSession) -> FieldFault | None:
     """`duplicate_key` on the shorthand another club holds, a retired one included, ahead of the index, which answers only a race."""
 
     if not await is_held_elsewhere(collection=db[Collection.TEAMS], key="shorthand", value=shorthand, own_id=own_id, session=session):
@@ -100,7 +100,7 @@ async def find_taken_shorthand_refusal(*, db: AsyncDatabase, shorthand: str, own
     return FieldFault(path=("shorthand",), code=Code.DUPLICATE_KEY, status=HTTPStatus.CONFLICT)
 
 
-async def find_taken_team_name_refusal(*, db: AsyncDatabase, name: str, own_id: Any, session: AsyncClientSession) -> FieldFault | None:
+async def find_taken_team_name_refusal(*, db: ReadDatabase, name: str, own_id: Any, session: AsyncClientSession) -> FieldFault | None:
     """`duplicate_key` on the name another club bears, its capitals aside and a retired one included, ahead of the index."""
 
     if not await is_held_elsewhere(
@@ -287,7 +287,7 @@ async def find_open_bewerbung_refusal(
     return FieldFault(path=path, code=Code.TEAM_ENTRY_BEWERBUNG_OPEN, status=HTTPStatus.CONFLICT)
 
 
-async def find_taken_name_refusal(*, db: AsyncDatabase, saison_id: str, name: str, session: AsyncClientSession) -> FieldFault | None:
+async def find_taken_name_refusal(*, db: ReadDatabase, saison_id: str, name: str, session: AsyncClientSession) -> FieldFault | None:
     """`team_name_taken` on the box naming the club: a club of the season plays under the name, one that left included."""
 
     held = await db[Collection.SAISON_TEAMS].find_one(

@@ -167,9 +167,7 @@ class Mailed:
 async def mailed(database: AsyncDatabase, answer: Any, owed: list[Any] | None) -> Mailed:
     """The outbox drained as the frontend drains it, each mail matched to the person the answer names where it names one."""
 
-    mails = await drained(
-        database,
-    )
+    mails = await drained(database)
     links = [
         Link(
             seats=list(mail.data.seats),

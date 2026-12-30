@@ -130,9 +130,7 @@ class TestALapsedChangeEndsOnceItsDeadlinePassed:
     async def test_its_address_goes_from_the_record_and_a_change_before_its_deadline_stands(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url) as (database, _):
             await stored(database, a_change(1, minted=MINTED_TO_HAVE_LAPSED), a_change(2, minted=MINTED_TO_LAPSE_TOMORROW))
-            answer = await sweep(
-                database,
-            )
+            answer = await sweep(database)
             ended = await the_row(database, Collection.ADDRESS_CHANGES, numbered(1))
 
             standing, held = await live(database), await where_held(database, pending(1), folded=True)
@@ -147,12 +145,8 @@ class TestALapsedChangeEndsOnceItsDeadlinePassed:
 
         async with on_a_league(mongo_replica_set_url) as (database, _):
             await stored(database, a_change(1, minted=MINTED_TO_HAVE_LAPSED), a_change(2, minted=MINTED_TO_HAVE_LAPSED))
-            await sweep(
-                database,
-            )
-            await sweep(
-                database,
-            )
+            await sweep(database)
+            await sweep(database)
             rows = database[Collection.ACTION_LOG].find({"action": "retention.address_changes"})
             found = [(row["by"], row["count"], row["record_id"]) async for row in rows]
 
@@ -162,9 +156,7 @@ class TestALapsedChangeEndsOnceItsDeadlinePassed:
         async with on_a_league(mongo_replica_set_url) as (database, _):
             await stored(database, confirmed_on(a_change(1, minted=MINTED_TO_HAVE_LAPSED), CONFIRMED_TO_WAIT))
             answer, standing = (
-                await sweep(
-                    database,
-                ),
+                await sweep(database),
                 await live(database),
             )
 
@@ -176,9 +168,7 @@ class TestADueChangeTakesEffect:
     async def test_it_moves_the_person_and_names_whom_to_notify(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url) as (database, _):
             await a_due_person(database, 1)
-            answer = await sweep(
-                database,
-            )
+            answer = await sweep(database)
             addresses, notices = await database[Collection.SPIELER].distinct("email", {"first_name": "Quintessa"}), await owed(database)
 
         assert answer.effective == 1
@@ -189,9 +179,7 @@ class TestADueChangeTakesEffect:
         async with on_a_league(mongo_replica_set_url) as (database, _):
             await stored(database, confirmed_on(a_change(1, minted=MINTED_TO_HAVE_LAPSED), CONFIRMED_TO_BE_DUE))
             answer, notices, deletions = (
-                await sweep(
-                    database,
-                ),
+                await sweep(database),
                 await owed(database),
                 await deletions_of(database, "retention.address_changes"),
             )

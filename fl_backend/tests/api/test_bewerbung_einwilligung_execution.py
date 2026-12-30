@@ -400,13 +400,7 @@ class TestWhatAnObjectionOwesTheAnsprechperson:
                     germany_now=MAIL_NOW,
                     session=session,
                 )
-            links = [
-                mail.token
-                for mail in await drained(
-                    database,
-                )
-                if mail.token is not None
-            ]
+            links = [mail.token for mail in await drained(database) if mail.token is not None]
             await answer(database, links[-1], answer="declined", now=MAIL_NOW + timedelta(minutes=1))
             objections = await database[Collection.OUTBOX].count_documents({"kind": "bewerbung_objection"})
 
@@ -440,9 +434,7 @@ class TestAResend:
 
         async with on_a_league(mongo_replica_set_url) as (database, _):
             await resend(database, "trainer")
-            [mail] = await drained(
-                database,
-            )
+            [mail] = await drained(database)
 
             old_code = await refused_code(read_view(database, RAW["trainer"]))
 

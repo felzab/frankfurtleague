@@ -407,13 +407,7 @@ class TestTheOutgoingTeamHearsOfItsReplacement:
             austritt = {"type": "rueckzug", "reason": "Zu wenige Spieler", "date": "2026-02-01"}
             await database[Collection.SAISON_TEAMS].update_one({"team_id": WITHDRAWN}, {"$set": {"austritt": austritt}})
             await call_replace(database)
-            told = [
-                mail
-                for mail in await drained(
-                    database,
-                )
-                if isinstance(mail.data, FLAustrittDepartedData)
-            ]
+            told = [mail for mail in await drained(database) if isinstance(mail.data, FLAustrittDepartedData)]
             arrived = await row_of(database, INCOMING)
 
         assert told == []

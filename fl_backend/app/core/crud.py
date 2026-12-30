@@ -252,7 +252,7 @@ class Anchored(BaseModel):
 
 async def is_held_elsewhere(
     *,
-    collection: AsyncCollection,
+    collection: ReadCollection,
     key: str,
     value: Any,
     # The document the write saves, whose own value is no other's; `None` for a create.

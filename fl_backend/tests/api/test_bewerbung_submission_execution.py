@@ -262,9 +262,7 @@ class TestWhatTheCreateOwes:
 
         async with on_a_league(mongo_replica_set_url) as database:
             press = await submit(database)
-            mails = await drained(
-                database,
-            )
+            mails = await drained(database)
             views = {mail.to: await view(database, mail.token or "") for mail in mails}
             document = await stored_by(database, press)
 

@@ -200,9 +200,7 @@ class TestThePupilsOwnDataAlone:
 
         async with on_a_league(mongo_replica_set_url) as (database, _):
             await one_address_in_four_roles(database)
-            answer = await run(
-                database,
-            )
+            answer = await run(database)
 
             held = await where_held(database, "Pupillensloot", "Sitzsloot", "Schiedssloot", ADDRESS)
 
@@ -311,11 +309,7 @@ class TestNoJournalLine:
             async with on_a_league(mongo_replica_set_url) as (database, _):
                 await seeded(database, a_due_pupil(1))
 
-                erased_count = (
-                    await run(
-                        database,
-                    )
-                ).spieler
+                erased_count = (await run(database)).spieler
 
         assert erased_count == 1
         assert "journal.act" not in [record.getMessage() for record in caplog.records]

@@ -668,9 +668,7 @@ async def correct_the_feeder(
     await call_patch(database, SPIEL, payload, adopts_bericht=adopts_bericht, shows_bericht=shows_bericht, now=NOW)
 
 
-async def a_reported_quarter_final(
-    database: AsyncDatabase,
-) -> None:
+async def a_reported_quarter_final(database: AsyncDatabase) -> None:
     """Adler won the round of 16 and the referee reported the quarter-final as Lina's 1:0 for Adler; then the round of 16 went to Biber."""
 
     # A matchday of its own, dated today and booked to the referee: what a played tie holds.
@@ -706,9 +704,7 @@ class TestASpielberichtOutlivingItsSpieleTeam:
             async def states() -> Any:
                 return [state for spiel_id, state in await spielbericht_states(database) if spiel_id == VIERTELFINALE]
 
-            await a_reported_quarter_final(
-                database,
-            )
+            await a_reported_quarter_final(database)
             # Her goal as her erasure leaves it, which the write takes on either club's side.
             await database[Collection.SPIELBERICHTE].update_one({"spiel_id": VIERTELFINALE}, {"$set": {"bericht.scorers.0.spieler_id": None}})
             moved = await states()
@@ -725,9 +721,7 @@ class TestASpielberichtOutlivingItsSpieleTeam:
         """Lina scored for Adler: sent again unchanged, she would stand on the report as Biber's scorer."""
 
         async with on_the_league(mongo_replica_set_url) as (database, _):
-            await a_reported_quarter_final(
-                database,
-            )
+            await a_reported_quarter_final(database)
             again = await outcome_of(put(database, bericht([tor("team1", LINA)], cards=[], version=0), spiel_id=VIERTELFINALE))
             document = await quarter_final_spielbericht(database)
 
@@ -738,9 +732,7 @@ async def saison_states(database: AsyncDatabase) -> list[str]:
     return [state for _, state in await spielbericht_states(database)]
 
 
-async def a_spielbericht_adopted(
-    database: AsyncDatabase,
-) -> int:
+async def a_spielbericht_adopted(database: AsyncDatabase) -> int:
     """Lina's 1:0 reported and adopted by the administrator's save of that result, answering the version the editor read."""
 
     await put(database, bericht())
@@ -757,9 +749,7 @@ class TestTheAdoptionIsOneStoredAnswer:
 
     async def test_an_adopting_save_reads_adopted_though_its_stamp_raised_the_version(self, mongo_replica_set_url: str):
         async with on_the_league(mongo_replica_set_url) as (database, _):
-            read = await a_spielbericht_adopted(
-                database,
-            )
+            read = await a_spielbericht_adopted(database)
             [document] = await stored(database)
             states = await saison_states(database)
 
@@ -771,9 +761,7 @@ class TestTheAdoptionIsOneStoredAnswer:
         """The correction would withdraw an approval its form never saw given, so it is refused once and saves on a reload."""
 
         async with on_the_league(mongo_replica_set_url) as (database, _):
-            read = await a_spielbericht_adopted(
-                database,
-            )
+            read = await a_spielbericht_adopted(database)
             correction = [tor("team1", LINA, "24")]
             before = await outcome_of(put(database, bericht(correction, version=read)))
             after = await outcome_of(put(database, bericht(correction, version=read + 1)))
@@ -786,9 +774,7 @@ class TestTheAdoptionIsOneStoredAnswer:
         """The erasure writes the document, and a report un-adopted by it would take its goals off the public page for good."""
 
         async with on_the_league(mongo_replica_set_url) as (database, client):
-            read = await a_spielbericht_adopted(
-                database,
-            )
+            read = await a_spielbericht_adopted(database)
             async with client.start_session() as session:
                 await session.with_transaction(lambda session: empty_pupil_entries_in_session(db=database, spieler_id=LINA, session=session))
             [document] = await stored(database)

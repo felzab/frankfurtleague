@@ -94,7 +94,7 @@ router = APIRouter(
 )
 
 
-async def _entry_offer(*, saison_id: str, db: ReadDb) -> FLBewerbungEntryOffer:
+async def _entry_offer(*, saison_id: str, db: ReadDatabase) -> FLBewerbungEntryOffer:
     """What an acceptance into this season would meet, by the bounds an entry's refusal judges."""
 
     saisons = await aggregate_many_from_db(collection=db[Collection.SAISONS], pipeline=build_entry_offer_pipeline(saison_id=saison_id))
@@ -115,7 +115,7 @@ async def _entry_offer(*, saison_id: str, db: ReadDb) -> FLBewerbungEntryOffer:
     )
 
 
-async def _entry_of(bewerbung_raw: Mapping[str, Any], *, db: ReadDb) -> FLBewerbungEntry | None:
+async def _entry_of(bewerbung_raw: Mapping[str, Any], *, db: ReadDatabase) -> FLBewerbungEntry | None:
     """Where the accepted application's club stands in its season, `None` for an application no acceptance entered."""
 
     if bewerbung_raw["status"] != "accepted":

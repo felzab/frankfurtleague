@@ -161,9 +161,7 @@ class TestTheDeadlineClock:
         """Each clock's filter judges its own season: the deadline's own day still answers, and a decision's days end on the fourteenth."""
 
         async with on_a_league(mongo_replica_set_url) as (database, _):
-            await sweep(
-                database,
-            )
+            await sweep(database)
 
             left = await standing(database)
 
@@ -180,9 +178,7 @@ class TestTheDeadlineClock:
 class TestTheSaisonsOwnEnd:
     async def test_it_takes_every_undecided_row_whatever_the_pupil_answered(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url, status="past") as (database, _):
-            await sweep(
-                database,
-            )
+            await sweep(database)
 
             erasures = await deletions_of(database, "retention.registrierungen")
             left = await standing(database)
@@ -228,9 +224,7 @@ class TestOneRowHoldsBackNoOther:
             await refuse_writes_breaking(
                 database, Collection.ACTION_LOG, {"properties": {"action": {"not": {"enum": ["retention.registrierungen"]}}}}
             )
-            answer = await sweep(
-                database,
-            )
+            answer = await sweep(database)
 
             left = await standing(database)
 

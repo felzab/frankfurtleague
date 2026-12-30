@@ -460,9 +460,7 @@ class TestAcceptanceWaitsForEverySeat:
             await accept(database, CONFIRMED_BEWERBUNG, note=note)
             [row] = await junction_rows(database, team_id=EXISTING_OID)
             await database[Collection.SAISON_TEAMS].update_one({"_id": row["_id"]}, {"$set": {"kontakte.trainer": None}})
-            mails = await drained(
-                database,
-            )
+            mails = await drained(database)
             seated, zusagen = row["kontakte"], [mail for mail in mails if isinstance(mail.data, FLBewerbungZusageData)]
             told = sorted(mail.to for mail in zusagen)
 
@@ -485,13 +483,7 @@ async def test_a_declines_reason_reaches_only_the_people_who_confirmed(mongo_rep
             )
         )
         await decline(database, UNCONFIRMED_BEWERBUNG)
-        reasons = {
-            mail.data.seats[0]: mail.data.reason
-            for mail in await drained(
-                database,
-            )
-            if isinstance(mail.data, FLBewerbungAbsageData)
-        }
+        reasons = {mail.data.seats[0]: mail.data.reason for mail in await drained(database) if isinstance(mail.data, FLBewerbungAbsageData)}
 
     assert reasons == {"trainer": DECISION_REASON, "ansprechperson": None, "stellvertretung": DECISION_REASON}
 
@@ -610,9 +602,7 @@ class TestWhoADeclineMails:
                 {"_id": PICKED_BEWERBUNG}, {"$set": {"confirmations.stellvertretung.sent_at": None}}
             )
             await decline(database, PICKED_BEWERBUNG)
-            mails = await drained(
-                database,
-            )
+            mails = await drained(database)
 
         assert sorted(mail.to for mail in mails) == sorted([KONTAKTE["trainer"]["email"], KONTAKTE["ansprechperson"]["email"]])
 
@@ -621,9 +611,7 @@ class TestWhoADeclineMails:
 
         async with on_a_league(mongo_replica_set_url) as (database, _):
             await decline(database, PICKED_BEWERBUNG)
-            mails = await drained(
-                database,
-            )
+            mails = await drained(database)
 
         assert {mail.data.team if isinstance(mail.data, FLBewerbungAbsageData) else None for mail in mails} == {EXISTING_NAME}
 
@@ -910,9 +898,7 @@ class TestCorrectingOneKontaktAddress:
             bounced = await last_mail(database)
             response = await correct(database, client, "ansprechperson")
             corrected = await last_mail(database)
-            [mail] = await drained(
-                database,
-            )
+            [mail] = await drained(database)
             rows = await database[Collection.ACTION_LOG].find({"action": "bewerbung.seat_changed"}).to_list(length=None)
             stored = await stored_bewerbung(database, CORRECTION_BEWERBUNG)
 
@@ -1013,9 +999,7 @@ class TestAResend:
             landed: list[Any] = []
 
             async def the_objection() -> None:
-                await answer_for(
-                    database,
-                )
+                await answer_for(database)
                 landed.append(await stored_bewerbung(database, RESEND_BEWERBUNG))
 
             racing = InterleavedCollection(database[Collection.BEWERBUNGEN], the_objection, before="find_one_and_update")
@@ -1033,9 +1017,7 @@ class TestAResend:
             await seed_an_open_bewerbung(database, RESEND_BEWERBUNG, mirrored=True)
             await resend(database, pressed)
             [mail], stored = (
-                await drained(
-                    database,
-                ),
+                await drained(database),
                 await stored_bewerbung(database, RESEND_BEWERBUNG),
             )
 
@@ -1070,9 +1052,7 @@ class TestTheDayAFreshLinkNames:
                 await resend(database, "ansprechperson")
             else:
                 await write_seat(database, client, "ansprechperson", RESEAT_PERSON, bewerbung_id=RESEND_BEWERBUNG)
-            [mail] = await drained(
-                database,
-            )
+            [mail] = await drained(database)
 
         assert isinstance(mail.data, FLBewerbungLinkData)
         assert mail.data.deadline == "2126-04-10"
@@ -1087,9 +1067,7 @@ class TestAFinishedSaisonTakesNoFreshLink:
             code = await refused_code(resend(database, "ansprechperson"))
             after, mails = (
                 await stored_bewerbung(database, RESEND_BEWERBUNG),
-                await drained(
-                    database,
-                ),
+                await drained(database),
             )
 
         assert code == Code.SAISON_PAST
@@ -1103,9 +1081,7 @@ class TestAFinishedSaisonTakesNoFreshLink:
             code = await refused_code(write_seat(database, client, "ansprechperson", RESEAT_PERSON, bewerbung_id=RESEND_BEWERBUNG))
             after, mails = (
                 await stored_bewerbung(database, RESEND_BEWERBUNG),
-                await drained(
-                    database,
-                ),
+                await drained(database),
             )
 
         assert code == Code.SAISON_PAST
@@ -1134,9 +1110,7 @@ async def reseat(
     return await write_seat(database, client, seat, {**RESEAT_PERSON, "email": email}, bewerbung_id=RESEAT_BEWERBUNG, version=version)
 
 
-async def answer_for(
-    database: AsyncDatabase,
-) -> Any:
+async def answer_for(database: AsyncDatabase) -> Any:
     """The Widerspruch through its route, since a hand-built block lets this suite agree with itself against the endpoint."""
 
     return await answered(database, {"token": "ansprechperson", "answer": "declined"}, today=TODAY, germany_now=NOW)
@@ -1146,9 +1120,7 @@ async def seed_a_bewerbung_a_seat_was_declined_on(database: AsyncDatabase, *, mi
     """One open application whose Ansprechperson exercised their Widerspruch, which is the case the reseat exists for."""
 
     await seed_an_open_bewerbung(database, RESEAT_BEWERBUNG, mirrored=mirrored)
-    await answer_for(
-        database,
-    )
+    await answer_for(database)
 
 
 class TestSeatingAnotherPersonInAnEmptiedSeat:
@@ -1158,16 +1130,12 @@ class TestSeatingAnotherPersonInAnEmptiedSeat:
         """The seeded seat is null, which is the only state this endpoint runs on and the one a dotted `$set` aborts against."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
-            await seed_a_bewerbung_a_seat_was_declined_on(
-                database,
-            )
+            await seed_a_bewerbung_a_seat_was_declined_on(database)
             emptied = await stored_bewerbung(database, RESEAT_BEWERBUNG)
             await reseat(database, client, "ansprechperson")
             stored, mails, linked = (
                 await stored_bewerbung(database, RESEAT_BEWERBUNG),
-                await drained(
-                    database,
-                ),
+                await drained(database),
                 await stored_bewerbung(database, RESEAT_BEWERBUNG),
             )
 
@@ -1193,9 +1161,7 @@ class TestSeatingAnotherPersonInAnEmptiedSeat:
         """A page read before a Widerspruch and a reseat would hand the new holder the address typed for the one who left."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
-            await seed_a_bewerbung_a_seat_was_declined_on(
-                database,
-            )
+            await seed_a_bewerbung_a_seat_was_declined_on(database)
             page = (await stored_bewerbung(database, RESEAT_BEWERBUNG))["version"]
             await reseat(database, client, "ansprechperson")
             reseated = await stored_bewerbung(database, RESEAT_BEWERBUNG)
@@ -1223,9 +1189,7 @@ class TestSeatingAnotherPersonInAnEmptiedSeat:
         """An erasure is a door the league cannot reopen, and the only thing parting it from a Widerspruch is the entry it took with it."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
-            await seed_a_bewerbung_a_seat_was_declined_on(
-                database,
-            )
+            await seed_a_bewerbung_a_seat_was_declined_on(database)
             await erased(database, KONTAKTE["stellvertretung"]["email"], germany_now=NOW)
             emptied = await stored_bewerbung(database, RESEAT_BEWERBUNG)
             code, after = await refused_code(reseat(database, client, "stellvertretung")), await stored_bewerbung(database, RESEAT_BEWERBUNG)
@@ -1238,9 +1202,7 @@ class TestSeatingAnotherPersonInAnEmptiedSeat:
         """A page read before the erasure still offers the re-send, which then names the erasure rather than an answer."""
 
         async with on_a_league(mongo_replica_set_url) as (database, _):
-            await seed_a_bewerbung_a_seat_was_declined_on(
-                database,
-            )
+            await seed_a_bewerbung_a_seat_was_declined_on(database)
             await erased(database, KONTAKTE["stellvertretung"]["email"], germany_now=NOW)
             emptied = await stored_bewerbung(database, RESEAT_BEWERBUNG)
             code = await refused_code(resent(database, RESEAT_BEWERBUNG, "stellvertretung", today=TODAY, germany_now=MAIL_NOW))
@@ -1253,9 +1215,7 @@ class TestSeatingAnotherPersonInAnEmptiedSeat:
         """The submission is what the decision was taken against, and a decided one is not repaired into a different application."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
-            await seed_a_bewerbung_a_seat_was_declined_on(
-                database,
-            )
+            await seed_a_bewerbung_a_seat_was_declined_on(database)
             await decline(database, RESEAT_BEWERBUNG)
             before = await stored_bewerbung(database, RESEAT_BEWERBUNG)
             code, after = await refused_code(reseat(database, client, "ansprechperson")), await stored_bewerbung(database, RESEAT_BEWERBUNG)
@@ -1267,9 +1227,7 @@ class TestSeatingAnotherPersonInAnEmptiedSeat:
         """Posted over the wire, since the route's dependency judges the segment before the handler runs."""
 
         async with on_a_league(mongo_replica_set_url) as (database, _):
-            await seed_a_bewerbung_a_seat_was_declined_on(
-                database,
-            )
+            await seed_a_bewerbung_a_seat_was_declined_on(database)
             before = await stored_bewerbung(database, RESEAT_BEWERBUNG)
             async with app_client(mongo_replica_set_url, app=app_under_test(DATABASE_NAME), now=NOW) as http:
                 response = await http.post(

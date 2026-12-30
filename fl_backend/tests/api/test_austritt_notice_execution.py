@@ -85,7 +85,7 @@ class TestAnOpponentHearsOfAnAustrittAtTheAustrittsOwnWrite:
         async with on_a_league(mongo_replica_set_url, spiele=spiele) as (database, client):
             await save_the_austritt(database, client)
 
-            rows, notices = await database[Collection.OUTBOX].find().to_list(), await told(database, client)
+            rows, notices = await database[Collection.OUTBOX].find().to_list(), await told(database)
 
         assert sorted(notices) == addresses(OPPONENT)
         for notice in notices.values():
@@ -156,13 +156,7 @@ class TestTheDepartedTeamHearsOfItsOwnAustritt:
                 germany_now=MAIL_NOW,
             )
 
-            departed = [
-                mail
-                for mail in await drained(
-                    database,
-                )
-                if isinstance(mail.data, FLAustrittDepartedData)
-            ]
+            departed = [mail for mail in await drained(database) if isinstance(mail.data, FLAustrittDepartedData)]
             registered = [row["email"] async for row in database[Collection.REGISTRIERUNGEN].find()]
 
         assert sorted(mail.to for mail in departed) == sorted([*addresses(DEPARTED), f"{PUPIL}@schule.example", "waiting@schule.example"])

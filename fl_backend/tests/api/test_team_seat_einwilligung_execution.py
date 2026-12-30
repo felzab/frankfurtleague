@@ -54,9 +54,7 @@ async def on_a_row(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoCl
         yield database, client
 
 
-async def pressed_then_saved(
-    database: AsyncDatabase,
-) -> tuple[int, Mapping[str, Any], Mapping[str, Any]]:
+async def pressed_then_saved(database: AsyncDatabase) -> tuple[int, Mapping[str, Any], Mapping[str, Any]]:
     """The version the editor opened on, the row after Theo's press, and the row after the editor's save on that version."""
 
     row = await database[Collection.SAISON_TEAMS].find_one({"team_id": TEAM})
@@ -85,9 +83,7 @@ async def pressed_then_saved(
 class TestASeatHoldersEinwilligungPressAndTheTeamEditor:
     async def test_an_editor_opened_before_the_press_saves_and_the_press_stands(self, mongo_replica_set_url: str):
         async with on_a_row(mongo_replica_set_url) as (database, _):
-            opened_on, pressed, saved = await pressed_then_saved(
-                database,
-            )
+            opened_on, pressed, saved = await pressed_then_saved(database)
 
         # The premise: the press moved both choices and left the count where the editor read it.
         answers = pressed["kontakte"]["trainer"]["einwilligung"]

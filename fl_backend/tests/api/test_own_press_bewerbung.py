@@ -5,7 +5,6 @@ from typing import Any
 
 import pytest
 from bson import ObjectId
-from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.bewerbungen.person_router import patch_einwilligung
@@ -50,7 +49,7 @@ def bewerbung_document(*, ansprechperson_confirmed_at: str | None) -> dict[str, 
     )
 
 
-async def withdraw_media(database: AsyncDatabase, client: AsyncMongoClient) -> None:
+async def withdraw_media(database: AsyncDatabase) -> None:
     await patch_einwilligung(
         bewerbung_id=BEWERBUNG_OID,
         einwilligung_data=FLSeatEinwilligungPayload.model_validate(documents.seat_press(website_media=False)),
@@ -60,7 +59,7 @@ async def withdraw_media(database: AsyncDatabase, client: AsyncMongoClient) -> N
     )
 
 
-async def confirm_the_last_seat(database: AsyncDatabase, client: AsyncMongoClient) -> None:
+async def confirm_the_last_seat(database: AsyncDatabase) -> None:
     """The Ansprechperson's own confirmation through the link their seat was mailed, `bewerbung_document`'s token."""
 
     await answered(
@@ -79,17 +78,17 @@ async def confirm_the_last_seat(database: AsyncDatabase, client: AsyncMongoClien
     )
 
 
-Press = Callable[[AsyncDatabase, AsyncMongoClient], Awaitable[None]]
+Press = Callable[[AsyncDatabase], Awaitable[None]]
 
 
 async def pressed_then_accepted(url: str, press: Press, *, ansprechperson_confirmed_at: str | None) -> tuple[dict[str, Any], dict[str, Any]]:
     """The application and the season row its acceptance entered, the acceptance sent on the version served before the press."""
 
-    async with a_clean_database(url, DATABASE_NAME) as (client, database):
+    async with a_clean_database(url, DATABASE_NAME) as (_client, database):
         await database[Collection.SAISONS].insert_one(documents.saison_document(SAISON_ID, "future"))
         await database[Collection.TEAMS].insert_one(documents.team_document(TEAM_OID, "Adler", "ADX"))
         await database[Collection.BEWERBUNGEN].insert_one(bewerbung_document(ansprechperson_confirmed_at=ansprechperson_confirmed_at))
-        await press(database, client)
+        await press(database)
         await accepted(
             database,
             BEWERBUNG_OID,

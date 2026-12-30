@@ -8,7 +8,6 @@ from zoneinfo import ZoneInfo
 
 import pytest
 from bson import ObjectId
-from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.bewerbungen.public_router import post_confirmation
@@ -77,14 +76,14 @@ def spiel(spiel_id: ObjectId, *, saison_id: str = SAISON_ID, spiel_nr: int = 1) 
 
 SPIELE = [spiel(spiel_id, spiel_nr=position) for position, spiel_id in enumerate(REASON_SPIEL_OIDS, start=1)]
 
-Write = Callable[[AsyncDatabase, AsyncMongoClient], Awaitable[Any]]
+Write = Callable[[AsyncDatabase], Awaitable[Any]]
 
 
 @asynccontextmanager
-async def on_a_league(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
+async def on_a_league(url: str) -> AsyncGenerator[AsyncDatabase]:
     """The season, two clubs, and this team's row holding `STORED` and its own links."""
 
-    async with a_clean_database(url, DATABASE_NAME) as (client, database):
+    async with a_clean_database(url, DATABASE_NAME) as (_client, database):
         await database[Collection.GRANTS].insert_many(grants_for_the_suite())
         await database[Collection.SAISONS].insert_one(documents.saison_document(SAISON_ID, "active", start_date="2026-04-02"))
         for team_id, name, shorthand in ((TEAM_OID, "Adler", "ADX"), (OTHER_TEAM_OID, "Falken", "FAX")):
@@ -112,16 +111,16 @@ async def on_a_league(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMong
         )
         await database[Collection.SPIELE].insert_many([dict(spiel) for spiel in SPIELE])
 
-        yield database, client
+        yield database
 
 
-async def erase_the_trainer(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+async def erase_the_trainer(database: AsyncDatabase) -> Any:
     """The Trainer's own erasure, through the person route's function."""
 
     return await erased(database, "ida@example.com", germany_now=NOW)
 
 
-async def contradict(database: AsyncDatabase, client: AsyncMongoClient) -> Any:
+async def contradict(database: AsyncDatabase) -> Any:
     """The Trainer's Widerspruch through the season row's own link."""
 
     return await post_confirmation(
@@ -185,11 +184,11 @@ class TestALeavingKontaktsReasonsGo:
     async def test_theirs_go_from_the_rows_and_nobody_elses_do(self, mongo_replica_set_url: str, write: Write):
         """A reason typed from the seat an erased person held would survive them: an answer records the seat and never its holder."""
 
-        async with on_a_league(mongo_replica_set_url) as (database, client):
+        async with on_a_league(mongo_replica_set_url) as database:
             collection = database[Collection.SPIELBESTAETIGUNGEN]
             await collection.insert_many([dict(row) for row in REASONS.values()])
 
-            await write(database, client)
+            await write(database)
 
             rows = sorted(
                 [left_behind(NAMED[row["spiel_id"]], row["answer"]) async for row in collection.find({"spiel_id": {"$in": list(NAMED)}})]

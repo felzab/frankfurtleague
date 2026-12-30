@@ -130,9 +130,7 @@ class Mailed:
 async def mailed(database: AsyncDatabase, answer: Any) -> Mailed:
     """The write's answer and the one link its mail carries, the outbox drained as the frontend drains it after the write."""
 
-    mails = await drained(
-        database,
-    )
+    mails = await drained(database)
     assert len(mails) <= 1, "one write owes one referee one mail at most"
 
     return Mailed(answer=answer, token=mails[0].token if mails else None, to=mails[0].to if mails else None)
@@ -301,9 +299,7 @@ class TestAnAddressALiveSchiedsrichterHolds:
         seeded = [schiedsrichter_document(**RETIRED), schiedsrichter_document(_id=ANOTHER_OID)]
         async with on_a_league(mongo_replica_set_url, schiedsrichter=seeded) as (database, _):
             with pytest.raises(APIError) as refused:
-                await reactivate(
-                    database,
-                )
+                await reactivate(database)
 
             row = await stored(database)
             mails = await database[Collection.OUTBOX].count_documents({})
@@ -320,9 +316,7 @@ class TestACorrectedAddressReMintsAndRetiresTheOldLink:
         """The old link left live is a credential in a mailbox nobody reads, and nothing on any page says it is."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
-            first = await resend(
-                database,
-            )
+            first = await resend(database)
             corrected = await correct(database, client, email=CORRECTED_EMAIL)
 
             with pytest.raises(APIError) as old_link:
@@ -339,9 +333,7 @@ class TestACorrectedAddressReMintsAndRetiresTheOldLink:
         """Asked nothing, since nobody gives a retired person the role; the old link dies, and the unconfirmed entry keeps its deadline."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
-            first = await resend(
-                database,
-            )
+            first = await resend(database)
             await database[Collection.SCHIEDSRICHTER].update_one({"_id": SCHIEDSRICHTER_OID}, {"$set": {"inactive_since": "2126-01-01"}})
             saved = await correct(database, client, email=CORRECTED_EMAIL)
 
@@ -363,9 +355,7 @@ class TestTheSaveOnAConfirmedSchiedsrichter:
         """Landing the rest, an editor stale on the address would lose its other fields unseen."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
-            minted = await resend(
-                database,
-            )
+            minted = await resend(database)
             await confirm(database, minted.token)
             before = await stored(database)
 
@@ -384,12 +374,8 @@ class TestTheReSend:
         """Every earlier link stops at the re-send: one left live answers beside the link the person was last sent."""
 
         async with on_a_league(mongo_replica_set_url) as (database, _):
-            first = await resend(
-                database,
-            )
-            second = await resend(
-                database,
-            )
+            first = await resend(database)
+            second = await resend(database)
 
             with pytest.raises(APIError) as first_link:
                 await read_view(database, first.token)
@@ -409,9 +395,7 @@ class TestTheReSend:
             before = await stored(database)
 
             with pytest.raises(APIError) as refused:
-                await resend(
-                    database,
-                )
+                await resend(database)
 
             row = await stored(database)
 
@@ -426,9 +410,7 @@ class TestTheReSend:
             before = await stored(database)
 
             with pytest.raises(APIError) as refused:
-                await resend(
-                    database,
-                )
+                await resend(database)
 
             row = await stored(database)
 
@@ -439,15 +421,11 @@ class TestTheReSend:
         """A fresh link for them can never be spent."""
 
         async with on_a_league(mongo_replica_set_url) as (database, _):
-            first = await resend(
-                database,
-            )
+            first = await resend(database)
             await confirm(database, first.token)
 
             with pytest.raises(APIError) as refused:
-                await resend(
-                    database,
-                )
+                await resend(database)
 
             row = await stored(database)
 
@@ -455,9 +433,7 @@ class TestTheReSend:
         assert row[CONFIRMATION_FIELD]["token_hashes"] == [hash_token(str(first.token))]
 
 
-async def reactivate(
-    database: AsyncDatabase,
-) -> Mailed:
+async def reactivate(database: AsyncDatabase) -> Mailed:
     answer = await reactivate_schiedsrichter(
         schiedsrichter_id=SCHIEDSRICHTER_OID,
         db=database,
@@ -478,9 +454,7 @@ class TestTheReactivation:
         """A referee brought back unasked is bookable by nobody and asked by nothing: no page says the link is owed."""
 
         async with on_a_league(mongo_replica_set_url, schiedsrichter=[schiedsrichter_document(**RETIRED)]) as (database, _):
-            response = await reactivate(
-                database,
-            )
+            response = await reactivate(database)
             row = await stored(database)
 
         assert row["inactive_since"] is None
@@ -493,15 +467,11 @@ class TestTheReactivation:
         """A mint here replaces a confirmed person's block with a link nobody can spend."""
 
         async with on_a_league(mongo_replica_set_url) as (database, _):
-            first = await resend(
-                database,
-            )
+            first = await resend(database)
             await confirm(database, first.token)
             await database[Collection.SCHIEDSRICHTER].update_one({"_id": SCHIEDSRICHTER_OID}, {"$set": dict(RETIRED)})
 
-            response = await reactivate(
-                database,
-            )
+            response = await reactivate(database)
             row = await stored(database)
 
         assert (response.token, response.answer.confirmation) == (None, None)
@@ -526,9 +496,7 @@ class TestTheConfirmation:
         """The consent's evidence names the wording each choice was given under, since one citing another proves nothing."""
 
         async with on_a_league(mongo_replica_set_url) as (database, _):
-            minted = await resend(
-                database,
-            )
+            minted = await resend(database)
             await confirm(database, minted.token)
 
             row = await stored(database)
@@ -554,9 +522,7 @@ class TestTheConfirmation:
         """A second press writing would replace what the person chose first."""
 
         async with on_a_league(mongo_replica_set_url) as (database, _):
-            minted = await resend(
-                database,
-            )
+            minted = await resend(database)
             await confirm(database, minted.token)
 
             with pytest.raises(APIError) as refused:
@@ -571,9 +537,7 @@ class TestTheConfirmation:
         """A lapsed link still answering takes a consent after the deadline the mail named, on an entry already due to go."""
 
         async with on_a_league(mongo_replica_set_url) as (database, _):
-            minted = await resend(
-                database,
-            )
+            minted = await resend(database)
 
             with pytest.raises(APIError) as refused:
                 await confirm(database, minted.token, today=AFTER_THE_DEADLINE)
@@ -588,9 +552,7 @@ class TestTheConfirmation:
         """A consent from someone under the referees' minimum age is one the league may not hold."""
 
         async with on_a_league(mongo_replica_set_url) as (database, _):
-            minted = await resend(
-                database,
-            )
+            minted = await resend(database)
 
             with pytest.raises(APIError) as refused:
                 await confirm(database, minted.token, birth_date=A_CHILDS_BIRTHDATE)
@@ -604,9 +566,7 @@ class TestTheConfirmation:
         """The answer writes the names and the number the editor saves: landing, an editor opened before it would put its empty boxes back."""
 
         async with on_a_league(mongo_replica_set_url) as (database, client):
-            minted = await resend(
-                database,
-            )
+            minted = await resend(database)
             served = (await stored(database))["version"]
             await confirm(database, minted.token)
 
@@ -648,9 +608,7 @@ class TestTheObjection:
         """An objection deletes the entry, and a link still opening it would take a refused consent."""
 
         async with on_a_league(mongo_replica_set_url) as (database, _):
-            minted = await resend(
-                database,
-            )
+            minted = await resend(database)
             await decline(database, minted.token)
 
             with pytest.raises(APIError) as reopened:
@@ -666,9 +624,7 @@ class TestTheObjection:
         """The link stays readable after the answer, so the old mail's objection would take the referee, their consent and their bookings."""
 
         async with on_a_league(mongo_replica_set_url) as (database, _):
-            minted = await resend(
-                database,
-            )
+            minted = await resend(database)
             await confirm(database, minted.token)
             before = await stored(database)
 
@@ -691,9 +647,7 @@ class TestTheClock:
         schiedsrichter = [schiedsrichter_document(), schiedsrichter_document(_id=CONFIRMED_OID, email=CONFIRMED_EMAIL)]
 
         async with on_a_league(mongo_replica_set_url, schiedsrichter=schiedsrichter) as (database, _):
-            await resend(
-                database,
-            )
+            await resend(database)
             kept = await resend(database, schiedsrichter_id=CONFIRMED_OID)
             await confirm(database, kept.token)
 
@@ -713,9 +667,7 @@ class TestTheClock:
         """The pass judges each entry again in its own transaction, or a referee who confirmed at the last moment is erased."""
 
         async with on_a_league(mongo_replica_set_url) as (database, _):
-            minted = await resend(
-                database,
-            )
+            minted = await resend(database)
 
             async def confirm_in_between() -> None:
                 await confirm(database, minted.token)

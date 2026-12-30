@@ -554,7 +554,7 @@ async def unreferenced_of(
     return unreferenced(identifiers, referenced=referenced)
 
 
-async def _pending_addresses(db: AsyncDatabase) -> frozenset[str]:
+async def _pending_addresses(db: ReadDatabase) -> frozenset[str]:
     return open_addresses(
         await aggregate_many_from_db(collection=db[Collection.REGISTRIERUNGEN], pipeline=build_open_registrierungen_pipeline())
     )
@@ -564,7 +564,7 @@ async def erasure_due_page(
     *,
     today: str,
     size: int,
-    db: AsyncDatabase,
+    db: ReadDatabase,
 ) -> list[Mapping[str, Any]]:
     """The first `size` due pupils with their id and address, read outside any transaction: each erasure judges its pupil again."""
 

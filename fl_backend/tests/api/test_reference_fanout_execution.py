@@ -80,9 +80,7 @@ def renamed_team_body() -> dict[str, Any]:
     }
 
 
-async def rename_the_team(
-    database: AsyncDatabase,
-) -> Any:
+async def rename_the_team(database: AsyncDatabase) -> Any:
     """The shorthand moves with the name, because a match card shows whichever of the two fits."""
 
     return await save_the_team(database, team_id=TEAM_OID, saison_id=SAISON_ID, **renamed_team_body())
@@ -112,9 +110,7 @@ class TestATeamRenameReachesTheJunctionRowsOfItsOpenSaisons:
 
     async def test_the_open_saisons_row_takes_the_new_name_and_nothing_else_moves(self, mongo_replica_set_url: str):
         async with on_a_database(mongo_replica_set_url) as (database, _):
-            await rename_the_team(
-                database,
-            )
+            await rename_the_team(database)
 
             junctions = await stored_junctions(database)
 
@@ -143,9 +139,7 @@ class TestAMidFlightFailureTakesTheWholeRenameBack:
             await refuse_writes_breaking(database, Collection.SAISON_TEAMS, only_these_names(allowed))
 
             with pytest.raises(OperationFailure) as failure:
-                await rename_the_team(
-                    database,
-                )
+                await rename_the_team(database)
 
             code = failure.value.code
             teams = await stored_teams(database)

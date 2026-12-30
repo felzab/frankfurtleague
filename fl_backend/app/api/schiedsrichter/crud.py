@@ -24,7 +24,7 @@ from app.core.readonly import ReadDatabase
 from app.shared.schemas.custom import CustomObjectId
 
 
-async def judge_the_club(*, db: AsyncDatabase, team_id: Any, session: AsyncClientSession) -> None:
+async def judge_the_club(*, db: ReadDatabase, team_id: Any, session: AsyncClientSession) -> None:
     """The club a referee is said to belong to, which must stand: an id naming no club 404s."""
 
     if team_id is not None:

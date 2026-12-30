@@ -3,7 +3,6 @@
 from typing import Any
 
 from bson import ObjectId
-from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.outbox.schemas import FLAustrittNoticeData
@@ -88,12 +87,10 @@ async def the_league(database: AsyncDatabase, *, spiele: list[dict[str, Any]]) -
     await database[Collection.SPIELE].insert_many(spiele)
 
 
-async def told(database: AsyncDatabase, client: AsyncMongoClient) -> dict[str, FLAustrittNoticeData]:
+async def told(database: AsyncDatabase) -> dict[str, FLAustrittNoticeData]:
     """Every notice owed since the last drain, by its address: drained, so each has passed the hand-out's own model."""
 
-    mails = await drained(
-        database,
-    )
+    mails = await drained(database)
     notices = {mail.to: mail.data for mail in mails if isinstance(mail.data, FLAustrittNoticeData)}
     assert len(notices) == len(mails)
 

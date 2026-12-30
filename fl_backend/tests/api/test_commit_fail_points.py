@@ -221,9 +221,7 @@ class TestThePersonsOwnErasure:
                 listener = _Commits()
                 async with failing_client(client, mongo_replica_set_url, UNANSWERED, mode={"times": 1}, listener=listener) as losing:
                     with pytest.raises(PyMongoError) as lost:
-                        await erased_by_the_person(
-                            losing[database.name],
-                        )
+                        await erased_by_the_person(losing[database.name])
 
                 commits, labelled, after = (
                     listener.answered,
@@ -243,9 +241,7 @@ class TestThePersonsOwnErasure:
                 listener = _Commits()
                 await a_grant(database, THEIR_GRANT_OID, IDENTIFIER, "administration")
                 async with failing_client(client, mongo_replica_set_url, REFUSED_TRANSIENTLY, mode={"times": 1}, listener=listener) as refusing:
-                    await erased_by_the_person(
-                        refusing[database.name],
-                    )
+                    await erased_by_the_person(refusing[database.name])
 
                 refused, left = listener.answered, await database[Collection.GRANTS].count_documents({"_id": THEIR_GRANT_OID})
 
@@ -271,9 +267,7 @@ class TestThePersonsOwnErasure:
                 before = await everything_in(database)
                 async with failing_client(client, mongo_replica_set_url, REFUSED_FOR_GOOD, mode={"times": 1}, listener=listener) as refusing:
                     with pytest.raises(PyMongoError):
-                        await erased_by_the_person(
-                            refusing[database.name],
-                        )
+                        await erased_by_the_person(refusing[database.name])
 
                 commits, after = listener.answered, await everything_in(database)
 
@@ -480,9 +474,7 @@ class TestAPupilsErasureRefusedAtItsCommit:
             await seeded(database, a_due_pupil(1), a_spielbericht_naming(1))
             listener = _Commits()
             async with failing_client(client, mongo_replica_set_url, REFUSED_FOR_GOOD, mode={"times": 1}, listener=listener) as refusing:
-                answer = await a_deletion_call(
-                    refusing[database.name],
-                )
+                answer = await a_deletion_call(refusing[database.name])
 
             spielbericht = await database[Collection.SPIELBERICHTE].find_one({}, {"bericht.scorers.spieler_id": 1})
             standing = await database[Collection.SPIELER].count_documents({"_id": pupil})
@@ -538,14 +530,10 @@ class TestAnAustrittRefusedAtItsWrite:
             async with failing_client(client, mongo_replica_set_url, refusal, mode={"times": 1}) as refusing:
                 with pytest.raises(PyMongoError):
                     await _austritt_through(refusing[database.name])
-            refused = await drained(
-                database,
-            )
+            refused = await drained(database)
             await _austritt_through(database)
 
-            mails = await drained(
-                database,
-            )
+            mails = await drained(database)
 
         assert refused == []
         # The opponent's notice and the departed club's own, both owed by the one write the refusal undid.

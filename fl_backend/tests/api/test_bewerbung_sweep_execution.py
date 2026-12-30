@@ -292,9 +292,7 @@ class TestTheReminderClock:
             await database[Collection.BEWERBUNGEN].update_one(
                 {"_id": REMIND_OID}, {"$set": {"confirmations.stellvertretung.deadline": "2126-04-06"}}
             )
-            await sweep(
-                database,
-            )
+            await sweep(database)
             chased, mails, document, due, other, rows = (
                 await reminded(database),
                 await owed(database, "bewerbung_reminder"),
@@ -332,9 +330,7 @@ class TestTheReminderClock:
 
         async with on_a_league(mongo_replica_set_url) as (database, _):
             await sweep(database, now=MAIL_NOW)
-            mails = await drained(
-                database,
-            )
+            mails = await drained(database)
             [paired] = [mail for mail in mails if mail.data.kind == "bewerbung_reminder" and mail.to == "wraxlington@example.com"]
             assert paired.token is not None
             old_view, new_view, token, document = (
@@ -357,16 +353,9 @@ class TestTheReminderClock:
         async with on_a_league(mongo_replica_set_url) as (database, _):
             # The reminder pairs the seats: without it the mirrored seat holds no second entry and no second hash.
             await sweep(database, now=MAIL_NOW)
-            reminders = {
-                mail.to: mail.token
-                for mail in await drained(
-                    database,
-                )
-            }
+            reminders = {mail.to: mail.token for mail in await drained(database)}
             await resend(database, "trainer")
-            [fresh] = await drained(
-                database,
-            )
+            [fresh] = await drained(database)
             assert fresh.token is not None
 
             # The reminder's shared link and both first links, one of them the mirrored seat's own copy, which a re-send
@@ -452,9 +441,7 @@ class TestAPersonWhoseSchoolIsStillIn:
         async with on_a_league(mongo_replica_set_url) as (database, _):
             await confirm_the_seats(database, DELETE_OID, "stellvertretung")
             await confirm_the_seats(database, REMIND_OID, "stellvertretung")
-            await sweep(
-                database,
-            )
+            await sweep(database)
             document, notices = await stored(database, DELETE_OID), await owed(database, "deletion_notice")
 
         assert (document, notices) == (None, [])
@@ -467,9 +454,7 @@ class TestAPersonWhoseSchoolIsStillIn:
             await database[Collection.SAISON_TEAMS].update_one(
                 {"_id": JUNCTION_OID}, {"$set": {"kontakte.stellvertretung": person("Bramblewick")}}
             )
-            await sweep(
-                database,
-            )
+            await sweep(database)
             document, notices = await stored(database, DELETE_OID), await owed(database, "deletion_notice")
 
         assert document is None
@@ -546,9 +531,7 @@ class TestASeatNoMailReaches:
             await sweep(database, now=MAIL_NOW)
             closed = await stored(database, REMIND_OID)
             await resend(database, "trainer")
-            await drained(
-                database,
-            )
+            await drained(database)
             await sweep(database, today="2126-04-04", now=MAIL_NOW + timedelta(days=3))
             mails = await owed(database, "bewerbung_reminder")
 
@@ -602,12 +585,7 @@ class TestAnAddressTheRuleRefusesIsStillMailed:
                 {"_id": REMIND_OID}, {"$set": {"kontakte.stellvertretung.email": REFUSED_ADDRESS}}
             )
             await sweep(database, now=MAIL_NOW)
-            addresses = [
-                mail.to
-                for mail in await drained(
-                    database,
-                )
-            ]
+            addresses = [mail.to for mail in await drained(database)]
 
         assert REFUSED_ADDRESS in addresses
 
@@ -631,9 +609,7 @@ class TestTheFourteenDayClocksTerms:
         async with on_a_league(mongo_replica_set_url) as (database, _):
             await confirm_every_seat(database, DELETE_OID)
             await database[Collection.BEWERBUNGEN].update_one({"_id": DELETE_OID}, update)
-            await sweep(
-                database,
-            )
+            await sweep(database)
             gone = await stored(database, DELETE_OID) is None
 
         assert gone is outstanding
@@ -645,9 +621,7 @@ class TestTheFourteenDayClocksTerms:
             await confirm_every_seat(database, DELETE_OID)
             waiting = {"kontakte.trainer.einwilligung.confirmed_at": None, "kontakte.trainer_is_also": None}
             await database[Collection.BEWERBUNGEN].update_one({"_id": DELETE_OID}, {"$set": waiting})
-            await sweep(
-                database,
-            )
+            await sweep(database)
             row = await stored(database, DELETE_OID)
 
         assert row is not None
@@ -660,9 +634,7 @@ class TestTheFourteenDayClocksTerms:
         async with on_a_league(mongo_replica_set_url) as (database, _):
             on_the_day = {f"confirmations.{seat}.deadline": TODAY for seat in KONTAKT_SEATS}
             await database[Collection.BEWERBUNGEN].update_one({"_id": DELETE_OID}, {"$set": on_the_day})
-            await sweep(
-                database,
-            )
+            await sweep(database)
             row = await stored(database, DELETE_OID)
 
         assert row is not None
@@ -676,9 +648,7 @@ class TestTheFourteenDayClocksTerms:
                 **{f"confirmations.{seat}.deadline": YESTERDAY for seat in KONTAKT_SEATS},
             }
             await database[Collection.BEWERBUNGEN].update_one({"_id": ACCEPTED_OID}, {"$set": lapsed})
-            await sweep(
-                database,
-            )
+            await sweep(database)
             gone = await stored(database, ACCEPTED_OID) is None
 
         assert gone is False
@@ -690,9 +660,7 @@ class TestTheFourteenDayClocksTerms:
             await database[Collection.BEWERBUNGEN].update_one(
                 {"_id": DELETE_OID}, {"$set": {"confirmations.stellvertretung.deadline": "2126-04-12"}}
             )
-            await sweep(
-                database,
-            )
+            await sweep(database)
             gone = await stored(database, DELETE_OID) is None
 
         assert gone is True
@@ -719,9 +687,7 @@ class TestTheFourteenDayClocksTerms:
                     }
                 },
             )
-            await sweep(
-                database,
-            )
+            await sweep(database)
             gone = await stored(database, DELETE_OID) is None
 
         assert gone is taken
@@ -739,9 +705,7 @@ class TestTheDeclineClock:
     ):
         async with on_a_league(mongo_replica_set_url) as (database, _):
             await database[Collection.BEWERBUNGEN].update_one({"_id": DECLINED_OID}, {"$set": {"decision.made_at": made_at}})
-            await sweep(
-                database,
-            )
+            await sweep(database)
             gone = await stored(database, DECLINED_OID) is None
 
         assert gone is erased
@@ -793,9 +757,7 @@ class TestTheSaisonsOwnStartClock:
 
         # Both undecided rows go by this clock, the one the reminder would chase and the one the fourteen days would take.
         async with on_a_league(mongo_replica_set_url, status="past", next_status="active") as (database, _):
-            await sweep(
-                database,
-            )
+            await sweep(database)
             after_the_pass = (
                 await reminded(database),
                 await stored(database, REMIND_OID),
@@ -969,9 +931,7 @@ class TestTheSaisonsWalked:
             await database[Collection.BEWERBUNGEN].insert_one(
                 bewerbung(SECOND_OID, saison_id=NEXT_SAISON_ID, status="declined", decision={"made_at": "2126-02-15", "reason": "kein Platz"})
             )
-            await sweep(
-                database,
-            )
+            await sweep(database)
             walked, erased = (
                 [row["saison_id"] for row in await retention_rows(database) if row["saison_id"] != SAISON_ID],
                 [await stored(database, row) is None for row in (OTHER_SAISON_OID, SECOND_OID)],
@@ -1029,9 +989,7 @@ class TestTheSaisonRowSeatClock:
     async def test_the_first_pass_past_its_day_empties_it_and_leaves_the_confirmed_seat(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url) as (database, _):
             await self.two_lapsed_seats(database)
-            await sweep(
-                database,
-            )
+            await sweep(database)
             code = await refused_code(view(database, "row-stellvertretung"))
             spielbestaetigung = await database[Collection.SPIELBESTAETIGUNGEN].find_one({})
             assert spielbestaetigung is not None
@@ -1053,9 +1011,7 @@ class TestTheSaisonRowSeatClock:
 
         async with on_a_league(mongo_replica_set_url, status="past", next_status="active") as (database, _):
             await self.two_lapsed_seats(database)
-            await sweep(
-                database,
-            )
+            await sweep(database)
             row, deletions = (
                 await the_row(database, Collection.SAISON_TEAMS, {"_id": JUNCTION_OID}),
                 await deletions_of(database, "retention.kontakte"),

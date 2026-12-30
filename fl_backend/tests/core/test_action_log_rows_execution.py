@@ -116,7 +116,7 @@ async def test_the_pages_neither_repeat_nor_drop_a_row_across_a_cursor(mongo_rep
     assert [row for page in pages for row in page] == newest_first
 
 
-Press = Callable[[AsyncDatabase, AsyncMongoClient], Awaitable[object]]
+Press = Callable[[AsyncDatabase], Awaitable[object]]
 
 
 @dataclass(frozen=True)
@@ -127,7 +127,7 @@ class RetireAndRevive:
     acts: tuple[FLAction, FLAction]
 
 
-async def _retire_team(database: AsyncDatabase, client: AsyncMongoClient) -> None:
+async def _retire_team(database: AsyncDatabase) -> None:
     await delete_team(
         team_id=TEAM_OID,
         db=database,
@@ -135,14 +135,14 @@ async def _retire_team(database: AsyncDatabase, client: AsyncMongoClient) -> Non
     )
 
 
-async def _revive_team(database: AsyncDatabase, client: AsyncMongoClient) -> None:
+async def _revive_team(database: AsyncDatabase) -> None:
     await reactivate_team(
         team_id=TEAM_OID,
         db=database,
     )
 
 
-async def _retire_spielort(database: AsyncDatabase, client: AsyncMongoClient) -> None:
+async def _retire_spielort(database: AsyncDatabase) -> None:
     await delete_spielort(
         spielort_id=SPIELORT_OID,
         db=database,
@@ -150,14 +150,14 @@ async def _retire_spielort(database: AsyncDatabase, client: AsyncMongoClient) ->
     )
 
 
-async def _revive_spielort(database: AsyncDatabase, client: AsyncMongoClient) -> None:
+async def _revive_spielort(database: AsyncDatabase) -> None:
     await reactivate_spielort(
         spielort_id=SPIELORT_OID,
         db=database,
     )
 
 
-async def _retire_schiedsrichter(database: AsyncDatabase, client: AsyncMongoClient) -> None:
+async def _retire_schiedsrichter(database: AsyncDatabase) -> None:
     await delete_schiedsrichter(
         schiedsrichter_id=SCHIEDSRICHTER_OID,
         db=database,
@@ -165,7 +165,7 @@ async def _retire_schiedsrichter(database: AsyncDatabase, client: AsyncMongoClie
     )
 
 
-async def _revive_schiedsrichter(database: AsyncDatabase, client: AsyncMongoClient) -> object:
+async def _revive_schiedsrichter(database: AsyncDatabase) -> object:
     return await reactivate_schiedsrichter(
         schiedsrichter_id=SCHIEDSRICHTER_OID,
         db=database,
@@ -174,7 +174,7 @@ async def _revive_schiedsrichter(database: AsyncDatabase, client: AsyncMongoClie
     )
 
 
-async def _take_the_pupil_out(database: AsyncDatabase, client: AsyncMongoClient) -> None:
+async def _take_the_pupil_out(database: AsyncDatabase) -> None:
     await delete_saison_spieler(
         spieler_id=SPIELER_OID,
         saison_id=SAISON_ID,
@@ -184,7 +184,7 @@ async def _take_the_pupil_out(database: AsyncDatabase, client: AsyncMongoClient)
     )
 
 
-async def _bring_the_pupil_back(database: AsyncDatabase, client: AsyncMongoClient) -> None:
+async def _bring_the_pupil_back(database: AsyncDatabase) -> None:
     await reactivate_saison_spieler(
         spieler_id=SPIELER_OID,
         saison_id=SAISON_ID,
@@ -237,15 +237,15 @@ async def test_a_press_that_changes_nothing_writes_no_row(mongo_replica_set_url:
 
     case = RETIRE_AND_REVIVE[kind]
 
-    async with on_a_replica_set(mongo_replica_set_url) as (database, client):
+    async with on_a_replica_set(mongo_replica_set_url) as (database, _client):
         for collection, documents in case.seeds.items():
             await database[collection].insert_many(documents)
 
         with acting_as(ERASED_ADDRESS):
-            await case.retire(database, client)
-            await case.retire(database, client)
-            await case.revive(database, client)
-            await case.revive(database, client)
+            await case.retire(database)
+            await case.retire(database)
+            await case.revive(database)
+            await case.revive(database)
 
         acts = [row["action"] async for row in database[Collection.ACTION_LOG].find().sort("_id")]
 

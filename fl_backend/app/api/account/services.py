@@ -270,7 +270,7 @@ async def press_own_einwilligung(
                 about=f"{kind}/{row['_id']}",
                 name=name_of(row),
                 seat=await club_named_with(kind, row, db=db, session=session),
-                phone=row["kontakt"]["phone"] if "whatsapp" in moved else None,
+                phone=(row.get("kontakt") or {}).get("phone"),
                 withdrawn=ended_by_a_holder(moved),
                 erased=False,
                 now=now,

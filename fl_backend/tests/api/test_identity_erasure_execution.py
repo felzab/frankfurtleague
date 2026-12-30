@@ -343,9 +343,7 @@ class TestOneTransaction:
             await refuse_writes_breaking(database, Collection.ACTION_LOG, {"properties": {"action": {"not": {"enum": ["erasure.own"]}}}})
 
             with pytest.raises(OperationFailure) as failure:
-                await erased_by_the_handler(
-                    database,
-                )
+                await erased_by_the_handler(database)
 
             code, booking, aufstellung = (
                 failure.value.code,
@@ -540,11 +538,7 @@ class TestTheOwner:
             async with on_a_league(mongo_replica_set_url) as (database, _):
                 await a_grant(database, THEIR_GRANT_OID, IDENTIFIER, "owner")
                 before = await everything_in(database)
-                outcome = await outcome_of(
-                    erased_by_the_handler(
-                        database,
-                    )
-                )
+                outcome = await outcome_of(erased_by_the_handler(database))
 
                 untouched = before == await everything_in(database)
 

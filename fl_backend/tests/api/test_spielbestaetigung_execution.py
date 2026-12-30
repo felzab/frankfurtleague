@@ -429,9 +429,7 @@ class TestTheAdministratorsZusage:
 MOVED_TO = "19:30:00"
 
 
-async def move_the_spiel(
-    database: AsyncDatabase,
-) -> None:
+async def move_the_spiel(database: AsyncDatabase) -> None:
     await call_patch(database, SPIEL, await payload_for(database, SPIEL, time=MOVED_TO), now=NOW)
 
 
@@ -458,9 +456,7 @@ class TestTheDiscard:
             # Ahead of the discard's write of the fixture, the latest point a save can commit ahead of it.
             spiele = InterleavedCollection(
                 database[Collection.SPIELE],
-                lambda: move_the_spiel(
-                    database,
-                ),
+                lambda: move_the_spiel(database),
                 before="update_many",
             )
             outcome = await outcome_of(discard_row(database, ROW1, spiele=spiele))
@@ -761,9 +757,7 @@ class TestASchiedsrichtersDeclineReturnsTheSpiel:
 
         async with on_a_refereed_spiel(mongo_replica_set_url, spiele=DUE_RESOLUTION) as (database, client):
             before = await spiel_now(database)
-            await decline_as_schiedsrichter(
-                database,
-            )
+            await decline_as_schiedsrichter(database)
             after, halbfinale = await spiel_now(database), await spiel_now(database, HALBFINALE)
 
             # The premise: the resolution is due, so a decline that ran it would have filled the semi-final.
@@ -795,9 +789,7 @@ class TestASchiedsrichtersDeclineReturnsTheSpiel:
         """Held, the declined row would keep the next pass from asking them about the booking at all."""
 
         async with on_a_refereed_spiel(mongo_replica_set_url) as (database, _):
-            await decline_as_schiedsrichter(
-                database,
-            )
+            await decline_as_schiedsrichter(database)
             await database[Collection.SPIELE].update_one(
                 {"_id": SPIEL}, {"$set": {"schiedsrichter": {"schiedsrichter_id": SCHIEDSRICHTER, "payment": 20}}}
             )
@@ -834,9 +826,7 @@ class TestASaveFromAnEditorOpenedBeforeTheDecline:
         async with on_a_refereed_spiel(mongo_replica_set_url) as (database, _):
             # Built off the fixture as the editor loaded it, ahead of the decline.
             from_the_editor = await payload_for(database, SPIEL, spielort={"spielort_id": SPIELORT, "mietpreis": 45})
-            await decline_as_schiedsrichter(
-                database,
-            )
+            await decline_as_schiedsrichter(database)
             outcome = await outcome_of(call_patch(database, SPIEL, from_the_editor, now=NOW))
             stored = await spiel_now(database)
 
@@ -869,11 +859,7 @@ class TestARowAnswersOnlyToItsOwnSchiedsrichter:
 
         async with on_a_refereed_spiel(mongo_replica_set_url) as (database, _):
             await database[Collection.SAISONS].update_one({"_id": SAISON_ID}, {"$set": {"status": "past"}})
-            outcome = await outcome_of(
-                decline_as_schiedsrichter(
-                    database,
-                )
-            )
+            outcome = await outcome_of(decline_as_schiedsrichter(database))
             row = await row_now(database, SCHIEDSRICHTER_ROW)
             stored = await spiel_now(database)
 

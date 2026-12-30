@@ -121,7 +121,7 @@ async def test_the_administrator_is_bound_folded_for_the_request_alone():
 
 
 class _LogDouble:
-    """A collection as `record_act` reaches it: the target's own database handle, and one insert."""
+    """The log's collection as `record_act` reaches it: one insert."""
 
     def __init__(self) -> None:
         self.rows: list[Mapping[str, Any]] = []

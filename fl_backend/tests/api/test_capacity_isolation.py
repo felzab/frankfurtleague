@@ -6,7 +6,6 @@ from typing import Any
 
 import pytest
 from bson import ObjectId
-from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.spieler.admin_router import reactivate_saison_spieler
@@ -88,15 +87,15 @@ def before_the_anchor(database: AsyncDatabase, rival: Callable[[], Awaitable[Non
 
 
 @asynccontextmanager
-async def on_a_league(url: str, seed: dict[str, list[Any]]) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
+async def on_a_league(url: str, seed: dict[str, list[Any]]) -> AsyncGenerator[AsyncDatabase]:
     """A transaction cannot create a collection, so every one a case writes in is built by the seed."""
 
-    async with a_clean_database(url, DATABASE_NAME) as (client, database):
+    async with a_clean_database(url, DATABASE_NAME) as (_client, database):
         for name, rows in seed.items():
             if rows:
                 await database[name].insert_many(rows)
 
-        yield database, client
+        yield database
 
 
 async def enter_the_gruppe(database: AsyncDatabase, team_index: int, saisons: Any) -> None:
@@ -131,7 +130,7 @@ class TestASecondEntryLandingMidEntryIsJudgedAgain:
                 Collection.TEAMS: [team_document(index) for index in (1, 2, 3, 20, 21)],
                 Collection.SAISON_TEAMS: [junction_document(index, "A") for index in (1, 2, 3)],
             },
-        ) as (database, _):
+        ) as database:
 
             async def the_rival_takes_the_place() -> None:
                 await enter_the_gruppe(database, 21, database[Collection.SAISONS])
@@ -162,7 +161,7 @@ class TestASecondReturnLandingMidReturnIsJudgedAgain:
             ],
         }
 
-    async def _bring_back(self, database: AsyncDatabase, client: AsyncMongoClient, index: int, saisons: Any) -> Any:
+    async def _bring_back(self, database: AsyncDatabase, index: int, saisons: Any) -> Any:
         return await reactivate_saison_spieler(
             spieler_id=oid(2000 + index),
             saison_id=SAISON,
@@ -171,13 +170,13 @@ class TestASecondReturnLandingMidReturnIsJudgedAgain:
         )
 
     async def test_a_return_is_refused_on_the_place_a_rival_return_took(self, mongo_replica_set_url: str):
-        async with on_a_league(mongo_replica_set_url, self._kader_seed()) as (database, client):
+        async with on_a_league(mongo_replica_set_url, self._kader_seed()) as database:
 
             async def the_rival_takes_the_place() -> None:
-                await self._bring_back(database, client, 91, database[Collection.SAISONS])
+                await self._bring_back(database, 91, database[Collection.SAISONS])
 
             saisons = before_the_anchor(database, the_rival_takes_the_place)
-            outcome = await outcome_of(self._bring_back(database, client, 92, saisons))
+            outcome = await outcome_of(self._bring_back(database, 92, saisons))
 
             kader_size = await database[Collection.SAISON_SPIELER].count_documents(
                 {"saison_id": SAISON, "team_id": oid(1), "inactive_since": None}
@@ -196,7 +195,7 @@ class TestASecondDatingLandingMidDatingIsJudgedAgain:
                 Collection.SAISONS: [saison_document()],
                 Collection.SPIELTAGE: [spieltag(1, STANDING_FIRST), spieltag(2, STANDING_SECOND)],
             },
-        ) as (database, _):
+        ) as database:
 
             async def the_rival_advances_the_second() -> None:
                 await redate(database, 2, ADVANCED_SECOND, database[Collection.SAISONS])

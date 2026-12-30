@@ -195,7 +195,7 @@ async def seat_team_name(db: ReadDatabase, *, team_id: ObjectId, saison_id: str,
 
 
 def bound_administrator() -> str:
-    """The administrator this request acts for, read by the log and by every field storing who acted, so the two agree."""
+    """The administrator this request acts for, whom the log names."""
 
     address = actor_var.get()
     if address is None:

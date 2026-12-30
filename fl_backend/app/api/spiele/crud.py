@@ -395,7 +395,7 @@ class _JudgedSave:
 
 
 async def _judge_spiel_save(
-    *, spiel_id: CustomObjectId, payload: FLPatchSpielDataPayload, db: AsyncDatabase, now: datetime, session: AsyncClientSession
+    *, spiel_id: CustomObjectId, payload: FLPatchSpielDataPayload, db: ReadDatabase, now: datetime, session: AsyncClientSession
 ) -> _JudgedSave:
     """Judge this payload whole, and compose the fixture it saves to and every other fixture it moves."""
 

@@ -36,6 +36,7 @@ from app.api.spielbestaetigungen.services import (
 from app.core import clock
 from app.core.collections import Collection
 from app.core.crud import pull_whole_from_db
+from app.core.readonly import ReadDatabase
 from app.core.transactions import Saved, save_each
 from app.shared.schemas.literals import KONTAKT_SEATS, SIDES
 
@@ -64,7 +65,7 @@ async def remind_aufstellungen(*, db: AsyncDatabase, saison_id: str, now: dateti
 
 
 async def _aufstellung_reminders(
-    *, db: AsyncDatabase, saison_id: str, spiel_id: Any, now: datetime, session: AsyncClientSession
+    *, db: ReadDatabase, saison_id: str, spiel_id: Any, now: datetime, session: AsyncClientSession
 ) -> list[OwedMail]:
     """The reminders one fixture owes: to each club still playing it that holds no line-up and was never reminded."""
 

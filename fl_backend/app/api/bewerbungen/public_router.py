@@ -84,6 +84,7 @@ from app.core.crud import (
 from app.core.dependencies import GermanDay, GermanyNow, ReadDb, WriteDb
 from app.core.exceptions import DocumentNotFoundError, link_expired, link_invalid
 from app.core.journal import Journal
+from app.core.readonly import ReadDatabase
 from app.core.recording import ACT_BY_KONTAKT, record_act
 from app.core.routing import SAFE
 from app.core.security import BASE_TIER
@@ -134,7 +135,7 @@ async def get_form(saison_id: str, db: ReadDb, today: GermanDay) -> FLBewerbungF
     )
 
 
-async def _open_links_by_mailbox(*, db: WriteDb, saison_id: str, addresses: Sequence[str], session: AsyncClientSession) -> dict[str, int]:
+async def _open_links_by_mailbox(*, db: ReadDatabase, saison_id: str, addresses: Sequence[str], session: AsyncClientSession) -> dict[str, int]:
     """Each of these addresses' mailboxes and its unanswered links of the season, each mailbox counted alone."""
 
     held: dict[str, int] = {}
@@ -271,7 +272,7 @@ async def post_bewerbung(
 
 
 async def _saison_view(
-    *, token_hash: str, db: ReadDb, today: str
+    *, token_hash: str, db: ReadDatabase, today: str
 ) -> FLBewerbungEinwilligungViewValid | FLBewerbungEinwilligungViewSaisonPast | FLBewerbungEinwilligungViewAnswered | FLConfirmationViewExpired:
     """The view of a link no application holds, read off the season row holding it, or the unknown-token refusal."""
 

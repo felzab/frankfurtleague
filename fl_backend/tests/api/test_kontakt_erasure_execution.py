@@ -357,9 +357,7 @@ async def test_the_reveal_lists_exactly_the_seats_the_erasure_then_clears(mongo_
 
     async with on_a_league(mongo_replica_set_url) as (database, client):
         view, before = await call_view(database, client), await stored_rows(database)
-        await call_erasure(
-            database,
-        )
+        await call_erasure(database)
         cleared = seats_cleared(before.values(), (await stored_rows(database)).values())
 
     named = view.kontakt_seats + view.bewerbung_seats

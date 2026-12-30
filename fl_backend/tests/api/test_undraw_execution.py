@@ -81,14 +81,10 @@ class TestAnUndrawRemovesTheSaisonsSpielplanAndNothingElse:
             # Demoted to `past` after its draw: what an unscoped removal takes from a finished season is
             # the fixture set its league table is scored from on every read.
             await database[Collection.SAISONS].update_one({"_id": NEIGHBOUR_SAISON_ID}, {"$set": {"status": "past"}})
-            await call_draw(
-                database,
-            )
+            await call_draw(database)
             await a_record_of_each_kind_on_both_saisons(database)
 
-            await call_undraw(
-                database,
-            )
+            await call_undraw(database)
 
             subject = await the_saison_now(database)
             neighbour = await the_saison_now(database, saison_id=NEIGHBOUR_SAISON_ID)
@@ -124,18 +120,14 @@ class TestAnAbortedUndrawLeavesAllThreeStanding:
         """Move the watermark clear outside the callback and this fails: the season is left holding no schedule while claiming one."""
 
         async with on_a_seeded_saison(mongo_replica_set_url, mutates_schema=True) as (database, _):
-            drawn = await draw(
-                database,
-            )
+            drawn = await draw(database)
 
             # Narrowed after the draw, so what falls is the `$unset` itself -- by which point both
             # removals have run.
             await refuse_writes_breaking(database, Collection.SAISONS, WATERMARK_REQUIRED)
 
             with pytest.raises(OperationFailure) as failure:
-                await call_undraw(
-                    database,
-                )
+                await call_undraw(database)
 
             counts = await counts_now(database)
             watermark = await watermark_now(database)
@@ -156,16 +148,10 @@ class TestTheWindowIsReachedThroughTheRoute:
 
         # The season drawn, one fixture called off, which `has_taken_place` reads as untouched, then the undraw asked for.
         async with on_a_seeded_saison(mongo_replica_set_url) as (database, _):
-            drawn = await draw(
-                database,
-            )
+            drawn = await draw(database)
             await database[Collection.SPIELE].update_one({"spiel_nr": 1}, {"$set": {"sonderereignis": "ausgefallen"}})
 
-            refused = await refused_code(
-                call_undraw(
-                    database,
-                )
-            )
+            refused = await refused_code(call_undraw(database))
             counts = await counts_now(database)
 
         assert refused == Code.SPIELPLAN_SPIELE_RECORDED
@@ -182,9 +168,7 @@ class TestTheWindowIsReachedThroughTheRoute:
         """Judged on another day than Berlin's now, or on the status alone, a running season loses its matches at one press."""
 
         async with on_a_seeded_saison(mongo_replica_set_url) as (database, _):
-            await call_draw(
-                database,
-            )
+            await call_draw(database)
             await database[Collection.SAISONS].update_one({"_id": SAISON_ID}, {"$set": {"status": "active", "start_date": "2026-08-01"}})
 
             answered = await outcome_of(call_undraw(database, now=clock_of(today)))
@@ -205,9 +189,7 @@ class TestAnUndrawTellsWhoWasToldOfAMatch:
                 spiele=[a_spiel(SPIEL, 1, NEXT_WEEK), a_spiel(ObjectId("6890a1b2c3d4e5f6077500d2"), 2, "2126-06-01")],
             )
             await database[Collection.SAISONS].update_one({"_id": SAISON_ID}, {"$set": {"start_date": NEXT_WEEK}})
-            asked = await sweep(
-                database,
-            )
+            asked = await sweep(database)
 
             await call_undraw(database, now=PASS_NOW)
 
@@ -249,9 +231,7 @@ class TestABracketSlotSeededByHandKeepsTheWholeSpielplan:
 
         # The season drawn, its first knockout slot seeded through the fixture patch rather than by hand, then the undraw asked for.
         async with on_a_seeded_saison(mongo_replica_set_url) as (database, _):
-            await call_draw(
-                database,
-            )
+            await call_draw(database)
 
             slot = await database[Collection.SPIELE].find_one(
                 {"saison_id": SAISON_ID, "saison_phase": {"$ne": "gruppenphase"}}, sort=[("spiel_nr", 1)]
@@ -264,11 +244,7 @@ class TestABracketSlotSeededByHandKeepsTheWholeSpielplan:
 
             await call_patch(database, slot["_id"], seeding_payload(slot, entered["team_id"]), now=NOW)
 
-            refused = await refused_code(
-                call_undraw(
-                    database,
-                )
-            )
+            refused = await refused_code(call_undraw(database))
             stored = await database[Collection.SPIELE].find_one({"_id": slot["_id"]}) or {}
 
         assert stored.get("team1") is not None

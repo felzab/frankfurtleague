@@ -144,9 +144,7 @@ class TestTheSweepAsksAboutNothingItCannotHelp:
         junctions = [junction(team_id, saison_id=saison_id) for saison_id in (SAISON_ID, PAST_SAISON_ID) for team_id in (ALPHA, BETA)]
 
         async with on_a_league(mongo_replica_set_url, spiele=spiele, junctions=junctions) as (database, _):
-            passed = await sweep(
-                database,
-            )
+            passed = await sweep(database)
 
             asked = sorted((row["saison_id"], str(row["spiel_id"]), row["party"]["kind"]) for row in await rows(database))
 
@@ -165,16 +163,12 @@ class TestAMovedSpielAsksAgain:
 
     async def test_the_answered_row_closes_with_its_answer_and_the_new_ansetzung_is_asked(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url, spiele=[a_spiel(SPIEL, 1, NEXT_WEEK)]) as (database, _):
-            first = await sweep(
-                database,
-            )
+            first = await sweep(database)
             asked = {request.side: request.spielbestaetigung_id for request in first.requests}
             await press_answer(database, asked["team1"], ALPHA)
             answered = row_of(await rows(database), team_id=ALPHA)
             await move(database, SPIEL, time="19:00:00")
-            second = await sweep(
-                database,
-            )
+            second = await sweep(database)
             refusals = [await refusal_of(database, asked[side], team_id) for side, team_id in (("team1", ALPHA), ("team2", BETA))]
 
             stored = await rows(database)
@@ -205,27 +199,17 @@ class TestAPassComparesWithWhatEachRowSaysWasTold:
 
     async def test_a_dearer_referee_a_call_off_and_its_lifting_are_each_told_once(self, mongo_replica_set_url: str):
         async with on_a_league(mongo_replica_set_url, spiele=[a_spiel(SPIEL, 1, NEXT_WEEK)]) as (database, _):
-            await sweep(
-                database,
-            )
+            await sweep(database)
             await move(database, SPIEL, schiedsrichter={**booked(), "payment": 30})
-            dearer = await sweep(
-                database,
-            )
+            dearer = await sweep(database)
             await move(database, SPIEL, sonderereignis="ausgefallen")
             called_off, again = (
-                await sweep(
-                    database,
-                ),
-                await sweep(
-                    database,
-                ),
+                await sweep(database),
+                await sweep(database),
             )
             await move(database, SPIEL, sonderereignis=None)
             lifted, stored = (
-                await sweep(
-                    database,
-                ),
+                await sweep(database),
                 await rows(database),
             )
 
@@ -292,9 +276,7 @@ class TestAnErasedKontaktIsNotToldTheirSpielMoved:
         """The erasure lands inside the close, whose anchor alone makes it run again rather than store a mail to the erased address."""
 
         async with on_a_league(mongo_replica_set_url, spiele=[a_spiel(SPIEL, 1, NEXT_WEEK)]) as (database, _):
-            await sweep(
-                database,
-            )
+            await sweep(database)
             # Onto today, so the close tells of the move: nobody is asked about a match on its own day.
             await database[Collection.SPIELE].update_one({"_id": SPIEL}, {"$set": {"date": TODAY}})
 
@@ -479,11 +461,7 @@ class TestAPassLandingInsideASaveLeavesItsFormSaving:
             answers: list[FLSpielbestaetigungSweepResponse] = []
 
             async def a_pass_beside() -> None:
-                answers.append(
-                    await a_pass(
-                        database,
-                    )
-                )
+                answers.append(await a_pass(database))
 
             # The save's first read of the fixtures: its payload carries the version the form read before the pass.
             interleaved = ThenTheRivalAfterTheFirstSessionRead(database[Collection.SPIELE], a_pass_beside)

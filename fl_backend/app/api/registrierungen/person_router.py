@@ -4,7 +4,6 @@ from typing import Any
 from bson import ObjectId
 from fastapi import APIRouter, status
 from pymongo.asynchronous.client_session import AsyncClientSession
-from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.account.services import (
     club_named_with,
@@ -65,6 +64,7 @@ from app.core.crud import (
 )
 from app.core.dependencies import GermanDay, GermanyNow, ReadDb, SnapshotSession, WriteDb
 from app.core.exceptions import DocumentNotFoundError
+from app.core.readonly import ReadDatabase
 from app.core.recording import ACT_BY_KONTAKT, record_act, seat_team_name
 from app.core.routing import by_id
 from app.core.security import PERSON_TIER, PersonIdentifier
@@ -177,7 +177,7 @@ async def get_open_registrierungen(
 
 
 async def _pull_the_teams_open_row(
-    *, db: AsyncDatabase, registrierung_id: Any, identifier: str, session: AsyncClientSession
+    *, db: ReadDatabase, registrierung_id: Any, identifier: str, session: AsyncClientSession
 ) -> Mapping[str, Any]:
     """The pending registration a signatory's press names, `role_not_held` alike for an unknown id and another team's row."""
 

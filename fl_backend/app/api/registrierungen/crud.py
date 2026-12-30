@@ -29,7 +29,7 @@ from app.shared.schemas.bounds import LIST_LIMIT_DEFAULT
 PERSON_FIELDS: tuple[str, ...] = (*PERSON_IDENTITY_FIELDS, "birth_date", "email")
 
 
-async def pull_registrierung(*, db: AsyncDatabase, registrierung_id: Any, session: AsyncClientSession) -> Mapping[str, Any]:
+async def pull_registrierung(*, db: ReadDatabase, registrierung_id: Any, session: AsyncClientSession) -> Mapping[str, Any]:
     """The registration this id names, of any status, or `role_not_held` where no row holds it."""
 
     row = await db[Collection.REGISTRIERUNGEN].find_one({"_id": registrierung_id}, projection=dict(WITHOUT_TOKEN_HASHES), session=session)

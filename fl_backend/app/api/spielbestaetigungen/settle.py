@@ -22,6 +22,7 @@ from app.api.spiele.schemas import team_id_of
 from app.core import clock
 from app.core.collections import Collection
 from app.core.crud import patch_one_in_db, post_many_to_db, pull_whole_from_db
+from app.core.readonly import ReadDatabase
 from app.core.transactions import Saved, save_each
 from app.shared.schemas.literals import SIDES
 
@@ -110,7 +111,7 @@ async def owe_the_undraw_notices_in_session(*, db: AsyncDatabase, saison_id: str
     await enqueue_mails(db=db, session=session, mails=mails, now=now)
 
 
-async def _pull_state(*, db: AsyncDatabase, spiel_id: Any, now: datetime, session: AsyncClientSession) -> SpielState | None:
+async def _pull_state(*, db: ReadDatabase, spiel_id: Any, now: datetime, session: AsyncClientSession) -> SpielState | None:
     """The fixture with its rows, clubs and referees as this transaction reads them, `None` where an undraw removed it."""
 
     found = await pull_named_spiele(db=db, db_filter={"_id": spiel_id}, projection={**ASKED_SPIEL_FIELDS, "saison_id": 1}, session=session)

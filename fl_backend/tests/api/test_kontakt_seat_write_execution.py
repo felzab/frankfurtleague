@@ -106,9 +106,7 @@ async def row_now(database: AsyncDatabase) -> Mapping[str, Any]:
 
 
 async def row_and_mails(database: AsyncDatabase) -> tuple[Mapping[str, Any], list[Any]]:
-    return await row_now(database), await drained(
-        database,
-    )
+    return await row_now(database), await drained(database)
 
 
 async def refused(

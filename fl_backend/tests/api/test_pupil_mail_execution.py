@@ -8,7 +8,6 @@ from zoneinfo import ZoneInfo
 
 import pytest
 from bson import ObjectId
-from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.registrierungen import person_router as registrierungen
@@ -45,10 +44,10 @@ OTHER_ADDRESS = "bea.biber@beispielschule.example.org"
 
 
 @asynccontextmanager
-async def on_a_league(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMongoClient]]:
+async def on_a_league(url: str) -> AsyncGenerator[AsyncDatabase]:
     """One active season, one club with a confirmed seat, and both pupils in its squad, live."""
 
-    async with a_clean_database(url, DATABASE_NAME) as (client, database):
+    async with a_clean_database(url, DATABASE_NAME) as (_client, database):
         await database[Collection.SAISONS].insert_one(
             documents.saison_document(SAISON_ID, "active", start_date="2026-04-20", rules=documents.rules_document(allowed_stufen=["Q1", "Q2"]))
         )
@@ -72,7 +71,7 @@ async def on_a_league(url: str) -> AsyncGenerator[tuple[AsyncDatabase, AsyncMong
             [documents.saison_spieler_document(OTHER_PUPIL, SAISON_ID, TEAM_OID), documents.saison_spieler_document(PUPIL, SAISON_ID, TEAM_OID)]
         )
 
-        yield database, client
+        yield database
 
 
 class Watched:
@@ -87,10 +86,10 @@ class Watched:
         self.collection = InterleavedCollection(database[Collection.OUTBOX], look_from_outside, after="insert_many")
 
 
-Write = Callable[[AsyncDatabase, AsyncMongoClient, Any], Awaitable[Any]]
+Write = Callable[[AsyncDatabase, Any], Awaitable[Any]]
 
 
-async def admit_a_registrierung(database: AsyncDatabase, client: AsyncMongoClient, outbox: Any) -> None:
+async def admit_a_registrierung(database: AsyncDatabase, outbox: Any) -> None:
     """The pupil's own registration admitted by the seat: a confirmed one whose address is already the pupil's, their row retired."""
 
     await database[Collection.SAISON_SPIELER].update_one({"spieler_id": PUPIL}, {"$set": {"inactive_since": "2026-03-01"}})
@@ -124,7 +123,7 @@ async def admit_a_registrierung(database: AsyncDatabase, client: AsyncMongoClien
     )
 
 
-async def take_out_as_the_seat(database: AsyncDatabase, client: AsyncMongoClient, outbox: Any) -> None:
+async def take_out_as_the_seat(database: AsyncDatabase, outbox: Any) -> None:
     await person_router.delete_kader_row(
         team_id=TEAM_OID,
         saison_id=SAISON_ID,
@@ -136,7 +135,7 @@ async def take_out_as_the_seat(database: AsyncDatabase, client: AsyncMongoClient
     )
 
 
-async def take_out_as_the_league(database: AsyncDatabase, client: AsyncMongoClient, outbox: Any) -> None:
+async def take_out_as_the_league(database: AsyncDatabase, outbox: Any) -> None:
     with acting_as(ADMINISTRATOR):
         await admin_router.delete_saison_spieler(
             spieler_id=PUPIL,
@@ -147,7 +146,7 @@ async def take_out_as_the_league(database: AsyncDatabase, client: AsyncMongoClie
         )
 
 
-async def bring_back_as_the_league(database: AsyncDatabase, client: AsyncMongoClient, outbox: Any) -> None:
+async def bring_back_as_the_league(database: AsyncDatabase, outbox: Any) -> None:
     await database[Collection.SAISON_SPIELER].update_one({"spieler_id": PUPIL}, {"$set": {"inactive_since": "2026-03-01"}})
     with acting_as(ADMINISTRATOR):
         await admin_router.reactivate_saison_spieler(
@@ -172,9 +171,9 @@ async def test_each_write_owes_its_pupil_one_mail_inside_its_transaction(mongo_r
     """Owed outside the write, the mail would stand for a write that rolled back; read off another record, it tells a stranger."""
 
     run, kind, released = WRITES[write]
-    async with on_a_league(mongo_replica_set_url) as (database, client):
+    async with on_a_league(mongo_replica_set_url) as database:
         watched = Watched(database)
-        await run(database, client, watched.collection)
+        await run(database, watched.collection)
         owed = await database[Collection.OUTBOX].find({}, {"_id": 0, "kind": 1, "to": 1, "data": 1}).to_list(length=None)
 
     assert watched.seen_outside == 0, "the mail was visible outside the write before it committed"
@@ -186,13 +185,13 @@ async def test_each_write_owes_its_pupil_one_mail_inside_its_transaction(mongo_r
 async def test_a_pupil_taken_out_brought_back_and_taken_out_again_is_told_each_time(mongo_replica_set_url: str):
     """Keyed by one key per row and kind, the second removal would read as a replay of the first and be dropped."""
 
-    async with on_a_league(mongo_replica_set_url) as (database, client):
+    async with on_a_league(mongo_replica_set_url) as database:
         outbox = database[Collection.OUTBOX]
-        await take_out_as_the_league(database, client, outbox)
-        await bring_back_as_the_league(database, client, outbox)
-        await take_out_as_the_league(database, client, outbox)
+        await take_out_as_the_league(database, outbox)
+        await bring_back_as_the_league(database, outbox)
+        await take_out_as_the_league(database, outbox)
         # A second press on a row already out moves nothing and owes nothing.
-        await take_out_as_the_league(database, client, outbox)
+        await take_out_as_the_league(database, outbox)
         kinds = [row["kind"] async for row in outbox.find({"to": PUPIL_ADDRESS}).sort("_id", 1)]
 
     assert kinds == ["kader_retired", "kader_admitted", "kader_retired"]
