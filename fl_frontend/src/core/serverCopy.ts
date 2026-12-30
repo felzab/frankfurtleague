@@ -408,12 +408,13 @@ export const SERVER_COPY = catalogue({
       answerUntil: (day: string) => ["Die Antwort muss bis zum ", { strong: day }, " da sein."] as const,
       /** Either seat signing for the club answers, and the first answer binds the club. */
       firstAnswerCounts: "Es gilt die erste Antwort aus deinem Team.",
+      /** In place of a fee or a new appointment nobody has set. */
+      unsettled: "Steht noch nicht fest",
       /** What a club pays for the fixture: the fixed Kostenbeitrag, its Kostenanteil of rent and fee, and their sum. */
       costs: {
         kostenbeitrag: "Kostenbeitrag",
         mietpreis: `Anteil am ${COPY.shared.mietpreis}`,
         payment: `Anteil am ${COPY.shared.payment}`,
-        unsettled: "Steht noch nicht fest",
         total: "Gesamtbetrag",
         dueOn: "Fällig am",
         /** The site knows no payment, so a request asking again, and a share a save changed, say that one made counts. */
@@ -560,7 +561,7 @@ export const SERVER_COPY = catalogue({
       },
       objection: {
         subject: (saison: string) => `${MAIL_NAME.objection}: ${COPY.shared.saisonName(saison)}`,
-        lead: (seat: string) => ["Die Kontaktperson als ", { strong: seat }, " hat dem Eintrag widersprochen."] as const,
+        lead: (seat: string) => ["Die Person, die als ", { strong: seat }, " eingetragen ist, hat widersprochen."] as const,
         replace: "Soll eine andere Person übernehmen, antworte auf diese E-Mail.",
         /** Around the last day it stands, the deletion coming once that day has passed. */
         until: (day: string) => ["Sonst löschen wir die Bewerbung nach dem ", { strong: day }, "."] as const,

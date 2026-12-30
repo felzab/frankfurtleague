@@ -68,7 +68,12 @@ const sameSides = (from: FLSpielMailAppointment, to: FLSpielMailAppointment): bo
  * new pairing; a change keeping the day and the hour names them once, as a „Neu“ row repeating them reads as a move.
  */
 function moveFacts(from: FLSpielMailAppointment, to: FLSpielMailAppointment | null): Fact[] {
-  if (to === null) return [{ label: COPY.shared.facts.before, value: momentWithWeekday(from) }];
+  if (to === null) {
+    return [
+      { label: COPY.shared.facts.before, value: momentWithWeekday(from) },
+      { label: COPY.shared.facts.after, value: WORDS.unsettled },
+    ];
+  }
   const sidesChanged = !sameSides(from, to);
   if (sameSlot(from, to)) {
     return [...whenFacts(to), ...(sidesChanged ? [{ label: COPY.shared.facts.before, value: paarung(from) }] : [])];
@@ -144,7 +149,7 @@ function costFacts({
   return [
     { label: WORDS.costs.kostenbeitrag, value: formatEuro(KOSTENBEITRAG_EUROS) },
     { label: WORDS.costs.mietpreis, value: formatEuro(mietpreis) },
-    { label: WORDS.costs.payment, value: payment === null ? WORDS.costs.unsettled : formatEuro(payment) },
+    { label: WORDS.costs.payment, value: payment === null ? WORDS.unsettled : formatEuro(payment) },
     ...(payment === null ? [] : [{ label: WORDS.costs.total, value: formatEuro(KOSTENBEITRAG_EUROS + mietpreis + payment) }]),
     { label: WORDS.costs.dueOn, value: formatDateLong(dayOf(dueOn)) },
     ...(iban === undefined

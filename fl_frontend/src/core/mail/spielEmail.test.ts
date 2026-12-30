@@ -93,7 +93,7 @@ describe("the fixture request", () => {
       kind: "spiel_reminder" as const,
       of: "a fee still open, and no sum",
       payment: null,
-      fee: [{ label: WORDS.costs.payment, value: WORDS.costs.unsettled }],
+      fee: [{ label: WORDS.costs.payment, value: WORDS.unsettled }],
     },
   ])("states the Kostenbeitrag, the team's half of an odd rent and of $of, due on one day, in a $kind", ({ kind, payment, fee }) => {
     const mail = mailFor(kind, { ...data, kind, kostenbeitrag_payment: payment }, { token: null, secret: null, origin: ORIGIN });
