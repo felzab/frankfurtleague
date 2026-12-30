@@ -1883,7 +1883,7 @@ export const SERVER_COPY = catalogue({
             league,
             " oder in die WhatsApp-Gruppe deiner Gruppe, wenn du darin bist.",
           ] as const,
-        forfeit: "Tritt dein Team nicht an, kann das Spiel gegen dein Team gewertet werden.",
+        forfeit: "Tritt dein Team nicht an, kann das Spiel als verloren gewertet werden.",
       },
       questions: {
         noCode: {
