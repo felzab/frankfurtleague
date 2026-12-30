@@ -44,9 +44,9 @@ const prose = tv({
     section: "grid gap-4 pt-6 first:pt-0 print:block print:*:mb-4",
     heading: "max-w-measure break-after-avoid text-xl font-semibold",
     paragraph: "max-w-measure",
-    // On paper as in the open text, its blocks in plain flow.
-    box: "scroll-mt-6 print:mb-6",
-    content: "gap-4 print:block print:*:mb-4",
+    // On paper whole on one page, its blocks in plain flow as in the open text.
+    box: "scroll-mt-6 break-inside-avoid print:mb-6",
+    content: "gap-4 print:block print:*:mb-4 print:*:last:mb-0",
     flush: "-mx-4 -mt-4 border-b border-border last:-mb-4 last:border-b-0",
     list: "grid max-w-measure gap-2 ps-6 marker:text-fg-muted",
     steps: "max-w-measure",
@@ -171,7 +171,7 @@ function Text({ sections, boxed = false }: { sections: ReturnType<typeof identif
               key={id}
               id={id}
               className={cardSurface({ class: slots.box() })}>
-              <div className={box.head({ class: "break-after-avoid" })}>
+              <div className={box.head()}>
                 <SectionTitle text={heading} />
               </div>
               <div className={box.content({ class: slots.content() })}>{body}</div>

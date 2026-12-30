@@ -216,14 +216,16 @@ const table = tv({
       // Firefox, which paints a table while it parses it, would show.
       chip: { head: "min-w-47" },
     },
+    // Its words stand in line with a boxed text's, whose padding is 16 px.
     // In a box narrower than 42 rem the column heads are read but not drawn, and each cell draws its column's label
     // before its words.
     prose: {
       true: {
-        head: "@max-2xl:sr-only",
-        row: "@max-2xl:grid @max-2xl:gap-1 @max-2xl:px-3 @max-2xl:py-3",
-        name: "w-auto py-3 align-top @max-2xl:col-start-1 @max-2xl:px-0 @max-2xl:py-0 @max-2xl:font-semibold",
-        cell: "py-3 align-top whitespace-normal @max-2xl:col-start-1 @max-2xl:grid @max-2xl:grid-cols-[4rem_minmax(0,1fr)] @max-2xl:gap-x-3 @max-2xl:px-0",
+        headRow: "@max-2xl:border-b-0",
+        head: "px-4 @max-2xl:sr-only",
+        row: "@max-2xl:grid @max-2xl:gap-2 @max-2xl:px-4 @max-2xl:py-3",
+        name: "w-auto px-4 py-3 align-top @max-2xl:col-start-1 @max-2xl:px-0 @max-2xl:py-0 @max-2xl:font-semibold",
+        cell: "px-4 py-3 align-top whitespace-normal @max-2xl:col-start-1 @max-2xl:grid @max-2xl:grid-cols-[4rem_minmax(0,1fr)] @max-2xl:gap-x-3 @max-2xl:px-0 @max-2xl:py-0",
         label: "text-xs text-fg-muted @2xl:hidden",
       },
     },
@@ -606,7 +608,7 @@ export function Table({ label, nameLabel, state, columns, rows, empty, bare = fa
   const stacks = stacksOf({ prose, stack });
   const pair = state?.delivery === true;
   const shares = pair || columns.some((column) => column.cut === true);
-  const parts = table({ stacks, shares, pair });
+  const parts = table({ prose, stacks, shares, pair });
   const leadsOn = (row: TableRow) => row.href !== undefined || row.onOpen !== undefined;
   const isLinked = rows.some(leadsOn);
   const kind = { prose, stack, stacks };
