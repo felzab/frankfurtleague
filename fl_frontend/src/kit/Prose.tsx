@@ -25,7 +25,7 @@ export type ProseBlock =
   | {
       kind: "placed";
       part: ReactElement;
-      /** A `bare` table, whose hairlines reach the edges of a boxed section, under its head. */ flush?: true;
+      /** A `bare` table, whose hairlines reach the edges of its section's box, under its head. */ flush?: true;
     }
   | { kind: "callout"; callout: CalloutProps };
 
@@ -42,9 +42,8 @@ const prose = tv({
     // On paper the blocks stand in plain flow, since Chromium lays a grid's rows over each other where a page ends.
     text: "grid min-w-0 gap-6 text-base text-fg print:block",
     section: "grid gap-4 pt-6 first:pt-0 print:block print:*:mb-4",
-    heading: "max-w-measure break-after-avoid text-xl font-semibold",
     paragraph: "max-w-measure",
-    // On paper whole on one page, its blocks in plain flow as in the open text.
+    // On paper whole on one page, its blocks in plain flow as the text's are.
     box: "scroll-mt-6 break-inside-avoid print:mb-6",
     content: "gap-4 print:block print:*:mb-4 print:*:last:mb-0",
     flush: "-mx-4 -mt-4 border-b border-border last:-mb-4 last:border-b-0",
@@ -140,7 +139,8 @@ function identified(sections: ReadonlyArray<ProseSection>) {
   });
 }
 
-function Text({ sections, boxed = false }: { sections: ReturnType<typeof identified>; boxed?: boolean }) {
+/** Each section in a box of its own, each block of words at a line's measure and a table across the box. */
+function Text({ sections }: { sections: ReturnType<typeof identified> }) {
   const slots = prose();
   return (
     <div className={slots.text()}>
@@ -164,28 +164,17 @@ function Text({ sections, boxed = false }: { sections: ReturnType<typeof identif
               </LandingSection>
             </div>
           );
-        if (boxed) {
-          const box = boxHead({ ruled: true });
-          return (
-            <section
-              key={id}
-              id={id}
-              className={cardSurface({ class: slots.box() })}>
-              <div className={box.head()}>
-                <SectionTitle text={heading} />
-              </div>
-              <div className={box.content({ class: slots.content() })}>{body}</div>
-            </section>
-          );
-        }
+        const box = boxHead({ ruled: true });
         return (
           // Unnamed, so a long text's sections do not bury the page's own landmarks.
           <section
             key={id}
             id={id}
-            className={slots.section()}>
-            <h2 className={slots.heading()}>{heading}</h2>
-            {body}
+            className={cardSurface({ class: slots.box() })}>
+            <div className={box.head()}>
+              <SectionTitle text={heading} />
+            </div>
+            <div className={box.content({ class: slots.content() })}>{body}</div>
           </section>
         );
       })}
@@ -193,7 +182,7 @@ function Text({ sections, boxed = false }: { sections: ReturnType<typeof identif
   );
 }
 
-/** A short text's sections, parted by space alone, each block of words at a line's measure and a table across the column. */
+/** A short text's sections, which need no contents list. */
 export function Prose({ sections }: { sections: ReadonlyArray<ProseSection> }) {
   return <Text sections={identified(sections)} />;
 }
@@ -210,10 +199,7 @@ export function ReadingPage({ sections, ...head }: { sections: ReadonlyArray<Pro
       <div className="grid gap-8 lg:grid-cols-[minmax(0,43.5rem)_minmax(0,1fr)] lg:gap-x-12 print:block">
         {/* The rail takes the second column's first row, so the text, placed after it, takes the first column's. */}
         <Contents entries={text.map(({ id, heading }) => ({ id, title: heading }))} />
-        <Text
-          sections={text}
-          boxed
-        />
+        <Text sections={text} />
       </div>
     </ClassicPage>
   );
