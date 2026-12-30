@@ -8,12 +8,12 @@ paths:
 
 Each fails silently. The ratified decisions for this surface are in `docs/decisions.md`.
 
-- Every page whose address carries a token is in the proxy's mailed-link table
-  (`fl_frontend/src/core/mailedLink.ts :: MAILED_LINK_PAGES`), which moves the token into a cookie
-  before the page renders, so no history entry, referrer or third-party script receives it. The
-  table's docstring names every way such a link reaches a person, and a new way widens it. A new
+- Every page a mail opens for one person by a token in its address is in the proxy's mailed-link
+  table (`fl_frontend/src/core/mailedLink.ts :: MAILED_LINK_PAGES`), which moves the token into a
+  cookie before the page renders, so no history entry, referrer or third-party script receives it.
+  The table's docstring names every way such a link reaches a person, and a new way widens it. A new
   such page is made under `/confirm/`, where nginx's prefix already keeps its error lines out of the
-  log, and joins the table.
+  log, and joins the table. The team's registration link keeps its token, since a team shares it.
 - An act behind the passkey touch asks it from its final press alone, never from an effect, through
   the `touch` slot of `fl_frontend/src/kit/ConfirmDialog.tsx`, a question whose own dialog holds no
   box, which `fl_frontend/src/kit/QuestionForm.tsx` asks once its read has judged a page's one form,

@@ -79,9 +79,9 @@ const PHOTO = "Foto";
 const ofTotal = (count: number, total: number) => `${formatNumber(count)} von ${formatNumber(total)}`;
 const onDay = (day: CalendarDay) => `am ${formatDate(day)}`;
 
-/** The words more than one audience reads. */
 const SOMETHING_WRONG = "Etwas ist schiefgelaufen";
 
+/** The words more than one audience reads. */
 export const COPY = catalogue({
   shared: {
     verb: VERB,

@@ -154,8 +154,8 @@ Each limit's figure and each location's reason stand at their lines in `nginx/sh
   (`fl_frontend/eslint-rules/server-action.mjs`) asks for it. The mail provider's webhook has none:
   a refusal would start its retries and in the end switch the webhook off.
 - **A page a mailed link opens writes no error line**, since the line would hold the link's token. A
-  new such page is added to `fl_frontend/src/core/mailedLink.ts :: MAILED_LINK_PAGES` and to nginx,
-  and nothing compares the two.
+  new such page is made under `/confirm/`, whose prefix nginx already keeps out, and is added to
+  `fl_frontend/src/core/mailedLink.ts :: MAILED_LINK_PAGES`.
 - **1m is Next's own limit on a server action's body too.**
 
 ### 1.4 Security headers

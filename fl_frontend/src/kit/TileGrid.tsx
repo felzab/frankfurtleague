@@ -13,8 +13,6 @@ import type { Sponsor } from "@/core/league";
 import type { Route } from "next";
 import type { ChipProps } from "./Chip";
 
-/** A sponsor, a code constant with its logo under `/icons/sponsors/`, its short name shown where one is common. */
-
 /** A club of the season, its `line` a fact under its name, such as its group. */
 export type SchoolTile = {
   name: RecordText;
