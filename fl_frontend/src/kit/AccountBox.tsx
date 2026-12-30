@@ -100,19 +100,14 @@ function runOf(act: Pick<AccountAct, "run" | "done" | "after">): Run {
   };
 }
 
-const box = tv({
-  slots: {
-    root: cardSurface({ class: "overflow-hidden" }),
-    description: "text-sm text-fg-muted",
-  },
-});
+const box = tv({ base: cardSurface({ class: "overflow-hidden" }) });
 
 /**
  * One box of a Konto page, whose footer's line holds a refusal alone, a done act saying itself in a toast so that the
  * line takes no row a phone's page would move by.
  */
 export function AccountBox(props: { title: Words; description: Copy; act: AccountAct | undefined; children?: ReactNode }) {
-  const slots = box();
+  const held = boxHead({ ruled: props.children !== undefined });
   const danger = props.act !== undefined && "confirm" in props.act.button && props.act.button.confirm.tone === "danger";
   const words = (
     <>
@@ -120,11 +115,10 @@ export function AccountBox(props: { title: Words; description: Copy; act: Accoun
         text={props.title}
         tone={danger ? "danger" : undefined}
       />
-      <p className={slots.description()}>{props.description}</p>
+      <p className={held.description()}>{props.description}</p>
     </>
   );
 
-  const held = boxHead({ ruled: props.children !== undefined });
   const part = useRef<HTMLElement>(null);
   return (
     // A row's act that removes its row leaves the focus on the box's first control, and on its title where the act took
@@ -133,7 +127,7 @@ export function AccountBox(props: { title: Words; description: Copy; act: Accoun
       {props.act === undefined ? (
         <section
           ref={part}
-          className={slots.root()}>
+          className={box()}>
           <div className={held.head()}>{words}</div>
           {props.children !== undefined && (
             <div className={held.content()}>
@@ -167,7 +161,6 @@ function ActBox({
   danger: boolean;
   children?: ReactNode;
 }) {
-  const slots = box();
   // The footer's own hairline parts a box with nothing under its head from the footer.
   const held = boxHead({ ruled: children !== undefined });
   const touched = usePasskeyTouch(act.touch !== undefined);
@@ -184,7 +177,7 @@ function ActBox({
   return (
     <section
       ref={ref}
-      className={slots.root(danger ? { class: dangerEdge() } : {})}>
+      className={box(danger ? { class: dangerEdge() } : {})}>
       <HeldForm
         {...form}
         ref={element}

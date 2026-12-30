@@ -8,7 +8,7 @@ import { pageMetadata } from "@/shared/utils/metadata";
 
 import { list, overviewSection, paragraph, questionsSection, signInSection, steps } from "../blocks";
 
-const { spieler, schiedsrichter } = SERVER_COPY.guide;
+const { schiedsrichter } = SERVER_COPY.guide;
 const { lead, overview, start, signedIn, einsatz, match, bericht, payment, trouble, name, questions } = schiedsrichter;
 
 const ENTRIES = { href: ROUTES.accountEntries.path(), label: ROUTES.accountEntries.title };
@@ -41,8 +41,7 @@ export default function SchiedsrichterGuidePage() {
         { heading: bericht.heading, blocks: [steps(bericht.open, bericht.goals, bericht.cards, bericht.save), list(bericht.facts)] },
         { heading: payment.heading, blocks: [paragraph(...payment.where(ENTRIES))] },
         { heading: trouble.heading, blocks: [paragraph(...trouble.text(KONTAKT_LINK)), paragraph(trouble.incidents)] },
-        // The choice is the pupil's own guide's, word for word.
-        { heading: name.heading, blocks: [paragraph(name.shown), paragraph(...spieler.name.apart(ENTRIES))] },
+        { heading: name.heading, blocks: [paragraph(name.shown), paragraph(...name.apart(ENTRIES))] },
         questionsSection(
           ...[questions.noMail, questions.noCode, questions.noSpiele].map(({ question, answer }) => ({ question, answer: [answer] })),
           {

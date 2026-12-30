@@ -149,6 +149,16 @@ const BEFORE_SPIEL = `${counted(SPIEL_REQUEST_DAYS, "Tag", "Tage")} vor dem Spie
 const SIGN_IN_SUBJECT = "Dein Anmeldecode";
 const DATES = "Termine";
 const OVERVIEW_HEADING = "Auf einen Blick";
+const TROUBLE_HEADING = "Bei Problemen";
+const NO_CODE_QUESTION = "Warum bekomme ich keinen Code?";
+/** The pupils' and the referees' guide, who decide on their name and their photos alike. */
+const NAME_HEADING = "Dein Name und deine Fotos";
+const nameApart = (link: TextLink) =>
+  [
+    `Über deinen Namen und deine Fotos entscheidest du einzeln, jeweils für die Website und für Instagram. Das kannst du jederzeit ändern, unter „${COPY.template.account}“ und „`,
+    link,
+    "“.",
+  ] as const;
 const PERSON_ONLY = "Die Person selbst";
 const missing = (label: Copy) => `${label} fehlt`;
 const BERICHT_MISSING = missing(COPY.spielplan.spielbericht);
@@ -1832,7 +1842,7 @@ export const SERVER_COPY = catalogue({
         ],
       },
       trouble: {
-        heading: "Bei Problemen",
+        heading: TROUBLE_HEADING,
         text: (league: TextLink<Words>) =>
           [
             "Kann dein Team nicht antreten oder gibt es am Spieltag ein Problem, schreib sofort an ",
@@ -1843,7 +1853,7 @@ export const SERVER_COPY = catalogue({
       },
       questions: {
         noCode: {
-          question: "Warum bekomme ich keinen Code?",
+          question: NO_CODE_QUESTION,
           answer:
             "Schau im Spam-Ordner nach und prüfe, ob du die richtige Adresse eingegeben hast. Einen Code bekommst du nur an die Adresse, die du als Kontaktperson bestätigt hast.",
         },
@@ -1884,14 +1894,9 @@ export const SERVER_COPY = catalogue({
         wrong: "Stimmen Nummer, Position oder Stufe nicht, sag deinem Team Bescheid. Es kann sie ändern.",
       },
       name: {
-        heading: "Dein Name und deine Fotos",
+        heading: NAME_HEADING,
         shown: `Wenn du zustimmst, stehen auf der Website dein Vorname und der Anfangsbuchstabe deines Nachnamens, zum Beispiel „Mia A.“. Wenn nicht, steht dort „${COPY.shared.anonymous}“.`,
-        apart: (link: TextLink) =>
-          [
-            `Über deinen Namen und deine Fotos entscheidest du einzeln, jeweils für die Website und für Instagram. Das kannst du jederzeit ändern, unter „${COPY.template.account}“ und „`,
-            link,
-            "“.",
-          ] as const,
+        apart: nameApart,
         team: (link: TextLink) =>
           [
             "Dein Team sieht deinen vollen Namen, aber nicht deine E-Mail-Adresse und dein Geburtsdatum. Mehr dazu unter „",
@@ -1905,7 +1910,7 @@ export const SERVER_COPY = catalogue({
           answer: "Schau im Spam-Ordner nach. Ist sie dort nicht, registriere dich über den Link neu und achte auf die richtige Adresse.",
         },
         noCode: {
-          question: "Warum bekomme ich keinen Code?",
+          question: NO_CODE_QUESTION,
           answer:
             "Schau im Spam-Ordner nach und prüfe, ob du die richtige Adresse eingegeben hast. Einen Code bekommst du erst, wenn du deine Registrierung bestätigt hast.",
         },
@@ -1992,7 +1997,7 @@ export const SERVER_COPY = catalogue({
           ] as const,
       },
       trouble: {
-        heading: "Bei Problemen",
+        heading: TROUBLE_HEADING,
         text: (league: TextLink<Words>) =>
           [
             "Kannst du doch nicht kommen oder gibt es am Spieltag ein Problem, schreib sofort an ",
@@ -2002,8 +2007,9 @@ export const SERVER_COPY = catalogue({
         incidents: "Auch Verletzungen, Beleidigungen, Bedrohungen und andere Vorfälle meldest du der Liga sofort.",
       },
       name: {
-        heading: "Dein Name und deine Fotos",
+        heading: NAME_HEADING,
         shown: `Wenn du zustimmst, stehen ab deiner Zusage dein Vorname und der Anfangsbuchstabe deines Nachnamens auf der Seite des Spiels, neben Datum, Uhrzeit und Ort. Wenn nicht, steht dort „${COPY.shared.anonymous}“.`,
+        apart: nameApart,
       },
       questions: {
         noMail: {
@@ -2011,7 +2017,7 @@ export const SERVER_COPY = catalogue({
           answer: "Schau im Spam-Ordner nach. Ist sie dort nicht, schreib der Liga. Sie schickt dir einen neuen Link.",
         },
         noCode: {
-          question: "Warum bekomme ich keinen Code?",
+          question: NO_CODE_QUESTION,
           answer:
             "Schau im Spam-Ordner nach und prüfe, ob du die richtige Adresse eingegeben hast. Einen Code bekommst du erst, wenn du deinen Eintrag bestätigt hast.",
         },
