@@ -34,7 +34,14 @@ const FRAMES = {
     saison: { home: "spielerOverview", withoutSaison: ROLE_ROOTS.spielerOverview },
   },
   schiedsrichter: {
-    groups: [{ entries: [{ id: "overview", label: ROUTES.schiedsrichterOverview.title, saison: "schiedsrichterOverview", icon: "overview" }] }],
+    groups: [
+      {
+        entries: [
+          { id: "overview", label: ROUTES.schiedsrichterOverview.title, saison: "schiedsrichterOverview", icon: "overview" },
+          { id: "guide", label: COPY.template.guide, href: ROUTES.guideSchiedsrichter.path(), icon: "guide" },
+        ],
+      },
+    ],
     role: COPY.shared.schiedsrichter,
     saison: { home: "schiedsrichterOverview", withoutSaison: ROLE_ROOTS.schiedsrichterOverview },
   },

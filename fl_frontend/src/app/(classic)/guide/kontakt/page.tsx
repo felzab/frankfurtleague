@@ -5,10 +5,9 @@ import { SERVER_COPY } from "@/core/serverCopy";
 import { REGISTRIERUNG_MIN_AGE } from "@/features/registrierungen/constants";
 import { PrintButton } from "@/kit/PrintButton";
 import { ReadingPage } from "@/kit/Prose";
-import { Table } from "@/kit/Table";
 import { pageMetadata } from "@/shared/utils/metadata";
 
-import { list, paragraph, questionsSection, signInSection, steps } from "../blocks";
+import { list, overviewSection, paragraph, questionsSection, signInSection, steps } from "../blocks";
 
 const { lead, overview, signedIn, kader, dates, aufstellung, trouble, questions } = SERVER_COPY.guide.kontakt;
 
@@ -21,26 +20,7 @@ export default function KontaktGuidePage() {
       lead={[lead]}
       act={<PrintButton />}
       sections={[
-        {
-          heading: overview.heading,
-          blocks: [
-            {
-              kind: "placed",
-              part: (
-                <Table
-                  label={overview.heading}
-                  nameLabel={overview.when}
-                  columns={[{ key: "what", label: overview.what }]}
-                  rows={overview.rows.map(({ when, what }) => ({ id: when, name: when, cells: { what } }))}
-                  // Its rows are fixed, so this state never shows; every table names one.
-                  empty={{ kind: "none", plural: overview.what }}
-                  prose
-                />
-              ),
-            },
-            paragraph(overview.signatories),
-          ],
-        },
+        overviewSection(overview, paragraph(overview.signatories)),
         signInSection("kontakt", paragraph(signedIn)),
         {
           heading: kader.heading,

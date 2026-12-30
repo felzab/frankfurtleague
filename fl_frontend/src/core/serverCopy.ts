@@ -148,7 +148,10 @@ const SPIEL_REQUEST_DAYS = SPIEL_REQUEST_LEAD_DAYS + SPIELBESTAETIGUNG_DEADLINE_
 const BEFORE_SPIEL = `${counted(SPIEL_REQUEST_DAYS, "Tag", "Tage")} vor dem Spiel, nach einer Änderung erneut`;
 const SIGN_IN_SUBJECT = "Dein Anmeldecode";
 const DATES = "Termine";
+const OVERVIEW_HEADING = "Auf einen Blick";
 const PERSON_ONLY = "Die Person selbst";
+const missing = (label: Copy) => `${label} fehlt`;
+const BERICHT_MISSING = missing(COPY.spielplan.spielbericht);
 const ERASURE = "Löschung";
 const ADMINISTRATION_ACCESS = "Zugang zur Verwaltung";
 
@@ -351,7 +354,7 @@ export const SERVER_COPY = catalogue({
     /** A party of a fixture the league has not yet asked about its date. */
     notAsked: "Noch nicht angefragt",
     /** What a fixture lacks, by its own word: „Termin“, or the label its box carries in the match editor. */
-    missing: (label: Copy) => `${label} fehlt`,
+    missing,
     spielbericht: {
       proposed: "Spielbericht nicht übernommen",
       differing: "Spielbericht weicht vom Ergebnis ab",
@@ -1709,6 +1712,8 @@ export const SERVER_COPY = catalogue({
     /** A declaration, not a consent: nothing stores it, and the league sees the licence itself before any booking. */
     scheinHeld: "Ich habe einen gültigen Schiedsrichterschein.",
     scheinShow: "Zeig ihn der Liga in der DFBnet-App, bevor sie dich einteilt.",
+    /** In the mail alone, around the guide's address. */
+    guide: (url: string) => ["Was du als Schiedsrichterin oder Schiedsrichter tust, steht im Leitfaden: ", { url }] as const,
     /** What an objection does, the objection's question's sentence: it erases the entry at once, as a seat's empties the seat. */
     objectionEffect: OBJECTION_DELETES_ENTRY,
     /** The last words of the page's first paragraph, around the privacy notice's title, which the page sets as its link. */
@@ -1731,8 +1736,8 @@ export const SERVER_COPY = catalogue({
   },
 
   /**
-   * The two guides: what a team's contact people and its pupils do on the site, in the order it falls due. A button, a
-   * menu or a state is quoted from its own entry, and each day before a match is the backend's.
+   * The guides: what a team's contact people, its pupils and the referees do on the site and around it, in the order it
+   * falls due. A button, a menu or a state is quoted from its own entry, and each day before a match is the backend's.
    */
   guide: {
     signIn: {
@@ -1741,6 +1746,7 @@ export const SERVER_COPY = catalogue({
         kontakt: (link: TextLink) =>
           ["Öffne „", link, "“ und gib deine E-Mail-Adresse ein. Es muss die sein, die du als Kontaktperson bestätigt hast."] as const,
         spieler: (link: TextLink) => ["Öffne „", link, "“ und gib die E-Mail-Adresse ein, mit der du dich registriert hast."] as const,
+        schiedsrichter: (link: TextLink) => ["Öffne „", link, "“ und gib die E-Mail-Adresse ein, an die der Link zum Bestätigen kam."] as const,
       },
       send: `Tippe auf „${PUBLIC_COPY.signIn.sendCode}“. Du bekommst eine E-Mail mit dem Betreff „${SIGN_IN_SUBJECT}“.`,
       type: (minutes: number) => `Gib den 6-stelligen Code ein. Er gilt ${boundBy(formatNumber(minutes), "Minuten")}.`,
@@ -1768,7 +1774,7 @@ export const SERVER_COPY = catalogue({
     kontakt: {
       lead: "Deine Aufgaben als Kontaktperson, Schritt für Schritt.",
       overview: {
-        heading: "Auf einen Blick",
+        heading: OVERVIEW_HEADING,
         when: "Wann",
         what: "Aufgabe",
         rows: [
@@ -1911,6 +1917,116 @@ export const SERVER_COPY = catalogue({
           question: "Wie lösche ich mein Konto?",
           answer: (link: TextLink) =>
             [`Unter „${COPY.template.account}“ und „`, link, "“. Damit verlierst du auch sofort deinen Platz im Kader."] as const,
+        },
+      },
+    },
+
+    schiedsrichter: {
+      lead: "Deine Aufgaben als Schiedsrichterin oder Schiedsrichter, Schritt für Schritt.",
+      overview: {
+        heading: OVERVIEW_HEADING,
+        when: "Wann",
+        what: "Aufgabe",
+        rows: [
+          { when: "Zu Beginn", what: `Eintrag bestätigen und der Liga deinen ${SCHIEDSRICHTERSCHEIN} zeigen` },
+          { when: "Nach der Einteilung", what: "Einsatz zusagen oder ablehnen, spätestens bis zum Anpfiff" },
+          { when: "Am Spieltag", what: "Spiel leiten, Tore und Karten notieren" },
+          { when: "Nach dem Spiel", what: `${COPY.spielplan.spielbericht} eintragen` },
+        ],
+      },
+      start: {
+        heading: "Vor deinem ersten Spiel",
+        confirm: (days: number) =>
+          `Die Liga oder ein Team trägt dich ein. Öffne die E-Mail „${COPY.page.entryConfirmation}“ und tippe auf den Link. Du hast dafür ${boundBy(formatNumber(days), "Tage")} Zeit.`,
+        fill: "Gib deinen Namen, deine Telefonnummer und dein Geburtsdatum ein, entscheide, was du der Liga erlaubst, und bestätige.",
+        schein: `Zeig der Liga deinen ${SCHIEDSRICHTERSCHEIN} in der DFBnet-App. Ein Screenshot reicht nicht.`,
+        facts: (minAge: number) => [
+          `Du musst mindestens ${boundBy(formatNumber(minAge), "Jahre")} alt sein.`,
+          "Eingeteilt wirst du nur, wenn dein Schein am Tag des Spiels noch gilt. Hast du einen neuen, zeig ihn der Liga.",
+          "Spiele deines eigenen Teams pfeifst du nicht.",
+        ],
+      },
+      signedIn: "Danach siehst du deine Übersicht mit allen Spielen, für die du eingeteilt bist.",
+      einsatz: {
+        heading: "Einsatz zusagen",
+        ask: `Teilt die Liga dich ein, bekommst du eine E-Mail mit dem Betreff „${MAIL_NAME.booked}“, frühestens ${daySpan(SPIEL_REQUEST_DAYS)} vor dem Spiel. Darin stehen Datum, Uhrzeit, Ort und dein ${COPY.shared.payment}.`,
+        answer: `Das Spiel steht dann auf deiner Übersicht unter „${DATES}“. Tippe dort auf „${VERB.agree}“ oder „${VERB.decline}“.`,
+        facts: [
+          "Antworte so früh wie möglich. Lehnst du ab, sucht die Liga jemand anderen.",
+          "Wird das Spiel verlegt, bekommst du eine neue E-Mail und antwortest noch einmal.",
+        ],
+      },
+      match: {
+        heading: "Spiel leiten",
+        rules: (link: TextLink) =>
+          ["Es gilt die ", link, " der Liga, für alles andere gelten die Fußballregeln des DFB. Das Wichtigste:"] as const,
+        facts: [
+          "Ein Spiel hat 2 Halbzeiten von je 45 Minuten und dazwischen 15 Minuten Pause.",
+          "Steht es nach 90 Minuten unentschieden, folgt ein Elfmeterschießen, auch in der Gruppenphase.",
+          "Jedes Team darf beliebig viele wechseln, auch zurück, aber nur bei 5 Gelegenheiten. Die Halbzeitpause zählt nicht mit, und in der Nachspielzeit wird nicht gewechselt.",
+          "Nach Gelb-Rot oder Rot ist das Spiel für die Person vorbei, und ihr Team spielt in Unterzahl. Über eine Sperre entscheidest nicht du.",
+        ],
+        note: "Notiere bei jedem Tor und jeder Karte die Minute, das Team und die Trikotnummer. Du brauchst sie für den Spielbericht.",
+        lineups: `Die Aufstellungen beider Teams stehen ab ${counted(AUFSTELLUNG_LOCK_HOURS, "Stunde", "Stunden")} vor Anpfiff auf der Seite des Spiels.`,
+      },
+      bericht: {
+        heading: `${COPY.spielplan.spielbericht} eintragen`,
+        open: `Öffne nach dem Spiel deine Übersicht. Unter „${DATES}“ steht beim Spiel „${BERICHT_MISSING}“. Tippe darauf.`,
+        goals: "Trag jedes Tor mit Team, Minute und Name ein. Das Ergebnis ergibt sich daraus.",
+        cards: `Trag die Karten ein. Weißt du bei einem Tor oder einer Karte nicht, wer es war, wähle „${AREA_COPY.schiedsrichter.spielbericht.notRecognised}“.`,
+        save: `Tippe auf „${VERB.save}“. Der Bericht liegt dann der Liga vor, und sie übernimmt das Ergebnis.`,
+        facts: [
+          "Bei einem Eigentor wählst du das Team der Person, die es geschossen hat.",
+          `Ist ein Team nicht angetreten oder das Spiel abgebrochen, wähle das unter „${COPY.spielplan.sonderereignis.label}“.`,
+          `Unter „${COPY.spielplan.remarks}“ kommt alles, was die Liga noch wissen muss, aber ohne Namen.`,
+          "Fehlt der Bericht am Tag nach dem Spiel noch, erinnern wir dich. Fehler kannst du bis zum Ende der Saison korrigieren.",
+        ],
+      },
+      payment: {
+        heading: `Dein ${COPY.shared.payment}`,
+        where: (link: TextLink) =>
+          [
+            `Dein ${COPY.shared.payment} für ein Spiel steht in der E-Mail zur Einteilung, dein übliches unter „${COPY.template.account}“ und „`,
+            link,
+            "“. Wie du es bekommst, sagt dir die Liga.",
+          ] as const,
+      },
+      trouble: {
+        heading: "Bei Problemen",
+        text: (league: TextLink<Words>) =>
+          [
+            "Kannst du doch nicht kommen oder gibt es am Spieltag ein Problem, schreib sofort an ",
+            league,
+            " oder in die WhatsApp-Gruppe der Liga, wenn du darin bist.",
+          ] as const,
+        incidents: "Auch Verletzungen, Beleidigungen, Bedrohungen und andere Vorfälle meldest du der Liga sofort.",
+      },
+      name: {
+        heading: "Dein Name und deine Fotos",
+        shown: `Wenn du zustimmst, stehen ab deiner Zusage dein Vorname und der Anfangsbuchstabe deines Nachnamens auf der Seite des Spiels, neben Datum, Uhrzeit und Ort. Wenn nicht, steht dort „${COPY.shared.anonymous}“.`,
+      },
+      questions: {
+        noMail: {
+          question: "Ich habe keine E-Mail zum Bestätigen bekommen. Was jetzt?",
+          answer: "Schau im Spam-Ordner nach. Ist sie dort nicht, schreib der Liga. Sie schickt dir einen neuen Link.",
+        },
+        noCode: {
+          question: "Warum bekomme ich keinen Code?",
+          answer:
+            "Schau im Spam-Ordner nach und prüfe, ob du die richtige Adresse eingegeben hast. Einen Code bekommst du erst, wenn du deinen Eintrag bestätigt hast.",
+        },
+        noSpiele: {
+          question: "Warum werde ich nicht eingeteilt?",
+          answer: `Die Liga teilt dich erst ein, wenn du deinen Eintrag bestätigt hast und sie deinen gültigen ${SCHIEDSRICHTERSCHEIN} gesehen hat.`,
+        },
+        stop: {
+          question: "Ich möchte nicht mehr pfeifen. Was jetzt?",
+          answer: (link: TextLink) =>
+            [
+              `Schreib der Liga, dann teilt sie dich nicht mehr ein. Dein Konto löschst du unter „${COPY.template.account}“ und „`,
+              link,
+              "“.",
+            ] as const,
         },
       },
     },

@@ -123,6 +123,7 @@ export const ROUTES = {
    */
   guideKontakt: { path: () => "/guide/kontakt" as const, title: COPY.page.guideKontakt, crawl: "noindex" },
   guideSpieler: { path: () => "/guide/spieler" as const, title: COPY.page.guideSpieler, crawl: "noindex" },
+  guideSchiedsrichter: { path: () => "/guide/schiedsrichter" as const, title: COPY.page.guideSchiedsrichter, crawl: "noindex" },
   /**
    * A coming season's application form. Never listed, in the sitemap or by a search engine, whatever its window: the
    * sitemap's one season is the season the site is on and not the one taking applications.

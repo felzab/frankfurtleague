@@ -429,6 +429,7 @@ export const COPY = catalogue({
     spielordnung: "Spielordnung",
     guideKontakt: "Leitfaden für Kontaktpersonen",
     guideSpieler: "Leitfaden für Spielerinnen und Spieler",
+    guideSchiedsrichter: "Leitfaden für Schiedsrichterinnen und Schiedsrichter",
     signIn: VERB.signIn,
     accountSignIn: SIGN_IN,
     accountSecurity: "Sicherheit",
