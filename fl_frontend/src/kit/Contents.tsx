@@ -55,6 +55,9 @@ function useCurrentSection(entries: readonly ContentsEntry[]): string | undefine
       if (section === undefined) return;
       pinned = section;
       setCurrent(section.id);
+      // Next leaves the page where it is on a link to the fragment the address already holds
+      // (https://github.com/vercel/next.js/issues/88986); its own link prevents the default of the press it takes alone.
+      if (event.defaultPrevented && location.hash === `#${section.id}`) section.scrollIntoView();
     };
     mark();
     addEventListener("scroll", mark, { passive: true });

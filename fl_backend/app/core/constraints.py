@@ -251,8 +251,9 @@ SUPPORT_INDEXES: Sequence[tuple[Collection, IndexModel]] = (
             name="outbox_reference",
         ),
     ),
-    # One record's pictures, which a join by the owner alone asks for, stating no season the unique index could serve.
-    (Collection.PICTURES, IndexModel([("owner_id", ASCENDING)], name="pictures_owner_id")),
+    # One record's pictures, which a join by the owner alone asks for, stating no season the unique index could serve; with
+    # the id it asks for, so the index answers it and no picture's bytes are read.
+    (Collection.PICTURES, IndexModel([("owner_id", ASCENDING), ("_id", ASCENDING)], name="pictures_owner_id_id")),
     # A season's match pictures, which the hourly strip asks every past season for.
     (Collection.PICTURES, IndexModel([("saison_id", ASCENDING)], name="pictures_saison_id")),
     # The reported pictures, longest waiting first, so their list reads no other picture's bytes.

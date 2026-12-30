@@ -6,7 +6,7 @@ from starlette.responses import Response
 
 from app.api.photos.reports import report_picture
 from app.api.photos.schemas import FLReportPayload
-from app.api.photos.services import JpegResponse, Preview, build_public_picture_pipeline, etag_of
+from app.api.photos.services import JpegResponse, Preview, build_public_picture_pipeline, cache_control_of, etag_of
 from app.core.crud import aggregate_many_from_db
 from app.core.dependencies import DBClient, GermanyNow, OutboxCollection, PicturesCollection, PicturesReadCollection
 from app.core.exceptions import DocumentNotFoundError
@@ -39,14 +39,15 @@ async def get_photo(
     # Judged before the 304 too, so a photo withdrawn since is gone at the next view; the bytes are read only to be sent.
     found = await aggregate_many_from_db(
         collection=pictures_collection,
-        pipeline=build_public_picture_pipeline(photo_id, projection={"_id": 1} if held else {field: 1}),
+        pipeline=build_public_picture_pipeline(photo_id, projection={"kind": 1} if held else {"kind": 1, field: 1}),
     )
     if not found:
         raise DocumentNotFoundError()
+    headers = {"ETag": etag, "Cache-Control": cache_control_of(found[0]["kind"])}
     if held:
-        return Response(status_code=HTTPStatus.NOT_MODIFIED, headers={"ETag": etag})
+        return Response(status_code=HTTPStatus.NOT_MODIFIED, headers=headers)
 
-    return JpegResponse(found[0][field], headers={"ETag": etag})
+    return JpegResponse(found[0][field], headers=headers)
 
 
 @router.post(f"{by_id('photo_id')}/report", status_code=status.HTTP_204_NO_CONTENT, summary="Report one picture")

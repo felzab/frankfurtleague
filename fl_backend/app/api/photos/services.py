@@ -69,3 +69,10 @@ def etag_of(photo_id: ObjectId, *, preview: bool) -> str:
     """The id alone, since a picture's bytes never change under it."""
 
     return f'"{photo_id}-preview"' if preview else f'"{photo_id}"'
+
+
+def cache_control_of(kind: str) -> str:
+    """How long a browser draws the picture unasked: a club's logo, which every list repeats, a day, and a picture of people never."""
+
+    # `private`, so no proxy on the way keeps either; a new logo has an id of its own, so no page shows an old one.
+    return "private, max-age=86400" if kind == "team" else "private, no-cache"
