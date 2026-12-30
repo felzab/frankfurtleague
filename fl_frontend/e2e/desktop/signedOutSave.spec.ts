@@ -34,7 +34,7 @@ test("a save the proxy finds signed out stays on the form, saying the sign-in ha
   await bar.getByRole("button", { name: "Speichern" }).click();
 
   // The answer itself is what is waited on: no navigation follows the press, so a URL would match before it.
-  await expect(bar.getByText("Deine Anmeldung ist abgelaufen.", { exact: true })).toBeVisible();
+  await expect(bar.getByText("Deine Anmeldung ist abgelaufen. Melde dich neu an.", { exact: true })).toBeVisible();
   await expect(page).toHaveURL((url) => EDITOR_PATH.test(url.pathname));
   await expect(mietpreis).toHaveValue("45");
 });
