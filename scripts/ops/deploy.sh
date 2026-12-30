@@ -40,10 +40,7 @@ TAG_RE='^sha-[0-9a-f]{7}$'
 # a service's own healthcheck judges it before the wait gives up on it.
 WAIT_S=180
 
-# The public address, and each page the run opens with what stands on it once it is drawn whole.
 SITE=https://frankfurtleague.de
-PAGES='/|<h1[ >]
-/saisons|aria-label="Saison [0-9]{4}"'
 
 tag=""
 for arg in "$@"; do
@@ -226,19 +223,15 @@ says what to do in docs/ops/runbooks.md section 14:
 ${unbuilt}"
 }
 
-# Two pages as a visitor meets them, through Cloudflare: container health says nothing of a page. Each is looked through
-# for what stands only on a page drawn whole, the season's from the league's data, since a page can fail after its 200.
+# Two pages as a visitor meets them, through Cloudflare: container health says nothing of a page.
 warn_unopened_pages() {
-  local path sign page
-  while IFS='|' read -r path sign; do
-    if page="$(curl --fail --silent --show-error --location --retry 3 --max-time 20 "${SITE}${path}" 2>&1)" \
-      && grep -qE -- "$sign" <<<"$page"; then
-      ok "${SITE}${path} opens"
-    else
-      warn "${SITE}${path} did not open whole. Open it in a browser: where it fails there too, docs/ops/runbooks.md
+  local missing page
+  missing="$(pages_not_whole "$SITE")"
+  if [[ -z "$missing" ]]; then ok "the start page and the season's open"; return 0; fi
+  while IFS= read -r page; do
+    warn "${page} did not open whole. Open it in a browser: where it fails there too, docs/ops/runbooks.md
 section 1, When a run fails, says how to go on. The build stays live."
-    fi
-  done <<<"$PAGES"
+  done <<<"$missing"
 }
 
 step "Starting ${tag}"

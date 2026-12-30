@@ -609,6 +609,24 @@ render_compose_model() {
   esac
 }
 
+# --- The site's pages as a visitor meets them -----------------------------------------------------
+
+# Prints the address of each page that did not open whole, looked through for what stands only on a page
+# drawn whole, the season's from the league's data, since a page can fail after its 200. The end-to-end
+# stack is asked too, so a reworded page fails there rather than warning at every deploy.
+pages_not_whole() { # $1 the site
+  local path sign page
+  while IFS='|' read -r path sign; do
+    if ! page="$(curl --fail --silent --show-error --location --retry 3 --max-time 20 "$1$path" 2>&1)" \
+      || ! grep -qE -- "$sign" <<<"$page"; then
+      printf '%s\n' "$1$path"
+    fi
+  done <<'PAGES'
+/|<h1[ >]
+/saisons|aria-label="Saison [0-9]{4}"
+PAGES
+}
+
 # --- What a successful build does not prove -------------------------------------------------------
 
 # Answers 0, 1 for an image running as root, and 3 for one that would not run the probe, which says

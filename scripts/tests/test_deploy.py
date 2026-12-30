@@ -417,7 +417,7 @@ def test_a_page_that_does_not_open_whole_is_warned_and_the_build_stays_live(tmp_
     code, out, err, _, pinned = deploy(tmp_path, saison_page='<nav aria-label="Saison"></nav>')
 
     assert code == 0, out + err
-    assert "frankfurtleague.de/saisons did not open whole" in err and "https://frankfurtleague.de/ opens" in out, out + err
+    assert "frankfurtleague.de/saisons did not open whole" in err and "frankfurtleague.de/ did not" not in err, out + err
     assert pinned == f"TAG={NEW}\n", pinned
 
 
