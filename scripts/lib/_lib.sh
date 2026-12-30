@@ -617,7 +617,8 @@ render_compose_model() {
 pages_not_whole() { # $1 the site
   local path sign page
   while IFS='|' read -r path sign; do
-    if ! page="$(curl --fail --silent --show-error --location --retry 3 --max-time 20 "$1$path" 2>&1)"; then
+    # The reason on a line of its own behind the page: a page cut short ends without a line break.
+    if ! page="$(curl --fail --silent --location --retry 3 --max-time 20 --write-out '\n%{errormsg}' "$1$path" 2>/dev/null)"; then
       printf '%s\n' "$1$path (${page##*$'\n'})"
     elif ! grep -qE -- "$sign" <<<"$page"; then
       printf '%s\n' "$1$path (answered, without its content)"
