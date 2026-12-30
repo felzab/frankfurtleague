@@ -170,15 +170,13 @@ class TestTheWindowIsReachedThroughTheRoute:
 
 
 def seeding_payload(stored: dict[str, Any], team_id: ObjectId) -> FLPatchSpielDataPayload:
-    """The editor's save taking a bracket slot over, every field stated as the save writes wholesale: `team1_quelle` cleared, the club named."""
+    """The editor's save taking a bracket slot over, every field stated as the save writes wholesale."""
 
     return FLPatchSpielDataPayload.model_validate(
         {
             "sonderereignis": None,
             "team1": {"team_id": team_id, "tore": None},
             "team2": None,
-            "team1_quelle": None,
-            "team2_quelle": stored["team2_quelle"],
             "elfmeterschiessen": None,
             "date": None,
             "time": None,

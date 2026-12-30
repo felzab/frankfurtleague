@@ -3,7 +3,6 @@ from typing import Annotated
 
 from fastapi import APIRouter, Header, status
 from pydantic import UUID4
-from pymongo import ReturnDocument
 from pymongo.asynchronous.client_session import AsyncClientSession
 
 from app.api.bewerbungen.schemas import (
@@ -491,8 +490,6 @@ async def post_confirmation(
             db_filter={"_id": row["_id"]},
             update=compose_decline_update(seats=seats, today=today),
             session=session,
-            expected_version=None,
-            return_document=ReturnDocument.BEFORE,
         )
         # As an erasure takes them: every reason typed from the emptied seats on the team's confirmations.
         await remove_the_seats_reasons(
@@ -571,8 +568,6 @@ async def post_confirmation(
             db_filter={"_id": bewerbung_raw["_id"]},
             update=compose_decline_update(seats=seats, today=today),
             session=session,
-            expected_version=None,
-            return_document=ReturnDocument.AFTER,
         )
 
         # By the school, as the administration's own seat act is: the application's team is no club's yet.

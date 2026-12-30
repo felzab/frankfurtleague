@@ -441,8 +441,6 @@ def vorschlag_payload(stored: FLSpiel, vorschlag: FLSpielbestaetigungAppointment
         sonderereignis=stored.sonderereignis,
         team1=None if stored.team1 is None else FLSpielTeamFieldPayload(team_id=stored.team1.team_id, tore=stored.team1.tore),
         team2=None if stored.team2 is None else FLSpielTeamFieldPayload(team_id=stored.team2.team_id, tore=stored.team2.tore),
-        team1_quelle=stored.team1_quelle,
-        team2_quelle=stored.team2_quelle,
         elfmeterschiessen=None
         if stored.elfmeterschiessen is None
         else FLSpielElfmeterschiessenPayload(team1=stored.elfmeterschiessen.team1, team2=stored.elfmeterschiessen.team2),

@@ -3,7 +3,6 @@ from datetime import datetime
 from typing import Any
 
 from fastapi import APIRouter, status
-from pymongo import ReturnDocument
 from pymongo.asynchronous.client_session import AsyncClientSession
 
 from app.api.address_change.crud import (
@@ -206,8 +205,6 @@ async def post_address_change_answer(
             db_filter=db_filter,
             update=compose_confirmation_update(now=germany_now),
             session=session,
-            expected_version=None,
-            return_document=ReturnDocument.AFTER,
         )
         effective_from = stored_instant(confirmed["effective_from"])
         if holdings.grant is not None:

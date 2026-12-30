@@ -4,7 +4,6 @@ from collections.abc import Mapping
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Query, Response, status
-from pymongo import ReturnDocument
 from pymongo.asynchronous.client_session import AsyncClientSession
 
 from app.api.bewerbungen.schemas import (
@@ -74,6 +73,7 @@ from app.core.crud import (
     pull_one_from_db,
     refuse,
     refuse_faults,
+    save_one_in_db,
 )
 from app.core.dependencies import (
     BewerbungenCollection,
@@ -343,13 +343,12 @@ async def decline_bewerbung(
 
         # By `_id` alone: a decision landing after the read conflicts with this write, and the retry's
         # read refuses it, so no status term is reached.
-        await patch_one_in_db(
+        await save_one_in_db(
             collection=bewerbungen_collection,
             db_filter={"_id": bewerbung_id},
             update={"$set": {"status": "declined", "decision": {"made_at": today, "reason": decline_data.reason}}},
             session=session,
             expected_version=decline_data.version,
-            return_document=ReturnDocument.BEFORE,
         )
         team = await pull_schule_name(bewerbung_raw=stored_raw, teams_collection=teams_collection, session=session)
         await record_act(collection=bewerbungen_collection, action="bewerbung.declined", record_id=bewerbung_id, label=team, session=session)
@@ -441,12 +440,7 @@ async def resend_kontakt_confirmation(
         refuse(find_saison_past_refusal(saison_status=str(saison_raw["status"])))
 
         after = await patch_one_in_db(
-            collection=bewerbungen_collection,
-            db_filter=db_filter,
-            update=compose_resend_update(seats=seats, today=today),
-            session=session,
-            expected_version=None,
-            return_document=ReturnDocument.AFTER,
+            collection=bewerbungen_collection, db_filter=db_filter, update=compose_resend_update(seats=seats, today=today), session=session
         )
         await enqueue_mails(
             outbox_collection=outbox_collection,
@@ -538,7 +532,7 @@ async def post_kontakt_seat(
     async def seat_and_mint(session: AsyncClientSession) -> FLBewerbungKontaktSeatResponse:
         bewerbung_raw, seats = await judge(session)
 
-        after = await patch_one_in_db(
+        after = await save_one_in_db(
             collection=bewerbungen_collection,
             db_filter=db_filter,
             update=compose_kontakt_seat_update(
@@ -551,7 +545,6 @@ async def post_kontakt_seat(
             ),
             session=session,
             expected_version=seat_data.version,
-            return_document=ReturnDocument.AFTER,
         )
         schule = await pull_schule_name(bewerbung_raw=bewerbung_raw, teams_collection=teams_collection, session=session)
         await record_act(

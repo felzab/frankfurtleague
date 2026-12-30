@@ -338,7 +338,6 @@ async def save_aufstellung_screen(
             formation=payload.formation,
             spieler=entries,
             saved=saved,
-            version=payload.version,
             by=None if seat is None else ACT_BY_KONTAKT,
             team=None if seat is None else spiel[state.side]["name"],
             spiel_nr=spiel["spiel_nr"],

@@ -3,7 +3,7 @@ from functools import partial
 from typing import Any
 
 from fastapi import APIRouter
-from pymongo import ASCENDING, ReturnDocument
+from pymongo import ASCENDING
 from pymongo.asynchronous.client_session import AsyncClientSession
 
 from app.api.bewerbungen.services import (
@@ -154,8 +154,6 @@ async def sweep_saison(
                     db_filter={"_id": stored["_id"]},
                     update=compose_lapsed_seats_update(kontakte=stored["kontakte"], seats=["trainer"]),
                     session=session,
-                    expected_version=None,
-                    return_document=ReturnDocument.BEFORE,
                 )
                 await record_act(
                     collection=bewerbungen_collection,

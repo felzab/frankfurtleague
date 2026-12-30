@@ -242,13 +242,7 @@ class Code(StrEnum):
     PAYLOAD_REFUSED = auto()
     # A body no field could be read from: malformed syntax, RFC 9110's 400, never a refused payload's 422.
     BODY_UNREADABLE = auto()
-    WIRING_UNSUPPORTED = auto()
-    # Apart from `wiring_unsupported` because nothing moves a fixture's round: the way out is a different source on that
-    # side, or a hand-set team.
-    WIRING_SEED_PAST_THE_OPENING_ROUND = auto()
-    # Its own code again: the picker offers only the season's groups, so this arriving means the season
-    # was redrawn narrower under the open form, and the repair is a reload rather than another source.
-    WIRING_GRUPPE_NOT_RUN = auto()
+    GRUPPE_SIDES_FIXED = auto()
     UNHANDLED_CRASH = auto()
     STORED_DATA_INVALID = auto()
 

@@ -18,14 +18,3 @@ class TestPatchPayload:
             FLPatchSpielDataPayload.model_validate(incomplete)
 
         assert excinfo.value.errors()[0]["loc"][-1] == "elfmeterschiessen"
-
-    @pytest.mark.parametrize("field", ["team1_quelle", "team2_quelle"])
-    def test_requires_the_quelle_fields(self, spiel, field):
-        """The handler writes back wholesale with `$set`, so an omitted source erases a bracket's wiring on the next edit."""
-        incomplete = self._payload(spiel)
-        del incomplete[field]
-
-        with pytest.raises(ValidationError) as excinfo:
-            FLPatchSpielDataPayload.model_validate(incomplete)
-
-        assert excinfo.value.errors()[0]["loc"][-1] == field

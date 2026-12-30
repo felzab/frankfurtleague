@@ -488,12 +488,7 @@ class FLPatchSpielDataPayload(BasePayload):
     team1: FLSpielTeamFieldPayload | None
     team2: FLSpielTeamFieldPayload | None
 
-    # Written wholesale with `$set`: a field the request omits is overwritten, so leaving these off
-    # would erase a bracket's wiring on the first edit of anything else.
-    team1_quelle: FLSpielQuelle | None
-    team2_quelle: FLSpielQuelle | None
-
-    # Required too, since the `$set` overwrites a field the request omits; the handler discards it unless the goals are
+    # Required, as every field here, since the `$set` overwrites a field the request omits; the handler discards it unless the goals are
     # level and the fixture is a knockout's or its season's group phase plays shoot-outs.
     elfmeterschiessen: FLSpielElfmeterschiessenPayload | None
 
@@ -507,7 +502,7 @@ class FLPatchSpielDataPayload(BasePayload):
     version: CustomVersion
 
 
-# What the wholesale save writes: the payload's fields, its precondition apart. `version` reaches the write from the
+# What a person states of a fixture: the payload's fields, its precondition apart. `version` reaches the write from the
 # payload alone: the composed fixture carries the stored one, against which every save would pass.
 SPIEL_PATCH_WRITTEN_FIELDS: Final = frozenset(FLPatchSpielDataPayload.model_fields) - {"version"}
 

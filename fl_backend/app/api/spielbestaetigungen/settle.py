@@ -2,7 +2,7 @@ from collections.abc import Mapping, Sequence
 from datetime import datetime
 from typing import Any
 
-from pymongo import ASCENDING, AsyncMongoClient, ReturnDocument
+from pymongo import ASCENDING, AsyncMongoClient
 from pymongo.asynchronous.client_session import AsyncClientSession
 
 from app.api.outbox.services import enqueue_mails
@@ -80,12 +80,7 @@ async def settle_spiel(*, collections: PassCollections, spiel_id: Any, now: date
 
     for row_id, fields in plan.changes.items():
         await patch_one_in_db(
-            collection=collections.spielbestaetigungen_collection,
-            db_filter={"_id": row_id},
-            update={"$set": fields},
-            session=session,
-            expected_version=None,
-            return_document=ReturnDocument.BEFORE,
+            collection=collections.spielbestaetigungen_collection, db_filter={"_id": row_id}, update={"$set": fields}, session=session
         )
     if plan.inserts:
         await post_many_to_db(collection=collections.spielbestaetigungen_collection, documents=plan.inserts, session=session)

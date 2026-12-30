@@ -3,7 +3,6 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Header, status
 from pydantic import UUID4
-from pymongo import ReturnDocument
 from pymongo.asynchronous.client_session import AsyncClientSession
 
 from app.api.invitations.services import find_live_invitation_filter, find_unknown_invitation_refusal
@@ -411,8 +410,6 @@ async def post_confirmation(
                 at=utc_stamp(germany_now),
             ),
             session=session,
-            expected_version=None,
-            return_document=ReturnDocument.BEFORE,
         )
 
     await transact(db, answer_for_the_pupil)

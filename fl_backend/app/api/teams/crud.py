@@ -3,7 +3,6 @@ from datetime import datetime
 from http import HTTPStatus
 from typing import Any
 
-from pymongo import ReturnDocument
 from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
 
@@ -53,6 +52,7 @@ from app.core.crud import (
     pull_whole_from_db,
     refuse,
     refuse_faults,
+    save_one_in_db,
 )
 from app.core.exceptions import FieldFault, FieldPath
 from app.core.readonly import ReadCollection
@@ -165,12 +165,7 @@ async def revive_the_club_named(*, teams_collection: AsyncCollection, schule: Ma
 
     # One write, so the club comes back and takes the school's details under one raise of its version.
     revived = await patch_one_in_db(
-        collection=teams_collection,
-        db_filter={"_id": held["_id"]},
-        update={"$set": {"inactive_since": None, **details}},
-        expected_version=None,
-        session=session,
-        return_document=ReturnDocument.AFTER,
+        collection=teams_collection, db_filter={"_id": held["_id"]}, update={"$set": {"inactive_since": None, **details}}, session=session
     )
     await record_act(collection=teams_collection, action="team.reactivated", record_id=held["_id"], label=str(revived["name"]), session=session)
 
@@ -233,7 +228,7 @@ async def close_the_accepted_bewerbung(
     """Stamp the application accepted into `row`'s club, its people left to the row, and owe each of them the „Zusage“."""
 
     bewerbung_id, saison_id, team_id, name = bewerbung_raw["_id"], str(row["saison_id"]), row["team_id"], str(row["name"])
-    await patch_one_in_db(
+    await save_one_in_db(
         collection=bewerbungen_collection,
         # By `_id` alone: a decision landing after the read conflicts with this write, and the retry's read refuses it, so
         # no status term is reached.
@@ -250,7 +245,6 @@ async def close_the_accepted_bewerbung(
         },
         session=session,
         expected_version=version,
-        return_document=ReturnDocument.BEFORE,
     )
     await record_act(collection=bewerbungen_collection, action="bewerbung.accepted", record_id=bewerbung_id, label=name, session=session)
     await enqueue_mails(
@@ -479,14 +473,7 @@ async def write_the_team(
 ) -> Mapping[str, Any]:
     """Write a club and rename its unfinished seasons' rows, the caller judging version, shorthand and name."""
 
-    stored = await patch_one_in_db(
-        collection=teams_collection,
-        db_filter={"_id": team_id},
-        update={"$set": dict(team)},
-        expected_version=None,
-        session=session,
-        return_document=ReturnDocument.AFTER,
-    )
+    stored = await patch_one_in_db(collection=teams_collection, db_filter={"_id": team_id}, update={"$set": dict(team)}, session=session)
 
     # Read through the session, so a season closed by a concurrent write cannot leave the junction rewritten and its
     # fixtures not, or the reverse.

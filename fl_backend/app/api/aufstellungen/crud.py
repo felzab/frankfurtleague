@@ -5,7 +5,6 @@ from datetime import datetime
 from typing import Any
 
 from bson import ObjectId
-from pymongo import ReturnDocument
 from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
 
@@ -38,8 +37,6 @@ async def write_aufstellung(
     # The stored line-up as the caller read it in `session`, None where none stands: the caller has judged the payload's
     # `version` against it.
     saved: Mapping[str, Any] | None,
-    # Required with no default: the `version` the screen was served, null where it showed no line-up.
-    version: int | None,
     # Who saves, as `record_act` takes it: `ACT_BY_KONTAKT` beside the club's name at the save for a seat, and both null
     # on an administrator's route, whose request bound them.
     by: str | None,
@@ -63,14 +60,11 @@ async def write_aufstellung(
         )
         written = await pull_one_from_db(collection=aufstellungen_collection, db_filter=key, session=session)
     else:
-        # `AFTER`: the screen's next save sends the count this write left.
         written = await patch_one_in_db(
             collection=aufstellungen_collection,
             db_filter={"_id": saved["_id"]},
             update={"$set": {"formation": formation, "spieler": entries}},
-            expected_version=version,
             session=session,
-            return_document=ReturnDocument.AFTER,
         )
     # On every save, so the season's status the save judged holds through its commit: a draw's removal and the
     # activation ending the season write the season too, and then conflict with this save.

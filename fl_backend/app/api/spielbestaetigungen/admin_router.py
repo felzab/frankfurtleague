@@ -1,5 +1,4 @@
 from fastapi import APIRouter, status
-from pymongo import ReturnDocument
 from pymongo.asynchronous.client_session import AsyncClientSession
 
 from app.api.grants.guard import ADMIN_TIER
@@ -93,8 +92,6 @@ async def enter_spielbestaetigung(
             db_filter={"_id": spielbestaetigung_id},
             update=compose_enter_update(reason=enter_data.reason, today=today),
             session=session,
-            expected_version=None,
-            return_document=ReturnDocument.BEFORE,
         )
 
         await record_act(
@@ -158,8 +155,6 @@ async def discard_spielbestaetigung(
             db_filter={"_id": spielbestaetigung_id},
             update=compose_closing_update(reason="discarded"),
             session=session,
-            expected_version=None,
-            return_document=ReturnDocument.BEFORE,
         )
 
         await record_act(

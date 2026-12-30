@@ -5,7 +5,6 @@ from http import HTTPStatus
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Query, Response, status
-from pymongo import ReturnDocument
 from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
 
@@ -118,6 +117,7 @@ from app.core.crud import (
     pull_whole_from_db,
     refuse,
     refuse_faults,
+    save_one_in_db,
     set_inactive_since,
 )
 from app.core.dependencies import (
@@ -242,7 +242,7 @@ async def write_the_kontakte_block(
 
     confirmations = compose_confirmations_with(stored_confirmations=stored.get("confirmations"), minted=minted)
 
-    await patch_one_in_db(
+    await save_one_in_db(
         collection=saison_teams_collection,
         db_filter={"team_id": team_id, "saison_id": saison_id},
         # The two paths alone: `gruppe`, `austritt` and `trikot_farbe` belong to the row's own saves, and a `$set`
@@ -250,7 +250,6 @@ async def write_the_kontakte_block(
         update={"$set": {"kontakte": kontakte, "confirmations": confirmations}},
         expected_version=expected_version,
         session=session,
-        return_document=ReturnDocument.BEFORE,
     )
     await enqueue_mails(outbox_collection=outbox_collection, session=session, mails=[mail for mail, _ in links], now=germany_now)
     await record_act(
@@ -630,14 +629,7 @@ async def patch_team_saison(
 
         # After the fan-out, which raises this row's count too where the rename reaches it, so the answer is the count stored.
         stored_row = (
-            await patch_one_in_db(
-                collection=saison_teams_collection,
-                db_filter=row_filter,
-                update={"$set": row_part},
-                expected_version=None,
-                session=session,
-                return_document=ReturnDocument.AFTER,
-            )
+            await patch_one_in_db(collection=saison_teams_collection, db_filter=row_filter, update={"$set": row_part}, session=session)
             if moves_the_row
             else await saison_teams_collection.find_one(row_filter, {VERSION_FIELD: 1}, session=session)
         )
@@ -765,13 +757,12 @@ async def put_austritt(
         # saves, which may field the club only once it lands, so any save judging under the exit conflicts with it.
         await anchor_in_db(collection=spiele_collection, db_filter={"saison_id": saison_id}, session=session)
 
-        await patch_one_in_db(
+        await save_one_in_db(
             collection=saison_teams_collection,
             db_filter=row_filter,
             update={"$set": {"austritt": proposed}},
             expected_version=austritt_data.version,
             session=session,
-            return_document=ReturnDocument.BEFORE,
         )
         await record_act(
             collection=saison_teams_collection,
@@ -1073,8 +1064,6 @@ async def replace_saison_team(
                 }
             },
             session=session,
-            expected_version=None,
-            return_document=ReturnDocument.AFTER,
         )
         # Ausgetragen, not moved, since the players did not transfer and a row left standing names a season its club holds
         # no row in; live rows alone, so an earlier exit keeps its own date.
@@ -1170,8 +1159,6 @@ async def resend_kontakt_confirmation(
                 }
             },
             session=session,
-            expected_version=None,
-            return_document=ReturnDocument.BEFORE,
         )
         # The address read in-session, never one the caller read before this request: a save moving
         # it in between would otherwise send the link to the previous mailbox.
@@ -1267,8 +1254,6 @@ async def delete_invitation(
             db_filter=build_live_team_filter(saison_id=saison_id, team_id=team_id),
             update=compose_revocation_update(today=today),
             session=session,
-            expected_version=None,
-            return_document=ReturnDocument.BEFORE,
         )
         # The club's own document: a season's junction row can be handed to another club, and the link stays revocable.
         team = await pull_one_from_db(collection=teams_collection, db_filter={"_id": team_id}, projection=["name"], session=session)
@@ -1337,9 +1322,7 @@ async def post_invitation_mail(
                 collection=invitations_collection,
                 db_filter={"_id": mail_data.invitation_id},
                 update=compose_sent_update(today=today),
-                expected_version=None,
                 session=session,
-                return_document=ReturnDocument.BEFORE,
             )
         await enqueue_mails(
             outbox_collection=outbox_collection,

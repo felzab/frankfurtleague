@@ -109,9 +109,6 @@ function payloadOf(read: FLSpieleAdminSingleResponse, changes: Changes): Omit<FL
       schiedsrichter === null || payment === null ? null : { schiedsrichter_id: schiedsrichter === NOBODY ? null : schiedsrichter, payment },
     team1,
     team2,
-    // A hand-picked club no longer follows the side's source: the resolution keeps a side with none as it stands.
-    team1_quelle: changes.team1 === undefined ? saved.team1_quelle : null,
-    team2_quelle: changes.team2 === undefined ? saved.team2_quelle : null,
     elfmeterschiessen,
     sonderereignis,
   };

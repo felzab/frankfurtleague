@@ -3,7 +3,6 @@ from http import HTTPStatus
 from typing import Any
 
 from fastapi import APIRouter, status
-from pymongo import ReturnDocument
 from pymongo.asynchronous.client_session import AsyncClientSession
 
 from app.api.account.services import find_own_entry_refusal
@@ -144,8 +143,6 @@ async def post_schiedsrichter_answer(
             db_filter={"_id": spielbestaetigung_id},
             update=compose_schiedsrichter_answer_update(answer=answer_data.answer, reason=answer_data.reason, today=today),
             session=session,
-            expected_version=None,
-            return_document=ReturnDocument.BEFORE,
         )
 
         await record_act(
@@ -165,8 +162,6 @@ async def post_schiedsrichter_answer(
                 db_filter={"_id": row["spiel_id"], "schiedsrichter.schiedsrichter_id": row["party"]["schiedsrichter_id"]},
                 update={"$set": {"schiedsrichter": None}},
                 session=session,
-                expected_version=None,
-                return_document=ReturnDocument.BEFORE,
             )
         else:
             # What the acceptance judged and does not write, so a move or a reassignment landing under it conflicts with
@@ -239,7 +234,7 @@ async def post_team_answer(
             membership = await pull_saison_membership(
                 saison_teams_collection=saison_teams_collection, saison_id=stored.saison_id, session=session
             )
-            refuse(as_judged_on_the_stored_vorschlag(find_eligibility_refusal(stored.id, proposed, [stored], membership)))
+            refuse(as_judged_on_the_stored_vorschlag(find_eligibility_refusal(stored, proposed, membership)))
 
             span = await pull_spieltag_span(spieltage_collection=spieltage_collection, spieltag_id=stored.spieltag_id, session=session)
             saison_raw = await pull_one_from_db(
@@ -265,8 +260,6 @@ async def post_team_answer(
             db_filter={"_id": spielbestaetigung_id},
             update=compose_answer_update(answer=answer_data.answer, seat=seat, vorschlag=vorschlag, reason=answer_data.reason, today=today),
             session=session,
-            expected_version=None,
-            return_document=ReturnDocument.BEFORE,
         )
 
         # Both clubs' season rows and the fixture, the seat, the exits and the slot judged off them, so an emptied seat, an

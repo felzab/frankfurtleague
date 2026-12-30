@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Any, Literal, NamedTuple
 
 from fastapi import APIRouter, status
-from pymongo import AsyncMongoClient, ReturnDocument
+from pymongo import AsyncMongoClient
 from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
 from pymongo.errors import PyMongoError
@@ -109,6 +109,7 @@ from app.core.crud import (
     pull_whole_from_db,
     refuse,
     refuse_faults,
+    save_one_in_db,
 )
 from app.core.dependencies import (
     AufstellungenCollection,
@@ -578,13 +579,12 @@ async def patch_saison(
         )
 
         # `AFTER`, read back inside the transaction at no extra round trip: the version answered is the one this commit stores.
-        patched = await patch_one_in_db(
+        patched = await save_one_in_db(
             collection=saisons_collection,
             db_filter={"_id": saison_id},
             update={"$set": saison_data.model_dump(mode="json", exclude={"version"})},
             expected_version=saison_data.version,
             session=session,
-            return_document=ReturnDocument.AFTER,
         )
         await record_act(collection=saisons_collection, action="saison.changed", saison_id=saison_id, session=session)
 
@@ -721,12 +721,7 @@ async def activate_saison(
         # Raises the target's version even where it is already `active`, so a rival demoting it under
         # this rollover conflicts with the write and the retry judges it `past`.
         await patch_one_in_db(
-            collection=saisons_collection,
-            db_filter={"_id": saison_id},
-            update={"$set": {"status": "active"}},
-            session=session,
-            expected_version=None,
-            return_document=ReturnDocument.BEFORE,
+            collection=saisons_collection, db_filter={"_id": saison_id}, update={"$set": {"status": "active"}}, session=session
         )
 
         # A fixture's save judges `saison_past` on a status it only reads, so the rollover writes what it writes:
@@ -826,8 +821,6 @@ async def swap_gruppen(
                 db_filter={"saison_id": saison_id, "team_id": team_id},
                 update={"$set": {"gruppe": target_gruppe}},
                 session=session,
-                expected_version=None,
-                return_document=ReturnDocument.BEFORE,
             )
         # Both clubs in the one label, set off as the Protokoll sets off a row's parts, so its search finds the act by either.
         await record_act(
@@ -914,8 +907,6 @@ async def post_spielplan(
             session=session,
             # Nothing here reads the result, and `AFTER` would re-read the whole season inside the
             # transaction to build one.
-            expected_version=None,
-            return_document=ReturnDocument.BEFORE,
         )
         await record_act(collection=saisons_collection, action="saison.spielplan_created", saison_id=saison_id, session=session)
 
@@ -976,12 +967,7 @@ async def delete_spielplan(
         # are gone would date a draw it no longer holds, and `$unset` is the shape a season nobody has drawn carries. It
         # raises the season's `version` as the draw's write does: the undraw reopens what the rules form may save.
         await patch_one_in_db(
-            collection=saisons_collection,
-            db_filter={"_id": saison_id},
-            update={"$unset": {"spielplan": ""}},
-            session=session,
-            expected_version=None,
-            return_document=ReturnDocument.BEFORE,
+            collection=saisons_collection, db_filter={"_id": saison_id}, update={"$unset": {"spielplan": ""}}, session=session
         )
         await record_act(collection=saisons_collection, action="saison.spielplan_deleted", saison_id=saison_id, session=session)
 
@@ -1092,12 +1078,7 @@ async def _mail_one_team(
             # The team's own link and never a new one, which whoever was already given it opens.
             invitation_id, token = live[0]["_id"], str(live[0]["token"])
             await patch_one_in_db(
-                collection=invitations_collection,
-                db_filter={"_id": invitation_id},
-                update=compose_sent_update(today=today),
-                expected_version=None,
-                session=session,
-                return_document=ReturnDocument.BEFORE,
+                collection=invitations_collection, db_filter={"_id": invitation_id}, update=compose_sent_update(today=today), session=session
             )
         else:
             token, _ = mint_token()

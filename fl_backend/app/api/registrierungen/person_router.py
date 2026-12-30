@@ -1,10 +1,8 @@
 from collections.abc import Mapping
-from functools import partial
 from typing import Any
 
 from bson import ObjectId
 from fastapi import APIRouter, status
-from pymongo import ReturnDocument
 from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
 
@@ -327,14 +325,7 @@ async def admit(
                 collection=spieler_collection, db_filter={"_id": spieler_id}, projection=["einwilligung"], session=session
             )
             update = compose_person_update(registrierung_raw=registrierung_raw, saved=saved["einwilligung"], address=address)
-            await patch_one_in_db(
-                collection=spieler_collection,
-                db_filter={"_id": spieler_id},
-                update=update,
-                session=session,
-                expected_version=None,
-                return_document=ReturnDocument.BEFORE,
-            )
+            await patch_one_in_db(collection=spieler_collection, db_filter={"_id": spieler_id}, update=update, session=session)
             renewed: dict[FLEinwilligungChoice, bool] = {
                 choice: update["$set"][f"einwilligung.{choice}"] for choice in CHOICES if f"einwilligung.{choice}" in update["$set"]
             }
@@ -367,12 +358,7 @@ async def admit(
             # The retired row and never a second one: `uniq_spieler_id_saison_id` keeps one row per
             # player per season, a retired one included.
             await patch_one_in_db(
-                collection=saison_spieler_collection,
-                db_filter={"_id": kader_raw["_id"]},
-                update={"$set": kader_fields},
-                session=session,
-                expected_version=None,
-                return_document=ReturnDocument.BEFORE,
+                collection=saison_spieler_collection, db_filter={"_id": kader_raw["_id"]}, update={"$set": kader_fields}, session=session
             )
 
         # Every other pending row of the address this season goes too, whichever team it was for: each would be refused
@@ -450,8 +436,6 @@ async def decline(
             db_filter={"_id": registrierung_id},
             update=compose_decline_update(reason=decline_data.reason, today=today),
             session=session,
-            expected_version=None,
-            return_document=ReturnDocument.BEFORE,
         )
 
         team = await seat_team_name(saison_teams_collection, team_id=team_id, saison_id=saison_id, session=session)
@@ -524,7 +508,7 @@ async def patch_einwilligung(
         owns=lambda row: is_own_registrierung(row, identifier),
         # Withdraw-only: a pending registration grants no panel to answer a grant against.
         may_give=None,
-        write=partial(patch_one_in_db, expected_version=None, return_document=ReturnDocument.BEFORE),
+        write=patch_one_in_db,
         db=db,
         now=germany_now,
     )

@@ -464,19 +464,17 @@ class TestASonderereignisOverAStoredErgebnisIsSaved:
 
 
 class TestTheSpielRulesAreReachedThroughTheRoute:
-    """That the wiring, the result-removal and the occupancy rules are wired: each is otherwise tested as a pure function alone."""
+    """That the group fixture's sides, the result-removal and the occupancy rules are wired: a pure test alone sees no call site."""
 
     @pytest.mark.parametrize(
         ("spiele", "spiel_id", "overrides", "error_code"),
         [
-            # Its club kept and a group's place as the source, which every other wiring rule passes: a match feeding it, or
-            # a side emptied beside the source, is refused by a rule of its own as well.
             pytest.param(
                 an_unbooked_spieltag(),
                 FILLING,
-                {"team1_quelle": {"type": "gruppe", "gruppe": "A", "platz": 1}},
-                Code.WIRING_UNSUPPORTED,
-                id="a group fixture wired to a feeder",
+                {"team1": None},
+                Code.GRUPPE_SIDES_FIXED,
+                id="a group fixture's side emptied",
             ),
             pytest.param(
                 one_spieltag(opponent=BETA, ergebnis="2:1", tore=(2, 1), spieltag_id=BY_HAND),

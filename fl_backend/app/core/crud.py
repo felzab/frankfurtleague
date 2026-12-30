@@ -125,7 +125,7 @@ async def pull_whole_from_db(
 
 
 # Every document of an `EDITED_COLLECTIONS` member carries this count: 0 when created, and raised by every update
-# through the two patch helpers below. A save passes the count its form was read at as `expected_version`, and matches
+# through the patch helpers below. A save passes the count its form was read at as `expected_version`, and matches
 # only while the count stands there: MongoDB's documented pattern, "include the expected current value in the update
 # filter" (the manual's write-operations atomicity page), Mongoose's `optimisticConcurrency`.
 #
@@ -177,25 +177,39 @@ async def patch_one_in_db(
     collection: AsyncCollection,
     db_filter: Mapping[str, Any],
     update: Mapping[str, Any],
-    expected_version: int | None,
     session: AsyncClientSession | None,
-    return_document: bool,
 ) -> Mapping[str, Any]:
-    """One document's update, refused `version_stale` once another write has raised its `expected_version`; `None` checks nothing."""
-
-    if expected_version is not None:
-        if collection.name not in EDITED_COLLECTIONS:
-            raise ValueError(f"{collection.name} is in no EDITED_COLLECTIONS, so a write to it checks no {VERSION_FIELD}")
-        db_filter = {**db_filter, VERSION_FIELD: expected_version}
+    """One document's update, answering it as written; a form's save is `save_one_in_db`'s, which checks the version it read."""
 
     document = await collection.find_one_and_update(
-        filter=db_filter, update=_versioned(collection, update), session=session, return_document=return_document
+        filter=db_filter, update=_versioned(collection, update), session=session, return_document=ReturnDocument.AFTER
     )
     if document is None:
-        # A removed document reads as a changed one, as no second read tells the two apart.
-        raise DocumentNotFoundError() if expected_version is None else APIError(HTTPStatus.CONFLICT, Code.VERSION_STALE)
+        raise DocumentNotFoundError()
 
     return document
+
+
+async def save_one_in_db(
+    *,
+    collection: AsyncCollection,
+    db_filter: Mapping[str, Any],
+    update: Mapping[str, Any],
+    expected_version: int,
+    session: AsyncClientSession | None,
+) -> Mapping[str, Any]:
+    """`patch_one_in_db` for a form's save, refused `version_stale` once another write has raised the version the form read."""
+
+    if collection.name not in EDITED_COLLECTIONS:
+        raise ValueError(f"{collection.name} is in no EDITED_COLLECTIONS, so a write to it checks no {VERSION_FIELD}")
+
+    try:
+        return await patch_one_in_db(
+            collection=collection, db_filter={**db_filter, VERSION_FIELD: expected_version}, update=update, session=session
+        )
+    except DocumentNotFoundError as error:
+        # A removed document reads as a changed one, as no second read tells the two apart.
+        raise APIError(HTTPStatus.CONFLICT, Code.VERSION_STALE) from error
 
 
 def _changed_by(db_filter: Mapping[str, Any], update: Mapping[str, Any]) -> Mapping[str, Any]:
@@ -421,8 +435,6 @@ async def set_inactive_since(
             db_filter={**db_filter, "inactive_since": {"$ne": None} if when is None else None},
             update={"$set": {"inactive_since": when}},
             session=session,
-            expected_version=None,
-            return_document=ReturnDocument.AFTER,
         )
     except DocumentNotFoundError:
         await pull_one_from_db(collection=collection, db_filter=db_filter, projection=["_id"], session=session)

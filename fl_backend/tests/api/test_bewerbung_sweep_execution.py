@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 from bson import ObjectId
-from pymongo import AsyncMongoClient, ReturnDocument
+from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.bewerbungen.services import compose_confirmation_update, find_unconfirmed_kontakte_refusal
@@ -258,9 +258,7 @@ async def confirm_every_seat(database: AsyncDatabase, bewerbung_id: ObjectId) ->
             chosen={"whatsapp": False, "website_media": False, "instagram_media": False},
             at=f"{MAILED_ON_THE_MARK}T08:00:00+00:00",
         ),
-        expected_version=None,
         session=None,
-        return_document=ReturnDocument.BEFORE,
     )
 
 

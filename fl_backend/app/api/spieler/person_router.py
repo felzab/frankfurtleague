@@ -2,7 +2,6 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from fastapi import APIRouter, status
-from pymongo import ReturnDocument
 from pymongo.asynchronous.client_session import AsyncClientSession
 
 from app.api.account.services import find_own_entry_refusal, may_always_give, press_own_einwilligung
@@ -29,11 +28,11 @@ from app.core.collections import Collection
 from app.core.crud import (
     GERMAN_COLLATION,
     aggregate_many_from_db,
-    patch_one_in_db,
     patch_past_the_version_in_db,
     pull_one_from_db,
     refuse,
     refuse_faults,
+    save_one_in_db,
     set_inactive_since,
 )
 from app.core.dependencies import (
@@ -192,13 +191,12 @@ async def patch_kader_row(
             find_kader_nummer_refusal(nummer=row_data.nummer, stored_nummer=stored_raw.get("nummer")),
         )
 
-        await patch_one_in_db(
+        await save_one_in_db(
             collection=saison_spieler_collection,
             db_filter=row,
             update={"$set": row_data.model_dump(mode="json", exclude={"version"})},
             expected_version=row_data.version,
             session=session,
-            return_document=ReturnDocument.BEFORE,
         )
         await record_act(
             collection=saison_spieler_collection,

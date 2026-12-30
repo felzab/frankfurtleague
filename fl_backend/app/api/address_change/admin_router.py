@@ -3,7 +3,6 @@ from datetime import datetime
 from typing import Any
 
 from fastapi import APIRouter, status
-from pymongo import ReturnDocument
 from pymongo.asynchronous.client_session import AsyncClientSession
 
 from app.api.address_change.crud import (
@@ -280,8 +279,6 @@ async def resend_confirmation(
             db_filter={"_id": address_change_id, **LIVE_TERMS, **RESENDABLE_TERMS},
             update=compose_link_update(now=germany_now),
             session=session,
-            expected_version=None,
-            return_document=ReturnDocument.AFTER,
         )
         valid_until = stored_instant(updated["valid_until"])
         assert valid_until is not None

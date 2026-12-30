@@ -2341,16 +2341,8 @@ export const spielePatchSpielBodySpielortOneSpielortIdRegExp = new RegExp("^[0-9
 export const spielePatchSpielBodyTeam1OneTeamIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
 export const spielePatchSpielBodyTeam1OneToreOneMin = 0;
 
-export const spielePatchSpielBodyTeam1QuelleOneOnePlatzExclusiveMin = 0;
-
-export const spielePatchSpielBodyTeam1QuelleOneTwoSpielNrExclusiveMin = 0;
-
 export const spielePatchSpielBodyTeam2OneTeamIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
 export const spielePatchSpielBodyTeam2OneToreOneMin = 0;
-
-export const spielePatchSpielBodyTeam2QuelleOneOnePlatzExclusiveMin = 0;
-
-export const spielePatchSpielBodyTeam2QuelleOneTwoSpielNrExclusiveMin = 0;
 
 export const spielePatchSpielBodyTimeOneRegExp = new RegExp("^([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]$");
 export const spielePatchSpielBodyTimeThreeRegExp = new RegExp("^\\s*$");
@@ -2408,25 +2400,6 @@ export const SpielePatchSpielBody = zod.object({
       ),
     zod.null(),
   ]),
-  team1_quelle: zod.union([
-    zod.union([
-      zod
-        .object({
-          gruppe: zod.enum(["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P"]),
-          platz: zod.int().gt(spielePatchSpielBodyTeam1QuelleOneOnePlatzExclusiveMin),
-          type: zod.enum(["gruppe"]),
-        })
-        .describe("A slot fed by the group phase: the team finishing `platz` in `gruppe`."),
-      zod
-        .object({
-          ausgang: zod.enum(["sieger", "verlierer"]),
-          spiel_nr: zod.int().gt(spielePatchSpielBodyTeam1QuelleOneTwoSpielNrExclusiveMin),
-          type: zod.enum(["spiel"]),
-        })
-        .describe("A slot fed by an earlier fixture: the side that came out of match `spiel_nr` as `ausgang`."),
-    ]),
-    zod.null(),
-  ]),
   team2: zod.union([
     zod
       .object({
@@ -2436,25 +2409,6 @@ export const SpielePatchSpielBody = zod.object({
       .describe(
         "One side of a fixture as the save sends it: the team and its goals.\n\nA name sent is ignored: a side's name and shorthand are its season row's, joined at read.",
       ),
-    zod.null(),
-  ]),
-  team2_quelle: zod.union([
-    zod.union([
-      zod
-        .object({
-          gruppe: zod.enum(["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P"]),
-          platz: zod.int().gt(spielePatchSpielBodyTeam2QuelleOneOnePlatzExclusiveMin),
-          type: zod.enum(["gruppe"]),
-        })
-        .describe("A slot fed by the group phase: the team finishing `platz` in `gruppe`."),
-      zod
-        .object({
-          ausgang: zod.enum(["sieger", "verlierer"]),
-          spiel_nr: zod.int().gt(spielePatchSpielBodyTeam2QuelleOneTwoSpielNrExclusiveMin),
-          type: zod.enum(["spiel"]),
-        })
-        .describe("A slot fed by an earlier fixture: the side that came out of match `spiel_nr` as `ausgang`."),
-    ]),
     zod.null(),
   ]),
   time: zod.union([zod.string().regex(spielePatchSpielBodyTimeOneRegExp), zod.null(), zod.string().regex(spielePatchSpielBodyTimeThreeRegExp)]),

@@ -1,5 +1,4 @@
 from fastapi import APIRouter, status
-from pymongo import ReturnDocument
 from pymongo.asynchronous.client_session import AsyncClientSession
 
 from app.api.grants.guard import ADMIN_TIER
@@ -21,11 +20,11 @@ from app.core.crud import (
     aggregate_many_from_db,
     insert_live,
     is_held_elsewhere,
-    patch_one_in_db,
     pull_one_from_db,
     pull_whole_from_db,
     refuse,
     refuse_faults,
+    save_one_in_db,
     set_inactive_since,
 )
 from app.core.dependencies import (
@@ -140,13 +139,12 @@ async def patch_spielort(
             collection=spielorte_collection, key="name", value=spielort_data.name, own_id=spielort_id, session=session
         )
         refuse_faults(find_spielort_name_refusal(taken=taken))
-        updated_document_raw = await patch_one_in_db(
+        updated_document_raw = await save_one_in_db(
             collection=spielorte_collection,
             db_filter={"_id": spielort_id},
             update={"$set": {**spielort_data.model_dump(mode="json", exclude={"version"}), "maps_query": maps_query}},
             expected_version=spielort_data.version,
             session=session,
-            return_document=ReturnDocument.AFTER,
         )
         await record_act(
             collection=spielorte_collection, action="spielort.changed", record_id=spielort_id, label=spielort_data.name, session=session

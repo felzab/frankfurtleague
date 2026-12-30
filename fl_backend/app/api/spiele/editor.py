@@ -266,8 +266,7 @@ def _fielding(stored: FLSpiel, team_id: CustomObjectId) -> FLPatchSpielDataPaylo
     side = "team2" if stored.team2 is not None and stored.team2.team_id == team_id else "team1"
     held = getattr(stored, side)
     tore = held.tore if held is not None and held.team_id == team_id else None
-    # The side's source cleared, as a hand-picked side is saved, since the resolution leaves a side without a source as it stands.
-    return payload.model_copy(update={side: FLSpielTeamFieldPayload(team_id=team_id, tore=tore), f"{side}_quelle": None})
+    return payload.model_copy(update={side: FLSpielTeamFieldPayload(team_id=team_id, tore=tore)})
 
 
 async def _teams_of(
@@ -296,13 +295,13 @@ async def _teams_of(
     def judged(row: Mapping[str, Any]) -> FLSpielEditorTeam:
         team_id = row["team_id"]
         payload = _fielding(stored, team_id)
-        verdict = judge_spieltag_occupancy(spiel.id, payload, saison)
+        verdict = judge_spieltag_occupancy(stored, payload, saison)
         return FLSpielEditorTeam(
             id=team_id,
             name=membership[team_id].name,
             shorthand=row["shorthand"],
             on_spieltag=verdict.refusal is not None or len(verdict.releases) > 0,
-            fieldable=verdict.refusal is None and not find_eligibility_refusal(spiel.id, payload, saison, membership),
+            fieldable=verdict.refusal is None and not find_eligibility_refusal(stored, payload, membership),
         )
 
     return [judged(row) for row in rows]

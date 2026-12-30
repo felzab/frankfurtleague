@@ -5,7 +5,6 @@ from http import HTTPStatus
 from typing import Annotated, Any, Final, NamedTuple
 
 from fastapi import Depends
-from pymongo import ReturnDocument
 from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
 
@@ -54,6 +53,7 @@ from app.api.spiele.services import (
     find_eligibility_refusal,
     find_ergebnis_before_start_refusal,
     find_ergebnis_removal_refusal,
+    find_gruppe_sides_refusal,
     find_later_result_refusal,
     find_missing_elfmeterschiessen_refusal,
     find_retired_bookings,
@@ -62,7 +62,6 @@ from app.api.spiele.services import (
     find_spiel_date_refusal,
     find_state_refusal,
     find_team_not_in_saison_refusal,
-    find_wiring_refusal,
     judge_spieltag_occupancy,
     resolve_bracket,
     slots_booked_against,
@@ -84,6 +83,7 @@ from app.core.crud import (
     pull_whole_from_db,
     refuse,
     refuse_faults,
+    save_one_in_db,
 )
 from app.core.dependencies import (
     AufstellungenCollection,
@@ -404,8 +404,6 @@ async def _write_the_advancements(
             db_filter={"_id": advancement.spiel_id},
             update={"$set": {"team1": _stored_side(advancement.team1), "team2": _stored_side(advancement.team2)}},
             session=session,
-            expected_version=None,
-            return_document=ReturnDocument.BEFORE,
         )
 
 
@@ -451,6 +449,7 @@ SpielSaveHandles = Annotated[SpielSaveCollections, Depends()]
 class _JudgedSave:
     saison_id: str
     saison: list[FLSpiel]
+    stored: FLSpiel
     releases: list[SpieltagRelease]
     advancements: list[SlotAdvancement]
     patched: FLSpiel
@@ -487,8 +486,8 @@ async def _judge_spiel_save(
     )
     rules = FLSaisonRules.model_validate(saison_raw["rules"])
 
-    # Whole: a dropped fixture leaves `find_wiring_refusal` reporting a live `spiel_nr` as no such match, and
-    # `judge_spieltag_occupancy` blind to a release it owes.
+    # Whole: a dropped fixture leaves the bracket's resolution without a match feeding it, and `judge_spieltag_occupancy`
+    # blind to a release it owes.
     spiele_raw = await pull_whole_from_db(collection=collections.spiele_collection, db_filter={"saison_id": saison_id}, session=session)
 
     saison = FLSpielListAdapter.validate_python(spiele_raw)
@@ -506,18 +505,18 @@ async def _judge_spiel_save(
     patched = apply_payload_to_spiel(stored, payload, rules, now=now)
     refuse(find_ergebnis_before_start_refusal(stored, patched, started=started))
 
-    refuse(find_wiring_refusal(spiel_id, payload, saison, number_of_gruppen=rules.number_of_gruppen))
+    refuse(find_gruppe_sides_refusal(stored, payload))
 
     # Through the session, as every read here is, a club's exit conflicting with this save by anchoring the season's
     # fixtures, since a save writes a club's season row only as the anchor of the mails it owes.
     membership = await pull_saison_membership(saison_teams_collection=collections.saison_teams_collection, saison_id=saison_id, session=session)
-    refuse(find_team_not_in_saison_refusal(spiel_id, payload, saison, membership))
+    refuse(find_team_not_in_saison_refusal(stored, payload, membership))
 
     # Before the occupancy judgement: a side that cannot be emptied is a fact about this fixture, where a clash is a
     # fact about its neighbours.
-    refuse(find_ergebnis_removal_refusal(spiel_id, payload, saison))
+    refuse(find_ergebnis_removal_refusal(stored, payload))
 
-    verdict = judge_spieltag_occupancy(spiel_id, payload, saison)
+    verdict = judge_spieltag_occupancy(stored, payload, saison)
     refuse(verdict.refusal)
 
     # The session is what makes a matchday re-dated by a concurrent write visible.
@@ -537,7 +536,7 @@ async def _judge_spiel_save(
             session=session,
         ),
     )
-    bookings = find_booking_refusal(spiel_id, payload, saison, resolved, rules, today=clock.german_day(now))
+    bookings = find_booking_refusal(stored, payload, resolved, rules, today=clock.german_day(now))
 
     # Read last, before the one rule it feeds: it spans every season's fixtures.
     booked = await pull_booked_slots(
@@ -546,7 +545,7 @@ async def _judge_spiel_save(
     refuse_faults(
         find_state_refusal(payload),
         find_missing_elfmeterschiessen_refusal(patched, rules),
-        find_eligibility_refusal(spiel_id, payload, saison, membership),
+        find_eligibility_refusal(stored, payload, membership),
         None if span is None else find_spiel_date_refusal(date=payload.date, spieltag_start=span.start, saison_end=str(saison_raw["end_date"])),
         bookings,
         # Behind the bookings, box by box: a venue or a referee whose booking is refused needs another row, whoever
@@ -572,6 +571,7 @@ async def _judge_spiel_save(
     return _JudgedSave(
         saison_id=saison_id,
         saison=saison,
+        stored=stored,
         releases=verdict.releases,
         advancements=advancements,
         patched=patched,
@@ -668,11 +668,11 @@ async def save_spiel_in_session(
     """Save one fixture in the caller's transaction and resolve its season's bracket, stamping `adopts_bericht`."""
 
     judged = await _judge_spiel_save(spiel_id=spiel_id, payload=payload, collections=collections, now=now, session=session)
-    stored = stored_in_slice(spiel_id, judged.saison)
+    stored = judged.stored
 
     # From the normalised fixture, with keys off the payload's field set: keys off the fixture would put `saison_id`,
     # `saison_phase`, `spiel_nr` and `spieltag_id` in the `$set`.
-    written = {*SPIEL_PATCH_WRITTEN_FIELDS, "ergebnis"}
+    written = {*SPIEL_PATCH_WRITTEN_FIELDS, "ergebnis", "team1_quelle", "team2_quelle"}
     document = judged.patched.model_dump(include=written)
 
     # The fixture's one count moves for a change alone: a save storing what stands, as an adoption of the result its
@@ -696,22 +696,19 @@ async def save_spiel_in_session(
         # row would raise its version and record a change nobody made.
         await _hold_the_read_version(spiel_id=spiel_id, stored=stored, payload=payload, collections=collections, session=session)
     else:
-        await patch_one_in_db(
+        await save_one_in_db(
             collection=collections.spiele_collection,
             db_filter={"_id": spiel_id},
             update={"$set": document},
             expected_version=payload.version,
             session=session,
-            return_document=ReturnDocument.BEFORE,
         )
         if judged.outlasts_spieltag:
             await patch_one_in_db(
                 collection=collections.spieltage_collection,
                 db_filter={"_id": stored.spieltag_id},
                 update={"$set": {"end": judged.patched.date}},
-                expected_version=None,
                 session=session,
-                return_document=ReturnDocument.BEFORE,
             )
             # A season's end moved under this save conflicts with it, and the retry judges the day against the moved end.
             await anchor_in_db(collection=collections.saisons_collection, db_filter={"_id": judged.saison_id}, session=session)
@@ -741,8 +738,6 @@ async def save_spiel_in_session(
             db_filter={"_id": release.spiel_id},
             update={"$set": {release.side: None}},
             session=session,
-            expected_version=None,
-            return_document=ReturnDocument.BEFORE,
         )
     await _write_the_advancements(spiele_collection=collections.spiele_collection, advancements=judged.advancements, session=session)
 

@@ -9,7 +9,7 @@ from bson import ObjectId
 from app.api.saisons.schemas import FLSaisonRules
 from app.api.saisons.spielplan import EnteredTeam, Spielplan, draw_spielplan
 from app.api.spiele.schemas import FLPatchSpielDataPayload, FLSpiel, FLSpielListAdapter
-from app.api.spiele.services import find_wiring_refusal, judge_spieltag_occupancy, resolve_bracket
+from app.api.spiele.services import judge_spieltag_occupancy, resolve_bracket
 from app.api.teams.tabelle import DecidedTabelle
 from app.shared.schemas.literals import GRUPPEN_NAMES, FLGruppenNames
 from tests.documents import rules_document
@@ -76,39 +76,6 @@ def saison_of(shape: Shape) -> tuple[FLSpiel, ...]:
     return tuple(FLSpielListAdapter.validate_python([{**raw, "version": 0} for raw in drawn(shape).spiele]))
 
 
-def with_the_slot_cleared(saison: tuple[FLSpiel, ...], spiel_id: Any) -> tuple[FLSpiel, ...]:
-    """`saison` with this fixture stripped of its own sources, so resubmitting them moves them, which is what the rule judges."""
-
-    return tuple(spiel if spiel.id != spiel_id else spiel.model_copy(update={"team1_quelle": None, "team2_quelle": None}) for spiel in saison)
-
-
-class TestTheDrawnWiringIsWiringTheWritePathAccepts:
-    """Run rather than restated: the emitted season judged by the rule an admin's own edit meets."""
-
-    @pytest.mark.parametrize("shape", SHAPES, ids=SHAPE_IDS)
-    def test_no_emitted_spiel_carries_a_wiring_its_own_endpoint_would_refuse(self, shape: Shape):
-        """Wiring the write path refuses is wiring an admin who cleared the slot could never point back at, a group outside the shape's too."""
-
-        number_of_gruppen, _, _ = shape
-        saison = saison_of(shape)
-
-        refused = [
-            (raw["spiel_nr"], refusal.error_code)
-            for raw in drawn(shape).spiele
-            if (
-                refusal := find_wiring_refusal(
-                    raw["_id"],
-                    FLPatchSpielDataPayload.model_validate(spiel_patch_body(raw)),
-                    with_the_slot_cleared(saison, raw["_id"]),
-                    number_of_gruppen=number_of_gruppen,
-                )
-            )
-            is not None
-        ]
-
-        assert refused == []
-
-
 class TestTheDrawnSaisonFieldsNobodyTwiceOnASpieltag:
     """Asked of the shipped judge, not of the pairing the draw happens to have produced."""
 
@@ -119,8 +86,8 @@ class TestTheDrawnSaisonFieldsNobodyTwiceOnASpieltag:
         saison = saison_of(shape)
 
         verdicts = [
-            (raw["spiel_nr"], judge_spieltag_occupancy(raw["_id"], FLPatchSpielDataPayload.model_validate(spiel_patch_body(raw)), saison))
-            for raw in drawn(shape).spiele
+            (raw["spiel_nr"], judge_spieltag_occupancy(stored, FLPatchSpielDataPayload.model_validate(spiel_patch_body(raw)), saison))
+            for raw, stored in zip(drawn(shape).spiele, saison, strict=True)
         ]
 
         assert [nr for nr, verdict in verdicts if verdict.refusal is not None] == []

@@ -2,7 +2,7 @@ from collections.abc import Awaitable, Callable, Mapping
 from typing import Any
 
 from fastapi import APIRouter
-from pymongo import ASCENDING, ReturnDocument
+from pymongo import ASCENDING
 from pymongo.asynchronous.client_session import AsyncClientSession
 
 from app.api.ban_list.services import build_lapsed_bans_filter
@@ -123,8 +123,6 @@ async def sweep_saison_retention(
                     db_filter={"_id": stored["_id"]},
                     update=compose_lapsed_seats_update(kontakte=stored_kontakte, seats=seats),
                     session=session,
-                    expected_version=None,
-                    return_document=ReturnDocument.BEFORE,
                 )
                 # The seats' people leave as a Widerspruch's do.
                 await remove_the_seats_reasons(

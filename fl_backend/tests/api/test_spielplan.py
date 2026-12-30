@@ -565,7 +565,7 @@ RECORDED_EDITS: Mapping[str, RecordedEdit] = {
     "team1.tore": RecordedEdit(why="a goal count standing without a result", gruppe={"team1": {"team_id": ADLER, "tore": 0}}),
     "team2.tore": RecordedEdit(why="the same count on the other side", gruppe={"team2": {"team_id": BIEBER, "tore": 0}}),
     "team1_quelle": RecordedEdit(
-        why="wiring `wiring_unsupported` refuses on a group fixture, and a bracket slot whose wiring an admin cleared",
+        why="wiring no write stores on a group fixture, and a bracket slot whose wiring an admin cleared",
         gruppe={"team1_quelle": {"type": "gruppe", "gruppe": "A", "platz": 1}},
         ko={"team1_quelle": None},
     ),
@@ -618,7 +618,7 @@ class TestASideMovedOffTheSpielplanClosesTheWindow:
     """What the map above cannot state: a pair moved together, and a move no stored field records."""
 
     def test_a_slot_whose_wiring_was_cleared_and_then_filled_is_recorded(self):
-        """The manual pick `find_wiring_refusal` invites, the quelle cleared and the team named: the shape an admin reaches."""
+        """A manual pick as the save stores it: the quelle cleared and the team named."""
 
         picked = {**UNTOUCHED_BRACKET, "team1_quelle": None, "team1": {"team_id": ADLER, "tore": None}}
 

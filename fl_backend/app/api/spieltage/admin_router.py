@@ -2,7 +2,6 @@ from collections.abc import Mapping
 from typing import Any
 
 from fastapi import APIRouter
-from pymongo import ReturnDocument
 from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
 
@@ -14,7 +13,7 @@ from app.api.spieltage.schemas import (
     FLSpieltagAdminResponse,
 )
 from app.api.spieltage.services import find_spieltag_order_refusal, find_spieltag_span_refusal
-from app.core.crud import VERSION_FIELD, anchor_in_db, patch_one_in_db, pull_one_from_db, pull_whole_from_db, refuse, refuse_faults
+from app.core.crud import VERSION_FIELD, anchor_in_db, pull_one_from_db, pull_whole_from_db, refuse, refuse_faults, save_one_in_db
 from app.core.dependencies import (
     DBClient,
     SaisonsCollection,
@@ -169,13 +168,12 @@ async def patch_spieltag(
             ),
         )
 
-        updated_raw = await patch_one_in_db(
+        updated_raw = await save_one_in_db(
             collection=spieltage_collection,
             db_filter={"_id": spieltag_id},
             update={"$set": spieltag_data.model_dump(mode="json", exclude={"version"})},
             expected_version=spieltag_data.version,
             session=session,
-            return_document=ReturnDocument.AFTER,
         )
         await record_act(
             collection=spieltage_collection,

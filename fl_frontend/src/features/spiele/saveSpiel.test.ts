@@ -60,8 +60,6 @@ const SENT_AS_STORED = {
   schiedsrichter: { schiedsrichter_id: "64b000000000000000000006", payment: 25 },
   team1: { team_id: "64b000000000000000000003", tore: 2 },
   team2: { team_id: "64b000000000000000000004", tore: 2 },
-  team1_quelle: { type: "spiel", spiel_nr: 25, ausgang: "sieger" },
-  team2_quelle: { type: "spiel", spiel_nr: 26, ausgang: "sieger" },
   elfmeterschiessen: { team1: 4, team2: 3 },
   sonderereignis: null,
   version: 3,
@@ -168,14 +166,6 @@ describe("the match editor's save", () => {
     await saveSpiel(saving({ time: "18:00:00" }));
 
     expect(state.sent).toEqual([{ ...SENT_AS_STORED, time: "18:00:00", schiedsrichter: { schiedsrichter_id: null, payment: 25 } }]);
-  });
-
-  it("stands a hand-picked club on its side without the side's source, which the bracket would otherwise put back", async () => {
-    await saveSpiel(saving({ team2: PICKED }));
-
-    expect(state.sent).toMatchObject([
-      { team1: SENT_AS_STORED.team1, team1_quelle: SENT_AS_STORED.team1_quelle, team2: { team_id: PICKED, tore: 2 }, team2_quelle: null },
-    ]);
   });
 
   // The note is the one place the person learns the write moved other fixtures.

@@ -3,7 +3,6 @@ from datetime import datetime
 from typing import Any
 
 from bson import ObjectId
-from pymongo import ReturnDocument
 from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
 
@@ -142,12 +141,10 @@ async def write_bericht(
     *,
     spielberichte_collection: AsyncCollection,
     spiel_raw: Mapping[str, Any],
+    # The stored report as the caller read it in `session`, which has judged the form's `version` against it.
     saved: Mapping[str, Any] | None,
     payload: FLSpielberichtBerichtPayload,
     now: datetime,
-    # Required with no default: the `version` the form was served, null where it showed no report, which the caller
-    # has judged against `saved`.
-    version: int | None,
     session: AsyncClientSession,
 ) -> Mapping[str, Any]:
     """The block written whole, created by its first save or replaced, answering the document as it then stands."""
@@ -158,7 +155,7 @@ async def write_bericht(
 
     if saved is None:
         # A first save committing while this one runs conflicts with it on `uniq_spielbericht_spiel_id`, and the
-        # retry reads that save's document, which a null `version` no longer matches.
+        # retry reads that save's document, and the caller refuses the form that showed none.
         await post_one_to_db(
             collection=spielberichte_collection,
             document={
@@ -173,14 +170,11 @@ async def write_bericht(
     if bericht_unchanged(payload, saved["bericht"], sides):
         return saved
 
-    # `AFTER`: the view answers the document as written.
     return await patch_one_in_db(
         collection=spielberichte_collection,
         db_filter={"_id": saved["_id"]},
         update=compose_bericht_update(payload, sides=sides),
-        expected_version=version,
         session=session,
-        return_document=ReturnDocument.AFTER,
     )
 
 

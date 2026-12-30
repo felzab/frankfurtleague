@@ -156,7 +156,6 @@ async def put_spielbericht_bericht(
             saved=saved,
             payload=payload,
             now=germany_now,
-            version=bericht_data.version,
             session=session,
         )
         # `write_bericht` answers `saved` itself where the block already says what the payload says, which writes nothing.

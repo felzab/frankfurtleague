@@ -2,7 +2,6 @@ from collections.abc import Mapping
 from typing import Any
 
 from fastapi import APIRouter, Response, status
-from pymongo import ReturnDocument
 from pymongo.asynchronous.client_session import AsyncClientSession
 
 from app.api.grants.guard import ADMIN_TIER
@@ -58,6 +57,7 @@ from app.core.crud import (
     pull_whole_from_db,
     refuse,
     refuse_faults,
+    save_one_in_db,
     set_inactive_since,
 )
 from app.core.dependencies import (
@@ -295,13 +295,12 @@ async def patch_schiedsrichter(
         looked = compose_look_update(stored=stored, schein_expires_on=schiedsrichter_data.schein_expires_on, by=operator, now=germany_now)
         update, minted = compose_correction_update(stored=stored, payload={**payload, **looked}, payload_email=email, today=today)
 
-        updated_document_raw = await patch_one_in_db(
+        updated_document_raw = await save_one_in_db(
             collection=schiedsrichter_collection,
             db_filter={"_id": schiedsrichter_id},
             update=update,
             expected_version=schiedsrichter_data.version,
             session=session,
-            return_document=ReturnDocument.AFTER,
         )
         version = updated_document_raw[VERSION_FIELD]
         await record_act(collection=schiedsrichter_collection, action="schiedsrichter.changed", record_id=schiedsrichter_id, session=session)
@@ -426,8 +425,6 @@ async def reactivate_schiedsrichter(
             db_filter={"_id": schiedsrichter_id},
             update={"$set": {"inactive_since": None, **minted}},
             session=session,
-            expected_version=None,
-            return_document=ReturnDocument.AFTER,
         )
         await record_act(
             collection=schiedsrichter_collection, action="schiedsrichter.reactivated", record_id=schiedsrichter_id, session=session
@@ -490,8 +487,6 @@ async def resend_confirmation(
             db_filter={"_id": schiedsrichter_id},
             update={"$set": compose_mint_update(today=today)},
             session=session,
-            expected_version=None,
-            return_document=ReturnDocument.AFTER,
         )
         # The address read in-session above, never one the caller read before this request: a save moving it in between
         # would otherwise send the link to the previous mailbox.

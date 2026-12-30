@@ -119,8 +119,6 @@ async def post_confirmation(
         await patch_one_in_db(
             collection=schiedsrichter_collection,
             db_filter={"_id": raw["_id"]},
-            expected_version=None,
-            return_document=False,
             update=compose_confirmation_update(
                 first_name=answer_data.first_name,
                 last_name=answer_data.last_name,

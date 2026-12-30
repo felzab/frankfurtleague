@@ -156,6 +156,12 @@ def stored_spiel(saison_docs: list[dict[str, Any]], nr: int) -> dict[str, Any]:
     return next(doc for doc in saison_docs if doc["spiel_nr"] == nr)
 
 
+def as_judged(saison_docs: list[dict[str, Any]], nr: int) -> FLSpiel:
+    """The stored fixture as the save's judges take it."""
+
+    return FLSpiel.model_validate(stored_spiel(saison_docs, nr))
+
+
 def payload_for(saison_docs: list[dict[str, Any]], nr: int, **overrides: Any) -> FLPatchSpielDataPayload:
     """Everything as stored plus `overrides`, so the default is the no-op edit every occupant rule turns on."""
 
@@ -169,11 +175,9 @@ def eligibility_refusal_for(
 ) -> APIError | tuple[FieldFault, ...]:
     """The gate for a club with no row in the season where it refuses, else each side's fault; `membership` maps a club to its exit day."""
 
-    stored = stored_spiel(saison_docs, nr)
     judged = (
-        ObjectId(stored["_id"]),
+        as_judged(saison_docs, nr),
         payload_for(saison_docs, nr, **overrides),
-        FLSpielListAdapter.validate_python(saison_docs),
         {ObjectId(team_id): membership_of(team_id, disqualified_from) for team_id, disqualified_from in membership.items()},
     )
 
@@ -191,10 +195,8 @@ def eligibility_for(saison_docs: list[dict[str, Any]], nr: int, membership: dict
 
 
 def occupancy_for(saison_docs: list[dict[str, Any]], nr: int, **overrides: Any):
-    stored = stored_spiel(saison_docs, nr)
-
     return judge_spieltag_occupancy(
-        ObjectId(stored["_id"]),
+        as_judged(saison_docs, nr),
         payload_for(saison_docs, nr, **overrides),
         FLSpielListAdapter.validate_python(saison_docs),
     )
@@ -305,13 +307,15 @@ class TestApplyingThePayload:
         assert patched.elfmeterschiessen is not None
         assert patched.elfmeterschiessen.team1 == 4
 
-    def test_the_second_sides_quelle_reaches_the_spiel(self, saison):
-        """Dropped, the save would report success and keep what the fixture held before."""
+    @pytest.mark.parametrize("picked", [team(BIEBER, "Bieber"), None], ids=["another club", "nobody"])
+    def test_a_side_moved_by_hand_loses_its_quelle_and_the_other_keeps_its_own(self, saison, picked):
+        """Kept, the source would put its own club back at the next result, over the administrator's pick."""
 
-        patched = patched_spiel(saison, 30, team2_quelle=sieger(2))
+        wired = [doc if doc["spiel_nr"] != 29 else {**doc, "team1_quelle": sieger(2), "team2_quelle": sieger(1)} for doc in saison]
+        patched = patched_spiel(wired, 29, team1=picked)
 
-        assert patched.team2_quelle is not None
-        assert patched.team2_quelle.model_dump() == sieger(2)
+        assert patched.team1_quelle is None
+        assert patched.team2_quelle is not None and patched.team2_quelle.model_dump() == sieger(1)
 
 
 class TestComposingAForfeit:
@@ -401,12 +405,9 @@ class TestComposingTheBookings:
 
 
 def booking_refusal(saison_docs: list[dict[str, Any]], nr: int, resolved: ResolvedReferences, **overrides: Any) -> tuple[FieldFault, ...]:
-    stored = stored_spiel(saison_docs, nr)
-
     return find_booking_refusal(
-        ObjectId(stored["_id"]),
+        as_judged(saison_docs, nr),
         payload_for(saison_docs, nr, **overrides),
-        FLSpielListAdapter.validate_python(saison_docs),
         resolved,
         RULES,
         today=TODAY,
@@ -747,11 +748,9 @@ class TestEligibility:
         """The gate is its own check: the editor's fieldable predicate asks the faults alone, which a club with no row passes."""
 
         missing: dict[str, str | None] = {team_id: None for team_id in (ADLER, BIEBER, DORNBUSCH)}
-        stored = stored_spiel(saison, 30)
         judged = (
-            ObjectId(stored["_id"]),
+            as_judged(saison, 30),
             payload_for(saison, 30, team1=team(CRONBERG, "Cronberg")),
-            FLSpielListAdapter.validate_python(saison),
             {ObjectId(team_id): membership_of(team_id, departed) for team_id, departed in missing.items()},
         )
 
@@ -1180,12 +1179,7 @@ class TestRemovingATeamFromAPlayedSpiel:
     """`tore` lives inside the side, so emptying it takes the goals and the result collapses; switching keeps them."""
 
     def removal(self, saison_docs, nr, **overrides):
-        stored = stored_spiel(saison_docs, nr)
-        refusal = find_ergebnis_removal_refusal(
-            ObjectId(stored["_id"]),
-            payload_for(saison_docs, nr, **overrides),
-            FLSpielListAdapter.validate_python(saison_docs),
-        )
+        refusal = find_ergebnis_removal_refusal(as_judged(saison_docs, nr), payload_for(saison_docs, nr, **overrides))
 
         return None if refusal is None else refusal.error_code
 
@@ -1399,17 +1393,15 @@ class TestARetiredBookingOnAReopenedSpiel:
         resolved = ResolvedReferences(spielort=BookedSpielort(inactive_since=GROUND_RETIRED_ON))
 
         kept = find_booking_refusal(
-            ObjectId(SPIEL_ID.format(SLOT_NR)),
+            as_judged([reopened_document], SLOT_NR),
             payload_for([reopened_document], SLOT_NR),
-            FLSpielListAdapter.validate_python([reopened_document]),
             resolved,
             RULES,
             today=TODAY,
         )
         newly_booked = find_booking_refusal(
-            ObjectId(SPIEL_ID.format(SLOT_NR)),
+            as_judged([unbooked_document], SLOT_NR),
             payload_for([reopened_document], SLOT_NR),
-            FLSpielListAdapter.validate_python([unbooked_document]),
             resolved,
             RULES,
             today=TODAY,

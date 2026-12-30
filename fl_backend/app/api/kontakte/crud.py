@@ -1,7 +1,6 @@
 from collections.abc import Mapping, Sequence, Set
 from typing import Any
 
-from pymongo import ReturnDocument
 from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
 
@@ -35,8 +34,6 @@ async def clear_seats(
             db_filter={"_id": row["_id"]},
             update=build_clearing_update(seats, confirmations=isinstance(row.get("confirmations"), Mapping)),
             session=session,
-            expected_version=None,
-            return_document=ReturnDocument.BEFORE,
         )
 
 

@@ -142,9 +142,7 @@ export const Code = {
   austritt_before_spielplan: "austritt_before_spielplan",
   payload_refused: "payload_refused",
   body_unreadable: "body_unreadable",
-  wiring_unsupported: "wiring_unsupported",
-  wiring_seed_past_the_opening_round: "wiring_seed_past_the_opening_round",
-  wiring_gruppe_not_run: "wiring_gruppe_not_run",
+  gruppe_sides_fixed: "gruppe_sides_fixed",
   unhandled_crash: "unhandled_crash",
   stored_data_invalid: "stored_data_invalid",
 } as const;
@@ -3758,9 +3756,7 @@ export interface FLPatchSpielDataPayload {
   sonderereignis: FLSonderereignis | null;
   spielort: FLSpielortFieldPayload | null;
   team1: FLSpielTeamFieldPayload | null;
-  team1_quelle: FLSpielQuelle | null;
   team2: FLSpielTeamFieldPayload | null;
-  team2_quelle: FLSpielQuelle | null;
   time: string | null;
   /** @minimum 0 */
   version: number;

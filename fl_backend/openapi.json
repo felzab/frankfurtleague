@@ -176,9 +176,7 @@
           "austritt_before_spielplan",
           "payload_refused",
           "body_unreadable",
-          "wiring_unsupported",
-          "wiring_seed_past_the_opening_round",
-          "wiring_gruppe_not_run",
+          "gruppe_sides_fixed",
           "unhandled_crash",
           "stored_data_invalid"
         ],
@@ -7722,30 +7720,10 @@
               }
             ]
           },
-          "team1_quelle": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/FLSpielQuelle"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "team2": {
             "anyOf": [
               {
                 "$ref": "#/components/schemas/FLSpielTeamFieldPayload"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "team2_quelle": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/FLSpielQuelle"
               },
               {
                 "type": "null"
@@ -7778,8 +7756,6 @@
           "sonderereignis",
           "team1",
           "team2",
-          "team1_quelle",
-          "team2_quelle",
           "elfmeterschiessen",
           "date",
           "time",

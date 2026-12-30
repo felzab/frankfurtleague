@@ -2,7 +2,7 @@ from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from pymongo import ASCENDING, ReturnDocument
+from pymongo import ASCENDING
 from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
 
@@ -172,9 +172,7 @@ async def move_the_grant_in_session(
         db_filter={"_id": grant["_id"]},
         # `$max` rather than `$set`: a grant still waiting keeps its own later date, or the move would cut its wait short.
         update={"$set": {"address": new_address}, "$max": {"effective_from": now}},
-        expected_version=None,
         session=session,
-        return_document=ReturnDocument.BEFORE,
     )
 
 
@@ -235,9 +233,7 @@ async def hand_over_in_session(
         collection=grants_collection,
         db_filter={"_id": grant["_id"]},
         update={"$set": {"admin_tier": OWNER, "effective_from": now}},
-        expected_version=None,
         session=session,
-        return_document=ReturnDocument.BEFORE,
     )
     await record_act(
         collection=grants_collection,

@@ -7,7 +7,6 @@ from http import HTTPStatus
 from typing import Any, Final, Literal
 
 from bson import ObjectId
-from pymongo import ReturnDocument
 from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
 
@@ -197,16 +196,14 @@ async def end_the_change_in_session(
     kind: FLAddressChangeEndKind,
     now: datetime,
     session: AsyncClientSession,
-) -> Mapping[str, Any]:
-    """End one live change, answering it as it stood: the one body every ending runs."""
+) -> None:
+    """End one live change: the one body every ending runs."""
 
-    return await patch_one_in_db(
+    await patch_one_in_db(
         collection=address_changes_collection,
         db_filter={**db_filter, **LIVE_TERMS},
         update=compose_end_update(kind=kind, now=now),
         session=session,
-        expected_version=None,
-        return_document=ReturnDocument.BEFORE,
     )
 
 
@@ -221,11 +218,11 @@ async def replace_the_live_change_in_session(
 ) -> None:
     """End the address's live change, if it has one, for the change taking its place, telling the holders of a holder's."""
 
-    live = await address_changes_collection.find_one(build_address_filter(address), {"_id": 1}, session=session)
+    live = await address_changes_collection.find_one(build_address_filter(address), session=session)
     if live is None:
         return
 
-    ended = await end_the_change_in_session(
+    await end_the_change_in_session(
         address_changes_collection=address_changes_collection,
         db_filter={"_id": live["_id"]},
         kind="replaced",
@@ -233,7 +230,7 @@ async def replace_the_live_change_in_session(
         session=session,
     )
     await tell_the_holders_of_the_end_in_session(
-        ended,
+        live,
         grants_collection=grants_collection,
         outbox_collection=outbox_collection,
         now=now,
@@ -495,8 +492,6 @@ async def move_the_address_in_session(
             db_filter={"_id": holdings.spieler["_id"]},
             update={"$set": {"email": sign_in_identifier(new_address)}},
             session=session,
-            expected_version=None,
-            return_document=ReturnDocument.BEFORE,
         )
 
     for row in holdings.schiedsrichter:
@@ -505,8 +500,6 @@ async def move_the_address_in_session(
             db_filter={"_id": row["_id"]},
             update={"$set": {"kontakt.email": new_address}},
             session=session,
-            expected_version=None,
-            return_document=ReturnDocument.BEFORE,
         )
 
     for row, seats in holdings.seats:
@@ -515,18 +508,11 @@ async def move_the_address_in_session(
             db_filter={"_id": row["_id"]},
             update=_seat_move(seats, new_address),
             session=session,
-            expected_version=None,
-            return_document=ReturnDocument.BEFORE,
         )
 
     for row, seats in holdings.bewerbung_seats:
         await patch_one_in_db(
-            collection=collections.bewerbungen_collection,
-            db_filter={"_id": row["_id"]},
-            update=_seat_move(seats, new_address),
-            session=session,
-            expected_version=None,
-            return_document=ReturnDocument.BEFORE,
+            collection=collections.bewerbungen_collection, db_filter={"_id": row["_id"]}, update=_seat_move(seats, new_address), session=session
         )
 
     for row in holdings.registrierungen:
@@ -689,14 +675,7 @@ async def _move_the_registrierung_in_session(
 async def _patch_the_registrierung(
     registrierungen_collection: AsyncCollection, row: Mapping[str, Any], update: Mapping[str, Any], *, session: AsyncClientSession
 ) -> None:
-    await patch_one_in_db(
-        collection=registrierungen_collection,
-        db_filter={"_id": row["_id"]},
-        update=update,
-        session=session,
-        expected_version=None,
-        return_document=ReturnDocument.BEFORE,
-    )
+    await patch_one_in_db(collection=registrierungen_collection, db_filter={"_id": row["_id"]}, update=update, session=session)
 
 
 def build_erasure_address_change_pipeline(identifier: str) -> list[Mapping[str, Any]]:

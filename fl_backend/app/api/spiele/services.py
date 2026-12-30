@@ -59,7 +59,7 @@ from app.api.spiele.schemas import (
     is_unplayed,
     records_an_absence,
 )
-from app.api.teams.services import LOGO_ID, build_logo_lookup, offered_gruppen
+from app.api.teams.services import LOGO_ID, build_logo_lookup
 from app.api.teams.tabelle import DecidedTabelle, in_the_saison_when_decided
 from app.core.clock import days_after
 from app.core.codes import Code, FieldCode
@@ -932,6 +932,10 @@ def compose_ergebnis(payload: FLPatchSpielDataPayload, rules: FLSaisonRules) -> 
     return ComposedErgebnis(team1_tore=team1_tore, team2_tore=team2_tore, forfeited_by=forfeited_by)
 
 
+def _team_id_of(side: FLSpielTeamFieldPayload | None) -> CustomObjectId | None:
+    return None if side is None else side.team_id
+
+
 def apply_payload_to_spiel(stored: FLSpiel, payload: FLPatchSpielDataPayload, rules: FLSaisonRules, *, now: datetime) -> FLSpiel:
     """The fixture the save and its dry run compose, the forfeit off the season's `rules` and `now` judging it played or to come."""
 
@@ -955,8 +959,9 @@ def apply_payload_to_spiel(stored: FLSpiel, payload: FLPatchSpielDataPayload, ru
             "schiedsrichter": schiedsrichter,
             "team1": _composed_side(payload.team1, result.team1_tore),
             "team2": _composed_side(payload.team2, result.team2_tore),
-            "team1_quelle": payload.team1_quelle,
-            "team2_quelle": payload.team2_quelle,
+            # Another club, or none, is the administrator's own, and with the source kept the next result would put it back.
+            "team1_quelle": stored.team1_quelle if _team_id_of(payload.team1) == _team_id_of(stored.team1) else None,
+            "team2_quelle": stored.team2_quelle if _team_id_of(payload.team2) == _team_id_of(stored.team2) else None,
             "ergebnis": result.ergebnis,
             "elfmeterschiessen": payload.elfmeterschiessen if keeps_elfmeterschiessen else None,
             "sonderereignis": payload.sonderereignis,
@@ -1041,14 +1046,11 @@ def find_ergebnis_before_start_refusal(stored: FLSpiel, patched: FLSpiel, *, sta
 
 
 def find_team_not_in_saison_refusal(
-    spiel_id: CustomObjectId,
+    stored: FLSpiel,
     payload: FLPatchSpielDataPayload,
-    saison: Sequence[FLSpiel],
     membership: Mapping[CustomObjectId, SaisonMembership],
 ) -> APIError | None:
     """`eligibility_team_not_in_saison`: a side newly fielding a club the season holds no row for, so a stored one stays correctable."""
-
-    stored = stored_in_slice(spiel_id, saison)
 
     for submitted, stored_side in ((payload.team1, stored.team1), (payload.team2, stored.team2)):
         if submitted is None or (stored_side is not None and stored_side.team_id == submitted.team_id):
@@ -1061,14 +1063,12 @@ def find_team_not_in_saison_refusal(
 
 
 def find_eligibility_refusal(
-    spiel_id: CustomObjectId,
+    stored: FLSpiel,
     payload: FLPatchSpielDataPayload,
-    saison: Sequence[FLSpiel],
     membership: Mapping[CustomObjectId, SaisonMembership],
 ) -> tuple[FieldFault, ...]:
     """Each side whose club this patch fields past its exit, keyed on the payload's `date`, so an undated fixture is refused."""
 
-    stored = stored_in_slice(spiel_id, saison)
     faults: list[FieldFault] = []
 
     for label, submitted, stored_side in (("team1", payload.team1, stored.team1), ("team2", payload.team2, stored.team2)):
@@ -1199,9 +1199,8 @@ RESOURCE_PATHS: Final[Mapping[Literal["Spielort", "Schiedsrichter"], FieldPath]]
 
 
 def find_booking_refusal(
-    spiel_id: CustomObjectId,
+    stored: FLSpiel,
     payload: FLPatchSpielDataPayload,
-    saison: Sequence[FLSpiel],
     resolved: ResolvedReferences,
     rules: FLSaisonRules,
     *,
@@ -1209,7 +1208,6 @@ def find_booking_refusal(
 ) -> tuple[FieldFault, ...]:
     """Why this patch's venue and referee must be refused, each on its own box, judging only a reference `find_new_bookings` names."""
 
-    stored = stored_in_slice(spiel_id, saison)
     new = find_new_bookings(stored, payload, rules)
 
     def unknown(path: FieldPath, chosen: CustomObjectId | None, row: BookedSpielort | None) -> FieldFault | None:
@@ -1373,10 +1371,8 @@ def _first_clash(*, date: str, time: str, booked: Sequence[BookedSlot]) -> Booke
     return None
 
 
-def find_ergebnis_removal_refusal(spiel_id: CustomObjectId, payload: FLPatchSpielDataPayload, saison: Sequence[FLSpiel]) -> APIError | None:
+def find_ergebnis_removal_refusal(stored: FLSpiel, payload: FLPatchSpielDataPayload) -> APIError | None:
     """Why emptying a side that holds stored goals must be refused."""
-
-    stored = stored_in_slice(spiel_id, saison)
 
     for submitted, stored_side in ((payload.team1, stored.team1), (payload.team2, stored.team2)):
         if submitted is not None or stored_side is None or stored_side.tore is None:
@@ -1561,13 +1557,11 @@ class SpieltagVerdict:
 
 
 def judge_spieltag_occupancy(
-    spiel_id: CustomObjectId,
+    stored: FLSpiel,
     payload: FLPatchSpielDataPayload,
     saison: Sequence[FLSpiel],
 ) -> SpieltagVerdict:
     """Where this payload's teams already stand on the same Spieltag."""
-
-    stored = stored_in_slice(spiel_id, saison)
 
     if payload.team1 is not None and payload.team2 is not None and payload.team1.team_id == payload.team2.team_id:
         return SpieltagVerdict(
@@ -1578,7 +1572,7 @@ def judge_spieltag_occupancy(
     fielded = {side.team_id for side in (payload.team1, payload.team2) if side is not None}
     releases: list[SpieltagRelease] = []
 
-    same_spieltag = (spiel for spiel in saison if spiel.id != spiel_id and spiel.spieltag_id == stored.spieltag_id)
+    same_spieltag = (spiel for spiel in saison if spiel.id != stored.id and spiel.spieltag_id == stored.spieltag_id)
 
     # Sorted, so a refusal names the earliest offending fixture and two runs plan the same releases.
     for other in sorted(same_spieltag, key=lambda spiel: spiel.spiel_nr):
@@ -1647,94 +1641,16 @@ def _quelle_key(quelle: FLSpielQuelle) -> tuple[Any, ...]:
     return ("gruppe", quelle.gruppe, quelle.platz)
 
 
-def _wiring_refusal() -> APIError:
-    """One code for every shape with the same repair -- the season moved under the page, so reload."""
+def find_gruppe_sides_refusal(stored: FLSpiel, payload: FLPatchSpielDataPayload) -> APIError | None:
+    """A group fixture's clubs are the draw's: another one, or none, would count the fixture in another group's table or in none."""
 
-    return APIError(HTTPStatus.CONFLICT, Code.WIRING_UNSUPPORTED)
-
-
-def find_wiring_refusal(
-    spiel_id: CustomObjectId,
-    payload: FLPatchSpielDataPayload,
-    saison: Sequence[FLSpiel],
-    *,
-    # No default: a caller that forgot it would accept a slot wired to a group the season does not run.
-    number_of_gruppen: int,
-) -> APIError | None:
-    """Why this patch's bracket wiring must be refused -- the write path only."""
-
-    stored = stored_in_slice(spiel_id, saison)
-
-    # A group fixture's clubs are the draw's, sent back as stored: another club, or none, would file the fixture under
-    # another group or under none, and the table reads a fixture only where both its clubs share a group.
-    if stored.saison_phase == "gruppenphase" and any(
-        (submitted.team_id if submitted is not None else None) != (kept.team_id if kept is not None else None)
-        for submitted, kept in ((payload.team1, stored.team1), (payload.team2, stored.team2))
+    if stored.saison_phase != "gruppenphase" or (_team_id_of(payload.team1), _team_id_of(payload.team2)) == (
+        _team_id_of(stored.team1),
+        _team_id_of(stored.team2),
     ):
-        return _wiring_refusal()
+        return None
 
-    by_nr = {spiel.spiel_nr: spiel for spiel in saison}
-    used = {
-        _quelle_key(quelle)
-        for spiel in saison
-        if spiel.id != spiel_id
-        for quelle in (spiel.team1_quelle, spiel.team2_quelle)
-        if quelle is not None
-    }
-
-    sides = (
-        ("team1", payload.team1, payload.team1_quelle, stored.team1_quelle),
-        ("team2", payload.team2, payload.team2_quelle, stored.team2_quelle),
-    )
-
-    # A source this payload keeps still holds, so the other side cannot point at it, seeded before the loop so the answer
-    # does not depend on which side the admin moved.
-    used |= {_quelle_key(quelle) for _, _, quelle, stored_quelle in sides if quelle is not None and quelle == stored_quelle}
-
-    opening_round_rank = _opening_round_rank(saison)
-
-    for _, _, quelle, stored_quelle in sides:
-        # The payload replaces the fixture wholesale, so a rule reading it alone would latch every
-        # later edit of a fixture already wired this way.
-        if quelle is None or quelle == stored_quelle:
-            continue
-
-        if stored.saison_phase == "gruppenphase":
-            return _wiring_refusal()
-
-        if isinstance(quelle, FLSpielQuelleSpiel):
-            source = by_nr.get(quelle.spiel_nr)
-            if source is None:
-                return _wiring_refusal()
-            if source.saison_phase == "gruppenphase":
-                return _wiring_refusal()
-            if PHASE_RANK[source.saison_phase] >= PHASE_RANK[stored.saison_phase]:
-                return _wiring_refusal()
-
-        # Before the round check, as a dangling `spiel_nr` is judged before its phase: whether the
-        # season runs the group at all comes first, whichever round the slot is in.
-        if isinstance(quelle, FLSpielQuelleGruppe) and quelle.gruppe not in offered_gruppen(number_of_gruppen):
-            return APIError(HTTPStatus.CONFLICT, Code.WIRING_GRUPPE_NOT_RUN)
-
-        if isinstance(quelle, FLSpielQuelleGruppe) and opening_round_rank is not None and opening_round_rank < PHASE_RANK[stored.saison_phase]:
-            return APIError(HTTPStatus.CONFLICT, Code.WIRING_SEED_PAST_THE_OPENING_ROUND)
-
-        key = _quelle_key(quelle)
-        if key in used:
-            return _wiring_refusal()
-        used.add(key)
-
-    for label, team, quelle, _ in sides:
-        if quelle is None:
-            continue
-
-        stored_team = stored.team1 if label == "team1" else stored.team2
-        stored_id = stored_team.team_id if stored_team is not None else None
-        submitted_id = team.team_id if team is not None else None
-        if stored_id != submitted_id:
-            return _wiring_refusal()
-
-    return None
+    return APIError(HTTPStatus.CONFLICT, Code.GRUPPE_SIDES_FIXED)
 
 
 def _mail_ergebnis_of(spiel: FLSpielCommon) -> FLSpielMailErgebnis | None:

@@ -5,7 +5,6 @@ from http import HTTPStatus
 from typing import Any, Final, Literal
 
 from fastapi import APIRouter, status
-from pymongo import ReturnDocument
 from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.collection import AsyncCollection
 
@@ -263,21 +262,11 @@ async def patch_spieler_saison(
         # A part left as stored is not written. The sum above judged both, on reads this transaction's writes conflict with.
         if any(person_raw.get(field) != value for field, value in person_part.items()):
             person_raw = await patch_one_in_db(
-                collection=spieler_collection,
-                db_filter=person_filter,
-                update={"$set": person_part},
-                expected_version=None,
-                session=session,
-                return_document=ReturnDocument.AFTER,
+                collection=spieler_collection, db_filter=person_filter, update={"$set": person_part}, session=session
             )
         if moves_the_row:
             row_raw = await patch_one_in_db(
-                collection=saison_spieler_collection,
-                db_filter=row_filter,
-                update={"$set": row_part},
-                expected_version=None,
-                session=session,
-                return_document=ReturnDocument.AFTER,
+                collection=saison_spieler_collection, db_filter=row_filter, update={"$set": row_part}, session=session
             )
         await record_act(
             collection=saison_spieler_collection, action="spieler.changed", record_id=spieler_id, saison_id=saison_id, session=session
