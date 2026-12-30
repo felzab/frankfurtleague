@@ -193,24 +193,16 @@ function Text({ sections, boxed = false }: { sections: ReturnType<typeof identif
   );
 }
 
-/** A text's sections, parted by space alone, each block of words at a line's measure and a table across the column. */
+/** A short text's sections, parted by space alone, each block of words at a line's measure and a table across the column. */
 export function Prose({ sections }: { sections: ReadonlyArray<ProseSection> }) {
   return <Text sections={identified(sections)} />;
 }
 
 /**
- * A long text's page, its column of 43.5 rem past the 39.25-rem line of running text, since the retention table
- * takes its table form only from 42 rem of its box.
+ * A long text's page, its contents list beside it. Its column of 43.5 rem is past the 39.25-rem line of running text,
+ * since the retention table takes its table form only from 42 rem of its box.
  */
-export function ReadingPage({
-  sections,
-  boxed,
-  ...head
-}: {
-  sections: ReadonlyArray<ProseSection>;
-  /** Each section in a box of its own, for a text its reader works by and looks one thing up in, such as a guide. */
-  boxed?: boolean;
-} & ComponentProps<typeof PageHead>) {
+export function ReadingPage({ sections, ...head }: { sections: ReadonlyArray<ProseSection> } & ComponentProps<typeof PageHead>) {
   const text = identified(sections);
   return (
     <ClassicPage width="frame">
@@ -220,7 +212,7 @@ export function ReadingPage({
         <Contents entries={text.map(({ id, heading }) => ({ id, title: heading }))} />
         <Text
           sections={text}
-          boxed={boxed}
+          boxed
         />
       </div>
     </ClassicPage>

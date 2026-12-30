@@ -56,8 +56,10 @@ export default function PrivacyNoticePage() {
       blocks: [
         {
           kind: "placed",
+ flush: true,
           part: (
             <Table
+bare
               label={retention.heading}
               nameLabel={retention.nameLabel}
               columns={[

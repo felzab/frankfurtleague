@@ -225,7 +225,7 @@ const table = tv({
         head: "px-4 @max-2xl:sr-only",
         row: "@max-2xl:grid @max-2xl:gap-2 @max-2xl:px-4 @max-2xl:py-3",
         name: "w-auto px-4 py-3 align-top @max-2xl:col-start-1 @max-2xl:px-0 @max-2xl:py-0 @max-2xl:font-semibold",
-        cell: "px-4 py-3 align-top whitespace-normal @max-2xl:col-start-1 @max-2xl:grid @max-2xl:grid-cols-[4rem_minmax(0,1fr)] @max-2xl:gap-x-3 @max-2xl:px-0 @max-2xl:py-0",
+        cell: "px-4 py-3 align-top whitespace-normal @max-2xl:col-start-1 @max-2xl:grid @max-2xl:grid-cols-[4rem_minmax(0,1fr)] @max-2xl:gap-x-3 @max-2xl:px-0 @max-2xl:py-0 @max-2xl:text-start",
         label: "text-xs text-fg-muted @2xl:hidden",
       },
     },

@@ -18,7 +18,6 @@ export default function SpielerGuidePage() {
       title={ROUTES.guideSpieler.title}
       lead={[lead]}
       act={<PrintButton />}
-      boxed
       sections={[
         {
           heading: join.heading,

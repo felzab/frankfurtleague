@@ -35,8 +35,10 @@ export default function SpielordnungPage() {
           blocks: [
             {
               kind: "placed",
+ flush: true,
               part: (
                 <Table
+bare
                   label={scoring.heading}
                   nameLabel={scoring.ergebnis}
                   columns={[{ key: "points", label: scoring.punkte, figures: true, width: "count" }]}
@@ -47,7 +49,7 @@ export default function SpielordnungPage() {
                   }))}
                   // Its rows are fixed, so this state never shows; every table names one.
                   empty={{ kind: "none", plural: scoring.punkte }}
-                  stack
+                  prose
                 />
               ),
             },

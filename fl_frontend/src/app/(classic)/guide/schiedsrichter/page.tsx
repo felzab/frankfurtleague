@@ -21,7 +21,6 @@ export default function SchiedsrichterGuidePage() {
       title={ROUTES.guideSchiedsrichter.title}
       lead={[lead]}
       act={<PrintButton />}
-      boxed
       sections={[
         overviewSection(overview),
         {
