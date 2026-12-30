@@ -8,7 +8,7 @@ rest up when a question needs them.
 1. **[`README.md`](../README.md)**: what the project is, how it is built and how to run it.
 2. **This page**: where each answer lives.
 3. **The overview of the surface you will touch**: [frontend](frontend/overview.md),
-   [backend](backend/overview.md) or [operations](ops/overview.md).
+   [backend](backend/overview.md) or [operations](ops/spec.md).
 
 ## Look up, do not read through
 

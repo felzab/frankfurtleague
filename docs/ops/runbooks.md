@@ -1,43 +1,52 @@
 # Ops — runbooks
 
-**Purpose:** the recurring procedures that are run rather than read, and the operational facts no
-file in this repository states
+What to do, step by step, for whoever runs the site. What the pieces are is in [`spec.md`](spec.md).
+A section keeps its number for good, since scripts print some, so a few are missing.
 
-The services, scripts and gate scopes these procedures rest on are [`spec.md`](spec.md)'s.
+## Which procedure
 
-**A section keeps its number for good**, so a gap in the run below is a number no procedure holds:
-renumbering would repoint every citation of a section, the scripts' own messages among them.
+### When something fails
 
-| Section                                                                                                                       | Answers                                                                   |
-| ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| [1. Deploying a build, and going back to an earlier one](#1-deploying-a-build-and-going-back-to-an-earlier-one)               | What a deploy does, each way it ends, and how to go back by hand          |
-| [2. Before deploying a change to a stored shape or an index](#2-before-deploying-a-change-to-a-stored-shape-or-an-index)      | The order a shape or index change runs in, then the read-back             |
-| [3. Granting or revoking admin access](#3-granting-or-revoking-admin-access)                                                  | Who can sign in, and what revoking actually ends                          |
-| [4. When the application queue has been flooded](#4-when-the-application-queue-has-been-flooded)                              | What the triage page still shows, and what stops new rows                 |
-| [5. When somebody asks for their data, or asks us to change it](#5-when-somebody-asks-for-their-data-or-asks-us-to-change-it) | Where each role's data is read, and how a request is answered             |
-| [6. When personal data has been exposed](#6-when-personal-data-has-been-exposed)                                              | The authority, the clock, and what the logs can establish                 |
-| [7. The journal's age limit](#7-the-journals-age-limit)                                                                       | The host drop-ins that bound every log line, and how to read one          |
-| [9. Checking that the hourly passes have run](#9-checking-that-the-hourly-passes-have-run)                                    | What answers each, what each answer means, and the owner's one-time steps |
-| [10. The mail provider's dashboard](#10-the-mail-providers-dashboard)                                                         | The steps no code can carry, and what breaks without them                 |
-| [13. After a restore from a snapshot](#13-after-a-restore-from-a-snapshot)                                                    | Who is re-erased, and what the restore took the record of                 |
-| [14. The `auth` database's indexes](#14-the-auth-databases-indexes)                                                           | What builds them, and what a boot that could not leaves                   |
-| [15. When a sign-in code does not arrive](#15-when-a-sign-in-code-does-not-arrive)                                            | What the person cannot tell apart, and the line that can                  |
-| [16. The secret files](#16-the-secret-files)                                                                                  | What each holds, and how each machine makes its own                       |
-| [17. When a sign-in answers too many tries](#17-when-a-sign-in-answers-too-many-tries)                                        | Which limit it met, when each lifts, and what lifting the cap costs       |
-| [18. A Dependabot pull request or alert](#18-a-dependabot-pull-request-or-alert)                                              | What each asks of the owner, and each hand step                           |
-| [19. The database's storage alert](#19-the-databases-storage-alert)                                                           | What fills the tier unseen, and the alert that shows it                   |
-| [20. After a hand edit in MongoDB](#20-after-a-hand-edit-in-mongodb)                                                          | What a hand edit leaves cached, and for how long                          |
-| [21. The repository's settings](#21-the-repositorys-settings)                                                                 | What must be true in GitHub's settings, and why                           |
-| [22. When a monitor alerts](#22-when-a-monitor-alerts)                                                                        | Which service failed, its lines, and when a restart is the step           |
-| [23. A sitting against the cluster](#23-a-sitting-against-the-cluster)                                                        | The temporary way in from the owner's machine, and its closing            |
-| [24. Setting up a server and its accounts](#24-setting-up-a-server-and-its-accounts)                                          | The once-only steps of a new server, and the checks that then hold        |
-| [25. The providers' storage periods](#25-the-providers-storage-periods)                                                       | Where each provider's period is read, once a year                         |
-| [26. When the league ends](#26-when-the-league-ends)                                                                          | What to delete once no season follows                                     |
-| [27. When the board or the organisers change](#27-when-the-board-or-the-organisers-change)                                    | What to edit, from which source, and how it goes live                     |
-| [28. Ending the league's WhatsApp contact with a person](#28-ending-the-leagues-whatsapp-contact-with-a-person)               | When an organiser stops writing to a person and removes them from groups  |
-| [29. Match pictures, and taking a picture down](#29-match-pictures-and-taking-a-picture-down)                                 | Whom a match picture may show, and how a reported or illegal picture goes |
-| [30. Adding a contact to their Gruppe's WhatsApp group](#30-adding-a-contact-to-their-gruppes-whatsapp-group)                 | When an administrator adds a contact to their Gruppe's group              |
-| [31. When the contract changes](#31-when-the-contract-changes)                                                                | How a new version of the agreement is compared with the site              |
+- [22. When a monitor alerts](#22-when-a-monitor-alerts)
+- [15. When a sign-in code does not arrive](#15-when-a-sign-in-code-does-not-arrive)
+- [17. When a sign-in answers too many tries](#17-when-a-sign-in-answers-too-many-tries)
+- [4. When the application queue has been flooded](#4-when-the-application-queue-has-been-flooded)
+- [6. When personal data has been exposed](#6-when-personal-data-has-been-exposed)
+- [13. After a restore from a snapshot](#13-after-a-restore-from-a-snapshot)
+
+### When somebody writes or leaves
+
+- [5. When somebody asks for their data, or asks us to change it](#5-when-somebody-asks-for-their-data-or-asks-us-to-change-it)
+- [28. Ending the league's WhatsApp contact with a person](#28-ending-the-leagues-whatsapp-contact-with-a-person)
+- [29. Match pictures, and taking a picture down](#29-match-pictures-and-taking-a-picture-down)
+- [30. Adding a contact to their Gruppe's WhatsApp group](#30-adding-a-contact-to-their-gruppes-whatsapp-group)
+- [3. Granting or revoking admin access](#3-granting-or-revoking-admin-access)
+- [27. When the board or the organisers change](#27-when-the-board-or-the-organisers-change)
+
+### Before and after a change
+
+- [1. Deploying a build, and going back to an earlier one](#1-deploying-a-build-and-going-back-to-an-earlier-one)
+- [2. Before deploying a change to a stored shape or an index](#2-before-deploying-a-change-to-a-stored-shape-or-an-index)
+- [20. After a hand edit in MongoDB](#20-after-a-hand-edit-in-mongodb)
+- [23. A sitting against the cluster](#23-a-sitting-against-the-cluster)
+- [31. When the contract changes](#31-when-the-contract-changes)
+
+### From time to time
+
+- [9. Checking that the hourly passes have run](#9-checking-that-the-hourly-passes-have-run)
+- [18. A Dependabot pull request or alert](#18-a-dependabot-pull-request-or-alert)
+- [19. The database's storage alert](#19-the-databases-storage-alert)
+- [25. The providers' storage periods](#25-the-providers-storage-periods)
+- [7. The journal's age limit](#7-the-journals-age-limit)
+
+### Once, or to look up
+
+- [24. Setting up a server and its accounts](#24-setting-up-a-server-and-its-accounts)
+- [10. The mail provider's dashboard](#10-the-mail-providers-dashboard)
+- [14. The `auth` database's indexes](#14-the-auth-databases-indexes)
+- [16. The secret files](#16-the-secret-files)
+- [21. The repository's settings](#21-the-repositorys-settings)
+- [26. When the league ends](#26-when-the-league-ends)
 
 ---
 
@@ -481,316 +490,160 @@ spread across many networks.
 
 ## 5. When somebody asks for their data, or asks us to change it
 
-Access, rectification, objection, restriction and portability all arrive the same way and are
-answered by one person by hand. The withdrawal of a consent is the person's own write on their
-account page, or, where they ask by mail, an administrator's entry of it on „Widerrufe“ (below).
-Erasure has its own mechanisms and is
-[`../datenschutz.md`](../datenschutz.md#5-erasure-reaches-everyone-who-asks)'s; everything else is
-this section.
+A request comes by mail to the league's address. The mail thread is its record, since nothing on the
+site records a request.
 
-**Every request by mail arrives in the league's mailbox**, whichever league address it was sent to;
-the notice and every message name `fl_frontend/src/core/brand.ts :: KONTAKT_EMAIL`. The mailbox is
-at Google Workspace, which a board member reads and which passes each message on to a member of the
-association ([`../datenschutz.md`](../datenschutz.md#7-processors-and-third-parties)). There is no
-ticket system: the mail thread is the record, and the action log records the writes you make rather
-than the request that asked for them. **Once its matter is closed, delete the thread from the
-league's mailbox by hand, the copies passed on to a member of the association from that member's,
-and the matter's conversation on WhatsApp, Instagram or Threads where it has one**, as the published
-notice promises: no setting deletes the league's mail or its messages there. **Every other message
-the league exchanges, by mail or on WhatsApp, Instagram or Threads, one to one or in a WhatsApp
-group, is deleted the same way once its matter is closed**, by whoever holds it; an organiser
-deletes a WhatsApp chat's messages on their own phone.
+**First: who is asking, and in which role?** Each role's data lies elsewhere, and one person may
+hold several. **Say in the first reply when it will take longer**, and tell the person where the
+answer waits for the Datenschutzexperte.
 
-**Establish who is asking and in which role, because the data sits somewhere different for each.**
-One person can hold several: a pupil may also referee, and a contact person can be both.
+**Last: delete the thread**, once the matter is closed: in the league's mailbox, in that of a member
+it was passed on to, and any conversation about it on WhatsApp, Instagram or Threads. No setting
+does it, and the published notice promises it, for every other finished conversation too.
 
-Where each role's data is read:
+| The person wants                                | Go to                                                                                                        |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| to know what the league holds                   | [Answering what is held](#answering-what-is-held)                                                            |
+| something corrected                             | [Correcting an entry](#correcting-an-entry)                                                                  |
+| to sign in with another address                 | [Changing an address](#changing-an-address)                                                                  |
+| their name, photos or WhatsApp withdrawn        | [Entering a withdrawal](#entering-a-withdrawal)                                                              |
+| to be deleted                                   | [Deleting a person](#deleting-a-person)                                                                      |
+| no longer to be a team's contact                | [Taking a contact off a seat](#taking-a-contact-off-a-seat)                                                  |
+| to object, to restrict, or their data as a file | Answer in writing what is held, why, and what you did. A restriction the league agrees to is a deletion here |
 
-- **Pupil.**
-  - `/admin/saisons/{saison}/spieler/{spieler}`, in each season the person holds a squad row. Its
-    section „Foto“ shows their own photo, or the default picture where they have none. The answer
-    includes their own photo, which opens large from the pupil's row on the team's public page. The
-    day the league released them (`saison_spieler.released_on`) stands on no page: a read-only query
-    on their row finds it, run with `mongosh --file`
-    ([section 23](#23-a-sitting-against-the-cluster)).
-  - A registration still awaiting its team, which no page of the administration lists: a read-only
-    query on `registrierungen.email` finds it, run with `mongosh --file`
-    ([section 23](#23-a-sitting-against-the-cluster)).
-  - Every match report entry naming them, a goal or a card with its colour and its minute
-    (`spielberichte.bericht.scorers.spieler_id`, `spielberichte.bericht.cards.spieler_id`). No page
-    lists these by person; a read-only query on those two fields finds them, run with
-    `mongosh --file` ([section 23](#23-a-sitting-against-the-cluster)).
-  - Every remark describing them by shirt number (`spielberichte.bericht.remarks`), which their
-    erasure does not reach and which stands until the season-end strip. Read it in the reports on
-    their team's fixtures of each season they played for it, against their number then.
-- **Referee.**
-  - `/admin/schiedsrichter/{schiedsrichter_id}`, and every fixture booked to them.
-  - A fixture confirmation row for every fixture they were booked on and asked about
-    (`spielbestaetigungen.party.schiedsrichter_id`). No page renders it; a read-only query on that
-    field finds it, run with `mongosh --file` ([section 23](#23-a-sitting-against-the-cluster)).
-  - The remarks, until the season-end strip, of every report on a fixture booked to them
-    (`spiele.schiedsrichter.schiedsrichter_id`), which a referee booked before them may have
-    written. A report names no writer, and its page shows it to the referee booked now alone, so a
-    read-only query on that field finds them whole. A report they wrote on a fixture booked to
-    somebody else since is found by no field.
-- **Contact person.**
-  - `/admin/saisons/{saison}/teams/{team_id}` for the season's seats, and
-    `/admin/saisons/{saison}/bewerbungen/{bewerbung_id}` for the application it was collected on.
-  - The fixture confirmations their seats were asked, which no page renders either (below).
-  - The signed contract, on paper, which the league's management keeps.
-- **Administrator.**
-  - The sign-in store: the `auth` database, holding the address, the sessions, the sign-in codes and
-    the passkey.
-  - Their address on every log row they wrote (`action_log.by`, `/admin/log`), and on a grant's row
-    as the grantee (`action_log.label`).
-  - The grants: their own in `grants`, and each notice naming them still owed in `outbox`
-    (`data.address`). A read-only query on those fields finds them, run with `mongosh --file`
-    ([section 23](#23-a-sitting-against-the-cluster)).
-  - Their address on each referee row whose licence they looked at
-    (`schiedsrichter.schein_seen_by`), until that licence has run out. The referee editor's
-    „Gesehen“ shows it, and a read-only query on that field finds them all, run with
-    `mongosh --file` ([section 23](#23-a-sitting-against-the-cluster)).
-- **Anyone else.**
-  - The `auth` database's `verification` collection, which holds the address of whoever typed it
-    into the sign-in form until the retention index removes the row (§14).
-  - A pending address change someone typed it into as the new address (`address_changes.email`),
-    found as the holder of a pending new address below.
-  - An open report of a picture they gave it with, on that report's page under „Meldungen“
-    ([section 29](#29-match-pictures-and-taking-a-picture-down)).
+### Answering what is held
 
-**Whatever the role, the answer includes the match pictures a person is recognisable in**, on the
-pages of their matches. Nothing stores who is in one.
+There is no export: put together what these places show, with a read-only query, run by
+`mongosh --file` ([section 23](#23-a-sitting-against-the-cluster)), where a field is named.
 
-**Whatever the role, a pending change of their address and its owed notices are read apart.** The
-address tool, `/admin/address-changes`, lists every running change with its new address, a holder's
-to the owner alone; the editors show only that a change waits. A notice an ended change still owes
-either address sits in `outbox` (`to`); no page renders it, and a read-only query on that field
-finds it, run with `mongosh --file` ([section 23](#23-a-sitting-against-the-cluster)).
+- **A pupil**
+  - `/admin/saisons/{saison}/spieler/{spieler}`, in each season they stand in, their photo included.
+  - The day the league released them: `saison_spieler.released_on`.
+  - A registration still waiting for its team: `registrierungen.email`.
+  - Goals and cards: `spielberichte.bericht.scorers.spieler_id` and
+    `spielberichte.bericht.cards.spieler_id`.
+  - Remarks in the reports of their matches that name their shirt number, until the season's end
+    clears them. An erasure does not reach these.
+- **A referee**
+  - `/admin/schiedsrichter/{schiedsrichter_id}`, and each match booked to them.
+  - Their answers about matches: `spielbestaetigungen.party.schiedsrichter_id`.
+  - Remarks in the reports of those matches, found by `spiele.schiedsrichter.schiedsrichter_id`.
+- **A contact person**
+  - The team's page of the season and the application they were named on.
+  - Their team's answers about matches in each season they hold a seat in:
+    `spielbestaetigungen.saison_id`, `party.team_id` and `answer.by.seat`. An answer names the seat
+    and never the person. Once the season's contacts are cleared, nothing there leads to anybody.
+  - The signed contract, on paper, with the league's management.
+- **An administrator**
+  - `/admin/log`: what they did by its filter, and what was done to their access by its search.
+  - Their access in `grants`, and mails about it still waiting: `outbox.data.address`.
+  - Licences they looked at: `schiedsrichter.schein_seen_by`.
+- **Everybody**
+  - Match pictures they can be recognised in. Nothing records who is in one.
+  - The sign-in's database `auth`, for whoever has signed in once: `user` by its `email` in lower
+    case, `session` and `passkey` by its `userId`, and `verification`, where an address stands that
+    somebody only typed into the sign-in.
+  - A running change of their address: `/admin/address-changes`, a holder's shown to the owner
+    alone, and its mails still waiting: `outbox.to`.
+  - A picture they reported, on that report's page, and a ban on `/admin/ban-list`: its reason, its
+    day and its last day.
 
-**Anybody who has signed in is in the sign-in store too, and no erasure leaves their account
-behind.** A person's first sign-in writes their `user` row and a session in the `auth` database,
-whatever their role. Their own deletion and an administrator's erasure delete the account with the
-records; after any other erasure the account sweep deletes it within the hour once nothing
-references the address ([section 9](#9-checking-that-the-hourly-passes-have-run)), a barred
-address's included. While a record still references a barred address, its person cannot sign in to
-delete it, so an administrator's erasure on their request is what deletes it. Read the store for an
-access request: the `user` row whose `email` is the address as the sign-in box folds it, in lower
-case (`fl_frontend/src/core/emailAddress.ts :: asSignInIdentifier`), and the `session` and `passkey`
-rows whose `userId` is that row's `_id`.
+**Send** the categories and the values, where each came from, who receives them, how long each is
+kept ([`../datenschutz.md`](../datenschutz.md#3-the-processing-activities), its
+[periods](../datenschutz.md#6-retention-is-bounded-where-a-bound-was-chosen) and its
+[processors](../datenschutz.md#7-processors-and-third-parties)), and the address of the supervisory
+authority. For the standing text point to `/datenschutz`.
 
-**A contact person's fixture confirmations are found from the seats they hold.** A seat's answer
-stores neither the address nor a name, only the seat it came from (`answer.by.seat`) beside the
-reason typed from it (`answer.reason`). Their seats' answers are their club's rows of each season in
-which they hold a seat now (`saison_id`, `party.team_id`, `answer.by.seat`), read beside that
-season's contact block, which says whose seat it is; a row records the seat and never its holder, so
-an answer given before they took the seat reads alike, and an erasure or a Widerspruch of an earlier
-holder took the reasons typed from the seat. Send the fixture, the answer, its day and the reason.
-**Once the season's contact block is cleared, its rows keep the answers alone**: the reasons go with
-the block
-([`../datenschutz.md`](../datenschutz.md#6-retention-is-bounded-where-a-bound-was-chosen)), so an
-answer for that season names nobody to send.
+### Correcting an entry
 
-`/admin/log` holds no person's name or address but an administrator's and a grantee's, so it answers
-those two people's requests alone: the who filter finds the rows they wrote (`action_log.by`), and
-the search over `label` the rows naming them as grantee, the one way to a person who wrote no row,
-whom the who filter does not offer. Each of its rows is gone twelve months after the act it
-recorded, which is the period an answer gives for it.
+It is an ordinary edit on the pages above. Four things to know:
 
-**There is no export route, so an access request is answered by composing what those pages show.**
-Send the categories, the values, where each came from, who receives them
-([`../datenschutz.md`](../datenschutz.md#3-the-processing-activities)'s recipients and its
-[processor list](../datenschutz.md#7-processors-and-third-parties)), how long they are kept, and the
-address for a complaint to the supervisory authority. Point at the published notice at
-`/datenschutz` for the standing text rather than restating it in the mail.
+- A club's new name shows on the matches of every season not yet past, a referee's on all of them.
+- A contact of a past season or a departed team can be edited on no page. The owner corrects it in
+  the database ([section 23](#23-a-sitting-against-the-cluster), then
+  [section 20](#20-after-a-hand-edit-in-mongodb)).
+- An address is no ordinary entry, since it decides who can sign in: see below.
+- What somebody wants deleted is not corrected but deleted.
 
-**A ban is read on its own list.** `/admin/ban-list` shows each barred address, and an answer says
-the row's reason, its day and the last season it covers.
+### Changing an address
 
-**How long a record is kept is answered by its own clock rather than by hand**, as
-[`../datenschutz.md`](../datenschutz.md#6-retention-is-bounded-where-a-bound-was-chosen) gives each.
+**Whoever can still sign in does it themselves**: Konto, „Anmeldung“, box „E-Mail-Adresse“, with a
+code from the old mailbox and one from the new. Never start it for them, since a mail does not prove
+who sent it. A change moves everything at the address at once: squad rows, confirmed seats and
+referee rows, registrations, access and an open report of a picture.
 
-**A rectification is the ordinary admin edit**, made on the page above. Two carry a trap worth
-reading before you save: a club's new name shows on the matches of every season that is not `past`
-([`../glossary.md`](../glossary.md#team)), and a referee's on every season's, a referee not being
-season-scoped. A contact seat on a row whose season has ended or whose club has left it takes no
-edit, since the contacts editor refuses such a row. The owner corrects such a seat by a hand write
-in [a sitting against the cluster](#23-a-sitting-against-the-cluster), which reaches the site as
-[section 20](#20-after-a-hand-edit-in-mongodb) says; its address moves only as the next paragraph
-says. An erasure is no rectification: it deletes what the person asked to have corrected.
+**The old mailbox is gone.** Only then an administrator starts the change, and it hands the records
+to a mailbox the old one never agreed to. So:
 
-**An email address is not an ordinary rectification: it is who can sign in as the person.** A change
-of an address moves, in one step, every pupil row, confirmed referee row, confirmed contact seat,
-registration and grant the address holds, and an open report of a picture, so one sign-in stays
-whole.
+1. **Make sure who is asking, by a way the league knows already**, never by answering the mail:
+   - a pupil: a confirmed contact person of their team writes from their own confirmed address;
+   - a referee: call the number on their record, or ask them at a match;
+   - a contact person: another confirmed one of the same team and season writes.
 
-- **The person can still sign in.** Point them to Konto's „Anmeldung“ page, `/account/signin`, and
-  its box „E-Mail-Adresse“. They type the new address, press „Code senden“, an administrator
-  touching a passkey first, and enter the code mailed to the address on file and then the one mailed
-  to the new address. The change takes effect at once, signs out every other device and is told to
-  every holder of access where the person holds one. Never start a change for a person who can sign
-  in: a request arriving by mail proves nothing about who sent it.
-- **The address on file is gone**: the school or the provider says the mailbox was deleted. This is
-  the one route on which the league hands records to a new mailbox without the old one's consent, so
-  establish who is asking through a channel the league already holds and the request did not arrive
-  through, never by replying to the requesting mail: for a pupil, a confirmed contact person of
-  their current team, the Trainer or the Ansprechperson on the season row, confirming in writing
-  from their own confirmed address; for a referee, a call to the telephone number on their record,
-  or in person at a fixture; for a contact person, an Ansprechperson, a Stellvertretung or a
-  Trainer, another confirmed contact person of the same season row, confirming in writing from their
-  own confirmed address. Where none of the three is possible, refuse and say why. Then start the
-  change in the address tool, which asks for the two addresses alone. The new address confirms by
-  link within `fl_backend/app/shared/schemas/bounds.py :: ADDRESS_CHANGE_VALID_HOURS` hours, and the
-  change takes effect `:: ADDRESS_CHANGE_WAITING_PERIOD_DAYS` days later, judged again then: nothing
-  left to move ends it, and so does any entry naming the new address, confirmed or not, a grant
-  among them, a holder's change taking the next bullet's rule; until then the address on file,
-  should it still be read, stops it by the link in its mail. A stopped change means the mailbox is
-  not gone: talk to the person before starting again.
-- **The address holds a grant of access.** The tool starts such a change for the owner alone, who
-  discards it there, and every holder in effect is mailed as it is confirmed, stopped or done. The
-  hourly pass judges it on less, an entry nobody confirmed joining no two people: nothing left to
-  move ends it, and so do another pupil signing in on the new address where a pupil row moves, a
-  grant of the new address and an entry a person confirmed. Where the holder keeps a live referee
-  row and an unconfirmed referee entry stands at the new address, every pass fails to move it and
-  logs it as passed over ([section 9](#9-checking-that-the-hourly-passes-have-run)), until that
-  entry's link lapses or an administrator retires the entry.
-- **The mailbox has passed to somebody else**, a school account given to a new pupil say. Whoever
-  holds the address on file can sign in as the person, stop every change started here and start one
-  of their own, and no administrator's route overrides them. The remedy is outside the site: settle
-  it with the school or provider that reassigned the mailbox, and with the person through a channel
-  the league already holds.
-- **What refuses an administrator's start**: an address holding nothing a change moves, your own
-  address, which you change on your own account page, and a new address another pupil signs in on
-  where a pupil row moves, or any entry names, confirmed or not, which the confirmation would refuse
-  too: where the two addresses are one person's, the league merges their records by hand. A banned
-  new address is refused nothing: its link stops at the hand-out.
-- **The owner's own mailbox, lost or hijacked.** An owner's own change asks a code of the address on
-  file, and this tool refuses it: the way out is §3's recovery write.
-- **Re-send** a link in the address tool only while the change waits on the new mailbox, and not
-  once another entry has taken the new address since the start. **Discard** a change there that
-  turns out to be wrong. A change whose step lapses ends within the hour
-  ([`../datenschutz.md`](../datenschutz.md#6-retention-is-bounded-where-a-bound-was-chosen)).
-- **Once a change started here takes effect**, the person signs in anew on the new address, an
-  administrator setting up a passkey again, and the account sweep deletes the replaced address's
-  account within the hour ([section 9](#9-checking-that-the-hourly-passes-have-run)).
-- **A referee who has not confirmed.** Correct `kontakt.email` in the referee editor. The save
-  itself kills the link that went to the old mailbox, mints a fresh one and mails the corrected
-  address, so nothing further is owed and the old link opens nothing. An address change moves no
-  unconfirmed referee row: until they confirm, the save is their address's one route.
-- **The holder of a pending new address**, a mailbox a change was started for. Until the change
-  takes effect, that address reaches nothing of the person's. `/admin/address-changes` names it as
-  the change's new address: discard the change there, which takes the address out of the change's
-  record. Where the holder asked for their data to be deleted, the erasure itself ends the change
-  alone and leaves the records standing, the holders told where it was a holder's confirmed change.
-  The link's own „Ablehnen“ ends the change while the link is valid, and the address on file's own
-  link does it from the other side.
-- **A retired referee who has not confirmed.** Correct `kontakt.email` in the referee editor. The
-  save stores the address, mails nothing and kills the old link, since a retired referee takes no
-  booking to consent for; reactivating them later mints a fresh link and mails it to the corrected
-  address.
-- **A contact seat on an application.** Correct it with „Sitz bearbeiten“ on the seat's row of the
-  application's review page, which writes the person the seat holds. It mints the fresh link, voids
-  the old one and restarts that seat's deadline, and where one person holds two seats it writes
-  both. A confirmed seat's answer goes with the old entry, and the person is asked again. It refuses
-  a seat an erasure emptied and a decided application, and never reaches a season row.
+   None of these possible? Refuse, and say why.
 
-**A person asking to change their own address is pointed to their account page.** Every account's
-address changes there, by a code of the address on file and then one of the new mailbox; an
-administrator starts a change only for a lost mailbox, as above. A person holding only contact seats
-changes theirs there too. Where they cannot sign in, an administrator may instead seat them afresh
-in the contacts editor under the new address, on a row still in its season: the seat is then a new
-entry, its consent, media choice and birthdate asked again through the fresh link, and the old
-entry's records stay at the old address. A row whose season has ended or whose club has left it
-takes no fresh seat: the address change above moves a confirmed seat there, and the hourly pass
-empties an unconfirmed one past its own day.
+2. **Start it on `/admin/address-changes`** with the two addresses. For an address holding access
+   only the owner can. It is refused for your own address, for one that holds nothing, and for a new
+   address somebody already stands on.
+3. **The new mailbox confirms by its link** within 24 hours; send it again there while it waits, and
+   start anew once it has lapsed. **Seven days later the change takes effect**, unless the old
+   mailbox stops it by the link in its own mail. Stopped means the mailbox is not gone: talk to the
+   person before you start again.
+4. Afterwards the person signs in anew, an administrator with a new passkey.
 
-**A consent withdrawn by mail is entered on „Widerrufe“, `/admin/withdrawals`, for the address the
-mail came from, and never by an erasure or an edit by hand.** Paste that address, tick exactly what
-the mail withdraws, and press „Eintragen“. A name, or photos and videos, have a box for the website
-and one for Instagram: tick both where the mail names no place. A mail withdrawing its consent
-without naming one ticks every box. Where „WhatsApp“ is ticked, also stop writing to the person on
-WhatsApp and take them out of the WhatsApp groups
-([section 28](#28-ending-the-leagues-whatsapp-contact-with-a-person)). The entry reaches every
-record the address holds, and where the page's question says that nothing of it is granted, tell the
-person so. Only the person can consent again, on Konto's „Deine Einträge“, `/account/entries`.
+**When it is something else:**
 
-**A mail „Widerruf: …“ or „Konto gelöscht: …“ to every administrator is acted on as this entry is**,
-with no entry made: it tells of a person's own withdrawal on „Deine Einträge“, of their own erasure
-on Konto, or of a team admitting a registration that answers no to a consent they gave before, and
-says what to remove.
+- **The mailbox now belongs to somebody else**, such as a new pupil at the school. That person can
+  sign in as the old one and stop every change, and no page here overrules them. Settle it with the
+  school.
+- **The owner's own mailbox is lost or taken over**: section 3's recovery.
+- **A referee who has not confirmed**: correct the address in the referee's editor. A new link goes
+  out and the old one dies. A retired one is mailed only once reactivated.
+- **A contact on an open application**: „Sitz bearbeiten“ on its page, which asks them anew.
+- **A contact of a running season who cannot sign in** may also be entered afresh in the team's
+  editor. That is a new entry with new consents; the old one's records stay at the old address.
+- **A mailbox somebody was wrongly given as the new address** and who wants out: discard the change
+  there. It reaches nothing of the other person until it takes effect.
+- **A referee entry nobody confirmed stands at a holder's new address**: the hourly pass logs the
+  change as passed over until that entry's link lapses or you retire it.
 
-**„Widerrufe“ refuses the administrator's own address**, whose consents they withdraw themselves on
-„Deine Einträge“, **and any holding a grant, to anyone but the owner**, each before anyone confirms.
+### Entering a withdrawal
 
-- **A mail from another address than the one the records hold**, or written for somebody else, is
-  answered by asking the person to write from the address their record holds, or to withdraw on
-  „Deine Einträge“ after signing in with it: the entry acts for the typed address alone, and nobody
-  withdraws for another person.
-- **A mail withdrawing on one record alone**, one season's seat say, is pointed to „Deine Einträge“,
-  which withdraws record by record: the page withdraws on every record the address holds.
-- **A withdrawn name** leaves the public squad page and the fixture list at the next read, and
-  deletes a pupil's own photo in the same step; check the squad page before you answer. A name
-  withdrawn for Instagram you take off the league's Instagram by hand. An admission carries a
-  registration's withdrawal onto the pupil.
-- **A withdrawn media consent**, the website's, deletes a pupil's own photo in the same step. Take
-  down by hand, as the privacy notice promises, whatever they are recognisable in at the place they
-  withdrew for: every match picture, with „Foto entfernen“ in the match's editor, and every photo,
-  video or interview on the league's Instagram.
+1. Open „Widerrufe“, `/admin/withdrawals`, and paste **the address the mail came from**. A mail from
+   another address than the record's is answered by asking for one from there, or for the person to
+   do it on Konto's „Deine Einträge“.
+2. Tick what the mail withdraws. A name and photos have one box for the website and one for
+   Instagram: tick both where it names no place, and every box where it names nothing. Press
+   „Eintragen“. It reaches every record of the address; for one record alone, point the person to
+   „Deine Einträge“.
+3. Do by hand what no page can:
+   - **the name on Instagram**: take it off there;
+   - **photos and videos**: every match picture they can be recognised in, by „Foto entfernen“ in
+     the match's editor, or every post, at the place they withdrew for;
+   - **WhatsApp**: stop writing to them and take them out of the groups
+     ([section 28](#28-ending-the-leagues-whatsapp-contact-with-a-person)).
 
-**A post on Instagram names nobody whom the season's „Spieler“ list shows under „Kein Name auf
-Instagram“**, a choice of its filter „Stand“. A post showing a face beside a name also needs „Fotos
-und Videos auf Instagram“.
+   A withdrawn name or photo is off the website at the next view, their own photo deleted.
 
-**Taking a contact person off their seat is an erasure, unless the seat's own link still takes their
-Widerspruch.** On an application, which of the three cases below you are in is decided by that
-seat's own link, not by the person's role; a seat on a team's season row is the fourth:
+**A mail „Widerruf: …“ or „Konto gelöscht: …“ to every administrator asks for step 3 alone**: the
+person has done the rest. Your own consents you withdraw on „Deine Einträge“; those of somebody
+holding access only the owner enters. Only the person can give a consent again, and **nobody edits
+one by hand**.
 
-- **The seat is unanswered and its link still works.** Their own Widerspruch, on the confirmation
-  page the link opens, empties the seat at once and tells the Ansprechperson, where one stands, was
-  mailed and is not the person objecting, so the school can name somebody else. Send them the link
-  again rather than erasing for them; the record then says the person refused rather than that an
-  administrator removed them. **A second link to a barred address is never mailed**, though the link
-  the address already holds still opens on its form. Once the school has named a replacement, seat
-  them with „Sitz bearbeiten“ on that seat's row of the application's review page, which sends the
-  new person their own link and restarts that seat's 14 days alone: the application goes once any
-  other signatory's own day passes unconfirmed, so re-send that one too where they need longer. It
-  is acceptable again once every seat still filled has confirmed. An erased seat offers no such
-  control: without a signatory the application takes only the Absage, without its Trainer it stands.
-- **The seat has already answered, or the link is over**, its deadline passed or its application
-  decided. The link takes no answer, and the route is „Löschungen“ like any other.
-- **The application has been decided.** „Löschungen“, as above.
-- **The seat is on a team's season row.** Its person's own link takes their Widerspruch while it is
-  live, and the Widerspruch empties the seat and mails nobody, an administrator having entered them.
-  A lost link is sent again, and a lapsed one until the hourly pass empties its seat, with „Link
-  senden“ on that seat's row in the team's editor, which replaces the old link whole; an emptied
-  seat is typed in again, which mails its own link. „Link senden“ refuses a row whose season has
-  ended or whose team has left it, though a link such a row already holds still takes a Widerspruch.
-  Where no live link is left, or the seat has already answered, the route is „Löschungen“.
+**Before a post on Instagram**, filter the season's „Spieler“ list by „Kein Name auf Instagram“.
+Nobody in it is named, and a face beside a name also needs „Fotos und Videos auf Instagram“.
 
-**A pupil's request by mail to come off the website has two answers**, and which one you give is the
-person's to choose:
+### Deleting a person
 
-- **They want off the website and out of the league.** „Löschungen“ on the address their record
-  holds, which takes the squad rows with the person and asks no retirement first.
-- **They want their name withheld and their place kept.** Enter it on „Widerrufe“ as above, or point
-  them to Konto's „Deine Einträge“, `/account/entries`, which they reach by signing in with the
-  address their record holds. **Never edit a consent block by hand**, in the console or anywhere
-  else: a choice the person did not make is not their consent.
-
-Tell them that the first cannot be undone, and that the second deletes their own photo and is theirs
-to change back on „Deine Einträge“.
-
-**Objection, restriction and portability have no mechanism and need none at this scale.** Answer the
-person in writing: say what is held, on what basis, and what you have done. Where a restriction is
-agreed, the only reliable form it can take here is removing the data, which is the erasure route.
-
-**What to do for a deletion, in this order:**
+**Ask a pupil who only wants off the website which of two they mean**: out of the league, which is a
+deletion and cannot be undone, or their name withheld and their place kept, which is a withdrawal
+they can take back.
 
 1. Erase only for the address the request came from, or point the person to deleting their data on
    Konto after signing in with it. The erasure clears every record that address holds, in every
-   season and every collection, and reaches a record only where its address is spelled the same once
-   capitals are lowered.
-2. On `/admin/erasures`, type the request's date and channel into „Referenz der Anfrage“, as „Mail
-   vom 04.12.2026“, and no name: it labels the row on `/admin/log`, which outlives the person.
+   season.
+2. On „Löschungen“, `/admin/erasures`, type the request's date and channel into „Referenz der
+   Anfrage“, as „Mail vom 04.12.2026“, and no name: it stays in the log after the person is gone.
 3. Read the counts, then press „Löschen“, also where the page says that nothing stands there: an
    open report of a picture may hold the address.
 4. Where the dialog notes that the account may stand, press „Löschen“ again.
@@ -805,57 +658,43 @@ agreed, the only reliable form it can take here is removing the data, which is t
    about the paper copy: how long the league may keep it is put to a Datenschutzexperte
    ([issue 240](https://github.com/felzab/frankfurtleague/issues/240)).
 
-**What to write to the person:** that their data is deleted, and what outlives it for a time:
+**Write to the person** that their data is deleted, and what outlives it for a time: the database's
+backups ([how long](../datenschutz.md#5-erasure-reaches-everyone-who-asks)), the mails the league
+sent, at the mail provider ([how long](../datenschutz.md#7-processors-and-third-parties)), and what
+Google, Meta, WhatsApp and other people keep of a message by their own rules.
 
-- the database's backups, by the snapshot window
-  ([`../datenschutz.md`](../datenschutz.md#5-erasure-reaches-everyone-who-asks));
-- the mails the league sent, at the mail provider, for the period the notice states
-  ([`../datenschutz.md`](../datenschutz.md#7-processors-and-third-parties));
-- what Google, Meta, WhatsApp and a private mail provider keep of the messages by their own rules,
-  and what a group's other members keep.
+**What the page refuses**: your own address, which goes by your account page, and one holding
+access, unless you are the owner. **A referee whose address was emptied by hand** is reached by no
+address: give the row its address again first, in the referee's editor where they never confirmed,
+else in the database ([section 9](#9-checking-that-the-hourly-passes-have-run)).
 
-**The page refuses two kinds of address, and says so before anyone confirms**: the administrator's
-own, which goes through their account page or the owner; and any holding a grant, to anyone but the
-owner. An address another address's pending change would move to is refused at the final press
-alone, where the changing address holds a grant and the administrator is not the owner. **A referee
-row whose address a hand edit emptied is reached once the person's own address stands on it again**
-([`../datenschutz.md`](../datenschutz.md#5-erasure-reaches-everyone-who-asks)): on a row the person
-has not confirmed, save that address in the referee editor, which on a row still in service mails
-them a confirmation link first, then erase it; a confirmed row's editor refuses the save and the
-address tool finds no row by an empty address, so rewrite it by hand as
-[section 9](#9-checking-that-the-hourly-passes-have-run) rewrites a pupil's. The page mails the
-person only where an account went, the deletion notice. **Erasing an administrator's address tells
-every administrator, as a revoke does**: the grant's end goes out with the other changes of access,
-the notice naming no address.
+### Taking a contact off a seat
 
-**Answer as soon as what you need is gathered, and where it will take longer say so in the first
-reply rather than after it.** Where the answer needs the Datenschutzexperte, the person is told that
-in the same reply.
+- **They have not answered, and their link still works**: they press „Widersprechen“ on its page
+  themselves, which shows that they refused. Send the link again where it is lost: „Sitz bearbeiten“
+  on an application, „Link senden“ in a team's editor.
+- **Anything else**, an answered seat, a lapsed link, a decided application, a past season: delete
+  the person, as above.
 
-**A false birthdate is found by a person, and the answer is a decision and a ban rather than a
-rule.** Everyone enters their own birthdate, at their own confirmation, and nothing verifies it:
-what surfaces is somebody recognising the person or the school saying so.
+On an application the school may name somebody else after a Widerspruch: enter them with „Sitz
+bearbeiten“, which gives that seat 14 days of its own. The other signatory's days run on, so send
+that link again too where they need longer. After a deletion the seat takes nobody: without a
+signatory the application can only be refused, without its Trainer it stands.
+
+### A false birthdate
+
+Nothing verifies a birthdate: it is found by somebody who knows the person.
 
 1. **Decline the application**, where the person stands on an open one.
-2. **Bar the address at `/admin/ban-list`**, behind the passkey touch, with the reason in your own
-   words and no person named in it, since the row outlives that person's erasure
-   ([`../glossary.md`](../glossary.md#sperrliste--ban_list)). An address holding a grant, or named
-   as the new address of a holder's running change, is refused until that ends
-   ([section 3](#3-granting-or-revoking-admin-access)). The write mails the person where the address
-   holds a sign-in account and ends its live sign-ins; a press that fails with „Etwas ist
-   schiefgelaufen“ is entered again, which also ends a sign-in a failed sign-out left running.
-3. **Erase the address on „Löschungen“**, since the ban takes nothing away, with the ban's day as
-   the „Referenz der Anfrage“, and do by hand what every erasure asks (above).
+2. **Bar the address on `/admin/ban-list`**, with the reason and no name in it, since the row
+   outlives the person's deletion. It ends their sign-ins. Press again where it fails with „Etwas
+   ist schiefgelaufen“. An address holding access is refused until that ends
+   ([section 3](#3-granting-or-revoking-admin-access)).
+3. **Delete the person**, as above, with the ban's day as the reference.
 
-**Beyond the sign-in the ban stops the league's mail and nothing else**: a form still takes and
-stores a barred address, and a link already mailed still opens. An administrator reads the
-applications alone, so only there does a person keep a barred address out: a pupil's registration is
-admitted by the team's contact people, whom nothing tells of a ban. It has to be confirmed first,
-though, and the link that confirms it is never mailed to a barred address. **A ban ends by itself on
-31 December, five years after the year it was entered in**, the day the page and the ban's own mail
-name. Lift one earlier from the page, once its reason is gone, as a person who lied about their age
-reaching the floor their seat asks for; a lift mails nobody, so a lift on a request is answered in
-that mail thread.
+**The ban stops the sign-in and the league's mail and nothing else.** A form still takes the
+address, but its confirming link is never mailed. It ends by itself on 31 December five years on;
+lift it earlier on the page, which mails nobody.
 
 ## 6. When personal data has been exposed
 

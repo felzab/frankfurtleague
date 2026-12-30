@@ -59,22 +59,14 @@ addresses is a path segment, and a filter of a list a query
 
 ## Write answers
 
-**A write answers 204 with no body where its caller needs nothing back**, since a served field no
-caller reads still has to be kept true. A write that answers something answers what its caller reads
-next:
+**A write answers 204 with no body where its caller needs nothing back**, since a served field
+nobody reads still has to be kept true. Otherwise it answers what its caller reads next: an editor's
+save its new version, a pass its counts.
 
-- An editor's save answers `FLVersionResponse`.
-- A dry run or a pass answers the report its caller shows or counts, and a dry run whose caller
-  reads only whether the write would be refused answers 204.
-- An operation whose dry run answers a report answers it on its write too, where its caller may
-  discard it, since its caller reads the report: the withdrawal
-  (`fl_backend/app/api/identity/admin_router.py :: post_withdrawal`) and the ban
-  (`fl_backend/app/api/ban_list/admin_router.py :: post_ban_list_entry`).
-- A write behind the passkey touch whose typed input the backend judges is sent dry before the
-  touch, so its refusal stands on a field while the input does, and its dry run answers 204
-  (`fl_backend/app/core/routing.py :: DRY_RUN_PASSED`), or the report the person confirms before the
-  touch, as the ban's. A touched write with no typed input, such as a removal or a re-send, takes no
-  dry run, since its refusal has no field to stand on and no input to keep.
+**A write behind the passkey touch is asked dry first where the backend judges what was typed**, so
+a refusal stands on its field before anybody touches a key
+(`fl_backend/app/core/routing.py :: DRY_RUN_PASSED`). A touched write with nothing typed, such as a
+removal, takes no dry run.
 
 The shared models are in `fl_backend/app/shared/schemas/responses.py`.
 
@@ -199,4 +191,4 @@ tables in `tests/shared/` as well, so both sides are held to one set of cases.
   neighbours
 - [`../glossary.md`](../glossary.md) — the German domain vocabulary
 - [`../frontend/overview.md`](../frontend/overview.md) — the client behind every application route
-- [`../ops/overview.md`](../ops/overview.md) — the container this runs in
+- [`../ops/spec.md`](../ops/spec.md) — the container this runs in

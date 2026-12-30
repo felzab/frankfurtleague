@@ -3,7 +3,7 @@
 A soccer league site: Next.js in front of FastAPI and MongoDB, deployed with Docker Compose behind
 nginx. Its pages are built from the component kit in `fl_frontend/src/kit/`, on React Aria
 Components. The corpus entry point is [`docs/README.md`](../docs/README.md). The domain vocabulary
-is German and load-bearing: **open a term's entry in [`docs/glossary.md`](../docs/glossary.md)
+is German and load-bearing: **look a term up in [`docs/glossary.md`](../docs/glossary.md)
 before you first write that term** — in a name, a schema field, a commit message or a sentence.
 
 This folder holds only what exists because AI agents write this repository: the quality bar, how a

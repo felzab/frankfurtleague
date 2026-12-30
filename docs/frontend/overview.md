@@ -33,9 +33,9 @@ person read lives in a slice's `queries.ts`. A slice holds only the modules it n
 - `sweep.ts` for its hourly pass.
 
 **Imports run one way**, which ESLint holds (`fl_frontend/eslint.config.mjs`): `src/core/` imports
-none of `src/kit/`, `src/shared/` and `src/features/`, `src/shared/` not `src/features/`, and `src/kit/` neither
-`src/features/` nor `src/app/`. A module some `src/core/` module imports belongs in `src/core/`.
-Exports are named and no folder has a barrel file.
+none of `src/kit/`, `src/shared/` and `src/features/`, `src/shared/` not `src/features/`, and
+`src/kit/` neither `src/features/` nor `src/app/`. A module some `src/core/` module imports belongs
+in `src/core/`. Exports are named and no folder has a barrel file.
 
 ## Season pages
 
@@ -67,25 +67,10 @@ tree where it is stale. A value list is the generated value, never a copy.
 ESLint holds. Each box's rule is read off the input its action's lane declares and handed to the
 form as plain data (`fl_frontend/src/core/boxRules.ts`), so no schema reaches a client bundle.
 
-**A page a mail opens answers a refusal naming an end with one of its end states, never
-`failure.stale`** (`fl_frontend/src/kit/MailedPage.tsx :: MailedState`). Where an answer stands, the
-first press forgot the link in that browser, so the page read again would show the link no longer
-valid rather than the end. Its action catches each such code, and what the code says decides the
-end:
-
-- the link spent or lapsed: the link no longer valid, whatever stands behind it, since the code is
-  about the link;
-- the end the press asked already holds: that end's done page, a confirmation's adding that the
-  earlier choices stand, since the record keeps the first press's choices;
-- another end stands: the link opened again, naming that end;
-- some end stands, without naming which: the link's view, read after the refusal, decides. It
-  answers as the end asked where it shows that end, as another end where it shows another, and as
-  the link no longer valid where it shows none.
-
-The address change's answer reaches the link no longer valid on every refusal, so its link tells its
-holder nothing of who holds an address. A press reaching its own act's end, or the link opened
-again, forgets the link in that browser. One reaching any other end leaves the link's cookie to
-lapse within its hour, since that press used nothing the link holds.
+**A page a mail opens answers a refused press with one of its end states, never a failure's words**
+(`fl_frontend/src/kit/MailedPage.tsx :: MailedState`): the first press spent the link, so reading
+the page again would show no more than a link that has ended. The address change's page tells every
+refusal alike, so its link says nothing of who holds an address.
 
 ## Rendering
 
@@ -102,17 +87,10 @@ would fail the image build, and a prefetched shell carries nothing a read past t
 **A mail's page in the administration runs the samples of `fl_frontend/src/core/mail/samples.ts`
 through the builders that send**, so its preview is the mail as it goes out.
 
-**Every page arrives whole**: no boundary stands in the tree, and lint refuses `Suspense`,
-`next/dynamic` and a route's `loading.tsx` (`fl_frontend/eslint.config.mjs`). A placeholder costs
-more than the read it stands for, since React holds a boundary's reveal for 300 ms after the last
-one (`FALLBACK_THROTTLE_MS` in `react-reconciler`'s work loop). A browser honouring the root
-layout's `expect` link paints a page opened by address once its body is parsed
-(`fl_frontend/src/app/layout.tsx`). By
-[MDN's compatibility data](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Attributes/rel#expect),
-those are Chrome and Edge from 124, Safari from 18.2 and Firefox from 162. An older browser paints
-the page as it parses it, so a list's columns that take their width from their rows
-(`fl_frontend/src/kit/Table.tsx`) settle as the rows arrive. Where the element the link expects
-never comes, the end of parsing lifts the block.
+**Every page arrives whole**: lint refuses `Suspense`, `next/dynamic` and a `loading.tsx`
+(`fl_frontend/eslint.config.mjs`), since React holds a placeholder for 300 ms, longer than the read
+it stands for. A current browser paints a page opened by address once its body is parsed, by the
+`expect` link in `fl_frontend/src/app/layout.tsx`; an older one as it parses it.
 
 **A client navigation keeps the page it leaves until the next one is complete**
 (`fl_frontend/src/kit/WholePage.tsx :: WholePages`). Every navigating control goes through
@@ -180,4 +158,4 @@ it needs the sign-in store's MongoDB, and fakes only the edges beneath our modul
 - [`copy.md`](copy.md) — how every string a visitor reads is written
 - [`../glossary.md`](../glossary.md) — the German domain vocabulary
 - [`../backend/overview.md`](../backend/overview.md) — the API this consumes
-- [`../ops/overview.md`](../ops/overview.md) — the container this runs in
+- [`../ops/spec.md`](../ops/spec.md) — the container this runs in

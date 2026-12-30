@@ -17,43 +17,26 @@ you write one; the strings themselves live in the catalogue, under `fl_frontend/
 
 ## A string lives in the catalogue and nowhere else
 
-- **One typed catalogue, German only, keyed by who reads it, with one module per audience**, so a
-  page's bundle carries only the audiences its modules import. The frozen consent wordings stand
-  beside it, and the association's fixed facts are in `fl_frontend/src/core/brand.ts`. The five
-  constants under `fl_frontend/src/core/copy/` are:
-  - `shared.ts :: COPY`, which holds what several audiences read and which any module may import;
-  - `public.ts :: PUBLIC_COPY`, for the public forms, the sign-in and the landing;
-  - `account.ts :: ACCOUNT_COPY`, for Konto and the mailed pages that act on it;
-  - `area.ts :: AREA_COPY`, for the pages under `/area`;
-  - `admin.ts :: ADMIN_COPY`, for the administration.
-- **No barrel joins the five modules.** `fl_frontend/src/core/copy.ts` holds what they share: the
-  `Copy` brand, `catalogue`, the helpers, and the plain words that more than one audience builds its
-  entries from.
-- **`COPY`'s `shared` section comes first** and holds what several areas read. A record's words that
-  several areas read stand under the record's noun in `COPY`: a club's in `team`, a match's in
-  `spielplan`, a squad row's in `kader` and a line-up's in `aufstellung`. Each other audience's
-  constant holds only what that audience alone reads. A module imports `COPY` and the constants of
-  the audiences whose pages it serves.
-- **`ADMIN_COPY` is imported only by the administration**, as lint holds outside the modules its ban
-  allows; `fl_frontend/eslint.config.mjs :: ADMIN_CATALOGUE` says what keeps each of those.
-- **A text is typed once.** A key needing words another key holds reads that key's constant, so one
-  text may stand under a key for each place that looks it up, as „Gespeichert“ does.
-- **A string only the server reads stands in the server's own object**,
-  `fl_frontend/src/core/serverCopy.ts :: SERVER_COPY`, so that no client bundle carries it. A mail,
-  a refusal's sentence and a page's description are such strings.
-- **A group indexed by a union the backend serves names that union** in a `satisfies Record<…>`,
-  which the type check holds.
-- **A component's text prop takes `Copy`, or a record's own data as `{ record }` (`Words`)**, as the
-  type check and lint hold.
-- **A parameterised entry is a typed function** taking data or another entry, never a sentence or a
-  string to pass through. The plural of an empty state is the list's own entry, a date is a stored
-  `YYYY-MM-DD` day, and a year a range ends on is `{ year }`. A name that may be the catalogue's or
-  a record's is `Words`.
-- **Every date, time, number, amount and score goes through `fl_frontend/src/core/format.ts`, and
-  every season's name through `COPY.shared.saisonName`, or `COPY.shared.saisonNameBound` inside a
-  phrase binding a word to it**, save the year under a „Saison“ label, and the current time is read
-  through `fl_frontend/src/core/clock.ts :: now` alone. Parsing a given date is not reading the
-  clock.
+**One typed catalogue, German only, one module for each audience**, so a page's bundle carries only
+the words its readers see. A module imports the constants of the audiences whose pages it serves:
+
+| Constant                                               | Holds the words of                                                                      |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| `fl_frontend/src/core/copy/shared.ts :: COPY`          | several audiences; `shared` first, then a record's words under its noun, such as `team` |
+| `fl_frontend/src/core/copy/public.ts :: PUBLIC_COPY`   | the public forms, the sign-in and the start page                                        |
+| `fl_frontend/src/core/copy/account.ts :: ACCOUNT_COPY` | Konto and the mailed pages that act on it                                               |
+| `fl_frontend/src/core/copy/area.ts :: AREA_COPY`       | the pages under `/area`                                                                 |
+| `fl_frontend/src/core/copy/admin.ts :: ADMIN_COPY`     | the administration alone, as lint holds                                                 |
+| `fl_frontend/src/core/serverCopy.ts :: SERVER_COPY`    | the server alone: a mail, a refusal's sentence, a page's description, the long texts    |
+
+- The frozen consent wordings stand in `fl_frontend/src/core/einwilligungWordings.ts`, and the
+  association's fixed facts in `fl_frontend/src/core/brand.ts`.
+- **A text is typed once.** A key that needs another key's words reads that key.
+- **An entry with a gap is a typed function** that takes data or another entry, never a sentence to
+  pass through. A record's own data is `{ record }`.
+- **Every date, time, number, amount and score goes through `fl_frontend/src/core/format.ts`**, a
+  season's name through `COPY.shared.saisonName`, or `:: saisonNameBound` inside a phrase, and the
+  current time through `fl_frontend/src/core/clock.ts :: now` alone.
 
 ## Every sentence passes the one test
 
