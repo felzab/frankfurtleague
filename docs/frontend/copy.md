@@ -105,6 +105,7 @@ wraps and takes a second line, which moves what stands below it.
 | Page title              | the page's catalogue title                                      | followed by the one suffix „\| Frankfurt League“; a match is „{Team 1} vs. {Team 2}“                                              |
 | Callout                 | a title plus at most 1 sentence                                 | a state, a consequence, or where to turn, since a page has no intro                                                               |
 | Question and answer     | 1 sentence, and 1 to 3 sentences                                | under „Häufige Fragen“, the answer in the owner's own words                                                                       |
+| Guide's step            | 1 to 3 short sentences                                          | what is pressed, quoted as the screen spells it, then what follows; a deadline or a limit stands in the list under the steps      |
 | Team description        | three lines                                                     | „Mehr“ inside the text at the third line's end, no „…“ before it, opening the rest                                                |
 | Mail subject            | 50 characters                                                   | what it is about first, no league name                                                                                            |
 | Mail body               | about 90 words                                                  | more only where the law requires it on a first contact                                                                            |
@@ -200,11 +201,11 @@ kit places an answer, its module's docstring says (`fl_frontend/src/kit/Toast.ts
 - **A page a mail opens** ends in a status card: done, already done titled with what the person did
   and the day (`end.doneOn`), or `template.linkInvalid`, one title for an expired, mistyped or
   tampered link alike. Each ends in one button to the logical next step: `verb.signIn` after a
-  confirmed seat or address change, `end.toAccount` where Konto is the one place to change what was
-  done and for an address change's or a deletion's link that no longer holds, `end.toHome` after
-  anything else. A contact's, a referee's or a pupil's confirmation pressed again on one already
-  standing adds one line under the title, saying that the earlier choices stand and Konto changes
-  them (`entryConfirmation.choicesKept`), since the choices this press carried are dropped.
+  confirmed seat, `end.toAccount` where Konto is the one place to change what was done and for an
+  address change's or a deletion's link that no longer holds, `end.toHome` after anything else. A
+  contact's, a referee's or a pupil's confirmation pressed again on one already standing adds one
+  line under the title, saying that the earlier choices stand and Konto changes them
+  (`entryConfirmation.choicesKept`), since the choices this press carried are dropped.
 - **A Vorschau line** says a fact about the record as it is stored, such as a match's pairing, its
   day and its result or „Noch kein Ergebnis“; never the unsaved changes, which the save bar counts.
 - **A lock is said once, in an editor's lock line**, muted under its title: the reasons alone, each

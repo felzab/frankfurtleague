@@ -1,7 +1,10 @@
+import { formatNumber } from "@/core/format";
+
 import { Callout } from "./Callout";
 import { ClassicPage, PageHead } from "./ClassicPage";
 import { Contents } from "./Contents";
 import { Run } from "./Link";
+import { checkpoint } from "./Timeline";
 import { tv } from "./tv";
 
 import type { Copy } from "@/core/copy";
@@ -13,19 +16,25 @@ export type ProseBlock =
   | { kind: "paragraph"; text: ProseText }
   /** `ordered` where the text cites its points by number, as an agreement's clauses are. */
   | { kind: "list"; items: ReadonlyArray<ProseText>; ordered?: true }
-  /** The kit's `Table` with `prose` or `stack`, placed by the page, so a text holding no table ships none of the table's client code. */
-  | { kind: "table"; table: ReactElement }
+  /** What a reader does in turn, each point numbered on one line, as a season's stages are. */
+  | { kind: "steps"; items: ReadonlyArray<ProseText> }
+  /** A kit part the page places, the `Table` with `prose` or `stack` or the `QuestionFolds`, so a text without one ships none of its client code. */
+  | { kind: "placed"; part: ReactElement }
   | { kind: "callout"; callout: CalloutProps };
 
 export type ProseSection = { heading: Copy; blocks: ReadonlyArray<ProseBlock> };
 
 const prose = tv({
+  extend: checkpoint,
   slots: {
-    text: "grid min-w-0 gap-6 text-base text-fg",
-    section: "grid gap-4 pt-6 first:pt-0",
-    heading: "max-w-measure text-xl font-semibold",
+    // On paper the blocks stand in plain flow, since Chromium lays a grid's rows over each other where a page ends.
+    text: "grid min-w-0 gap-6 text-base text-fg print:block",
+    section: "grid gap-4 pt-6 first:pt-0 print:block print:*:mb-4",
+    heading: "max-w-measure break-after-avoid text-xl font-semibold",
     paragraph: "max-w-measure",
     list: "grid max-w-measure gap-2 ps-6 marker:text-fg-muted",
+    steps: "max-w-measure",
+    line: "relative grid break-inside-avoid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-4 pb-4 before:top-7 before:bottom-1 before:left-[calc(0.75rem-1px)] last:pb-0 last:before:hidden",
   },
   variants: {
     ordered: {
@@ -57,8 +66,29 @@ function Block({ block }: { block: ProseBlock }) {
         </List>
       );
     }
-    case "table":
-      return block.table;
+    case "steps":
+      return (
+        <ol
+          role="list"
+          className={slots.steps()}>
+          {block.items.map((item, index) => (
+            <li
+              key={index}
+              className={slots.line()}>
+              <span
+                aria-hidden
+                className={slots.point()}>
+                {formatNumber(index + 1)}
+              </span>
+              <p>
+                <Run text={item} />
+              </p>
+            </li>
+          ))}
+        </ol>
+      );
+    case "placed":
+      return block.part;
     case "callout":
       // In a box of the text's own size, so the measure counts the text's characters, as a paragraph's does.
       return (
@@ -123,7 +153,7 @@ export function Prose({ sections }: { sections: ReadonlyArray<ProseSection> }) {
 }
 
 /**
- * A long legal text's page, its column of 43.5 rem past the 39.25-rem line of running text, since the retention table
+ * A long text's page, its column of 43.5 rem past the 39.25-rem line of running text, since the retention table
  * takes its table form only from 42 rem of its box.
  */
 export function ReadingPage({ sections, ...head }: { sections: ReadonlyArray<ProseSection> } & ComponentProps<typeof PageHead>) {
@@ -131,7 +161,7 @@ export function ReadingPage({ sections, ...head }: { sections: ReadonlyArray<Pro
   return (
     <ClassicPage width="frame">
       <PageHead {...head} />
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,43.5rem)_minmax(0,1fr)] lg:gap-x-12">
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,43.5rem)_minmax(0,1fr)] lg:gap-x-12 print:block">
         {/* The rail takes the second column's first row, so the text, placed after it, takes the first column's. */}
         <Contents entries={text.map(({ id, heading }) => ({ id, title: heading }))} />
         <Text sections={text} />

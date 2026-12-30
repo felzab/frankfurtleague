@@ -34,8 +34,8 @@ export default function SpielordnungPage() {
           heading: scoring.heading,
           blocks: [
             {
-              kind: "table",
-              table: (
+              kind: "placed",
+              part: (
                 <Table
                   label={scoring.heading}
                   nameLabel={scoring.ergebnis}

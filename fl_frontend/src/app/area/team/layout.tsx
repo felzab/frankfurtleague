@@ -1,3 +1,4 @@
+import { COPY } from "@/core/copy/shared";
 import { dayOf, formatPeriod } from "@/core/format";
 import { rolesOf } from "@/core/roles";
 import { ROUTES } from "@/core/routes";
@@ -19,6 +20,7 @@ const RAIL_GROUPS: RailGroup[] = [
       { id: "kader", label: ROUTES.teamKader.title, team: "teamKader", icon: "teams" },
       { id: "registrierungen", label: ROUTES.teamRegistrierungen.title, team: "teamRegistrierungen", icon: "registrierungen" },
       { id: "logo", label: ROUTES.teamLogo.title, team: "teamLogo", icon: "logo" },
+      { id: "guide", label: COPY.template.guide, href: ROUTES.guideKontakt.path(), icon: "guide" },
     ],
   },
 ];

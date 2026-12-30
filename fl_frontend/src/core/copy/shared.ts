@@ -424,6 +424,8 @@ export const COPY = catalogue({
     terms: "Nutzungsbedingungen",
     /** The rules page's footer entry and tab, its heading being the agreement's own, „Wettbewerbs- und Fußballordnung“. */
     spielordnung: "Spielordnung",
+    guideKontakt: "Leitfaden für Kontaktpersonen",
+    guideSpieler: "Leitfaden für Spielerinnen und Spieler",
     signIn: VERB.signIn,
     accountSignIn: SIGN_IN,
     accountSecurity: "Sicherheit",
@@ -677,6 +679,8 @@ export const COPY = catalogue({
     sidebar: { collapse: "Seitenleiste einklappen", expand: "Seitenleiste ausklappen" },
 
     contents: "Inhalt",
+    guide: "Leitfaden",
+    savePdf: "Als PDF speichern",
 
     liga: "Liga",
     legal: "Rechtliches",

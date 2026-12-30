@@ -73,7 +73,7 @@ export function ClassicFrame({
       data-kit-frame="classic"
       className="flex min-h-dvh flex-col">
       {/* A picture of its own in a page's cross-fade, so the page scrolled under it is not drawn over it. */}
-      <header className="sticky top-0 z-20 shrink-0 bg-brand-solid px-4 text-on-brand [--focus-ring:var(--on-brand)] [view-transition-name:band] lg:px-8">
+      <header className="sticky top-0 z-20 shrink-0 bg-brand-solid px-4 text-on-brand [--focus-ring:var(--on-brand)] [view-transition-name:band] lg:px-8 print:hidden">
         <div className="@container mx-auto flex h-(--classic-header) w-full max-w-classic items-center gap-2 lg:gap-8">
           <Brand ground="classicBand" />
           <HeaderLinks
@@ -86,7 +86,7 @@ export function ClassicFrame({
 
       <PageContent>{children}</PageContent>
 
-      <footer className="shrink-0 border-t border-border bg-bg px-4 overflow-anchor-none lg:px-8">
+      <footer className="shrink-0 border-t border-border bg-bg px-4 overflow-anchor-none lg:px-8 print:hidden">
         <div className="mx-auto grid w-full max-w-classic gap-6 py-6 lg:py-8">
           <div className="grid gap-6 lg:grid-cols-[2fr_3fr]">
             <div className="grid content-start justify-items-start gap-2">

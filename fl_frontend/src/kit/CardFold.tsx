@@ -53,7 +53,8 @@ export function CardFold({
           {count !== undefined && <span className={s.count()}>{count}</span>}
         </Button>
       </Heading>
-      <DisclosurePanel className={s.body()}>{children}</DisclosurePanel>
+      {/* On paper every fold stands open, since nobody presses it there. */}
+      <DisclosurePanel className={s.body({ class: "print:block! print:[content-visibility:visible]!" })}>{children}</DisclosurePanel>
     </Disclosure>
   );
 }

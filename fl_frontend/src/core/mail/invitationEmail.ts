@@ -1,6 +1,6 @@
 import "server-only";
 
-import { registrierungLinkTo } from "../routes";
+import { registrierungLinkTo, ROUTES } from "../routes";
 import { SERVER_COPY } from "../serverCopy";
 
 import type { FLInvitationData } from "../generated/client/types";
@@ -23,6 +23,10 @@ export function buildInvitationEmail(
     origin,
     paragraphs: [[WORDS.passOn(saisonId, team)]],
     block: { link: registrierungLinkTo(origin, token) },
-    afterBlock: replacesMailedLink ? [[WORDS.replaced], [WORDS.admission]] : [[WORDS.admission]],
+    afterBlock: [
+      ...(replacesMailedLink ? [[WORDS.replaced] as const] : []),
+      [WORDS.admission],
+      [WORDS.guide(`${origin}${ROUTES.guideKontakt.path()}`)],
+    ],
   };
 }

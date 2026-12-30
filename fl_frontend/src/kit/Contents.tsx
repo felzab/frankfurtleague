@@ -17,11 +17,11 @@ const contents = tv({
   slots: {
     // Beside the text from `lg`, sticking under the classic band while the text scrolls; a sticky grid item travels its
     // grid area, which is the text's height.
-    rail: "sticky top-[calc(var(--classic-header)+2rem)] hidden gap-3 self-start lg:col-start-2 lg:row-start-1 lg:grid",
+    rail: "sticky top-[calc(var(--classic-header)+2rem)] hidden gap-3 self-start lg:col-start-2 lg:row-start-1 lg:grid print:hidden",
     label: smallCaps(),
     // Over the text below `lg`: a native disclosure, which opens with no script and closes on an entry's press; its
     // summary holds no heading, which a summary would hide from some readers.
-    fold: "lg:hidden",
+    fold: "lg:hidden print:hidden",
     details: cardSurface({ class: "group/fold" }),
     summary: "flex min-h-12 cursor-pointer list-none items-center justify-between px-4 text-sm font-medium [&::-webkit-details-marker]:hidden",
     chevron: "flex text-fg-muted transition-transform duration-(--motion-state) group-open/fold:rotate-180",

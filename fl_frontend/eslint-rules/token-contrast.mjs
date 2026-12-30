@@ -81,8 +81,9 @@ const tokenContrast = {
       Rule(node) {
         const selector = sourceCode.getText(node.prelude).trim();
         const theme = selector === LIGHT ? themes.light : selector === DARK ? themes.dark : undefined;
-        // A `:root` inside a media query holds the motion durations, never a colour.
-        if (theme === undefined || inMedia(node)) return;
+        // A `:root` inside a media query holds the motion durations, never a colour, where the dark block stands in the one
+        // that leaves paper light.
+        if (theme === undefined || (theme === themes.light && inMedia(node))) return;
         for (const declaration of node.block.children) {
           if (declaration.type !== "Declaration" || !declaration.property.startsWith("--")) continue;
           theme.set(declaration.property.slice(2), { value: sourceCode.getText(declaration.value).trim(), node: declaration });

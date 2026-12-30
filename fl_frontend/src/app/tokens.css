@@ -56,31 +56,33 @@
       0 0 0 1px rgba(0, 0, 0, 0.05), 0 1px 1px rgba(0, 0, 0, 0.02), 0 8px 16px -4px rgba(0, 0, 0, 0.04), 0 24px 32px -8px rgba(0, 0, 0, 0.06);
   }
 
-  /* The brand and the destructive fills, their text and the accent on them keep their light values. */
-  [data-theme="dark"] {
-    --bg: #030303;
-    --bg-surface: #121212;
-    --bg-muted: #262626;
-    --bg-card: #121212;
-    --bg-card-head: #262626;
-    --bg-overlay: #121212;
-    --fg: #ffffff;
-    --fg-muted: #a3a3a3;
-    --border: #333333;
-    --border-control: #616161;
-    --brand: #8dbf6c;
-    --success: #57c886;
-    --info: #7ea7f3;
-    --warn: #ecae30;
-    --danger: #eb7c75;
-    --success-tint: #142119;
-    --info-tint: #181d26;
-    --warn-tint: #261e0f;
-    --danger-tint: #251817;
-    --fg-muted-tint: #1d1d1d;
+  /* The brand and the destructive fills, their text and the accent on them keep their light values, and paper is light. */
+  @media not print {
+    [data-theme="dark"] {
+      --bg: #030303;
+      --bg-surface: #121212;
+      --bg-muted: #262626;
+      --bg-card: #121212;
+      --bg-card-head: #262626;
+      --bg-overlay: #121212;
+      --fg: #ffffff;
+      --fg-muted: #a3a3a3;
+      --border: #333333;
+      --border-control: #616161;
+      --brand: #8dbf6c;
+      --success: #57c886;
+      --info: #7ea7f3;
+      --warn: #ecae30;
+      --danger: #eb7c75;
+      --success-tint: #142119;
+      --info-tint: #181d26;
+      --warn-tint: #261e0f;
+      --danger-tint: #251817;
+      --fg-muted-tint: #1d1d1d;
 
-    --menu-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
-    --dialog-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1);
+      --menu-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
+      --dialog-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1);
+    }
   }
 
   /* The frames' measures stand on the root rather than on a frame, because the toast region React Aria draws in the

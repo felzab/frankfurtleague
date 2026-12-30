@@ -73,6 +73,7 @@ const ADDRESS_WORDS = [
   "done",
   "entries",
   "erasure",
+  "guide",
   "erasures",
   "log",
   "logo",

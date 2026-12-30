@@ -109,11 +109,14 @@ function CodeStep({ step, holder, onPassed, onLeft }: { step: Step; holder: stri
         key={attempt}
         label={PUBLIC_COPY.signIn.code}
         name="code"
+        align="start"
         error={wrong ? PUBLIC_COPY.signIn.refusal.codeWrong : undefined}
         isBusy={isPending}
         onComplete={submit}
       />
-      <FormFooter status={wrong ? null : statusOf(answer, false, isPending)}>
+      <FormFooter
+        place="section"
+        status={wrong ? null : statusOf(answer, false, isPending)}>
         <Button
           variant="secondary"
           label={PUBLIC_COPY.signIn.otherAddress}

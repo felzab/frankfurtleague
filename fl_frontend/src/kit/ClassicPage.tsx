@@ -72,11 +72,12 @@ const head = tv({
     root: "grid gap-3 pb-6",
     lead: "max-w-measure text-base text-fg-muted lg:text-xl",
     date: "text-sm text-fg-muted",
+    act: "justify-self-start pt-2 print:hidden",
   },
 });
 
 /** A page's head, whose lead is the page's own content rather than an intro, since a page's title is its explanation. */
-export function PageHead({ title, lead = [], date }: { title: Copy; lead?: readonly Copy[]; date?: Copy }) {
+export function PageHead({ title, lead = [], date, act }: { title: Copy; lead?: readonly Copy[]; date?: Copy; act?: ReactNode }) {
   const slots = head();
   return (
     <header className={slots.root()}>
@@ -92,6 +93,7 @@ export function PageHead({ title, lead = [], date }: { title: Copy; lead?: reado
         </p>
       ))}
       {date !== undefined && <p className={slots.date()}>{date}</p>}
+      {act !== undefined && <div className={slots.act()}>{act}</div>}
     </header>
   );
 }
