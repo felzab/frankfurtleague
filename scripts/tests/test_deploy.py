@@ -127,6 +127,7 @@ def deploy(
     for script in ("scripts/ops/deploy.sh", "scripts/lib/_lib.sh"):
         (root / script).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(REPO_ROOT / script, root / script)
+    (root / "secrets").mkdir(exist_ok=True)
     if pin is not None:
         (root / ".env").write_bytes(f"TAG={pin}\n{env_lines}".encode())
     engine = scratch / "engine"
@@ -339,13 +340,27 @@ def test_a_pull_that_failed_is_a_crash_with_the_stack_unchanged(tmp_path: Path):
 
 
 @pytest.mark.parametrize("delimiter", ["=", " = ", ": "], ids=["bare", "spaced", "colon"])
-def test_the_pin_keeps_the_league_s_account_and_the_restore_hold_the_running_env_holds_and_no_other(delimiter: str, tmp_path: Path):
-    """Dropped, the account the owner set leaves the transfer out of every request mail, and a restore's hold lets the hourly passes run."""
+def test_the_pin_keeps_the_league_s_account_its_stubpunch_and_the_restore_hold_and_no_other(delimiter: str, tmp_path: Path):
+    """Dropped, an account leaves the transfer out of every mail, StubPunch's address ends the sale, and a hold lets the passes run."""
     account = f"KOSTENBEITRAG_IBAN{delimiter}XX00 MADE UP FOR THIS TEST\n"
+    account += f"STUBPUNCH_URL{delimiter}https://tickets.example.org\n"
     code, out, err, _, pinned = deploy(tmp_path, env_lines=f"{account}STRAY=1\nRESTORE_HOLD=on\n")
 
     assert code == 0, out + err
     assert pinned == f"TAG={NEW}\n{account}RESTORE_HOLD=on\n", pinned
+
+
+@pytest.mark.parametrize("held", [None, "a made-up key"], ids=["missing", "written"])
+def test_the_ticket_shop_s_key_is_made_empty_where_it_is_missing_and_kept_where_it_stands(held: str | None, tmp_path: Path):
+    """Compose starts no frontend without the file, so a server that sells nothing would go down with the first deploy naming it."""
+    key = tmp_path / "checkout/secrets/stubpunch_key"
+    if held is not None:
+        key.parent.mkdir(parents=True)
+        key.write_bytes(held.encode())
+    code, out, err, _, _ = deploy(tmp_path)
+
+    assert code == 0, out + err
+    assert key.read_bytes().decode() == (held or "")
 
 
 def test_a_missing_compose_plugin_is_a_refusal_with_the_stack_unchanged(tmp_path: Path):

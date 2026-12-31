@@ -1,6 +1,8 @@
-import { parseDate } from "@internationalized/date";
+import { parseDate, parseTime, toCalendarDateTime, toZoned } from "@internationalized/date";
 
-import type { CalendarDay } from "./format";
+import { TIME_ZONE } from "./format";
+
+import type { CalendarDay, TimeOfDay } from "./format";
 
 // Arithmetic on calendar days, which only the pages counting days load: the formatting module, which the catalogue
 // imports and so every route loads, holds none of it.
@@ -26,3 +28,6 @@ export const bornAfter = (today: CalendarDay, years: number): CalendarDay =>
   parseDate(bornBy(today, years + 1))
     .add({ days: 1 })
     .toString() as CalendarDay;
+
+/** A match's kick-off on the league's clock, from its stored day and time. */
+export const kickOffOf = (day: CalendarDay, time: TimeOfDay) => toZoned(toCalendarDateTime(parseDate(day), parseTime(time)), TIME_ZONE);

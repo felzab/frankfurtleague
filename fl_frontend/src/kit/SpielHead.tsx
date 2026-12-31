@@ -165,7 +165,7 @@ export function SpielHead({ eyebrow, team1, team2, result, absent, placement = "
 export type SpielPopupContent = {
   /** The dialog's name, read rather than drawn: the head names the match by its two sides. */
   title: Copy;
-  /** The way to the match's own page, the kit's `Link` drawn as the primary button. */
+  /** The way to the match's own page, the kit's `Link` drawn as the primary button, or as the secondary under the one to its tickets. */
   act: ReactElement;
   head: SpielHeadProps;
   facts: ReadonlyArray<Fact>;

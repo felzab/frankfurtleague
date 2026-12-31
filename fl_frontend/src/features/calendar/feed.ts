@@ -1,22 +1,20 @@
-import { parseDate, parseTime, toCalendarDateTime, toZoned } from "@internationalized/date";
 import ical, { ICalEventStatus } from "ical-generator";
 
 import { COPY } from "@/core/copy/shared";
-import { TIME_ZONE } from "@/core/format";
+import { kickOffOf } from "@/core/dayArithmetic";
+import { dayOf, timeOf } from "@/core/format";
 import { ROUTES } from "@/core/routes";
+import { takesPlace } from "@/core/sonderereignis";
 import { sidesOf } from "@/features/spiele/blocks";
 
 import { servingOrigin } from "./address";
 
-import type { FLSonderereignis, FLTeamPageResponse } from "@/core/generated/client/types";
+import type { FLTeamPageResponse } from "@/core/generated/client/types";
 import type { ICalEventData } from "ical-generator";
-
-// An abandoned match and one the league declared lost took place; after every other event there is no match to turn up for.
-const TOOK_PLACE: ReadonlySet<FLSonderereignis | null> = new Set([null, "abgebrochen", "spielverlust_team1", "spielverlust_team2"]);
 
 function eventOf(spiel: FLTeamPageResponse["spiele"][number]): ICalEventData[] {
   if (spiel.date === null || spiel.time === null) return [];
-  const start = toZoned(toCalendarDateTime(parseDate(spiel.date), parseTime(spiel.time)), TIME_ZONE);
+  const start = kickOffOf(dayOf(spiel.date), timeOf(spiel.time));
   const { team1, team2 } = sidesOf(spiel);
   return [
     {
@@ -29,7 +27,7 @@ function eventOf(spiel: FLTeamPageResponse["spiele"][number]): ICalEventData[] {
       summary: COPY.page.spiel(team1.name, team2.name),
       location: spiel.spielort?.maps_query,
       url: `${servingOrigin()}${ROUTES.spiel.path(spiel.saison_id, spiel.id)}`,
-      ...(TOOK_PLACE.has(spiel.sonderereignis) ? {} : { status: ICalEventStatus.CANCELLED }),
+      ...(takesPlace(spiel.sonderereignis) ? {} : { status: ICalEventStatus.CANCELLED }),
     },
   ];
 }

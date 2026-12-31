@@ -16,6 +16,7 @@ import { getRequestActor, markDryRun, requestWriteMayStand } from "./requestScop
 import { phraseOf, sentenceOf } from "./ruleMessage";
 import { SITE_CACHE_TAG } from "./siteCache";
 import { getSubjectSession } from "./subject";
+import { announceSoon } from "./tickets/announce";
 import { runWithIncomingTrace } from "./traceScope";
 import { turnstileRefusal } from "./turnstile";
 import { TURNSTILE_FIELD } from "./turnstileToken";
@@ -669,6 +670,7 @@ async function answered<Schema extends z.ZodType, Value>(
       if (lane.lane === "public" && failed) revalidateTag(SITE_CACHE_TAG, { expire: STALE_AFTER_FAILED_PRESS });
       // Rendered again in this response, so a failed save shows whether it landed.
       else updateTag(SITE_CACHE_TAG);
+      if (lane.lane === "admin") announceSoon();
     }
   }
 }

@@ -42,6 +42,7 @@ import ScrollText from "lucide-react/icons/scroll-text";
 import Search from "lucide-react/icons/search";
 import Shield from "lucide-react/icons/shield";
 import Sun from "lucide-react/icons/sun";
+import Ticket from "lucide-react/icons/ticket";
 import Trash from "lucide-react/icons/trash-2";
 import TriangleAlert from "lucide-react/icons/triangle-alert";
 import Trophy from "lucide-react/icons/trophy";
@@ -123,6 +124,7 @@ const GLYPHS = {
   // A field its record holds fixed, and Konto's „Sicherheit“, since the administration's shield names the administrators.
   locked: Lock,
   report: Flag,
+  tickets: Ticket,
   // A goal scored, beside its scorer in a match's events; Lucide names the round ball „football“.
   tor: Football,
 

@@ -2,6 +2,7 @@ import { KOSTENBEITRAG_EUROS, SCHIEDSRICHTER_MIN_AGE } from "@/core/bounds";
 import { COPY } from "@/core/copy/shared";
 import { QUESTIONS_SECTION, ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
+import { ticketsConnected } from "@/core/tickets/shop";
 import { BEWERBUNG_MIN_AGE } from "@/features/bewerbungen/constants";
 import { REGISTRIERUNG_MIN_AGE } from "@/features/registrierungen/constants";
 import { ClassicPage, PageHead } from "@/kit/ClassicPage";
@@ -22,6 +23,7 @@ async function QuestionsSection() {
   const { eyebrow, title, ...asked } = SERVER_COPY.landing.questions;
   const saison = await saisonOnRequest();
   const forfeit = saison === null ? null : { awarded: saison.forfeit_ergebnis, lossPoints: saison.points.loss_points };
+  const online = ticketsConnected();
   return (
     <LandingSection
       eyebrow={eyebrow}
@@ -40,7 +42,7 @@ async function QuestionsSection() {
           { question: asked.lostAddress.question, answer: asked.lostAddress.answer(CONTACT) },
           { question: asked.costs.question, answer: [asked.costs.answer(KOSTENBEITRAG_EUROS)] },
           { question: asked.insurance.question, answer: [asked.insurance.answer] },
-          { question: asked.tickets.question, answer: [asked.tickets.answer] },
+          { question: asked.tickets.question(online), answer: [asked.tickets.answer(online)] },
           { question: asked.months.question, answer: [asked.months.answer] },
           { question: asked.kaderSize.question, answer: [asked.kaderSize.answer] },
         ]}

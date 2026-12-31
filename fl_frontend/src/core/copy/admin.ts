@@ -260,7 +260,11 @@ export const ADMIN_COPY = catalogue({
     replacesQuelle: (quelle: Copy) => `Ersetzt ${quelle}`,
     onSpieltag: "Spielt schon an diesem Spieltag",
     /** An event after which the match carries no result, chosen over a stored one. */
-    ergebnisDropped: (score: Copy) => `Ergebnis ${score} wird verworfen`,
+    ergebnisDropped: (score: Copy, ticketRefund?: Copy) =>
+      `Ergebnis ${score} wird verworfen${ticketRefund === undefined ? "" : `. ${ticketRefund}`}`,
+    /** Under an event that calls the match off, while the site sells tickets through StubPunch. */
+    ticketRefund: "Wer online gekauft hat, bekommt das Geld nach zwei Tagen zurück. Bis dahin kannst du das zurücknehmen.",
+    ticketRefundBegun: "Wer online gekauft hat, bekommt das Geld erst zurück, wenn du die Absage in StubPunch bestätigst.",
     /** Under a score typed against the match's report, which the save then sets aside whole. */
     spielberichtDropped: "Spielbericht wird verworfen",
     fromSpielbericht: (result: Words) => `Laut Spielbericht ${textOf(result)}`,

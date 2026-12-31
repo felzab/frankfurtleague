@@ -41,6 +41,9 @@ services:
       # The root `.env`'s, which the deploy's pin keeps, so the league's account stays out of the
       # public repository; empty where it names none, which the request mails read as no account.
       KOSTENBEITRAG_IBAN: ${KOSTENBEITRAG_IBAN:-}
+      # The root `.env`'s, which the deploy's pin keeps: the address of the league's StubPunch, which
+      # sells the tickets. Empty, as with the key's file empty, the site says nothing of tickets.
+      STUBPUNCH_URL: ${STUBPUNCH_URL:-}
     # Docker's init in front of node, which as PID 1 ignores every signal it has no handler for and
     # reaps no orphan
     # (https://github.com/nodejs/docker-node/blob/33161d6f1329b30670bd3259c8db7bbe7da072c8/docs/BestPractices.md#handling-kernel-signals).
@@ -58,6 +61,7 @@ services:
       - internal_api_key_system
       - internal_api_key_admin
       - turnstile_secret_key
+      - stubpunch_key
     # The group owning the three internal keys, which the backend's user reads too: compose hands a
     # file secret over with the host file's owner and mode and ignores `uid`, `gid` and `mode`.
     group_add:
@@ -239,6 +243,8 @@ secrets:
     file: ./secrets/internal_api_key_admin
   turnstile_secret_key:
     file: ./secrets/turnstile_secret_key
+  stubpunch_key:
+    file: ./secrets/stubpunch_key
 
 networks:
   # The connector's and nginx's. Its name is the one a running stack already has: a network renamed

@@ -35,6 +35,8 @@ export const TEST_ENVIRONMENT = {
   RESTORE_HOLD: "off",
   // Unset, as a host naming no account: the request mails leave the transfer out.
   KOSTENBEITRAG_IBAN: "",
+  // Unset, and no key beside it: the site sells no ticket.
+  STUBPUNCH_URL: "",
   // Cloudflare's published site key that passes every visitor (https://developers.cloudflare.com/turnstile/troubleshooting/testing/).
   TURNSTILE_SITE_KEY: "1x00000000000000000000AA",
 } as const;

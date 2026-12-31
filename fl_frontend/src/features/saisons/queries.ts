@@ -16,7 +16,10 @@ import {
   saisonsGetTeams,
   saisonsGetTorschuetzen,
 } from "@/core/generated/client/sdk";
+import { logger } from "@/core/logging";
 import { SITE_CACHE_TAG } from "@/core/siteCache";
+import { saleOf } from "@/core/tickets/sale";
+import { listShopEvents, ticketsConnected } from "@/core/tickets/shop";
 import { runAdminRead } from "@/shared/utils/adminRead";
 
 import type {
@@ -33,6 +36,8 @@ import type {
   FLTeamPageResponse,
   FLTorschuetzenResponse,
 } from "@/core/generated/client/types";
+import type { TicketSale } from "@/core/tickets/sale";
+import type { ShopEvent } from "@/core/tickets/shop";
 
 /** Every season, newest first by id, a planned one included, since a club is entered into a season only while it is planned. */
 export const getAdminSaisons = cache(async (): Promise<FLSaisonsAdminListResponse> => runAdminRead(() => saisonsGetSaisonsAdmin()));
@@ -131,4 +136,24 @@ export async function getSpielPage(saisonId: string, spielId: string): Promise<F
   cacheLife("minutes");
 
   return orMissing(saisonsGetSpiel(saisonId, spielId));
+}
+
+/** Empty where the shop does not answer, kept as long as an answer, so that an outage holds up one page a minute and not each. */
+async function getShopEvents(): Promise<readonly ShopEvent[]> {
+  "use cache";
+
+  cacheTag(SITE_CACHE_TAG);
+  cacheLife("minutes");
+
+  try {
+    return await listShopEvents();
+  } catch (failed) {
+    logger.warn("tickets.sale_unread", { failed });
+    return [];
+  }
+}
+
+/** Where a match's online sale stands, `null` where its page says nothing of tickets. */
+export async function getTicketSale(spielId: string): Promise<TicketSale | null> {
+  return ticketsConnected() ? saleOf(await getShopEvents(), spielId) : null;
 }

@@ -5,7 +5,7 @@ import { SERVER_COPY } from "@/core/serverCopy";
 import { austrittChip } from "@/features/teams/team";
 import { side, SPIEL } from "@/test-support/spielFixtures";
 
-import { flatSpielRowOf, headOf, outcomeFor, schiedsrichterOf, sonderereignisCalloutOf, spielRowOf, whenOf } from "./blocks";
+import { flatSpielRowOf, headOf, outcomeFor, schiedsrichterOf, sonderereignisCalloutOf, spielRowOf, ticketsOf, whenOf } from "./blocks";
 import { scoreOutcome } from "./ergebnis";
 
 import type { Pair } from "@/core/format";
@@ -164,4 +164,11 @@ describe("who referees a match", () => {
     expect(schiedsrichterOf({ schiedsrichter: { name: null } })).toBe(COPY.shared.anonymous);
     expect(schiedsrichterOf({ schiedsrichter: null })).toBe(COPY.shared.noValue);
   });
+});
+
+// The harm: the button leading to a ticket for a match the page above it says is off, until StubPunch hears of it.
+it("says nothing of tickets once a match is called off", () => {
+  const open = { kind: "open", link: "https://tickets.example.org/events/1" } as const;
+  expect(ticketsOf(spiel(null), open).link).toBe(open.link);
+  expect(ticketsOf(spiel(null, "ausgefallen"), open)).toStrictEqual({ link: null, facts: [] });
 });

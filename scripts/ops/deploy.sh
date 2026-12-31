@@ -99,6 +99,14 @@ fi
 prev=""
 if [[ -f .env ]]; then prev="$(sed -n 's/^TAG=//p' .env | tail -n 1)"; fi
 
+# Empty until the league sells through StubPunch: compose starts no service whose secret file is
+# missing. Readable by the frontend's own user, which the file written later belongs to.
+if [[ ! -e secrets/stubpunch_key ]]; then
+  { : > secrets/stubpunch_key && chmod 644 secrets/stubpunch_key; } \
+    || crash "secrets/stubpunch_key could not be made. It may stay empty, and no service starts without it.
+The stack has not changed."
+fi
+
 # Every compose call below takes the tag from here, over any TAG the operator's shell exports.
 export TAG="$tag"
 
@@ -115,11 +123,11 @@ quietly docker compose pull --policy missing \
 host's network. The stack has not changed."
 ok "every image is on this host"
 
-# It keeps the running .env's `RESTORE_HOLD` and `KOSTENBEITRAG_IBAN` lines, set there by hand, so no
-# deploy lifts a hold or drops the league's account.
+# It keeps the running .env's `RESTORE_HOLD`, `KOSTENBEITRAG_IBAN` and `STUBPUNCH_URL` lines, set
+# there by hand, so no deploy lifts a hold, drops the league's account or ends the online sale.
 pin() {
   local kept=""
-  if [[ -f .env ]]; then kept="$(sed -n -E '/^(RESTORE_HOLD|KOSTENBEITRAG_IBAN)[[:space:]]*[=:]/p' .env)" || return 1; fi
+  if [[ -f .env ]]; then kept="$(sed -n -E '/^(RESTORE_HOLD|KOSTENBEITRAG_IBAN|STUBPUNCH_URL)[[:space:]]*[=:]/p' .env)" || return 1; fi
   # Renamed over .env whole, so a failed write leaves the last pin and the lines it kept.
   { printf 'TAG=%s\n' "$1"; if [[ -n "$kept" ]]; then printf '%s\n' "$kept"; fi; } > .env.next && mv -f .env.next .env
 }

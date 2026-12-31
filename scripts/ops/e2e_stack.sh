@@ -7,6 +7,10 @@
 #                                         loaded (scripts/ops/made_up_seed.sh), and the rest started
 #   ./scripts/ops/e2e_stack.sh --help
 #
+# With STUBPUNCH_URL set, the site sells its matches through the StubPunch at that address, as the
+# frontend's container reaches it, by the key this start writes to .tmp-e2e/secrets/stubpunch_key,
+# which StubPunch is then given.
+#
 # Without --build, the images are the ones docker-compose.e2e.yml names, and no image is built.
 #
 # Exit codes:
@@ -50,6 +54,7 @@ write_keys() {
   local name=""
   mkdir -p "${E2E_DIR}/secrets"
   for name in "${E2E_KEYS[@]}"; do new_key "${E2E_DIR}/secrets/${name}"; done
+  if [[ -n "${STUBPUNCH_URL:-}" ]]; then new_key "${E2E_DIR}/secrets/stubpunch_key"; else : > "${E2E_DIR}/secrets/stubpunch_key"; fi
   # Readable by every user, since on Linux a container's own user reads a bind-mounted file by its host mode.
   chmod 644 "${E2E_DIR}/secrets/"*
 }

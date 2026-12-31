@@ -7,10 +7,11 @@ import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { STARTERS_MAX } from "@/features/aufstellungen/constants";
 import { SpielPictures, viewedPicture } from "@/features/reports/PictureView";
-import { getSpielPage } from "@/features/saisons/queries";
+import { getSpielPage, getTicketSale } from "@/features/saisons/queries";
 import { listedSaisonOf } from "@/features/saisons/resolvers";
-import { headOf, schiedsrichterOf, sidesOf, sonderereignisCalloutOf, spielortNoteOf, spieltagOf } from "@/features/spiele/blocks";
+import { headOf, schiedsrichterOf, sidesOf, sonderereignisCalloutOf, spielortNoteOf, spieltagOf, ticketsOf } from "@/features/spiele/blocks";
 import { byMinute, creditedSide, isForfeit } from "@/features/spiele/ergebnis";
+import { TicketLink } from "@/features/spiele/TicketLink";
 import { rolleMarkOf, shirtNumber, spielerName } from "@/features/spieler/spielerName";
 import { linesOf, Pitch } from "@/kit/Pitch";
 import { ReadFolds } from "@/kit/ReadFolds";
@@ -83,7 +84,8 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
   // The goals and cards as official: null until the report is adopted and where none is stored, so a result
   // without its report never reads as nobody having scored, which an adopted report's empty lists say.
   const official = bericht?.scorers == null || bericht.cards === null ? null : { tore: bericht.scorers, cards: bericht.cards };
-  const note = spielortNoteOf(spiel);
+  const tickets = ticketsOf(spiel, await getTicketSale(spiel.id));
+  const facts = [...spielortNoteOf(spiel), ...tickets.facts];
   const teams = { team1: team1.name, team2: team2.name };
   const events = official === null ? [] : eventsOf(teams, official.tore, official.cards);
   const aufstellungHeld = [aufstellungen.team1, aufstellungen.team2].some((aufstellung) => (aufstellung?.spieler.length ?? 0) > 0);
@@ -93,9 +95,19 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
   return {
     title: { route: "spiel", team1: team1.name, team2: team2.name },
     spiel: { head: headOf(spiel, page, standings), sonderereignis: sonderereignisCalloutOf(spiel) },
+    ...(tickets.link === null
+      ? {}
+      : {
+          acts: [
+            <TicketLink
+              key="tickets"
+              href={tickets.link}
+            />,
+          ],
+        }),
     groups: [
       { kind: "tiles", tiles: { layout: "five", items: tilesOf(spiel, page) } },
-      ...(note.length > 0 ? [{ kind: "facts" as const, facts: note }] : []),
+      ...(facts.length > 0 ? [{ kind: "facts" as const, facts }] : []),
       ...(drawn(spiel.sonderereignis, aufstellungHeld)
         ? [
             {

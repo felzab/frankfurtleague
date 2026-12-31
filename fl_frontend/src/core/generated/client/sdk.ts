@@ -129,6 +129,7 @@ import type {
   FLSchiedsrichterSweepResponse,
   FLSeatEinwilligungPayload,
   FLSignInResponse,
+  FLSpielAnnouncementsResponse,
   FLSpielberichtPayload,
   FLSpielberichtSchiedsrichterResponse,
   FLSpielbestaetigungEnterPayload,
@@ -2610,6 +2611,24 @@ export const spieleGetSpieleSpielplan = async (
   options?: Parameters<typeof adminKeyTransport>[1],
 ): Promise<FLSpieleSpielplanAdminResponse> => {
   return adminKeyTransport<FLSpieleSpielplanAdminResponse>(getSpieleGetSpieleSpielplanUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getSpieleGetAnnouncementsUrl = () => {
+  return `/api/spiele/announcements`;
+};
+
+/**
+ * Every match of the running season still to come, undated ones included, and those of the last seven days.
+ *
+ * Each holds its two teams, its kick-off as an instant once day and time are set, its ground with the address, and
+ * what befell it, and nothing about a person.
+ * @summary The running season's Spiele as a ticket shop announces them
+ */
+export const spieleGetAnnouncements = async (options?: Parameters<typeof systemKeyTransport>[1]): Promise<FLSpielAnnouncementsResponse> => {
+  return systemKeyTransport<FLSpielAnnouncementsResponse>(getSpieleGetAnnouncementsUrl(), {
     ...options,
     method: "GET",
   });

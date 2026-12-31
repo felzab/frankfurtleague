@@ -41,6 +41,8 @@ const DATE_LONG = new Intl.DateTimeFormat(SITE_LOCALE, { timeZone: TIME_ZONE, da
 const DATE_LONG_WITH_WEEKDAY = new Intl.DateTimeFormat(SITE_LOCALE, { timeZone: TIME_ZONE, dateStyle: "full" });
 const INSTANT = new Intl.DateTimeFormat(SITE_LOCALE, { timeZone: TIME_ZONE, dateStyle: "long", timeStyle: "short" });
 const INSTANT_SHORT = new Intl.DateTimeFormat(SITE_LOCALE, { timeZone: TIME_ZONE, dateStyle: "medium", timeStyle: "short" });
+const DAY_WITH_WEEKDAY = new Intl.DateTimeFormat(SITE_LOCALE, { timeZone: TIME_ZONE, weekday: "short", day: "numeric", month: "long" });
+const TIME = new Intl.DateTimeFormat(SITE_LOCALE, { timeZone: TIME_ZONE, hour: "2-digit", minute: "2-digit" });
 // A stored time of day names no instant, so it is read in UTC, where no clock change can move it.
 const TIME_SAVED = new Intl.DateTimeFormat(SITE_LOCALE, { timeZone: "UTC", hour: "2-digit", minute: "2-digit" });
 // A stored day and time together, read in UTC as the time alone is, in the instant's own form.
@@ -104,6 +106,9 @@ export function formatInstantShort(instant: string | Date): string {
     .map((part) => (part.type === "literal" ? part.value.replace(/\s/gu, "\u00A0") : part.value))
     .join("");
 }
+
+/** „Sa., 10. April, 18:00“: an instant soon to come, whose weekday its reader plans by and whose year they know. */
+export const formatInstantWithWeekday = (instant: Date): string => `${DAY_WITH_WEEKDAY.format(instant)}, ${TIME.format(instant)}`;
 
 /** The league's wall clock, which names no instant, so no zone may move it. */
 function savedMoment(day: CalendarDay, time: TimeOfDay): number {

@@ -11782,6 +11782,135 @@
         ],
         "type": "string"
       },
+      "FLSpielAnnouncement": {
+        "description": "One match as a ticket shop announces it, each side by its name in the season, null while it is open.",
+        "properties": {
+          "for_third_place": {
+            "title": "For Third Place",
+            "type": "boolean"
+          },
+          "id": {
+            "pattern": "^[0-9a-fA-F]{24}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "saison_id": {
+            "title": "Saison Id",
+            "type": "string"
+          },
+          "saison_phase": {
+            "$ref": "#/components/schemas/FLSaisonPhase"
+          },
+          "sonderereignis": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FLSonderereignis"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "spiel_nr": {
+            "exclusiveMinimum": 0.0,
+            "title": "Spiel Nr",
+            "type": "integer"
+          },
+          "spielort": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FLSpielAnnouncementSpielort"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "start": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          },
+          "team1": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team1"
+          },
+          "team2": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team2"
+          }
+        },
+        "required": [
+          "id",
+          "saison_id",
+          "spiel_nr",
+          "saison_phase",
+          "for_third_place",
+          "team1",
+          "team2",
+          "start",
+          "spielort",
+          "sonderereignis"
+        ],
+        "title": "FLSpielAnnouncement",
+        "type": "object"
+      },
+      "FLSpielAnnouncementSpielort": {
+        "description": "The ground a match is announced at, its address in parts.",
+        "properties": {
+          "address": {
+            "$ref": "#/components/schemas/FLAddress"
+          },
+          "name": {
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "address"
+        ],
+        "title": "FLSpielAnnouncementSpielort",
+        "type": "object"
+      },
+      "FLSpielAnnouncementsResponse": {
+        "properties": {
+          "spiele": {
+            "items": {
+              "$ref": "#/components/schemas/FLSpielAnnouncement"
+            },
+            "title": "Spiele",
+            "type": "array"
+          }
+        },
+        "required": [
+          "spiele"
+        ],
+        "title": "FLSpielAnnouncementsResponse",
+        "type": "object"
+      },
       "FLSpielAwardedData": {
         "description": "A club's word that the league declared a match it played lost for one side, owed to both clubs as the event arrives.",
         "properties": {
@@ -23657,6 +23786,37 @@
           }
         ],
         "summary": "One Saison's Spiele by matchday, for the admin Spiele list",
+        "tags": [
+          "spiele"
+        ]
+      }
+    },
+    "/api/spiele/announcements": {
+      "get": {
+        "description": "Every match of the running season still to come, undated ones included, and those of the last seven days.\n\nEach holds its two teams, its kick-off as an instant once day and time are set, its ground with the address, and\nwhat befell it, and nothing about a person.",
+        "operationId": "spiele_get_announcements",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FLSpielAnnouncementsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure",
+            "description": "A refusal or a fault, its status naming which"
+          }
+        },
+        "security": [
+          {
+            "SystemKey": []
+          }
+        ],
+        "summary": "The running season's Spiele as a ticket shop announces them",
         "tags": [
           "spiele"
         ]

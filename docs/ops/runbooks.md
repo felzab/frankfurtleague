@@ -47,6 +47,7 @@ A section keeps its number for good, since scripts print some, so a few are miss
 - [14. The `auth` database's indexes](#14-the-auth-databases-indexes)
 - [16. The secret files](#16-the-secret-files)
 - [21. The repository's settings](#21-the-repositorys-settings)
+- [33. Selling tickets through StubPunch](#33-selling-tickets-through-stubpunch)
 - [26. When the league ends](#26-when-the-league-ends)
 
 ---
@@ -57,7 +58,8 @@ A section keeps its number for good, since scripts print some, so a few are miss
 it. `deploy.sh` runs on Linux alone, from the checkout of this repository on the server.
 
 **Before a run, every file [`spec.md`](spec.md#12-mounts-and-secrets) §1.2's table names exists**,
-written as [section 16](#16-the-secret-files) says. A service missing one does not start.
+written as [section 16](#16-the-secret-files) says. A service missing one does not start. The run
+itself makes `stubpunch_key` empty where it is missing.
 
 **Before the first run on a server, the journal's two drop-ins are in place**
 ([section 7](#7-the-journals-age-limit)). The run refuses where the settings that hold differ from
@@ -119,10 +121,11 @@ dialled.
 
 **The pin is the stack's own memory.** The run writes the `.env` beside the compose file itself, its
 `TAG` line and any `RESTORE_HOLD` line the file held
-([section 2](#2-before-deploying-a-change-to-a-stored-shape-or-an-index)) or `KOSTENBEITRAG_IBAN`
-line, and drops every other line. Compose reads `.env` for every command, so `docker compose ps`,
-`logs` and `exec` typed in the checkout reach the build that runs. A later run that fails names the
-way back: the build it pins, or [Going back by hand](#going-back-by-hand).
+([section 2](#2-before-deploying-a-change-to-a-stored-shape-or-an-index)) and its
+`KOSTENBEITRAG_IBAN` and `STUBPUNCH_URL` lines, and drops every other line. Compose reads `.env` for
+every command, so `docker compose ps`, `logs` and `exec` typed in the checkout reach the build that
+runs. A later run that fails names the way back: the build it pins, or
+[Going back by hand](#going-back-by-hand).
 
 **The league's account is a line of that `.env`.** The match requests, their reminders and the
 Kostenanteil's mail name the transfer to `KOSTENBEITRAG_IBAN`, written as the mails should print it,
@@ -837,6 +840,7 @@ docker compose logs --since 2h backend | grep -E 'transactions\.(row_passed_over
 | No ping                                                      | The timer or a drain is stuck                                                                 | Recreate the frontend: `docker compose up -d --wait --force-recreate frontend`                                                                                                                                                                                  |
 | `scheduler.job_failed`                                       | That job, or each of its calls that failed, one line apiece; every other job ran              | Read the backend's lines under the line's trace id                                                                                                                                                                                                              |
 | A `_failed` count above zero, or `<job> left <n>`            | Rows passed over; the pass itself finished                                                    | Find each in `transactions.row_passed_over` and repair its record                                                                                                                                                                                               |
+| `tickets failed`                                             | StubPunch did not take the matches; the ones already announced stay on sale as they were      | Read the lines of the job `tickets`: `key_refused` is another key than StubPunch's, `event_type_unknown` a missing event type (section 33), `field_malformed` one match's title or ground, any other an outage, which the next pass makes good                  |
 | `transactions.row_passed_over`                               | One row the pass could not write, or a season it passed over whole, named by id; it stays due | Repair the record its error names; the next pass takes it                                                                                                                                                                                                       |
 | `transactions.pass_cut`                                      | The pass reached its deadline; what it saved stands                                           | Nothing: the next pass goes on from that row                                                                                                                                                                                                                    |
 | `stored_data_invalid` naming pupils left out of the deletion | A stored address no request matches, which only a hand edit leaves                            | Rewrite the address by hand, as below                                                                                                                                                                                                                           |
@@ -1852,3 +1856,51 @@ the first time asks:
 2. **To see their `Schiedsrichterschein`** in the DFBnet app, never a picture of it. Then enter its
    last day under „Gültig bis“ on their page, `/admin/schiedsrichter/{id}`: the site books nobody
    without one, and the „Protokoll“ keeps who saw whose licence, and when.
+
+---
+
+## 33. Selling tickets through StubPunch
+
+**The site sells nothing itself**: it tells the league's own StubPunch of every match of the running
+season, and leads visitors to the ticket page there. Until the steps below are done it shows, sends
+and runs nothing of tickets, and its texts say that tickets are sold by the teams and at the gate.
+After them no new version of the site is needed.
+
+**Before the first sale:**
+
+1. **In StubPunch, make the event type.** Its name is `Ligaspiel`, since the site announces every
+   match under the key `ligaspiel`, which the type's page shows under the name. Enter there: the
+   price, 5 €; the number of places, 150; the sale's opening, 4 weeks before the start; its end, 120
+   minutes after the start; returns, until 1 day before the start with 0.50 € kept of each ticket.
+   As its description enter: „Die Einnahmen gehen an den Frankfurt League e. V., nicht an die Teams.
+   Mitglieder des Vereins haben freien Eintritt und brauchen kein Ticket.“ Any of these can be
+   changed there later, for every match or for one.
+2. **Tell the teams**, whose own presale goes on beside it.
+3. **Write StubPunch's website key** into `secrets/stubpunch_key`, by
+   [section 16](#16-the-secret-files)'s line for a frontend file. It is the same value StubPunch's
+   server holds as `secrets/website_key`.
+4. **Add StubPunch's address** to the `.env` beside the compose file, as
+   `STUBPUNCH_URL=https://tickets.example.org` with the real address.
+5. **Recreate the frontend**: `docker compose up -d --wait --force-recreate frontend`. A
+   `tickets.key_missing` line in its log says that the address is there and the key is not.
+6. **After a minute, look at StubPunch's page “Events”**, which lists the season's matches, and at
+   the page of a match within the next four weeks, which shows the button „Online-Tickets“.
+
+**What the site tells StubPunch, and when.** Every hour it says each match again, from a week behind
+on, and after an administrator's save at once what the save changed: the two teams, the kick-off,
+the ground with its address, and whether the match is called off. A match without its hour is
+announced without a start, and its sale stays closed. Nothing about a person is sent.
+
+- **A match called off pays every online buyer back** two days later, unless it is put right on the
+  site before. A match entered as called off after its kick-off waits in StubPunch for an
+  administrator's word, who is mailed.
+- **A match called off and played after all** gets a new ticket page once the refunds have begun,
+  and the buyers of the old one have to buy again.
+- **A Spielplan is taken back only once StubPunch has cancelled its matches.** While StubPunch does
+  not answer, „Spielplan löschen“ is refused.
+- **While StubPunch does not answer, the pages of the matches say nothing of tickets**, and the
+  hourly pass fails ([section 9](#9-checking-that-the-hourly-passes-have-run)), so the monitor
+  alerts. The next pass that reaches it makes up for everything missed.
+
+**To stop selling**, first close the sale in StubPunch or cancel the matches there, since its ticket
+pages stay open without the site. Then remove the `STUBPUNCH_URL` line and recreate the frontend.

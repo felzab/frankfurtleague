@@ -43,6 +43,7 @@ from app.api.spielbestaetigungen.admin_router import router as spielbestaetigung
 from app.api.spielbestaetigungen.person_router import router as spielbestaetigungen_person_router
 from app.api.spielbestaetigungen.system_router import router as spielbestaetigungen_system_router
 from app.api.spiele.admin_router import router as spiele_admin_router
+from app.api.spiele.system_router import router as spiele_system_router
 from app.api.spieler.admin_router import router as spieler_admin_router
 from app.api.spieler.person_router import router as spieler_person_router
 from app.api.spielorte.admin_router import router as spielorte_admin_router
@@ -94,7 +95,8 @@ ROUTERS: Mapping[str, tuple[APIRouter, ...]] = {
     "ban_list": (ban_list_admin_router,),
     "spielberichte": (spielberichte_person_router,),
     "spielbestaetigungen": (spielbestaetigungen_admin_router, spielbestaetigungen_person_router, spielbestaetigungen_system_router),
-    "spiele": (spiele_admin_router,),
+    # The system router first: the administration's `/{spiel_id}` would take its `/announcements` as a match's id.
+    "spiele": (spiele_system_router, spiele_admin_router),
     "spieler": (spieler_admin_router, spieler_person_router),
     "spielorte": (spielorte_admin_router,),
     "spieltage": (spieltage_admin_router,),

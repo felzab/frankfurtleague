@@ -172,6 +172,7 @@ const SECRET_READERS = Object.fromEntries(
     [["src/core/api.ts"], ["internalApiKeyBase", "internalApiKeySystem", "internalApiKeyAdmin"], "the backend's keys"],
     [["src/core/turnstile.ts"], ["turnstileSecretKey"], "the key the bot check's tokens are verified with"],
     [["src/instrumentationNode.ts"], ["heartbeatUrl"], "the monitor's address, whose token reports the passes"],
+    [["src/core/tickets/shop.ts"], ["stubpunchKey"], "the key the league's matches are announced to StubPunch with"],
   ].map(([owners, importNames, secret]) => [
     secret,
     {

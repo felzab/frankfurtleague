@@ -1,11 +1,14 @@
 import { notFound } from "next/navigation";
 
 import { boxRulesOf } from "@/core/action";
+import { now } from "@/core/clock";
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
+import { kickOffOf } from "@/core/dayArithmetic";
 import { dayOf, formatDate, timeOf } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
+import { ticketsConnected } from "@/core/tickets/shop";
 import { AUFSTELLUNG_CHIP, STARTERS_MAX } from "@/features/aufstellungen/constants";
 import { vorschlagActs, zusageAct } from "@/features/spielbestaetigungen/answerActs";
 import { adminSpielName, previewOf, quelleWords, sonderereignisCalloutOf, spielStateChipOf } from "@/features/spiele/blocks";
@@ -349,6 +352,12 @@ function teamsOf(view: FLSpieleAdminSingleResponse): Team[] | null {
   );
 }
 
+/** Judged on the match as saved: once it has begun, StubPunch asks a person before any money goes back. */
+function ticketRefundOf({ date, time }: FLSpielJoinedAdmin): Copy {
+  const begun = date !== null && time !== null && kickOffOf(dayOf(date), timeOf(time)).toDate() <= now();
+  return begun ? WORDS.ticketRefundBegun : WORDS.ticketRefund;
+}
+
 export default async function SpielEditorPage({ params }: Props) {
   const view = await findSpiel(params);
   if (view === null) notFound();
@@ -376,6 +385,7 @@ export default async function SpielEditorPage({ params }: Props) {
       {...(view.spieltag_start === null || view.spieltag_end === null
         ? {}
         : { dateBound: WORDS.inSpieltag(dayOf(view.spieltag_start), dayOf(view.spieltag_end)) })}
+      {...(ticketsConnected() ? { ticketRefund: ticketRefundOf(saved) } : {})}
       phase={saved.saison_phase}
       elfmeterschiessenInGruppenphase={view.elfmeterschiessen_in_gruppenphase}
       begun={view.saison_begun}

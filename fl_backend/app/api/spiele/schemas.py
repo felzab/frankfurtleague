@@ -9,6 +9,7 @@ from app.api.teams.schemas import FLAustritt
 from app.core import clock
 from app.core.crud import Anchored
 from app.core.exceptions import rule_refusal
+from app.shared.schemas.addresses import FLAddress
 from app.shared.schemas.bounds import SAISON_ID_LENGTH
 from app.shared.schemas.custom import (
     CustomDateString,
@@ -604,6 +605,33 @@ class FLSpielJoinedInternal(FLSpielJoinedAdmin):
 
     team1: FLSpielTeamFieldJoinedInternal | None
     team2: FLSpielTeamFieldJoinedInternal | None
+
+
+class FLSpielAnnouncementSpielort(BaseReadModel):
+    """The ground a match is announced at, its address in parts."""
+
+    name: str = Field(min_length=1)
+    address: FLAddress
+
+
+class FLSpielAnnouncement(BaseReadModel):
+    """One match as a ticket shop announces it, each side by its name in the season, null while it is open."""
+
+    id: CustomObjectId
+    saison_id: str
+    spiel_nr: CustomSpielNr
+    saison_phase: FLSaisonPhase
+    for_third_place: bool
+    team1: str | None
+    team2: str | None
+    # The instant rather than the wall time every other read serves, since the shop takes no other.
+    start: datetime | None
+    spielort: FLSpielAnnouncementSpielort | None
+    sonderereignis: FLSonderereignis | None
+
+
+class FLSpielAnnouncementsResponse(BaseReadModel):
+    spiele: list[FLSpielAnnouncement]
 
 
 FLSpielListAdapter = TypeAdapter(list[FLSpiel])

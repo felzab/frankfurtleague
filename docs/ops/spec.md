@@ -112,16 +112,20 @@ settings and never a file's contents. `./secrets/` is ignored by Git. Which serv
 2026-12-05). A file its service cannot read stops that service at its start; **a file readable by
 others starts normally, and nothing reports it**:
 
-| Files                                                                                                                                  | Owner                            | Mode  |
-| -------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- | ----- |
-| `tunnel_token`                                                                                                                         | uid and gid 65532, the connector | `400` |
-| `frontend_mongodb_uri`, `auth_secret`, `auth_resend_key`, `resend_webhook_secret`, `turnstile_secret_key`, `betterstack_heartbeat_url` | uid and gid 1001, the frontend   | `400` |
-| `backend_mongodb_uri`                                                                                                                  | uid and gid 1002, the backend    | `400` |
-| `internal_api_key_base`, `internal_api_key_system`, `internal_api_key_admin`                                                           | root, group 1003                 | `440` |
+| Files                                                                                                                                                   | Owner                            | Mode  |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- | ----- |
+| `tunnel_token`                                                                                                                                          | uid and gid 65532, the connector | `400` |
+| `frontend_mongodb_uri`, `auth_secret`, `auth_resend_key`, `resend_webhook_secret`, `turnstile_secret_key`, `betterstack_heartbeat_url`, `stubpunch_key` | uid and gid 1001, the frontend   | `400` |
+| `backend_mongodb_uri`                                                                                                                                   | uid and gid 1002, the backend    | `400` |
+| `internal_api_key_base`, `internal_api_key_system`, `internal_api_key_admin`                                                                            | root, group 1003                 | `440` |
 
 **The three internal keys** are read by both services through the group 1003. Each is 64 printable
 characters without a space, and no two are alike, which both services check at their start.
 `internal_api_key_admin` is what lets a request name an administrator, so nobody else holds it.
+
+**`stubpunch_key` may stay empty**, the one file that may, and the deploy makes it so where it is
+missing: until the file holds a key and `STUBPUNCH_URL` an address, the site shows, sends and runs
+nothing of tickets ([`runbooks.md`](runbooks.md#33-selling-tickets-through-stubpunch) §33).
 
 **A start that is refused names the setting or the file, never its value.**
 
@@ -205,13 +209,15 @@ alone, since the wrong one on the wrong machine could delete the live stack's vo
 | `frontend` | `TURNSTILE_SITE_KEY` | the bot check's key           | Cloudflare's published test key      | yes      |
 | `frontend` | `RESTORE_HOLD`       | the `.env`'s, else `off`      | the same                             | no       |
 | `frontend` | `KOSTENBEITRAG_IBAN` | the `.env`'s, else unset      | the same                             | no       |
+| `frontend` | `STUBPUNCH_URL`      | the `.env`'s, else unset      | the same                             | no       |
 | `backend`  | `DB_BASE_NAME`       | the league's database         | the same; the end-to-end stack's own | yes      |
 | both       | `APP_VERSION`        | the image's build argument    | none                                 | no       |
 | both       | `SECRETS_DIR`        | unset, so `/run/secrets`      | unset                                | no       |
 
 `fl_frontend/src/core/config.ts :: environment` and `fl_backend/app/core/config.py :: BackendConfig`
 judge them at the start. `APP_ENV` decides whether the site mails anybody. **The server's `.env`**
-holds the build to run (`TAG`), the league's account and, during a hold, `RESTORE_HOLD`.
+holds the build to run (`TAG`), the league's account, the address of its StubPunch and, during a
+hold, `RESTORE_HOLD`.
 
 #### The local stack
 

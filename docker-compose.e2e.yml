@@ -14,6 +14,9 @@ services:
     # stack's.
     volumes: !override
       - ./.tmp-e2e/mail:/app/.tmp-mail
+    # Beside the local stack's four, empty unless the start was handed StubPunch's address.
+    secrets:
+      - stubpunch_key
 
   backend:
     # Named, so the journeys' CI job can tag the built image under the name `up --no-build` looks for.
@@ -30,8 +33,8 @@ services:
       - ./nginx/local:/etc/nginx/local:ro
       - ./nginx/shared:/etc/nginx/shared:ro
 
-# The local stack's four files, each one this stack's start generates fresh, so no machine's own keys
-# reach it.
+# The local stack's four files and StubPunch's key, each one this stack's start writes fresh, so no
+# machine's own keys reach it.
 secrets: !override
   auth_secret:
     file: ./.tmp-e2e/secrets/auth_secret
@@ -41,3 +44,5 @@ secrets: !override
     file: ./.tmp-e2e/secrets/internal_api_key_system
   internal_api_key_admin:
     file: ./.tmp-e2e/secrets/internal_api_key_admin
+  stubpunch_key:
+    file: ./.tmp-e2e/secrets/stubpunch_key

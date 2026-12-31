@@ -19,15 +19,23 @@ export function afterTheResponse(work: () => Promise<void>): void {
 }
 
 /**
- * The Postausgang drained behind the response after every write, as a background pass so no request's 30-second cut
- * ends a page of sends, each send bounded by its own and a drain a stop cuts leaving its rows to their lease.
+ * A background pass behind the response, so no request's 30-second cut ends it: each call it sends keeps its own bound,
+ * and what a stop cuts waits for the hourly pass.
+ */
+export function passBehindTheResponse(pass: () => Promise<void>): void {
+  const traceId = getRequestTraceId() ?? mintTraceId();
+
+  after(() => runInBackground(traceId, pass));
+}
+
+/**
+ * The Postausgang drained behind the response after every write, a drain a stop cuts leaving its rows to their lease.
  */
 export function drainSoon(): void {
   // A restore's hold sends nothing, the owed mail waiting in the Postausgang for the first drain after it.
   if (frontend_config.RESTORE_HOLD === "on") return;
 
-  const traceId = getRequestTraceId() ?? mintTraceId();
-  after(() => runInBackground(traceId, drain));
+  passBehindTheResponse(drain);
 }
 
 async function drain(): Promise<void> {

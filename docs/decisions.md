@@ -24,6 +24,11 @@ better, in the commit that makes the change, and its pull request says so.
 - **spieltage** — Order the matchdays by anything but the place the draw stored: no reorder
   endpoint, no tabs sorted anew. _A second order would disagree with the fixtures._
 
+- **tickets** (owner) — Sell or count tickets on the site, or show how many are left. _StubPunch
+  does it, and a second count would sell a place twice._
+- **tickets** (owner) — Set a match's price, places or sale period on the site. _They stand in
+  StubPunch, where its administrator changes them for one match or for all._
+
 ## The frontend
 
 - **forms** (owner) — Judge a typed field between keystrokes; return the editor to a dialog.

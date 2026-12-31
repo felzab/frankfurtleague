@@ -37,6 +37,7 @@ import {
   formatEuro,
   formatInstant,
   formatInstantShort,
+  formatInstantWithWeekday,
   formatList,
   formatNumber,
   formatOrdinal,
@@ -60,6 +61,7 @@ import type {
   FLReportReason,
   FLSaisonForfeitErgebnis,
   FLSaisonPoints,
+  FLSpielAnnouncement,
   FLSpielberichtOpenState,
   FLTabelleResponse,
   FLWithdrawalNoticeChoice,
@@ -224,6 +226,9 @@ const monthsOf = (years: number) => formatNumber(12 * years);
  * The catalogue's entries only the server reads, so no client bundle carries them: a bundler keeps all of an object a
  * client module imports.
  */
+/** The match between the two losers of the semi-finals. */
+const PLATZ_3 = "Spiel um Platz 3";
+
 export const SERVER_COPY = catalogue({
   /**
    * A refusal's sentence on the status line, by the backend's code, on every screen whose write answers it: a gate,
@@ -990,10 +995,16 @@ export const SERVER_COPY = catalogue({
       },
       purpose: {
         title: "Wofür",
-        text: "Jedes Team behält seinen Vorverkauf. Die Einnahmen vor Ort teilen sich die beiden Teams je zur Hälfte.",
+        /** `online` while the league sells tickets through StubPunch, as every entry about tickets takes it. */
+        text: (online: boolean) =>
+          `Jedes Team behält seinen Vorverkauf. Die Einnahmen vor Ort teilen sich die beiden Teams je zur Hälfte.${online ? ` Die Einnahmen aus Online-Tickets gehen an den ${VEREIN_NAME}.` : ""}`,
       },
       spielorte: { title: COPY.page.adminSpielorte, text: "Kein zentraler Platz. Wo und wann ein Spiel stattfindet, steht im Spielplan." },
-      admission: { title: "Eintritt", text: `5\u00A0€, im Vorverkauf 3 bis 5\u00A0€. Für Mitglieder des ${VEREIN_NAME} frei.` },
+      admission: {
+        title: "Eintritt",
+        text: (online: boolean) =>
+          `5\u00A0€, ${online ? "auch online. Im Vorverkauf der Teams" : "im Vorverkauf"} 3 bis 5\u00A0€. Für Mitglieder des ${VEREIN_NAME} frei.`,
+      },
       safety: { title: "Sicherheit", text: "Bei den meisten Spielen sind Sanitäter vor Ort." },
     },
 
@@ -1109,8 +1120,11 @@ export const SERVER_COPY = catalogue({
           `Nimmt dein Team teil, erfährst du bei der Generalversammlung alles im Detail. Eine Teilnahmegebühr gibt es nicht. Für jedes Spiel zahlt dein Team einen Kostenbeitrag von ${formatEuro(kostenbeitrag)} und die Hälfte der Kosten für Platz und Schiedsrichter.`,
       },
       tickets: {
-        question: "Wo gibt es Tickets im Vorverkauf?",
-        answer: "Den Vorverkauf übernehmen die Teams selbst, meist in der Pause auf dem Schulhof. Danach gibt es Tickets nur noch am Spieltag.",
+        question: (online: boolean) => (online ? "Wo gibt es Tickets?" : "Wo gibt es Tickets im Vorverkauf?"),
+        answer: (online: boolean) =>
+          online
+            ? "Vor dem Spieltag verkaufen die Teams sie selbst, meist in der Pause auf dem Schulhof. Online findest du sie auf der Seite des Spiels. Am Spieltag gibt es sie auch vor Ort."
+            : "Den Vorverkauf übernehmen die Teams selbst, meist in der Pause auf dem Schulhof. Danach gibt es Tickets nur noch am Spieltag.",
       },
       insurance: {
         question: "Bin ich bei den Spielen versichert?",
@@ -1199,7 +1213,7 @@ export const SERVER_COPY = catalogue({
   /** The public season pages and the kit's season blocks, drawn on the server alone. */
   saison: {
     gruppe: gruppeName,
-    platz3: "Spiel um Platz 3",
+    platz3: PLATZ_3,
     labelled: (label: Words, when: Words) => lineOf([textOf(label), textOf(when)]),
     /**
      * Where a club stands, under its name in a match head, linking to its row on the Tabelle; a club that has
@@ -1308,6 +1322,23 @@ export const SERVER_COPY = catalogue({
   },
 
   /** A club's line-up page as its server page and its save word it. */
+  /** The online sale through StubPunch, shown only while the site is connected to it. */
+  tickets: {
+    buy: "Online-Tickets",
+    label: "Tickets",
+    opens: (at: Date) => `Online ab ${formatInstantWithWeekday(at)}\u00A0Uhr`,
+    soldOut: "Online ausverkauft, weitere am Spieltag",
+    /** A match as its ticket page names it, a knockout one with its round, and by its number until both sides stand. */
+    title: ({ team1, team2, saison_phase, for_third_place, spiel_nr }: FLSpielAnnouncement) => {
+      const round = for_third_place ? PLATZ_3 : COPY.shared.phase[saison_phase];
+      if (team1 === null || team2 === null) return `${round}, ${COPY.spielplan.number(spiel_nr)}`;
+      const spiel = COPY.page.spiel({ record: team1 }, { record: team2 });
+      return saison_phase === "gruppenphase" ? spiel : `${round}: ${spiel}`;
+    },
+    /** The Spielplan's removal refused, since buyers would hold tickets for matches the site no longer knows. */
+    notCancelled: "StubPunch antwortet nicht. Versuch es später erneut.",
+  },
+
   aufstellung: {
     /** The moment the seats' changes close, the line-up's `locks_at`, before a save and after it alike. */
     changeableUntil: (moment: string) => `Änderbar bis ${formatInstantShort(moment)}`,

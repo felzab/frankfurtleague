@@ -272,6 +272,14 @@ BASE_READS = [
     ("/api/saisons/{saison_id}/torschuetzen", "get"),
 ]
 
+# The application's own read, made by its background job, which holds no session.
+SYSTEM_READS = [("/api/spiele/announcements", "get")]
+
+READ_TIERS = {
+    **dict.fromkeys(BASE_READS, ("base", verify_access_base)),
+    **dict.fromkeys(SYSTEM_READS, ("system", verify_access_system)),
+}
+
 
 def test_every_read_is_admin_guarded_unless_the_inventory_names_it():
     """Derived fail-closed, as the writes are, since a read moved to the base router publishes what its guard kept back."""
@@ -281,10 +289,10 @@ def test_every_read_is_admin_guarded_unless_the_inventory_names_it():
     for path, method in PUBLISHED_OPERATIONS:
         if method != "get" or path in UNGUARDED_BY_DESIGN:
             continue
-        tier, expected = ("base", verify_access_base) if (path, method) in BASE_READS else ("admin", verify_access_admin)
+        tier, expected = READ_TIERS.get((path, method), ("admin", verify_access_admin))
         if guards_of(ROUTES_BY_OPERATION[(path, method)]) != {expected}:
             misplaced.append(f"GET {path} is not {tier}-tier")
-    unmounted = [path for path, method in BASE_READS if (path, method) not in ROUTES_BY_OPERATION]
+    unmounted = [path for path, method in READ_TIERS if (path, method) not in ROUTES_BY_OPERATION]
 
     assert (misplaced, unmounted) == ([], [])
 

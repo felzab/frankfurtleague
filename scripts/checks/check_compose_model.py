@@ -73,6 +73,7 @@ SECRET_HOLDERS: Final[dict[str, dict[str, frozenset[str]]]] = {
         "resend_webhook_secret": _FRONTEND,
         "betterstack_heartbeat_url": _FRONTEND,
         "turnstile_secret_key": _FRONTEND,
+        "stubpunch_key": _FRONTEND,
         "frontend_mongodb_uri": _FRONTEND,
         "backend_mongodb_uri": _BACKEND,
     },

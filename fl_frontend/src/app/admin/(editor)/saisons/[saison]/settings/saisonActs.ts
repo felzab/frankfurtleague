@@ -19,6 +19,8 @@ import {
   TeamsReplaceSaisonTeamBody,
   TeamsReplaceSaisonTeamParams,
 } from "@/core/generated/zod/inputs";
+import { SERVER_COPY } from "@/core/serverCopy";
+import { TicketsNotCancelledError, undrawWithTickets } from "@/core/tickets/announce";
 
 const SAISON = { saison_id: SaisonsSwapGruppenParams.shape.saison_id };
 
@@ -42,7 +44,14 @@ export const deleteSpielplan = action({
   passkey: true,
   input: TouchedOfSaison,
   run: async ({ saison_id }) => {
-    await saisonsDeleteSpielplan(saison_id);
+    try {
+      await undrawWithTickets(saison_id, async () => {
+        await saisonsDeleteSpielplan(saison_id);
+      });
+    } catch (error) {
+      if (error instanceof TicketsNotCancelledError) return { ok: false, reason: SERVER_COPY.tickets.notCancelled };
+      throw error;
+    }
     return { ok: true, value: undefined };
   },
 });

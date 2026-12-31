@@ -26,6 +26,10 @@ export async function registerOnNode() {
   if (frontend_config.RESTORE_HOLD === "on") logger.warn("scheduler.held");
   else armScheduler(await loadJobs(), heartbeatUrl());
 
+  const { ticketsConnected } = await import("./core/tickets/shop");
+  // An address nobody can sell at without the key, so said once a start: the pages stay silent about tickets either way.
+  if (frontend_config.STUBPUNCH_URL !== undefined && !ticketsConnected()) logger.warn("tickets.key_missing");
+
   // Unawaited, both: Next serves nothing until this hook returns, and the public pages serve without the sign-in
   // store and its indexes, where an outage of the store would otherwise hold every page.
   const [{ connectSignInStore }, { buildAuthIndexes }] = await Promise.all([import("./core/db"), import("./core/authIndexes")]);

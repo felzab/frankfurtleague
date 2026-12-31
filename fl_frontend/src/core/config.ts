@@ -29,6 +29,7 @@ const SECRET_FILES = {
   INTERNAL_API_KEY_ADMIN: "internal_api_key_admin",
   TURNSTILE_SECRET_KEY: "turnstile_secret_key",
   BETTERSTACK_HEARTBEAT_URL: "betterstack_heartbeat_url",
+  STUBPUNCH_KEY: "stubpunch_key",
 } as const;
 
 type SecretKey = keyof typeof SECRET_FILES;
@@ -168,6 +169,9 @@ const environment = {
   // The league's account the request and Kostenanteil mails name, set on the host and kept out of the public
   // repository; unset, the mails leave the transfer out.
   KOSTENBEITRAG_IBAN: z.string().min(1).optional(),
+
+  // The address of the league's StubPunch, set on the host; unset, as without its key, nothing of tickets shows or runs.
+  STUBPUNCH_URL: z.url({ protocol: /^https?$/ }).optional(),
 };
 
 const fromFiles = {
@@ -197,6 +201,9 @@ const fromFiles = {
   // The monitor's own address, whose token lets anyone holding it report the passes, demanded of production alone, the
   // one stack the monitor watches.
   BETTERSTACK_HEARTBEAT_URL: z.url({ protocol: /^https$/ }).optional(),
+
+  // Empty until the league sells through StubPunch, since Compose starts no service whose secret file is missing.
+  STUBPUNCH_KEY: z.string().optional(),
 } satisfies Record<SecretKey, z.ZodType>;
 
 /**
@@ -220,6 +227,11 @@ const schemaBeside = (authUrl: string | undefined) =>
 
       for (const name of PRODUCTION_ONLY_REQUIRED) {
         if (values[name] === undefined) ctx.addIssue({ code: "custom", path: [name], message: `${name} is required under APP_ENV=production` });
+      }
+
+      // The key rides on every call.
+      if (values.STUBPUNCH_URL?.startsWith("http:") === true) {
+        ctx.addIssue({ code: "custom", path: ["STUBPUNCH_URL"], message: "STUBPUNCH_URL must use https:// under APP_ENV=production" });
       }
 
       // A test key passes every visitor, so production on one would run with no bot check at all.
@@ -283,3 +295,4 @@ export const internalApiKeySystem = (): string => validated.INTERNAL_API_KEY_SYS
 export const internalApiKeyAdmin = (): string => validated.INTERNAL_API_KEY_ADMIN;
 export const turnstileSecretKey = (): string => validated.TURNSTILE_SECRET_KEY ?? TURNSTILE_TEST_SECRET_KEY;
 export const heartbeatUrl = (): string | undefined => validated.BETTERSTACK_HEARTBEAT_URL;
+export const stubpunchKey = (): string | undefined => (validated.STUBPUNCH_KEY === "" ? undefined : validated.STUBPUNCH_KEY);

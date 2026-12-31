@@ -48,7 +48,7 @@ export function DialogTitle({ text, className }: { text: Copy; className: string
 
 /**
  * What a route dialog holds, read on the server: its title read but not drawn, its body, which is the page's own body,
- * and last its one act.
+ * and last its way on.
  */
 export function RouteDialogBody({
   title,
@@ -56,7 +56,7 @@ export function RouteDialogBody({
   children,
 }: {
   title: Copy;
-  /** The way on, the kit's `Link` drawn as the primary button, which stands last and as wide as the dialog. */
+  /** The way on, the kit's `Link` drawn as the primary button, or two of them, each as wide as the dialog, the primary first. */
   act: ReactElement;
   children: ReactNode;
 }) {
@@ -68,7 +68,7 @@ export function RouteDialogBody({
         className="sr-only"
       />
       {children}
-      <div className="grid">{act}</div>
+      <div className="grid gap-3">{act}</div>
     </>
   );
 }

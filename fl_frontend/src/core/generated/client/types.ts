@@ -4797,6 +4797,37 @@ export interface FLSignInResponse {
 }
 
 /**
+ * The ground a match is announced at, its address in parts.
+ */
+export interface FLSpielAnnouncementSpielort {
+  address: FLAddress;
+  /** @minLength 1 */
+  name: string;
+}
+
+/**
+ * One match as a ticket shop announces it, each side by its name in the season, null while it is open.
+ */
+export interface FLSpielAnnouncement {
+  for_third_place: boolean;
+  /** @pattern ^[0-9a-fA-F]{24}$ */
+  id: string;
+  saison_id: string;
+  saison_phase: FLSaisonPhase;
+  sonderereignis: FLSonderereignis | null;
+  /** @exclusiveMinimum 0 */
+  spiel_nr: number;
+  spielort: FLSpielAnnouncementSpielort | null;
+  start: string | null;
+  team1: string | null;
+  team2: string | null;
+}
+
+export interface FLSpielAnnouncementsResponse {
+  spiele: FLSpielAnnouncement[];
+}
+
+/**
  * Each side's line-up marks, whatever the season's status.
  *
  * Null for an open side, and on both sides of a fixture that owes no line-up: one with no day or hour, one decided or

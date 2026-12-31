@@ -3,6 +3,7 @@ import { dayOf, formatDateWithWeekdayAndYear, formatTime, timeOf } from "@/core/
 import { buildMapsSearchUrl } from "@/core/maps";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
+import { takesPlace } from "@/core/sonderereignis";
 import { spieltagLabel } from "@/features/spieltage/spieltagLabel";
 import { austrittChip } from "@/features/teams/team";
 
@@ -20,6 +21,7 @@ import type {
   FLSpielSideStandings,
   FLSpielTeamFieldJoined,
 } from "@/core/generated/client/types";
+import type { TicketSale } from "@/core/tickets/sale";
 import type { CardActRowProps } from "@/kit/Card";
 import type { ChipProps } from "@/kit/Chip";
 import type { Fact } from "@/kit/Facts";
@@ -27,6 +29,7 @@ import type { PageTitle } from "@/kit/RailFrame";
 import type { SpielHeadProps } from "@/kit/SpielHead";
 import type { SpielRowProps, SpielSide } from "@/kit/SpielRow";
 import type { Outcome } from "@/kit/Timeline";
+import type { Route } from "next";
 
 /** A match's two sides, each a club or, while the draw has not settled it, where it comes from. */
 type Sides = Pick<FLSpielJoined, "team1" | "team2" | "team1_quelle" | "team2_quelle">;
@@ -311,6 +314,17 @@ export function popupFactsOf(spiel: FLSpielJoined): Fact[] {
         },
     ...spielortNoteOf(spiel),
   ];
+}
+
+/** A match's tickets as its page and its pop-up show them: the way to buy, or what there is to know; nothing once it is called off. */
+export function ticketsOf(
+  { sonderereignis }: Pick<FLSpielJoined, "sonderereignis">,
+  sale: TicketSale | null,
+): { link: Route | null; facts: readonly Fact[] } {
+  if (sale === null || !takesPlace(sonderereignis)) return { link: null, facts: [] };
+  if (sale.kind === "open") return { link: sale.link, facts: [] };
+  const { label, opens, soldOut } = SERVER_COPY.tickets;
+  return { link: null, facts: [{ label, glyph: "tickets", value: sale.kind === "opens" ? opens(sale.at) : soldOut }] };
 }
 
 /** What a visitor has to know at the ground, while the match is still to come. */

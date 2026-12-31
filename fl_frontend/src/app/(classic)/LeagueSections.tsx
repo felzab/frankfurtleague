@@ -4,6 +4,7 @@ import { COPY } from "@/core/copy/shared";
 import { ORGANISERS } from "@/core/league";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
+import { ticketsConnected } from "@/core/tickets/shop";
 import { InfoCards } from "@/kit/InfoCards";
 import { LandingSection } from "@/kit/LandingSection";
 import { Organisers } from "@/kit/Organisers";
@@ -38,14 +39,17 @@ export async function PillarsSection() {
         items={[
           { glyph: "pupils", title: words.about.who.title, text: [words.about.who.text] },
           { glyph: "play", title: words.about.rules.title, text: words.about.rules.text(saison?.points.kind ?? null, SPIELORDNUNG) },
-          { glyph: "proceeds", title: words.about.purpose.title, text: [words.about.purpose.text] },
+          { glyph: "proceeds", title: words.about.purpose.title, text: [words.about.purpose.text(ticketsConnected())] },
         ]}
       />
     </LandingSection>
   );
 }
 
-export function SaisonSection() {
+export async function SaisonSection() {
+  // The text on the price follows the settings of the server that runs, which the build does not know.
+  await connection();
+  const { title, text } = words.about.admission;
   return (
     <LandingSection
       eyebrow={words.saisonCourse.eyebrow}
@@ -58,7 +62,7 @@ export function SaisonSection() {
           { title: COPY.shared.phase.finale, text: words.saisonCourse.finale },
         ]}
       />
-      <InfoCards items={[words.about.spielorte, words.about.admission, words.about.safety]} />
+      <InfoCards items={[words.about.spielorte, { title, text: text(ticketsConnected()) }, words.about.safety]} />
     </LandingSection>
   );
 }

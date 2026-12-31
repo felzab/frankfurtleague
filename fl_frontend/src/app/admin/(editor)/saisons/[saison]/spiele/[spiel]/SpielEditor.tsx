@@ -7,6 +7,7 @@ import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 import { formatNumber } from "@/core/format";
 import { FLSonderereignis } from "@/core/generated/client/types";
+import { takesPlace } from "@/core/sonderereignis";
 import { removePicture } from "@/features/reports/removalActs";
 import { isForfeit, scoreOutcome } from "@/features/spiele/ergebnis";
 import { saveSpiel } from "@/features/spiele/saveSpiel";
@@ -108,6 +109,7 @@ export function SpielEditor({
   spielortRules,
   closed,
   spielPage,
+  ticketRefund,
 }: {
   title: PageTitle;
   chip?: ChipProps;
@@ -147,6 +149,8 @@ export function SpielEditor({
   closed?: Copy;
   /** Only where the public may read the match's season. */
   spielPage?: Route;
+  /** What calling the match off means for whoever bought a ticket online; none while the site sells none. */
+  ticketRefund?: Copy;
 }) {
   // A finished season's match takes no more goals or answers, so its empty lists say none was recorded, not „Noch keine“.
   const emptyKind = closed === undefined ? "none" : "unrecorded";
@@ -201,6 +205,8 @@ export function SpielEditor({
     }
     return answer;
   };
+
+  const callsOff = draft.sonderereignis !== "" && !takesPlace(draft.sonderereignis as FLSonderereignis);
 
   const teamOf = (id: string | null) => (id === null ? undefined : teams?.find((each) => each.id === id));
   // Each side's field named by its club, as it now stands in the draft, a club picked by hand with the plaque the
@@ -569,7 +575,10 @@ export function SpielEditor({
               onChange={(id) => {
                 if (id !== null) set("sonderereignis", id);
               }}
-              {...(storedScore !== null && !takesErgebnis ? { consequence: WORDS.ergebnisDropped(storedScore) } : {})}
+              {...(storedScore !== null && !takesErgebnis
+                ? { consequence: WORDS.ergebnisDropped(storedScore, callsOff ? ticketRefund : undefined) }
+                : {})}
+              {...(callsOff && ticketRefund !== undefined ? { description: ticketRefund } : {})}
               // Whether an abandoned match's score counts.
               {...(draft.sonderereignis === "abgebrochen"
                 ? {
