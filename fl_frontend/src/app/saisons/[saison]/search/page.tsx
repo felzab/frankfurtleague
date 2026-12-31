@@ -1,6 +1,6 @@
 import { textOf } from "@/core/copy";
 import { COPY } from "@/core/copy/shared";
-import { dayOf, formatDate, formatNumber } from "@/core/format";
+import { dayOf, formatDate } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { getSpielplan } from "@/features/saisons/queries";
 import { listedSaisonOf, resolveListedSaisonParam } from "@/features/saisons/resolvers";
@@ -39,7 +39,7 @@ function wordsOf(spiel: FLSpielJoined, spieltag: Copy): string {
     spiel.spielort?.name,
     whenOf(spiel),
     spiel.date === null ? null : formatDate(dayOf(spiel.date)),
-    formatNumber(spiel.spiel_nr),
+    textOf(COPY.spielplan.number(spiel.spiel_nr)),
     spiel.schiedsrichter?.name,
   ]
     .filter((word) => word != null)
