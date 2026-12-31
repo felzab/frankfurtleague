@@ -269,6 +269,8 @@ export function headOf(spiel: FLSpielJoined, spieltag: Spieltag, standings: FLSp
   const { team1, team2 } = sidesOf(spiel);
   const { absent } = befellOf(spiel);
   const round = spieltagOf(spiel, spieltag);
+  // What befell the match stands in a box of its own under the head.
+  const chip = spiel.sonderereignis === null ? spielStateChipOf(spiel) : undefined;
   const side = (shown: SpielSide, team: FLSpielTeamFieldJoined | null, standing: FLSpielSideStanding | null) => ({
     ...shown,
     ...(team === null ? {} : { href: ROUTES.team.path(spiel.saison_id, team.team_id) }),
@@ -280,6 +282,7 @@ export function headOf(spiel: FLSpielJoined, spieltag: Spieltag, standings: FLSp
     team2: side(team2, spiel.team2, standings.team2),
     ...ergebnisOf(spiel),
     ...(absent === undefined ? {} : { absent }),
+    ...(chip === undefined ? {} : { chip }),
   };
 }
 

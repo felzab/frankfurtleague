@@ -100,6 +100,14 @@ describe("a match as a row", () => {
     expect(spielRowOf({ ...spiel([2, 1]), ansetzung_confirmed: false }).chip).toBeUndefined();
   });
 
+  // The harm: the match opened from its row reads as firm where the row says that its date is not.
+  it("marks the head of a match whose date is not agreed as its row, and none once it was played", () => {
+    const spieltag = { spieltag_position: 1, count_spieltage_in_phase: 3 };
+    const headChipOf = (tore: readonly [number, number] | null) =>
+      headOf({ ...spiel(tore), ansetzung_confirmed: false }, spieltag, { team1: null, team2: null }).chip?.label;
+    expect([headChipOf(null), headChipOf([2, 1])]).toStrictEqual([COPY.spielplan.provisional, undefined]);
+  });
+
   // No head stands over a flat list's rows, so a semi-final whose round went unnamed reads as a group match, and the
   // third-place match named as the final misleads with nothing failing.
   it("names a knockout match's round before its date in a flat list, the third-place match by its own name", () => {

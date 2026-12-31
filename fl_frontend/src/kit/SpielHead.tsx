@@ -18,6 +18,7 @@ import { tv } from "./tv";
 import type { Copy } from "@/core/copy";
 import type { Route } from "next";
 import type { ReactElement } from "react";
+import type { ChipProps } from "./Chip";
 import type { Fact } from "./Facts";
 import type { Figures, SpielRowProps, SpielSide } from "./SpielRow";
 import type { StatusCardProps, WayOn } from "./StatusCard";
@@ -44,6 +45,8 @@ export type SpielHeadProps = {
   result?: SpielRowProps["result"];
   /** The side that did not turn up, its name struck as a list's row strikes it, the box under the head naming the event. */
   absent?: SpielRowProps["absent"];
+  /** „Vorläufig“ where the date is not agreed yet, under the score's place, since it speaks of the day and the time alike. */
+  chip?: ChipProps;
 };
 
 const head = tv({
@@ -54,7 +57,7 @@ const head = tv({
     side: "grid min-w-0 justify-items-center gap-2 text-center",
     // Cut with „…“ where the side's third of the head is too narrow, as a phone's is for a long name.
     name: "max-w-full min-w-0 truncate text-sm",
-    standing: "min-w-0 text-xs wrap-anywhere",
+    standing: "min-w-0 text-xs text-balance wrap-anywhere",
   },
   variants: {
     placement: {
@@ -122,7 +125,15 @@ function Side({ side, score, part, struck }: { side: SpielHeadSide; score: Figur
 }
 
 /** The match head over the pop-up's facts and over a match page's, the one block naming a match by its two sides. */
-export function SpielHead({ eyebrow, team1, team2, result, absent, placement = "dialog" }: SpielHeadProps & { placement?: "dialog" | "page" }) {
+export function SpielHead({
+  eyebrow,
+  team1,
+  team2,
+  result,
+  absent,
+  chip,
+  placement = "dialog",
+}: SpielHeadProps & { placement?: "dialog" | "page" }) {
   const score = figures(result);
   const elfmeterschiessen = result?.elfmeterschiessen === undefined ? null : COPY.shared.afterElfmeterschiessenFrom(result.tore);
   const style = head({ placement });
@@ -136,7 +147,7 @@ export function SpielHead({ eyebrow, team1, team2, result, absent, placement = "
           part="team1"
           struck={absent === "team1"}
         />
-        <span className="grid justify-items-center pt-0.5">
+        <span className="grid justify-items-center gap-1.5 pt-0.5">
           <span className="text-3xl leading-none">
             <Tore
               score={score}
@@ -149,7 +160,7 @@ export function SpielHead({ eyebrow, team1, team2, result, absent, placement = "
             />
           </span>
           {/* Placed under the score, and read straight after it; the line keeps its height so the sides stand still. */}
-          <span className="h-4 text-xs text-fg-muted">{elfmeterschiessen}</span>
+          <span className="min-h-4 text-xs text-fg-muted">{elfmeterschiessen ?? (chip && <Chip {...chip} />)}</span>
         </span>
         <Side
           side={team2}
