@@ -163,10 +163,12 @@ def compose_einwilligung(*, today: str) -> dict[str, Any]:
 
 
 def compose_kontakte(*, kontakte: Mapping[str, Any], today: str) -> dict[str, Any]:
-    """The three people as `saison_teams` stores them, each seat's record recomposed here."""
+    """The people as `saison_teams` stores them, each seat's record recomposed here, null for a Trainer nobody named."""
 
     composed: dict[str, Any] = {
-        seat: {
+        seat: None
+        if kontakte[seat] is None
+        else {
             **kontakte[seat],
             # Written null rather than left off: the key marks a date not yet entered, and the confirmation fills it.
             "birth_date": None,
@@ -192,10 +194,15 @@ def compose_confirmation(*, today: str) -> dict[str, Any]:
     }
 
 
-def compose_confirmations(*, today: str, unmailed: Container[str]) -> dict[str, Any]:
-    """Every seat's bookkeeping at the submission, an `unmailed` seat's `sent_at` null, which no reminder reaches."""
+def compose_confirmations(*, kontakte: Mapping[str, Any], today: str, unmailed: Container[str]) -> dict[str, Any]:
+    """Each held seat's bookkeeping at the submission, an `unmailed` seat's `sent_at` null, which no reminder reaches."""
 
-    return {seat: {**compose_confirmation(today=today), **({"sent_at": None} if seat in unmailed else {})} for seat in KONTAKT_SEATS}
+    return {
+        seat: None
+        if person_of(kontakte, seat) is None
+        else {**compose_confirmation(today=today), **({"sent_at": None} if seat in unmailed else {})}
+        for seat in KONTAKT_SEATS
+    }
 
 
 # The admin reads' projection, an exclusion: an inclusion list would have to restate every field an
@@ -450,7 +457,7 @@ def saison_link_pair(
 
 
 def pending_seats(*, kontakte: Mapping[str, Any] | None) -> list[FLKontaktSeat]:
-    """Every seat the application waits on, in declaration order: an emptied signatory's too, an emptied Trainer's not, being optional."""
+    """Every seat the application waits on, in declaration order: an empty signatory's too, an empty Trainer's not, being optional."""
 
     return [
         seat
@@ -681,8 +688,8 @@ def find_repeated_kontakt_refusal(*, kontakte: Mapping[str, Any]) -> tuple[Field
     boxes: list[FieldPath] = []
 
     for seat in KONTAKT_SEATS:
-        # A Trainer who also holds another seat is typed on that seat's boxes alone.
-        if seat == "trainer" and kontakte["trainer_is_also"] is not None:
+        # A Trainer who also holds another seat is typed on that seat's boxes alone, and one nobody named on none.
+        if seat == "trainer" and (kontakte["trainer_is_also"] is not None or kontakte["trainer"] is None):
             continue
         # On the sign-in fold: two seats one sign-in reaches are one identity.
         address, number = sign_in_identifier(kontakte[seat]["email"]), normalise_phone(kontakte[seat]["phone"])
@@ -1276,7 +1283,7 @@ def with_delivery(row: Mapping[str, Any], states: Mapping[tuple[Any, str | None]
                 "delivery": seat_state(row=row, states=states, seat=seat),
                 "state": state_of(bewerbung_raw=row, seat=seat, today=today),
             }
-            # An erasure nulls a seat's entry; the block itself is never null.
+            # A seat may hold no entry; the block itself is never null.
             if entry is not None
             else entry
             for seat, entry in row["confirmations"].items()

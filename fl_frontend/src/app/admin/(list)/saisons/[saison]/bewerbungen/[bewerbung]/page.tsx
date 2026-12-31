@@ -114,7 +114,7 @@ function lockedReason(read: FLBewerbungSingleResponse, standing: Standing): Copy
   const { saison } = read;
   if (saison.status !== "future") return ADMIN_COPY.onlyPlanned;
   if (standing !== "complete") {
-    // An emptied Trainer's seat asks nobody any more, being optional.
+    // An empty Trainer's seat asks nobody, being optional.
     const waiting = seatsOf(read, false).filter(
       ({ seats, person, state }) => state !== "confirmed" && (person !== null || seats.some((seat) => seat !== "trainer")),
     );

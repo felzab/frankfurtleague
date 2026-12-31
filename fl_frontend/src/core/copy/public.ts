@@ -20,12 +20,13 @@ export const PUBLIC_COPY = catalogue({
     pupilFrom: (age: number) => `Schülerin oder Schüler ab ${boundBy(formatNumber(age), "Jahren")}`,
     /** Each seat confirms for one person, which a shared inbox would let one person do for two. */
     ownAddress: "Die eigene Adresse der Person",
-    /** Who coaches the team: somebody named here, or one of the two named above it. */
+    /** Who coaches the team: somebody named here, one of the two named above it, or nobody yet. */
     trainer: {
       label: "Wer trainiert das Team?",
       another: "Eine weitere Person",
       ansprechperson: "Die Ansprechperson",
       stellvertretung: "Die Stellvertretung",
+      none: "Noch niemand",
     },
     /** Under a seat's name: what whoever is named there takes on, which the form's sender may not know. */
     seatDuty: {

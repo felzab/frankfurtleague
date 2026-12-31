@@ -11,6 +11,7 @@ from pymongo.asynchronous.database import AsyncDatabase
 
 from app.api.bewerbungen.public_router import post_bewerbung
 from app.api.bewerbungen.schemas import FLPostBewerbungPayload
+from app.api.bewerbungen.services import seat_counts_of
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.exceptions import APIError, DocumentNotFoundError
@@ -254,6 +255,17 @@ class TestWhatASubmissionStores:
             stored = await stored_by(database, await submit(database, **answers))
 
         assert {field: stored[field] for field in answers} == answers
+
+    async def test_a_school_with_no_trainer_yet_stores_an_empty_seat_that_waits_on_nobody(self, mongo_replica_set_url: str):
+        """Bookkeeping beside a seat nobody holds would run its clocks and hold the list's count open for a person who does not exist."""
+
+        async with on_a_league(mongo_replica_set_url) as database:
+            stored = await stored_by(database, await submit(database, kontakte={**KONTAKTE, "trainer": None}))
+            mails = await owed(database)
+
+        assert (stored["kontakte"]["trainer"], stored["confirmations"]["trainer"]) == (None, None)
+        assert [mail["data"]["seats"] for mail in mails] == [["ansprechperson"], ["stellvertretung"]]
+        assert seat_counts_of(kontakte=stored["kontakte"], confirmations=stored["confirmations"]) == {"seats_confirmed": 0, "seats_asked": 2}
 
 
 class TestWhatTheCreateOwes:

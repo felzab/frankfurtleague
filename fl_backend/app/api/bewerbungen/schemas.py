@@ -70,7 +70,7 @@ class FLBewerbungConfirmation(_FLBewerbungConfirmationBase):
 
 
 class FLBewerbungConfirmations(BaseModel):
-    """The three seats' bookkeeping, each null where an erasure emptied the seat."""
+    """The three seats' bookkeeping, each null where an erasure emptied the seat, a Trainer's also where none was named."""
 
     ansprechperson: FLBewerbungConfirmation | None
     stellvertretung: FLBewerbungConfirmation | None
@@ -254,7 +254,7 @@ class FLBewerbungListRow(BaseReadModel):
     expected_kader: int
     wunschgegner: str | None
     seats_confirmed: int
-    # The seats it waits on or that have confirmed: every seat but an emptied Trainer's.
+    # The seats it waits on or that have confirmed: every seat but an empty Trainer's.
     seats_asked: int
     # Whether this open application and another one for the season name the same club (`Dublette`).
     duplicate: bool
@@ -293,7 +293,7 @@ class FLBewerbungSingleResponse(BaseReadModel):
     # accepted.
     shorthand: str | None
     seats_confirmed: int
-    # The seats it waits on or that have confirmed: every seat but an emptied Trainer's.
+    # The seats it waits on or that have confirmed: every seat but an empty Trainer's.
     seats_asked: int
     # The last day the application stands unless its waiting seats confirm, each seat's own day ending it; null once it
     # is decided or waits on no seat.
@@ -315,11 +315,11 @@ class FLBewerbungKontaktpersonPayload(_KontaktpersonWritablePayload):
 
 
 class FLBewerbungKontaktePayload(BasePayload):
-    """The three people an application is reached through, all three required."""
+    """The people an application is reached through: the two who sign, and a Trainer or null where there is none yet."""
 
     ansprechperson: FLBewerbungKontaktpersonPayload
     stellvertretung: FLBewerbungKontaktpersonPayload
-    trainer: FLBewerbungKontaktpersonPayload
+    trainer: FLBewerbungKontaktpersonPayload | None
     trainer_is_also: FLTrainerAlso | None
 
     @model_validator(mode="after")

@@ -295,7 +295,10 @@ export const SERVER_COPY = catalogue({
     bewerbung_picked_team_already_entered: "Diese Schule spielt in dieser Saison schon mit.",
     /** An application whose school's details make no club the club's own form would take, which a page read again does not show. */
     bewerbung_schule_unusable: "Die Angaben der Schule ergeben kein Team.",
-    /** A seat write or a fresh link for a seat erased at its person's request, which its row marks „Gelöscht“. */
+    /**
+     * A seat write or a fresh link for a seat with no entry: one erased at its person's request, which a signatory's row
+     * marks „Gelöscht“, or a Trainer's nobody was named for, whose row marks nothing.
+     */
     bewerbung_seat_erased: "Dieser Sitz ist gelöscht.",
     /**
      * A club retired since the page offering its entry was read: an application's acceptance, a club entered into the

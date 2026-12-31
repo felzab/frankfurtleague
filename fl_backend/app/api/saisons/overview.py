@@ -291,7 +291,7 @@ class FLOverviewBewerbungRow(BaseModel):
     # The club the applicant picked, or the new school it proposed.
     name: str
     seats_confirmed: int
-    # The seats it waits on or that have confirmed: every seat but an emptied Trainer's.
+    # The seats it waits on or that have confirmed: every seat but an empty Trainer's.
     seats_asked: int
 
 

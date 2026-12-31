@@ -1305,7 +1305,7 @@ export interface FLBewerbungConfirmation {
 }
 
 /**
- * The three seats' bookkeeping, each null where an erasure emptied the seat.
+ * The three seats' bookkeeping, each null where an erasure emptied the seat, a Trainer's also where none was named.
  */
 export interface FLBewerbungConfirmations {
   ansprechperson: FLBewerbungConfirmation | null;
@@ -1715,12 +1715,12 @@ export interface FLBewerbungKontaktpersonPayload {
 }
 
 /**
- * The three people an application is reached through, all three required.
+ * The people an application is reached through: the two who sign, and a Trainer or null where there is none yet.
  */
 export interface FLBewerbungKontaktePayload {
   ansprechperson: FLBewerbungKontaktpersonPayload;
   stellvertretung: FLBewerbungKontaktpersonPayload;
-  trainer: FLBewerbungKontaktpersonPayload;
+  trainer: FLBewerbungKontaktpersonPayload | null;
   trainer_is_also: FLTrainerAlso | null;
 }
 

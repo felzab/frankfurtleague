@@ -509,7 +509,9 @@ def new_schule_document(team_name: str, **fields: Any) -> dict[str, Any]:
 def minted_confirmations(*, hashes: Mapping[str, str], today: str) -> dict[str, Any]:
     """An application's three seats as the hand-out of each seat's mail left them: one live link each, mailed `today`."""
 
-    return {seat: {**entry, "token_hashes": [hashes[seat]]} for seat, entry in compose_confirmations(today=today, unmailed=()).items()}
+    entries = compose_confirmations(kontakte={seat: {} for seat in KONTAKT_SEATS}, today=today, unmailed=())
+
+    return {seat: {**entry, "token_hashes": [hashes[seat]]} for seat, entry in entries.items()}
 
 
 def row_confirmations(*, hashes: Mapping[str, str], today: str) -> dict[str, Any]:

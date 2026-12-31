@@ -50,6 +50,18 @@ describe("where a seat stands", () => {
     expect(seat(read, "stellvertretung")).toMatchObject({ state: "erased", day: null });
   });
 
+  /* An empty Trainer's seat stores the same nulls whether an erasure emptied it or nobody was ever named: marked erased, a
+     school that has no Trainer yet reads as one whose Trainer was deleted. */
+  it("marks an empty signatory's seat as erased, and an empty Trainer's not", () => {
+    const read = bewerbung({
+      kontakte: { trainer: null, ansprechperson: null, stellvertretung: person(null), trainer_is_also: null },
+      confirmations: { trainer: null, ansprechperson: null, stellvertretung: entry() },
+    });
+
+    expect(seat(read, "trainer")?.chips).toStrictEqual([]);
+    expect(seat(read, "ansprechperson")?.chips.map(({ label }) => label)).toStrictEqual([COPY.shared.state.erased]);
+  });
+
   /* The other signatory's day ends the whole application: named by its own fresh link's day, a person still in time by
      their row finds the application erased. */
   it("dates a waiting signatory by the application's last day, and a Trainer alone by their own link's", () => {

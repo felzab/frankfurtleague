@@ -178,7 +178,8 @@ async def post_bewerbung(
 
     # One per distinct address, the seat the Trainer also holds naming theirs twice.
     kontakte = bewerbung_data.kontakte
-    addresses = sorted({str(person.email) for person in (kontakte.trainer, kontakte.ansprechperson, kontakte.stellvertretung)})
+    people = (kontakte.trainer, kontakte.ansprechperson, kontakte.stellvertretung)
+    addresses = sorted({str(person.email) for person in people if person is not None})
 
     async def store_or_replay(session: AsyncClientSession) -> None:
         """The replay or the judged insert, in one transaction: either write is the request's only one."""
@@ -225,7 +226,7 @@ async def post_bewerbung(
         # administrator to send; the answer is the same either way, so it tells a stranger nothing about the address.
         unmailed = seats_past_the_bound(kontakte=stored_kontakte, open_links=open_links)
         # Each seat's bookkeeping and its own deadline, so the sweep and the links have something to judge.
-        confirmations = compose_confirmations(today=today, unmailed=unmailed)
+        confirmations = compose_confirmations(kontakte=stored_kontakte, today=today, unmailed=unmailed)
         # A mailbox this press may still mail: a rival's commit since this snapshot, the count's own, is then a write conflict and
         # the retry reads its row. One found full is mailed nothing and left alone, so a flood contends only until the bound.
         await anchor_mailboxes_in_db(

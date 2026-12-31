@@ -684,7 +684,8 @@ else in the database ([section 9](#9-checking-that-the-hourly-passes-have-run)).
 On an application the school may name somebody else after a Widerspruch: enter them with „Sitz
 bearbeiten“, which gives that seat 14 days of its own. The other signatory's days run on, so send
 that link again too where they need longer. After a deletion the seat takes nobody: without a
-signatory the application can only be refused, without its Trainer it stands.
+signatory the application can only be refused, without its Trainer it stands, and a Trainer found
+after the application is entered on the team's page once it is accepted.
 
 ### A false birthdate
 

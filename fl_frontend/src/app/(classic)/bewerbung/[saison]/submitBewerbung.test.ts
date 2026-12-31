@@ -68,6 +68,14 @@ describe("the application a press sends", () => {
     expect(kontakte?.["trainer_is_also"]).toBe("ansprechperson");
   });
 
+  // The harm: a school with no Trainer yet names some other person to get past the form, who is then mailed for a seat not theirs.
+  it("sends no Trainer where the school has none yet", async () => {
+    const boxes = Object.fromEntries(Object.entries(BOXES).filter(([name]) => !name.startsWith("kontakte.trainer.")));
+    expect(await submitBewerbung(posted({ ...boxes, "kontakte.trainer_is_also": "none" }))).toStrictEqual({ ok: true, value: SUBMITTED });
+
+    expect(body()["kontakte"]).toMatchObject({ trainer: null, trainer_is_also: null });
+  });
+
   // The harm: a press whose answer was lost, sent again under another key, is a second application and three more mails.
   it("sends the form's replay key", async () => {
     expect(await submitBewerbung(posted(BOXES))).toStrictEqual({ ok: true, value: SUBMITTED });

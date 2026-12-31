@@ -3131,7 +3131,7 @@
         "type": "object"
       },
       "FLBewerbungConfirmations": {
-        "description": "The three seats' bookkeeping, each null where an erasure emptied the seat.",
+        "description": "The three seats' bookkeeping, each null where an erasure emptied the seat, a Trainer's also where none was named.",
         "properties": {
           "ansprechperson": {
             "anyOf": [
@@ -3649,7 +3649,7 @@
       },
       "FLBewerbungKontaktePayload": {
         "additionalProperties": false,
-        "description": "The three people an application is reached through, all three required.",
+        "description": "The people an application is reached through: the two who sign, and a Trainer or null where there is none yet.",
         "properties": {
           "ansprechperson": {
             "$ref": "#/components/schemas/FLBewerbungKontaktpersonPayload"
@@ -3658,7 +3658,14 @@
             "$ref": "#/components/schemas/FLBewerbungKontaktpersonPayload"
           },
           "trainer": {
-            "$ref": "#/components/schemas/FLBewerbungKontaktpersonPayload"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FLBewerbungKontaktpersonPayload"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "trainer_is_also": {
             "anyOf": [

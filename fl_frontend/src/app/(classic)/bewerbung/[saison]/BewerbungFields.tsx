@@ -197,6 +197,7 @@ export function BewerbungFields({ schulen, taken }: { schulen: readonly FLBewerb
                 { id: "", label: bewerbung.trainer.another },
                 { id: "ansprechperson", label: bewerbung.trainer.ansprechperson },
                 { id: "stellvertretung", label: bewerbung.trainer.stellvertretung },
+                { id: "none", label: bewerbung.trainer.none },
               ]}
             />
           )}

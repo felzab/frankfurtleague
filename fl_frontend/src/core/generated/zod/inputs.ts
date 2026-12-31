@@ -507,24 +507,24 @@ export const bewerbungenPostBewerbungBodyKontakteStellvertretungLastNameRegExp =
   "u",
 );
 export const bewerbungenPostBewerbungBodyKontakteStellvertretungPhoneRegExp = new RegExp("^([+]?[ 0-9\\-()./]{2,19}[0-9])$");
-export const bewerbungenPostBewerbungBodyKontakteTrainerEmailMin = 1;
-export const bewerbungenPostBewerbungBodyKontakteTrainerEmailMax = 254;
+export const bewerbungenPostBewerbungBodyKontakteTrainerOneEmailMin = 1;
+export const bewerbungenPostBewerbungBodyKontakteTrainerOneEmailMax = 254;
 
-export const bewerbungenPostBewerbungBodyKontakteTrainerFirstNameMin = 1;
-export const bewerbungenPostBewerbungBodyKontakteTrainerFirstNameMax = 80;
+export const bewerbungenPostBewerbungBodyKontakteTrainerOneFirstNameMin = 1;
+export const bewerbungenPostBewerbungBodyKontakteTrainerOneFirstNameMax = 80;
 
-export const bewerbungenPostBewerbungBodyKontakteTrainerFirstNameRegExp = new RegExp(
+export const bewerbungenPostBewerbungBodyKontakteTrainerOneFirstNameRegExp = new RegExp(
   "^\\s*\\p{L}[\\p{L}\\p{M}\\-\\u2010\\u2011\\u2013'\\u2019\\u2018\\u02bc\\u00b4`.\\s]*$",
   "u",
 );
-export const bewerbungenPostBewerbungBodyKontakteTrainerLastNameMin = 1;
-export const bewerbungenPostBewerbungBodyKontakteTrainerLastNameMax = 80;
+export const bewerbungenPostBewerbungBodyKontakteTrainerOneLastNameMin = 1;
+export const bewerbungenPostBewerbungBodyKontakteTrainerOneLastNameMax = 80;
 
-export const bewerbungenPostBewerbungBodyKontakteTrainerLastNameRegExp = new RegExp(
+export const bewerbungenPostBewerbungBodyKontakteTrainerOneLastNameRegExp = new RegExp(
   "^\\s*\\p{L}[\\p{L}\\p{M}\\-\\u2010\\u2011\\u2013'\\u2019\\u2018\\u02bc\\u00b4`.\\s]*$",
   "u",
 );
-export const bewerbungenPostBewerbungBodyKontakteTrainerPhoneRegExp = new RegExp("^([+]?[ 0-9\\-()./]{2,19}[0-9])$");
+export const bewerbungenPostBewerbungBodyKontakteTrainerOnePhoneRegExp = new RegExp("^([+]?[ 0-9\\-()./]{2,19}[0-9])$");
 export const bewerbungenPostBewerbungBodySaisonIdMin = 4;
 export const bewerbungenPostBewerbungBodySaisonIdMax = 4;
 
@@ -610,28 +610,31 @@ export const BewerbungenPostBewerbungBody = zod
             phone: zod.string().regex(bewerbungenPostBewerbungBodyKontakteStellvertretungPhoneRegExp),
           })
           .describe("One of the three people, as a member of the public submits them, without a birthdate."),
-        trainer: zod
-          .object({
-            email: zod
-              .string()
-              .min(bewerbungenPostBewerbungBodyKontakteTrainerEmailMin)
-              .max(bewerbungenPostBewerbungBodyKontakteTrainerEmailMax),
-            first_name: zod
-              .string()
-              .min(bewerbungenPostBewerbungBodyKontakteTrainerFirstNameMin)
-              .max(bewerbungenPostBewerbungBodyKontakteTrainerFirstNameMax)
-              .regex(bewerbungenPostBewerbungBodyKontakteTrainerFirstNameRegExp),
-            last_name: zod
-              .string()
-              .min(bewerbungenPostBewerbungBodyKontakteTrainerLastNameMin)
-              .max(bewerbungenPostBewerbungBodyKontakteTrainerLastNameMax)
-              .regex(bewerbungenPostBewerbungBodyKontakteTrainerLastNameRegExp),
-            phone: zod.string().regex(bewerbungenPostBewerbungBodyKontakteTrainerPhoneRegExp),
-          })
-          .describe("One of the three people, as a member of the public submits them, without a birthdate."),
+        trainer: zod.union([
+          zod
+            .object({
+              email: zod
+                .string()
+                .min(bewerbungenPostBewerbungBodyKontakteTrainerOneEmailMin)
+                .max(bewerbungenPostBewerbungBodyKontakteTrainerOneEmailMax),
+              first_name: zod
+                .string()
+                .min(bewerbungenPostBewerbungBodyKontakteTrainerOneFirstNameMin)
+                .max(bewerbungenPostBewerbungBodyKontakteTrainerOneFirstNameMax)
+                .regex(bewerbungenPostBewerbungBodyKontakteTrainerOneFirstNameRegExp),
+              last_name: zod
+                .string()
+                .min(bewerbungenPostBewerbungBodyKontakteTrainerOneLastNameMin)
+                .max(bewerbungenPostBewerbungBodyKontakteTrainerOneLastNameMax)
+                .regex(bewerbungenPostBewerbungBodyKontakteTrainerOneLastNameRegExp),
+              phone: zod.string().regex(bewerbungenPostBewerbungBodyKontakteTrainerOnePhoneRegExp),
+            })
+            .describe("One of the three people, as a member of the public submits them, without a birthdate."),
+          zod.null(),
+        ]),
         trainer_is_also: zod.union([zod.enum(["ansprechperson", "stellvertretung"]), zod.null()]),
       })
-      .describe("The three people an application is reached through, all three required."),
+      .describe("The people an application is reached through: the two who sign, and a Trainer or null where there is none yet."),
     saison_id: zod.string().min(bewerbungenPostBewerbungBodySaisonIdMin).max(bewerbungenPostBewerbungBodySaisonIdMax),
     schule: zod.union([
       zod
