@@ -65,7 +65,7 @@ CLASH_SPIELTAG = ObjectId(OID.format(0x400))
 
 # One fixture per kind, numbered so a failure names it.
 OVERDUE, MOVED, UNPLAYED, REPORTED, PROPOSED, UNDATED, DECLINED, OPEN_SIDE = range(1, 9)
-CLASH_FIRST, CLASH_SECOND, CALLED_OFF, OTHER_SAISONS, SCHIEDSRICHTER_OWED, SHORT_NOTICE, LINED_UP = range(9, 16)
+CLASH_FIRST, CLASH_SECOND, CALLED_OFF, OTHER_SAISONS, SCHIEDSRICHTER_OWED, SHORT_NOTICE, LINED_UP, STRUCK_OUT = range(9, 17)
 
 # As `spiele` stores them: every name the Übersicht serves is joined from the rows seeded beside them.
 ORT = {"spielort_id": SPIELORT, "mietpreis": 40}
@@ -112,6 +112,7 @@ SPIELE = {
     CLASH_FIRST: spiel(CLASH_FIRST, "2026-04-01", spieltag_id=CLASH_SPIELTAG, time="10:00:00"),
     CLASH_SECOND: spiel(CLASH_SECOND, "2026-04-01", spieltag_id=CLASH_SPIELTAG, time="18:00:00", team2=_side(PICKED)),
     CALLED_OFF: spiel(CALLED_OFF, None, sonderereignis="ausgefallen"),
+    STRUCK_OUT: spiel(STRUCK_OUT, None, sonderereignis="annulliert"),
     OTHER_SAISONS: spiel(OTHER_SAISONS, None, saison_id=OTHER_SAISON),
     SCHIEDSRICHTER_OWED: spiel(SCHIEDSRICHTER_OWED, "2026-03-19"),
     SHORT_NOTICE: spiel(SHORT_NOTICE, "2026-03-17"),
@@ -276,6 +277,8 @@ class TestEachKindLandsOnItsCard:
                 ("bracket_fault", CLASH_SECOND),
                 # Undated, so last; lacking its slot, its ground and its referee, it stands once, for the first of them.
                 ("appointment_missing", UNDATED),
+                # Undated too: it lacks every booking, and only that it was called off is said.
+                ("called_off", CALLED_OFF),
             ],
             "bewerbungen": [("bewerbung", "Riedberg"), ("bewerbung", "Schiller")],
         }

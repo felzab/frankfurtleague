@@ -119,6 +119,8 @@ function openOf(row: SpielRow): { chip?: ChipProps; line: Copy; acts?: ReactElem
       return { line: WORDS.missing(COPY.shared.schiedsrichter) };
     case "team_missing":
       return { line: WORDS.missing(COPY.shared.facts.team) };
+    case "called_off":
+      return { line: COPY.spielplan.sonderereignis.ausgefallen };
   }
 }
 

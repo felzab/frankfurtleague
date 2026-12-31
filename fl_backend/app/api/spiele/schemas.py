@@ -61,9 +61,8 @@ SONDEREREIGNIS_CALLING_OFF_BEFORE_ITS_DAY: tuple[FLSonderereignis, ...] = (
 )
 
 # The fixtures the administrator's Übersicht asks nothing more of: each did not take place, and a no-show's result is
-# composed from the season's rules; an abandonment, played until it stopped, is out.
+# composed from the season's rules; a call-off, which may still be played, and an abandonment, played until it stopped, are out.
 SONDEREREIGNIS_OWING_NOTHING: tuple[FLSonderereignis, ...] = (
-    "ausgefallen",
     "nichtantreten_team1",
     "nichtantreten_team2",
     "annulliert",

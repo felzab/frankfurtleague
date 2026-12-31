@@ -54,7 +54,7 @@ type FLOverviewCardName = Literal["due", "ergebnisse", "teams", "dates", "bewerb
 
 # A missing referee is one kind, since nobody booked and a decline ask the same act.
 type FLOverviewGapKind = Literal[
-    "aufstellung_missing", "ergebnis_missing", "appointment_missing", "spielort_missing", "schiedsrichter_missing", "team_missing"
+    "aufstellung_missing", "ergebnis_missing", "appointment_missing", "spielort_missing", "schiedsrichter_missing", "team_missing", "called_off"
 ]
 
 type FLOverviewAnswerKind = Literal["spielbestaetigung_overdue", "spielbestaetigung_due"]
@@ -96,6 +96,7 @@ CARD_OF: Final[Mapping[FLOverviewKind, FLOverviewCardName]] = {
     "schiedsrichter_missing": "dates",
     "team_missing": "dates",
     "bracket_fault": "dates",
+    "called_off": "dates",
     "bewerbung": "bewerbungen",
 }
 
@@ -123,7 +124,7 @@ ROW_ANSWER: Final = "answer"
 
 
 class FLOverviewSpielRow(BaseModel):
-    """A fixture lacking what its kind names."""
+    """A fixture lacking what its kind names, or called off and so waiting for another day."""
 
     kind: FLOverviewGapKind
     spiel: FLSpielJoinedAdmin
@@ -469,10 +470,12 @@ def _lacks_aufstellung(spiel_raw: Mapping[str, Any], *, aufstellungen: Iterable[
 
 
 def _gaps(spiel: FLSpielJoinedInternal, *, today: str) -> list[FLOverviewGapKind]:
-    """What a fixture itself still lacks, each kind once; a fixture called off, struck out or decided by a no-show owes nothing."""
+    """What a fixture itself still lacks, each kind once; one called off only its new day, one struck out or decided by a no-show nothing."""
 
     if spiel.sonderereignis in SONDEREREIGNIS_OWING_NOTHING:
         return []
+    if spiel.sonderereignis == "ausgefallen":
+        return ["called_off"]
 
     open_side = spiel.saison_phase != "gruppenphase" and any(
         team is None and quelle is None for team, quelle in ((spiel.team1, spiel.team1_quelle), (spiel.team2, spiel.team2_quelle))

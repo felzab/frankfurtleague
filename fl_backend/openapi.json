@@ -7064,7 +7064,8 @@
           "appointment_missing",
           "spielort_missing",
           "schiedsrichter_missing",
-          "team_missing"
+          "team_missing",
+          "called_off"
         ],
         "type": "string"
       },
@@ -7220,6 +7221,7 @@
             "aufstellung_missing": "#/components/schemas/FLOverviewSpielRow",
             "bewerbung": "#/components/schemas/FLOverviewBewerbungRow",
             "bracket_fault": "#/components/schemas/FLOverviewBracketFaultRow",
+            "called_off": "#/components/schemas/FLOverviewSpielRow",
             "ergebnis_missing": "#/components/schemas/FLOverviewSpielRow",
             "gruppe_short": "#/components/schemas/FLOverviewGruppeRow",
             "kader_waiting": "#/components/schemas/FLOverviewKaderRow",
@@ -7269,7 +7271,7 @@
         ]
       },
       "FLOverviewSpielRow": {
-        "description": "A fixture lacking what its kind names.",
+        "description": "A fixture lacking what its kind names, or called off and so waiting for another day.",
         "properties": {
           "kind": {
             "$ref": "#/components/schemas/FLOverviewGapKind"
