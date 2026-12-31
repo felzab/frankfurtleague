@@ -68,6 +68,7 @@ const bar = () => document.querySelector("[aria-hidden][data-pending]");
 
 afterEach(async () => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
   await arrive();
 });
 
@@ -125,6 +126,54 @@ describe("a navigation under `WholePages`", () => {
     expect(content()).not.toBeNull();
     await arrive();
     expect(content()).toBeNull();
+  });
+
+  // The harm: the focus goes with the page left or stays on the frame's link, so the next Tab passes the new page by.
+  it.each([
+    { pressed: "a link of the page left", inFrame: false, field: false, part: "", holds: "Alle Spielorte" },
+    { pressed: "a link of the frame", inFrame: true, field: false, part: "", holds: "Alle Spielorte" },
+    { pressed: "a link of the frame, the new page's field taking the focus", inFrame: true, field: true, part: "", holds: "Suche" },
+    { pressed: "a link to a part of the new page", inFrame: false, field: false, part: "#halle", holds: "Halle" },
+  ])("leaves the focus in the page arrived at after $pressed, never on a page kept hidden", async ({ inFrame, field, part, holds }) => {
+    // jsdom lays nothing out, so what is hidden is read off the style Next's `Activity` writes.
+    vi.spyOn(Element.prototype, "getClientRects").mockImplementation(function (this: Element) {
+      return (this.closest('[style*="display: none"]') === null ? [new DOMRect()] : []) as unknown as DOMRectList;
+    });
+    const { router } = heldRouter();
+    const spielorte = link("/admin/spielorte", "Spielorte");
+    const frame = (main: ReactNode) => (
+      <>
+        {inFrame && spielorte}
+        <PageContent>
+          <main>{main}</main>
+        </PageContent>
+      </>
+    );
+    const left = (hidden: boolean) => (
+      <div style={hidden ? { display: "none" } : undefined}>
+        <h1>Spielplan</h1>
+        <section id="halle">Halle des Spielplans</section>
+        {!inFrame && spielorte}
+      </div>
+    );
+    const view = renderUnderNext(frame(left(false)), { router });
+
+    screen.getByText("Spielorte").focus();
+    fireEvent.click(screen.getByText("Spielorte"));
+    window.history.replaceState(null, "", `/${part}`);
+    view.rerender(
+      frame(
+        <>
+          {left(true)}
+          <h1>Alle Spielorte</h1>
+          <section id="halle">Halle</section>
+          <button ref={(button) => (field ? button?.focus() : undefined)}>Suche</button>
+        </>,
+      ),
+    );
+    await arrive();
+
+    expect(document.activeElement?.textContent).toBe(holds);
   });
 
   // The harm: a prefetched sign-in is drawn for a signed-in person, whom the proxy, skipping a prefetch, never sends on.

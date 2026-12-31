@@ -1,13 +1,14 @@
 "use client";
 
-// Imports no kit module but `tv` and `LeaveGuard`, which import none: every kit link comes from here, so any other kit
-// import could close a cycle, whose module would then be read before it is defined.
-import { createContext, startTransition, useContext, useOptimistic, useState } from "react";
+// Imports no kit module but `tv`, `LeaveGuard` and `FocusOnArrival`, which import none: every kit link comes from here,
+// so any other kit import could close a cycle, whose module would then be read before it is defined.
+import { createContext, startTransition, useContext, useEffect, useOptimistic, useRef, useState } from "react";
 import NextLink from "next/link";
 import { useRouter } from "next/navigation";
 
 import { ROUTES } from "@/core/routes";
 
+import { focusArrivedTitle } from "./FocusOnArrival";
 import { useAskToLeave } from "./LeaveGuard";
 import { tv } from "./tv";
 
@@ -58,6 +59,12 @@ export function WholePages({ children }: { children: ReactNode }) {
   const [pending, setPending] = useOptimistic<Pending | null>(null);
   // Held here, since the server rendering Konto knows only where the person's landing leads.
   const [leftArea, setLeftArea] = useState<string | null>(null);
+  const isLeaving = useRef(false);
+  // After the arrived page's own effects, so a field or an end of its that takes the focus keeps it.
+  useEffect(() => {
+    if (pending === null && isLeaving.current) focusArrivedTitle();
+    isLeaving.current = pending !== null && leavesPage(pending);
+  }, [pending]);
   const navigate = (href: string, { replace = false, scroll = true }: NavigateOptions = {}) => {
     const next = pendingTo(href);
     // A second press of the address already on its way asks nothing new of the server.

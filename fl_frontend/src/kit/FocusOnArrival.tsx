@@ -13,10 +13,31 @@ const HEADING = "h1, h2, h3, h4, h5, h6";
  */
 export function titleIn(box: HTMLElement): HTMLElement | null {
   const heading = box.querySelector<HTMLElement>(HEADING);
-  if (heading === null) return null;
-  if (!heading.hasAttribute("tabindex")) heading.tabIndex = -1;
-  if (!heading.hasAttribute("data-kit-focus")) heading.setAttribute("data-kit-focus", "");
-  return heading;
+  return heading === null ? null : focusable(heading);
+}
+
+function focusable(part: HTMLElement): HTMLElement {
+  if (!part.hasAttribute("tabindex")) part.tabIndex = -1;
+  if (!part.hasAttribute("data-kit-focus")) part.setAttribute("data-kit-focus", "");
+  return part;
+}
+
+const isDrawn = (element: Element) => element.getClientRects().length > 0;
+
+/**
+ * Hands the focus to the title of the page drawn, or to the part its address names, unless something in its `main` holds
+ * it, since the next Tab after a link of the page left, or of the frame around both, would else pass the page by; Next
+ * keeps the pages left in the document, hidden, and a browser can still name a hidden control as focused.
+ */
+export function focusArrivedTitle() {
+  const drawn = (selector: string) => [...document.querySelectorAll<HTMLElement>(`main ${selector}`)].filter(isDrawn);
+  // Among the parts drawn, since a page kept hidden can hold the same id, as two seasons' tables do.
+  const arrived = drawn("[id]").find(({ id }) => id === location.hash.slice(1)) ?? drawn(`:is(${HEADING})`)[0];
+  if (arrived === undefined) return;
+  const focused = document.activeElement;
+  if (focused !== null && isDrawn(focused) && arrived.closest("main")?.contains(focused) === true) return;
+  // The page stands where the navigation scrolled it.
+  focusable(arrived).focus({ preventScroll: true });
 }
 
 /**
