@@ -8,7 +8,7 @@ import { getTeamSpiele } from "@/features/spiele/queries";
 import { EmptyBox } from "@/kit/EmptyState";
 import { ListPage } from "@/kit/ListPage";
 import { SpielCards } from "@/kit/SpielCards";
-import { EXPIRED_CHIP, owedChip } from "@/kit/stateChips";
+import { owedChip } from "@/kit/stateChips";
 import { pageMetadata } from "@/shared/utils/metadata";
 
 import type { FLTeamPanelSpiel } from "@/core/generated/client/types";
@@ -26,7 +26,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return teamMetadata(params, address, spieleOf, async () => pageMetadata(ROUTES.teamSpiele, address(await params)));
 }
 
-const UNANSWERED: ReadonlySet<FLTeamPanelSpiel["spielbestaetigung"]> = new Set(["valid", "vorschlag"]);
+const UNANSWERED: ReadonlySet<FLTeamPanelSpiel["spielbestaetigung"]> = new Set(["valid", "vorschlag", "expired"]);
 
 /** Grey, since the league's own pass asks the club, which has nothing to do until it does. */
 const NOT_ASKED_CHIP: ChipProps = { tone: "neutral", label: SERVER_COPY.overview.notAsked };
@@ -39,16 +39,15 @@ const notAsked = ({ ansetzung_confirmed, aufstellung, date, time, ergebnis, sond
   ansetzung_confirmed === null &&
   (aufstellung === null ? (date === null || time === null) && ergebnis === null && sonderereignis === null : aufstellung.phase !== "locked");
 
-/** The date is settled before a line-up still in time, and a lapsed answer, where the club can do nothing, comes last. */
+/** The date is settled before its line-up, past the deadline too, since the club may agree until the kick-off. */
 function openOn(spiel: FLTeamPanelSpiel): ChipProps | undefined {
-  const { spielbestaetigung, aufstellung } = spiel;
+  const { aufstellung } = spiel;
   const { missing } = SERVER_COPY.overview;
-  if (UNANSWERED.has(spielbestaetigung)) return owedChip(missing(COPY.spielplan.answer));
+  if (UNANSWERED.has(spiel.spielbestaetigung)) return owedChip(missing(COPY.spielplan.answer));
   const owed = aufstellung === null || aufstellung.stored ? null : aufstellung.phase;
   if (owed === "overdue") return { ...AUFSTELLUNG_CHIP.overdue, label: COPY.aufstellung.overdueOnCard };
   if (notAsked(spiel)) return NOT_ASKED_CHIP;
-  if (owed === "open") return owedChip(missing(SERVER_COPY.saison.spiel.aufstellung));
-  return spielbestaetigung === "expired" ? EXPIRED_CHIP : undefined;
+  return owed === "open" ? owedChip(missing(SERVER_COPY.saison.spiel.aufstellung)) : undefined;
 }
 
 export default async function TeamSpielePage({ params }: Props) {

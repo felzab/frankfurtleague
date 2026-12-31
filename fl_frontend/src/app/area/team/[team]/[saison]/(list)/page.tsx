@@ -24,7 +24,7 @@ import { actLabel } from "@/kit/dialogAct";
 import { ListPage } from "@/kit/ListPage";
 import { OverviewCards } from "@/kit/OverviewCards";
 import { PressAct } from "@/kit/PressAct";
-import { CONFIRMED_CHIP, DECLINED_CHIP, EXPIRED_CHIP, UNCONFIRMED_CHIP } from "@/kit/stateChips";
+import { CONFIRMED_CHIP, DECLINED_CHIP, owedChip, UNCONFIRMED_CHIP } from "@/kit/stateChips";
 import { StatusPage } from "@/kit/StatusPage";
 import { pageMetadata } from "@/shared/utils/metadata";
 
@@ -145,7 +145,7 @@ function spielbestaetigungRow(
     case "expired":
       return {
         ...base,
-        chip: EXPIRED_CHIP,
+        chip: owedChip(WORDS.missing(COPY.spielplan.answer)),
         line: line([when, spielortOf(ansetzung), costsOf(row), TEAM.lateAgreement]),
         acts: agree,
       };
