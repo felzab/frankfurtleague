@@ -378,7 +378,7 @@ export const COPY = catalogue({
     bewerbung: "Bewerbung",
     ban: "Sperre",
     /** The rows an erasure counts beyond the entries `shared` and `page` name, `spiele` the matches to come a referee is booked for. */
-    erasureCount: { addressChanges: "Laufende Adressänderungen", grant: GRANT, spiele: "Eingeteilte Spiele" },
+    erasureCount: { addressChanges: "Laufende Adressänderungen", grant: GRANT, spiele: "Einsätze" },
     spieler: SPIELER,
     schiedsrichter: SCHIEDSRICHTER,
     schulen: "Schulen",

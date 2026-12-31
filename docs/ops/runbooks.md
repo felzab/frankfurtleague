@@ -652,7 +652,7 @@ they can take back.
 3. Read the counts, then press „Löschen“, also where the page says that nothing stands there: an
    open report of a picture may hold the address.
 4. Where the dialog notes that the account may stand, press „Löschen“ again.
-5. Where „Eingeteilte Spiele“ was above zero, find those matches a new referee.
+5. Where „Einsätze“ was above zero, find those matches a new referee.
 6. Stop writing to the person on WhatsApp, delete the league's chats with them and take them out of
    the groups ([section 28](#28-ending-the-leagues-whatsapp-contact-with-a-person)).
 7. Take down their name on the league's Instagram, any photo, video or interview of them there, and
