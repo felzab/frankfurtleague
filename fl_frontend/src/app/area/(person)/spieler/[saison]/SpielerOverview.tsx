@@ -59,6 +59,7 @@ async function readSaison(saison: string | null): Promise<ReadRecord> {
   if (read === null) notFound();
   const { kader, spiele } = read;
   const isPublic = await isPublicSaison(saison);
+  const isPast = await isPastPublicSaison(saison);
   return {
     title: TITLE,
     groups: [
@@ -66,11 +67,12 @@ async function readSaison(saison: string | null): Promise<ReadRecord> {
       {
         ...SPIELE,
         // A planned season's feed answers not found, as its club page does, and a finished one's brings nothing new.
-        ...(isPublic && !(await isPastPublicSaison(saison))
+        ...(isPublic && !isPast
           ? {
               end: <CalendarMenu address={calendarAddress(saison, kader.team_id)} />,
             }
           : {}),
+        empty: { ...SPIELE.empty, kind: isPast ? "unrecorded" : "none" },
         spiele: spiele.map((spiel) => {
           const chip = spielChipOf(spiel);
           const { head, spiel: row } = headedSpielOf(spiel, isPublic);
