@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { action, fault, PAGE_HOLDER } from "@/core/action";
 import { accountStandsAt } from "@/core/auth/accounts";
+import { asSignInIdentifier } from "@/core/emailAddress";
 import { addressChangePostAddressChangeAdmin, addressChangeResendConfirmation } from "@/core/generated/client/sdk";
 import { AddressChangeResendConfirmationParams } from "@/core/generated/zod/inputs";
 import { SERVER_COPY } from "@/core/serverCopy";
@@ -12,7 +13,7 @@ import { AddressSchema, SignInAddressSchema } from "@/features/auth/schemas";
 
 /**
  * An account standing at the new address is refused on its box here, before the dry run and the touch, since the
- * backend cannot see the sign-in store.
+ * backend cannot see the sign-in store; one at the unchanged address is the person's own, which the backend refuses.
  */
 export const startLostMailboxChange = action({
   lane: "admin",
@@ -26,7 +27,8 @@ export const startLostMailboxChange = action({
   }),
   boxes: ["address", "email"],
   run: async ({ address, email }, { dryRun }) => {
-    if (await accountStandsAt(email)) return { ok: false, faults: [fault("email", "address_change_taken")] };
+    const isUnchanged = asSignInIdentifier(email) === asSignInIdentifier(address);
+    if (!isUnchanged && (await accountStandsAt(email))) return { ok: false, faults: [fault("email", "address_change_taken")] };
     await addressChangePostAddressChangeAdmin({ address, email }, { dry_run: dryRun });
     return { ok: true, value: undefined };
   },

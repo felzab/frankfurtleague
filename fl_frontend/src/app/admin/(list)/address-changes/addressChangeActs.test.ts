@@ -43,6 +43,17 @@ describe("a start, an account standing at the new address", () => {
     expect(requestsSent()).toStrictEqual([]);
   });
 
+  // The harm: the person's own account answers „Schon vergeben“, as if somebody else held the address.
+  it("is left to the backend where both boxes hold one address", async () => {
+    accountAt(START.address);
+    const unchanged: FLRefusedField = { kind: "address_change_unchanged", path: ["email"], ctx: {}, in: "body" };
+    backend.answerWith(({ method, path }) =>
+      method === "POST" && path === "/address_change" ? refusal("address_change_unchanged", { fields: [unchanged] }) : undefined,
+    );
+
+    expect(await startLostMailboxChange({ ...START, email: "Paul@example.org" })).toMatchObject({ fieldErrors: { email: field.onFile } });
+  });
+
   it("is refused by the backend's address_change_taken on the same box", async () => {
     const taken: FLRefusedField = { kind: "address_change_taken", path: ["email"], ctx: {}, in: "body" };
     backend.answerWith(({ method, path }) =>
