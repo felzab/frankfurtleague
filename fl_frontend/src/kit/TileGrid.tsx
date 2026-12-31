@@ -71,7 +71,7 @@ export function SchoolTiles({ schools }: { schools: readonly SchoolTile[] }) {
                   />
                 </span>
                 {/* Only a word longer than „Frankfurt“ takes a hyphen of the browser's. */}
-                <span className="grid min-w-0 wrap-break-word hyphens-auto [hyphenate-limit-chars:12]">
+                <span className="grid min-w-0 wrap-break-word hyphens-auto [hyphenate-limit-chars:10]">
                   <span className="flex min-w-0 items-center gap-2">
                     <CutText
                       text={school.name.record}
