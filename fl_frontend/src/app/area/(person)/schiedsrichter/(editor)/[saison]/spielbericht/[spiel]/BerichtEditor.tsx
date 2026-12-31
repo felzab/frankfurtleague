@@ -188,6 +188,45 @@ export function BerichtEditor({
       {...(spielPage === undefined ? {} : { link: { href: spielPage, label: COPY.shared.toSpiel } })}
       sections={[
         {
+          id: "tore",
+          block: (
+            <Section
+              title={COPY.shared.tore}
+              list={
+                <RecordRows<Goal>
+                  label={COPY.shared.tore}
+                  name="scorers"
+                  rows={draft.scorers}
+                  onChange={(rows) => set("scorers", rows)}
+                  blank={{ side: null, spieler_id: null, minute: "", eigentor: false }}
+                  rowLabel={(number) => WORDS.numbered(goalNoun, number)}
+                  add={COPY.shared.withObject(goalNoun, "enter")}
+                  remove={COPY.shared.withObject(goalNoun, "remove")}
+                  // A no-show takes no goal; rows entered before it was chosen stay, to be removed, and the send refuses them.
+                  {...(noShow ? { locked: COPY.shared.field.without(COPY.shared.tore) } : {})}
+                  cells={{
+                    lead: sideCell,
+                    figure: minuteCell,
+                    main: spielerCell,
+                    beside: {
+                      field: "eigentor",
+                      label: eigentor,
+                      control: ({ row, name, label, change }) => (
+                        <Checkbox
+                          label={label}
+                          name={name}
+                          isSelected={row.eigentor}
+                          onChange={(own) => change({ eigentor: own })}
+                        />
+                      ),
+                    },
+                  }}
+                />
+              }
+            />
+          ),
+        },
+        {
           id: "ergebnis",
           title: SPIEL.ergebnis,
           fields: (
@@ -228,45 +267,6 @@ export function BerichtEditor({
                 }}
               />
             </>
-          ),
-        },
-        {
-          id: "tore",
-          block: (
-            <Section
-              title={COPY.shared.tore}
-              list={
-                <RecordRows<Goal>
-                  label={COPY.shared.tore}
-                  name="scorers"
-                  rows={draft.scorers}
-                  onChange={(rows) => set("scorers", rows)}
-                  blank={{ side: null, spieler_id: null, minute: "", eigentor: false }}
-                  rowLabel={(number) => WORDS.numbered(goalNoun, number)}
-                  add={COPY.shared.withObject(goalNoun, "enter")}
-                  remove={COPY.shared.withObject(goalNoun, "remove")}
-                  // A no-show takes no goal; rows entered before it was chosen stay, to be removed, and the send refuses them.
-                  {...(noShow ? { locked: COPY.shared.field.without(COPY.shared.tore) } : {})}
-                  cells={{
-                    lead: sideCell,
-                    figure: minuteCell,
-                    main: spielerCell,
-                    beside: {
-                      field: "eigentor",
-                      label: eigentor,
-                      control: ({ row, name, label, change }) => (
-                        <Checkbox
-                          label={label}
-                          name={name}
-                          isSelected={row.eigentor}
-                          onChange={(own) => change({ eigentor: own })}
-                        />
-                      ),
-                    },
-                  }}
-                />
-              }
-            />
           ),
         },
         {
