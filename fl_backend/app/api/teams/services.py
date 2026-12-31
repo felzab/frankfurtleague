@@ -9,7 +9,7 @@ from app.api.bewerbungen.services import (
     person_of,
     row_takes_confirmations,
 )
-from app.api.kontakte.services import seat_link, seat_reference
+from app.api.kontakte.services import seat_held_by, seat_link, seat_reference
 from app.api.outbox.schemas import FLKontaktLinkData, FLOutboxStatus
 from app.api.outbox.services import OwedMail
 from app.api.saisons.schemas import FLSaisonRules
@@ -33,7 +33,7 @@ from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.exceptions import APIError
 from app.shared.einwilligung import seat_is_confirmed
-from app.shared.folding import name_of, person_name_key, sign_in_identifier
+from app.shared.folding import name_of
 from app.shared.links import confirmation_deadline_from, deadline_passed
 from app.shared.schemas.custom import CustomObjectId
 from app.shared.schemas.literals import GRUPPEN_NAMES, KONTAKT_SEATS, FLGruppenNames, FLKontaktRow, FLKontaktSeat, FLSpielSide, FLTrikotFarbe
@@ -292,40 +292,10 @@ def as_unconfirmed(einwilligung: Mapping[str, Any]) -> dict[str, Any]:
     return {**einwilligung, "confirmed_at": None}
 
 
-# Which fields say who holds a seat. The telephone number is not one: it is a way to reach a person
-# rather than a claim about which person sits there.
-SEAT_IDENTITY_FIELDS: tuple[str, ...] = ("email", "first_name", "last_name")
-
-
-def _identity_of(person: Mapping[str, Any]) -> tuple[str, ...]:
-    """Who a seat's stored person is, folded so two spellings of one person compare equal."""
-
-    # The address as sign-in folds it, so a stamp never crosses to another inbox, and re-typing „ida“
-    # as „Ida“ still costs nobody a fresh confirmation.
-    return tuple(
-        sign_in_identifier(str(person.get(field) or "")) if field == "email" else person_name_key(person.get(field))
-        for field in SEAT_IDENTITY_FIELDS
-    )
-
-
-def _seat_held_by(stored_person: Mapping[str, Any] | None, *, person: Mapping[str, Any]) -> Mapping[str, Any] | None:
-    """The stored seat where it holds the same person as the one being written, else `None`."""
-
-    if stored_person is None:
-        return None
-
-    # A difference the fold keeps is a handover even where it is a corrected typo, since only this direction refuses a
-    # record saying one person answered for another.
-    if _identity_of(stored_person) != _identity_of(person):
-        return None
-
-    return stored_person
-
-
 def _confirmation_held_by(stored_person: Mapping[str, Any] | None, *, person: Mapping[str, Any]) -> Mapping[str, Any] | None:
     """The stored record, whole, where this seat holds the same person, else `None`, since the payload spells none of the person's answers."""
 
-    held = _seat_held_by(stored_person, person=person)
+    held = seat_held_by(stored_person, person=person)
     if held is None:
         return None
 
@@ -340,7 +310,7 @@ def _birth_date_held_by(stored_person: Mapping[str, Any] | None, *, person: Mapp
 
     # The identity alone and never the confirmation beside it: a seat can hold a date under no stamp,
     # and nulling one here would destroy it as a side effect of an edit to the telephone number.
-    held = _seat_held_by(stored_person, person=person)
+    held = seat_held_by(stored_person, person=person)
     if held is None:
         return None
 
@@ -426,7 +396,7 @@ def links_owed(*, kontakte: Mapping[str, Any], stored: Mapping[str, Any] | None)
 
     for persons_seats in people_of(kontakte):
         # A corrected name is a handover here too: the seat's last link reached somebody this save may have just replaced.
-        if all(_seat_held_by(stored_block.get(seat), person=kontakte[seat]) is not None for seat in persons_seats):
+        if all(seat_held_by(stored_block.get(seat), person=kontakte[seat]) is not None for seat in persons_seats):
             continue
 
         # A seat of the pair this person has already confirmed keeps its stamp and its link.

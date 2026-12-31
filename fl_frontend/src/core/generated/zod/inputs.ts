@@ -927,10 +927,12 @@ export const BewerbungenPatchEinwilligungBody = zod
   .describe("A seat holder's press for every seat they hold on one row.");
 
 /**
- * Write a person into one seat, or both seats one person holds, and mail them a fresh link, the seat's deadline restarted.
+ * Write a person into one seat, or both seats one person holds: they are mailed a link of a fresh deadline.
+ *
+ * The person already there, by name and address, keeps an answer they gave, and is mailed nothing then.
  *
  * A finished season's application takes no write, and a `dry_run` is refused as the write would be and answers 204 where it would land.
- * @summary Write the person one contact seat holds and mail them a fresh link
+ * @summary Write the person one contact seat holds and mail them a fresh link unless they confirmed
  */
 export const bewerbungenPostKontaktSeatPathBewerbungIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");
 

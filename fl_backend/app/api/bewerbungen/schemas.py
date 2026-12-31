@@ -553,7 +553,7 @@ class FLBewerbungKontaktSeatPayload(_KontaktpersonWritablePayload):
 
 
 class FLBewerbungKontaktSeatResponse(BaseReadModel):
-    """A seat's address as the write left it; the link is owed there in the same write."""
+    """Where the seat write's link went."""
 
-    # Answered rather than re-derived by the caller, so one function decides the form a message is sent to.
-    email: str
+    # The address the fresh link is owed to, as stored. Null where the seat keeps a person who confirmed.
+    email: str | None

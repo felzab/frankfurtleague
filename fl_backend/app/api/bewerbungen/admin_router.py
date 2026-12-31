@@ -30,6 +30,7 @@ from app.api.bewerbungen.services import (
     build_duplicates_pipeline,
     build_entry_offer_pipeline,
     claimed_pair_seat,
+    compose_kontakt_details_update,
     compose_kontakt_seat_update,
     compose_resend_update,
     find_already_answered_refusal,
@@ -45,12 +46,14 @@ from app.api.bewerbungen.services import (
     owed_link,
     paired_seat,
     people_with_address,
+    person_of,
     pull_schule_name,
     schule_name,
     seat_counts_of,
     with_delivery,
 )
 from app.api.grants.guard import ADMIN_TIER
+from app.api.kontakte.services import seat_held_by
 from app.api.outbox.crud import deliveries_of
 from app.api.outbox.schemas import FLBewerbungAbsageData
 from app.api.outbox.services import OwedMail, enqueue_mails
@@ -406,7 +409,7 @@ async def resend_kontakt_confirmation(
 
 @router.post(
     f"{by_id('bewerbung_id')}/kontakte/{{seat}}",
-    summary="Write the person one contact seat holds and mail them a fresh link",
+    summary="Write the person one contact seat holds and mail them a fresh link unless they confirmed",
     response_model=FLBewerbungKontaktSeatResponse,
     openapi_extra=SAFE_WHEN,
     responses=DRY_RUN_PASSED,
@@ -421,7 +424,9 @@ async def post_kontakt_seat(
     germany_now: GermanyNow,
     dry_run: DryRun = False,
 ) -> FLBewerbungKontaktSeatResponse | Response:
-    """Write a person into one seat, or both seats one person holds, and mail them a fresh link, the seat's deadline restarted.
+    """Write a person into one seat, or both seats one person holds: they are mailed a link of a fresh deadline.
+
+    The person already there, by name and address, keeps an answer they gave, and is mailed nothing then.
 
     A finished season's application takes no write, and a `dry_run` is refused as the write would be and answers 204 where it would land.
     """
@@ -470,23 +475,27 @@ async def post_kontakt_seat(
 
     async def seat_and_mint(session: AsyncClientSession) -> FLBewerbungKontaktSeatResponse:
         bewerbung_raw, seats = await judge(session)
+        # The person as the seat stores them, so a sixth field added here reaches storage.
+        person = seat_data.model_dump(mode="json", exclude={"version"})
+        # An unanswered person is asked afresh, unlike on a club's row: here their old deadline deletes the whole application.
+        kept = all(seat_is_confirmed(seat_held_by(person_of(bewerbung_raw["kontakte"], held), person=person)) for held in seats)
 
         after = await save_one_in_db(
             collection=db[Collection.BEWERBUNGEN],
             db_filter=db_filter,
-            update=compose_kontakt_seat_update(
-                seats=seats,
-                # The person as the seat stores them, so a sixth field added here reaches storage.
-                person=seat_data.model_dump(mode="json", exclude={"version"}),
-                # Restarts the deadline even where it had passed: left where it was, the person would be handed a link that
-                # opens nothing.
-                today=today,
-            ),
+            # A fresh link restarts the deadline even where it had passed: left where it was, they would be handed a link that
+            # opens nothing.
+            update=compose_kontakt_details_update(seats=seats, person=person)
+            if kept
+            else compose_kontakt_seat_update(seats=seats, person=person, today=today),
             session=session,
             expected_version=seat_data.version,
         )
         schule = await pull_schule_name(bewerbung_raw=bewerbung_raw, db=db, session=session)
         await record_act(db=db, action="bewerbung.seat_changed", record_id=bewerbung_id, label=schule, session=session)
+        if kept:
+            return FLBewerbungKontaktSeatResponse(email=None)
+
         await enqueue_mails(
             db=db,
             session=session,

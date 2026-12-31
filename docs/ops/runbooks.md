@@ -676,8 +676,8 @@ else in the database ([section 9](#9-checking-that-the-hourly-passes-have-run)).
 ### Taking a contact off a seat
 
 - **They have not answered, and their link still works**: they press „Widersprechen“ on its page
-  themselves, which shows that they refused. Send the link again where it is lost: „Sitz bearbeiten“
-  on an application, „Link senden“ in a team's editor.
+  themselves, which shows that they refused. Send the link again where it is lost: „Link senden“ on
+  the application's page or in the team's editor.
 - **Anything else**, an answered seat, a lapsed link, a decided application, a past season: delete
   the person, as above.
 

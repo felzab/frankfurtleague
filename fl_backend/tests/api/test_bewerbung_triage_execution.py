@@ -963,6 +963,35 @@ class TestCorrectingOneKontaktAddress:
         assert stored["kontakte"]["trainer"]["email"] == RESEAT_PERSON["email"]
         assert (stored["kontakte"]["trainer"]["birth_date"], stored["kontakte"]["trainer"]["einwilligung"]["confirmed_at"]) == (None, None)
 
+    async def test_a_corrected_number_keeps_the_confirmed_person_their_answer_and_their_link(self, mongo_replica_set_url: str):
+        """Asked again over a typo in their number, a person who confirmed is a seat the acceptance waits on once more."""
+
+        async with on_a_league(mongo_replica_set_url) as (database, client):
+            await seed_a_bounced_bewerbung(database, client)
+            before = await stored_bewerbung(database, CORRECTION_BEWERBUNG)
+            seated = before["kontakte"]["trainer"]
+            number = {**{key: seated[key] for key in RESEAT_PERSON}, "phone": RESEAT_PERSON["phone"]}
+            answer = await write_seat(database, client, "trainer", number, bewerbung_id=CORRECTION_BEWERBUNG)
+            stored, mails = await stored_bewerbung(database, CORRECTION_BEWERBUNG), await drained(database)
+
+        assert seated["einwilligung"]["confirmed_at"] is not None
+        assert (answer.email, mails) == (None, [])
+        assert stored["kontakte"] == {**before["kontakte"], "trainer": {**seated, "phone": RESEAT_PERSON["phone"]}}
+        assert stored["confirmations"] == before["confirmations"]
+
+    async def test_a_corrected_number_mails_an_unanswered_person_a_fresh_link(self, mongo_replica_set_url: str):
+        """Their old deadline would delete the application days after an administrator worked on it."""
+
+        async with on_a_league(mongo_replica_set_url) as (database, client):
+            await seed_a_bounced_bewerbung(database, client)
+            seated = (await stored_bewerbung(database, CORRECTION_BEWERBUNG))["kontakte"]["ansprechperson"]
+            number = {**{key: seated[key] for key in RESEAT_PERSON}, "phone": RESEAT_PERSON["phone"]}
+            answer = await write_seat(database, client, "ansprechperson", number, bewerbung_id=CORRECTION_BEWERBUNG)
+            stored = await stored_bewerbung(database, CORRECTION_BEWERBUNG)
+
+        assert answer.email == seated["email"]
+        assert stored["confirmations"]["ansprechperson"]["deadline"] == confirmation_deadline_from(today=TODAY)
+
     async def test_a_claimed_mirror_an_erasure_took_refuses_the_write(self, mongo_replica_set_url: str):
         """The mirror joins the write off the claim alone, so an unjudged one reopens a seat the league cannot reopen."""
 

@@ -3634,11 +3634,18 @@
         "type": "object"
       },
       "FLBewerbungKontaktSeatResponse": {
-        "description": "A seat's address as the write left it; the link is owed there in the same write.",
+        "description": "Where the seat write's link went.",
         "properties": {
           "email": {
-            "title": "Email",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
           }
         },
         "required": [
@@ -20307,7 +20314,7 @@
     },
     "/api/bewerbungen/{bewerbung_id}/kontakte/{seat}": {
       "post": {
-        "description": "Write a person into one seat, or both seats one person holds, and mail them a fresh link, the seat's deadline restarted.\n\nA finished season's application takes no write, and a `dry_run` is refused as the write would be and answers 204 where it would land.",
+        "description": "Write a person into one seat, or both seats one person holds: they are mailed a link of a fresh deadline.\n\nThe person already there, by name and address, keeps an answer they gave, and is mailed nothing then.\n\nA finished season's application takes no write, and a `dry_run` is refused as the write would be and answers 204 where it would land.",
         "operationId": "bewerbungen_post_kontakt_seat",
         "parameters": [
           {
@@ -20376,7 +20383,7 @@
             "AdminKey": []
           }
         ],
-        "summary": "Write the person one contact seat holds and mail them a fresh link",
+        "summary": "Write the person one contact seat holds and mail them a fresh link unless they confirmed",
         "tags": [
           "bewerbungen"
         ],

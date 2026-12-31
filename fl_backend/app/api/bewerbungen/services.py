@@ -750,6 +750,12 @@ def compose_kontakt_seat_update(*, seats: Sequence[str], person: Mapping[str, An
     return {"$set": {**{f"kontakte.{seat}": dict(seated) for seat in seats}, **_fresh_links(seats=seats, today=today)}}
 
 
+def compose_kontakt_details_update(*, seats: Sequence[str], person: Mapping[str, Any]) -> Mapping[str, Any]:
+    """The details sent for a confirmed person who keeps these seats, field by field, so their answer stands."""
+
+    return {"$set": {f"kontakte.{seat}.{field}": value for seat in seats for field, value in person.items()}}
+
+
 # The retention clocks judge dates, never instants: an instant would move the boundary with the hour a pass runs.
 
 

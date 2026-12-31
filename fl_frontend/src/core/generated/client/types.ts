@@ -1683,10 +1683,10 @@ export interface FLBewerbungKontaktSeatPayload {
 }
 
 /**
- * A seat's address as the write left it; the link is owed there in the same write.
+ * Where the seat write's link went.
  */
 export interface FLBewerbungKontaktSeatResponse {
-  email: string;
+  email: string | null;
 }
 
 /**

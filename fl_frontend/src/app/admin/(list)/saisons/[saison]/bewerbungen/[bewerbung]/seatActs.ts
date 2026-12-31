@@ -41,7 +41,7 @@ export const writeBewerbungSeat = action({
   run: async ({ id, seat, holder: _holder, ...person }, { dryRun }) => {
     const written = await bewerbungenPostKontaktSeat(id, seat, person, { dry_run: dryRun });
     // A passing dry run answers 204, which the client reads as no body: nothing was written to name.
-    if (!written) return { ok: true, value: undefined };
+    if (!written || written.email === null) return { ok: true, value: undefined };
     return { ok: true, value: undefined, note: COPY.shared.toast.sentTo(written.email) };
   },
 });

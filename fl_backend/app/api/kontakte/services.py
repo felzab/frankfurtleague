@@ -3,7 +3,7 @@ from typing import Any, Literal
 
 from app.api.outbox.schemas import FLOutboxLink, FLOutboxReference
 from app.core.collections import Collection
-from app.shared.folding import sign_in_identifier
+from app.shared.folding import person_name_key, sign_in_identifier
 from app.shared.schemas.literals import KONTAKT_SEATS, FLKontaktSeat
 
 
@@ -29,6 +29,36 @@ def find_matching_seats(row: Mapping[str, Any], identifier: str) -> tuple[str, .
     named = zip(KONTAKT_SEATS, emails, strict=True)
 
     return tuple(seat for seat, email in named if isinstance(email, str) and sign_in_identifier(email) == identifier)
+
+
+# Which fields say who holds a seat. The telephone number is not one: it is a way to reach a person
+# rather than a claim about which person sits there.
+SEAT_IDENTITY_FIELDS: tuple[str, ...] = ("email", "first_name", "last_name")
+
+
+def _identity_of(person: Mapping[str, Any]) -> tuple[str, ...]:
+    """Who a seat's stored person is, folded so two spellings of one person compare equal."""
+
+    # The address as sign-in folds it, so a stamp never crosses to another inbox, and re-typing „ida“
+    # as „Ida“ still costs nobody a fresh confirmation.
+    return tuple(
+        sign_in_identifier(str(person.get(field) or "")) if field == "email" else person_name_key(person.get(field))
+        for field in SEAT_IDENTITY_FIELDS
+    )
+
+
+def seat_held_by(stored_person: Mapping[str, Any] | None, *, person: Mapping[str, Any]) -> Mapping[str, Any] | None:
+    """The stored seat where it holds the same person as the one being written, else `None`."""
+
+    if stored_person is None:
+        return None
+
+    # A difference the fold keeps is a handover even where it is a corrected typo, since only this direction refuses a
+    # record saying one person answered for another.
+    if _identity_of(stored_person) != _identity_of(person):
+        return None
+
+    return stored_person
 
 
 def build_clearing_update(seats: Sequence[str], *, confirmations: bool) -> Mapping[str, Any]:
