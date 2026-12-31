@@ -218,7 +218,7 @@ export const ADMIN_COPY = catalogue({
     registrierungEndsToday: COPY.shared.nomineeFrom,
 
     /** By the season the activation closes for good. */
-    activateConsequence: (left: string) => `Die ${saisonNameBound(left)} ist dann abgeschlossen.`,
+    activateConsequence: (left: string) => `Die ${saisonNameBound(left)} ist dann endgültig abgeschlossen.`,
 
     /** Why a season's act is locked, as its tooltip says it, by the refusal its write would answer, which the read serves. */
     locks: {
