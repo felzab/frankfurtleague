@@ -5,7 +5,7 @@ import { startTransition, useState } from "react";
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 import { dayAfter, dayBefore } from "@/core/dayArithmetic";
-import { formatDate, formatNumber } from "@/core/format";
+import { dayOf, formatDate, formatNumber } from "@/core/format";
 import { FLSpielerStufe } from "@/core/generated/client/types";
 import { TRIKOT_FARBEN } from "@/core/trikotFarben";
 import { trikotOptions } from "@/features/teams/options";
@@ -402,6 +402,10 @@ export function SaisonEditor({
             isLocked={facts.takenPlace}
             value={draft.start_date}
             onChange={(day) => set("start_date", day)}
+            // The season's year, as the server judges a changed day; the stored one stands wherever it lies.
+            {...(draft.start_date === record.values.start_date
+              ? {}
+              : { minValue: dayOf(`${saison}-01-01`), maxValue: dayOf(`${saison}-12-31`) })}
           />
           <DateField
             label={ADMIN_COPY.dates.end}
