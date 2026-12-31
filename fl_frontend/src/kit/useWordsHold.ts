@@ -2,8 +2,9 @@ import { useCallback } from "react";
 
 import { useFilter } from "react-aria/useFilter";
 
-/** „8.1.“ as „08.01.“, the way every date is written here. */
-const withDateZeros = (typed: string) => typed.replace(/\b\d(?=\.\d\d?\b)|(?<=\b\d\d?\.)\d\b/gu, "0$&");
+/** „8.1.“ and „8. 1.“ as „08.01.“, the way every date is written here. */
+const withDateZeros = (typed: string) =>
+  typed.replace(/(?<=\b\d\d?\.) (?=\d\d?\.)/gu, "").replace(/\b\d(?=\.\d\d?\b)|(?<=\b\d\d?\.)\d\b/gu, "0$&");
 
 const withoutEszett = (text: string) => text.replace(/ß/giu, "ss");
 

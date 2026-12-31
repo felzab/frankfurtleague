@@ -38,7 +38,12 @@ const spiel = (
 const SPIELPLAN = {
   current_spieltag_id: null,
   spieltage: [
-    { id: "g1", saison_phase: "gruppenphase", position: 1, spiele: [spiel(1, "g1", "gruppenphase", GOETHE, HELMHOLTZ)] },
+    {
+      id: "g1",
+      saison_phase: "gruppenphase",
+      position: 1,
+      spiele: [{ ...spiel(1, "g1", "gruppenphase", GOETHE, HELMHOLTZ), date: "2027-02-11" }],
+    },
     { id: "g2", saison_phase: "gruppenphase", position: 2, spiele: [spiel(2, "g2", "gruppenphase", LESSING, HELMHOLTZ)] },
     {
       id: "f1",
@@ -75,9 +80,10 @@ describe("the Spielsuche's words", () => {
   it.each([
     ["the phase", "Gruppenphase", [pageOf(1), pageOf(2)]],
     ["a club standing on either side", GOETHE.name, [pageOf(1), pageOf(3)]],
-    ["its number, neither the year nor the hour answering for one", "Spiel 2", [pageOf(2)]],
+    ["its number, neither the year, the month nor the hour answering for one", "Spiel 2", [pageOf(2)]],
     ["its day and its month as a word", "1. Juni", [pageOf(4)]],
     ["its date without the zeros", "1.6.", [pageOf(4)]],
+    ["its date with a space", "1. 6.", [pageOf(4)]],
     ["the matchday's name as the Spielplan's tab names it", "2. Spieltag", [pageOf(2)]],
   ])("find a match by %s", async (_by, typed, pages) => {
     expect(await found(typed)).toStrictEqual(pages);
