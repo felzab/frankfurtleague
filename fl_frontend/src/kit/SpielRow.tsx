@@ -102,7 +102,7 @@ const forms = tv({
 /** How a side's name and goals are marked wherever a match's two sides stand, each block extending it with its layout. */
 export const sideMarks = tv({
   slots: {
-    name: "",
+    name: "font-medium",
     tore: "font-numeric",
   },
   variants: {
