@@ -467,12 +467,12 @@ describe("a refusal naming several faults", () => {
       errorCode: "spiel_double_booked",
       fieldErrors: { date: field.earliest(dayOf("2027-03-01")) },
       kinds: { date: "spiel_outside_spieltag" },
-      reason: SERVER_COPY.refusalLine.spiel_double_booked.spielort,
+      reason: SERVER_COPY.refusalLine.spiel_double_booked.spielort(CLASH),
     });
     expect(await save([], "spiel_double_booked", [at("spiel_double_booked", ["schiedsrichter"], CLASH)])(SENT)).toStrictEqual({
       ok: false,
       errorCode: "spiel_double_booked",
-      reason: SERVER_COPY.refusalLine.spiel_double_booked.schiedsrichter,
+      reason: SERVER_COPY.refusalLine.spiel_double_booked.schiedsrichter(CLASH),
     });
   });
 

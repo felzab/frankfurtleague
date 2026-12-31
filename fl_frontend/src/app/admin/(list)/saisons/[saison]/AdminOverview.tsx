@@ -1,6 +1,5 @@
 import { notFound, redirect } from "next/navigation";
 
-import { boxRulesOf } from "@/core/action";
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 import { dayOf, formatDate, timeOf } from "@/core/format";
@@ -9,7 +8,6 @@ import { SERVER_COPY } from "@/core/serverCopy";
 import { getSaisonOverview } from "@/features/saisons/queries";
 import { vorschlagActs, zusageAct } from "@/features/spielbestaetigungen/answerActs";
 import { adminSpielName } from "@/features/spiele/blocks";
-import { saveSpiel } from "@/features/spiele/saveSpiel";
 import { releaseKader } from "@/features/teams/kaderActs";
 import { ListPage } from "@/kit/ListPage";
 import { OverviewCards } from "@/kit/OverviewCards";
@@ -106,7 +104,6 @@ function openOf(row: SpielRow): { chip?: ChipProps; line: Copy; acts?: ReactElem
             version={spiel.version}
             date={dayOf(spiel.date)}
             time={timeOf(spiel.time)}
-            rules={boxRulesOf(saveSpiel)}
           />
         ),
       };

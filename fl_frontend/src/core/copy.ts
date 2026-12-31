@@ -50,9 +50,11 @@ type Catalogue<T> = T extends string
   ? Copy
   : T extends (...args: infer A) => string
     ? (...args: A) => Copy
-    : T extends (...args: infer A) => readonly unknown[]
-      ? (...args: A) => Runs<ReturnType<T>>
-      : { readonly [K in keyof T]: Catalogue<T[K]> };
+    : T extends (...args: infer A) => string | undefined
+      ? (...args: A) => Copy | undefined
+      : T extends (...args: infer A) => readonly unknown[]
+        ? (...args: A) => Runs<ReturnType<T>>
+        : { readonly [K in keyof T]: Catalogue<T[K]> };
 
 /**
  * A sentence around a value, as an entry returns it in reading order: each of its own words a `Copy`, and the value as

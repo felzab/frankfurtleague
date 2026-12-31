@@ -37,8 +37,8 @@ better, in the commit that makes the change, and its pull request says so.
   clicked past, the ones it exists for included._
 - **pages** — Remove an `await connection()`. _It looks needless, but without it the build reads the
   backend, and a prefetched page carries what a session decides._
-- **spiele** — Save a match outside `saveSpiel`, or guess which later results a save deletes. _Only
-  its dry run names them before they are lost._
+- **spiele** — Save a match outside `saveSpiel.ts`. _The write replaces the whole match, so a second
+  way would lose what its screen does not show._
 - **structure** — Add a barrel file, an unrequired default export, a folder inside a slice. _A
   barrel pulls a slice into client bundles, and a default import compiles misnamed._
 

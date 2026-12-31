@@ -106,7 +106,7 @@ serveBackend(({ method, path, search, body }) => {
 // An administrator's session, made by passkey, which the save's guard admits.
 signedInRequest();
 
-const { saveSpiel } = await import("./saveSpiel");
+const { saveSpiel, setAppointment } = await import("./saveSpiel");
 const { adoptVorschlag } = await import("@/features/spielbestaetigungen/adoptVorschlag");
 const settings = (await import("@/core/config")).frontend_config as { RESTORE_HOLD?: string };
 
@@ -289,6 +289,20 @@ describe("the match editor's save", () => {
       fieldErrors: { "changes.spielort": COPY.spielplan.tooCloseTo(4, "14:00:00"), "changes.team1": ADMIN_COPY.departed },
       kinds: { "changes.spielort": "spiel_double_booked", "changes.team1": "eligibility_disqualified" },
     });
+  });
+});
+
+// The harm: a day the kept venue is taken on refused with the pointer to boxes the window does not show.
+it("says a double booking of the venue on the status line of the window setting the day alone", async () => {
+  state.answer = refusal("spiel_double_booked", {
+    status: 409,
+    fields: [{ in: "body", kind: "spiel_double_booked", ctx: { hours: 3, time: "14:00:00" }, path: ["spielort", "spielort_id"] }],
+  });
+
+  expect(await setAppointment({ id: SPIEL_ID, version: String(STORED.version), date: TODAY, time: "15:30:00" })).toStrictEqual({
+    ok: false,
+    errorCode: "spiel_double_booked",
+    reason: "Der Spielort ist um 14:00 belegt, nötig sind 3\u00A0Stunden Abstand.",
   });
 });
 

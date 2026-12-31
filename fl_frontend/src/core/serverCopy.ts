@@ -43,6 +43,7 @@ import {
   formatOrdinal,
   formatSigned,
   formatTime,
+  timeOf,
 } from "./format";
 
 import type { Copy, TextLink, Wait, Words } from "./copy";
@@ -111,11 +112,17 @@ const startsOn = (start: Date) => `Die Saison beginnt am ${formatDateLong(start)
 const gruppeName = COPY.shared.saisonPages.gruppe;
 const platzName = (platz: number) => `${formatOrdinal(platz)} ${PLATZ}`;
 
-// A fixture's ground or referee booked at its time elsewhere, and a side out of the season, keyed by the path the save,
-// the adoption of a proposed date and a club's proposal name.
+// A fixture's ground or referee booked too near another fixture, and a side out of the season, keyed by the path the
+// save, the adoption of a proposed date and a club's proposal name.
+const tooNear =
+  (booked: (at: string) => string) =>
+  ({ hours, time }: FLRefusedField["ctx"]) =>
+    typeof hours === "number" && typeof time === "string"
+      ? `${booked(formatTime(timeOf(time)))}, nötig sind ${boundBy(formatNumber(hours), "Stunden")} Abstand.`
+      : undefined;
 const DOUBLE_BOOKED = {
-  spielort: "Der Spielort ist zu dieser Zeit schon belegt.",
-  schiedsrichter: "Die eingeteilte Person pfeift zu dieser Zeit schon.",
+  spielort: tooNear((at) => `Der Spielort ist um ${at} belegt`),
+  schiedsrichter: tooNear((at) => `Die eingeteilte Person pfeift um ${at}`),
 };
 const departed = (team: Words) => `${textOf(team)} ist aus der Saison ausgeschieden.`;
 const DISQUALIFIED = { team1: departed(team1), team2: departed(team2) };
@@ -123,6 +130,7 @@ const ADDRESS_CONFIRMED = "Adresse bestätigt";
 const ERASED_FOR_GOOD = "Alles oben wird endgültig gelöscht";
 
 type MailKind = FLOutboxHandout["data"]["kind"];
+type RefusalSentence = string | ((context: FLRefusedField["ctx"]) => string | undefined);
 
 // The words a mail's subject and its name in the administration share.
 const MAIL_NAME = {
@@ -321,7 +329,7 @@ export const SERVER_COPY = catalogue({
     /** An upload the backend cannot read, which no browser running this page sends. */
     photo_unreadable: COPY.shared.failure.unexpected,
     spiel_photos_full: ({ max }: FLRefusedField["ctx"]) => (typeof max === "number" ? ADMIN_COPY.spiel.photosMax(max) : undefined),
-  } satisfies Partial<Record<Code, string | Readonly<Record<string, string>> | ((context: FLRefusedField["ctx"]) => string | undefined)>>,
+  } satisfies Partial<Record<Code, RefusalSentence | Readonly<Record<string, RefusalSentence>>>>,
 
   /**
    * A rule's sentence on the status line, by the kind the backend refuses a payload with (`fields[].kind`), for a

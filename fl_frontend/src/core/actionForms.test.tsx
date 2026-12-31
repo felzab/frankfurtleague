@@ -360,6 +360,34 @@ describe("each form's posted names meet its lane's keys", () => {
       );
     });
 
+    // The harm: a day set from the Übersicht that saves the match without it, answered as done.
+    it("loses no box of „Termin setzen“", async () => {
+      const { AppointmentDialog } = await import("@/app/admin/(list)/saisons/[saison]/AppointmentDialog");
+      const { dayOf, timeOf } = await import("@/core/format");
+      const { SPIEL } = await import("@/test-support/spielFixtures");
+      takes(
+        ["GET", `/spiele/${SPIEL.id}`, { spiel: { ...SPIEL, version: 3 }, elfmeterschiessen_in_gruppenphase: false }],
+        ["PATCH", `/spiele/${SPIEL.id}`, { advanced_to: [], released_sides: [], spieltag_ends: null, version: 4 }],
+      );
+
+      const dialog = await openedDialog(
+        <AppointmentDialog
+          spiel={SPIEL.id}
+          version={3}
+          date={dayOf("2027-03-14")}
+          time={timeOf("15:30:00")}
+        />,
+      );
+      await send(dialog);
+
+      await waitFor(() =>
+        expect(requestsSent()).toContainEqual([
+          `PATCH /spiele/${SPIEL.id}`,
+          expect.objectContaining({ date: "2027-03-14", time: "15:30:00", version: 3 }),
+        ]),
+      );
+    });
+
     // The rename sets the row and the holder on its form in the page's code, so the dialog's own press is what posts
     // them; it writes the sign-in store alone, so the row it names is what the case reads.
     it("loses no key of a passkey's rename", async () => {

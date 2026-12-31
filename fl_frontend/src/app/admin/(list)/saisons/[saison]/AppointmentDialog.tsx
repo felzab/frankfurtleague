@@ -1,27 +1,15 @@
-"use client";
-
+import { boxRulesOf } from "@/core/action";
 import { COPY } from "@/core/copy/shared";
-import { saveSpiel } from "@/features/spiele/saveSpiel";
+import { setAppointment } from "@/features/spiele/saveSpiel";
 import { DateField } from "@/kit/DateField";
 import { Dialog } from "@/kit/Dialog";
 import { FieldPair } from "@/kit/FieldPair";
 import { TimeField } from "@/kit/TimeField";
 
-import type { ActionAnswer } from "@/core/action";
-import type { BoxRules } from "@/core/boxRules";
 import type { CalendarDay, TimeOfDay } from "@/core/format";
 
 const ACT = { verb: "set", object: COPY.spielplan.appointment } as const;
 const TITLE = COPY.shared.withObject(ACT.object, ACT.verb);
-
-// Each box posts under the path the match editor's save places its refusal on.
-const DATE = "changes.date";
-const TIME = "changes.time";
-
-const posted = (form: FormData, name: string): string | null => {
-  const value = form.get(name);
-  return typeof value === "string" && value !== "" ? value : null;
-};
 
 /**
  * Saves through the match editor's own save at the version the Übersicht read, so a fixture changed since is refused
@@ -32,45 +20,30 @@ export function AppointmentDialog({
   version,
   date,
   time,
-  rules,
 }: {
   spiel: string;
   version: number;
-  /** What the match editor's save asks of the two boxes, read on the server. */
-  rules: BoxRules;
   /** What the fixture already holds, so a row lacking only its time opens on its day. */
   date: CalendarDay | null;
   time: TimeOfDay | null;
 }) {
-  const save = async (form: FormData): Promise<ActionAnswer> => {
-    const answer = await saveSpiel({
-      id: spiel,
-      version,
-      adoptsBericht: null,
-      showsBericht: null,
-      changes: { date: posted(form, DATE), time: posted(form, TIME) },
-    });
-    // The note names the other fixtures the save moved, which the dialog's toast says as it closes.
-    if (answer.ok) return { ok: true, value: undefined, ...(answer.note === undefined ? {} : { note: answer.note }) };
-    return answer;
-  };
-
   return (
     <Dialog
       title={TITLE}
       act={ACT}
-      run={save}
-      rules={rules}
+      run={setAppointment}
+      rules={boxRulesOf(setAppointment)}
+      carry={{ id: spiel, version: String(version) }}
       trigger={{ label: TITLE }}>
       <FieldPair>
         <DateField
           label={COPY.spielplan.fact.date}
-          name={DATE}
+          name="date"
           defaultValue={date}
         />
         <TimeField
           label={COPY.spielplan.fact.time}
-          name={TIME}
+          name="time"
           defaultValue={time}
         />
       </FieldPair>

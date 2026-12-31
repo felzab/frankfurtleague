@@ -116,6 +116,32 @@ function payloadOf(read: FLSpieleAdminSingleResponse, changes: Changes): Omit<FL
   };
 }
 
+/** Writes the changes over the stored fixture, answering its new version. */
+async function save({ id, version, adoptsBericht, showsBericht, changes }: Save): Promise<LaneAnswer<number>> {
+  // Read for the fields the screen does not show, which the wholesale write sends as stored.
+  const read = await getAdminSpiel(id);
+  if (read === null) return { ok: false, reason: COPY.shared.failure.stale };
+  const payload = payloadOf(read, changes);
+  if ("ok" in payload) return payload;
+
+  const written = await spielePatchSpiel(
+    id,
+    { ...payload, version },
+    {
+      ...(adoptsBericht === null ? {} : { adopts_bericht: adoptsBericht }),
+      ...(showsBericht === null ? {} : { shows_bericht: showsBericht }),
+    },
+  );
+
+  const { others, note } = movedBy(written);
+  // On the day left or the day taken the kick-off may come before the hourly pass, which tells nobody of a slot gone by;
+  // of the other fixtures the answer names no day.
+  const today = dayIn(now());
+  if (read.spiel.date === today || payload.date === today || others) sweepBehindTheResponse();
+
+  return { ok: true, value: written.version, ...note };
+}
+
 /**
  * Saves the match editor's changes, answering the fixture's new version, which the editor takes as its own. The
  * version sent is the one the editor was read at: where the fixture has changed since, the write refuses the save as
@@ -133,28 +159,25 @@ export const saveSpiel = action({
     "team1.team_id": "changes.team1",
     "team2.team_id": "changes.team2",
   },
-  run: async ({ id, version, adoptsBericht, showsBericht, changes }): Promise<LaneAnswer<number>> => {
-    // Read for the fields the editor does not show, which the wholesale write sends as stored.
-    const read = await getAdminSpiel(id);
-    if (read === null) return { ok: false, reason: COPY.shared.failure.stale };
-    const payload = payloadOf(read, changes);
-    if ("ok" in payload) return payload;
+  run: save,
+});
 
-    const written = await spielePatchSpiel(
-      id,
-      { ...payload, version },
-      {
-        ...(adoptsBericht === null ? {} : { adopts_bericht: adoptsBericht }),
-        ...(showsBericht === null ? {} : { shows_bericht: showsBericht }),
-      },
-    );
-
-    const { others, note } = movedBy(written);
-    // On the day left or the day taken the kick-off may come before the hourly pass, which tells nobody of a slot gone by;
-    // of the other fixtures the answer names no day.
-    const today = dayIn(now());
-    if (read.spiel.date === today || payload.date === today || others) sweepBehindTheResponse();
-
-    return { ok: true, value: written.version, ...note };
+/**
+ * Sets a fixture's day and hour alone, for a dialog holding no other box of the save: a fault on the venue or the
+ * referee it keeps reads its sentence on the status line.
+ */
+export const setAppointment = action({
+  lane: "admin",
+  name: "setAppointment",
+  input: z.object({
+    id: SaveSpiel.shape.id,
+    version: numberBox(shape.version),
+    date: blankIsNull(shape.date),
+    time: blankIsNull(shape.time),
+  }),
+  boxes: ["date", "time"],
+  run: async ({ id, version, ...changes }): Promise<LaneAnswer> => {
+    const answer = await save({ id, version, adoptsBericht: null, showsBericht: null, changes });
+    return answer.ok ? { ...answer, value: undefined } : answer;
   },
 });

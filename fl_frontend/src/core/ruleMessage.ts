@@ -155,14 +155,16 @@ export function phraseOf({ kind, ctx, path }: Fault): Copy | undefined {
 /** A sentence filled from the bounds its fault carries, as a pattern fills a phrase: `undefined` where one is missing. */
 type BoundedSentence = (context: Context) => Copy | undefined;
 
-type LineEntry = Copy | Readonly<Record<string, Copy>> | BoundedSentence;
+type Sentence = Copy | BoundedSentence;
+type LineEntry = Sentence | Readonly<Record<string, Sentence>>;
 
-/** An entry's sentence for one fault: its one sentence, the one its bounds fill, or the one keyed by its path's first name. */
-function sentenceIn(entry: LineEntry, { ctx, path }: Pick<Fault, "ctx" | "path">): Copy | undefined {
+/** An entry's sentence for one fault: its one sentence, the one its bounds fill, or either keyed by its path's first name. */
+function sentenceIn(entry: LineEntry, fault: Pick<Fault, "ctx" | "path">): Copy | undefined {
   if (typeof entry === "string") return entry;
-  if (typeof entry === "function") return entry(ctx);
-  const [head] = path;
-  return typeof head === "string" && Object.hasOwn(entry, head) ? entry[head] : undefined;
+  if (typeof entry === "function") return entry(fault.ctx);
+  const [head] = fault.path;
+  const named = typeof head === "string" && Object.hasOwn(entry, head) ? entry[head] : undefined;
+  return named === undefined ? undefined : sentenceIn(named, fault);
 }
 
 /**
