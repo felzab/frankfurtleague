@@ -16,8 +16,8 @@ router = APIRouter(
     dependencies=SYSTEM_TIER,
 )
 
-# A match called off or not turned up to is often entered only days after it.
-ANNOUNCED_DAYS_AFTER: Final = 7
+# A match nobody turned up to is often entered only days after it, and the shop lists an event for two weeks after its start.
+ANNOUNCED_DAYS_AFTER: Final = 13
 
 
 @router.get(
@@ -25,7 +25,7 @@ ANNOUNCED_DAYS_AFTER: Final = 7
     summary="The running season's Spiele as a ticket shop announces them",
 )
 async def get_announcements(db: ReadDb, today: GermanDay) -> FLSpielAnnouncementsResponse:
-    """Every match of the running season still to come, undated ones included, and those of the last seven days.
+    """Every match of the running season still to come, undated ones included, and those of the last 13 days.
 
     Each holds its two teams, its kick-off as an instant once day and time are set, its ground with the address, and
     what befell it, and nothing about a person.

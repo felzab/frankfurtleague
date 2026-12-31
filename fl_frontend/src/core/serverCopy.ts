@@ -222,13 +222,13 @@ type RetentionBounds = {
 /** A period of whole years as the notice states it, in months: the Protokoll's year reads „12 Monate“. */
 const monthsOf = (years: number) => formatNumber(12 * years);
 
+/** The match between the two losers of the semi-finals. */
+const PLATZ_3 = "Spiel um Platz 3";
+
 /**
  * The catalogue's entries only the server reads, so no client bundle carries them: a bundler keeps all of an object a
  * client module imports.
  */
-/** The match between the two losers of the semi-finals. */
-const PLATZ_3 = "Spiel um Platz 3";
-
 export const SERVER_COPY = catalogue({
   /**
    * A refusal's sentence on the status line, by the backend's code, on every screen whose write answers it: a gate,
@@ -1321,7 +1321,6 @@ export const SERVER_COPY = catalogue({
     },
   },
 
-  /** A club's line-up page as its server page and its save word it. */
   /** The online sale through StubPunch, shown only while the site is connected to it. */
   tickets: {
     buy: "Online-Tickets",
@@ -1336,9 +1335,10 @@ export const SERVER_COPY = catalogue({
       return saison_phase === "gruppenphase" ? spiel : `${round}: ${spiel}`;
     },
     /** The Spielplan's removal refused, since buyers would hold tickets for matches the site no longer knows. */
-    notCancelled: "StubPunch antwortet nicht. Versuch es später erneut.",
+    notCancelled: "StubPunch hat die Absage nicht angenommen. Versuch es später erneut.",
   },
 
+  /** A club's line-up page as its server page and its save word it. */
   aufstellung: {
     /** The moment the seats' changes close, the line-up's `locks_at`, before a save and after it alike. */
     changeableUntil: (moment: string) => `Änderbar bis ${formatInstantShort(moment)}`,

@@ -835,21 +835,21 @@ docker compose logs --since 2h frontend | grep -E 'scheduler\.(pass|job_failed)|
 docker compose logs --since 2h backend | grep -E 'transactions\.(row_passed_over|pass_cut)'
 ```
 
-| Line or count                                                | What it means                                                                                 | What to do                                                                                                                                                                                                                                                      |
-| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| No ping                                                      | The timer or a drain is stuck                                                                 | Recreate the frontend: `docker compose up -d --wait --force-recreate frontend`                                                                                                                                                                                  |
-| `scheduler.job_failed`                                       | That job, or each of its calls that failed, one line apiece; every other job ran              | Read the backend's lines under the line's trace id                                                                                                                                                                                                              |
-| A `_failed` count above zero, or `<job> left <n>`            | Rows passed over; the pass itself finished                                                    | Find each in `transactions.row_passed_over` and repair its record                                                                                                                                                                                               |
-| `tickets failed`                                             | StubPunch did not take the matches; the ones already announced stay on sale as they were      | Read the lines of the job `tickets`: `key_refused` is another key than StubPunch's, `event_type_unknown` a missing event type (section 33), `field_malformed` one match's title or ground, any other an outage, which the next pass makes good                  |
-| `transactions.row_passed_over`                               | One row the pass could not write, or a season it passed over whole, named by id; it stays due | Repair the record its error names; the next pass takes it                                                                                                                                                                                                       |
-| `transactions.pass_cut`                                      | The pass reached its deadline; what it saved stands                                           | Nothing: the next pass goes on from that row                                                                                                                                                                                                                    |
-| `stored_data_invalid` naming pupils left out of the deletion | A stored address no request matches, which only a hand edit leaves                            | Rewrite the address by hand, as below                                                                                                                                                                                                                           |
-| `account.passkeys_failed`                                    | Passkeys at an address holding no grant were not deleted                                      | Nothing: the next pass asks again                                                                                                                                                                                                                               |
-| `account left <n>`                                           | Accounts or passkey holders the pass could not judge or delete                                | Read the `account.` lines; `account.references_failed` carrying `no_owner` takes the row below, and recurs every pass until repaired                                                                                                                            |
-| `account.references_failed` carrying `no_owner`              | The backend reads no live `owner` grant, so the account sweep deletes nothing                 | Repair `DB_BASE_NAME` in `docker-compose.yml`, or write the `owner` grant (section 3)                                                                                                                                                                           |
-| `outbox gave up <n>`                                         | The drain gave mails up                                                                       | Read each `outbox.given_up` line: its kind, status and the provider's name. A mail the hand-out finds past its deadline writes none: read its Postausgang row's state and last `delivery_reason`, kept until its `erase_at`                                     |
-| `outbox sent none`                                           | The provider refuses every mail, or answers nothing                                           | In Resend, read the account's state: a spent quota, a suspended or replaced key, a domain no longer verified, an outage. Each waiting mail stays until its deadline, and the next pass sends it once the account sends again. No sign-in code arrives meanwhile |
-| `grants.passkeys_not_deleted`                                | A removal's passkey deletion failed; the grant is gone                                        | Nothing: the account sweep's next pass deletes them                                                                                                                                                                                                             |
+| Line or count                                                | What it means                                                                                 | What to do                                                                                                                                                                                                                                                                                      |
+| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| No ping                                                      | The timer or a drain is stuck                                                                 | Recreate the frontend: `docker compose up -d --wait --force-recreate frontend`                                                                                                                                                                                                                  |
+| `scheduler.job_failed`                                       | That job, or each of its calls that failed, one line apiece; every other job ran              | Read the backend's lines under the line's trace id                                                                                                                                                                                                                                              |
+| A `_failed` count above zero, or `<job> left <n>`            | Rows passed over; the pass itself finished                                                    | Find each in `transactions.row_passed_over` and repair its record                                                                                                                                                                                                                               |
+| `tickets failed`                                             | StubPunch did not take the matches; the ones already announced stay on sale as they were      | Read the lines of the job `tickets`: `key_refused` is another key than StubPunch's, `event_type_unknown` a missing event type (section 33), `field_malformed` the address of one match's ground, the match named by its id after `events/`, any other an outage, which the next pass makes good |
+| `transactions.row_passed_over`                               | One row the pass could not write, or a season it passed over whole, named by id; it stays due | Repair the record its error names; the next pass takes it                                                                                                                                                                                                                                       |
+| `transactions.pass_cut`                                      | The pass reached its deadline; what it saved stands                                           | Nothing: the next pass goes on from that row                                                                                                                                                                                                                                                    |
+| `stored_data_invalid` naming pupils left out of the deletion | A stored address no request matches, which only a hand edit leaves                            | Rewrite the address by hand, as below                                                                                                                                                                                                                                                           |
+| `account.passkeys_failed`                                    | Passkeys at an address holding no grant were not deleted                                      | Nothing: the next pass asks again                                                                                                                                                                                                                                                               |
+| `account left <n>`                                           | Accounts or passkey holders the pass could not judge or delete                                | Read the `account.` lines; `account.references_failed` carrying `no_owner` takes the row below, and recurs every pass until repaired                                                                                                                                                            |
+| `account.references_failed` carrying `no_owner`              | The backend reads no live `owner` grant, so the account sweep deletes nothing                 | Repair `DB_BASE_NAME` in `docker-compose.yml`, or write the `owner` grant (section 3)                                                                                                                                                                                                           |
+| `outbox gave up <n>`                                         | The drain gave mails up                                                                       | Read each `outbox.given_up` line: its kind, status and the provider's name. A mail the hand-out finds past its deadline writes none: read its Postausgang row's state and last `delivery_reason`, kept until its `erase_at`                                                                     |
+| `outbox sent none`                                           | The provider refuses every mail, or answers nothing                                           | In Resend, read the account's state: a spent quota, a suspended or replaced key, a domain no longer verified, an outage. Each waiting mail stays until its deadline, and the next pass sends it once the account sends again. No sign-in code arrives meanwhile                                 |
+| `grants.passkeys_not_deleted`                                | A removal's passkey deletion failed; the grant is gone                                        | Nothing: the account sweep's next pass deletes them                                                                                                                                                                                                                                             |
 
 **A row passed over stays due, and every later pass names it again** until its record is repaired:
 `database_failed` is a write the database refused, `stored_data_invalid` a stored value the answer
@@ -950,7 +950,9 @@ are done, each explained below:
    former owner's only after §3's recovery.
 8. **Re-enter the squad rows and registrations written since the snapshot.**
 9. **Re-run every grant and ban change made inside the window.**
-10. **Activate again each season whose activation the snapshot predates.**
+10. **Activate again each season whose activation the snapshot predates**, and where the site sells
+    tickets, call off again each match called off since the snapshot: the first pass after the hold
+    would put it on sale again.
 11. **Lift the hold**: delete the line from that `.env`, then run
     `docker compose up -d --wait --force-recreate frontend`.
 12. **Write to the clubs and referees the window reached.**
@@ -1330,6 +1332,8 @@ again or made anew:
   - `turnstile_secret_key`, on the Turnstile widget in Cloudflare;
   - `betterstack_heartbeat_url`, on the heartbeat monitor in Better Stack
     ([section 9](#9-checking-that-the-hourly-passes-have-run));
+  - `stubpunch_key`, copied from the league's StubPunch, whose server holds it as
+    `secrets/website_key`;
   - `frontend_mongodb_uri` and `backend_mongodb_uri`, each user's password reset in the Atlas
     console and set into the connection string its "Connect" dialog gives.
 - **Made anew on the server** with `openssl rand -hex 32`: the three internal keys, as above, and
@@ -1874,7 +1878,9 @@ After them no new version of the site is needed.
    minutes after the start; returns, until 1 day before the start with 0.50 € kept of each ticket.
    As its description enter: „Die Einnahmen gehen an den Frankfurt League e. V., nicht an die Teams.
    Mitglieder des Vereins haben freien Eintritt und brauchen kein Ticket.“ Any of these can be
-   changed there later, for every match or for one.
+   changed there later, for every match or for one. Answer there too what StubPunch still asks
+   before it takes real money, the type's tax among it: until then the sale stays closed, and the
+   site says nothing of tickets.
 2. **Tell the teams**, whose own presale goes on beside it.
 3. **Write StubPunch's website key** into `secrets/stubpunch_key`, by
    [section 16](#16-the-secret-files)'s line for a frontend file. It is the same value StubPunch's
@@ -1886,18 +1892,22 @@ After them no new version of the site is needed.
 6. **After a minute, look at StubPunch's page “Events”**, which lists the season's matches, and at
    the page of a match within the next four weeks, which shows the button „Online-Tickets“.
 
-**What the site tells StubPunch, and when.** Every hour it says each match again, from a week behind
-on, and after an administrator's save at once what the save changed: the two teams, the kick-off,
-the ground with its address, and whether the match is called off. A match without its hour is
-announced without a start, and its sale stays closed. Nothing about a person is sent.
+**What the site tells StubPunch, and when.** Every hour it says each match again, from two weeks
+behind on, and after an administrator's save at once what the save changed: the two teams, the
+kick-off, the ground with its address, and whether the match is called off. A match without its hour
+is announced without a start, and its sale stays closed. Nothing about a person is sent.
 
 - **A match called off pays every online buyer back** two days later, unless it is put right on the
   site before. A match entered as called off after its kick-off waits in StubPunch for an
-  administrator's word, who is mailed.
+  administrator's word, who is mailed. One entered more than two weeks after it is no longer told
+  there, so call it off in StubPunch too.
 - **A match called off and played after all** gets a new ticket page once the refunds have begun,
   and the buyers of the old one have to buy again.
-- **A Spielplan is taken back only once StubPunch has cancelled its matches.** While StubPunch does
-  not answer, „Spielplan löschen“ is refused.
+- **A match with another opponent, day, hour or ground** mails its online buyers, who can return
+  their tickets for the full price. A corrected club name reads as another opponent, so correct one
+  before its matches are on sale.
+- **A Spielplan is taken back only once StubPunch has cancelled its matches.** Where it does not,
+  „Spielplan löschen“ is refused.
 - **While StubPunch does not answer, the pages of the matches say nothing of tickets**, and the
   hourly pass fails ([section 9](#9-checking-that-the-hourly-passes-have-run)), so the monitor
   alerts. The next pass that reaches it makes up for everything missed.

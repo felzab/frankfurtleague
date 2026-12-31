@@ -5,6 +5,7 @@ import { now } from "../clock";
 import { frontend_config } from "../config";
 import { spieleGetAnnouncements } from "../generated/client/sdk";
 import { logger } from "../logging";
+import { requestWriteMayStand } from "../requestScope";
 import { SERVER_COPY } from "../serverCopy";
 import { takesPlace } from "../sonderereignis";
 import { announceEvent, listedEvent, listShopEvents, numberOf, ticketsConnected, TicketShopRefusal } from "./shop";
@@ -15,15 +16,20 @@ import type { Announcement, ShopEvent } from "./shop";
 /** The key of the event type made for the league in StubPunch, which gives each match its price, places and sale period. */
 const EVENT_TYPE = "ligaspiel";
 
-/** A match is called off and played after all more often than this in no season. */
+/** No match is called off and played after all more often than this. */
 const TURNS_MAX = 9;
+
+/** The ground as the shop takes it: a house number opens with a digit there, and a dash in its place means none. */
+function placeOf({ name, address }: NonNullable<FLSpielAnnouncement["spielort"]>): NonNullable<Announcement["place"]> {
+  return { name, ...address, house_number: /^\d/.test(address.house_number) ? address.house_number : "" };
+}
 
 function announcementOf(spiel: FLSpielAnnouncement): Announcement {
   const { team1, team2, spielort, start } = spiel;
   return {
     event_type: EVENT_TYPE,
     title: SERVER_COPY.tickets.title(spiel),
-    ...(spielort === null ? {} : { place: { name: spielort.name, ...spielort.address } }),
+    ...(spielort === null ? {} : { place: placeOf(spielort) }),
     ...(start === null ? {} : { start }),
     // Nobody while a side is open: the second name would read as another one, which lets every buyer return their ticket.
     ...(team1 === null || team2 === null ? {} : { performers: `${team1}, ${team2}` }),
@@ -71,14 +77,8 @@ async function say(spiel: FLSpielAnnouncement, announcement: Announcement, event
   }
 }
 
-/**
- * Whether the shop has to hear of a match it lists no event for: one ahead that takes place, and one behind it that did
- * not, since its event leaves the list a day after its start and its buyers get their money back all the same.
- */
-function isOwed({ start }: FLSpielAnnouncement, { cancelled }: Announcement): boolean {
-  const begun = start !== null && new Date(start) <= now();
-  return cancelled === begun;
-}
+/** Whether the shop has to hear of a match it lists no event for: every one but a match behind it, which nobody buys a ticket for. */
+const isOwed = ({ start }: FLSpielAnnouncement, { cancelled }: Announcement): boolean => cancelled || start === null || new Date(start) > now();
 
 /** A refusal of one match's own fields, after which the others can still be announced; any other would meet each of them. */
 const isOfOneMatch = (error: unknown): boolean =>
@@ -154,9 +154,10 @@ export async function undrawWithTickets(saisonId: string, undraw: () => Promise<
 
   try {
     await inLine(async () => {
+      let ofSaison: FLSpielAnnouncement[] = [];
       try {
         const { spiele } = await spieleGetAnnouncements();
-        const ofSaison = spiele.filter((spiel) => spiel.saison_id === saisonId);
+        ofSaison = spiele.filter((spiel) => spiel.saison_id === saisonId);
         const events = ofSaison.length === 0 ? [] : await listShopEvents();
         for (const spiel of ofSaison) {
           if (listedEvent(events, spiel.id) !== undefined) await say(spiel, { ...announcementOf(spiel), cancelled: true }, events);
@@ -165,10 +166,17 @@ export async function undrawWithTickets(saisonId: string, undraw: () => Promise<
         logger.error("tickets.cancel_failed", { failed: error });
         throw new TicketsNotCancelledError();
       }
-      await undraw();
+      try {
+        await undraw();
+      } catch (error) {
+        // A removal cut off may land yet, so what is sold again is left to the hourly pass: a match gone by then stays cancelled.
+        if (requestWriteMayStand()) for (const spiel of ofSaison) state.said.set(spiel.id, JSON.stringify(announcementOf(spiel)));
+        throw error;
+      }
     });
   } catch (error) {
-    announceSoon();
+    // Under a restore's hold too, since the cancellations went out under it.
+    passBehindTheResponse(catchUp);
     throw error;
   }
 }

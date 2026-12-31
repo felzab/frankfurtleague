@@ -48,8 +48,8 @@ async def seeded_url(mongo_replica_set_url: str) -> AsyncIterator[str]:
         await database[Collection.SPIELORTE].insert_one(documents.spielort_document(SPIELORT, "Sportanlage Lindenhof"))
         await database[Collection.SPIELE].insert_many(
             [
-                spiel(1, date="2126-05-12", time="18:00:00"),
-                spiel(2, date="2126-05-13", time="18:00:00", sonderereignis="ausgefallen"),
+                spiel(1, date="2126-05-06", time="18:00:00"),
+                spiel(2, date="2126-05-07", time="18:00:00", sonderereignis="ausgefallen"),
                 spiel(3, date="2126-06-19", time="19:30:00", spielort={"spielort_id": SPIELORT, "mietpreis": 40}),
                 spiel(4, date="2126-06-20"),
                 spiel(5),
@@ -61,13 +61,13 @@ async def seeded_url(mongo_replica_set_url: str) -> AsyncIterator[str]:
         yield mongo_replica_set_url
 
 
-async def test_the_running_season_s_matches_are_announced_from_a_week_behind_on(seeded_url: str):
+async def test_the_running_season_s_matches_are_announced_from_two_weeks_behind_on(seeded_url: str):
     """A match left out is never sold, one of a planned season sold before its Spielplan stands, and a wrong hour sends the buyers at it."""
 
     served = await get_announcements(db=shared_client(seeded_url)[DATABASE_NAME], today=TODAY)
 
     assert [(spiel.spiel_nr, spiel.start) for spiel in served.spiele] == [
-        (2, datetime(2126, 5, 13, 16, tzinfo=UTC)),
+        (2, datetime(2126, 5, 7, 16, tzinfo=UTC)),
         (3, datetime(2126, 6, 19, 17, 30, tzinfo=UTC)),
         (4, None),
         (5, None),

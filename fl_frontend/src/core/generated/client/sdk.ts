@@ -2621,7 +2621,7 @@ export const getSpieleGetAnnouncementsUrl = () => {
 };
 
 /**
- * Every match of the running season still to come, undated ones included, and those of the last seven days.
+ * Every match of the running season still to come, undated ones included, and those of the last 13 days.
  *
  * Each holds its two teams, its kick-off as an instant once day and time are set, its ground with the address, and
  * what befell it, and nothing about a person.

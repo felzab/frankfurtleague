@@ -119,6 +119,14 @@ describe("what the shop is told", () => {
     });
   });
 
+  // The harm: the shop refuses the whole match, its cancellation too.
+  it("names no house number for a ground that has a dash in its place", async () => {
+    const address = { street: "Am Lindenhof", house_number: "-", postcode: "12345", district: "", city: "Lindenhof" };
+    spiele = [spielOf(AHORN, { spielort: { name: "Sportanlage Lindenhof", address } })];
+    await runTicketPass();
+    expect(shop.events.get(AHORN)?.place).toMatchObject({ house_number: "" });
+  });
+
   // The harm: a second name beside the first reads as another one, and every buyer may return their ticket.
   it("names nobody who appears until both sides stand, and leaves out a start and a ground not known", async () => {
     spiele = [spielOf(AHORN, { saison_phase: "halbfinale", team2: null, start: null, spielort: null })];
@@ -169,16 +177,20 @@ describe("which number a match goes by", () => {
 });
 
 describe("which matches are announced", () => {
-  it("leaves out one behind it that took place, and one called off before the shop ever heard of it", async () => {
-    spiele = [spielOf(AHORN, { start: "2020-04-17T16:00:00Z" }), spielOf(BIRKE, { sonderereignis: "ausgefallen" })];
+  it("leaves out one behind it that took place", async () => {
+    spiele = [spielOf(AHORN, { start: "2020-04-17T16:00:00Z" })];
     await runTicketPass();
 
     expect(look()).toStrictEqual([]);
   });
 
-  // The harm: a no-show is entered days later, when the shop no longer lists the match, and nobody's money goes back.
-  it("says of one behind it that nobody turned up, though the shop lists it no more", async () => {
-    spiele = [spielOf(AHORN, { start: "2020-04-17T16:00:00Z", sonderereignis: "nichtantreten_team1" })];
+  // The harm: a match is called off after its day was taken away or moved on, and nobody's money goes back.
+  it.each([
+    ["behind it", "2020-04-17T16:00:00Z"],
+    ["without a day", null],
+    ["ahead", "2099-04-17T16:00:00Z"],
+  ])("says of one %s that it is called off, though the shop lists it no more", async (_when, start) => {
+    spiele = [spielOf(AHORN, { start, sonderereignis: "nichtantreten_team1" })];
     shop.unlisted.add(AHORN);
     await runTicketPass();
 
@@ -191,7 +203,7 @@ describe("which matches are announced", () => {
     const { error } = await runTicketPass();
 
     expect(look()).toStrictEqual([AHORN, BIRKE]);
-    expect(error).toMatchObject({ errors: [{ name: "TicketShopRefusal field_malformed" }] });
+    expect(error).toMatchObject({ errors: [{ name: `TicketShopRefusal field_malformed at events/${AHORN}` }] });
   });
 });
 
@@ -258,7 +270,8 @@ describe("the Spielplan's removal", () => {
   });
 
   // The harm: every buyer paid back for matches that stand.
-  it("takes the cancellations back where the removal is refused", async () => {
+  it.each(["off", "on"])("takes the cancellations back where the removal is refused, a restore's hold %s", async (hold) => {
+    settings.RESTORE_HOLD = hold;
     spiele = [spielOf(AHORN)];
     await runTicketPass();
     await expect(undrawWithTickets("2027", () => Promise.reject(new Error("refused")))).rejects.toThrow("refused");
@@ -267,6 +280,12 @@ describe("the Spielplan's removal", () => {
     await behindTheResponse();
     expect(shop.events.get(AHORN)?.cancelled).toBe(false);
   });
+});
+
+// The harm: every match's sale goes stale, and a late cancellation is never sent.
+it("runs as an hourly job once the site is connected", async () => {
+  const { loadJobs } = await import("../../scheduler");
+  expect((await loadJobs()).jobs.map(({ name }) => name)).toContain("tickets");
 });
 
 /* The league's site runs before its StubPunch does: without an address or a key nothing of it may run, ask or fail. */

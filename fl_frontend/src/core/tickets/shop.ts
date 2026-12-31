@@ -43,15 +43,15 @@ const RefusalSchema = z.object({ code: z.string() });
 
 export type ShopEvent = z.output<typeof ShopEventSchema>;
 
-/** The shop refusing a call, `code` its own name for the reason where the answer carries one, which the log line keeps. */
+/** The shop refusing the call at `path`, `code` its own name for the reason where the answer carries one. */
 export class TicketShopRefusal extends Error {
   readonly statusCode: number;
   readonly code: string | undefined;
 
-  constructor(statusCode: number, code: string | undefined) {
+  constructor(path: string, statusCode: number, code: string | undefined) {
     super(`The ticket shop answered ${String(statusCode)}.`);
-    // The log writes an error's name alone, so the name says which refusal it was.
-    this.name = `TicketShopRefusal ${code ?? String(statusCode)}`;
+    // The log writes an error's name alone, so the name says which refusal it was and of which match.
+    this.name = `TicketShopRefusal ${code ?? String(statusCode)} at ${path}`;
     this.statusCode = statusCode;
     this.code = code;
   }
@@ -71,10 +71,10 @@ async function call(path: string, init: RequestInit = {}): Promise<unknown> {
   if (response.ok) return response.json();
 
   const refusal = RefusalSchema.safeParse(await response.json().catch(() => null));
-  throw new TicketShopRefusal(response.status, refusal.data?.code);
+  throw new TicketShopRefusal(path, response.status, refusal.data?.code);
 }
 
-/** Every event ahead and those begun within the last day, as the shop lists them. */
+/** Every event ahead and those begun within the last two weeks, as the shop lists them. */
 export async function listShopEvents(): Promise<readonly ShopEvent[]> {
   return ShopEventsSchema.parse(await call("events", { cache: "no-store" })).events;
 }
