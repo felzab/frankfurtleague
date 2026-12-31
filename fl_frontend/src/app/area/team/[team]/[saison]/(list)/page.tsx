@@ -275,7 +275,7 @@ export default async function TeamOverviewPage({ params }: Props) {
         title={{ route: "teamOverview" }}
         card={{
           tone: "info",
-          title: SERVER_COPY.area.pastSaison,
+          title: SERVER_COPY.area.pastSaison(segments.saison),
           next: { label: COPY.shared.end.toOverview, href: ROUTES.area.path() },
         }}
       />

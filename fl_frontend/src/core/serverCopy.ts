@@ -120,7 +120,6 @@ const DOUBLE_BOOKED = {
 const departed = (team: Words) => `${textOf(team)} ist aus der Saison ausgeschieden.`;
 const DISQUALIFIED = { team1: departed(team1), team2: departed(team2) };
 const ADDRESS_CONFIRMED = "Adresse bestätigt";
-const PAST_SAISON = "Diese Saison ist abgeschlossen";
 const ERASED_FOR_GOOD = "Alles oben wird endgültig gelöscht";
 
 type MailKind = FLOutboxHandout["data"]["kind"];
@@ -240,7 +239,7 @@ export const SERVER_COPY = catalogue({
    * `undefined` where one it names is missing.
    */
   refusalLine: {
-    saison_past: `${PAST_SAISON}.`,
+    saison_past: "Diese Saison ist abgeschlossen.",
     spiel_outside_spieltag: "Dieses Datum liegt vor dem Spieltag oder nach der Saison.",
     state_forfeit_without_two_sides: "Beide Teams stehen noch nicht fest.",
     /** A result, a no-show or an abandonment saved before the season's start, which a match editor read since locks. */
@@ -1204,7 +1203,7 @@ export const SERVER_COPY = catalogue({
       /** A finished season's fixture whose report was never written, which its form takes no more of. */
       unreported: "Kein Spielbericht eingetragen",
     },
-    pastSaison: PAST_SAISON,
+    pastSaison: (saison: string) => `Die ${COPY.shared.saisonNameBound(saison)} ist abgeschlossen`,
   },
 
   /** One word for where a season stands: before its start, running, or over once its places are decided. */
