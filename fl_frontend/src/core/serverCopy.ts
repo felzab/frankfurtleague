@@ -98,7 +98,6 @@ const SIEGE_ELFMETERSCHIESSEN = "SE";
 const NIEDERLAGEN_ELFMETERSCHIESSEN = "NE";
 // The two shoot-out marks in one line of the key, „SE/NE: Sieg/Niederlage im Elfmeterschießen“.
 const ELFMETERSCHIESSEN_MARKS = `${SIEGE_ELFMETERSCHIESSEN}/${NIEDERLAGEN_ELFMETERSCHIESSEN}: ${SIEG}/${NIEDERLAGE} im ${COPY.spielplan.elfmeterschiessen}`;
-const SPIELBETRIEB = "Spielbetrieb";
 // The points a forfeit leaves the side that stayed away, „null Punkten“ for none as the league's rules have always read.
 const punkteWith = (points: number) => (points === 0 ? "null Punkten" : boundBy(formatNumber(points), points === 1 ? "Punkt" : "Punkten"));
 // The status cards' titles, which a season's stage card and the landing's band say as sentences with their stop.
@@ -1024,10 +1023,9 @@ export const SERVER_COPY = catalogue({
       safety: { title: "Sicherheit", text: "Bei den meisten Spielen sind Sanitäter vor Ort." },
     },
 
-    pillars: { eyebrow: "Unser Ziel", title: "Fußball, der den Abiball bezahlt" },
+    pillars: { title: "Fußball, der den Abiball bezahlt" },
 
     join: {
-      eyebrow: "Bewerbung",
       title: "Der Weg in die Liga",
       apply: {
         title: "Bewerbung abschicken",
@@ -1055,7 +1053,6 @@ export const SERVER_COPY = catalogue({
      * point's text; its title is the name the season pages give the phase or the match.
      */
     saisonCourse: {
-      eyebrow: SPIELBETRIEB,
       title: "So läuft eine Saison",
       gruppenphase: "Die Teams spielen in Gruppen jeder gegen jeden.",
       kORunde: "Wer verliert, scheidet aus.",
@@ -1065,13 +1062,11 @@ export const SERVER_COPY = catalogue({
 
     /** The league in four counts, over every season but a planned one. */
     figures: {
-      eyebrow: "Statistiken",
       title: "Die Liga in Zahlen",
     },
 
     /** An age is the bound the code keeps. */
     questions: {
-      eyebrow: "Gut zu wissen",
       title: "Häufige Fragen",
       playerAge: {
         question: "Wie alt muss ich sein, um mitzuspielen?",
@@ -1153,7 +1148,6 @@ export const SERVER_COPY = catalogue({
     },
 
     organisers: {
-      eyebrow: "Organisation",
       title: "Wer dahintersteht",
       // The field of an organiser off the board, whose members stand under their office.
       role: {
@@ -1163,19 +1157,15 @@ export const SERVER_COPY = catalogue({
       },
     },
 
-    /** The eyebrow over the sponsors' section, whose title is the sponsors page's own. */
-    sponsors: { eyebrow: "Unterstützung" },
-
     /** The ways in: the school's while a window is open, and the question's; the heading counts them. */
     doors: {
-      eyebrow: "Bei Anliegen",
       title: (withSchool: boolean) => (withSchool ? "Zwei Wege zu uns" : "Wege zu uns"),
       school: { title: "Dein Team will antreten" },
       question: { title: "Du hast eine Frage" },
       support: "Du willst die Liga unterstützen",
     },
 
-    schools: { eyebrow: "Wer dabei ist", title: (saison: string) => `Schulen der ${COPY.shared.saisonName(saison)}` },
+    schools: { title: (saison: string) => `Schulen der ${COPY.shared.saisonName(saison)}` },
 
     saison: {
       /** The countdown's label, by the opening match's kick-off its figures count to. */
@@ -1818,7 +1808,6 @@ export const SERVER_COPY = catalogue({
         `Ein Passwort brauchst du nicht. Du bleibst bis zu ${boundBy(formatNumber(most), "Tage")} angemeldet, wenn du die Website mindestens alle ${boundBy(formatNumber(idle), "Tage")} öffnest.`,
     },
     questions: {
-      eyebrow: "Gut zu wissen",
       heading: "Häufige Fragen",
       address: {
         question: "Wie ändere ich meine E-Mail-Adresse?",

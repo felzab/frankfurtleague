@@ -1,6 +1,5 @@
 import { useId } from "react";
 
-import { smallCaps } from "./cardStyles";
 import { classicTitle } from "./ClassicPage";
 import { Link } from "./Link";
 import { tv } from "./tv";
@@ -15,7 +14,6 @@ const section = tv({
     root: "grid min-w-0 scroll-mt-6 gap-6 print:block print:*:not-last:mb-6",
     // On paper the head stays whole, and with the first of what it heads.
     head: "grid max-w-measure break-inside-avoid break-after-avoid justify-items-start gap-2",
-    eyebrow: smallCaps(),
     // A classic page's title at a card's rung, one step under the page's.
     title: classicTitle({ place: "card" }),
   },
@@ -23,13 +21,11 @@ const section = tv({
 
 /** One of the landing's sections at the page's second heading step, with no intro, since its title is its explanation. */
 export function LandingSection({
-  eyebrow,
   title,
   more,
   anchor,
   children,
 }: {
-  eyebrow: Copy;
   title: Copy;
   /** The page that tells more, such as „Über die Liga“ under the organisers. */
   more?: { label: Copy; href: Route };
@@ -45,7 +41,6 @@ export function LandingSection({
       aria-labelledby={id}
       className={slots.root()}>
       <div className={slots.head()}>
-        <p className={slots.eyebrow()}>{eyebrow}</p>
         <h2
           id={id}
           className={slots.title()}>

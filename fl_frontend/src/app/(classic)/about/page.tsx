@@ -20,13 +20,12 @@ const CONTACT = { href: ROUTES.contact.path(), label: COPY.page.contact };
 
 // Here rather than beside the sections the start page shares, whose module would hand that page the fold's client code.
 async function QuestionsSection() {
-  const { eyebrow, title, ...asked } = SERVER_COPY.landing.questions;
+  const { title, ...asked } = SERVER_COPY.landing.questions;
   const saison = await saisonOnRequest();
   const forfeit = saison === null ? null : { awarded: saison.forfeit_ergebnis, lossPoints: saison.points.loss_points };
   const online = ticketsConnected();
   return (
     <LandingSection
-      eyebrow={eyebrow}
       title={title}
       anchor={QUESTIONS_SECTION}>
       <QuestionFolds

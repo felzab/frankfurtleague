@@ -35,7 +35,6 @@ export const metadata = pageMetadata(ROUTES.home, { description: SERVER_COPY.des
 const ABOUT = { label: COPY.page.about, href: ROUTES.about.path() };
 
 const DOORS = {
-  eyebrow: words.doors.eyebrow,
   more: { label: COPY.page.contact, href: ROUTES.contact.path() },
   question: {
     ...words.doors.question,
@@ -44,7 +43,7 @@ const DOORS = {
     instagram: INSTAGRAM_URL,
     threads: THREADS_URL,
   },
-} satisfies Pick<ComponentProps<typeof Doors>, "eyebrow" | "more" | "question">;
+} satisfies Pick<ComponentProps<typeof Doors>, "more" | "question">;
 
 function asideOf(saison: LandingSaison | null, window: FLBewerbungWindow | null): ReactElement {
   if (saison === null) {
@@ -94,9 +93,7 @@ function bandOf({ bewerbung_window: window, bewerbung_opens_on: opensOn }: FLLan
 function FiguresSection({ counts }: Pick<FLLandingResponse, "counts">) {
   if (counts.count_saisons === 0) return null;
   return (
-    <LandingSection
-      eyebrow={words.figures.eyebrow}
-      title={words.figures.title}>
+    <LandingSection title={words.figures.title}>
       <StatTiles
         layout="four"
         items={[
@@ -133,7 +130,6 @@ function SchoolsSection({ saison }: Pick<FLLandingResponse, "saison">) {
   if (saison === null || saison.teams.length === 0) return null;
   return (
     <LandingSection
-      eyebrow={words.schools.eyebrow}
       title={words.schools.title(saison.id)}
       more={{ label: COPY.page.teams, href: ROUTES.teams.path(saison.id) }}>
       <SchoolTiles
@@ -153,7 +149,6 @@ function sectionsOf(read: FLLandingResponse): ReactNode {
     <>
       <PillarsSection />
       <LandingSection
-        eyebrow={words.join.eyebrow}
         title={words.join.title}
         anchor={JOIN_SECTION}>
         <Steps
@@ -170,7 +165,6 @@ function sectionsOf(read: FLLandingResponse): ReactNode {
       <FiguresSection counts={read.counts} />
       <OrganisersSection more={ABOUT} />
       <LandingSection
-        eyebrow={words.sponsors.eyebrow}
         title={COPY.page.sponsors}
         more={{ label: COPY.page.sponsors, href: ROUTES.sponsors.path() }}>
         <SponsorTiles sponsors={SPONSORS} />

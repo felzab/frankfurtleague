@@ -54,12 +54,10 @@ export function Door({ title, text, link, level = 3, act }: DoorWords & { link?:
 
 /** The ways in as their own section, the school's door standing only while an application window is open. */
 export function Doors({
-  eyebrow,
   more,
   school,
   question,
 }: {
-  eyebrow: Copy;
   more: NonNullable<ComponentProps<typeof LandingSection>["more"]>;
   /** Only while a window is open. */
   school?: DoorWords & { act: WayOn };
@@ -69,7 +67,6 @@ export function Doors({
   const { email, instagram, threads } = question;
   return (
     <LandingSection
-      eyebrow={eyebrow}
       title={SERVER_COPY.landing.doors.title(school !== undefined)}
       more={more}>
       <BlockBox>

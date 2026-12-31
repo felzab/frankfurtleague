@@ -32,8 +32,8 @@ export type ProseBlock =
 export type ProseSection = {
   heading: Copy;
   blocks: ReadonlyArray<ProseBlock>;
-  /** Heads the section as About heads its own, for a part standing on both, such as the questions. */
-  eyebrow?: Copy;
+  /** Out of a box and headed as About heads its own, for a part standing on both, such as the questions. */
+  bare?: true;
 };
 
 const prose = tv({
@@ -144,21 +144,20 @@ function Text({ sections }: { sections: ReturnType<typeof identified> }) {
   const slots = prose();
   return (
     <div className={slots.text()}>
-      {sections.map(({ id, heading, eyebrow, blocks }) => {
+      {sections.map(({ id, heading, bare, blocks }) => {
         const body = blocks.map((block, place) => (
           <Block
             key={place}
             block={block}
           />
         ));
-        if (eyebrow !== undefined)
+        if (bare)
           return (
             <div
               key={id}
               className={slots.section()}>
               <LandingSection
                 anchor={id}
-                eyebrow={eyebrow}
                 title={heading}>
                 {body}
               </LandingSection>

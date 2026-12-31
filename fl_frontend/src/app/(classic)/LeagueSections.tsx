@@ -32,9 +32,7 @@ export async function saisonOnRequest(): Promise<LandingSaison | null> {
 export async function PillarsSection() {
   const saison = await saisonOnRequest();
   return (
-    <LandingSection
-      eyebrow={words.pillars.eyebrow}
-      title={words.pillars.title}>
+    <LandingSection title={words.pillars.title}>
       <Pillars
         items={[
           { glyph: "pupils", title: words.about.who.title, text: [words.about.who.text] },
@@ -51,9 +49,7 @@ export async function SaisonSection() {
   await connection();
   const { title, text } = words.about.admission;
   return (
-    <LandingSection
-      eyebrow={words.saisonCourse.eyebrow}
-      title={words.saisonCourse.title}>
+    <LandingSection title={words.saisonCourse.title}>
       <StepsLine
         items={[
           { title: COPY.shared.phase.gruppenphase, text: words.saisonCourse.gruppenphase },
@@ -70,7 +66,6 @@ export async function SaisonSection() {
 export function OrganisersSection({ more }: Pick<ComponentProps<typeof LandingSection>, "more">) {
   return (
     <LandingSection
-      eyebrow={words.organisers.eyebrow}
       title={words.organisers.title}
       more={more}>
       <Organisers

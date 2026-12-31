@@ -60,7 +60,7 @@ export const signInSection = (reader: keyof typeof signIn.address, ...after: rea
 
 /** Each guide's own questions, then the two every guide ends on. */
 export const questionsSection = (...items: ComponentProps<typeof QuestionFolds>["items"]): ProseSection => ({
-  eyebrow: questions.eyebrow,
+  bare: true,
   heading: questions.heading,
   blocks: [
     {
