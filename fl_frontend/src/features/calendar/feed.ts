@@ -26,6 +26,7 @@ function eventOf(spiel: FLTeamPageResponse["spiele"][number]): ICalEventData[] {
       end: start.add({ hours: 2 }).toDate(),
       summary: COPY.page.spiel(team1.name, team2.name),
       location: spiel.spielort?.maps_query,
+      description: spiel.spielort?.note ?? null,
       url: `${servingOrigin()}${ROUTES.spiel.path(spiel.saison_id, spiel.id)}`,
       ...(takesPlace(spiel.sonderereignis) ? {} : { status: ICalEventStatus.CANCELLED }),
     },

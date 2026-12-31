@@ -73,7 +73,6 @@ export const ADMIN_COPY = catalogue({
   spielort: {
     /** The record as a danger box's sentence names it. */
     withArticle: "Der Spielort",
-    noteDescription: "Ohne Namen, denn der Text steht auf der Seite jedes Spiels hier und in den E-Mails dazu.",
     search: COPY.shared.search(COPY.page.adminSpielorte),
     /** Under the rent once changed while matches to come are booked there: each keeps the rent it was booked at. */
     mietpreisReach: "Angesetzte Spiele behalten ihren Mietpreis",

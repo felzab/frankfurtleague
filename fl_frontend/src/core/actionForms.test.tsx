@@ -143,6 +143,7 @@ describe("each form's posted names meet its lane's keys", () => {
       district: "Innenstadt",
       city: "Frankfurt am Main",
       default_mietpreis: "40",
+      note: "Eingang im Hof",
     };
     everyBoxTyped(names, typed);
     takes(["POST", "/spielorte", { id: ID }]);
@@ -154,7 +155,7 @@ describe("each form's posted names meet its lane's keys", () => {
         {
           name: "Sporthalle Nord",
           default_mietpreis: 40,
-          note: null,
+          note: "Eingang im Hof",
           address: { street: "Hauptstraße", house_number: "12a", postcode: "60311", district: "Innenstadt", city: "Frankfurt am Main" },
         },
       ],

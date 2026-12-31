@@ -102,7 +102,7 @@ export function SpielortEditor({
                 label={COPY.spielplan.fact.spielortNote}
                 name="note"
                 kind="paragraph"
-                description={WORDS.noteDescription}
+                description={COPY.shared.noNames}
                 value={draft.note}
                 onChange={(note) => set("note", note)}
               />

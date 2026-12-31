@@ -28,6 +28,12 @@ export function SpielortFields({
       <FieldGroup name={COPY.shared.address.title}>
         <AddressFields />
       </FieldGroup>
+      <TextField
+        label={COPY.spielplan.fact.spielortNote}
+        name="note"
+        kind="paragraph"
+        description={COPY.shared.noNames}
+      />
     </>
   );
 }
