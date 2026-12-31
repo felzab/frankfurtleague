@@ -1,8 +1,11 @@
 import { ACCOUNT_ERASED, boundBy, catalogue, NONE, PRIVACY_NOTICE, SCHIEDSRICHTERSCHEIN, seatsText, textOf } from "../copy";
 import { formatDate, formatInstant, formatList, formatNumber } from "../format";
 
-import type { Copy, RecordText, Words } from "../copy";
+import type { Copy, RecordText, TextLink, Words } from "../copy";
 import type { FLKontaktSeat } from "../generated/client/types";
+
+// What outlives an erasure is the privacy notice's to list, never this sentence's.
+const keptUnder = <Notice>(notice: Notice) => ["Was bleibt, steht unter ", notice, "."] as const;
 
 const teamSaison = (team: Words, saison: Copy) => `${textOf(team)}, ${saison}`;
 
@@ -30,8 +33,9 @@ export const ACCOUNT_COPY = catalogue({
     stop: "Änderung stoppen",
   },
   erasure: {
-    // What outlives an erasure is the privacy notice's to list, never this sentence's.
-    description: `Was bleibt, steht unter „${PRIVACY_NOTICE}“.`,
+    description: (notice: TextLink) => keptUnder(notice),
+    /** The same in the mail on the finished deletion, whose sentences hold no named link. */
+    mailed: keptUnder(`„${PRIVACY_NOTICE}“`).join(""),
     consequence: "Den Link zum Löschen bekommst du per E-Mail.",
     done: ACCOUNT_ERASED,
   },

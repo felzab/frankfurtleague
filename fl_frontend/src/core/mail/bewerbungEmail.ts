@@ -124,7 +124,7 @@ export function buildDeletionNoticeEmail({ saison_id }: FLDeletionNoticeData, { 
       audience: "notice",
       subjectLine: ACCOUNT_COPY.erasure.done,
       origin,
-      paragraphs: [[ACCOUNT_COPY.erasure.description]],
+      paragraphs: [[ACCOUNT_COPY.erasure.mailed]],
     };
   }
 

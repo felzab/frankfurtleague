@@ -129,7 +129,7 @@ export const DATE_OPEN = "Termin offen";
 export const SPIELER = "Spieler";
 export const SCHIEDSRICHTER = "Schiedsrichter";
 export const SCHIEDSRICHTERSCHEIN = "Schiedsrichterschein";
-// The privacy notice's title, which the deletion box's sentence names as the place listing what outlives an erasure.
+// The privacy notice's title, which the deletion's mail names as the place listing what outlives an erasure.
 export const PRIVACY_NOTICE = "Datenschutz";
 
 /**

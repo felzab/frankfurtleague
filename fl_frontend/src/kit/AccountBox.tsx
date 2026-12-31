@@ -15,6 +15,7 @@ import { useLocked } from "./draftUnsaved";
 import { FieldStack } from "./FieldStack";
 import { FormFooter } from "./FormFooter";
 import { HeldForm } from "./HeldForm";
+import { Run as TextRun } from "./Link";
 import { boxHead, dangerEdge, SectionTitle } from "./Section";
 import { SideActs } from "./SideActs";
 import { toastAnswer } from "./Toast";
@@ -28,6 +29,7 @@ import type { Copy, RecordText, Words } from "@/core/copy";
 import type { ReactElement, ReactNode, RefObject } from "react";
 import type { ConfirmWords } from "./ConfirmDialog";
 import type { DoneVerb } from "./dialogAct";
+import type { ProseText } from "./Link";
 import type { SideAct } from "./SideActs";
 
 /**
@@ -106,7 +108,7 @@ const box = tv({ base: cardSurface({ class: "overflow-hidden" }) });
  * One box of a Konto page, whose footer's line holds a refusal alone, a done act saying itself in a toast so that the
  * line takes no row a phone's page would move by.
  */
-export function AccountBox(props: { title: Words; description: Copy; act: AccountAct | undefined; children?: ReactNode }) {
+export function AccountBox(props: { title: Words; description: Copy | ProseText; act: AccountAct | undefined; children?: ReactNode }) {
   const held = boxHead({ ruled: props.children !== undefined });
   const danger = props.act !== undefined && "confirm" in props.act.button && props.act.button.confirm.tone === "danger";
   const words = (
@@ -115,7 +117,7 @@ export function AccountBox(props: { title: Words; description: Copy; act: Accoun
         text={props.title}
         tone={danger ? "danger" : undefined}
       />
-      <p className={held.description()}>{props.description}</p>
+      <p className={held.description()}>{typeof props.description === "string" ? props.description : <TextRun text={props.description} />}</p>
     </>
   );
 

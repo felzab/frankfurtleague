@@ -1,5 +1,6 @@
 import { ACCOUNT_COPY } from "@/core/copy/account";
 import { COPY } from "@/core/copy/shared";
+import { ROUTES } from "@/core/routes";
 import { AccountBox } from "@/kit/AccountBox";
 
 import { AddressBox } from "./AddressBox";
@@ -15,7 +16,7 @@ export function SignInBoxes({ lastOwner, ...address }: ComponentProps<typeof Add
       <AddressBox {...address} />
       <AccountBox
         title={COPY.page.accountErasure}
-        description={ACCOUNT_COPY.erasure.description}
+        description={ACCOUNT_COPY.erasure.description({ href: ROUTES.privacyNotice.path(), label: COPY.page.privacyNotice })}
         act={{
           run: requestErasure,
           carry: { holder: address.email },
