@@ -1,8 +1,6 @@
 import { describe, expect, it, test } from "vitest";
 
 import { COPY } from "@/core/copy/shared";
-import { dayOf } from "@/core/format";
-import { SERVER_COPY } from "@/core/serverCopy";
 import { EXPIRED_CHIP } from "@/kit/stateChips";
 import { serveBackend } from "@/test-support/backend";
 import { signedInRequest } from "@/test-support/session";
@@ -43,31 +41,31 @@ const party = (kind: "team" | "schiedsrichter", lapsed_on: string | null, asked 
   lapsed_on,
 });
 
-// The harm: a row naming the wrong party, or dating its answer by a deadline that never bound it, has the league chase
-// the wrong party on the wrong day.
+// The harm: a row naming the wrong party has the league chase one that has answered, and one without the match's day
+// hides which match is next.
 describe("the overview's row of a fixture owing answers", () => {
   it.each([
     {
       reads: "due, a club and its referee owing on their own days",
       kind: "spielbestaetigung_due" as const,
       parties: [party("schiedsrichter", null), party("team", null)],
-      line: SERVER_COPY.saison.labelled({ record: "Ahorn" }, COPY.shared.answerBy(dayOf("2026-11-10"))),
+      line: "14.11.2026 · Ahorn · Antwort fehlt",
     },
     {
       reads: "overdue",
       kind: "spielbestaetigung_overdue" as const,
       parties: [party("schiedsrichter", null), party("team", "2026-11-10")],
       chip: EXPIRED_CHIP,
-      line: SERVER_COPY.saison.labelled({ record: "Ahorn" }, COPY.shared.answerBy(dayOf("2026-11-10"))),
+      line: "14.11.2026 · Ahorn · Antwort fehlt",
     },
     {
       reads: "overdue, its club never asked",
       kind: "spielbestaetigung_overdue" as const,
       parties: [party("schiedsrichter", null), party("team", "2026-11-10", false)],
       chip: { tone: "warn", label: COPY.template.open },
-      line: SERVER_COPY.saison.labelled({ record: "Ahorn" }, SERVER_COPY.overview.notAsked),
+      line: "14.11.2026 · Ahorn · Noch nicht angefragt",
     },
-  ])("says who owes the answer and when, $reads", async ({ kind, parties, chip, line }) => {
+  ])("says who owes the answer and for which day, $reads", async ({ kind, parties, chip, line }) => {
     const row = await firstRowOf({ card: "due", rows: [{ kind, spiel: DATED, parties }] });
     expect({ chip: row?.chip, line: row?.line }).toStrictEqual({ chip, line });
   });

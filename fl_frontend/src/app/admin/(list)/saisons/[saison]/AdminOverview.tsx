@@ -19,7 +19,7 @@ import { DECLINED_CHIP, EXPIRED_CHIP } from "@/kit/stateChips";
 import { AppointmentDialog } from "./AppointmentDialog";
 
 import type { Copy, Words } from "@/core/copy";
-import type { FLOverviewCardName, FLOverviewFault, FLOverviewParty, FLOverviewRow, FLSpielJoinedAdmin } from "@/core/generated/client/types";
+import type { FLOverviewFault, FLOverviewParty, FLOverviewRow, FLSpielJoinedAdmin } from "@/core/generated/client/types";
 import type { OpenParty } from "@/features/spielbestaetigungen/ZusageDialog";
 import type { CardActRowProps } from "@/kit/Card";
 import type { ChipProps } from "@/kit/Chip";
@@ -63,9 +63,10 @@ function faultLine(fault: FLOverviewFault): Copy {
 /** The party owing first, by name: a lapsed one wherever one has lapsed, since its day is past. */
 function owedOf(parties: readonly FLOverviewParty[]): { chip?: ChipProps; line: Copy } {
   const [owing] = parties.toSorted((one, other) => one.due_by.localeCompare(other.due_by));
-  if (owing === undefined) return { line: WORDS.missing(COPY.spielplan.answer) };
+  const answerMissing = WORDS.missing(COPY.spielplan.answer);
+  if (owing === undefined) return { line: answerMissing };
   const asked = owing.asked_at !== null;
-  const line = SERVER_COPY.saison.labelled({ record: owing.name }, asked ? COPY.shared.answerBy(dayOf(owing.due_by)) : WORDS.notAsked);
+  const line = SERVER_COPY.saison.labelled({ record: owing.name }, asked ? answerMissing : WORDS.notAsked);
   if (owing.lapsed_on === null) return { line };
   // The silence of a party the league never asked is no lapsed answer.
   return { chip: asked ? EXPIRED_CHIP : { tone: "warn", label: COPY.template.open }, line };
@@ -124,7 +125,7 @@ function openOf(row: SpielRow): { chip?: ChipProps; line: Copy; acts?: ReactElem
   }
 }
 
-function rowOf(row: FLOverviewRow, card: FLOverviewCardName, saison: string, bewerbungenSaison: string): CardActRowProps & { id: string } {
+function rowOf(row: FLOverviewRow, saison: string, bewerbungenSaison: string): CardActRowProps & { id: string } {
   switch (row.kind) {
     case "bewerbung":
       return {
@@ -181,8 +182,8 @@ function rowOf(row: FLOverviewRow, card: FLOverviewCardName, saison: string, bew
   }
   const { chip, line, acts } = openOf(row);
   const { date } = row.spiel;
-  // The card `due` is about today, and a proposed date names a day of its own, beside which the match's would confuse.
-  const day = card === "due" || row.kind === "vorschlag_open" || date === null ? null : { record: formatDate(dayOf(date)) };
+  // A proposed date names a day of its own, beside which the match's would confuse.
+  const day = row.kind === "vorschlag_open" || date === null ? null : { record: formatDate(dayOf(date)) };
   return {
     // A fixture stands once on a card.
     id: row.spiel.id,
@@ -208,7 +209,7 @@ export async function AdminOverview({ saison }: { saison: string | null }) {
           title: WORDS.card[card],
           // The applications' list, which the title leads to whichever season's they are.
           href: card === "bewerbungen" ? ROUTES.adminBewerbungen.path(bewerbungenSaison) : undefined,
-          rows: rows.map((row) => rowOf(row, card, saison, bewerbungenSaison)),
+          rows: rows.map((row) => rowOf(row, saison, bewerbungenSaison)),
         }))}
       />
     </ListPage>
