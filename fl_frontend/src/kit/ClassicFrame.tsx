@@ -140,12 +140,13 @@ export function ClassicFrame({
                       title={sponsor.name.record}
                       className="flex items-center gap-2 text-xs">
                       <span className="relative block h-6 w-24">
+                        {/* White in the dark theme, where a dark logo's grey is nearly lost on the ground. */}
                         <Image
                           src={sponsor.logo}
                           alt={sponsor.name.record}
                           fill
                           sizes="6rem"
-                          className="object-contain object-left grayscale"
+                          className="object-contain object-left grayscale dark:brightness-0 dark:invert"
                         />
                       </span>
                       {sponsor.short !== undefined && <span aria-hidden>{sponsor.short.record}</span>}
