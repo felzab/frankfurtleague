@@ -10118,7 +10118,7 @@
         "type": "object"
       },
       "FLSaisonFrameResponse": {
-        "description": "Every season, a planned one included, the newest first, and the one the site is on.\n\n`active_saison_id` is null for a league no season has been activated in; a season stays active, finished or not,\nuntil the next is activated.",
+        "description": "Every season, a planned one included, the newest first, and the one the site is on.\n\n`active_saison_id` is null for a league no season has been activated in; a season stays active, finished or not,\nuntil the next is activated. A season before `oldest_kept_saison_id` has lost its people, save whoever holds a\nlater one.",
         "properties": {
           "active_saison_id": {
             "anyOf": [
@@ -10131,6 +10131,10 @@
             ],
             "title": "Active Saison Id"
           },
+          "oldest_kept_saison_id": {
+            "title": "Oldest Kept Saison Id",
+            "type": "string"
+          },
           "saisons": {
             "items": {
               "$ref": "#/components/schemas/FLSaisonFrameEntry"
@@ -10141,7 +10145,8 @@
         },
         "required": [
           "saisons",
-          "active_saison_id"
+          "active_saison_id",
+          "oldest_kept_saison_id"
         ],
         "title": "FLSaisonFrameResponse",
         "type": "object"

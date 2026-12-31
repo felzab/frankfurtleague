@@ -5,6 +5,7 @@ import { COPY } from "@/core/copy/shared";
 import { STANDING_CHIP } from "@/features/bewerbungen/standing";
 import { serveBackend } from "@/test-support/backend";
 import { signedInRequest } from "@/test-support/session";
+import { FRAME_2027 } from "@/test-support/spielFixtures";
 
 import type { FLBewerbungListRow } from "@/core/generated/client/types";
 import type { ChipProps } from "@/kit/Chip";
@@ -13,9 +14,11 @@ import type { ComponentProps, ReactElement } from "react";
 
 const state = { read: null as unknown };
 
-serveBackend(({ method, path, search }) =>
-  method === "GET" && path === "/bewerbungen" && search.get("saison_id") === "2028" ? state.read : undefined,
-);
+serveBackend(({ method, path, search }) => {
+  if (method !== "GET") return undefined;
+  if (path === "/saisons/frame") return FRAME_2027;
+  return path === "/bewerbungen" && search.get("saison_id") === "2028" ? state.read : undefined;
+});
 signedInRequest();
 
 const { default: BewerbungenPage } = await import("./page");

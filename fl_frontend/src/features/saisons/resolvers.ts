@@ -22,6 +22,12 @@ export async function isPastPublicSaison(saisonId: string): Promise<boolean> {
   return (await getSaisonFrame()).saisons.some((saison) => saison.id === saisonId && saison.status === "past");
 }
 
+/** Whether a season's people are deleted, all but whoever holds a later one, so its empty list says nothing of whom it once held. */
+export async function arePeopleDeleted(saisonId: string): Promise<boolean> {
+  // An id is its season's year in four digits, so ids compare as text.
+  return saisonId < (await getSaisonFrame()).oldest_kept_saison_id;
+}
+
 /** Whether a season's record is complete, from its decided final on: its row stays the current one until the next is activated. */
 export async function isDecidedSaison(saisonId: string): Promise<boolean> {
   return ((await getStages(saisonId))?.podium ?? null) !== null;

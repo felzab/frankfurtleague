@@ -8,7 +8,7 @@ import { doubleNextRequest } from "@/test-support/nextRequest";
 import type { FLSaisonFrameResponse } from "@/core/generated/client/types";
 import type { RouteEntry } from "@/core/routes";
 
-const frame: FLSaisonFrameResponse = { saisons: [], active_saison_id: null };
+const frame: FLSaisonFrameResponse = { saisons: [], active_saison_id: null, oldest_kept_saison_id: "2026" };
 serveBackend(({ method, path }) => (method === "GET" && path === "/saisons/frame" ? frame : undefined));
 doubleNextRequest();
 

@@ -277,7 +277,8 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
 - **A pupil's name is published only on their own consent.** Every other row is nameless, „anonym“,
   served after the named rows. It carries no number and no record id, which would say whose it is or
   link its seasons. A squad's Kapitän and Co-Kapitän carry a mark on the public squad and in a
-  match's line-ups, and a nameless row carries none.
+  match's line-ups, and a nameless row carries none. A season's squads show nobody once its people
+  are due (section 6), a pupil who plays on included.
 - **A nameless starter stands on their spot of the pitch in a match's line-up**, as a named one
   does. A spot says where a pupil played and not who they are.
 - **A referee's name is published only on their own consent**, and on a fixture only once they
@@ -291,7 +292,8 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
   served while it is.
 - **A season's page „Torschützen“ publishes each scorer's goals of that season, under their club**,
   from the adopted reports, a pupil taken out of the squad since included. Every pupil passes the
-  squad's rule above, and a nameless row shows its place, the club and the count alone.
+  squad's rule above, and a nameless row shows its place, the club and the count alone. It ends with
+  the squads.
 - **A photograph, a video or an interview needs its person's media consent for the place it is
   shown.** A withdrawal takes it down, as the notice promises: the code deletes the pupil's own
   photo, and the rest goes by hand.

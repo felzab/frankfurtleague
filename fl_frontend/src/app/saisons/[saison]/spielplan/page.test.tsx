@@ -18,6 +18,7 @@ const FRAME = {
     { id: "2027", start_date: "2026-09-01", end_date: "2027-06-30", status: "active" },
   ],
   active_saison_id: "2027",
+  oldest_kept_saison_id: "2026",
 } satisfies FLSaisonFrameResponse;
 
 const idOf = (nr: number) => String(nr).repeat(24);

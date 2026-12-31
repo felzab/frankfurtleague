@@ -4420,10 +4420,12 @@ export interface FLSaisonAdminResponse {
  * Every season, a planned one included, the newest first, and the one the site is on.
  *
  * `active_saison_id` is null for a league no season has been activated in; a season stays active, finished or not,
- * until the next is activated.
+ * until the next is activated. A season before `oldest_kept_saison_id` has lost its people, save whoever holds a
+ * later one.
  */
 export interface FLSaisonFrameResponse {
   active_saison_id: string | null;
+  oldest_kept_saison_id: string;
   saisons: FLSaisonFrameEntry[];
 }
 

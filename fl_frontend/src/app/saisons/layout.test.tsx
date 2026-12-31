@@ -20,6 +20,7 @@ const FRAME = {
     { id: "2026", start_date: "2025-09-01", end_date: "2026-06-30", status: "past" },
   ],
   active_saison_id: "2027",
+  oldest_kept_saison_id: "2026",
 } satisfies FLSaisonFrameResponse;
 
 serveBackend(({ method, path }) => (method === "GET" && path === "/saisons/frame" ? FRAME : undefined));

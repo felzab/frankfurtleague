@@ -290,6 +290,8 @@ export const COPY = catalogue({
       unrecorded: (plural: Copy) => `Keine ${plural} eingetragen.`,
       /** For a masculine or neuter noun: „Kein Kader eingetragen.“ */
       unrecordedOne: (noun: Copy) => `Kein ${noun} eingetragen.`,
+      /** The list of a season whose people are deleted. */
+      deleted: "Nicht mehr gespeichert.",
     },
     search: (plural: Copy) => searchLabel(plural),
     /** „Treffer“ is one noun for the singular and the plural; a search finding none says `empty.search`. */

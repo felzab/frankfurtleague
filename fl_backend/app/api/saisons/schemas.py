@@ -312,11 +312,13 @@ class FLSaisonFrameResponse(BaseReadModel):
     """Every season, a planned one included, the newest first, and the one the site is on.
 
     `active_saison_id` is null for a league no season has been activated in; a season stays active, finished or not,
-    until the next is activated.
+    until the next is activated. A season before `oldest_kept_saison_id` has lost its people, save whoever holds a
+    later one.
     """
 
     saisons: list[FLSaisonFrameEntry]
     active_saison_id: str | None
+    oldest_kept_saison_id: str
 
 
 class FLOwnSaisonsResponse(BaseReadModel):

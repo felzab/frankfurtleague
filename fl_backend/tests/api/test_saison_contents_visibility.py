@@ -1,4 +1,5 @@
 from collections.abc import AsyncIterator, Mapping
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -145,6 +146,16 @@ async def test_the_frame_lists_every_saison_newest_first_beside_the_active_one(s
     frame = (await answered(seeded_league, f"{PREFIX}/saisons/frame")).json()
 
     assert ([saison["id"] for saison in frame["saisons"]], frame["active_saison_id"]) == ([PLANNED, RUNNING, ARCHIVED], RUNNING)
+
+
+@pytest.mark.db
+async def test_the_frame_names_last_years_saison_as_the_oldest_whose_people_stand(seeded_league: str):
+    """A year late, the site says of pupils still stored that they are deleted."""
+
+    async with app_client(seeded_league, app=app_under_test(DATABASE_NAME), now=datetime(2027, 1, 1, 12, tzinfo=UTC)) as http:
+        frame = (await http.get(f"{PREFIX}/saisons/frame", headers=BASE_AUTH)).json()
+
+    assert frame["oldest_kept_saison_id"] == "2026"
 
 
 def test_the_inventory_is_read_off_the_app():

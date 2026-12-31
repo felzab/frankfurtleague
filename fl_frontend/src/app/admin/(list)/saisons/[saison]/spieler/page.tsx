@@ -5,6 +5,7 @@ import { COPY } from "@/core/copy/shared";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { getAdminSaisons } from "@/features/saisons/queries";
+import { arePeopleDeleted } from "@/features/saisons/resolvers";
 import { getSpielerAdmin } from "@/features/spieler/queries";
 import { rowNote, rowState } from "@/features/spieler/rowChip";
 import { personName } from "@/features/spieler/spielerName";
@@ -110,6 +111,9 @@ export default async function SpielerPage({ params, searchParams }: Props) {
   const chosen = stateId === null ? null : STATES[stateId];
   const shown = answer.spieler.filter((row) => (team.value === null || row.team_id === team.value) && (chosen === null || chosen.holds(row)));
   const closed = saisons.some((listed) => listed.id === saison && listed.status === "past");
+  // A finished season registers no more players, so one holding none never had any.
+  const empty = closed ? "unrecorded" : "none";
+  const unfiltered = (await arePeopleDeleted(saison)) ? "deleted" : empty;
   return (
     <ListPage
       head={{ scope: "area", title: { route: "adminSpieler" } }}
@@ -121,8 +125,7 @@ export default async function SpielerPage({ params, searchParams }: Props) {
           label: ROUTES.adminSpieler.title,
           rows: shown.map((row) => rowOf(saison, row)),
           empty: {
-            // A finished season registers no more players, so one holding none never had any.
-            kind: team.value !== null || stateId !== null ? "filter" : closed ? "unrecorded" : "none",
+            kind: team.value !== null || stateId !== null ? "filter" : unfiltered,
             plural: ROUTES.adminSpieler.title,
             glyph: "spieler",
           },

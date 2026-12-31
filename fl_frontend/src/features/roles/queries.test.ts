@@ -19,7 +19,9 @@ const held = { own: [] as FLOwnSaisonsResponse["saisons"], running: null as stri
 serveBackend(({ method, path }) => {
   if (method !== "GET") return undefined;
   if (path === "/schiedsrichter/self/saisons") return { saisons: held.own } satisfies FLOwnSaisonsResponse;
-  return path === "/saisons/frame" ? ({ saisons: [], active_saison_id: held.running } satisfies FLSaisonFrameResponse) : undefined;
+  return path === "/saisons/frame"
+    ? ({ saisons: [], active_saison_id: held.running, oldest_kept_saison_id: "2026" } satisfies FLSaisonFrameResponse)
+    : undefined;
 });
 // A referee's session: the real subject read, the real person's read and the real frame read run beneath the query.
 signedInRequest({ email: "pia@example.org", records: { schiedsrichter: [{ schiedsrichter_id: "6890a1b2c3d4e5f607250021" }] } });

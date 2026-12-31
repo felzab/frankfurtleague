@@ -8,7 +8,7 @@ import { SERVER_COPY } from "@/core/serverCopy";
 import { calendarAddress } from "@/features/calendar/address";
 import { PictureView } from "@/features/reports/PictureView";
 import { getTeamPage } from "@/features/saisons/queries";
-import { isDecidedSaison, listedSaisonOf } from "@/features/saisons/resolvers";
+import { arePeopleDeleted, isDecidedSaison, listedSaisonOf } from "@/features/saisons/resolvers";
 import { headedSpielOf, outcomeFor } from "@/features/spiele/blocks";
 import { publicPupilHead, publicPupilRow, spielerName } from "@/features/spieler/spielerName";
 import { austrittChip } from "@/features/teams/team";
@@ -28,7 +28,12 @@ import type { Metadata } from "next";
 
 type Props = PageProps<"/saisons/[saison]/teams/[team]">;
 
-const kaderEmpty = (kind: "none" | "unrecorded"): EmptyStateProps => ({ kind, plural: COPY.page.teamKader, one: true, glyph: "teams" });
+const kaderEmpty = (kind: "none" | "unrecorded" | "deleted"): EmptyStateProps => ({
+  kind,
+  plural: COPY.page.teamKader,
+  one: true,
+  glyph: "teams",
+});
 
 /** The club the address names, or `null` for a malformed id, a season the public may not read, or no such club in it. */
 async function findPage(params: Props["params"]): Promise<FLTeamPageResponse | null> {
@@ -93,12 +98,16 @@ function tilesOf({ team, standing }: FLTeamPageResponse): readonly [StatTile, St
 
 async function readRecord(params: Props["params"]): Promise<ReadRecord> {
   const page = await readPage(params);
-  const { team, spiele, kader } = page;
+  const { team, spiele } = page;
   const { column } = SERVER_COPY.saison;
   const { saison } = await params;
   // A finished season's club takes nothing more, so what it lacks was never recorded rather than still to come.
   const isPast = await isDecidedSaison(saison);
   const empty = isPast ? "unrecorded" : "none";
+  // From the day on whatever is still served: a pupil who plays on keeps their row of this season's squad.
+  const isDeleted = await arePeopleDeleted(saison);
+  const kader = isDeleted ? [] : page.kader;
+  const emptyKader = kaderEmpty(isDeleted ? "deleted" : empty);
   const { addressLine, streetWithHouseNumber } = COPY.shared.address;
   const address = addressLine(streetWithHouseNumber(team.address.street, team.address.house_number), team.address.postcode, team.address.city);
   return {
@@ -174,13 +183,13 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
                         />
                       ),
                     })),
-                    empty: kaderEmpty(empty),
+                    empty: emptyKader,
                   },
                 },
               ]}
             />
           ),
-        empty: kaderEmpty(empty),
+        empty: emptyKader,
       },
     ],
   };

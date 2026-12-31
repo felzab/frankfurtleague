@@ -7,6 +7,7 @@ import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { getBewerbungenOfSaison } from "@/features/bewerbungen/queries";
 import { bewerbungChipOf, STANDING_CHIP, standingOf } from "@/features/bewerbungen/standing";
+import { arePeopleDeleted } from "@/features/saisons/resolvers";
 import { filterValue } from "@/kit/filterValue";
 import { ListPage } from "@/kit/ListPage";
 import { ListTable } from "@/kit/ListTable";
@@ -75,6 +76,9 @@ export default async function BewerbungenPage({ params, searchParams }: Props) {
     (row) => (state === null || standingOf(row) === state) && (origin === null || row.new_school === (origin === "new")),
   );
   const canBulk = read.saison.status === "future" && read.bewerbungen.some((row) => standingOf(row) === "complete");
+  // Only a planned season takes applications, so any other holding none never had any.
+  const empty = read.saison.status === "future" ? "none" : "unrecorded";
+  const unfiltered = (await arePeopleDeleted(saison)) ? "deleted" : empty;
   return (
     <ListPage
       head={{ scope: "area", title: { route: "adminBewerbungen" } }}
@@ -90,8 +94,7 @@ export default async function BewerbungenPage({ params, searchParams }: Props) {
           label: ROUTES.adminBewerbungen.title,
           rows: rows.map((row) => rowOf(row, saison, read.saison.status === "past")),
           empty: {
-            // Only a planned season takes applications, so any other holding none never had any.
-            kind: state !== null || origin !== null ? "filter" : read.saison.status !== "future" ? "unrecorded" : "none",
+            kind: state !== null || origin !== null ? "filter" : unfiltered,
             plural: ROUTES.adminBewerbungen.title,
             glyph: "bewerbungen",
           },

@@ -62,6 +62,7 @@ from app.core.exceptions import DocumentNotFoundError
 from app.core.readonly import ReadDatabase
 from app.core.routing import by_id
 from app.core.security import BASE_TIER
+from app.shared.retention import oldest_kept_saison_id
 from app.shared.schemas.bounds import LIST_LIMIT_DEFAULT
 from app.shared.schemas.custom import CustomObjectId
 from app.shared.schemas.literals import SIDES
@@ -73,7 +74,7 @@ router = APIRouter(
 
 
 @router.get("/frame", summary="The season pages' frame")
-async def get_frame(db: ReadDb) -> FLSaisonFrameResponse:
+async def get_frame(db: ReadDb, today: GermanDay) -> FLSaisonFrameResponse:
     """Every season, a planned one included, the newest first, and the one the site is on, null for a league that has none."""
 
     saisons_raw = await pull_many_from_db(
@@ -88,7 +89,9 @@ async def get_frame(db: ReadDb) -> FLSaisonFrameResponse:
     # season is the one write that moves it, so a finished season stays the site's until then.
     active_saison_id = next((str(raw["_id"]) for raw in saisons_raw if raw["status"] == "active"), None)
 
-    return FLSaisonFrameResponse.model_validate({"saisons": saisons_raw, "active_saison_id": active_saison_id})
+    return FLSaisonFrameResponse.model_validate(
+        {"saisons": saisons_raw, "active_saison_id": active_saison_id, "oldest_kept_saison_id": oldest_kept_saison_id(today)}
+    )
 
 
 # How many matches the landing's card shows while the season runs: one of each side where both hold one, else this many
