@@ -379,6 +379,21 @@ class TestAClubWithoutASignatory:
         # Never mailed before, it is told of no move and of no payment made.
         assert [(data.moved_from, data.asked_again) for data in match.a_pass(time="20:00:00")["Alpha"]] == [(None, False)]
 
+    @pytest.mark.parametrize(("days_ahead", "due_in"), [pytest.param(3, 1, id="days before the match"), pytest.param(0, None, id="on its day")])
+    def test_one_confirming_past_the_deadline_is_asked_until_the_match_day(self, days_ahead: int, due_in: int | None):
+        """Left at the row's own deadline, the club was never asked, and nobody was told that it never would be."""
+
+        match = Match()
+        signed = match.clubs[ALPHA]["kontakte"]
+        self.trainer_alone(match)
+        match.a_pass()
+        match.clubs[ALPHA]["kontakte"] = signed
+        today = days_after(day=DAY, days=-days_ahead)
+        due = None if due_in is None else days_after(day=today, days=due_in)
+
+        assert [data.deadline for data in match.a_pass(today).get("Alpha", [])] == ([] if due is None else [due])
+        assert due is None or match.row_of(ALPHA)["deadline"] == due
+
     def test_asked_before_it_is_told_of_a_move_and_asked_once_one_confirms_again(self):
         match = asked()
         signed = match.clubs[ALPHA]["kontakte"]

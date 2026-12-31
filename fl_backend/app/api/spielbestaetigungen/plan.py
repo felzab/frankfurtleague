@@ -30,6 +30,7 @@ from app.api.spielbestaetigungen.services import (
     compose_closing_update,
     compose_spielbestaetigung,
     compose_told,
+    deadline_of,
     holds_its_question,
     kostenanteil_data_of,
     kostenanteil_of,
@@ -150,8 +151,11 @@ def _owed_on(state: SpielState, row: Mapping[str, Any], *, holds: bool) -> tuple
     # One mail tells a party everything: a question about the fixture as it stands names what changed too.
     if holds and row.get("answer") is None and row["closed"] is None:
         told = compose_told(spiel=state.spiel, party=row["party"])
-        if row["asked_at"] is None and (mails := _question(state, row)):
-            return mails, {"asked_at": state.today, "told": told}
+        if row["asked_at"] is None:
+            # From the day it is asked, which for a club that had nobody to ask may lie past the deadline its row was minted with.
+            row = {**row, "deadline": deadline_of(date=state.spiel["date"], today=state.today)}
+            if mails := _question(state, row):
+                return mails, {"asked_at": state.today, "deadline": row["deadline"], "told": told}
         if _reminder_is_due(row, today=state.today) and (mails := _mails_to(state, row, _request(state, row, "spiel_reminder"), "reminder")):
             return mails, {"reminded_at": state.today, "told": told}
 
@@ -215,7 +219,7 @@ def _question(state: SpielState, row: Mapping[str, Any]) -> list[OwedMail]:
     # On the seats, since a mailbox names a person holding two by the first: a request the Trainer alone may read would
     # stamp the row, and a signatory confirming later would never be asked.
     kontakte = state.junctions[row["party"]["team_id"]].get("kontakte")
-    if state.today > row["deadline"] or not any(seat_is_confirmed(person_of(kontakte, seat)) for seat in SIGNATORY_SEATS):
+    if state.today >= state.spiel["date"] or not any(seat_is_confirmed(person_of(kontakte, seat)) for seat in SIGNATORY_SEATS):
         return []
 
     return _mails_to(state, row, _request(state, row, "spiel_request"), "request")

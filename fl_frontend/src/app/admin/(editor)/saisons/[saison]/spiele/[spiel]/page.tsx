@@ -182,7 +182,7 @@ const asksAbout = (row: FLSpielbestaetigungEditorRow, spiel: FLSpielJoinedAdmin)
 
 /**
  * `requestOn` is the day the hourly pass first asks a party it has not asked about the match as it stands; a row minted
- * while its club held no confirmed signatory is asked once one confirms, on no day the read can name, or never once lapsed.
+ * while its club held no confirmed signatory is asked once one confirms, on no day the read can name.
  */
 function answerRow(
   id: string,
