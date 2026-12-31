@@ -24,6 +24,7 @@ from tests.documents import (
     rules_document,
     saison_document,
     saison_team_document,
+    spiel_document,
     team_document,
 )
 from tests.worker import worker_database
@@ -190,20 +191,37 @@ class TestTheSaisonsOwnEnd:
         assert left == [DECIDED_INSIDE_OID, DECIDED_UNDATED_OID]
 
 
+async def seat_the_team(database: AsyncDatabase) -> None:
+    """Every seat of the club's row held and confirmed."""
+
+    seats = {
+        seat: kontaktperson_document(seat.capitalize(), email=f"{seat}@example.org", phone="+49 69 90009111", confirmed_at=MAILED_ON_THE_MARK)
+        for seat in ("trainer", "ansprechperson", "stellvertretung")
+    }
+    await database[Collection.SAISON_TEAMS].update_one({"team_id": TEAM_OID}, {"$set": {"kontakte": {**seats, "trainer_is_also": None}}})
+
+
+def match_of(nr: int, phase: str, team_id: ObjectId, *, ergebnis: str | None = "2:1") -> dict[str, Any]:
+    """The club's match against another, over unless `ergebnis` is `None`."""
+
+    return spiel_document(
+        spiel_id=ObjectId(),
+        saison_id=SAISON_ID,
+        spiel_nr=nr,
+        spieltag_id=ObjectId(),
+        saison_phase=phase,
+        team1={"team_id": team_id, "tore": None if ergebnis is None else 2},
+        team2={"team_id": ObjectId(), "tore": None if ergebnis is None else 1},
+        ergebnis=ergebnis,
+    )
+
+
 class TestTheTeamsReminder:
     async def test_the_two_signatories_are_told_after_three_days_and_then_once_a_week(self, mongo_replica_set_url: str):
         """Sent every hour, or never, nothing else shows it: the pass runs unwatched and a pupil waiting says nothing."""
 
-        seats = {
-            seat: kontaktperson_document(
-                seat.capitalize(), email=f"{seat}@example.org", phone="+49 69 90009111", confirmed_at=MAILED_ON_THE_MARK
-            )
-            for seat in ("trainer", "ansprechperson", "stellvertretung")
-        }
         async with on_a_league(mongo_replica_set_url) as (database, _):
-            await database[Collection.SAISON_TEAMS].update_one(
-                {"team_id": TEAM_OID}, {"$set": {"kontakte": {**seats, "trainer_is_also": None}}}
-            )
+            await seat_the_team(database)
             owed = []
             for now in (NOW - timedelta(days=1), NOW, NOW + timedelta(hours=1), NOW + timedelta(days=6), NOW + timedelta(days=7)):
                 await sweep(database, now=now)
@@ -212,6 +230,26 @@ class TestTheTeamsReminder:
 
         assert owed == [0, 2, 2, 2, 4]
         assert told == ["ansprechperson@example.org", "stellvertretung@example.org"]
+
+    @pytest.mark.parametrize(
+        ("to_come", "owed"),
+        [
+            pytest.param([match_of(2, "halbfinale", TEAM_OID, ergebnis=None)], 2, id="in a knockout match to come"),
+            pytest.param([match_of(2, "gruppenphase", ObjectId(), ergebnis=None)], 2, id="done while the groups still play"),
+            pytest.param([match_of(2, "halbfinale", ObjectId(), ergebnis=None)], 0, id="out"),
+            pytest.param([], 0, id="the season played out"),
+        ],
+    )
+    async def test_a_team_with_no_match_to_come_is_not_reminded(self, mongo_replica_set_url: str, to_come: list[dict[str, Any]], owed: int):
+        """Every week until the season's end, two pupils would be asked to admit players to a squad that never plays again."""
+
+        async with on_a_league(mongo_replica_set_url) as (database, _):
+            await seat_the_team(database)
+            await database[Collection.SPIELE].insert_many([match_of(1, "gruppenphase", TEAM_OID), *to_come])
+            await sweep(database)
+            reminders = await database[Collection.OUTBOX].count_documents({"kind": "registrierung_reminder"})
+
+        assert reminders == owed
 
 
 class TestOneRowHoldsBackNoOther:
