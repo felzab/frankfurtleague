@@ -305,6 +305,9 @@ def _slot_news(state: SpielState, party: Mapping[str, Any], told: Mapping[str, A
         if not to_come(left, now=state.now) and not to_come(spiel, now=state.now):
             return None
         moved_to = spiel_mail_ansetzung_from_spiel(spiel)
+        # Only the other side is open: the day and hour told still hold, and the next question names the new pairing.
+        if moved_to is None and _keeps_its_hour(spiel, left):
+            return None
         moved = FLSpielMovedData(kind="spiel_moved", appointment=state.slot(left), moved_to=moved_to, stays=True)
         # Told no new slot, the party waits for one, as after a call-off.
         return moved, {**told, "off": reason} if moved_to is None else {**told, "ansetzung": compose_ansetzung(spiel)}

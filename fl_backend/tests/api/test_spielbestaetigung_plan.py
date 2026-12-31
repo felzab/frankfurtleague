@@ -178,15 +178,20 @@ class TestAChangeIsToldOnceFromWhatWasLastTold:
         assert {(refielded[to][0].moved_from, refielded[to][0].reinstated) for to in ("Gamma", "Flagge")} == {(None, False)}
         assert match.a_pass() == {}
 
-    def test_a_side_nobody_holds_yet_is_told_as_a_move_without_a_new_slot(self):
-        """A correction upstream empties a knockout side, and no question can go out about a pairing missing a club."""
+    def test_an_emptied_side_is_told_to_its_club_alone_until_another_holds_it(self):
+        """A correction upstream empties a knockout side, and the date told as moved had never moved for the parties still on it."""
 
-        emptied = asked().a_pass(team1=None)
+        match = asked()
+        emptied = match.a_pass(team1=None)
+        waiting = match.a_pass()
+        refielded = match.a_pass(team1=side(GAMMA))
 
-        assert {to: (data.kind, data.moved_to, data.stays) for to, [data] in emptied.items()} == {
-            "Alpha": ("spiel_moved", None, False),
-            "Beta": ("spiel_moved", None, True),
-            "Pfiff": ("spiel_moved", None, True),
+        assert {to: (data.kind, data.moved_to, data.stays) for to, [data] in emptied.items()} == {"Alpha": ("spiel_moved", None, False)}
+        assert waiting == {}
+        assert {to: data.moved_from and (data.moved_from.team1, data.moved_from.date) for to, [data] in refielded.items()} == {
+            "Gamma": None,
+            "Beta": ("Alpha", DAY),
+            "Pfiff": ("Alpha", DAY),
         }
 
     def test_a_replaced_club_is_named_by_the_one_that_took_its_place(self):
