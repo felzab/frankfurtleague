@@ -32,7 +32,7 @@ function FooterGroup({ heading, links, prefetch }: { heading: Copy; links: Reado
     <nav
       aria-label={heading}
       // `justify-items-start`: a grid stretches each link to the column, so the row's empty end would take the pointer.
-      className="grid content-start justify-items-start gap-1">
+      className="grid content-start justify-items-start gap-1 enlarged-words">
       <h2 className={smallCaps({ class: "mb-2" })}>{heading}</h2>
       {links.map((link) => (
         <Link
