@@ -3220,13 +3220,14 @@ export const FLOverviewBewerbungRowKind = {
 } as const;
 
 /**
- * One undecided application to play the season taking them, by its school's name and how many of its seats have confirmed.
+ * One undecided application, of the season read or of the planned one, by its school's name and how many of its seats have confirmed.
  */
 export interface FLOverviewBewerbungRow {
   /** @pattern ^[0-9a-fA-F]{24}$ */
   bewerbung_id: string;
   kind: FLOverviewBewerbungRowKind;
   name: string;
+  saison_id: string;
   seats_asked: number;
   seats_confirmed: number;
 }

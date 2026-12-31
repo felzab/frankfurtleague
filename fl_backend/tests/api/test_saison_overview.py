@@ -353,9 +353,9 @@ NORDEND, LATE = ObjectId(OID.format(0x304)), ObjectId(OID.format(0x305))
 
 
 @pytest.mark.db
-async def test_the_bewerbungen_card_counts_the_planned_saisons_open_applications(mongo_replica_set_url: str):
-    # The running season's Übersicht is where the administration opens: the next season's applications, counted only on
-    # its own, would wait unseen there.
+async def test_the_bewerbungen_card_lists_the_open_applications_of_the_saison_read_and_of_the_planned_one(mongo_replica_set_url: str):
+    # The running season's Übersicht is where the administration opens: the next season's applications, listed only on its
+    # own, would wait unseen there, as would the last ones of a season activated before its first day.
 
     async with a_clean_database(mongo_replica_set_url, worker_database("fl_saison_overview_test")) as (_, database):
         await database[Collection.SAISONS].insert_many(
@@ -374,10 +374,10 @@ async def test_the_bewerbungen_card_counts_the_planned_saisons_open_applications
     overview = overview_of(read=read, spiele=FLSpielJoinedInternalListAdapter.validate_python(read[SPIELE_AS]), faults=[], now=NOW)
     (card,) = [card for card in overview.cards if card.card == "bewerbungen"]
 
-    assert (overview.bewerbungen_saison_id, [row.name for row in card.rows if isinstance(row, FLOverviewBewerbungRow)]) == (
-        PLANNED,
-        ["Nordend"],
-    )
+    assert (
+        overview.bewerbungen_saison_id,
+        [(row.name, row.saison_id) for row in card.rows if isinstance(row, FLOverviewBewerbungRow)],
+    ) == (PLANNED, [("Bornheim", SAISON), ("Nordend", PLANNED)])
 
 
 @pytest.mark.db

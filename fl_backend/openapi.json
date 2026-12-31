@@ -6841,7 +6841,7 @@
         "type": "string"
       },
       "FLOverviewBewerbungRow": {
-        "description": "One undecided application to play the season taking them, by its school's name and how many of its seats have confirmed.",
+        "description": "One undecided application, of the season read or of the planned one, by its school's name and how many of its seats have confirmed.",
         "properties": {
           "bewerbung_id": {
             "pattern": "^[0-9a-fA-F]{24}$",
@@ -6857,6 +6857,10 @@
             "title": "Name",
             "type": "string"
           },
+          "saison_id": {
+            "title": "Saison Id",
+            "type": "string"
+          },
           "seats_asked": {
             "title": "Seats Asked",
             "type": "integer"
@@ -6869,6 +6873,7 @@
         "required": [
           "kind",
           "bewerbung_id",
+          "saison_id",
           "name",
           "seats_confirmed",
           "seats_asked"

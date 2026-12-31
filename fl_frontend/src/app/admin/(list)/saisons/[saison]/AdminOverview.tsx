@@ -127,7 +127,7 @@ function rowOf(row: FLOverviewRow, saison: string, bewerbungenSaison: string): C
     case "bewerbung":
       return {
         id: row.bewerbung_id,
-        href: ROUTES.adminBewerbung.path(bewerbungenSaison, row.bewerbung_id),
+        href: ROUTES.adminBewerbung.path(row.saison_id, row.bewerbung_id),
         name: { record: row.name },
         line: WORDS.seatsConfirmed(row.seats_confirmed, row.seats_asked),
       };

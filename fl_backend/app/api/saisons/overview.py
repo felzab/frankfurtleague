@@ -283,10 +283,11 @@ class FLOverviewKaderRow(BaseModel):
 
 
 class FLOverviewBewerbungRow(BaseModel):
-    """One undecided application to play the season taking them, by its school's name and how many of its seats have confirmed."""
+    """One undecided application, of the season read or of the planned one, by its school's name and how many of its seats have confirmed."""
 
     kind: Literal["bewerbung"]
     bewerbung_id: CustomObjectId
+    saison_id: str
     # The club the applicant picked, or the new school it proposed.
     name: str
     seats_confirmed: int
@@ -322,8 +323,7 @@ class FLOverviewCard(BaseModel):
 class FLSaisonOverviewResponse(BaseReadModel):
     # Every card in `CARDS`' order, an empty one included, so the page keeps one shape every day.
     cards: list[FLOverviewCard]
-    # The season the applications card counts: the planned one wherever one stands, its applications being the open
-    # ones, else this one.
+    # The season whose list the applications card's title leads to: the planned one wherever one stands, else this one.
     bewerbungen_saison_id: str
 
 
@@ -435,7 +435,8 @@ def build_overview_pipeline(*, saison_id: str, today: str) -> list[Mapping[str, 
                 "as": KADER_WAITING_AS,
             }
         },
-        # At most one season is planned, and the applications it takes are the open ones whichever season is read.
+        # At most one season is planned, and the applications it takes are open ones whichever season is read; one activated
+        # before its first day still holds open ones of its own.
         {
             "$lookup": {
                 "from": Collection.SAISONS,
@@ -459,11 +460,11 @@ def build_overview_pipeline(*, saison_id: str, today: str) -> list[Mapping[str, 
         {
             "$lookup": {
                 "from": Collection.BEWERBUNGEN,
-                "let": {"saison_id": f"${BEWERBUNGEN_SAISON_AS}"},
+                "let": {"saison_ids": ["$_id", f"${BEWERBUNGEN_SAISON_AS}"]},
                 "pipeline": [
                     {
                         "$match": {
-                            "$expr": {"$eq": ["$saison_id", "$$saison_id"]},
+                            "$expr": {"$in": ["$saison_id", "$$saison_ids"]},
                             "status": "submitted",
                         }
                     },
@@ -478,7 +479,7 @@ def build_overview_pipeline(*, saison_id: str, today: str) -> list[Mapping[str, 
                         }
                     },
                     # The seats for their confirmation alone; nothing of a person is served.
-                    {"$project": {"schule.team_name": 1, "kontakte": 1, PICKED_TEAM_AS: 1}},
+                    {"$project": {"saison_id": 1, "schule.team_name": 1, "kontakte": 1, PICKED_TEAM_AS: 1}},
                 ],
                 "as": BEWERBUNGEN_AS,
             }
@@ -676,6 +677,7 @@ def overview_of(
             FLOverviewBewerbungRow(
                 kind="bewerbung",
                 bewerbung_id=bewerbung["_id"],
+                saison_id=bewerbung["saison_id"],
                 name=picked[0]["name"] if picked else bewerbung["schule"]["team_name"],
                 **seat_counts_of(kontakte=bewerbung.get("kontakte"), confirmations=None),
             )
