@@ -541,7 +541,7 @@ export const SERVER_COPY = catalogue({
     /** The one reminder a match's referee gets while its report is missing, its block under the one sentence. */
     bericht: {
       reminderSubject: (day: CalendarDay) => `Erinnerung: Spielbericht vom ${formatDateLong(day)}`,
-      missing: "Der Spielbericht fehlt noch.",
+      missing: (spiel: Words) => `Der Spielbericht zu ${textOf(spiel)} fehlt noch.`,
       toSpielbericht: "Zum Spielbericht",
     },
 

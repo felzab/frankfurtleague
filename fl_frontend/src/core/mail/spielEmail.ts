@@ -366,7 +366,7 @@ export function buildBerichtReminderEmail(
   const words = SERVER_COPY.mail.bericht;
 
   return {
-    ...noticeEmail(words.reminderSubject(dayOf(ansetzung.date)), origin, [words.missing], ansetzungBlock(ansetzung, null)),
+    ...noticeEmail(words.reminderSubject(dayOf(ansetzung.date)), origin, [words.missing(paarung(ansetzung))], ansetzungBlock(ansetzung, null)),
     button: { label: words.toSpielbericht, href: `${origin}${ROUTES.schiedsrichterSpielbericht.path(saison, spielId)}` },
   };
 }
