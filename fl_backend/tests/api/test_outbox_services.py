@@ -76,6 +76,8 @@ def test_every_mail_to_a_team_s_seats_names_the_team_it_goes_to():
             recipients=confirmed_recipients(kontakte=SEATED),
             occasion="dispatch",
             replaces_mailed_link=False,
+            registrierung={"open": True, "end": "2026-03-31"},
+            today="2026-03-01",
         ),
     ]
     (notice,) = austritt_notices_of(saison_id=SAISON_ID, team_id=OWN, spiele=[spiel], junctions=junctions, now=AUSTRITT_READ)[

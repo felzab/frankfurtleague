@@ -7,6 +7,7 @@ from app.api.outbox.services import OwedMail
 from app.core.collections import Collection
 from app.core.exceptions import APIError, link_invalid
 from app.shared.einwilligung import seat_is_confirmed
+from app.shared.links import deadline_passed
 from app.shared.schemas.literals import KONTAKT_SEATS, FLKontaktSeat
 
 
@@ -148,15 +149,25 @@ def owed_invitation_mails(
     occasion: str,
     # Required, so no caller mails a replacing link without saying whether a mailed one died.
     replaces_mailed_link: bool,
+    # The season's window, which a season sending links holds.
+    registrierung: Mapping[str, Any],
+    today: str,
 ) -> list[OwedMail]:
     """One mail per confirmed seat, each keyed by the invite, the occasion and the seat, so a replayed write owes nothing twice."""
+
+    ends_on = None if deadline_passed(deadline=registrierung["end"], today=today) else registrierung["end"]
 
     return [
         OwedMail(
             key=f"{Collection.INVITATIONS}/{invitation_id}/{occasion}/{person.seat}",
             to=person.email,
             data=FLInvitationData(
-                kind="invitation", team=team_name, saison_id=saison_id, token=token, replaces_mailed_link=replaces_mailed_link
+                kind="invitation",
+                team=team_name,
+                saison_id=saison_id,
+                token=token,
+                replaces_mailed_link=replaces_mailed_link,
+                registrierung_ends_on=ends_on,
             ),
             reference=invitation_reference(invitation_id),
             # Its club, so a seat its holder left before the hand-out is sent no team's link.

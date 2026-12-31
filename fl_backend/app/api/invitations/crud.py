@@ -20,7 +20,14 @@ from app.shared.tokens import mint_token
 
 
 async def owe_the_invitation_in_session(
-    *, db: AsyncDatabase, saison_id: str, team: Mapping[str, Any], today: str, now: datetime, session: AsyncClientSession
+    *,
+    db: AsyncDatabase,
+    saison_id: str,
+    registrierung: Mapping[str, Any],
+    team: Mapping[str, Any],
+    today: str,
+    now: datetime,
+    session: AsyncClientSession,
 ) -> bool:
     """Owe a season row's confirmed seats the team's registration link, the live one or a new one; whether any was owed it."""
 
@@ -78,6 +85,8 @@ async def owe_the_invitation_in_session(
             recipients=plan.recipients,
             occasion="dispatch",
             replaces_mailed_link=replaced,
+            registrierung=registrierung,
+            today=today,
         ),
         now=now,
     )
@@ -86,7 +95,14 @@ async def owe_the_invitation_in_session(
 
 
 async def owe_the_late_invitation_in_session(
-    *, db: AsyncDatabase, saison_id: str, team: Mapping[str, Any], today: str, now: datetime, session: AsyncClientSession
+    *,
+    db: AsyncDatabase,
+    saison_id: str,
+    registrierung: Mapping[str, Any],
+    team: Mapping[str, Any],
+    today: str,
+    now: datetime,
+    session: AsyncClientSession,
 ) -> None:
     """Owe a team confirming once the season's links went out its own, unless one of its links was ever sent or withdrawn."""
 
@@ -100,4 +116,6 @@ async def owe_the_late_invitation_in_session(
     if any(row["team_id"] == team["team_id"] for row in handled) or all(row["sent_at"] is None for row in handled):
         return
 
-    await owe_the_invitation_in_session(db=db, saison_id=saison_id, team=team, today=today, now=now, session=session)
+    await owe_the_invitation_in_session(
+        db=db, saison_id=saison_id, registrierung=registrierung, team=team, today=today, now=now, session=session
+    )

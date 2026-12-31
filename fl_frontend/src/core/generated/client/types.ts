@@ -2169,6 +2169,7 @@ export interface FLInvitation {
  */
 export interface FLInvitationData {
   kind: "invitation";
+  registrierung_ends_on: string | null;
   replaces_mailed_link: boolean;
   saison_id: string;
   team: string;

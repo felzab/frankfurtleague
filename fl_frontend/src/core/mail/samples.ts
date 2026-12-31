@@ -336,8 +336,23 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
     group: "teams",
     roles: ["kontakt"],
     cases: [
-      { ...MAILED, key: "default", data: { kind: "invitation", token: "Token", saison_id: SAISON, team: TEAM, replaces_mailed_link: false } },
-      { ...MAILED, key: "replaced", data: { kind: "invitation", token: "Token", saison_id: SAISON, team: TEAM, replaces_mailed_link: true } },
+      {
+        ...MAILED,
+        key: "default",
+        data: {
+          kind: "invitation",
+          token: "Token",
+          saison_id: SAISON,
+          team: TEAM,
+          replaces_mailed_link: false,
+          registrierung_ends_on: DEADLINE,
+        },
+      },
+      {
+        ...MAILED,
+        key: "replaced",
+        data: { kind: "invitation", token: "Token", saison_id: SAISON, team: TEAM, replaces_mailed_link: true, registrierung_ends_on: null },
+      },
     ],
   },
   austritt_notice: {

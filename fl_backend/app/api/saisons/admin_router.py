@@ -917,14 +917,23 @@ type _PressOutcome = Literal["mailed", "skipped", "failed"]
 
 
 async def _mail_one_team(
-    *, db: AsyncDatabase, saison_id: str, team: Mapping[str, Any], records_the_press: bool, today: str, now: datetime
+    *,
+    db: AsyncDatabase,
+    saison_id: str,
+    registrierung: Mapping[str, Any],
+    team: Mapping[str, Any],
+    records_the_press: bool,
+    today: str,
+    now: datetime,
 ) -> _PressOutcome:
     """One team's share of the press in a transaction of its own, so a conflict takes back no other team and no row stands unmailed."""
 
     async def mail_where_the_team_qualifies(session: AsyncClientSession) -> _PressOutcome:
         """The invite and its mails alone are read in-session; a retry re-decides on the withdrawal and the contacts the loop read."""
 
-        if not await owe_the_invitation_in_session(db=db, saison_id=saison_id, team=team, today=today, now=now, session=session):
+        if not await owe_the_invitation_in_session(
+            db=db, saison_id=saison_id, registrierung=registrierung, team=team, today=today, now=now, session=session
+        ):
             return "skipped"
         if records_the_press:
             await record_act(db=db, action="saison.invitations_dispatched", saison_id=saison_id, session=session)
@@ -978,6 +987,7 @@ async def post_invitations_mail(saison_id: str, db: WriteDb, today: GermanDay, g
             await _mail_one_team(
                 db=db,
                 saison_id=saison_id,
+                registrierung=saison_raw["registrierung"],
                 team=team,
                 # One press across a transaction per team is one act, its row in the first team's that mails: a write
                 # after the loop would meet the deadline the loop spent, and answer 500 over teams already mailed.

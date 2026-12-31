@@ -4976,6 +4976,18 @@
             "title": "Kind",
             "type": "string"
           },
+          "registrierung_ends_on": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Registrierung Ends On"
+          },
           "replaces_mailed_link": {
             "title": "Replaces Mailed Link",
             "type": "boolean"
@@ -4999,7 +5011,8 @@
           "team",
           "saison_id",
           "token",
-          "replaces_mailed_link"
+          "replaces_mailed_link",
+          "registrierung_ends_on"
         ],
         "title": "FLInvitationData",
         "type": "object"

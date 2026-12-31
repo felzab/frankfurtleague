@@ -143,6 +143,8 @@ async def a_sent_mail(database: AsyncDatabase, invitation_id: ObjectId, to: str)
                 recipients=[InvitationRecipient(seat="trainer", email=to)],
                 occasion="dispatch",
                 replaces_mailed_link=False,
+                registrierung=REGISTRIERUNG,
+                today=TODAY,
             ),
             now=MAIL_NOW,
         )

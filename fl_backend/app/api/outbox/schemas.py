@@ -424,6 +424,8 @@ class FLInvitationData(BaseReadModel):
     token: CustomNonEmptyString
     # Whether a link the team's seats were mailed earlier was revoked since, so the one they hold no longer opens.
     replaces_mailed_link: bool
+    # The registration window's last day, null once it has passed, past which the link still takes a Nachnominierung.
+    registrierung_ends_on: CustomDateString | None
 
 
 class FLBewerbungLinkData(BaseReadModel):

@@ -816,6 +816,8 @@ export const SERVER_COPY = catalogue({
       subject: (team: string) => `${ADMIN_COPY.team.registrierungLink}: ${team}`,
       passOn: (saison: string, team: string) =>
         `Gib diesen Link an alle weiter, die in der ${COPY.shared.saisonNameBound(saison)} für ${team} spielen.`,
+      /** The registration window's last day, which the pupils the link goes to have to meet. */
+      endsOn: (day: string) => ["Die Registrierung endet am ", { strong: day }, "."] as const,
       /** The two seats that admit, by name, since every seat reads it: named as the team, each would wait for another. */
       admission: `Hat sich jemand registriert, nimmt die Ansprechperson oder die Stellvertretung die Person in den Kader auf: auf der Website anmelden und „${COPY.page.registrierungen}“ öffnen.`,
       /** A link replacing one the seat was mailed, which opens nothing since. */

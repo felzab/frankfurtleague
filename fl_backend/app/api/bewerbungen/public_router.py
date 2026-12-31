@@ -469,7 +469,13 @@ async def post_confirmation(answer_data: FLBewerbungEinwilligungAnswerPayload, d
                     session=session,
                 )
                 await owe_the_late_invitation_in_session(
-                    db=db, saison_id=row["saison_id"], team=team, today=today, now=germany_now, session=session
+                    db=db,
+                    saison_id=row["saison_id"],
+                    registrierung=saison_raw["registrierung"],
+                    team=team,
+                    today=today,
+                    now=germany_now,
+                    session=session,
                 )
             return
 

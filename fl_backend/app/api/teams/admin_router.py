@@ -1144,6 +1144,8 @@ async def post_invitation_mail(
                 recipients=recipients,
                 occasion=f"mail/{nonce}",
                 replaces_mailed_link=replaced,
+                registrierung=saison_raw["registrierung"],
+                today=today,
             ),
             now=germany_now,
         )
