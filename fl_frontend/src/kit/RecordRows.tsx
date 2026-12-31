@@ -68,7 +68,8 @@ const recordRows = tv({
     lead: "@max-[19rem]:col-span-full",
     figure: "col-span-2 @max-[19rem]:col-span-full @2xl:col-span-1",
     main: "col-span-full @2xl:col-span-1",
-    beside: "col-span-full @2xl:col-span-1",
+    // A toggle is as tall as its words with a mouse, so on the fields' line it comes down to their middle.
+    beside: "col-span-full @2xl:col-span-1 pointer-fine:@2xl:pt-1.5",
     // A line of its own at every width, under the row's first line from 42 rem, so the main field keeps the room a name
     // needs beside the lead and the figure, which a card's three colours would leave it too little of.
     below: "col-span-full @2xl:col-span-4",
