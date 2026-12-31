@@ -147,16 +147,24 @@ class TestAChangeIsToldOnceFromWhatWasLastTold:
 
         assert [match.a_pass(**change) for change in ({}, {"time": "19:00:00"}, {"sonderereignis": "ausgefallen"})] == [{}, {}, {}]
 
-    def test_a_call_off_reaches_everybody_and_its_lifting_asks_them_again_in_one_mail(self):
+    @pytest.mark.parametrize(
+        ("changed", "told"),
+        [pytest.param({}, (True, None), id="on its day"), pytest.param({"date": FAR}, (False, DAY), id="on another, as a move")],
+    )
+    def test_a_call_off_reaches_everybody_and_its_lifting_asks_them_again_in_one_mail(
+        self, changed: dict[str, Any], told: tuple[bool, str | None]
+    ):
+        """Told of another day that the match takes place after all, a party reads it as a second match."""
+
         match = asked()
         called_off = match.a_pass(sonderereignis="ausgefallen")
         again = match.a_pass()
-        lifted = match.a_pass(sonderereignis=None, date=FAR)
+        lifted = match.a_pass(sonderereignis=None, **changed)
 
         assert kinds(called_off) == {to: ["spiel_cancelled"] for to in EVERYBODY}
         assert again == {}
         assert kinds(lifted) == {"Alpha": ["spiel_request"], "Beta": ["spiel_request"], "Pfiff": ["spiel_einteilung"]}
-        assert {(data.reinstated, data.moved_from) for owed in lifted.values() for data in owed} == {(True, None)}
+        assert {(data.reinstated, data.moved_from and data.moved_from.date) for owed in lifted.values() for data in owed} == {told}
 
     def test_a_party_taken_off_is_told_so_and_the_others_are_asked_about_the_new_pairing(self):
         match = asked()
@@ -227,6 +235,8 @@ class TestTheMatchDay:
                 {},
                 {"sonderereignis": None},
                 {},
+                {"sonderereignis": "ausgefallen"},
+                {"sonderereignis": None, "time": "21:00:00"},
             )
         ]
 
@@ -238,10 +248,13 @@ class TestTheMatchDay:
             None,
             ["spiel_reinstated"],
             None,
+            ["spiel_cancelled"],
+            ["spiel_moved"],
         ]
-        assert [(data.appointment.time, data.moved_to.time) for data in (told[0]["Alpha"][0], told[2]["Alpha"][0])] == [
+        assert [(data.appointment.time, data.moved_to.time) for data in (told[step]["Alpha"][0] for step in (0, 2, 8))] == [
             ("18:00:00", "20:00:00"),
             ("20:00:00", "20:30:00"),
+            ("20:30:00", "21:00:00"),
         ]
         assert [told[step]["Alpha"][0].appointment.time for step in (3, 5)] == ["20:30:00", "20:30:00"]
         # The referee answers until the kick-off, so each change but the call-off asks them.
@@ -253,6 +266,8 @@ class TestTheMatchDay:
             None,
             ["spiel_einteilung"],
             None,
+            ["spiel_cancelled"],
+            ["spiel_einteilung"],
         ]
 
     def test_a_no_show_on_the_day_decides_the_match_and_calls_nothing_off(self):

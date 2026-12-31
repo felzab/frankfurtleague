@@ -2936,7 +2936,7 @@ export interface FLSpielNoticeData {
 }
 
 /**
- * A party's word that a fixture whose call-off it was told of takes place after all: the slot it holds now.
+ * A party's word that a fixture whose call-off it was told of takes place after all, at the day and hour it was told.
  *
  * It promises no later mail: whether the slot is asked about again is the mint's to judge.
  */

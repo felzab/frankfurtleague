@@ -221,14 +221,20 @@ def _question(state: SpielState, row: Mapping[str, Any]) -> list[OwedMail]:
     return _mails_to(state, row, _request(state, row, "spiel_request"), "request")
 
 
+def _keeps_its_hour(spiel: Mapping[str, Any], ansetzung: Mapping[str, Any]) -> bool:
+    """Whether the fixture stands on the day and hour of the slot a party was last told."""
+
+    return (spiel.get("date"), spiel.get("time")) == (ansetzung["date"], ansetzung["time"])
+
+
 def _changed_since(state: SpielState, row: Mapping[str, Any]) -> tuple[FLSpielMailAppointment | None, bool]:
-    """What a question names beside the slot it asks about: the slot last told where another, and whether a call-off was."""
+    """What a question names beside the slot it asks about: the slot last told where another, or that a call-off of this one was lifted."""
 
     told = _told_of(row)
     # A referee told the booking is off is booked afresh, whatever the slot was then.
     if told is None or told["off"] in ("schiedsrichter_switched", "austritt"):
         return None, False
-    if told["off"] == "cancelled":
+    if told["off"] == "cancelled" and _keeps_its_hour(state.spiel, told["ansetzung"]):
         return None, True
     if ansetzung_values_of(told["ansetzung"]) == ansetzung_values_of(compose_ansetzung(state.spiel)):
         return None, False
@@ -283,8 +289,13 @@ def _slot_news(state: SpielState, party: Mapping[str, Any], told: Mapping[str, A
         if not state.stands_for(party) or (party["kind"] == "schiedsrichter" and told["off"] != "cancelled"):
             return None
         as_it_stands = compose_ansetzung(spiel)
-        reinstated = FLSpielReinstatedData(kind="spiel_reinstated", appointment=state.slot(as_it_stands))
-        return reinstated, {**told, "ansetzung": as_it_stands, "off": None}
+        back = (
+            FLSpielReinstatedData(kind="spiel_reinstated", appointment=state.slot(as_it_stands))
+            if _keeps_its_hour(spiel, left)
+            # On another day or hour it takes place as a match moved there, never as one more match.
+            else FLSpielMovedData(kind="spiel_moved", appointment=state.slot(left), moved_to=spiel_mail_ansetzung_from_spiel(spiel), stays=True)
+        )
+        return back, {**told, "ansetzung": as_it_stands, "off": None}
 
     reason = state.reason(party=party, ansetzung=left)
     stays = still_a_party(party, spiel=spiel)

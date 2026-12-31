@@ -188,7 +188,7 @@ class FLSpielRequestData(BaseReadModel):
     kostenanteil_due_on: CustomDateString
     # The slot the club was last told, where it is another, so this is the one mail telling it of the move.
     moved_from: FLSpielMailAppointment | None
-    # Whether the club was last told the fixture is off, so this is the one mail telling it that it takes place after all.
+    # Whether the club was last told the fixture is off, which takes place at its day and hour after all: this is the one mail telling it.
     reinstated: bool
     # An earlier request asked about this fixture, so the club may have paid; false on a reminder.
     asked_again: bool
@@ -251,7 +251,7 @@ class FLSpielNoticeData(BaseReadModel):
 
 
 class FLSpielReinstatedData(BaseReadModel):
-    """A party's word that a fixture whose call-off it was told of takes place after all: the slot it holds now.
+    """A party's word that a fixture whose call-off it was told of takes place after all, at the day and hour it was told.
 
     It promises no later mail: whether the slot is asked about again is the mint's to judge.
     """

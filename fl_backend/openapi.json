@@ -13271,7 +13271,7 @@
         "type": "object"
       },
       "FLSpielReinstatedData": {
-        "description": "A party's word that a fixture whose call-off it was told of takes place after all: the slot it holds now.\n\nIt promises no later mail: whether the slot is asked about again is the mint's to judge.",
+        "description": "A party's word that a fixture whose call-off it was told of takes place after all, at the day and hour it was told.\n\nIt promises no later mail: whether the slot is asked about again is the mint's to judge.",
         "properties": {
           "appointment": {
             "$ref": "#/components/schemas/FLSpielMailAppointment"
