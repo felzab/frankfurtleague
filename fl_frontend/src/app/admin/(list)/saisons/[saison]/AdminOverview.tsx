@@ -49,7 +49,7 @@ function faultLine(fault: FLOverviewFault): Copy {
     case "departed_occupant":
       return words.departed_occupant(
         { record: fault.team_name },
-        COPY.shared.austrittSince(COPY.shared.austritt[fault.austritt_type].state, dayOf(fault.exited_since)),
+        COPY.shared.austrittOn(COPY.shared.austritt[fault.austritt_type].label, dayOf(fault.exited_since)),
       );
     case "fielded_twice":
       return words.fielded_twice({ record: fault.team_name });

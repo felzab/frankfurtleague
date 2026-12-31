@@ -11,7 +11,7 @@ import { getTeamPage } from "@/features/saisons/queries";
 import { isDecidedSaison, listedSaisonOf } from "@/features/saisons/resolvers";
 import { headedSpielOf, outcomeFor } from "@/features/spiele/blocks";
 import { publicPupilHead, publicPupilRow, spielerName } from "@/features/spieler/spielerName";
-import { austrittChip, austrittState } from "@/features/teams/team";
+import { austrittChip } from "@/features/teams/team";
 import { CalendarMenu } from "@/kit/CalendarMenu";
 import { ReadFolds } from "@/kit/ReadFolds";
 import { ReadPage } from "@/kit/ReadPage";
@@ -127,7 +127,7 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
         team.austritt === null
           ? null
           : {
-              title: COPY.shared.austrittSince(austrittState(team.austritt.type), dayOf(team.austritt.date)),
+              title: COPY.shared.austrittOn(COPY.shared.austritt[team.austritt.type].label, dayOf(team.austritt.date)),
               text: { record: team.austritt.reason },
             },
     },

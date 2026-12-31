@@ -347,7 +347,7 @@ export const COPY = catalogue({
       disqualifikation: { label: "Disqualifikation", state: "Disqualifiziert", shorthand: "DQ" },
       rueckzug: { label: "Rückzug", state: "Zurückgezogen", shorthand: "RZ" },
     } satisfies Record<FLAustrittType, { label: string; state: string; shorthand: string }>,
-    austrittSince: (state: Copy, day: CalendarDay) => `${state} seit ${formatDate(day)}`,
+    austrittOn: (label: Copy, day: CalendarDay) => `${label} ${onDay(day)}`,
     startelf: "Startelf",
     bank: "Bank",
     /**

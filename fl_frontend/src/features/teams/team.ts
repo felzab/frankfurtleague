@@ -9,7 +9,7 @@ import type { ChipProps } from "@/kit/Chip";
 // Keyed by every route, so a route the contract adds fails to compile until the catalogue words it.
 const AUSTRITT_WORDS: Record<FLAustrittType, { readonly state: Copy; readonly shorthand: Copy }> = COPY.shared.austritt;
 
-export function austrittState(type: FLAustrittType): Copy {
+function austrittState(type: FLAustrittType): Copy {
   return AUSTRITT_WORDS[type].state;
 }
 
