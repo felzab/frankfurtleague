@@ -78,6 +78,11 @@ const FILTER = "Filter";
 const PHOTO = "Foto";
 const ofTotal = (count: number, total: number) => `${formatNumber(count)} von ${formatNumber(total)}`;
 const onDay = (day: CalendarDay) => `am ${formatDate(day)}`;
+/** What a lock line says is locked, where „Gesperrt“ alone would read as the person's ban or as the whole match. */
+const lockOpening = (reasons: readonly LockReason[]) => {
+  if (reasons.includes("confirmed") || reasons.includes("sinceEnd")) return "Angaben gesperrt";
+  return reasons.includes("untilStart") ? "Ergebnis gesperrt" : "Gesperrt";
+};
 
 const SOMETHING_WRONG = "Etwas ist schiefgelaufen";
 
@@ -702,12 +707,9 @@ export const COPY = catalogue({
       count === 1 ? "1\u00A0Änderung geht verloren." : `${boundBy(formatNumber(count), "Änderungen")} gehen verloren.`,
     /** While an editor's draft holds unsaved changes, which close every act of it. */
     draftUnsaved: "Gesperrt, solange Änderungen ungespeichert sind",
-    /**
-     * Each reason once, in `LOCK`'s order: „Gesperrt seit Saisonbeginn und durch Spielplan.“ A person's page names the
-     * details, since „Gesperrt“ alone under a name reads as if the person were barred.
-     */
+    /** Each reason once, in `LOCK`'s order: „Gesperrt seit Saisonbeginn und durch Spielplan.“ */
     lockLine: (reasons: readonly LockReason[]) =>
-      `${reasons.includes("confirmed") || reasons.includes("sinceEnd") ? "Angaben gesperrt" : "Gesperrt"} ${formatList((Object.keys(LOCK) as LockReason[]).filter((by) => reasons.includes(by)).map((by) => LOCK[by]))}.`,
+      `${lockOpening(reasons)} ${formatList((Object.keys(LOCK) as LockReason[]).filter((by) => reasons.includes(by)).map((by) => LOCK[by]))}.`,
     /** A save refused for its fields: the fields say what, the status line that one or more are off. */
     checkFields: "Nicht alles ist richtig ausgefüllt.",
     open: "Offen",

@@ -78,7 +78,7 @@ export const ADMIN_COPY = catalogue({
     mietpreisReach: "Angesetzte Spiele behalten ihren Mietpreis",
   },
 
-  /** A choice waiting for the season's start, in the lock line's own words. */
+  /** A choice waiting for the season's start. */
   untilStart: `Gesperrt ${LOCK.untilStart}`,
   /** A seat's or a link's chip where its last mail met trouble. */
   delivery: {

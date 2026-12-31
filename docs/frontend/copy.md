@@ -178,8 +178,9 @@ kit places an answer, its module's docstring says (`fl_frontend/src/kit/Toast.ts
   once and short enough that the line never wraps on a 360-px phone, „Gesperrt seit Saisonbeginn und
   durch Spielplan.“ (`COPY.template.lockLine`). Each locked field shows the lock mark at its label,
   so the line names no field. Under a person's name it opens on „Angaben gesperrt“, since „Gesperrt“
-  alone reads as a ban. A closed record's reason stands in its place, and no box carries a lock
-  note: the warn hue is for what a change being made will cause.
+  alone reads as a ban, and on a match before its season starts on „Ergebnis gesperrt“, since the
+  rest of the match stays open. A closed record's reason stands in its place, and no box carries a
+  lock note: the warn hue is for what a change being made will cause.
 
 ## Dates and numbers go through the formatting module
 
