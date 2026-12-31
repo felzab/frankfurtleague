@@ -1388,18 +1388,17 @@ export const SERVER_COPY = catalogue({
       },
       website: {
         heading: "Website und Browser",
-        browser:
-          "Cookies setzt die Website nur für die Anmeldung und für Links, die du öffnest. Ob du sie hell oder dunkel siehst, merkt sich dein Browser.",
+        browser: "Cookies setzt die Website nur für die Anmeldung und für Links, die du öffnest.",
         turnstile:
           "In öffentlichen Formularen prüft Cloudflare Turnstile anhand von Merkmalen deines Browsers und deiner Verbindung, ob ein Mensch sie abschickt, und nutzt diese Merkmale auch selbst verantwortlich, um automatisierte Zugriffe besser zu erkennen.",
       },
       published: {
         heading: "Was wir veröffentlichen",
         record:
-          "Auf der Website stehen Kader, Aufstellungen, Tore, Torschützenlisten, Karten, Name und Anschrift der Schulen, Beschreibungen von Teams und der Grund für einen Rückzug oder eine Disqualifikation.",
+          "Auf der Website stehen Kader, Aufstellungen, Tore, Torschützenlisten, Karten, Beschreibungen von Teams und der Grund für einen Rückzug oder eine Disqualifikation.",
         names:
-          "Nur mit deiner Einwilligung zeigen wir deinen Vornamen und den Anfangsbuchstaben deines Nachnamens. Du gibst sie für die Website und für Instagram einzeln. Ohne sie steht auf der Website „anonym“. Trikotnummer, Position und Rolle im Kader zeigen wir nur neben deinem Namen. Pfeifst du ein Spiel, steht dein Name dort ab deiner Zusage, neben Datum, Uhrzeit und Spielort.",
-        media: "Auch Fotos, Videos und Interviews von dir zeigen wir nur mit deiner Einwilligung, für die Website und für Instagram einzeln.",
+          "Nur mit deiner Einwilligung zeigen wir auf der Website oder auf Instagram deinen Vornamen und den Anfangsbuchstaben deines Nachnamens. Ohne sie steht auf der Website „anonym“. Neben deinem Namen stehen dort Trikotnummer, Position und Rolle im Kader. Pfeifst du ein Spiel, steht dein Name dort ab deiner Zusage, neben Datum, Uhrzeit und Spielort.",
+        media: "Auch Fotos, Videos und Interviews von dir zeigen wir auf der Website und auf Instagram nur mit deiner Einwilligung.",
         organisers:
           "Mit ihrer Einwilligung nennen wir die Vornamen der Personen, die die Liga organisieren, auch in Quellcode und Programmpaketen, deren frühere Versionen sie auch nach einem Widerruf behalten.",
       },
@@ -1408,7 +1407,6 @@ export const SERVER_COPY = catalogue({
         lead: "Außer uns erhalten deine Daten:",
         items: [
           "die Kontaktpersonen deines Teams;",
-          "widersprichst du in einer Bewerbung, die Ansprechperson;",
           "wer ein Spiel deines Teams pfeift;",
           "pfeifst du, die Kontaktpersonen der Teams, die dich stellen, deine Adresse eintragen oder deren Spiel du pfeifst;",
           "Hetzner Online GmbH, Nürnberg;",
@@ -1495,7 +1493,7 @@ export const SERVER_COPY = catalogue({
             name: "Anmeldung und Formulare",
             content: "Adresse, Code; Hashwerte der Adresse",
             period: (bound: RetentionBounds) =>
-              `Code ${boundBy(formatNumber(bound.codeMinutes), "Minuten")}; Hashwerte ${boundBy(formatNumber(bound.hashHours), "Stunde")}`,
+              `${boundBy(formatNumber(bound.codeMinutes), "Minuten")}; Hashwerte ${boundBy(formatNumber(bound.hashHours), "Stunde")}`,
           },
           {
             name: "Sitzungen",
@@ -1543,7 +1541,7 @@ export const SERVER_COPY = catalogue({
           },
           {
             name: "Cloudflare",
-            content: "Aufrufe; Merkmale deines Browsers in öffentlichen Formularen",
+            content: "Aufrufe; Merkmale deines Browsers",
             period: "Aufrufe, solange Cloudflare sie behält; Merkmale 7\u00A0Tage",
           },
           { name: "Sicherungskopien", content: "die ganze Datenbank", period: "etwa 8\u00A0Tage" },
