@@ -3,6 +3,7 @@ import Image from "next/image";
 import { BlockBox } from "./BlockBox";
 import { cardSurface } from "./cardStyles";
 import { Chip } from "./Chip";
+import { CutText } from "./CutText";
 import { Link } from "./Link";
 import { Picture } from "./Picture";
 import { TeamPlaque } from "./TeamPlaque";
@@ -29,16 +30,15 @@ const grid = tv({
     // One a row where enlarged text leaves two no room for a name.
     root: "grid grid-cols-2 gap-2 @max-[14rem]:grid-cols-1 @2xl:grid-cols-4",
     // The tile's edge and corners hold the link, which fills under the pointer and rings inside them.
-    tile: `overflow-hidden ${cardSurface()}`,
+    tile: `grid overflow-hidden ${cardSurface()}`,
     content: "text-sm font-medium",
     // The logo above the plaque where four tiles share less than 56 rem or two a phone, whose names need the width.
     marks: "flex shrink-0 items-center gap-1 @max-4xl:flex-col @4xl:gap-2",
   },
   variants: {
     kind: {
-      // The name breaks at its own hyphens, one word wider than its tile inside itself, and is cut only beside a mark,
-      // which leaves it too little width.
-      school: { content: "flex min-h-11 items-center gap-2 px-2.5 py-1 pointer-coarse:min-h-12" },
+      // As tall as a name's two lines, so a long name leaves its tile and its row as tall as every other.
+      school: { content: "flex h-full min-h-12 items-center gap-2 px-2.5 py-1" },
       sponsor: { content: "grid content-start gap-2 p-2 text-center" },
     },
   },
@@ -70,9 +70,13 @@ export function SchoolTiles({ schools }: { schools: readonly SchoolTile[] }) {
                     muted={school.muted === true}
                   />
                 </span>
-                <span className="grid min-w-0 wrap-break-word hyphens-auto">
+                {/* Only a word longer than „Frankfurt“ takes a hyphen of the browser's. */}
+                <span className="grid min-w-0 wrap-break-word hyphens-auto [hyphenate-limit-chars:12]">
                   <span className="flex min-w-0 items-center gap-2">
-                    <span className={school.chip === undefined ? "min-w-0" : "truncate"}>{school.name.record}</span>
+                    <CutText
+                      text={school.name.record}
+                      className={school.chip === undefined ? "line-clamp-2" : "truncate"}
+                    />
                     {school.chip !== undefined && <Chip {...school.chip} />}
                   </span>
                   {school.line !== undefined && <span className="text-xs font-normal text-fg-muted">{school.line}</span>}
