@@ -5006,6 +5006,7 @@ export interface FLSpielEditorWithoutEinwilligung {
   instagram: boolean;
   name: string;
   nummer: string | null;
+  seat: FLKontaktSeat | null;
   side: FLSpielSide | null;
   website: boolean;
 }

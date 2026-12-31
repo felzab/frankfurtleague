@@ -12366,6 +12366,16 @@
             ],
             "title": "Nummer"
           },
+          "seat": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FLKontaktSeat"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "side": {
             "anyOf": [
               {
@@ -12386,6 +12396,7 @@
           "website",
           "instagram",
           "side",
+          "seat",
           "nummer"
         ],
         "title": "FLSpielEditorWithoutEinwilligung",

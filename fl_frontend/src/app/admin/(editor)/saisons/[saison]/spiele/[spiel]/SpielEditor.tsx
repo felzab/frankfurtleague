@@ -329,7 +329,7 @@ export function SpielEditor({
             ),
           },
         ];
-  // As a picture shows them: each club's pupils by shirt, then the contact people and the referee, who wear no number.
+  // As a picture shows them: each club's pupils by shirt, then its contact people, who wear no number, and last the referee.
   const notToShow = [
     ...(["team1", "team2"] as const).flatMap((side) => withoutEinwilligung.filter((person) => person.side === side).toSorted(byShirtNumber)),
     ...withoutEinwilligung.filter((person) => person.side === null),
@@ -352,14 +352,17 @@ export function SpielEditor({
               title={WORDS.withoutEinwilligung}
               level={3}
               count={notToShow.length}>
-              {notToShow.map(({ side, nummer, name, website, instagram }, index) => {
+              {notToShow.map(({ side, seat, nummer, name, website, instagram }, index) => {
                 const plaque = side === null ? null : (sides[side]?.plaque ?? null);
+                const role = side === null ? COPY.shared.schiedsrichter : seat && COPY.team.seatName[seat];
+                const withheld = website === instagram ? null : WORDS.einwilligungWithheld[website ? "instagram" : "website"];
+                const notes = [role, withheld].filter((note) => note !== null);
                 return (
                   <CardActRow
                     key={index}
                     name={{ record: nummer === null ? name : `${nummer} ${name}` }}
                     {...(plaque === null ? {} : { plaque })}
-                    {...(website || instagram ? { line: WORDS.einwilligungOnly[website ? "website" : "instagram"] } : {})}
+                    line={notes.length === 0 ? undefined : COPY.shared.line(notes)}
                   />
                 );
               })}

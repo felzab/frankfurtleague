@@ -416,11 +416,13 @@ async def test_everyone_of_the_spiel_without_the_media_consent_is_listed(mongo_r
         )
         editor = await _editor_read(database, spiel["_id"], now=clock.now())
 
-    assert [(person.side, person.nummer, person.name, person.website, person.instagram) for person in editor.without_einwilligung] == [
-        ("team1", "7", "Ole Ohne", False, False),
-        ("team2", "11", "Ole Ohne", True, False),
-        (None, None, "Tarek Trainer", False, False),
-        (None, None, "Anna Körner", False, False),
+    assert [
+        (person.side, person.seat, person.nummer, person.name, person.website, person.instagram) for person in editor.without_einwilligung
+    ] == [
+        ("team1", None, "7", "Ole Ohne", False, False),
+        ("team2", None, "11", "Ole Ohne", True, False),
+        ("team2", "ansprechperson", None, "Tarek Trainer", False, False),
+        (None, None, None, "Anna Körner", False, False),
     ]
 
 

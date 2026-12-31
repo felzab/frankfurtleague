@@ -273,15 +273,16 @@ describe("a score typed unlike the report's", () => {
 // The harm: a name nobody can hold against a shirt, or held against the other club's, so a pupil without the consent
 // ends up on a public picture.
 describe("the people no photo may show", () => {
-  it("stand by club and shirt number, then the ones who wear none", async () => {
+  it("stand by club and shirt number with what each is and the place refused, the referee last", async () => {
     renderUnderNext(
       <Editor
         withoutEinwilligung={[
-          { side: "team2", nummer: "4", name: "Jonas Kuhn", website: false, instagram: false },
-          { side: "team1", nummer: null, name: "Mia Adler", website: false, instagram: false },
-          { side: "team1", nummer: "10", name: "Ben Busch", website: true, instagram: false },
-          { side: "team1", nummer: "7", name: "Jonas Kuhn", website: false, instagram: false },
-          { side: null, nummer: null, name: "Tarek Trainer", website: false, instagram: false },
+          { side: "team2", seat: null, nummer: "4", name: "Jonas Kuhn", website: false, instagram: false },
+          { side: "team1", seat: null, nummer: null, name: "Mia Adler", website: false, instagram: false },
+          { side: "team1", seat: null, nummer: "10", name: "Ben Busch", website: true, instagram: false },
+          { side: "team1", seat: null, nummer: "7", name: "Jonas Kuhn", website: false, instagram: false },
+          { side: "team1", seat: "trainer", nummer: null, name: "Tarek Trainer", website: false, instagram: true },
+          { side: null, seat: null, nummer: null, name: "Rita Pfiff", website: false, instagram: false },
         ]}
       />,
       AT_ADDRESS,
@@ -290,7 +291,14 @@ describe("the people no photo may show", () => {
     const fold = screen.getByRole("button", { name: new RegExp(WORDS.withoutEinwilligung) });
     await userEvent.click(fold);
     const panel = document.getElementById(fold.getAttribute("aria-controls") ?? "");
-    const names = ["AHO7 Jonas Kuhn", `AHO10 Ben Busch${WORDS.einwilligungOnly.website}`, "AHOMia Adler", "EIC4 Jonas Kuhn", "Tarek Trainer"];
+    const names = [
+      "AHO7 Jonas Kuhn",
+      "AHO10 Ben BuschNicht auf Instagram",
+      "AHOMia Adler",
+      "AHOTarek TrainerTrainer · Nicht auf der Website",
+      "EIC4 Jonas Kuhn",
+      "Rita PfiffSchiedsrichter",
+    ];
     expect([...(panel?.children ?? [])].map(({ textContent }) => textContent)).toStrictEqual(names);
   });
 });

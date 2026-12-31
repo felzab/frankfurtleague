@@ -61,7 +61,7 @@ from app.shared.einwilligung_evidence import is_given
 from app.shared.folding import name_of
 from app.shared.schemas.bounds import LIST_LIMIT_DEFAULT
 from app.shared.schemas.custom import CustomDateString, CustomNonEmptyString, CustomObjectId, CustomOptionalDateString
-from app.shared.schemas.literals import KONTAKT_SEATS, SIDES, FLSaisonStatus, FLSpielSide
+from app.shared.schemas.literals import KONTAKT_SEATS, SIDES, FLKontaktSeat, FLSaisonStatus, FLSpielSide
 from app.shared.schemas.responses import BaseReadModel
 
 
@@ -191,8 +191,10 @@ class FLSpielEditorWithoutEinwilligung(BaseReadModel):
     # Where a picture may show them all the same; never both.
     website: bool
     instagram: bool
-    # The side whose club's squad the pupil is in; null for a contact person and the referee.
+    # The side whose club the pupil or the contact person belongs to; null for the referee.
     side: FLSpielSide | None = None
+    # A contact person's seat, the first of two held; null for a pupil and the referee.
+    seat: FLKontaktSeat | None = None
     # Null too where the pupil's squad row holds none.
     nummer: str | None = None
 
@@ -416,15 +418,13 @@ async def _without_einwilligung(
             ],
             collation=GERMAN_COLLATION,
         ),
-        pull_whole_from_db(collection=db[Collection.SAISON_TEAMS], db_filter=of_the_teams, projection=["kontakte"]),
+        pull_whole_from_db(collection=db[Collection.SAISON_TEAMS], db_filter=of_the_teams, projection=["team_id", "kontakte"]),
         pull_whole_from_db(
             collection=db[Collection.SCHIEDSRICHTER],
             db_filter={"_id": None if spiel.schiedsrichter is None else spiel.schiedsrichter.schiedsrichter_id, **withheld},
             projection={"name": LISTED_NAME, ADDRESS_PATH: 1, **consents},
         ),
     )
-    seated = [(junction["kontakte"] or {}).get(seat) for junction in junctions for seat in KONTAKT_SEATS]
-    kontakte = [person for person in seated if seat_is_confirmed(person)]
 
     # Once each by address, since one person may hold two seats or play and hold one, while two may share a name; the first
     # record names them, and a channel any of their records withholds is withheld.
@@ -442,8 +442,11 @@ async def _without_einwilligung(
     for row in kader:
         person = row["person"]
         add(person["email"], person.get("einwilligung"), name=name_of(person), side=side_of[row["team_id"]], nummer=row["nummer"])
-    for person in kontakte:
-        add(person["email"], person["einwilligung"], name=name_of(person))
+    for junction in junctions:
+        for seat in KONTAKT_SEATS:
+            person = (junction["kontakte"] or {}).get(seat)
+            if seat_is_confirmed(person):
+                add(person["email"], person["einwilligung"], name=name_of(person), side=side_of[junction["team_id"]], seat=seat)
     for person in schiedsrichter:
         add(person["kontakt"]["email"], person.get("einwilligung"), name=person["name"])
 

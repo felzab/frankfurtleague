@@ -272,8 +272,8 @@ export const ADMIN_COPY = catalogue({
     enteredByLeague: "Von der Verwaltung eingetragen",
     photosMax: (max: number) => `Ein Spiel hat höchstens ${boundBy(formatNumber(max), "Fotos")}.`,
     withoutEinwilligung: "Ohne Einwilligung",
-    /** Under a person who agreed to one of the two places alone. */
-    einwilligungOnly: { website: "Nur Website", instagram: "Nur Instagram" },
+    /** Under a person who agreed to one of the two places alone: the other one. */
+    einwilligungWithheld: { website: "Nicht auf der Website", instagram: "Nicht auf Instagram" },
     /** Why a referee is not choosable: their own club plays the match. */
     ownTeamPlays: "Eigenes Team spielt",
     /** A club's share of rent and fee past the contract's cap, which the fixed Kostenbeitrag is no part of. */
