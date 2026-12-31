@@ -11,14 +11,14 @@ import { VorschlagActs } from "./VorschlagActs";
 import { ZusageDialog } from "./ZusageDialog";
 
 import type { FLSpielbestaetigungAppointment, FLSpielJoinedAdmin } from "@/core/generated/client/types";
-import type { OpenParty } from "./ZusageDialog";
+import type { Choice } from "@/kit/FieldParts";
 
 const WORDS = SERVER_COPY.overview;
 
 type OpenVorschlag = { vorschlag: FLSpielbestaetigungAppointment; reason: string | null };
 
 /** „Zusage eintragen“ for the parties still to answer, built once so the Übersicht and the match editor ask the same. */
-export function zusageAct(parties: readonly [OpenParty, ...OpenParty[]], spiel: FLSpielJoinedAdmin) {
+export function zusageAct(parties: readonly [Choice, ...Choice[]], spiel: FLSpielJoinedAdmin) {
   return (
     <ZusageDialog
       parties={parties}

@@ -4,21 +4,19 @@ import { useState } from "react";
 
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
+import { Segmented } from "@/kit/ChoiceButtons";
 import { Dialog } from "@/kit/Dialog";
 import { useLocked } from "@/kit/draftUnsaved";
-import { RadioGroup } from "@/kit/RadioGroup";
 import { TextField } from "@/kit/TextField";
 
 import type { ActionAnswer } from "@/core/action";
 import type { BoxRules } from "@/core/boxRules";
 import type { Words } from "@/core/copy";
+import type { Choice } from "@/kit/FieldParts";
 
 const WORDS = ADMIN_COPY.overview;
 const ACT = { verb: "enter", object: WORDS.zusage } as const;
 const TITLE = COPY.shared.withObject(ACT.object, ACT.verb);
-
-/** One party still to answer, by the `id` its action takes and the party's name. */
-export type OpenParty = { id: string; name: Words };
 
 /**
  * „Zusage eintragen“ from a fixture's row or one party's: which party still to answer agreed, posted as its `id`, and
@@ -30,7 +28,8 @@ export function ZusageDialog({
   run,
   rules,
 }: {
-  parties: readonly [OpenParty, ...OpenParty[]];
+  /** Those still to answer, by the `id` the action takes: a club by its Kürzel, its name standing in the match's. */
+  parties: readonly [Choice, ...Choice[]];
   /** The match agreed to, named since the dialog covers its row on a phone and a Zusage is not taken back. */
   spiel: { name: Words; when: Words };
   /** The write entering the Zusage. */
@@ -56,10 +55,10 @@ export function ZusageDialog({
       run={run}
       rules={rules}
       trigger={{ label: TITLE, ...(locked === undefined ? {} : { locked }) }}>
-      <RadioGroup
+      <Segmented
         label={WORDS.zusageFrom}
         name="id"
-        choices={parties.map((party) => ({ id: party.id, label: party.name }))}
+        choices={parties}
         value={chosen}
         onChange={choose}
       />

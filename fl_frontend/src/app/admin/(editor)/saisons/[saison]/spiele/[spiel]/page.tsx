@@ -40,6 +40,7 @@ import type {
 import type { SpielValues } from "@/features/spiele/spielValues";
 import type { AnswerRow } from "@/kit/AnswerRows";
 import type { CardActRowProps } from "@/kit/Card";
+import type { Choice } from "@/kit/FieldParts";
 import type { Option } from "@/kit/OptionList";
 import type { TableHead, TableRow } from "@/kit/Table";
 import type { Metadata } from "next";
@@ -234,10 +235,10 @@ function answerRow(
 }
 
 /** The Übersicht's acts, offered here wherever the write takes them, though the Übersicht lists an answer only once due. */
-function actsOf(row: FLSpielbestaetigungEditorRow | undefined, name: Words, spiel: FLSpielJoinedAdmin): ReactElement | undefined {
+function actsOf(row: FLSpielbestaetigungEditorRow | undefined, name: Omit<Choice, "id">, spiel: FLSpielJoinedAdmin): ReactElement | undefined {
   if (row === undefined) return undefined;
   if (row.vorschlag_open !== null) return vorschlagActs(row.id, spiel, { vorschlag: row.vorschlag_open, reason: row.answer?.reason ?? null });
-  return row.enterable ? zusageAct([{ id: row.id, name }], spiel) : undefined;
+  return row.enterable ? zusageAct([{ id: row.id, ...name }], spiel) : undefined;
 }
 
 /** By each party's newest row, a closed one too, which still holds the answer or that it lapsed. */
@@ -255,7 +256,7 @@ function answerRows(view: FLSpieleAdminSingleResponse, closed: boolean): AnswerR
     // Nobody is asked any more in a finished season or about a match holding its result, so a party never asked shows no row.
     if ((closed || spiel.ergebnis !== null) && notAsked(row, spiel)) return [];
     const shown = answerRow(id, name, plaque, row, spiel, requestOn);
-    const acts = closed ? undefined : actsOf(row, name, spiel);
+    const acts = closed ? undefined : actsOf(row, plaque === null ? { label: name } : { label: { record: plaque }, spoken: name }, spiel);
     return [{ ...shown, ...(acts === undefined ? {} : { acts }) }];
   };
   // The rows are served newest first, so a party's first row is its newest.

@@ -16,20 +16,17 @@ import { DECLINED_CHIP, EXPIRED_CHIP } from "@/kit/stateChips";
 
 import { AppointmentDialog } from "./AppointmentDialog";
 
-import type { Copy, Words } from "@/core/copy";
+import type { Copy } from "@/core/copy";
 import type { FLOverviewFault, FLOverviewParty, FLOverviewRow, FLSpielJoinedAdmin } from "@/core/generated/client/types";
-import type { OpenParty } from "@/features/spielbestaetigungen/ZusageDialog";
 import type { CardActRowProps } from "@/kit/Card";
 import type { ChipProps } from "@/kit/Chip";
+import type { Choice } from "@/kit/FieldParts";
 import type { ReactElement } from "react";
 
 const WORDS = SERVER_COPY.overview;
 
 /** A club of the fixture by its id, `null` where the fixture no longer fields it. */
-function teamOf(spiel: FLSpielJoinedAdmin, teamId: string): Words | null {
-  const side = [spiel.team1, spiel.team2].find((team) => team?.team_id === teamId);
-  return side === undefined || side === null ? null : { record: side.name };
-}
+const teamOf = (spiel: FLSpielJoinedAdmin, teamId: string) => [spiel.team1, spiel.team2].find((team) => team?.team_id === teamId) ?? null;
 
 const appointmentOf = (date: string | null, time: string | null) => ({ day: dayOf(date), time: timeOf(time) });
 
@@ -77,7 +74,10 @@ function openOf(row: SpielRow): { chip?: ChipProps; line: Copy; acts?: ReactElem
   switch (row.kind) {
     case "spielbestaetigung_due":
     case "spielbestaetigung_overdue": {
-      const parties = row.parties.map((party): OpenParty => ({ id: party.spielbestaetigung_id, name: { record: party.name } }));
+      const parties = row.parties.map(({ spielbestaetigung_id: id, party, name }): Choice => {
+        if (party.kind === "schiedsrichter") return { id, label: COPY.shared.schiedsrichter };
+        return { id, label: { record: teamOf(spiel, party.team_id)?.shorthand ?? name }, spoken: { record: name } };
+      });
       const shown = owedOf(row.parties);
       const [first, ...rest] = parties;
       return first === undefined ? shown : { ...shown, acts: zusageAct([first, ...rest], spiel) };
@@ -87,7 +87,7 @@ function openOf(row: SpielRow): { chip?: ChipProps; line: Copy; acts?: ReactElem
       const proposed = appointmentOf(row.vorschlag.date, row.vorschlag.time);
       return {
         chip: DECLINED_CHIP,
-        line: WORDS.vorschlag(COPY.spielplan.when(proposed.day, proposed.time), team),
+        line: WORDS.vorschlag(COPY.spielplan.when(proposed.day, proposed.time), team && { record: team.name }),
         acts: vorschlagActs(row.spielbestaetigung_id, spiel, row),
       };
     }
