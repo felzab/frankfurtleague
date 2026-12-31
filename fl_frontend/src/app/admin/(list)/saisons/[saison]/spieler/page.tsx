@@ -33,10 +33,14 @@ const STATES = {
     label: COPY.shared.state.notReleased,
     holds: (row: FLSpielerAdminRow) => row.inactive_since === null && row.released_on === null,
   },
-  // Read before a squad is posted on Instagram.
+  // Both read before a squad is posted on Instagram.
   unnamedOnInstagram: {
     label: ADMIN_COPY.spieler.unnamedOnInstagram,
     holds: (row: FLSpielerAdminRow) => row.inactive_since === null && !row.instagram_name,
+  },
+  unpicturedOnInstagram: {
+    label: ADMIN_COPY.spieler.unpicturedOnInstagram,
+    holds: (row: FLSpielerAdminRow) => row.inactive_since === null && !row.instagram_media,
   },
   deregistered: { label: COPY.kader.deregistered, holds: (row: FLSpielerAdminRow) => row.inactive_since !== null },
 };

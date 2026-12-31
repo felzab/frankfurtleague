@@ -5440,12 +5440,13 @@ export interface FLSpieleSpielplanAdminResponse {
 }
 
 /**
- * One squad row as the Spieler list shows it: the person's name, whether Instagram may show it, and nothing else of them.
+ * One squad row as the Spieler list shows it: the person's name, whether Instagram may show it and their photos, nothing else of them.
  */
 export interface FLSpielerAdminRow {
   /** @minLength 1 */
   first_name: string;
   inactive_since: string | null;
+  instagram_media: boolean;
   instagram_name: boolean;
   is_nachnominiert: boolean;
   last_name: string | null;

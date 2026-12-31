@@ -635,8 +635,8 @@ rest is done, by the person or by whoever entered it on „Widerrufe“ or „L�
 consents you withdraw on „Deine Einträge“; those of somebody holding access only the owner enters.
 Only the person can give a consent again, and **nobody edits one by hand**.
 
-**Before a post on Instagram**, filter the season's „Spieler“ list by „Kein Name auf Instagram“.
-Nobody in it is named, and a face beside a name also needs „Fotos und Videos auf Instagram“.
+**Before a post on Instagram**, filter the season's „Spieler“ list twice. Name nobody in „Kein Name
+auf Instagram“, and show nobody in „Keine Fotos auf Instagram“.
 
 ### Deleting a person
 

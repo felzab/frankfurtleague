@@ -15211,7 +15211,7 @@
         "type": "object"
       },
       "FLSpielerAdminRow": {
-        "description": "One squad row as the Spieler list shows it: the person's name, whether Instagram may show it, and nothing else of them.",
+        "description": "One squad row as the Spieler list shows it: the person's name, whether Instagram may show it and their photos, nothing else of them.",
         "properties": {
           "first_name": {
             "minLength": 1,
@@ -15229,6 +15229,10 @@
               }
             ],
             "title": "Inactive Since"
+          },
+          "instagram_media": {
+            "title": "Instagram Media",
+            "type": "boolean"
           },
           "instagram_name": {
             "title": "Instagram Name",
@@ -15320,6 +15324,7 @@
           "inactive_since",
           "released_on",
           "instagram_name",
+          "instagram_media",
           "nummer_double"
         ],
         "title": "FLSpielerAdminRow",

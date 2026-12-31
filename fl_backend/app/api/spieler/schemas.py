@@ -121,7 +121,7 @@ class FLSaisonSpielerRow(Anchored):
 
 
 class FLSpielerAdminRow(BaseReadModel):
-    """One squad row as the Spieler list shows it: the person's name, whether Instagram may show it, and nothing else of them."""
+    """One squad row as the Spieler list shows it: the person's name, whether Instagram may show it and their photos, nothing else of them."""
 
     spieler_id: CustomObjectId
     first_name: CustomNonEmptyString
@@ -136,6 +136,7 @@ class FLSpielerAdminRow(BaseReadModel):
     inactive_since: CustomOptionalDateString
     released_on: CustomOptionalDateString
     instagram_name: bool
+    instagram_media: bool
     # Judged within the row's own squad: two clubs' number 7 are two shirts.
     nummer_double: bool
 

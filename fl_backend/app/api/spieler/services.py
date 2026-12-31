@@ -224,12 +224,12 @@ def joined_person(*more: str) -> tuple[Mapping[str, Any], ...]:
 def build_kader_pipeline(*, saison_id: str, team_id: CustomObjectId | None, for_the_administration: bool = False) -> list[Mapping[str, Any]]:
     """Every squad row of one season, of one team or of all, live and ausgetragen alike, with its person's two names whole.
 
-    The administration's also says whether the person's name may stand on Instagram, and nothing more of the person is read.
+    The administration's also says whether the person's name and photos may stand on Instagram, and nothing more of the person is read.
     """
 
     return [
         {"$match": {"saison_id": saison_id, **({} if team_id is None else {"team_id": team_id})}},
-        *joined_person("einwilligung.instagram_name"),
+        *joined_person("einwilligung.instagram_name", "einwilligung.instagram_media"),
         {
             "$project": {
                 "_id": 0,
@@ -245,7 +245,11 @@ def build_kader_pipeline(*, saison_id: str, team_id: CustomObjectId | None, for_
                 "inactive_since": 1,
                 "released_on": 1,
                 "version": 1,
-                **({"instagram_name": "$person.einwilligung.instagram_name"} if for_the_administration else {}),
+                **(
+                    {"instagram_name": "$person.einwilligung.instagram_name", "instagram_media": "$person.einwilligung.instagram_media"}
+                    if for_the_administration
+                    else {}
+                ),
             }
         },
         # The id last, so two pupils of one name keep one order between two reads.

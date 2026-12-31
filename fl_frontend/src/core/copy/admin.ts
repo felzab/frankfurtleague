@@ -366,6 +366,7 @@ export const ADMIN_COPY = catalogue({
     confirmedOn: labelOnDay(COPY.shared.state.confirmed),
     kaderEntry: "Kadereintrag",
     unnamedOnInstagram: "Kein Name auf Instagram",
+    unpicturedOnInstagram: "Keine Fotos auf Instagram",
   },
 
   administrators: {

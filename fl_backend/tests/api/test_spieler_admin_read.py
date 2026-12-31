@@ -6,7 +6,7 @@ import pytest
 from bson import ObjectId
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.api.spieler.admin_router import get_spieler_saison
+from app.api.spieler.admin_router import get_spieler_admin, get_spieler_saison
 from app.core.collections import Collection
 from tests.database import a_clean_database
 from tests.documents import rules_document, saison_document, saison_spieler_document, spieler_document
@@ -70,3 +70,16 @@ class TestTheEditor:
 
         assert (shared.kader.nummer_double, alone.kader.nummer_double) == (True, False)
         assert (shared.taken_rollen, alone.taken_rollen) == (["co_kapitaen"], [])
+
+
+@pytest.mark.db
+async def test_the_list_reads_each_instagram_answer_off_its_own_einwilligung(mongo_replica_set_url: str):
+    """Crossed, an administrator posts the photo of a pupil who allowed their name alone."""
+
+    async with on_a_league(mongo_replica_set_url) as database:
+        await database[Collection.SPIELER].update_one(
+            {"_id": ANNA_OID}, {"$set": {"einwilligung.instagram_name": True, "einwilligung.instagram_media": False}}
+        )
+        [anna] = (await get_spieler_admin(saison_id=SAISON_ID, db=database)).spieler
+
+    assert (anna.instagram_name, anna.instagram_media) == (True, False)
