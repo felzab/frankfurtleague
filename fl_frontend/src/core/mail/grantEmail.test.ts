@@ -45,6 +45,14 @@ describe("a grant notice", () => {
     expect(rendered({ change: "handover", stage: "completed" })).toContain(SERVER_COPY.mail.notYou.security);
   });
 
+  /* A button to a page without the entry looks right in the mail and leads the reader nowhere. */
+  it("links the administrators' page where it shows the reader what the mail tells", () => {
+    expect(built({}).button).toBeDefined();
+    expect(built({ change: "address", owner: true }).button).toBeDefined();
+    expect(built({ change: "address" }).button).toBeUndefined();
+    expect(built({ change: "address", owner: true, concerned: true }).button).toBeUndefined();
+  });
+
   /* The address came from the owner and may be mistyped, so this may be a stranger's first word from the league. A
      holder in office gets the same start, where the line's „reply and we delete your data“ is false. */
   it("carries the Art. 21 line and its „Nicht du?“ on the named address's copy of an addition's start alone", () => {

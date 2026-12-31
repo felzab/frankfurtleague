@@ -64,6 +64,8 @@ export function buildGrantEmail(data: FLGrantData, { origin }: MailOrigin): Mail
   const firstContact = data.change === "granted" && data.stage === "started" && concerned;
   const effectWords = firstContact ? WORDS.opensFrom : WORDS.effectiveFrom;
   const takesEffect: Paragraph[] = effectiveFrom === null ? [] : [[effectWords(effectiveFrom)]];
+  // A waiting change of an address stands on the page for the owner alone, and never one of their own.
+  const onThePage = data.stage === "started" && (data.change !== "address" || (owner && !concerned));
   const closing: Paragraph[] = firstContact ? [[WORDS.instruction]] : owner ? [] : [[NOT_YOU]];
 
   return {
@@ -71,6 +73,6 @@ export function buildGrantEmail(data: FLGrantData, { origin }: MailOrigin): Mail
     subjectLine: subjectOf(data),
     origin,
     paragraphs: [[concerned ? concernedLeadOf(data) : leadOf(data)], ...takesEffect, ...closing],
-    ...(data.stage === "started" ? { button: { label: WORDS.button, href: `${origin}${ROUTES.adminAdministrators.path()}` } } : {}),
+    ...(onThePage ? { button: { label: WORDS.button, href: `${origin}${ROUTES.adminAdministrators.path()}` } } : {}),
   };
 }
