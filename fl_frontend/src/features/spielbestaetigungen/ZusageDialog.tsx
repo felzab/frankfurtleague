@@ -4,9 +4,9 @@ import { useState } from "react";
 
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
-import { Segmented } from "@/kit/ChoiceButtons";
 import { Dialog } from "@/kit/Dialog";
 import { useLocked } from "@/kit/draftUnsaved";
+import { RadioGroup } from "@/kit/RadioGroup";
 import { TextField } from "@/kit/TextField";
 
 import type { ActionAnswer } from "@/core/action";
@@ -56,7 +56,7 @@ export function ZusageDialog({
       run={run}
       rules={rules}
       trigger={{ label: TITLE, ...(locked === undefined ? {} : { locked }) }}>
-      <Segmented
+      <RadioGroup
         label={WORDS.zusageFrom}
         name="id"
         choices={parties.map((party) => ({ id: party.id, label: party.name }))}
