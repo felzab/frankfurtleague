@@ -1,6 +1,6 @@
 import { textOf } from "@/core/copy";
 import { COPY } from "@/core/copy/shared";
-import { dayOf, formatDate } from "@/core/format";
+import { dayOf, formatDateLongWithWeekday } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { getSpielplan } from "@/features/saisons/queries";
 import { listedSaisonOf, resolveListedSaisonParam } from "@/features/saisons/resolvers";
@@ -28,17 +28,21 @@ async function readSpiele(params: Props["params"]) {
   return spieltage.flatMap((spieltag) => spieltag.spiele.toSorted(byAnpfiff).map((spiel) => ({ spiel, spieltag: nameOf(spieltag) })));
 }
 
-/** The date stands both as its card shows it and as a reader writes it, since a visitor may type either. */
+/**
+ * What a visitor may look a match up by, never the kick-off, whose figures would answer for a number. The date stands
+ * both as its card shows it and in full, since its weekday and its month may be typed as words.
+ */
 function wordsOf(spiel: FLSpielJoined, spieltag: Copy): string {
   const { team1, team2 } = sidesOf(spiel);
   return [
-    textOf(team1.name),
-    textOf(team2.name),
+    textOf(COPY.page.spiel(team1.name, team2.name)),
+    spiel.team1?.shorthand,
+    spiel.team2?.shorthand,
     textOf(COPY.shared.phase[spiel.saison_phase]),
     textOf(spieltag),
     spiel.spielort?.name,
-    whenOf(spiel),
-    spiel.date === null ? null : formatDate(dayOf(spiel.date)),
+    whenOf({ ...spiel, time: null }),
+    spiel.date === null ? null : formatDateLongWithWeekday(dayOf(spiel.date)),
     textOf(COPY.spielplan.number(spiel.spiel_nr)),
     spiel.schiedsrichter?.name,
   ]

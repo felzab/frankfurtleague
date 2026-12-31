@@ -75,6 +75,9 @@ describe("the Spielsuche's words", () => {
   it.each([
     ["the phase", "Gruppenphase", [pageOf(1), pageOf(2)]],
     ["a club standing on either side", GOETHE.name, [pageOf(1), pageOf(3)]],
+    ["its number, neither the year nor the hour answering for one", "Spiel 2", [pageOf(2)]],
+    ["its day and its month as a word", "1. Juni", [pageOf(4)]],
+    ["its date without the zeros", "1.6.", [pageOf(4)]],
     ["the matchday's name as the Spielplan's tab names it", "2. Spieltag", [pageOf(2)]],
   ])("find a match by %s", async (_by, typed, pages) => {
     expect(await found(typed)).toStrictEqual(pages);
