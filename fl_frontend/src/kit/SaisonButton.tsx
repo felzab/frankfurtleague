@@ -27,8 +27,8 @@ const trigger = tv({
     glyph: "",
   },
   variants: {
-    // Collapsed, the rail's glyph fades in over the box's 16-px inset, centred in the 72-px rail; the band holds one
-    // line, since the season's span does not fit beside the wordmark.
+    // Collapsed, the rail's glyph fades in over the box's 16-px inset, centred in the 72-px rail, the season's year under
+    // it and past both its edges; the band holds one line, since the season's span does not fit beside the wordmark.
     placement: {
       rail: {
         place: "px-3 pt-3 pb-1",
@@ -36,7 +36,7 @@ const trigger = tv({
         lines: railFade(),
         arrow: railFade({ class: "text-fg-muted" }),
         glyph:
-          "absolute inset-y-0 left-4 flex items-center text-fg-muted opacity-0 transition-opacity duration-(--motion-in) group-data-collapsed:opacity-100",
+          "absolute inset-y-0 left-4 grid w-4 place-content-center justify-items-center gap-0.5 text-fg-muted opacity-0 transition-opacity duration-(--motion-in) group-data-collapsed:opacity-100",
       },
       band: {
         place: "ms-auto shrink-0",
@@ -102,6 +102,11 @@ export function SaisonButton({ placement }: { placement: "rail" | "band" }) {
                     glyph="saison"
                     size={16}
                   />
+                  <span
+                    aria-hidden
+                    className="font-numeric text-xs text-fg">
+                    {shown}
+                  </span>
                 </span>
                 <span className={lines()}>
                   <span className={name()}>{COPY.shared.saisonName(shown)}</span>
