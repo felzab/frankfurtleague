@@ -152,31 +152,42 @@ export class TicketsNotCancelledError extends Error {
 export async function undrawWithTickets(saisonId: string, undraw: () => Promise<void>): Promise<void> {
   if (!ticketsConnected()) return undraw();
 
-  try {
-    await inLine(async () => {
-      let ofSaison: FLSpielAnnouncement[] = [];
+  await inLine(async () => {
+    const cancelled: FLSpielAnnouncement[] = [];
+    let events: readonly ShopEvent[] = [];
+    try {
       try {
         const { spiele } = await spieleGetAnnouncements();
-        ofSaison = spiele.filter((spiel) => spiel.saison_id === saisonId);
-        const events = ofSaison.length === 0 ? [] : await listShopEvents();
+        const ofSaison = spiele.filter((spiel) => spiel.saison_id === saisonId);
+        if (ofSaison.length > 0) events = await listShopEvents();
         for (const spiel of ofSaison) {
-          if (listedEvent(events, spiel.id) !== undefined) await say(spiel, { ...announcementOf(spiel), cancelled: true }, events);
+          if (listedEvent(events, spiel.id) === undefined) continue;
+          // Before the call, which may land though its answer is lost.
+          cancelled.push(spiel);
+          await say(spiel, { ...announcementOf(spiel), cancelled: true }, events);
         }
       } catch (error) {
         logger.error("tickets.cancel_failed", { failed: error });
         throw new TicketsNotCancelledError();
       }
-      try {
-        await undraw();
-      } catch (error) {
-        // A removal cut off may land yet, so what is sold again is left to the hourly pass: a match gone by then stays cancelled.
-        if (requestWriteMayStand()) for (const spiel of ofSaison) state.said.set(spiel.id, JSON.stringify(announcementOf(spiel)));
-        throw error;
-      }
+      await undraw();
+    } catch (error) {
+      // A removal cut off may land yet, so what is sold again is left to the hourly pass: a match gone by then stays cancelled.
+      if (requestWriteMayStand()) for (const spiel of cancelled) state.said.set(spiel.id, JSON.stringify(announcementOf(spiel)));
+      // These alone, since a restore's hold keeps every other match from being announced.
+      else passBehindTheResponse(() => sellAgain(cancelled, events));
+      throw error;
+    }
+  });
+}
+
+/** Announces as they stand the matches a refused removal had cancelled; what fails here the hourly pass says again. */
+async function sellAgain(cancelled: readonly FLSpielAnnouncement[], events: readonly ShopEvent[]): Promise<void> {
+  try {
+    await inLine(async () => {
+      for (const spiel of cancelled) await say(spiel, announcementOf(spiel), events);
     });
-  } catch (error) {
-    // Under a restore's hold too, since the cancellations went out under it.
-    passBehindTheResponse(catchUp);
-    throw error;
+  } catch (failed) {
+    logger.warn("tickets.announce_failed", { failed });
   }
 }

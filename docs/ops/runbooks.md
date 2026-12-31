@@ -951,8 +951,9 @@ are done, each explained below:
 8. **Re-enter the squad rows and registrations written since the snapshot.**
 9. **Re-run every grant and ban change made inside the window.**
 10. **Activate again each season whose activation the snapshot predates**, and where the site sells
-    tickets, call off again each match called off since the snapshot: the first pass after the hold
-    would put it on sale again.
+    tickets, enter again each match called off, moved or given another ground or opponent since the
+    snapshot: the first pass after the hold announces every match as the site then holds it, and
+    mails its buyers. StubPunch's own list of events still shows what was last announced.
 11. **Lift the hold**: delete the line from that `.env`, then run
     `docker compose up -d --wait --force-recreate frontend`.
 12. **Write to the clubs and referees the window reached.**
@@ -1899,8 +1900,9 @@ is announced without a start, and its sale stays closed. Nothing about a person 
 
 - **A match called off pays every online buyer back** two days later, unless it is put right on the
   site before. A match entered as called off after its kick-off waits in StubPunch for an
-  administrator's word, who is mailed. One entered more than two weeks after it is no longer told
-  there, so call it off in StubPunch too.
+  administrator's word, who is mailed, and so does one whose day was changed only after it. One
+  entered more than 13 days after its kick-off, or with its day emptied by then, may no longer be
+  told there, so call it off in StubPunch too.
 - **A match called off and played after all** gets a new ticket page once the refunds have begun,
   and the buyers of the old one have to buy again.
 - **A match with another opponent, day, hour or ground** mails its online buyers, who can return

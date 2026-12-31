@@ -274,11 +274,15 @@ describe("the Spielplan's removal", () => {
     settings.RESTORE_HOLD = hold;
     spiele = [spielOf(AHORN)];
     await runTicketPass();
+    look();
+    // Another season's match, which differs from what was last said: under a hold it is not to be announced.
+    spiele = [spielOf(AHORN), spielOf(BIRKE, { saison_id: "2028" })];
     await expect(undrawWithTickets("2027", () => Promise.reject(new Error("refused")))).rejects.toThrow("refused");
     expect(shop.events.get(AHORN)?.cancelled).toBe(true);
 
     await behindTheResponse();
     expect(shop.events.get(AHORN)?.cancelled).toBe(false);
+    expect(look()).toStrictEqual([AHORN, AHORN]);
   });
 });
 
