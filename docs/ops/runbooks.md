@@ -583,7 +583,8 @@ to a mailbox the old one never agreed to. So:
 1. **Make sure who is asking, by a way the league knows already**, never by answering the mail:
    - a pupil: a confirmed contact person of their team writes from their own confirmed address;
    - a referee: call the number on their record, or ask them at a match;
-   - a contact person: another confirmed one of the same team and season writes.
+   - a contact person: another confirmed one of the same team and season writes;
+   - an administrator: the owner calls them on a number the owner already has.
 
    None of these possible? Refuse, and say why.
 

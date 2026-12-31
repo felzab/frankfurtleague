@@ -34,6 +34,7 @@ export function StartFields({
         label={COPY.shared.addressChange.new}
         name="email"
         kind="email"
+        description={ADMIN_COPY.addressChange.askFirst}
       />
     </>
   );

@@ -429,6 +429,7 @@ export const ADMIN_COPY = catalogue({
     from: (moment: string) => `ab ${formatInstantShort(moment)}`,
     /** The typed address matching a listed row. */
     replaces: "Eine laufende Änderung wird ersetzt.",
+    askFirst: "Frag vorher auf anderem Weg nach.",
   },
 
   actionLog: {
