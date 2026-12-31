@@ -104,8 +104,8 @@ export default async function BewerbungenPage({ params, searchParams }: Props) {
           label: ROUTES.adminBewerbungen.title,
           rows: rows.map((row) => rowOf(row, saison, read.saison.status === "past")),
           empty: {
-            // A finished season takes no more applications, so one holding none never had any.
-            kind: state !== null || origin !== null ? "filter" : read.saison.status === "past" ? "unrecorded" : "none",
+            // Only a planned season takes applications, so any other holding none never had any.
+            kind: state !== null || origin !== null ? "filter" : read.saison.status !== "future" ? "unrecorded" : "none",
             plural: ROUTES.adminBewerbungen.title,
             glyph: "bewerbungen",
           },

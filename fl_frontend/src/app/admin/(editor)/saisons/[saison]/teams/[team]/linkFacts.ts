@@ -16,7 +16,7 @@ const LINK_WORDS = ADMIN_COPY.saison;
  */
 function linkStateOf({ skipped, invitation, paused, running }: FLTeamLinkState, status: FLSaisonStatus): Copy {
   if (skipped === "no_kontakt_block" || skipped === "no_confirmed_kontaktperson") return LINK_WORDS.noConfirmedAddress;
-  if (invitation === null) return LINK_WORDS.noLinkYet;
+  if (invitation === null) return LINK_WORDS.noLink;
   if (paused) return LINK_WORDS.registrierungPaused;
   if (!running && status === "active") return LINK_WORDS.noRegistrierungWindow;
   return invitation.sent_at === null ? COPY.shared.state.linkNotSent : LINK_WORDS.linkSentOn(dayOf(invitation.sent_at));

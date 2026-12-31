@@ -124,7 +124,7 @@ export default async function AddressChangesPage() {
           ...HEAD,
           label: ROUTES.adminAddressChanges.title,
           rows: changes.map((change) => rowOf(change, holder)),
-          empty: { kind: "none", plural: ROUTES.adminAddressChanges.title, glyph: "email" },
+          empty: { kind: "clear" },
         }}
       />
     </ListPage>

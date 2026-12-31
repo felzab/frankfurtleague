@@ -69,7 +69,7 @@ function waitingOf(row: FLInvitationLinkRow): ChipProps | null {
   if (row.skipped === "no_kontakt_block" || row.skipped === "no_confirmed_kontaktperson") {
     return { tone: "warn", label: WORDS.noConfirmedAddress };
   }
-  if (!row.has_link) return { tone: "warn", label: WORDS.noLinkYet };
+  if (!row.has_link) return { tone: "warn", label: WORDS.noLink };
   return row.sent_at === null ? NOT_SENT_CHIP : null;
 }
 

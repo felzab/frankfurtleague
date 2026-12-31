@@ -200,7 +200,7 @@ export const ADMIN_COPY = catalogue({
 
     /** A team's registration link as its row states it. */
     linkSentOn: (day: CalendarDay) => `${COPY.shared.state.linkSent} ${COPY.shared.onDay(day)}`,
-    noLinkYet: "Noch kein Link",
+    noLink: "Kein Link",
     noConfirmedAddress: "Keine bestätigte Adresse",
     /** Neither signatory seat is confirmed, so nobody agrees to a match or admits a pupil for the club. */
     noConfirmedSignatory: "Keine bestätigte Ansprechperson",
