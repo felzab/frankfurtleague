@@ -63,13 +63,15 @@ const recordRows = tv({
     row: `col-span-full grid grid-cols-subgrid items-start gap-y-3 p-4 ${stacked()} @2xl:gap-y-2`,
     // The cross shares the label's line, and from 42 rem the fields'.
     label: smallCaps({ class: "col-span-2 row-start-1 self-center @2xl:col-span-full" }),
-    lead: "col-start-1 row-start-2",
-    figure: "col-span-2 col-start-2 row-start-2 @2xl:col-span-1",
-    main: "col-span-full row-start-3 @2xl:col-span-1 @2xl:col-start-3 @2xl:row-start-2",
-    beside: "col-span-full row-start-4 @2xl:col-span-1 @2xl:col-start-4 @2xl:row-start-2",
+    // The lead and the figure take a line each on a very narrow phone and under enlarged text, where one line would break the
+    // lead's label.
+    lead: "@max-[19rem]:col-span-full",
+    figure: "col-span-2 @max-[19rem]:col-span-full @2xl:col-span-1",
+    main: "col-span-full @2xl:col-span-1",
+    beside: "col-span-full @2xl:col-span-1",
     // A line of its own at every width, under the row's first line from 42 rem, so the main field keeps the room a name
     // needs beside the lead and the figure, which a card's three colours would leave it too little of.
-    below: "col-span-full row-start-4 @2xl:col-span-4 @2xl:col-start-1 @2xl:row-start-3",
+    below: "col-span-full @2xl:col-span-4",
     // The cross ends with the fields' edge: its button, as wide as a control is tall, reaches past the edge by the
     // room it keeps around its 16-px glyph, 8 px with a mouse and 12 px on a touch screen.
     remove: "col-start-3 row-start-1 -me-2 justify-self-end @2xl:col-start-5 @2xl:row-start-2 pointer-coarse:-me-3",

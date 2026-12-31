@@ -113,7 +113,7 @@ export const actRow = tv({
     words: "col-start-1 grid min-w-0 gap-0.5",
     // Above a row's stretched link, so a press on an act does the act; beside the words from 32 rem, the least box that
     // holds a name and its chip beside the widest two acts.
-    acts: "relative z-10 col-start-1 row-start-2 mt-2 flex items-center gap-2 @lg:col-start-2 @lg:row-start-1 @lg:ms-3 @lg:mt-0",
+    acts: "relative z-10 col-start-1 row-start-2 mt-2 flex flex-wrap items-center gap-2 @lg:col-start-2 @lg:row-start-1 @lg:ms-3 @lg:mt-0",
     end: "col-start-2 row-start-1 ms-3 flex self-stretch @lg:col-start-3",
     line: "text-xs text-fg-muted",
   },
@@ -127,9 +127,12 @@ export const actRow = tv({
       true: { end: "row-span-2 @lg:row-span-1" },
     },
     // Side acts stand at the row's end beside the words at every width, as a chevron does, folding into one „⋯“ in a
-    // narrow box.
+    // narrow box; under the words where only enlarged text makes the box too narrow for both.
     sideActs: {
-      true: { frame: "grid-cols-[minmax(0,1fr)_auto]", acts: "col-start-2 row-start-1 ms-3 mt-0" },
+      true: {
+        frame: "grid-cols-[minmax(0,1fr)_auto]",
+        acts: "col-start-2 row-start-1 ms-3 mt-0 @max-[11rem]:col-start-1 @max-[11rem]:row-start-2 @max-[11rem]:ms-0 @max-[11rem]:mt-2",
+      },
     },
   },
 });

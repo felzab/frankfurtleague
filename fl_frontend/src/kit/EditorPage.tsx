@@ -93,7 +93,7 @@ function DangerRow({ act }: { act: DangerAct }) {
     );
   return (
     <div className={dangerRow()}>
-      <div className="grid min-w-0 flex-1 text-sm">
+      <div className="grid min-w-0 flex-1 basis-28 text-sm">
         <span className="font-semibold">{act.name}</span>
         {act.consequence !== undefined && <p className={dangerConsequence()}>{act.consequence}</p>}
       </div>

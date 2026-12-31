@@ -729,11 +729,14 @@ const back = tv({
   slots: {
     root: `-ms-2 flex h-10 min-w-0 items-center gap-1 overflow-hidden rounded-lg ps-1 pe-3 text-sm font-semibold whitespace-nowrap text-on-brand lg:group-data-collapsed:-ms-3 lg:group-data-collapsed:-me-3 lg:group-data-collapsed:ps-3 lg:group-data-collapsed:hover:bg-layer lg:group-data-collapsed:active:bg-layer ${hoverLook({ host: "link", answer: "underline" })}`,
     glyph: "flex shrink-0 justify-center lg:group-data-collapsed:w-6",
-    words: "transition-opacity duration-(--motion-in) lg:group-data-collapsed:opacity-0",
+    words: "transition-opacity duration-(--motion-in) lg:group-data-collapsed:opacity-0 @max-[10rem]:sr-only",
   },
 });
 
-/** „‹ Zurück“ in the band where the logo stands; in the collapsed rail the chevron stands alone and the tooltip names it. */
+/**
+ * „‹ Zurück“ in the band where the logo stands; the chevron stands alone in the collapsed rail, where the tooltip names
+ * it, and where enlarged text leaves the band no room for the word.
+ */
 export function BackControl({ href }: { href: Route }) {
   const { root, glyph, words } = back();
   return (

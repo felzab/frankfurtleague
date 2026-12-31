@@ -73,7 +73,7 @@ export const menuEntry = tv({
   variants: {
     size: {
       desktop: "h-8 text-sm",
-      phone: "h-10 text-base",
+      phone: "min-h-10 text-base",
     },
   },
 });

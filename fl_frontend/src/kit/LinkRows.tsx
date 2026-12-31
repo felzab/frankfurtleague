@@ -23,7 +23,7 @@ export function LinkRows({ rows }: { rows: readonly LinkRow[] }) {
         <div
           key={row.href}
           className={cardHover({
-            class: `relative flex ${rowHeight()} items-center gap-3 ${stacked()} px-4 py-2 text-base lg:text-sm`,
+            class: `relative flex ${rowHeight()} items-center gap-3 ${stacked()} px-4 py-2 text-base lg:text-sm @max-[11rem]:gap-1.5 @max-[11rem]:px-2`,
           })}>
           {/* The link stretches over the row, so the cut address's whole is the tooltip the row carries under the pointer. */}
           <CutRow>
@@ -36,7 +36,7 @@ export function LinkRows({ rows }: { rows: readonly LinkRow[] }) {
             <span className="flex min-w-0 flex-1 flex-col @lg:flex-row @lg:items-center @lg:gap-3">
               {/* The way's own short name keeps its line and its width; the address takes the rest of its own
                   line and is cut with „…“ where it is longer. */}
-              <CutHost className="shrink-0 font-medium whitespace-nowrap">
+              <CutHost className="shrink-0 font-medium @lg:whitespace-nowrap">
                 <Link
                   href={row.href}
                   placement="row"

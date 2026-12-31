@@ -22,12 +22,12 @@ const dim = tv({
  */
 const centredBox = tv({
   // The scroll padding keeps the label over a faulted box in sight and the page behind in place as a browser jumps to it.
-  base: "grid max-h-[calc(var(--visual-viewport-height)-2rem)] w-full scroll-pt-16 gap-6 overflow-y-auto rounded-xl bg-bg-overlay p-(--dialog-padding) text-fg shadow-dialog [--dialog-padding:var(--spacing-6)]",
+  base: "grid max-h-[calc(var(--visual-viewport-height)-2rem)] w-full scroll-pt-16 gap-6 overflow-y-auto rounded-xl bg-bg-overlay p-(--dialog-padding) enlarged-words text-fg shadow-dialog [--dialog-padding:var(--spacing-6)] @max-[17rem]:[--dialog-padding:var(--spacing-4)]",
 });
 
 const dialogBox = tv({
   slots: {
-    window: "sticky top-0 left-0 grid h-(--visual-viewport-height) w-full place-items-center",
+    window: "@container sticky top-0 left-0 grid h-(--visual-viewport-height) w-full place-items-center",
     box: "",
   },
   variants: {

@@ -205,11 +205,12 @@ const strip = tv({
     // Below `lg`, where a long title wraps, every part after the title stands centred on its first line rather than
     // on all its lines; the transparent hairline keeps the title centred as the strip's other parts are.
     head: "flex min-w-0 shrink-0 items-start gap-4 px-4 pt-4 [view-transition-name:title] max-lg:flex-wrap max-lg:gap-y-0 lg:sticky lg:top-0 lg:z-10 lg:h-(--rail-strip) lg:items-center lg:border-b lg:border-transparent lg:ps-8 lg:pe-8 lg:pt-0",
-    // On a phone it grows from nothing to its own width, so the head's wrap never moves the chips off the title's line.
-    heading: "min-w-0 font-heading tracking-display max-lg:max-w-max max-lg:flex-1",
+    // On a phone it grows from 6 rem to its own width, so the head's wrap moves the chips off the title's line only
+    // where enlarged text leaves the title less beside them.
+    heading: "min-w-0 font-heading tracking-display max-lg:max-w-max max-lg:flex-1 max-lg:basis-24",
     // The title, its first line lowered to the centre of the head's line where a control sets that line.
     first: "",
-    chips: "flex h-lh shrink-0 items-center gap-2",
+    chips: "flex min-h-lh max-w-full shrink-0 flex-wrap items-center gap-2",
     // On a phone a row of its own under the title, so the title keeps its chip beside it; the negative inset takes back
     // the link's own, lining its words up with the title's.
     link: "ms-auto flex shrink-0 max-lg:order-last max-lg:-ms-3 max-lg:basis-full",
@@ -229,15 +230,15 @@ const strip = tv({
         head: "max-lg:pointer-coarse:min-h-14",
         heading: "text-2xl",
         first: "max-lg:pointer-coarse:pt-1",
-        chips: "text-2xl max-lg:pointer-coarse:h-10",
+        chips: "text-2xl max-lg:pointer-coarse:min-h-10",
       },
       area: { heading: "text-xl", chips: "text-xl" },
     },
     // A control after the title is never shorter than the title's line, so one line of the head is the control's.
     controls: {
-      true: { chips: "h-8 pointer-coarse:h-10" },
+      true: { chips: "min-h-8 pointer-coarse:min-h-10" },
       // A link alone shares the title's line from `lg` only; below it the link stands on its own row.
-      link: { chips: "lg:h-8 lg:pointer-coarse:h-10" },
+      link: { chips: "lg:min-h-8 lg:pointer-coarse:min-h-10" },
     },
   },
   compoundVariants: [
@@ -335,9 +336,9 @@ export function RailPage({
         )}
       </header>
       <PageFade>
-        <div className="flex w-full min-w-0 flex-1 flex-col px-4 pt-4 pb-8 overflow-anchor-none lg:px-8 lg:pt-8 lg:pb-12">
+        <div className="@container flex w-full min-w-0 flex-1 flex-col px-4 pt-4 pb-8 overflow-anchor-none lg:px-8 lg:pt-8 lg:pb-12">
           <PageContent>
-            <div className="mx-auto flex w-full max-w-content min-w-0 flex-1 flex-col gap-6">{children}</div>
+            <div className="mx-auto flex w-full max-w-content min-w-0 flex-1 flex-col gap-6 enlarged-words">{children}</div>
           </PageContent>
         </div>
       </PageFade>

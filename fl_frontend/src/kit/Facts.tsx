@@ -47,9 +47,9 @@ const facts = tv({
         row: `${stacked()} px-3 py-2 @lg:odd:not-last:border-e @lg:odd:last:col-span-2 @lg:nth-2:border-t-0`,
       },
       // Inside a card or a pop-up, two pairs a row at every width, an odd last pair taking the whole row so that its value
-      // never wraps in half a phone's column beside nothing.
+      // never wraps in half a phone's column beside nothing; one a row where only enlarged text makes the box this narrow.
       free: {
-        list: "grid grid-cols-2 gap-x-4 gap-y-3",
+        list: "grid grid-cols-2 gap-x-4 gap-y-3 @max-[11rem]:flex @max-[11rem]:flex-col",
         row: "min-w-0 odd:last:col-span-2",
       },
     },

@@ -122,7 +122,7 @@ export function RouteDialog({ children }: { children: ReactNode }) {
  * running out to both of the dialog's edges through the padding the box declares, as the pop-up's band does.
  */
 const dialogDangerPart = tv({
-  base: "-mx-(--dialog-padding) flex items-center gap-3 justify-self-stretch border-y border-border px-(--dialog-padding) py-4",
+  base: "-mx-(--dialog-padding) flex flex-wrap items-center gap-3 justify-self-stretch border-y border-border px-(--dialog-padding) py-4",
 });
 
 /**
@@ -133,7 +133,7 @@ function DangerRow({ danger, isClosed, onDone }: { danger: DialogDanger; isClose
   const { onConfirm, ...question } = danger.confirm;
   return (
     <div className={dialogDangerPart()}>
-      <div className="grid min-w-0 flex-1 text-sm">
+      <div className="grid min-w-0 flex-1 basis-28 text-sm">
         <span className="font-semibold">{danger.name}</span>
         {question.consequence !== undefined && <p className={dangerConsequence()}>{question.consequence}</p>}
       </div>

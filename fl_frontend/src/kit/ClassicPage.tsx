@@ -10,8 +10,8 @@ const page = tv({
   slots: {
     // At least the first screen under the classic header, so the footer starts just below the screen, the gutter
     // standing here so that the column's width is its content's.
-    main: "flex min-h-[calc(100dvh-var(--classic-header))] w-full flex-1 flex-col px-4 py-8 overflow-anchor-none lg:py-12",
-    column: "mx-auto flex w-full flex-1 flex-col gap-6",
+    main: "@container flex min-h-[calc(100dvh-var(--classic-header))] w-full flex-1 flex-col px-4 py-8 overflow-anchor-none lg:py-12",
+    column: "mx-auto flex w-full flex-1 flex-col gap-6 enlarged-words",
   },
   variants: {
     width: {

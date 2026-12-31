@@ -104,7 +104,7 @@ const item = tv({
 });
 
 const foot = tv({
-  base: "mt-1 flex items-center justify-between gap-3 border-t border-border px-3",
+  base: "mt-1 flex flex-wrap items-center justify-between gap-3 border-t border-border px-3",
   variants: {
     size: {
       desktop: "pt-2 pb-1 text-sm",
@@ -144,7 +144,7 @@ function Entry({
         </span>
       )}
       {detail === undefined ? (
-        <span className="min-w-0 truncate">{label}</span>
+        <span className="min-w-0 truncate @max-[17rem]:whitespace-normal">{label}</span>
       ) : (
         // React Aria's two text slots: the entry is named by its label and described by its detail.
         <span className="grid min-w-0 py-1 leading-tight">

@@ -66,6 +66,20 @@
   }
 }
 
+/* A page's words where only text a visitor's browser enlarges makes the box around them this narrow: a word breaks at a
+   syllable, or inside itself where the browser finds none, rather than push its box off the screen. A link to a mail
+   address takes no hyphen, which would read as part of the address. */
+@utility enlarged-words {
+  @container (width < 17rem) {
+    overflow-wrap: anywhere;
+    hyphens: auto;
+
+    a[href^="mailto:"] {
+      hyphens: none;
+    }
+  }
+}
+
 @theme {
   --font-heading: var(--font-anton), ui-sans-serif, system-ui;
   --font-primary: var(--font-raleway), ui-sans-serif, system-ui;

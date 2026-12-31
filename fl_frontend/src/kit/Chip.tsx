@@ -3,7 +3,7 @@ import { tv } from "./tv";
 import type { Copy } from "@/core/copy";
 
 const chip = tv({
-  base: "inline-flex h-5 shrink-0 items-center rounded-md px-2 text-xs font-medium whitespace-nowrap",
+  base: "inline-flex h-5 shrink-0 items-center rounded-md px-2 text-xs font-medium whitespace-nowrap @max-[14rem]:h-auto @max-[14rem]:min-h-5 @max-[14rem]:max-w-full @max-[14rem]:whitespace-normal",
   variants: {
     // Each hue on its own opaque tint, a pair the contrast rule measures, so the ground beneath the chip never reaches
     // its word.

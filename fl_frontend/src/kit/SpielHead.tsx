@@ -52,7 +52,7 @@ export type SpielHeadProps = {
 const head = tv({
   extend: sideMarks,
   slots: {
-    root: `grid justify-items-center gap-4 ${headGround()} p-6`,
+    root: `@container grid justify-items-center gap-4 ${headGround()} p-6`,
     eyebrow: "text-xs font-medium text-fg-muted",
     side: "grid min-w-0 justify-items-center gap-2 text-center",
     // Cut with „…“ where the side's third of the head is too narrow, as a phone's is for a long name.
@@ -140,7 +140,8 @@ export function SpielHead({
   return (
     <div className={style.root()}>
       <span className={style.eyebrow()}>{eyebrow}</span>
-      <div className="grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-3">
+      {/* The sides stand over and under the score where enlarged text leaves them no room beside it. */}
+      <div className="grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-3 @max-[11rem]:grid-cols-1">
         <Side
           side={team1}
           score={score}

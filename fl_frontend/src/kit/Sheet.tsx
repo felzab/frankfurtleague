@@ -16,8 +16,8 @@ import type { ReactElement, ReactNode } from "react";
 
 const sheet = tv({
   slots: {
-    root: "flex max-h-[92%] w-full flex-col overflow-clip rounded-t-xl bg-bg-overlay text-base text-fg shadow-dialog",
-    content: "box-border h-full min-h-0",
+    root: "@container flex max-h-[92%] w-full flex-col overflow-clip rounded-t-xl bg-bg-overlay text-base text-fg shadow-dialog",
+    content: "box-border h-full min-h-0 enlarged-words",
   },
   variants: {
     belowTrigger: {

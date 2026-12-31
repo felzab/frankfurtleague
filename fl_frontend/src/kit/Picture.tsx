@@ -18,7 +18,7 @@ export const pictureFrame = tv({
     size: {
       24: "size-6",
       32: "size-8",
-      40: "size-10",
+      40: "aspect-square w-10 max-w-full",
       64: "size-16",
       96: "size-24",
       // Uncut, since an administrator judges the whole picture.

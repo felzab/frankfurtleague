@@ -165,7 +165,7 @@ export function Pitch({
 
 /** A spot's or a mark's box: its circle over its name, as wide as its cell. */
 export const markLook = tv({
-  base: "grid min-h-16 w-full min-w-0 content-center justify-items-center gap-1 rounded-lg py-0.5",
+  base: "grid min-h-16 w-full min-w-0 grid-cols-[minmax(0,1fr)] content-center justify-items-center gap-1 rounded-lg py-0.5",
   variants: {
     ground: { pitch: "text-on-brand", card: "text-fg" },
     // A spot that opens its list: the pointing hand and the one hover layer, kept while its list stands.
@@ -212,7 +212,7 @@ export function MarkRow({
 
 const face = tv({
   slots: {
-    disc: "relative flex shrink-0 items-center justify-center rounded-full font-numeric leading-none font-semibold",
+    disc: "relative flex aspect-square max-w-full shrink-0 items-center justify-center rounded-full font-numeric leading-none font-semibold",
     armband:
       "absolute -end-1 -bottom-0.5 flex h-4 min-w-4 items-center justify-center rounded-sm px-0.5 font-numeric text-2xs leading-none font-bold",
     // Opposite the armband, so a captain's issue shows beside it.
@@ -229,7 +229,7 @@ const face = tv({
       },
       card: { disc: "bg-bg-muted", armband: "bg-brand-solid text-on-brand" },
     },
-    size: { 32: { disc: "size-8 text-sm" }, 40: { disc: "size-10 text-base" } },
+    size: { 32: { disc: "w-8 text-sm" }, 40: { disc: "w-10 text-base" } },
     free: { true: { disc: "border-[1.5px] border-dashed" } },
     // A pupil the Trainer must act on: the danger ring beside the warning glyph, so colour never says it alone.
     issue: { true: { disc: "border-2 border-danger" } },

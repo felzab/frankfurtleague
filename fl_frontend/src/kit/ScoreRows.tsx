@@ -52,7 +52,7 @@ const scoreRows = tv({
     // roots dissolve into it, so a field's frame takes the first line and its message line the second.
     row: "col-span-full grid grid-cols-subgrid gap-y-1 py-1",
     head: smallCaps({ class: "text-center" }),
-    side: "col-start-1 row-start-1 flex h-8 min-w-0 items-center gap-2 pointer-coarse:h-10",
+    side: "@container col-start-1 row-start-1 flex h-8 min-w-0 items-center gap-2 pointer-coarse:h-10",
     // The club's name and its goal fields' lock mark as one part of the side, so the side's gap stands before the name and
     // the mark stands at its own distance after it, as after a field's label.
     named: "flex min-w-0 items-baseline",
@@ -79,6 +79,8 @@ const scoreRows = tv({
       1: { root: "grid-cols-[minmax(0,1fr)_auto]", figure: "justify-end pe-0" },
       2: { root: "grid-cols-[minmax(0,1fr)_auto_auto]" },
     },
+    // Under enlarged text the plaque alone names a club its row leaves no room to write out.
+    plaques: { true: { name: "@max-[5rem]:hidden" } },
     place: {
       head: { row: "row-start-1" },
       0: { row: "row-start-2" },
@@ -130,10 +132,10 @@ export function ScoreRows({
   // The winner stays beside what the score sets off, since it is the one check against figures typed the wrong way round.
   const said = outcome === null ? shown : COPY.shared.line([outcome.text, shown ?? null]);
   const tone = shown !== undefined ? "warn" : outcome === null ? "none" : HUE[outcome.tone];
-  const slots = scoreRows({ tone, columns: elfmeterschiessen === null ? 1 : 2 });
-  const lineId = `${id}-line`;
   // A plaque on both sides or on neither, so the two names start at one edge.
   const plaques = sides[0].plaque !== null && sides[1].plaque !== null;
+  const slots = scoreRows({ tone, columns: elfmeterschiessen === null ? 1 : 2, plaques });
+  const lineId = `${id}-line`;
   // The shoot-out's column is marked at its head; the goals' column often has none, so each goal field is marked after
   // the club naming its row.
   const elfmeterschiessenLock = useFieldLock(elfmeterschiessen?.isLocked ?? false);

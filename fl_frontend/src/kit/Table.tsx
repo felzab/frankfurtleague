@@ -234,7 +234,7 @@ const table = tv({
     stack: {
       true: {
         headRow: "@max-2xl:border-b-0",
-        head: "@max-2xl:sr-only",
+        head: "@max-2xl:sr-only @max-2xl:min-w-0",
         row: "@max-2xl:grid @max-2xl:grid-cols-1 @max-2xl:gap-1 @max-2xl:px-3 @max-2xl:py-3",
         name: "@max-2xl:col-start-1 @max-2xl:w-auto @max-2xl:px-0 @max-2xl:py-0",
         // Words wrapping rather than cut, a long address breaking anywhere rather than widening the row.

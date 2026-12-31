@@ -8,7 +8,7 @@ import type { RecordText } from "@/core/copy";
  * An address wraps rather than being cut, since a touch reaches no tooltip, by `anywhere` rather than `break-word`,
  * which holds an inline-block part at its longest so that the part would widen the box.
  */
-export const addressWords = tv({ base: "min-w-0 wrap-anywhere" });
+export const addressWords = tv({ base: "min-w-0 wrap-anywhere hyphens-none" });
 
 /** Marked rather than read off its words, since a club's name may hold an „@“ and a „.“ as well. */
 export type AddressText = RecordText & { readonly address: true };

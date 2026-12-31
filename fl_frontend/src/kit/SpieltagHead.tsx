@@ -7,7 +7,7 @@ import type { ReactElement } from "react";
  */
 export function SpieltagHead({ dates, act }: { /** The matchday's span, „14.–16.03.2027“. */ dates: Copy; act: ReactElement }) {
   return (
-    <div className="flex items-center justify-between gap-3">
+    <div className="flex flex-wrap items-center justify-between gap-3">
       <p className="text-sm text-fg-muted">{dates}</p>
       {act}
     </div>

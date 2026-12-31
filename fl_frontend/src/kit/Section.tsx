@@ -48,9 +48,9 @@ export const editorHead = tv({ base: "grid gap-1 text-sm text-fg-muted" });
 
 /**
  * The lock line's place, one line tall whatever it holds, so the first box stands at one place on every editor; its
- * words fit a 360-px phone, and the cut with „…“ only guards a larger font.
+ * words fit a 360-px phone, and take further lines there under enlarged text.
  */
-export const lockSlot = tv({ base: "h-5 truncate" });
+export const lockSlot = tv({ base: "h-5 truncate @max-[17rem]:h-auto @max-[17rem]:min-h-5 @max-[17rem]:whitespace-normal" });
 
 /**
  * A hairline across the box's whole width between two parts of a section that one title holds, such as a match's
@@ -61,7 +61,7 @@ export function SectionRule() {
 }
 
 /** One flat row of an editor's danger box. */
-export const dangerRow = tv({ base: `flex ${rowHeight()} items-center gap-3 px-4 py-2 ${stacked()}` });
+export const dangerRow = tv({ base: `flex ${rowHeight()} flex-wrap items-center gap-3 px-4 py-2 ${stacked()}` });
 
 /**
  * A form's or a settings page's group of fields under its title; an editor's danger box is one too, the one place its

@@ -8,7 +8,7 @@ export const fieldRoot = tv({ base: "group flex w-full min-w-0 flex-col gap-1.5"
  * The one rhythm of a form's fields, 16 px from one to the next, which is the whole space between two fields, since no
  * line is reserved under a field.
  */
-export const fieldStack = tv({ base: "grid w-full min-w-0 justify-items-start gap-4" });
+export const fieldStack = tv({ base: "grid w-full min-w-0 grid-cols-[minmax(0,1fr)] justify-items-start gap-4" });
 
 export const fieldLabel = tv({ base: "self-start text-sm font-medium text-fg" });
 
@@ -66,13 +66,14 @@ export const dangerConsequence = tv({ base: "text-xs wrap-anywhere text-fg-muted
  */
 export const fieldFrame = tv({
   // A read-only field keeps its text colour, since its value is the record's own data to read; the hover is React
-  // Aria's `data-hovered`, which a touch never sets.
-  base: "rounded-lg bg-transparent text-sm text-fg inset-ring inset-ring-border-control transition-[color,outline-color,box-shadow] duration-(--motion-state) group-data-invalid:inset-ring-danger group-data-readonly:cursor-default group-data-readonly:inset-ring-border data-disabled:opacity-50 not-group-data-disabled:not-group-data-invalid:not-group-data-readonly:data-hovered:inset-ring-fg-muted data-invalid:inset-ring-danger pointer-coarse:text-base",
+  // Aria's `data-hovered`, which a touch never sets. Under enlarged text a touch screen takes the smaller
+  // size too, never under the 16 px iOS zooms in below, so that a date fits its field.
+  base: "rounded-lg bg-transparent text-sm text-fg inset-ring inset-ring-border-control transition-[color,outline-color,box-shadow] duration-(--motion-state) group-data-invalid:inset-ring-danger group-data-readonly:cursor-default group-data-readonly:inset-ring-border data-disabled:opacity-50 not-group-data-disabled:not-group-data-invalid:not-group-data-readonly:data-hovered:inset-ring-fg-muted data-invalid:inset-ring-danger pointer-coarse:text-base pointer-coarse:@max-[17rem]:text-[length:max(16px,var(--text-sm))]",
   variants: {
     // A field's width says what it holds, since a person reads the length of a field as the length of its answer.
     width: {
       // As wide as its value, by `holds`, at every screen width.
-      short: "h-8 pointer-coarse:h-10",
+      short: "h-8 max-w-full pointer-coarse:h-10",
       // One width for every value whose length varies, which a narrower column cuts to its own.
       standard: "h-8 w-full max-w-field pointer-coarse:h-10",
       // Free text: its box's whole width, at four lines.
@@ -139,7 +140,7 @@ export const fieldSignifier = tv({ base: "text-fg-muted group-data-readonly:opac
 /** The button at a field's end, a date's calendar or a combo box's arrow. */
 export const fieldButton = tv({
   extend: fieldSignifier,
-  base: `flex h-full w-8 shrink-0 items-center justify-center transition-colors duration-(--motion-state) pointer-coarse:w-10 ${hoverLook({ host: "aria", answer: "full" })}`,
+  base: `flex h-full w-8 shrink-0 items-center justify-center transition-colors duration-(--motion-state) @max-[17rem]:w-6 pointer-coarse:w-10 pointer-coarse:@max-[17rem]:w-6 ${hoverLook({ host: "aria", answer: "full" })}`,
 });
 
 /** A calendar's way to the month before or after: a control of its own size, since the calendar's head has no height to fill. */
@@ -189,10 +190,11 @@ export const calendarHead = tv({ base: "pb-1 text-xs font-medium text-fg-muted" 
 
 /**
  * A day in a date's calendar, which React Aria's calendar focuses by the keys alone and marks `data-hovered` under the
- * pointer, so the pointer lays the one hover layer on a day as the keys' focus does.
+ * pointer, so the pointer lays the one hover layer on a day as the keys' focus does; seven days never pass a phone's
+ * width, whatever its text size.
  */
 export const calendarCell = tv({
-  base: `flex size-8 cursor-pointer items-center justify-center rounded-md font-numeric text-sm transition-colors duration-(--motion-state) data-disabled:cursor-default data-disabled:opacity-50 data-outside-month:text-fg-muted data-selected:bg-fg data-selected:text-bg pointer-coarse:size-10 ${hoverLook({ host: "aria" })}`,
+  base: `flex size-8 cursor-pointer items-center justify-center rounded-md font-numeric text-sm transition-colors duration-(--motion-state) data-disabled:cursor-default data-disabled:opacity-50 data-outside-month:text-fg-muted data-selected:bg-fg data-selected:text-bg pointer-coarse:size-[min(2.5rem,(100vw-2.5rem)/7)] ${hoverLook({ host: "aria" })}`,
 });
 
 /**
@@ -317,9 +319,9 @@ export const choiceGroup = tv({
   variants: {
     kind: {
       // Never wraps, since a wrapped segment would stand outside its frame's one line, over what follows; a box narrower
-      // than its words cuts each segment's words with „…“.
+      // than its words cuts each segment's words with „…“. Under enlarged text the frame grows with its lines instead.
       segmented:
-        "inline-flex h-8 max-w-full self-start rounded-lg border border-border-control bg-transparent p-0.5 group-data-invalid:border-danger pointer-coarse:h-10",
+        "inline-flex h-8 max-w-full self-start rounded-lg border border-border-control bg-transparent p-0.5 group-data-invalid:border-danger @max-[17rem]:h-auto @max-[17rem]:flex-wrap pointer-coarse:h-10 pointer-coarse:@max-[17rem]:h-auto",
       // A refused choice edges each box not chosen in red, a chosen one keeping its mark; each box is the button inside
       // its answer's field, two levels down.
       boxes: "flex-wrap gap-2 group-data-invalid:*:*:not-data-selected:border-danger",
@@ -334,7 +336,7 @@ export const choiceButton = tv({
     kind: {
       // Drawn inside its frame's inset and edge, its press target reaching over both to the frame's whole 32 or 40 px,
       // the kit's control height WCAG 2.5.8's target size asks on a touch screen.
-      segmented: `relative h-full rounded-md border border-transparent before:absolute before:-inset-x-px before:-inset-y-1 data-selected:border-border-control data-selected:bg-bg-muted ${hoverLook({ host: "aria" })}`,
+      segmented: `relative h-full rounded-md border border-transparent before:absolute before:-inset-x-px before:-inset-y-1 data-selected:border-border-control data-selected:bg-bg-muted @max-[17rem]:h-auto @max-[17rem]:min-h-8 @max-[17rem]:grow ${hoverLook({ host: "aria" })}`,
       boxes: `h-8 min-w-16 rounded-lg border border-border-control bg-transparent px-3 data-selected:border-brand data-selected:bg-brand/12 pointer-coarse:h-10 ${hoverLook({ host: "aria" })}`,
     },
     // A segment holds words at the boxes' width, or a glyph alone, as wide as a control is tall, muted until chosen.
