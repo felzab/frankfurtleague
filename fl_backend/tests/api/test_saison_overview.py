@@ -110,7 +110,7 @@ SPIELE = {
     OPEN_SIDE: spiel(OPEN_SIDE, "2026-03-29", saison_phase="halbfinale", team1=None),
     # One club fielded twice on one matchday: the smallest stored fault, reported on both fixtures.
     CLASH_FIRST: spiel(CLASH_FIRST, "2026-04-01", spieltag_id=CLASH_SPIELTAG, time="10:00:00"),
-    CLASH_SECOND: spiel(CLASH_SECOND, "2026-04-01", spieltag_id=CLASH_SPIELTAG, time="18:00:00", team2=_side(PICKED)),
+    CLASH_SECOND: spiel(CLASH_SECOND, "2026-04-01", spieltag_id=CLASH_SPIELTAG, time="18:00:00", team2=_side(PICKED), schiedsrichter=None),
     CALLED_OFF: spiel(CALLED_OFF, None, sonderereignis="ausgefallen"),
     STRUCK_OUT: spiel(STRUCK_OUT, None, sonderereignis="annulliert"),
     OTHER_SAISONS: spiel(OTHER_SAISONS, None, saison_id=OTHER_SAISON),
@@ -274,6 +274,7 @@ class TestEachKindLandsOnItsCard:
                 ("schiedsrichter_missing", DECLINED),
                 ("team_missing", OPEN_SIDE),
                 ("bracket_fault", CLASH_FIRST),
+                # Its referee missing too, which waits for the fault.
                 ("bracket_fault", CLASH_SECOND),
                 # Undated, so last; lacking its slot, its ground and its referee, it stands once, for the first of them.
                 ("appointment_missing", UNDATED),

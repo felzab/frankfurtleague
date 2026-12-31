@@ -91,11 +91,12 @@ CARD_OF: Final[Mapping[FLOverviewKind, FLOverviewCardName]] = {
     "kader_waiting": "teams",
     "spielplan_missing": "dates",
     "vorschlag_open": "dates",
+    # A fault before a booking missing: its repair can move the fixture or change its clubs, so a booking made first may go again.
+    "bracket_fault": "dates",
     "appointment_missing": "dates",
     "spielort_missing": "dates",
     "schiedsrichter_missing": "dates",
     "team_missing": "dates",
-    "bracket_fault": "dates",
     "called_off": "dates",
     "bewerbung": "bewerbungen",
 }
