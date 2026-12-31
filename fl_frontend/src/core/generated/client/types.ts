@@ -1817,6 +1817,8 @@ export interface FLBewerbungSingleResponse {
   seats_asked: number;
   seats_confirmed: number;
   shorthand: string | null;
+  undeliverable: boolean;
+  unmailed: boolean;
 }
 
 export interface FLBewerbungTrikotPayload {

@@ -9,7 +9,7 @@ import { ROUTES } from "@/core/routes";
 import { AcceptFields } from "@/features/bewerbungen/AcceptFields";
 import { getBewerbungById } from "@/features/bewerbungen/queries";
 import { seatsOf } from "@/features/bewerbungen/seats";
-import { standingChipOf, standingOf, TEAM_DOUBLE } from "@/features/bewerbungen/standing";
+import { bewerbungChipOf, standingOf, TEAM_DOUBLE } from "@/features/bewerbungen/standing";
 import { SeatActs } from "@/features/teams/SeatActs";
 import { seatRow } from "@/features/teams/seatRow";
 import { KONTAKT_SEATS, trikotFarbeLabel } from "@/features/teams/team";
@@ -222,7 +222,10 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
   return {
     title: { record: name },
     // A Dublette takes the flag beside the chip here, so the chip keeps what else the list's would say.
-    chip: standingChipOf({ ...stands, objected, duplicate: false }),
+    chip: bewerbungChipOf(
+      { ...stands, objected, duplicate: false, unmailed: read.unmailed, undeliverable: read.undeliverable },
+      read.saison.status === "past",
+    ),
     flag: read.duplicate ? TEAM_DOUBLE : undefined,
     groups: [
       { title: COPY.shared.bewerbung, kind: "facts", facts: bewerbungFacts(read) },

@@ -1,6 +1,6 @@
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
-import { DECLINED_CHIP, OBJECTED_CHIP } from "@/kit/stateChips";
+import { DECLINED_CHIP, NOT_SENT_CHIP, OBJECTED_CHIP, outOfPlayChip } from "@/kit/stateChips";
 
 import type { FLBewerbungStatus } from "@/core/generated/client/types";
 import type { ChipProps } from "@/kit/Chip";
@@ -30,6 +30,21 @@ export const standingChipOf = (row: {
   duplicate: boolean;
   objected: boolean;
 }): ChipProps => (row.duplicate ? TEAM_DOUBLE : row.objected ? OBJECTED_CHIP : STANDING_CHIP[standingOf(row)]);
+
+const UNDELIVERABLE_CHIP: ChipProps = { tone: "danger", label: ADMIN_COPY.delivery.undeliverable };
+
+/**
+ * An application's one chip in the list and on its page: a seat never mailed, then one no mail reaches, come first,
+ * since the application goes on its day unless a link is sent or the address corrected.
+ */
+export function bewerbungChipOf(
+  row: Parameters<typeof standingChipOf>[0] & { unmailed: boolean; undeliverable: boolean },
+  past: boolean,
+): ChipProps {
+  const unreached = row.unmailed ? NOT_SENT_CHIP : row.undeliverable ? UNDELIVERABLE_CHIP : null;
+  if (unreached !== null) return past ? outOfPlayChip(unreached) : unreached;
+  return standingChipOf(row);
+}
 
 export function standingOf({
   status,

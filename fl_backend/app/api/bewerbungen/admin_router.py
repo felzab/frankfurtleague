@@ -36,6 +36,8 @@ from app.api.bewerbungen.services import (
     find_seat_kontakt_refusal,
     find_seat_write_refusal,
     find_triage_refusal,
+    holds_an_unmailed_seat,
+    holds_an_unreachable_seat,
     is_duplicate,
     lapses_on,
     mailed_seats,
@@ -210,6 +212,8 @@ async def get_bewerbung(bewerbung_id: CustomObjectId, db: ReadDb, today: GermanD
             status=bewerbung_raw["status"], kontakte=bewerbung_raw.get("kontakte"), confirmations=bewerbung_raw.get("confirmations")
         ),
         duplicate=is_duplicate(row=bewerbung_raw, doubled=teams),
+        unmailed=holds_an_unmailed_seat(row=bewerbung_raw),
+        undeliverable=holds_an_unreachable_seat(row=bewerbung_raw, states=states),
         saison=offer,
     )
 

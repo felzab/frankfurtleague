@@ -4088,6 +4088,14 @@
               }
             ],
             "title": "Shorthand"
+          },
+          "undeliverable": {
+            "title": "Undeliverable",
+            "type": "boolean"
+          },
+          "unmailed": {
+            "title": "Unmailed",
+            "type": "boolean"
           }
         },
         "required": [
@@ -4099,6 +4107,8 @@
           "seats_asked",
           "lapses_on",
           "duplicate",
+          "unmailed",
+          "undeliverable",
           "saison"
         ],
         "title": "FLBewerbungSingleResponse",

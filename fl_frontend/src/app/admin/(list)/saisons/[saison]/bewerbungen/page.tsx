@@ -6,18 +6,16 @@ import { dayOf, formatDate } from "@/core/format";
 import { ROUTES } from "@/core/routes";
 import { SERVER_COPY } from "@/core/serverCopy";
 import { getBewerbungenOfSaison } from "@/features/bewerbungen/queries";
-import { STANDING_CHIP, standingChipOf, standingOf } from "@/features/bewerbungen/standing";
+import { bewerbungChipOf, STANDING_CHIP, standingOf } from "@/features/bewerbungen/standing";
 import { filterValue } from "@/kit/filterValue";
 import { ListPage } from "@/kit/ListPage";
 import { ListTable } from "@/kit/ListTable";
-import { NOT_SENT_CHIP, outOfPlayChip } from "@/kit/stateChips";
 import { pageMetadata } from "@/shared/utils/metadata";
 import { metadataFor } from "@/shared/utils/notFoundMetadata";
 
 import type { Copy } from "@/core/copy";
 import type { FLBewerbungListRow } from "@/core/generated/client/types";
 import type { Standing } from "@/features/bewerbungen/standing";
-import type { ChipProps } from "@/kit/Chip";
 import type { TableHead, TableRow } from "@/kit/Table";
 import type { Metadata } from "next";
 
@@ -49,24 +47,12 @@ const ORIGIN_OPTIONS = [
   { id: "existing", label: WORDS.existingTeam },
 ] as const;
 
-const UNDELIVERABLE_CHIP: ChipProps = { tone: "danger", label: ADMIN_COPY.delivery.undeliverable };
-
-/**
- * A seat never mailed, then one no mail reaches, come first, since the application goes on its day unless a link is sent
- * or the address corrected.
- */
-function chipOf(row: FLBewerbungListRow, past: boolean): ChipProps {
-  const unreached = row.unmailed ? NOT_SENT_CHIP : row.undeliverable ? UNDELIVERABLE_CHIP : null;
-  if (unreached !== null) return past ? outOfPlayChip(unreached) : unreached;
-  return standingChipOf(row);
-}
-
 function rowOf(row: FLBewerbungListRow, saison: string, past: boolean): TableRow {
   return {
     id: row.id,
     name: { record: row.name },
     href: ROUTES.adminBewerbung.path(saison, row.id),
-    chip: chipOf(row, past),
+    chip: bewerbungChipOf(row, past),
     cells: {
       received: { record: formatDate(dayOf(row.submitted_at)) },
       seats: COPY.shared.ofTotal(row.seats_confirmed, row.seats_asked),

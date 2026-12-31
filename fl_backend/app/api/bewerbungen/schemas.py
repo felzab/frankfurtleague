@@ -300,6 +300,9 @@ class FLBewerbungSingleResponse(BaseReadModel):
     lapses_on: CustomDateString | None
     # Whether this open application and another one for the season name the same club (`Dublette`).
     duplicate: bool
+    # As the season's list says of it, so both name what the application waits on alike.
+    unmailed: bool
+    undeliverable: bool
     saison: FLBewerbungEntryOffer
 
 

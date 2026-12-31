@@ -70,6 +70,8 @@ function readOf({ duplicate }: { duplicate: boolean }) {
     seats_asked: 3,
     lapses_on: open.deadline,
     duplicate,
+    unmailed: true,
+    undeliverable: false,
     shorthand: null,
     entry: null,
     saison: { status: "future", gruppen: [], taken: [] },
@@ -93,10 +95,10 @@ async function stripOf(read: unknown): Promise<string | null | undefined> {
 }
 
 describe("a Dublette on the page its decision is taken on", () => {
-  /* The list's row may say „Nicht gesendet“ instead, so this is the one place an administrator is sure to read it. */
-  it("stands beside the standing chip, which stays", async () => {
-    expect(await stripOf(readOf({ duplicate: true }))).toBe(`Lessing${ADMIN_COPY.bewerbung.incomplete}${ADMIN_COPY.bewerbung.teamDouble}`);
-    expect(await stripOf(readOf({ duplicate: false }))).toBe(`Lessing${ADMIN_COPY.bewerbung.incomplete}`);
+  /* The list's row says „Nicht gesendet“ alone, so this is the one place an administrator is sure to read it. */
+  it("stands beside the list's own chip, which stays", async () => {
+    expect(await stripOf(readOf({ duplicate: true }))).toBe(`Lessing${COPY.shared.state.linkNotSent}${ADMIN_COPY.bewerbung.teamDouble}`);
+    expect(await stripOf(readOf({ duplicate: false }))).toBe(`Lessing${COPY.shared.state.linkNotSent}`);
   });
 });
 
