@@ -1,4 +1,4 @@
-import { ACCOUNT_ERASED, boundBy, catalogue, NONE, PRIVACY_NOTICE, SCHIEDSRICHTERSCHEIN, seatsText, textOf } from "../copy";
+import { ACCOUNT_ERASED, boundBy, catalogue, KONTAKT_SEAT_LABEL, NONE, PRIVACY_NOTICE, SCHIEDSRICHTERSCHEIN, seatsText, textOf } from "../copy";
 import { formatDate, formatInstant, formatList, formatNumber } from "../format";
 
 import type { Copy, RecordText, TextLink, Words } from "../copy";
@@ -86,12 +86,12 @@ export const ACCOUNT_COPY = catalogue({
     noTeam: NONE,
     teamSaison,
     /** A seat entry's fact where its seats store the person typed two ways, by the seats holding this one: „Telefon als Ansprechperson“. */
-    seatFact: (label: Copy, seats: readonly FLKontaktSeat[]) => `${label} als ${seatsText(seats)}`,
+    seatFact: (label: Copy, seats: readonly FLKontaktSeat[]) => `${label} als ${seatsText(seats, KONTAKT_SEAT_LABEL)}`,
     /** The deletion list's labels, each the person's part in the records it names. */
-    spieler: "Als Spielerin oder Spieler",
-    schiedsrichter: "Als Schiedsrichterin oder Schiedsrichter",
-    /** The seats a contact person holds on one row, as one phrase in the seats' order: „Als Ansprechperson und Trainerin oder Trainer“. */
-    seats: (seats: readonly FLKontaktSeat[]) => `Als ${seatsText(seats)}`,
+    spieler: "Als Spieler",
+    schiedsrichter: "Als Schiedsrichter",
+    /** The seats a contact person holds on one row, as one phrase in the seats' order: „Als Ansprechperson und Trainer“. */
+    seats: (seats: readonly FLKontaktSeat[]) => `Als ${seatsText(seats, KONTAKT_SEAT_LABEL)}`,
     bewerbung: (saison: Copy) => `Bewerbung für die ${saison}`,
     /** A pupil's registration, by its team where the team still stands. */
     registrierung: (team: Words | null, saison: Copy) =>

@@ -435,8 +435,8 @@ export const COPY = catalogue({
     /** The rules page's footer entry and tab, its heading being the agreement's own, „Wettbewerbs- und Fußballordnung“. */
     spielordnung: "Spielordnung",
     guideKontakt: "Leitfaden für Kontaktpersonen",
-    guideSpieler: "Leitfaden für Spielerinnen und Spieler",
-    guideSchiedsrichter: "Leitfaden für Schiedsrichterinnen und Schiedsrichter",
+    guideSpieler: "Leitfaden für Spieler",
+    guideSchiedsrichter: "Leitfaden für Schiedsrichter",
     signIn: VERB.signIn,
     accountSignIn: SIGN_IN,
     accountSecurity: "Sicherheit",
