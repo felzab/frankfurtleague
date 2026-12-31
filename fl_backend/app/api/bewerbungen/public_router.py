@@ -60,10 +60,12 @@ from app.api.bewerbungen.services import (
     state_of,
     team_already_entered,
 )
+from app.api.invitations.crud import owe_the_late_invitation_in_session
 from app.api.kontakte.crud import remove_the_seats_reasons
 from app.api.kontakte.services import seat_reference
 from app.api.outbox.schemas import FLBewerbungObjectionData
 from app.api.outbox.services import OwedMail, enqueue_mails
+from app.api.registrierungen.services import saison_takes_registrierungen
 from app.api.spielbestaetigungen.services import HeldSeats
 from app.api.teams.crud import find_taken_name_refusal
 from app.api.teams.services import kontakt_row_of
@@ -421,7 +423,7 @@ async def post_confirmation(answer_data: FLBewerbungEinwilligungAnswerPayload, d
     """Record one person's consent or Widerspruch for the seat their link opens, and for a second seat they hold.
 
     A Widerspruch empties the seat and writes the Protokoll's row, and on an application it tells the Ansprechperson which
-    seats it emptied.
+    seats it emptied. A team's first consent after the season's registration links went out mails it its own.
     """
 
     token_hash = hash_token(answer_data.token)
@@ -447,7 +449,9 @@ async def post_confirmation(answer_data: FLBewerbungEinwilligungAnswerPayload, d
         if answer_data.answer == "given":
             # Unanchored: the rollover reads nothing this press writes, so one committing inside it orders as
             # one committing just after.
-            saison_raw = await db[Collection.SAISONS].find_one({"_id": row["saison_id"]}, projection={"status": 1}, session=session)
+            saison_raw = await db[Collection.SAISONS].find_one(
+                {"_id": row["saison_id"]}, projection={"status": 1, "registrierung": 1}, session=session
+            )
             # `find_one` rather than `pull_one_from_db`: no season is ever deleted, so a miss is a broken
             # invariant rather than a 404 this press could answer.
             assert saison_raw is not None
@@ -455,6 +459,17 @@ async def post_confirmation(answer_data: FLBewerbungEinwilligungAnswerPayload, d
             # rollover or after it; never the Widerspruch below, which removes the person.
             refuse(find_saison_past_einwilligung_refusal(saison_status=saison_raw.get("status"), austritt=row.get("austritt")))
             await _confirm_seats(db[Collection.SAISON_TEAMS], row, seats=seats, answer=answer_data, today=today, at=at, session=session)
+            if saison_takes_registrierungen(saison_status=saison_raw.get("status"), registrierung=saison_raw.get("registrierung")):
+                # Read again, so the seat just confirmed is one the link goes to.
+                team = await pull_one_from_db(
+                    collection=db[Collection.SAISON_TEAMS],
+                    db_filter={"_id": row["_id"]},
+                    projection=["team_id", "name", "kontakte", "austritt"],
+                    session=session,
+                )
+                await owe_the_late_invitation_in_session(
+                    db=db, saison_id=row["saison_id"], team=team, today=today, now=germany_now, session=session
+                )
             return
 
         before = await patch_one_in_db(

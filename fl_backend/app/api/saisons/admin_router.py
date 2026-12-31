@@ -10,6 +10,7 @@ from pymongo.errors import PyMongoError
 
 from app.api.bewerbungen.services import build_bewerbungen_sort, find_unconfirmed_kontakte_refusal, schule_name
 from app.api.grants.guard import ADMIN_TIER
+from app.api.invitations.crud import owe_the_invitation_in_session
 from app.api.invitations.schemas import (
     FLInvitation,
     FLInvitationLinkRow,
@@ -18,14 +19,8 @@ from app.api.invitations.schemas import (
 from app.api.invitations.services import (
     LIVE_INVITATION,
     InvitationMailPlan,
-    build_live_team_filter,
-    build_replaced_mailed_filter,
-    compose_invitation,
-    compose_sent_update,
-    owed_invitation_mails,
     plan_invitation_mail,
 )
-from app.api.outbox.services import enqueue_mails
 from app.api.registrierungen.services import saison_takes_registrierungen
 from app.api.saisons.crud import (
     count_spiele_by_saison,
@@ -122,7 +117,6 @@ from app.core.recording import record_act
 from app.core.transactions import transact
 from app.shared.schemas.literals import SIDES
 from app.shared.schemas.responses import FLVersionResponse
-from app.shared.tokens import mint_token
 
 router = APIRouter(
     prefix="/saisons",
@@ -930,63 +924,8 @@ async def _mail_one_team(
     async def mail_where_the_team_qualifies(session: AsyncClientSession) -> _PressOutcome:
         """The invite and its mails alone are read in-session; a retry re-decides on the withdrawal and the contacts the loop read."""
 
-        live = await pull_many_from_db(
-            collection=db[Collection.INVITATIONS],
-            db_filter=build_live_team_filter(saison_id=saison_id, team_id=team["team_id"]),
-            limit=1,
-            session=session,
-        )
-        # A link already sent is read off the day stored on it, never off the Postausgang, whose row is erased a retention
-        # after it settles: pressing twice mails nobody twice.
-        plan = plan_invitation_mail(
-            austritt=team.get("austritt"),
-            kontakte=team.get("kontakte"),
-            invitation_raw=live[0] if live else None,
-        )
-
-        if plan.skipped is not None:
+        if not await owe_the_invitation_in_session(db=db, saison_id=saison_id, team=team, today=today, now=now, session=session):
             return "skipped"
-
-        # A team whose mailed link an administrator replaced is mailed here, and told the earlier one no longer opens.
-        replaced = (
-            await db[Collection.INVITATIONS].find_one(
-                build_replaced_mailed_filter(saison_id=saison_id, team_id=team["team_id"]), projection={"_id": 1}, session=session
-            )
-            is not None
-        )
-
-        if live:
-            # The team's own link and never a new one, which whoever was already given it opens.
-            invitation_id, token = live[0]["_id"], str(live[0]["token"])
-            await patch_one_in_db(
-                collection=db[Collection.INVITATIONS],
-                db_filter={"_id": invitation_id},
-                update=compose_sent_update(today=today),
-                session=session,
-            )
-        else:
-            token, _ = mint_token()
-            post_operation = await post_one_to_db(
-                collection=db[Collection.INVITATIONS],
-                document=compose_invitation(saison_id=saison_id, team_id=team["team_id"], token=token, sent_at=today),
-                session=session,
-            )
-            invitation_id = post_operation.inserted_id
-        await enqueue_mails(
-            db=db,
-            session=session,
-            mails=owed_invitation_mails(
-                invitation_id=invitation_id,
-                token=token,
-                team_id=team["team_id"],
-                team_name=team["name"],
-                saison_id=saison_id,
-                recipients=plan.recipients,
-                occasion="dispatch",
-                replaces_mailed_link=replaced,
-            ),
-            now=now,
-        )
         if records_the_press:
             await record_act(db=db, action="saison.invitations_dispatched", saison_id=saison_id, session=session)
 

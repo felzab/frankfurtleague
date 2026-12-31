@@ -20,11 +20,16 @@ from app.api.teams.admin_router import delete_invitation, get_team_saison_admin,
 from app.core.codes import Code
 from app.core.collections import Collection
 from app.core.exceptions import DocumentNotFoundError
+from app.shared.schemas.literals import KONTAKT_SEATS
+from app.shared.tokens import hash_token
+from tests.bewerbung_routes import answered
 from tests.database import a_clean_database
 from tests.documents import (
+    SEAT_TEXT_VERSION,
     invitation_document,
     kontakte_document,
     kontaktperson_document,
+    row_confirmations,
     rules_document,
     saison_document,
     saison_team_document,
@@ -534,3 +539,73 @@ class TestTheSaisonWidePress:
         # Every other team is served as though nothing had gone wrong, its seats owed.
         assert owed == ["quillhilde@example.com", "bramblewick@example.com"]
         assert live == 1
+
+
+async def confirm(database: AsyncDatabase, seat: str) -> None:
+    """A person's own press on the link of a seat of `UNCONFIRMED`."""
+
+    body = {
+        "answer": "given",
+        "token": seat,
+        "birth_date": "2008-05-09",
+        "website_media": False,
+        "whatsapp": False,
+        "instagram_media": False,
+        "text_version": SEAT_TEXT_VERSION,
+    }
+    await answered(database, body, today=TODAY, germany_now=MAIL_NOW)
+
+
+async def two_seats_to_confirm(database: AsyncDatabase) -> None:
+    seats = {
+        "trainer": kontaktperson("Zorbanax", "zorbanax@example.com", confirmed_at=None),
+        "ansprechperson": kontaktperson("Peverell", "peverell@example.com", confirmed_at=None),
+    }
+    links = row_confirmations(hashes={seat: hash_token(seat) for seat in KONTAKT_SEATS}, today=TODAY)
+    await database[Collection.SAISON_TEAMS].update_one(
+        {"team_id": UNCONFIRMED},
+        {"$set": {"kontakte": kontakte_document(**seats), "confirmations": {**links, "stellvertretung": None}}},
+    )
+
+
+class TestATeamConfirmingAfterTheLinksWentOut:
+    """The press skipped it for want of a mailbox, and nothing told the administrators once it had one."""
+
+    @pytest.mark.parametrize("minted", [False, True], ids=["none made", "one made and never sent"])
+    async def test_its_first_confirmed_seat_is_mailed_the_link_and_no_later_one(self, mongo_replica_set_url: str, minted: bool):
+        async with on_a_league(mongo_replica_set_url) as database:
+            await two_seats_to_confirm(database)
+            made = (await mint(database, UNCONFIRMED)).token if minted else None
+            await confirm(database, "ansprechperson")
+            await confirm(database, "trainer")
+            pressed = await press(database)
+            owed = await owed_for(database, UNCONFIRMED)
+            live = await the_row(database, Collection.INVITATIONS, {"team_id": UNCONFIRMED, "revoked_at": None}, "no live link")
+            sent = await database[Collection.OUTBOX].distinct("data.token", {"reference.id": live["_id"]})
+
+        assert owed == ["peverell@example.com"]
+        assert (live["sent_at"], sent) == (TODAY, [live["token"]])
+        assert made in (None, live["token"])
+        # The season's press finds it sent: the other club alone is left to it.
+        assert pressed.mailed == 1
+
+    @pytest.mark.parametrize(
+        ("registrierung", "links"),
+        [
+            pytest.param(REGISTRIERUNG, "withdrawn", id="its link was withdrawn"),
+            pytest.param(REGISTRIERUNG, "not sent", id="the season's links wait"),
+            pytest.param(PAUSED, "sent", id="the season takes none"),
+        ],
+    )
+    async def test_it_is_mailed_nothing(self, mongo_replica_set_url: str, registrierung: Mapping[str, Any], links: str):
+        async with on_a_league(mongo_replica_set_url, registrierung=registrierung) as database:
+            await two_seats_to_confirm(database)
+            if links == "withdrawn":
+                await mint(database, UNCONFIRMED)
+                await revoke(database, UNCONFIRMED)
+            if links == "not sent":
+                await database[Collection.INVITATIONS].delete_many({})
+            await confirm(database, "ansprechperson")
+            live, owed = await live_count(database, UNCONFIRMED), await owed_for(database, UNCONFIRMED)
+
+        assert (live, owed) == (0, [])

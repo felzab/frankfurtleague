@@ -727,7 +727,7 @@ export const BewerbungenPostBewerbungBody = zod
  * Record one person's consent or Widerspruch for the seat their link opens, and for a second seat they hold.
  *
  * A Widerspruch empties the seat and writes the Protokoll's row, and on an application it tells the Ansprechperson which
- * seats it emptied.
+ * seats it emptied. A team's first consent after the season's registration links went out mails it its own.
  * @summary Confirm or decline one seat of a Bewerbung or of a team's season row
  */
 export const bewerbungenPostConfirmationBodyOneBirthDateRegExp = new RegExp("^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$");
