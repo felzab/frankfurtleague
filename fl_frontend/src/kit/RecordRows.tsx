@@ -35,8 +35,8 @@ type RowCell<Row extends EditorRow> = {
 };
 
 /**
- * A row's cells by their place: a narrow list's first line holds `lead` and `figure`, its second `main` and `beside`,
- * which stand on one line from 42 rem, and `below` keeps a line of its own at every width.
+ * A row's cells by their place: a narrow list's first line holds `lead` and `figure`, its second `main` alone and its
+ * third `beside`, which stand on one line from 42 rem, and `below` keeps a line of its own at every width.
  */
 export type RowCells<Row extends EditorRow> = { lead: RowCell<Row>; figure: RowCell<Row>; main: RowCell<Row> } & (
   | { beside?: RowCell<Row>; below?: never; room?: never }
@@ -45,7 +45,8 @@ export type RowCells<Row extends EditorRow> = { lead: RowCell<Row>; figure: RowC
       beside?: never;
       /**
        * The words of the box another list of the page holds beside its main field, as the goals' „Eigentor“ stands
-       * beside their player: each row keeps that box's room empty, so the main fields of both lists end at one x.
+       * beside their player: each row of a wide list keeps that box's room empty, so the main fields of both lists end at
+       * one x.
        */
       room?: string;
     }
@@ -56,50 +57,36 @@ const recordRows = tv({
     // The container, not the screen, picks the rows' form, since the rail resizes the box under one viewport.
     root: "@container grid w-full min-w-0",
     // The columns every row shares, so a field stands at one x in every row.
-    grid: "grid w-full grid-cols-[auto_minmax(0,1fr)_auto] gap-x-2 text-sm @2xl:grid-cols-[auto_auto_minmax(0,1fr)_auto_auto] @2xl:gap-x-3 pointer-coarse:text-base",
+    grid: "grid w-full grid-cols-[minmax(0,1fr)_auto_auto] gap-x-2 text-sm @2xl:grid-cols-[auto_auto_minmax(0,1fr)_auto_auto] @2xl:gap-x-3 pointer-coarse:text-base",
     // A row brings the box's insets itself, so the hairline over it reaches the box's edges, and its cells hang from
     // their tops, so its controls stay on one line while one of them says something.
-    row: `col-span-full grid grid-cols-subgrid items-start gap-y-2 p-4 ${stacked()}`,
-    // Where the first line cannot hold the lead, the figure and the cross, the cross stands on the label's line and the
-    // figure takes its column.
-    label: smallCaps({
-      class:
-        "col-span-full row-start-1 @max-xs:col-span-2 @max-xs:self-center pointer-coarse:@max-sm:col-span-2 pointer-coarse:@max-sm:self-center",
-    }),
+    row: `col-span-full grid grid-cols-subgrid items-start gap-y-3 p-4 ${stacked()} @2xl:gap-y-2`,
+    // The cross shares the label's line, and from 42 rem the fields'.
+    label: smallCaps({ class: "col-span-2 row-start-1 self-center @2xl:col-span-full" }),
     lead: "col-start-1 row-start-2",
-    figure: "col-start-2 row-start-2 @max-xs:col-span-2 pointer-coarse:@max-sm:col-span-2",
-    // A narrow list's second line, the main field and what stands beside it; from 42 rem its two cells are the row's own.
-    second: "col-span-full row-start-3 grid items-start gap-x-2 @2xl:contents",
-    main: "@2xl:col-start-3 @2xl:row-start-2",
-    beside: "@2xl:col-start-4 @2xl:row-start-2",
+    figure: "col-span-2 col-start-2 row-start-2 @2xl:col-span-1",
+    main: "col-span-full row-start-3 @2xl:col-span-1 @2xl:col-start-3 @2xl:row-start-2",
+    beside: "col-span-full row-start-4 @2xl:col-span-1 @2xl:col-start-4 @2xl:row-start-2",
     // A line of its own at every width, under the row's first line from 42 rem, so the main field keeps the room a name
     // needs beside the lead and the figure, which a card's three colours would leave it too little of.
     below: "col-span-full row-start-4 @2xl:col-span-4 @2xl:col-start-1 @2xl:row-start-3",
     // The cross ends with the fields' edge: its button, as wide as a control is tall, reaches past the edge by the
     // room it keeps around its 16-px glyph, 8 px with a mouse and 12 px on a touch screen.
-    remove:
-      "col-start-3 row-start-2 -me-2 justify-self-end @max-xs:row-start-1 @2xl:col-start-5 pointer-coarse:-me-3 pointer-coarse:@max-sm:row-start-1",
-    // The label's room over the cross, which the label's own line makes needless.
-    removeRoom: "@max-xs:hidden pointer-coarse:@max-sm:hidden",
+    remove: "col-start-3 row-start-1 -me-2 justify-self-end @2xl:col-start-5 @2xl:row-start-2 pointer-coarse:-me-3",
+    // A field label's room over what has none, needed where it stands on the fields' line.
+    labelRoom: "@max-2xl:hidden",
     foot: `grid justify-items-start gap-1.5 p-4 ${stacked()}`,
     line: messageLine({ tone: "danger" }),
-  },
-  variants: {
-    // The main field shares its line with what stands beside it, or takes the line whole.
-    beside: {
-      true: { second: "grid-cols-[minmax(0,1fr)_auto]" },
-      false: { second: "grid-cols-[minmax(0,1fr)]" },
-    },
   },
 });
 
 type Slots = ReturnType<typeof recordRows>;
 
 /** A label's room, unseen, over a control no label stands over, so it stands level with the labelled controls beside it. */
-function UnderLabelRoom({ labelClass = "", children }: { labelClass?: string; children: ReactNode }) {
+function UnderLabelRoom({ slots, children }: { slots: Slots; children: ReactNode }) {
   return (
     <div className={fieldRoot()}>
-      <span className={fieldLabel({ class: `invisible ${labelClass}` })}>&nbsp;</span>
+      <span className={fieldLabel({ class: slots.labelRoom({ class: "invisible" }) })}>&nbsp;</span>
       {children}
     </div>
   );
@@ -142,33 +129,31 @@ function RecordRow<Row extends EditorRow>({
       </div>
       <div className={slots.lead()}>{control(cells.lead)}</div>
       <div className={slots.figure()}>{control(cells.figure)}</div>
-      <div className={slots.second()}>
-        <div className={slots.main()}>{control(cells.main)}</div>
-        {cells.beside !== undefined && (
-          <div className={slots.beside()}>
-            <UnderLabelRoom>{control(cells.beside)}</UnderLabelRoom>
+      <div className={slots.main()}>{control(cells.main)}</div>
+      {cells.beside !== undefined && (
+        <div className={slots.beside()}>
+          <UnderLabelRoom slots={slots}>{control(cells.beside)}</UnderLabelRoom>
+        </div>
+      )}
+      {cells.room !== undefined && (
+        // The other list's box, drawn from the box's own recipes, unseen, unread and unreached: it holds the room the
+        // box takes.
+        <div
+          aria-hidden
+          inert
+          className={slots.beside({ class: "invisible @max-2xl:hidden" })}>
+          <div className={toggleField()}>
+            <span className={toggleRow({ in: "field" })}>
+              <span className={toggleBox({ shape: "square" })} />
+              <span>{cells.room}</span>
+            </span>
           </div>
-        )}
-        {cells.room !== undefined && (
-          // The other list's box, drawn from the box's own recipes, unseen, unread and unreached: it holds the room the
-          // box takes.
-          <div
-            aria-hidden
-            inert
-            className={slots.beside({ class: "invisible" })}>
-            <div className={toggleField()}>
-              <span className={toggleRow({ in: "field" })}>
-                <span className={toggleBox({ shape: "square" })} />
-                <span>{cells.room}</span>
-              </span>
-            </div>
-          </div>
-        )}
-      </div>
+        </div>
+      )}
       {cells.below !== undefined && <div className={slots.below()}>{control(cells.below)}</div>}
       {removal !== undefined && (
         <div className={slots.remove()}>
-          <UnderLabelRoom labelClass={slots.removeRoom()}>
+          <UnderLabelRoom slots={slots}>
             <Button
               icon="close"
               label={removal.label}
@@ -215,7 +200,7 @@ export function RecordRows<Row extends EditorRow>({
   /** Why the list takes no new row as the draft stands, such as a no-show's goals; each row keeps its remove control. */
   locked?: Copy;
 }) {
-  const slots = recordRows({ beside: cells.beside !== undefined || cells.room !== undefined });
+  const slots = recordRows();
   const isClosed = useContext(FormClosed);
   const lineId = useId();
   const [held, setHeld] = useState<Keys>(() => ({ keys: rows.map((_, index) => index), next: rows.length }));

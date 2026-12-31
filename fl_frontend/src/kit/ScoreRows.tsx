@@ -26,9 +26,9 @@ export type ScoreOutcome = { text: Copy; tone: "sieg" | "unentschieden" };
 
 /** One column of figures, a field per side, home first. */
 type ScoreColumn = {
-  /** Names the column's fields, and heads a shoot-out's column unless `head` does. */
+  /** Names the column's fields, and heads the column unless `head` does. */
   label: Words;
-  /** A shoot-out's column's head, where the label is too long to stand over a two-digit field. */
+  /** The column's head, where the label is too long to stand over a two-digit field. */
   head?: Copy;
   /** The two fields' names, as the form posts them. */
   names: readonly [string, string];
@@ -48,13 +48,10 @@ const scoreRows = tv({
   slots: {
     // The section's own spacing above it, as every field of the box has.
     root: "grid w-full gap-x-3",
-    // A line of its own over the column's start, from the head to the last row's fields, rather than a border on each
-    // cell: it ends with the fields, in the last row's own 4 px under them.
-    rule: "col-start-3 row-span-3 row-start-1 mb-1 w-px bg-border",
     // Each row shares the block's columns, so the heads stand over their fields whatever a name's length. Its fields'
     // roots dissolve into it, so a field's frame takes the first line and its message line the second.
     row: "col-span-full grid grid-cols-subgrid gap-y-1 py-1",
-    head: smallCaps(),
+    head: smallCaps({ class: "text-center" }),
     side: "col-start-1 row-start-1 flex h-8 min-w-0 items-center gap-2 pointer-coarse:h-10",
     // The club's name and its goal fields' lock mark as one part of the side, so the side's gap stands before the name and
     // the mark stands at its own distance after it, as after a field's label.
@@ -66,7 +63,7 @@ const scoreRows = tv({
     field: "contents [&_[data-kit-message]]:row-start-2 [&_[data-kit-message]]:text-end [&_input]:row-start-1 [&>*]:contents",
     // A counted figure in a field's place and at a two-figure short field's width and inset, so it stands where a typed
     // one would, in the bold a score takes.
-    figure: `col-start-2 row-start-1 flex items-center font-numeric text-base font-bold ${fieldFrame.variants.width.short} ${fieldFrame.variants.holds[2]} ${fieldFrame.variants.inset.full}`,
+    figure: `col-start-2 row-start-1 flex items-center justify-center font-numeric text-base font-bold ${fieldFrame.variants.width.short} ${fieldFrame.variants.holds[2]} ${fieldFrame.variants.inset.full}`,
     line: "col-span-full row-start-4 text-sm font-medium",
   },
   variants: {
@@ -78,7 +75,8 @@ const scoreRows = tv({
       none: {},
     },
     columns: {
-      1: { root: "grid-cols-[minmax(0,1fr)_auto]" },
+      // No head stands over the counted figure alone, so it ends at the fields' edge.
+      1: { root: "grid-cols-[minmax(0,1fr)_auto]", figure: "justify-end pe-0" },
       2: { root: "grid-cols-[minmax(0,1fr)_auto_auto]" },
     },
     place: {
@@ -87,14 +85,15 @@ const scoreRows = tv({
       1: { row: "row-start-3" },
     },
     // Each message line ends under its own field and takes the track before it, since a short field is narrower than
-    // „Pflichtfeld“; the two lines of one row overlap only where both hold a message past the rule.
+    // „Pflichtfeld“; the two lines of one row overlap only where both hold a message.
     column: {
       tore: {
+        head: "col-start-2",
         field: "[&_[data-kit-message]]:col-span-2 [&_[data-kit-message]]:col-start-1 [&_input]:col-start-2",
       },
       elfmeterschiessen: {
-        head: "col-start-3 ps-3",
-        field: "[&_[data-kit-message]]:col-span-2 [&_[data-kit-message]]:col-start-2 [&_input]:col-start-3 [&_input]:ms-3",
+        head: "col-start-3",
+        field: "[&_[data-kit-message]]:col-span-2 [&_[data-kit-message]]:col-start-2 [&_input]:col-start-3",
       },
     },
   },
@@ -135,14 +134,14 @@ export function ScoreRows({
   const lineId = `${id}-line`;
   // A plaque on both sides or on neither, so the two names start at one edge.
   const plaques = sides[0].plaque !== null && sides[1].plaque !== null;
-  // The shoot-out's column is marked at its head; the goals' column has none, so each goal field is marked after the
-  // club naming its row.
+  // The shoot-out's column is marked at its head; the goals' column often has none, so each goal field is marked after
+  // the club naming its row.
   const elfmeterschiessenLock = useFieldLock(elfmeterschiessen?.isLocked ?? false);
   const toreLock = useFieldLock(!("counted" in tore) && tore.isLocked === true);
   // The column's head marks what its two fields ask, which their form holds them to alike.
   const elfmeterschiessenRule = useBoxRule(elfmeterschiessen?.names[0]);
-  const columnHead = (column: "elfmeterschiessen", shown: ScoreColumn) => (
-    <span className={slots.head({ column })}>
+  const columnHead = (shown: ScoreColumn) => (
+    <span className={slots.head({ column: "elfmeterschiessen" })}>
       {shown.head ?? textOf(shown.label)}
       {elfmeterschiessenLock.isMarked ? <LockMark /> : <RequiredMark isRequired={elfmeterschiessenRule.required === true} />}
     </span>
@@ -175,15 +174,14 @@ export function ScoreRows({
   );
   return (
     <div className={slots.root()}>
+      {/* Both columns are headed once a shoot-out's stands beside the goals', so its figure is never read as a goal; the
+          goals alone need no head, their fields named by their hidden label. */}
       {elfmeterschiessen !== null && (
-        <span
-          aria-hidden
-          className={slots.rule()}
-        />
+        <div className={slots.row({ place: "head" })}>
+          <span className={slots.head({ column: "tore" })}>{textOf(tore.label)}</span>
+          {columnHead(elfmeterschiessen)}
+        </div>
       )}
-      {/* The goals' column stands unheaded, its fields named by their hidden label; a shoot-out's opens with its head,
-          so its figure is never read as a goal. */}
-      {elfmeterschiessen !== null && <div className={slots.row({ place: "head" })}>{columnHead("elfmeterschiessen", elfmeterschiessen)}</div>}
       {SIDES.map((side) => (
         <div
           key={side}
