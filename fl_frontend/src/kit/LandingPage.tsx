@@ -19,7 +19,7 @@ const hero = tv({
     root: "@container grid items-start gap-x-12 wrap-anywhere lg:grid-cols-[minmax(0,1fr)_25rem] lg:grid-rows-[auto_1fr] @max-[17rem]:*:hyphens-auto",
     title: classicTitle({ place: "landing", class: "pb-6 lg:col-start-1 lg:row-start-1" }),
     words: "grid content-start gap-6 pb-8 lg:col-start-1 lg:row-start-2 lg:pb-0",
-    lead: "max-w-measure text-base lg:text-xl",
+    lead: "max-w-measure text-base text-fg-muted lg:text-xl",
     // Two of one width on a phone, whose thumb meets both alike.
     acts: "flex flex-wrap gap-3 *:flex-1 sm:*:flex-none",
     // From `lg` the card spans both rows, the taller of the two setting the hero's height, in a grid of one it fills.
