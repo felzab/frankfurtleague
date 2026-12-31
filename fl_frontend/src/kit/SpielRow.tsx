@@ -49,12 +49,12 @@ export type SpielRowProps = {
 };
 
 /**
- * The one-line row's columns: the when column at least a date's width and as wide as the list's widest date, a row's
- * chip standing under its date so that it widens no other row, the sides taking what is left; a list under 38 rem, whose
- * cards span the columns, holds it to a quarter, so under enlarged text the gaps have room and no card outgrows its box.
+ * The one-line row's columns: the when column as wide as the list's widest date with its chip beside it, once each side
+ * has the room of a short name, and never narrower than the date; the sides take what is left. A list too narrow for the
+ * row asks nothing for them, so under enlarged text the cards spanning the columns never outgrow it.
  */
 export const spielTracks = tv({
-  base: "[--spiel-columns:minmax(min(9.5rem,25%),max-content)_minmax(0,1fr)_minmax(0,3rem)_minmax(0,1fr)_auto]",
+  base: "[--spiel-columns:minmax(min-content,max-content)_minmax(clamp(0rem,100%_-_33.75rem,8.25rem),1fr)_minmax(0,3rem)_minmax(clamp(0rem,100%_-_33.75rem,8.25rem),1fr)_auto]",
 });
 
 /**
@@ -69,8 +69,7 @@ export const spielColumns = tv({ base: `${spielTracks()} grid grid-cols-(--spiel
  */
 const spielPairs = tv({
   slots: {
-    // A container too, so a card two a row keeps its chip beside its date and its names level with its neighbour's.
-    list: "@container/pairs grid gap-3 @2xl:grid-cols-2",
+    list: "@container grid gap-3 @2xl:grid-cols-2",
     box: cardSurface({ class: `@container overflow-hidden ${spielColumns()}` }),
   },
 });
@@ -90,7 +89,7 @@ export const spielSubgrid = tv({ base: "col-span-full grid grid-cols-subgrid" })
 
 /**
  * The one-line row and the card's lines, its date line a chip's height, chip or none, so every card stands as tall as
- * every other save a narrow one whose chip stands under its date; it spans the columns, which it does not use.
+ * every other save one whose date and chip share no line; it spans the columns, which it does not use.
  */
 const forms = tv({
   slots: {
@@ -242,8 +241,8 @@ function SpielRow({ href, when, team1, team2, result, chip, muted, absent, prefe
   const body = (
     <>
       <span className={form.line()}>
-        {/* The chip under the date, the pair centred together, as „n. E.“ stands under the score. */}
-        <span className="col-start-1 row-span-2 row-start-1 flex flex-col items-start justify-center gap-0.5 whitespace-nowrap">
+        {/* The chip beside the date, and under it only where the sides leave no room. */}
+        <span className="col-start-1 row-span-2 row-start-1 flex min-w-38 flex-wrap items-center gap-x-2 gap-y-0.5 whitespace-nowrap">
           <span className={whenWords}>{when}</span>
           {chip !== undefined && <Chip {...chip} />}
         </span>
@@ -285,19 +284,14 @@ function SpielRow({ href, when, team1, team2, result, chip, muted, absent, prefe
         )}
       </span>
       <span className={form.card()}>
-        {/* Over both columns, so a wide chip takes no room from the names, the chip under the date in a box under 28 rem,
-            where the longest date and chip share no line. */}
-        <span className="col-span-full grid min-h-5 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 text-xs text-fg-muted">
-          <span className={whenWords}>{when}</span>
-          {/* „n. E.“ last, so it stays over the goals it qualifies; on the date's line once the chip stands under it. */}
-          <span className="flex items-center gap-2 @max-md:contents @2xl/pairs:flex">
-            {chip !== undefined && (
-              <span className="flex @max-md:row-start-2">
-                <Chip {...chip} />
-              </span>
-            )}
-            {elfmeterschiessen !== null && <span className="@max-md:col-start-2 @max-md:row-start-1">{elfmeterschiessen}</span>}
+        {/* Over both columns, so a wide chip takes no room from the names; it goes under a date it shares no line with. */}
+        <span className="col-span-full flex min-h-5 items-center gap-x-3 text-xs text-fg-muted">
+          <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5">
+            <span className={whenWords}>{when}</span>
+            {chip !== undefined && <Chip {...chip} />}
           </span>
+          {/* Last, so it stands over the goals it qualifies. */}
+          {elfmeterschiessen !== null && <span>{elfmeterschiessen}</span>}
         </span>
         <span className="flex min-w-0 items-center gap-2">
           <Side
