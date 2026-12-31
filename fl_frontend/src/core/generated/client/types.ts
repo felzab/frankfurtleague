@@ -2876,6 +2876,7 @@ export interface FLSpielRequestData {
   reinstated: boolean;
   saison_id: string;
   spiel_nr: number;
+  spielort_changed: boolean;
   team: string;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   team_id: string;
@@ -2904,6 +2905,7 @@ export interface FLSpielEinteilungData {
   moved_from: FLSpielMailAppointment | null;
   payment: number;
   reinstated: boolean;
+  spielort_changed: boolean;
 }
 
 /**
@@ -2915,6 +2917,7 @@ export interface FLSpielMovedData {
   appointment: FLSpielMailAppointment;
   kind: "spiel_moved";
   moved_to: FLSpielMailAnsetzung | null;
+  spielort_changed: boolean;
   stays: boolean;
 }
 

@@ -138,6 +138,7 @@ const MAIL_NAME = {
   kostenanteil: "Kostenanteil",
   booked: "Einteilung",
   moved: "Verlegt",
+  newSpielort: "Neuer Spielort",
   reinstated: "Findet statt",
   unbooked: "Nicht mehr eingeteilt",
   objection: "Widerspruch zum Eintrag",
@@ -473,13 +474,15 @@ export const SERVER_COPY = catalogue({
         referenceOf: (team: Words, spielNr: number) => `${textOf(team)}, ${COPY.spielplan.number(spielNr)}`,
       },
 
-      /** A move, by the day the fixture moved to, or by the day it stood on where it holds no new one yet or keeps it. */
+      /** A move, by the day the fixture moved to, or by the day it stood on where it holds no new one yet or lost its ground alone. */
       movedSubject: (day: CalendarDay) => `${MAIL_NAME.moved}: Spiel auf den ${formatDateLong(day)}`,
       movedFromSubject: (day: CalendarDay) => `${MAIL_NAME.moved}: Spiel am ${formatDateLong(day)}`,
       /** A move within its day, by the hour it moved to. */
       movedTimeSubject: (day: CalendarDay, time: TimeOfDay) => `${MAIL_NAME.moved}: Spiel am ${formatDateLong(day)} auf ${formatTime(time)}`,
-      /** The ground's row where a move kept the day, the hour and both sides. */
-      newSpielort: "Neuer Spielort",
+      /** A change of the ground alone, by the day the fixture keeps. */
+      newSpielortSubject: (day: CalendarDay) => `${MAIL_NAME.newSpielort}: Spiel am ${formatDateLong(day)}`,
+      /** The ground's row where it is another than the one last told. */
+      newSpielort: MAIL_NAME.newSpielort,
       moved: (spiel: Words) => `${textOf(spiel)} ist verlegt.`,
       /** A new pairing at the slot the fixture keeps, by the new pairing: the change a club or a referee is told of. */
       newPaarung: (spiel: Words) => `Am selben Termin spielt jetzt ${textOf(spiel)}.`,

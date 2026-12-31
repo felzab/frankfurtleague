@@ -44,6 +44,16 @@ def club(team_id: ObjectId, **fields: Any) -> dict[str, Any]:
     return {"_id": ObjectId(), "team_id": team_id, "name": NAMES[team_id], "kontakte": kontakte, "austritt": None, **fields}
 
 
+SPORTPARK: dict[str, Any] = {
+    "spielort_id": ObjectId("6890a1b2c3d4e5f6077600b1"),
+    "name": "Sportpark",
+    "maps_query": "Sportpark",
+    "note": None,
+    "mietpreis": 80,
+}
+HALLE_NORD: dict[str, Any] = {**SPORTPARK, "spielort_id": ObjectId("6890a1b2c3d4e5f6077600b2"), "name": "Halle Nord"}
+
+
 def noon(day: str) -> datetime:
     return datetime.combine(date.fromisoformat(day), time(12), tzinfo=clock.GERMANY)
 
@@ -60,13 +70,7 @@ class Match:
             "spiel_nr": 1,
             "date": DAY,
             "time": "18:00:00",
-            "spielort": {
-                "spielort_id": ObjectId("6890a1b2c3d4e5f6077600b1"),
-                "name": "Sportpark",
-                "maps_query": "Sportpark",
-                "note": None,
-                "mietpreis": 80,
-            },
+            "spielort": SPORTPARK,
             "team1": side(ALPHA),
             "team2": side(BETA),
             "schiedsrichter": booked(),
@@ -133,6 +137,23 @@ class TestAChangeIsToldOnceFromWhatWasLastTold:
         assert {data.asked_again for to in CLUBS for data in moved[to]} == {True}
         assert match.closed() == ["ansetzung_changed"] * 3 + [None] * 3
         assert match.a_pass() == {}
+
+    @pytest.mark.parametrize(
+        ("changed", "told"),
+        [
+            pytest.param({"spielort": HALLE_NORD}, True, id="the ground alone"),
+            pytest.param({"spielort": HALLE_NORD, "date": FAR}, True, id="with the day"),
+            pytest.param({"date": FAR}, False, id="the day alone"),
+            pytest.param({"spielort": None}, False, id="the ground taken away"),
+        ],
+    )
+    def test_a_move_says_whether_the_ground_is_another(self, changed: dict[str, Any], told: bool):
+        """The mail names the ground it is played on now, and a party reads that name as the one it knows."""
+
+        moved = asked().a_pass(**changed)
+
+        assert set(moved) == EVERYBODY
+        assert {data.spielort_changed for owed in moved.values() for data in owed} == {told}
 
     def test_a_change_taken_back_before_a_pass_tells_nobody(self):
         match = asked()
@@ -274,6 +295,18 @@ class TestTheMatchDay:
             ["spiel_cancelled"],
             ["spiel_einteilung"],
         ]
+
+    def test_a_call_off_lifted_on_another_ground_names_it(self):
+        """No later mail does, so a club told only that the match takes place goes to the ground it knows."""
+
+        match = asked()
+        match.a_pass(DAY, sonderereignis="ausgefallen")
+        lifted = match.a_pass(DAY, sonderereignis=None, spielort=HALLE_NORD)
+
+        assert {(data.kind, data.spielort_changed, data.moved_to.spielort) for to in CLUBS for data in lifted[to]} == {
+            ("spiel_moved", True, "Halle Nord")
+        }
+        assert match.a_pass(DAY) == {}
 
     def test_a_no_show_on_the_day_decides_the_match_and_calls_nothing_off(self):
         match = asked()

@@ -12462,6 +12462,10 @@
           "reinstated": {
             "title": "Reinstated",
             "type": "boolean"
+          },
+          "spielort_changed": {
+            "title": "Spielort Changed",
+            "type": "boolean"
           }
         },
         "required": [
@@ -12469,7 +12473,8 @@
           "ansetzung",
           "payment",
           "moved_from",
-          "reinstated"
+          "reinstated",
+          "spielort_changed"
         ],
         "title": "FLSpielEinteilungData",
         "type": "object"
@@ -13145,6 +13150,10 @@
               }
             ]
           },
+          "spielort_changed": {
+            "title": "Spielort Changed",
+            "type": "boolean"
+          },
           "stays": {
             "title": "Stays",
             "type": "boolean"
@@ -13154,6 +13163,7 @@
           "kind",
           "appointment",
           "moved_to",
+          "spielort_changed",
           "stays"
         ],
         "title": "FLSpielMovedData",
@@ -13411,6 +13421,10 @@
             "title": "Spiel Nr",
             "type": "integer"
           },
+          "spielort_changed": {
+            "title": "Spielort Changed",
+            "type": "boolean"
+          },
           "team": {
             "title": "Team",
             "type": "string"
@@ -13434,6 +13448,7 @@
           "kostenanteil_due_on",
           "moved_from",
           "reinstated",
+          "spielort_changed",
           "asked_again"
         ],
         "title": "FLSpielRequestData",

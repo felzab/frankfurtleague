@@ -12,6 +12,7 @@ from app.api.outbox.schemas import (
     FLOutboxData,
     FLSpielEinteilungData,
     FLSpielEinteilungLiftedData,
+    FLSpielMailAnsetzung,
     FLSpielMailAppointment,
     FLSpielMovedData,
     FLSpielNoticeData,
@@ -206,13 +207,14 @@ def _question(state: SpielState, row: Mapping[str, Any]) -> list[OwedMail]:
     """A party's first mail about the slot its row holds: a referee's Einteilung, or a club's request."""
 
     if row["party"]["kind"] == "schiedsrichter":
-        moved_from, reinstated = _changed_since(state, row)
+        moved_from, reinstated, spielort_changed = _changed_since(state, row)
         data = FLSpielEinteilungData(
             kind="spiel_einteilung",
             ansetzung=spiel_mail_ansetzung_of(view_ansetzung_of(state.spiel)),
             payment=state.spiel["schiedsrichter"]["payment"],
             moved_from=moved_from,
             reinstated=reinstated,
+            spielort_changed=spielort_changed,
         )
         return _mails_to(state, row, data, "einteilung")
 
@@ -231,24 +233,33 @@ def _keeps_its_hour(spiel: Mapping[str, Any], ansetzung: Mapping[str, Any]) -> b
     return (spiel.get("date"), spiel.get("time")) == (ansetzung["date"], ansetzung["time"])
 
 
-def _changed_since(state: SpielState, row: Mapping[str, Any]) -> tuple[FLSpielMailAppointment | None, bool]:
-    """What a question names beside the slot it asks about: the slot last told where another, or that a call-off of this one was lifted."""
+def _changes_the_spielort(spiel: Mapping[str, Any], ansetzung: Mapping[str, Any]) -> bool:
+    """Whether the fixture holds another ground than the slot a party was last told; one taken away leaves none to name."""
+
+    spielort_id = compose_ansetzung(spiel)["spielort_id"]
+
+    return spielort_id not in (None, ansetzung.get("spielort_id"))
+
+
+def _changed_since(state: SpielState, row: Mapping[str, Any]) -> tuple[FLSpielMailAppointment | None, bool, bool]:
+    """What a question names beside its slot: the slot last told where another, a call-off of this one lifted, and a ground not told yet."""
 
     told = _told_of(row)
     # A referee told the booking is off is booked afresh, whatever the slot was then.
     if told is None or told["off"] in ("schiedsrichter_switched", "austritt"):
-        return None, False
+        return None, False, False
+    spielort_changed = _changes_the_spielort(state.spiel, told["ansetzung"])
     if told["off"] == "cancelled" and _keeps_its_hour(state.spiel, told["ansetzung"]):
-        return None, True
+        return None, True, spielort_changed
     if ansetzung_values_of(told["ansetzung"]) == ansetzung_values_of(compose_ansetzung(state.spiel)):
-        return None, False
+        return None, False, False
 
-    return state.slot(told["ansetzung"]), False
+    return state.slot(told["ansetzung"]), False, spielort_changed
 
 
 def _request(state: SpielState, row: Mapping[str, Any], kind: Literal["spiel_request", "spiel_reminder"]) -> FLSpielRequestData:
     spiel, side = state.spiel, _side_of(state, row["party"])
-    moved_from, reinstated = _changed_since(state, row)
+    moved_from, reinstated, spielort_changed = _changed_since(state, row)
     kostenanteil = kostenanteil_of(spiel=spiel, asked_on=state.today)
 
     return FLSpielRequestData(
@@ -264,6 +275,7 @@ def _request(state: SpielState, row: Mapping[str, Any], kind: Literal["spiel_req
         kostenanteil_due_on=kostenanteil.due_on,
         moved_from=moved_from,
         reinstated=reinstated,
+        spielort_changed=spielort_changed,
         # Told of the fixture before, the club may have paid.
         asked_again=kind == "spiel_request" and row["told"] is not None,
     )
@@ -284,6 +296,16 @@ def _reminder_is_due(row: Mapping[str, Any], *, today: str) -> bool:
     )
 
 
+def _moved(state: SpielState, left: Mapping[str, Any], *, moved_to: FLSpielMailAnsetzung | None, stays: bool) -> FLSpielMovedData:
+    return FLSpielMovedData(
+        kind="spiel_moved",
+        appointment=state.slot(left),
+        moved_to=moved_to,
+        spielort_changed=moved_to is not None and _changes_the_spielort(state.spiel, left),
+        stays=stays,
+    )
+
+
 def _slot_news(state: SpielState, party: Mapping[str, Any], told: Mapping[str, Any]) -> tuple[FLOutboxData, Mapping[str, Any]] | None:
     """The notice of what became of the slot a party was last told, and what the party is told then."""
 
@@ -295,9 +317,9 @@ def _slot_news(state: SpielState, party: Mapping[str, Any], told: Mapping[str, A
         as_it_stands = compose_ansetzung(spiel)
         back = (
             FLSpielReinstatedData(kind="spiel_reinstated", appointment=state.slot(as_it_stands))
-            if _keeps_its_hour(spiel, left)
-            # On another day or hour it takes place as a match moved there, never as one more match.
-            else FLSpielMovedData(kind="spiel_moved", appointment=state.slot(left), moved_to=spiel_mail_ansetzung_from_spiel(spiel), stays=True)
+            if _keeps_its_hour(spiel, left) and not _changes_the_spielort(spiel, left)
+            # On another day, hour or ground it takes place as a match moved there, never as one more match.
+            else _moved(state, left, moved_to=spiel_mail_ansetzung_from_spiel(spiel), stays=True)
         )
         return back, {**told, "ansetzung": as_it_stands, "off": None}
 
@@ -312,7 +334,7 @@ def _slot_news(state: SpielState, party: Mapping[str, Any], told: Mapping[str, A
         # Only the other side is open: the day and hour told still hold, and the next question names the new pairing.
         if moved_to is None and _keeps_its_hour(spiel, left):
             return None
-        moved = FLSpielMovedData(kind="spiel_moved", appointment=state.slot(left), moved_to=moved_to, stays=True)
+        moved = _moved(state, left, moved_to=moved_to, stays=True)
         # Told no new slot, the party waits for one, as after a call-off.
         return moved, {**told, "off": reason} if moved_to is None else {**told, "ansetzung": compose_ansetzung(spiel)}
 
@@ -322,7 +344,7 @@ def _slot_news(state: SpielState, party: Mapping[str, Any], told: Mapping[str, A
     data: FLOutboxData
     match reason:
         case "ansetzung_changed":
-            data = FLSpielMovedData(kind="spiel_moved", appointment=state.slot(left), moved_to=None, stays=False)
+            data = _moved(state, left, moved_to=None, stays=False)
         case "cancelled":
             data = FLSpielNoticeData(kind="spiel_cancelled", appointment=state.slot(left), sonderereignis=spiel["sonderereignis"])
         # A club hears of an exit at the exit's own write.

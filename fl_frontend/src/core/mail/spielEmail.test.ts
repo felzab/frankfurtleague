@@ -45,6 +45,7 @@ const REQUEST = {
   kostenanteil_due_on: "2026-11-13",
   moved_from: null,
   reinstated: false,
+  spielort_changed: false,
   asked_again: true,
 } as const;
 
@@ -141,7 +142,7 @@ describe("the Einteilung", () => {
     };
     const mail = mailFor(
       "spiel_einteilung",
-      { kind: "spiel_einteilung", ansetzung, payment: 50, moved_from: null, reinstated: false },
+      { kind: "spiel_einteilung", ansetzung, payment: 50, moved_from: null, reinstated: false, spielort_changed: false },
       HANDOUT,
     );
 
@@ -166,7 +167,11 @@ describe("the notice of a move", () => {
   const request = { ...REQUEST, moved_from: left };
 
   it("tells a staying party of the move, promising nothing, where the fixture holds no new slot", () => {
-    const mail = mailFor("spiel_moved", { kind: "spiel_moved", appointment: left, moved_to: null, stays: true }, HANDOUT);
+    const mail = mailFor(
+      "spiel_moved",
+      { kind: "spiel_moved", appointment: left, moved_to: null, spielort_changed: false, stays: true },
+      HANDOUT,
+    );
 
     expect(mail.subjectLine).toBe(WORDS.movedFromSubject(dayOf(left.date)));
     expect(mail.paragraphs).toStrictEqual([[WORDS.moved(paarung(left))]]);
@@ -174,23 +179,53 @@ describe("the notice of a move", () => {
   });
 
   it("tells a club taken off the fixture that its request no longer holds", () => {
-    const mail = mailFor("spiel_moved", { kind: "spiel_moved", appointment: left, moved_to: null, stays: false }, HANDOUT);
+    const mail = mailFor(
+      "spiel_moved",
+      { kind: "spiel_moved", appointment: left, moved_to: null, spielort_changed: false, stays: false },
+      HANDOUT,
+    );
 
     expect(mail.subjectLine).toBe(WORDS.voidSubject(dayOf(left.date)));
     expect(mail.paragraphs).toStrictEqual([[WORDS.void(paarung(left), moment(left).strong)]]);
   });
 
-  /* The day and the hour the reader knows stand unchanged beside it, so a ground not marked new sends them to the old one. */
-  it("marks the ground as new where the move changed nothing else", () => {
+  /* A new day above it draws the eye, so a ground not marked new beside it sends the reader to the old one. */
+  it("marks the ground as new beside a new day", () => {
+    const mail = mailFor("spiel_request", { ...request, ansetzung: next, spielort_changed: true }, HANDOUT);
+
+    const block = mail.block;
+
+    expect(block !== undefined && "facts" in block ? block.facts : []).toContainEqual({ label: WORDS.newSpielort, value: "Halle Nord" });
+    expect(mail.subjectLine).toBe(WORDS.movedSubject(dayOf(next.date)));
+  });
+
+  /* The day and the hour the reader knows stand unchanged beside it, so a subject naming them alone says nothing new. */
+  it("names the new ground in the subject and the row where the move changed nothing else", () => {
     const sameHour = { ...next, date: left.date };
-    const mail = mailFor("spiel_moved", { kind: "spiel_moved", appointment: left, moved_to: sameHour, stays: true }, HANDOUT);
+    const mail = mailFor(
+      "spiel_moved",
+      { kind: "spiel_moved", appointment: left, moved_to: sameHour, spielort_changed: true, stays: true },
+      HANDOUT,
+    );
     const block = mail.block;
     const facts = block !== undefined && "facts" in block ? block.facts : [];
 
     expect(facts).toContainEqual({ label: WORDS.newSpielort, value: "Halle Nord" });
-    expect(mail.subjectLine, "the day already known is announced as a new one").toBe(WORDS.movedFromSubject(dayOf(left.date)));
+    expect(mail.subjectLine).toBe("Neuer Spielort: Spiel am 20. November 2026");
     expect(mail.paragraphs).toStrictEqual([[WORDS.moved(paarung(sameHour))]]);
     expect(mail.afterBlock).toBeUndefined();
+  });
+
+  /* Named as new, a ground taken away announces one that the row under it says is not entered. */
+  it("announces no new ground where the one told was taken away", () => {
+    const groundless = { ...next, date: left.date, spielort: null };
+    const mail = mailFor(
+      "spiel_moved",
+      { kind: "spiel_moved", appointment: left, moved_to: groundless, spielort_changed: false, stays: true },
+      HANDOUT,
+    );
+
+    expect(mail.subjectLine).toBe(WORDS.movedFromSubject(dayOf(left.date)));
   });
 
   /* A replacement or a bracket correction changes the sides and keeps the slot: worded as moved, the reader looks for a
@@ -210,14 +245,18 @@ describe("the notice of a move", () => {
         more: [COPY.shared.payment],
         mail: mailFor(
           "spiel_einteilung",
-          { kind: "spiel_einteilung", ansetzung: replaced, payment: 50, moved_from: left, reinstated: false },
+          { kind: "spiel_einteilung", ansetzung: replaced, payment: 50, moved_from: left, reinstated: false, spielort_changed: false },
           HANDOUT,
         ),
       },
       {
         subject: WORDS.keptSubject(day),
         more: [],
-        mail: mailFor("spiel_moved", { kind: "spiel_moved", appointment: left, moved_to: replaced, stays: true }, HANDOUT),
+        mail: mailFor(
+          "spiel_moved",
+          { kind: "spiel_moved", appointment: left, moved_to: replaced, spielort_changed: false, stays: true },
+          HANDOUT,
+        ),
       },
     ];
 
@@ -243,7 +282,11 @@ describe("the notice of a move", () => {
   /* The shell lowers a mail's first letter after „Hallo,“ unless the mail opens on a noun: a lead opening on the pairing
      loses that mark, and the first club's name would reach the reader lower-cased. */
   it("renders a moved fixture's lead with the pairing as the catalogue writes it, capital first, and both days with their weekday", () => {
-    const mail = mailFor("spiel_moved", { kind: "spiel_moved", appointment: left, moved_to: next, stays: true }, HANDOUT);
+    const mail = mailFor(
+      "spiel_moved",
+      { kind: "spiel_moved", appointment: left, moved_to: next, spielort_changed: false, stays: true },
+      HANDOUT,
+    );
 
     expect(renderMail(mail).text.split("\n")).toContain(WORDS.moved(paarung(next)));
     expect(mail.block).toMatchObject({
@@ -257,8 +300,12 @@ describe("the notice of a move", () => {
     const replaced = { ...left, team1: "Carl-Schurz-Schule", time: "16:00:00", spielort: "Halle Nord", spielort_note: null };
     const mails = [
       mailFor("spiel_request", { ...request, ansetzung: replaced }, HANDOUT),
-      mailFor("spiel_einteilung", { kind: "spiel_einteilung", ansetzung: replaced, payment: 50, moved_from: left, reinstated: false }, HANDOUT),
-      mailFor("spiel_moved", { kind: "spiel_moved", appointment: left, moved_to: replaced, stays: true }, HANDOUT),
+      mailFor(
+        "spiel_einteilung",
+        { kind: "spiel_einteilung", ansetzung: replaced, payment: 50, moved_from: left, reinstated: false, spielort_changed: false },
+        HANDOUT,
+      ),
+      mailFor("spiel_moved", { kind: "spiel_moved", appointment: left, moved_to: replaced, spielort_changed: false, stays: true }, HANDOUT),
     ];
 
     for (const mail of mails) {
@@ -342,7 +389,7 @@ describe("a call-off lifted", () => {
     const request = mailFor("spiel_request", { ...REQUEST, ansetzung, reinstated: true }, HANDOUT);
     const einteilung = mailFor(
       "spiel_einteilung",
-      { kind: "spiel_einteilung", ansetzung, payment: 50, moved_from: null, reinstated: true },
+      { kind: "spiel_einteilung", ansetzung, payment: 50, moved_from: null, reinstated: true, spielort_changed: false },
       HANDOUT,
     );
     const lead = WORDS.reinstated(paarung(appointment), moment(appointment).strong);

@@ -88,10 +88,15 @@ function moveFacts(from: FLSpielMailAppointment, to: FLSpielMailAppointment | nu
 /** Whether a change kept the day and the hour and changed the sides: a new pairing at its slot, which nothing moved. */
 const paarungOnly = (from: FLSpielMailAppointment, to: FLSpielMailAppointment): boolean => sameSlot(from, to) && !sameSides(from, to);
 
-/** A move's subject: the day it went to, its new hour where it kept the day, or that day alone where only the ground changed. */
-function movedSubjectOf(from: FLSpielMailAppointment, to: FLSpielMailAppointment): Copy {
-  if (from.date !== to.date) return WORDS.movedSubject(dayOf(to.date));
-  return from.time === to.time ? WORDS.movedFromSubject(dayOf(to.date)) : WORDS.movedTimeSubject(dayOf(to.date), timeOf(to.time));
+/**
+ * A move's subject: the day it went to, its new hour where it kept the day, or, the ground being the one change left where
+ * it kept both, the new ground, and the day alone where the ground was taken away.
+ */
+function movedSubjectOf(from: FLSpielMailAppointment, to: FLSpielMailAnsetzung): Copy {
+  const day = dayOf(to.date);
+  if (from.date !== to.date) return WORDS.movedSubject(day);
+  if (from.time !== to.time) return WORDS.movedTimeSubject(day, timeOf(to.time));
+  return to.spielort === null ? WORDS.movedFromSubject(day) : WORDS.newSpielortSubject(day);
 }
 
 /**
@@ -115,19 +120,18 @@ function changeOf({
 
 function ansetzungBlock(
   ansetzung: FLSpielMailAnsetzung,
-  movedFrom: FLSpielMailAppointment | null,
+  change: Pick<FLSpielEinteilungData, "moved_from" | "spielort_changed"> | null,
   more: readonly Fact[] = [],
 ): NonNullable<Mail["block"]> {
+  const movedFrom = change?.moved_from ?? null;
   const when = movedFrom === null ? whenFacts(ansetzung) : moveFacts(movedFrom, ansetzung);
-  // A move that kept the day, the hour and both sides changed the ground, the one part of an Ansetzung left.
-  const spielortOnly = movedFrom !== null && sameSlot(movedFrom, ansetzung) && sameSides(movedFrom, ansetzung);
 
   // A ground nobody assigned, in words: a mail has no glyph for it.
   return {
     title: paarung(ansetzung),
     facts: [
       ...when,
-      { label: spielortOnly ? WORDS.newSpielort : FACT.spielort, value: ansetzung.spielort ?? COPY.shared.notProvided },
+      { label: change?.spielort_changed ? WORDS.newSpielort : FACT.spielort, value: ansetzung.spielort ?? COPY.shared.notProvided },
       ...(ansetzung.spielort_note === null ? [] : [{ label: FACT.spielortNote, value: ansetzung.spielort_note }]),
       ...more,
     ],
@@ -169,7 +173,7 @@ const answerParagraph = (deadline: string): Paragraph => [WORDS.answerUntil(form
 
 /** A club's request to confirm a fixture, or its reminder; no token, since the reader answers on the team's own pages, signed in. */
 export function buildSpielRequestEmail(data: FLSpielRequestData, { origin }: MailOrigin): Mail {
-  const { kind, team, team_id: teamId, saison_id: saison, ansetzung, deadline, moved_from: movedFrom, asked_again: askedAgain } = data;
+  const { kind, team, team_id: teamId, saison_id: saison, ansetzung, deadline, asked_again: askedAgain } = data;
   const day = dayOf(ansetzung.date);
   const ask = WORDS.confirmAsk({ record: team });
   const change = changeOf(data);
@@ -182,7 +186,7 @@ export function buildSpielRequestEmail(data: FLSpielRequestData, { origin }: Mai
     origin,
     paragraphs: [opening === null ? [ask] : [opening, ask]],
     ...(change?.subjectLine ? { opensOnNoun: true } : {}),
-    block: ansetzungBlock(ansetzung, movedFrom, costFacts(data)),
+    block: ansetzungBlock(ansetzung, data, costFacts(data)),
     afterBlock: askedAgain ? [[WORDS.costs.paidCounts], answerParagraph(deadline)] : [answerParagraph(deadline)],
     button: { label: COPY.shared.end.toOverview, href: `${origin}${ROUTES.teamOverview.path(teamId, saison)}` },
   };
@@ -208,7 +212,7 @@ export function buildSpielKostenanteilEmail(data: FLSpielKostenanteilData, { ori
 
 /** The referee's word that they are booked; no token, since they answer on their own panel, signed in. */
 export function buildSpielEinteilungEmail(data: FLSpielEinteilungData, { origin }: MailOrigin): Mail {
-  const { ansetzung, payment, moved_from: movedFrom } = data;
+  const { ansetzung, payment } = data;
   const change = changeOf(data);
 
   return {
@@ -217,7 +221,7 @@ export function buildSpielEinteilungEmail(data: FLSpielEinteilungData, { origin 
     origin,
     paragraphs: [[change?.lead ?? WORDS.booked(paarung(ansetzung)), WORDS.sayYesOrNo]],
     ...(change?.subjectLine ? { opensOnNoun: true } : {}),
-    block: ansetzungBlock(ansetzung, movedFrom, [{ label: COPY.shared.payment, value: formatEuro(payment) }]),
+    block: ansetzungBlock(ansetzung, data, [{ label: COPY.shared.payment, value: formatEuro(payment) }]),
     button: { label: COPY.shared.end.toOverview, href: `${origin}${SCHIEDSRICHTER_PANEL_PATH}` },
   };
 }
@@ -281,7 +285,7 @@ function cancelledEmail({ appointment, sonderereignis }: FLSpielNoticeData, orig
 export function buildSpielNoticeEmail(data: FLSpielMovedData | FLSpielNoticeData, { origin }: MailOrigin): Mail {
   if (data.kind === "spiel_cancelled") return cancelledEmail(data, origin);
 
-  const { appointment, moved_to: movedTo, stays } = data;
+  const { appointment, moved_to: movedTo, spielort_changed: spielortChanged, stays } = data;
 
   // Taken off the fixture by the move, only a club gets the void notice naming the slot left alone, since a referee
   // taken off is told by the lifted Einteilung.
@@ -300,18 +304,15 @@ export function buildSpielNoticeEmail(data: FLSpielMovedData | FLSpielNoticeData
     );
   }
 
+  const block = ansetzungBlock(movedTo, { moved_from: appointment, spielort_changed: spielortChanged });
+
   // A new pairing at the slot moved nothing: the subject says the slot stands, the lead names the new pairing, and the
   // block the pairing left.
   if (paarungOnly(appointment, movedTo)) {
-    return noticeEmail(
-      WORDS.keptSubject(dayOf(movedTo.date)),
-      origin,
-      [WORDS.newPaarung(paarung(movedTo))],
-      ansetzungBlock(movedTo, appointment),
-    );
+    return noticeEmail(WORDS.keptSubject(dayOf(movedTo.date)), origin, [WORDS.newPaarung(paarung(movedTo))], block);
   }
 
-  return onNoun(noticeEmail(movedSubjectOf(appointment, movedTo), origin, lead, ansetzungBlock(movedTo, appointment)));
+  return onNoun(noticeEmail(movedSubjectOf(appointment, movedTo), origin, lead, block));
 }
 
 /**

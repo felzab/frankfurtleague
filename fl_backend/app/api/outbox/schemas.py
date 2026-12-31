@@ -190,6 +190,8 @@ class FLSpielRequestData(BaseReadModel):
     moved_from: FLSpielMailAppointment | None
     # Whether the club was last told the fixture is off, which takes place at its day and hour after all: this is the one mail telling it.
     reinstated: bool
+    # Whether the ground is another than the one the club was last told; false where it was taken away.
+    spielort_changed: bool
     # An earlier request asked about this fixture, so the club may have paid; false on a reminder.
     asked_again: bool
 
@@ -215,9 +217,10 @@ class FLSpielEinteilungData(BaseReadModel):
     ansetzung: FLSpielMailAnsetzung
     # The whole fee agreed for this fixture, in euros.
     payment: int
-    # Both as a club's request holds them.
+    # All three as a club's request holds them.
     moved_from: FLSpielMailAppointment | None
     reinstated: bool
+    spielort_changed: bool
 
 
 class FLSpielMovedData(BaseReadModel):
@@ -232,6 +235,9 @@ class FLSpielMovedData(BaseReadModel):
     # The slot the fixture holds now, its ground among the rest, null where it holds no day, hour or second side yet, or
     # the party is no longer one of its parties.
     moved_to: FLSpielMailAnsetzung | None
+    # Whether the new slot's ground is another than the one the party was last told; false where there is no new slot or
+    # the ground was taken away.
+    spielort_changed: bool
     # Whether the party is still one of the fixture's, so a notice naming no new slot tells of a move rather than that
     # the request no longer holds. It promises no later mail either way.
     stays: bool

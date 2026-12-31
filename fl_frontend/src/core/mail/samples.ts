@@ -73,6 +73,7 @@ const REQUEST: Omit<FLSpielRequestData, "kind"> = {
   kostenanteil_payment: 25,
   moved_from: null,
   reinstated: false,
+  spielort_changed: false,
   saison_id: SAISON,
   spiel_nr: 35,
   team: TEAM,
@@ -85,6 +86,7 @@ const EINTEILUNG: FLSpielEinteilungData = {
   payment: 50,
   moved_from: null,
   reinstated: false,
+  spielort_changed: false,
 };
 
 const WITHDRAWAL: FLWithdrawalNoticeData = {
@@ -169,10 +171,26 @@ export const MAIL_SAMPLES: { readonly [A in keyof DataPerKind]: MailSample<A> } 
     group: "saisonsAndSpiele",
     roles: ["kontakt", "schiedsrichter"],
     cases: [
-      { ...MAILED, key: "moved", data: { kind: "spiel_moved", appointment: EARLIER_APPOINTMENT, moved_to: ANSETZUNG, stays: true } },
-      { ...MAILED, key: "moved_undated", data: { kind: "spiel_moved", appointment: APPOINTMENT, moved_to: null, stays: true } },
-      { ...MAILED, key: "new_paarung", data: { kind: "spiel_moved", appointment: EARLIER_PAARUNG, moved_to: ANSETZUNG, stays: true } },
-      { ...MAILED, key: "void", data: { kind: "spiel_moved", appointment: APPOINTMENT, moved_to: null, stays: false } },
+      {
+        ...MAILED,
+        key: "moved",
+        data: { kind: "spiel_moved", appointment: EARLIER_APPOINTMENT, moved_to: ANSETZUNG, spielort_changed: false, stays: true },
+      },
+      {
+        ...MAILED,
+        key: "moved_undated",
+        data: { kind: "spiel_moved", appointment: APPOINTMENT, moved_to: null, spielort_changed: false, stays: true },
+      },
+      {
+        ...MAILED,
+        key: "new_paarung",
+        data: { kind: "spiel_moved", appointment: EARLIER_PAARUNG, moved_to: ANSETZUNG, spielort_changed: false, stays: true },
+      },
+      {
+        ...MAILED,
+        key: "void",
+        data: { kind: "spiel_moved", appointment: APPOINTMENT, moved_to: null, spielort_changed: false, stays: false },
+      },
     ],
   },
   spiel_cancelled: {
