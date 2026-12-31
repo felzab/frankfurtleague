@@ -1467,6 +1467,11 @@ export const SERVER_COPY = catalogue({
             period: YEAR_AFTER,
           },
           {
+            name: "Freie Texte zu Teams",
+            content: "Beschreibungen, Gründe für Rückzug und Disqualifikation",
+            period: "als Chronik der Liga",
+          },
+          {
             name: "Gesperrte Adresse",
             content: "Adresse, Grund, Datum",
             period: (bound: RetentionBounds) => `bis zum 31.\u00A0Dezember des ${boundBy(formatOrdinal(bound.banYears), "Jahres")} danach`,
