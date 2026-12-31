@@ -11,7 +11,7 @@ import { dayIn } from "@/core/format";
 import { ownKeyOf } from "@/core/ownKeyOf";
 
 import type { Copy, Words } from "@/core/copy";
-import type { FLActionLogFilterPayload, FLActionType, FLActorRole, FLErasedActorMarker } from "@/core/generated/client/types";
+import type { FLAction, FLActionLogFilterPayload, FLActionType, FLActorRole, FLErasedActorMarker } from "@/core/generated/client/types";
 import type { Option } from "@/kit/OptionList";
 
 const WORDS = ADMIN_COPY.actionLog;
@@ -98,11 +98,19 @@ export const byOf = (held: readonly string[], id: string | null) => held.find((b
 
 const folded = (text: string) => text.trim().replaceAll(/\s+/gu, " ").toLocaleLowerCase("de");
 
+/** The acts whose word on a row holds the text, `null` where none does. */
+function actionsNamed(text: string): FLAction[] | null {
+  const searched = folded(text);
+  if (searched === "") return null;
+  const actions = (Object.keys(WORDS.action) as FLAction[]).filter((action) => folded(WORDS.action[action]).includes(searched));
+  return actions.length === 0 ? null : actions;
+}
+
 /**
- * A part worded as a row words a season or a fixture filters on the id or the number the row stores, since the store
- * holds no German, and a search naming neither is sent whole.
+ * A part worded as a row words a season or a fixture filters on the id or the number the row stores, and the rest also
+ * finds the acts it names, since the store holds no German; a search naming no season and no fixture is sent whole.
  */
-export function searchParams(typed: string | null | undefined): Pick<FLActionLogFilterPayload, "q" | "saison_id" | "spiel_nr"> {
+export function searchParams(typed: string | null | undefined): Pick<FLActionLogFilterPayload, "q" | "q_actions" | "saison_id" | "spiel_nr"> {
   let saison_id: string | null = null;
   let spiel_nr: number | null = null;
   const free: string[] = [];
@@ -116,8 +124,8 @@ export function searchParams(typed: string | null | undefined): Pick<FLActionLog
     else if (part.trim() !== "") free.push(part.trim());
   }
 
-  if (saison_id === null && spiel_nr === null) return { q: typed ?? null, saison_id, spiel_nr };
-  return { q: free.length === 0 ? null : free.join(LINE_SEPARATOR), saison_id, spiel_nr };
+  const rest = saison_id === null && spiel_nr === null ? (typed ?? "") : free.join(LINE_SEPARATOR);
+  return { q: rest === "" ? null : rest, q_actions: actionsNamed(rest), saison_id, spiel_nr };
 }
 
 export type ChosenFilters = { by?: string | null; type?: ActionTypeChoice | null; time?: PeriodChoice | null };

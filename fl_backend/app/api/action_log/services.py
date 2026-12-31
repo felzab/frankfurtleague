@@ -54,7 +54,8 @@ def build_action_log_query(filters: FLActionLogFilterPayload, *, named: Collecti
     # A blank search is none: an empty pattern would keep only the rows holding a team, a season or a label.
     if filters.q:
         pattern = {"$regex": re.escape(filters.q), "$options": "i"}
+        acts = [{"action": {"$in": filters.q_actions}}] if filters.q_actions else []
         looks = [{"action": LICENCE_LOOK, "record_id": {"$in": list(named)}}] if named else []
-        query["$or"] = [{"team": pattern}, {"saison_id": pattern}, {"label": pattern}, *looks]
+        query["$or"] = [{"team": pattern}, {"saison_id": pattern}, {"label": pattern}, *acts, *looks]
 
     return query

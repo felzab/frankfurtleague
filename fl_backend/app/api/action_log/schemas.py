@@ -39,8 +39,10 @@ class FLActionLogFilterPayload(BasePayload):
 
     # The last row of the page before.
     cursor: CustomObjectId | None = None
-    # A case-blind search over the team, the season and the label: German action words are reached by `type`.
+    # A case-blind search over the team, the season and the label.
     q: str | None = Field(default=None, max_length=ACTION_LOG_SEARCH_MAX_LENGTH)
+    # The acts `q` names by their German word, which the page alone knows, so a row is found by either.
+    q_actions: list[FLAction] | None = Field(default=None, max_length=len(get_args(FLAction.__value__)))
     # The season and the fixture an act was about, each an equality: a fixture's number repeats every season.
     saison_id: str | None = Field(default=None, max_length=ACTION_LOG_SEARCH_MAX_LENGTH)
     spiel_nr: CustomSpielNr | None = None

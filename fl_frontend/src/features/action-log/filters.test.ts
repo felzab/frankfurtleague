@@ -31,17 +31,33 @@ describe("the read a filter asks", () => {
 
   /* The store holds „2026“ and the number 1, so a row's own words sent as text would find nothing, the fixture never. */
   it.each([
-    ["Saison 2026", { q: null, saison_id: "2026", spiel_nr: null }],
-    ["spiel  1", { q: null, saison_id: null, spiel_nr: 1 }],
-    ["Saison 2026 · Spiel 1", { q: null, saison_id: "2026", spiel_nr: 1 }],
-    ["Adler · saison 2026", { q: "Adler", saison_id: "2026", spiel_nr: null }],
+    ["Saison 2026", { q: null, q_actions: null, saison_id: "2026", spiel_nr: null }],
+    ["spiel  1", { q: null, q_actions: null, saison_id: null, spiel_nr: 1 }],
+    ["Saison 2026 · Spiel 1", { q: null, q_actions: null, saison_id: "2026", spiel_nr: 1 }],
+    ["Adler · saison 2026", { q: "Adler", q_actions: null, saison_id: "2026", spiel_nr: null }],
   ])("filters on what a row stores where the search words a season or a fixture as the row does: %s", (typed, sent) => {
     expect(searchParams(typed)).toStrictEqual(sent);
   });
 
   /* Anything else keeps its match on the team, the season and the label, as typed. */
   it.each(["2026", "Adler (U17)", "Spiel 0", "Spiel eins", "Saison"])("sends any other search whole: %s", (typed) => {
-    expect(searchParams(typed)).toStrictEqual({ q: typed, saison_id: null, spiel_nr: null });
+    expect(searchParams(typed)).toMatchObject({ q: typed, saison_id: null, spiel_nr: null });
+  });
+
+  /* A row opens on its act's word, which the store does not hold, so the list would read as if nobody had withdrawn. */
+  it("names the acts whose word holds the search, beside a season too", () => {
+    expect(searchParams("widerruf · Saison 2026")).toStrictEqual({
+      q: "widerruf",
+      q_actions: [
+        "team.seat_einwilligung_withdrawn",
+        "bewerbung.seat_einwilligung_withdrawn",
+        "spieler.einwilligung_withdrawn",
+        "registrierung.einwilligung_withdrawn",
+        "schiedsrichter.einwilligung_withdrawn",
+      ],
+      saison_id: "2026",
+      spiel_nr: null,
+    });
   });
 
   /* 23:30 UTC on 7 November is already the 8th on the league's clock, and the backend's bounds are German days. */

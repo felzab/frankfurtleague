@@ -35,6 +35,14 @@ def utc(month: int, day: int, hour: int) -> datetime:
         ),
         pytest.param({"q": "   "}, {}, id="a blank search, which is none"),
         pytest.param(
+            {"q": "Adler (U17)", "q_actions": ["ban.added"], "type": ["ban"]},
+            {
+                "action": {"$in": ["ban.added", "ban.removed"]},
+                "$or": [{"team": ADLER_U17}, {"saison_id": ADLER_U17}, {"label": ADLER_U17}, {"action": {"$in": ["ban.added"]}}],
+            },
+            id="the acts a search names, one more place it is found, inside the type chosen",
+        ),
+        pytest.param(
             {"type": ["ban", "address_change"]},
             {"action": {"$in": ["ban.added", "ban.removed", "address_change.started", "address_change.discarded", "address_change.stopped"]}},
             id="the type's expansion",

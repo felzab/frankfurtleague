@@ -27,6 +27,8 @@ describe("the Protokoll's next page", () => {
       value: { rows: [], cursor: null },
     });
 
-    expect(backend.sent.map(({ body }) => body)).toStrictEqual([{ ...logParams(carried), q: "Birke", saison_id: null, spiel_nr: 3, cursor }]);
+    expect(backend.sent.map(({ body }) => body)).toStrictEqual([
+      { ...logParams(carried), q: "Birke", q_actions: null, saison_id: null, spiel_nr: 3, cursor },
+    ]);
   });
 });

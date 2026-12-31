@@ -1195,6 +1195,21 @@
             ],
             "title": "Q"
           },
+          "q_actions": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/FLAction"
+                },
+                "maxItems": 85,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Q Actions"
+          },
           "saison_id": {
             "anyOf": [
               {
