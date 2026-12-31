@@ -71,7 +71,7 @@ function owedOf(parties: readonly FLOverviewParty[]): { chip?: ChipProps; line: 
   return { chip: asked ? EXPIRED_CHIP : { tone: "warn", label: COPY.template.open }, line };
 }
 
-type SpielRow = Exclude<FLOverviewRow, { kind: "bewerbung" | "spielplan_missing" | "gruppe_short" | "kontakt_missing" | "kader_waiting" }>;
+type SpielRow = Extract<FLOverviewRow, { spiel: FLSpielJoinedAdmin }>;
 
 function openOf(row: SpielRow): { chip?: ChipProps; line: Copy; acts?: ReactElement } {
   const { spiel } = row;
@@ -132,6 +132,13 @@ function rowOf(row: FLOverviewRow, card: FLOverviewCardName, saison: string, bew
         href: ROUTES.adminBewerbung.path(bewerbungenSaison, row.bewerbung_id),
         name: { record: row.name },
         line: WORDS.seatsConfirmed(row.seats_confirmed, row.seats_asked),
+      };
+    case "bewerbungsfenster_missing":
+      return {
+        id: row.kind,
+        href: ROUTES.adminSaison.path(bewerbungenSaison),
+        name: COPY.shared.saisonName(bewerbungenSaison),
+        line: WORDS.missing(ADMIN_COPY.saison.bewerbungsfenster),
       };
     // Its clubs, among which „Team eintragen“ stands.
     case "gruppe_short":

@@ -3512,17 +3512,18 @@ export interface FLOverviewSpielberichtRow {
   state: FLSpielberichtOpenState;
 }
 
-export type FLOverviewSpielplanRowKind = (typeof FLOverviewSpielplanRowKind)[keyof typeof FLOverviewSpielplanRowKind];
+export type FLOverviewSaisonRowKind = (typeof FLOverviewSaisonRowKind)[keyof typeof FLOverviewSaisonRowKind];
 
-export const FLOverviewSpielplanRowKind = {
+export const FLOverviewSaisonRowKind = {
+  bewerbungsfenster_missing: "bewerbungsfenster_missing",
   spielplan_missing: "spielplan_missing",
 } as const;
 
 /**
- * A season holding no fixture, its Spielplan not yet drawn.
+ * What a season holding no fixture still lacks: its Spielplan, or the planned one the days it takes applications on.
  */
-export interface FLOverviewSpielplanRow {
-  kind: FLOverviewSpielplanRowKind;
+export interface FLOverviewSaisonRow {
+  kind: FLOverviewSaisonRowKind;
 }
 
 export type FLOverviewGruppeRowKind = (typeof FLOverviewGruppeRowKind)[keyof typeof FLOverviewGruppeRowKind];
@@ -3579,7 +3580,7 @@ export type FLOverviewRow =
   | FLOverviewVorschlagRow
   | FLOverviewSpielberichtRow
   | FLOverviewBracketFaultRow
-  | FLOverviewSpielplanRow
+  | FLOverviewSaisonRow
   | FLOverviewGruppeRow
   | FLOverviewKontaktRow
   | FLOverviewKaderRow

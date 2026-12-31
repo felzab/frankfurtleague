@@ -7220,6 +7220,7 @@
             "appointment_missing": "#/components/schemas/FLOverviewSpielRow",
             "aufstellung_missing": "#/components/schemas/FLOverviewSpielRow",
             "bewerbung": "#/components/schemas/FLOverviewBewerbungRow",
+            "bewerbungsfenster_missing": "#/components/schemas/FLOverviewSaisonRow",
             "bracket_fault": "#/components/schemas/FLOverviewBracketFaultRow",
             "called_off": "#/components/schemas/FLOverviewSpielRow",
             "ergebnis_missing": "#/components/schemas/FLOverviewSpielRow",
@@ -7231,7 +7232,7 @@
             "spielbestaetigung_due": "#/components/schemas/FLOverviewSpielbestaetigungRow",
             "spielbestaetigung_overdue": "#/components/schemas/FLOverviewSpielbestaetigungRow",
             "spielort_missing": "#/components/schemas/FLOverviewSpielRow",
-            "spielplan_missing": "#/components/schemas/FLOverviewSpielplanRow",
+            "spielplan_missing": "#/components/schemas/FLOverviewSaisonRow",
             "team_missing": "#/components/schemas/FLOverviewSpielRow",
             "vorschlag_open": "#/components/schemas/FLOverviewVorschlagRow"
           },
@@ -7254,7 +7255,7 @@
             "$ref": "#/components/schemas/FLOverviewBracketFaultRow"
           },
           {
-            "$ref": "#/components/schemas/FLOverviewSpielplanRow"
+            "$ref": "#/components/schemas/FLOverviewSaisonRow"
           },
           {
             "$ref": "#/components/schemas/FLOverviewGruppeRow"
@@ -7269,6 +7270,24 @@
             "$ref": "#/components/schemas/FLOverviewBewerbungRow"
           }
         ]
+      },
+      "FLOverviewSaisonRow": {
+        "description": "What a season holding no fixture still lacks: its Spielplan, or the planned one the days it takes applications on.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "spielplan_missing",
+              "bewerbungsfenster_missing"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "FLOverviewSaisonRow",
+        "type": "object"
       },
       "FLOverviewSpielRow": {
         "description": "A fixture lacking what its kind names, or called off and so waiting for another day.",
@@ -7333,21 +7352,6 @@
           "parties"
         ],
         "title": "FLOverviewSpielbestaetigungRow",
-        "type": "object"
-      },
-      "FLOverviewSpielplanRow": {
-        "description": "A season holding no fixture, its Spielplan not yet drawn.",
-        "properties": {
-          "kind": {
-            "const": "spielplan_missing",
-            "title": "Kind",
-            "type": "string"
-          }
-        },
-        "required": [
-          "kind"
-        ],
-        "title": "FLOverviewSpielplanRow",
         "type": "object"
       },
       "FLOverviewVorschlagRow": {

@@ -17,6 +17,7 @@ from app.api.saisons.overview import (
     GRUPPEN_AS,
     KADER_WAITING_AS,
     PICKED_TEAM_AS,
+    PLANNED_AS,
     QUEUE_ROWS_AS,
     SAISON_TEAMS_AS,
     SPIELBERICHTE_AS,
@@ -379,6 +380,33 @@ async def test_the_bewerbungen_card_counts_the_planned_saisons_open_applications
 
 @pytest.mark.db
 @pytest.mark.parametrize(
+    ("fields", "drawn", "kinds"),
+    [
+        pytest.param({}, False, ["bewerbungsfenster_missing"], id="without its window"),
+        pytest.param({"bewerbung": {"start": "2026-09-01", "end": "2026-10-01", "open": True}}, False, [], id="with it"),
+        pytest.param({}, True, [], id="drawn without one"),
+    ],
+)
+async def test_a_planned_saison_without_its_bewerbungsfenster_is_named_on_a_finished_ones_uebersicht(
+    mongo_replica_set_url: str, fields: dict[str, Any], drawn: bool, kinds: list[str]
+):
+    """No school can apply until it is set, and a finished season's Übersicht drops every other gap."""
+
+    async with a_clean_database(mongo_replica_set_url, worker_database("fl_saison_overview_test")) as (_, database):
+        await database[Collection.SAISONS].insert_many(
+            [documents.saison_document(SAISON, "past"), documents.saison_document(PLANNED, "future", **fields)]
+        )
+        if drawn:
+            await database[Collection.SPIELE].insert_one(spiel(1, None, saison_id=PLANNED))
+        (read,) = await aggregate_many_from_db(
+            collection=database[Collection.SAISONS], pipeline=build_overview_pipeline(saison_id=SAISON, today=TODAY)
+        )
+
+    assert [row.kind for card in overview_of(read=read, spiele=[], faults=[], now=NOW).cards for row in card.rows] == kinds
+
+
+@pytest.mark.db
+@pytest.mark.parametrize(
     ("end", "waits"), [pytest.param(TODAY, [], id="on its last day"), pytest.param("2026-03-14", ["Goethe"], id="the day after")]
 )
 async def test_a_waiting_kader_shows_once_the_registrierung_has_ended(mongo_replica_set_url: str, end: str, waits: list[str]):
@@ -409,6 +437,7 @@ def test_a_finished_saisons_uebersicht_keeps_its_applications_alone():
         GRUPPEN_AS: [],
         SAISON_TEAMS_AS: [],
         KADER_WAITING_AS: [],
+        PLANNED_AS: [],
         BEWERBUNGEN_AS: [
             {**bewerbung(NEW_SCHOOL, "submitted", "2026-02-01", schule=documents.new_schule_document("Riedberg")), PICKED_TEAM_AS: []}
         ],

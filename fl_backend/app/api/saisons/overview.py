@@ -70,6 +70,7 @@ type FLOverviewKind = (
         "spielplan_missing",
         "kontakt_missing",
         "kader_waiting",
+        "bewerbungsfenster_missing",
         "bewerbung",
     ]
 )
@@ -98,6 +99,7 @@ CARD_OF: Final[Mapping[FLOverviewKind, FLOverviewCardName]] = {
     "schiedsrichter_missing": "dates",
     "team_missing": "dates",
     "called_off": "dates",
+    "bewerbungsfenster_missing": "bewerbungen",
     "bewerbung": "bewerbungen",
 }
 
@@ -248,10 +250,10 @@ class FLOverviewBracketFaultRow(BaseModel):
     fault: FLOverviewFault
 
 
-class FLOverviewSpielplanRow(BaseModel):
-    """A season holding no fixture, its Spielplan not yet drawn."""
+class FLOverviewSaisonRow(BaseModel):
+    """What a season holding no fixture still lacks: its Spielplan, or the planned one the days it takes applications on."""
 
-    kind: Literal["spielplan_missing"]
+    kind: Literal["spielplan_missing", "bewerbungsfenster_missing"]
 
 
 class FLOverviewGruppeRow(BaseModel):
@@ -295,7 +297,7 @@ type FLOverviewRow = Annotated[
     | FLOverviewVorschlagRow
     | FLOverviewSpielberichtRow
     | FLOverviewBracketFaultRow
-    | FLOverviewSpielplanRow
+    | FLOverviewSaisonRow
     | FLOverviewGruppeRow
     | FLOverviewKontaktRow
     | FLOverviewKaderRow
@@ -424,7 +426,25 @@ def build_overview_pipeline(*, saison_id: str, today: str) -> list[Mapping[str, 
             }
         },
         # At most one season is planned, and the applications it takes are the open ones whichever season is read.
-        {"$lookup": {"from": Collection.SAISONS, "pipeline": [{"$match": {"status": "future"}}, {"$project": {"_id": 1}}], "as": PLANNED_AS}},
+        {
+            "$lookup": {
+                "from": Collection.SAISONS,
+                "pipeline": [
+                    {"$match": {"status": "future"}},
+                    {
+                        "$lookup": {
+                            "from": Collection.SPIELE,
+                            "localField": "_id",
+                            "foreignField": "saison_id",
+                            "pipeline": [{"$limit": 1}, {"$project": {"_id": 1}}],
+                            "as": SPIELE_AS,
+                        }
+                    },
+                    {"$project": {"bewerbung": 1, SPIELE_AS: 1}},
+                ],
+                "as": PLANNED_AS,
+            }
+        },
         {"$set": {BEWERBUNGEN_SAISON_AS: {"$ifNull": [{"$first": f"${PLANNED_AS}._id"}, "$_id"]}}},
         {
             "$lookup": {
@@ -521,7 +541,7 @@ def _undrawn(*, rules: Mapping[str, Any], gruppen: Iterable[Mapping[str, Any]]) 
         if held.get(gruppe, 0) < rules["teams_per_gruppe"]
     ]
 
-    return [*rows, FLOverviewSpielplanRow(kind="spielplan_missing")]
+    return [*rows, FLOverviewSaisonRow(kind="spielplan_missing")]
 
 
 def _order(row: FLOverviewRow) -> tuple[int, bool, str, int, int]:
@@ -532,7 +552,7 @@ def _order(row: FLOverviewRow) -> tuple[int, bool, str, int, int]:
         return kind, False, row.gruppe, kind, 0
     if isinstance(row, FLOverviewKontaktRow | FLOverviewKaderRow):
         return kind, False, row.name, kind, 0
-    if isinstance(row, FLOverviewSpielplanRow | FLOverviewBewerbungRow):
+    if isinstance(row, FLOverviewSaisonRow | FLOverviewBewerbungRow):
         return kind, False, "", kind, 0
 
     # The page shows a card's first few rows, so a fixture of next week stands above a later one, whatever either lacks.
@@ -631,6 +651,13 @@ def overview_of(
             if team["team_id"] in waiting
         )
 
+    # Nobody can apply before the window is set; once the Spielplan is drawn, the season's groups are full.
+    rows.extend(
+        FLOverviewSaisonRow(kind="bewerbungsfenster_missing")
+        for planned in read[PLANNED_AS]
+        if planned.get("bewerbung") is None and not planned[SPIELE_AS]
+    )
+
     for bewerbung in read[BEWERBUNGEN_AS]:
         picked = bewerbung[PICKED_TEAM_AS]
         rows.append(
@@ -644,7 +671,7 @@ def overview_of(
 
     # A finished season's fixtures take no act any more, so a row about one would stand there for good.
     if read["status"] == "past":
-        rows = [row for row in rows if row.kind == "bewerbung"]
+        rows = [row for row in rows if CARD_OF[row.kind] == "bewerbungen"]
 
     return FLSaisonOverviewResponse(
         cards=[FLOverviewCard(card=card, rows=_once(row for row in rows if CARD_OF[row.kind] == card)) for card in CARDS],
@@ -659,9 +686,7 @@ def _once(rows: Iterable[FLOverviewRow]) -> list[FLOverviewRow]:
     kept: list[FLOverviewRow] = []
     for row in sorted(rows, key=_order):
         # A row standing for no fixture stands for itself.
-        if not isinstance(
-            row, FLOverviewSpielplanRow | FLOverviewGruppeRow | FLOverviewKontaktRow | FLOverviewKaderRow | FLOverviewBewerbungRow
-        ):
+        if not isinstance(row, FLOverviewSaisonRow | FLOverviewGruppeRow | FLOverviewKontaktRow | FLOverviewKaderRow | FLOverviewBewerbungRow):
             if row.spiel.id in seen:
                 continue
             seen.add(row.spiel.id)
