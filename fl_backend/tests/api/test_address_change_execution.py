@@ -935,7 +935,7 @@ class TestTheStop:
             notices = await owed(database)
 
         assert row is not None
-        assert (row["action"], row["by"], row["label"]) == ("address_change.stopped", "system", None)
+        assert (row["action"], row["by"], row["label"]) == ("address_change.stopped", "person", None)
         assert notices == [{"kind": "discarded", "to": NEW_EMAIL}]
 
 

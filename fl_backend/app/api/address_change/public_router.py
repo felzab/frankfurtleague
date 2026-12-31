@@ -39,7 +39,7 @@ from app.core.collections import Collection
 from app.core.crud import patch_one_in_db, refuse
 from app.core.dependencies import GermanyNow, ReadDb, WriteDb
 from app.core.exceptions import link_invalid
-from app.core.recording import ACT_BY_SYSTEM, record_act
+from app.core.recording import ACT_BY_PERSON, ACT_BY_SYSTEM, record_act
 from app.core.routing import SAFE
 from app.core.security import BASE_TIER
 from app.core.transactions import transact
@@ -213,8 +213,8 @@ async def post_address_change_stop(stop_data: FLTokenPayload, db: WriteDb, germa
         await record_act(
             db=db,
             action="address_change.stopped",
-            # The link alone stopped it, which says nothing of who opened it.
-            by=ACT_BY_SYSTEM,
+            # Somebody's press, though the link says nothing of who opened it.
+            by=ACT_BY_PERSON,
             record_id=record["_id"],
             session=session,
         )
