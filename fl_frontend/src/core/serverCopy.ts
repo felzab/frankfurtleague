@@ -1866,7 +1866,7 @@ export const SERVER_COPY = catalogue({
         keep: `Unter „${COPY.shared.kader}“ kannst du Nummer, Position, Stufe und Rolle ändern und Personen austragen, die nicht mehr mitspielen.`,
         private: {
           title: "Link nicht veröffentlichen",
-          text: "Mit dem Link kann sich jede Person für dein Team registrieren. Gib ihn nur im Team weiter.",
+          text: "Mit dem Link kann sich jede Person für dein Team registrieren. Gib ihn nur im Team weiter. Registrieren sich Fremde, schreib der Liga.",
         },
         facts: (minAge: number) => [
           `Alle brauchen eine eigene E-Mail-Adresse und müssen mindestens ${boundBy(formatNumber(minAge), "Jahre")} alt sein.`,
@@ -1880,7 +1880,7 @@ export const SERVER_COPY = catalogue({
         ask: `${daySpan(SPIEL_REQUEST_DAYS)} vor dem Spiel bekommst du eine E-Mail mit Datum, Uhrzeit, Ort und Kosten. Das Spiel steht dann auch auf der Übersicht unter „${DATES}“.`,
         answer: `Passt der Termin, tippe auf „${VERB.agree}“. Passt er nicht, tippe auf „${VERB.decline}“ und schlag einen anderen vor.`,
         decides:
-          "Über deinen Vorschlag entscheidet die Liga. Bis dahin gilt der alte Termin. Wird das Spiel verlegt, müssen beide Teams neu zusagen.",
+          "Über deinen Vorschlag entscheidet die Liga. Bis dahin gilt der alte Termin. Wird das Spiel verlegt, müssen beide Teams neu zusagen, außer es verschiebt sich am Spieltag nur um ein paar Stunden.",
         facts: [
           `Antworte spätestens ${daySpan(SPIELBESTAETIGUNG_DEADLINE_DAYS)} vor dem Spiel. ${daySpan(SPIEL_REMINDER_DAYS)} vor Ablauf der Frist erinnern wir dich. Zusagen kannst du auch danach noch, bis zum Anpfiff.`,
           "Es zählt die erste Antwort aus deinem Team. Danach kann nur noch die Liga sie ändern.",
@@ -1928,7 +1928,7 @@ export const SERVER_COPY = catalogue({
         },
         full: {
           question: `Was heißt „${COPY.kader.full}“?`,
-          answer: "Dein Team hat die Kadergröße erreicht. Erst wenn du jemanden austrägst, können sich wieder andere registrieren.",
+          answer: "Dein Team hat die Kadergröße erreicht. Erst wenn du jemanden austrägst, ist wieder ein Platz frei.",
         },
         noMail: {
           question: "Jemand findet die E-Mail zum Bestätigen nicht. Was jetzt?",
@@ -1936,7 +1936,7 @@ export const SERVER_COPY = catalogue({
         },
         undo: {
           question: "Ich habe jemanden aus Versehen abgelehnt oder ausgetragen. Was jetzt?",
-          answer: "Die Person registriert sich über den Link neu, und du nimmst sie auf.",
+          answer: "Hast du die Person abgelehnt, kann sie sich über den Link neu registrieren. Hast du sie ausgetragen, schreib der Liga.",
         },
         handOver: {
           question: "Ich möchte nicht mehr Kontaktperson sein. Was jetzt?",
@@ -1962,7 +1962,7 @@ export const SERVER_COPY = catalogue({
       },
       overview: {
         heading: "Deine Übersicht",
-        text: "Hier siehst du dein Team, deine Angaben im Kader und alle Spiele mit Termin, Ergebnis und deinem Platz in der Aufstellung.",
+        text: "Hier siehst du dein Team, deine Angaben im Kader, alle kommenden Spiele und die, bei denen du dabei warst.",
         calendar: `Mit „${COPY.shared.calendar.trigger}“ kommen die Spiele auch in deinen Kalender.`,
         wrong: "Stimmen Nummer, Position oder Stufe nicht, sag deinem Team Bescheid. Es kann sie ändern.",
       },
