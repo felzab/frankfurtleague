@@ -636,7 +636,10 @@ consents you withdraw on „Deine Einträge“; those of somebody holding access
 Only the person can give a consent again, and **nobody edits one by hand**.
 
 **Before a post on Instagram**, filter the season's „Spieler“ list twice. Name nobody in „Kein Name
-auf Instagram“, and show nobody in „Keine Fotos auf Instagram“.
+auf Instagram“, and show nobody in „Keine Fotos auf Instagram“. The list holds pupils alone, by
+their entry as a player: for a match's picture also read „Ohne Einwilligung“ in its editor, which
+holds its contact people and its referee too
+([section 29](#29-match-pictures-and-taking-a-picture-down)).
 
 ### Deleting a person
 
@@ -1751,9 +1754,10 @@ removes them from every group of the league's WhatsApp community by hand** when:
 it is shown, the website or Instagram.** A crowd in the background where nobody stands out needs
 none. Crop the picture, blur the person or leave the picture out. The card „Fotos“ in the match's
 editor lists under „Ohne Einwilligung“ everyone of the match without one of the two consents, saying
-where only one place is allowed: both squads, players taken out included, both teams' confirmed
-contact people and the referee. Anyone it cannot know, a guest or a spectator say, counts as without
-it. Nothing checks an upload, and „Fotos hochladen“ shows the pictures at once.
+where only one place is allowed: both squads, players taken out included, whoever a line-up or the
+report names, both teams' contact people and the referee. Anyone it cannot know, a guest or a
+spectator say, counts as without it. Nothing checks an upload, and „Fotos hochladen“ shows the
+pictures at once.
 
 ### Deciding a report
 
