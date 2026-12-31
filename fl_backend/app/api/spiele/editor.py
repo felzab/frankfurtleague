@@ -17,7 +17,7 @@ from app.api.spielberichte.schemas import (
     FLSpielberichtState,
     FLSpielberichtVorschlag,
 )
-from app.api.spielberichte.services import bericht_state_of, sides_changed
+from app.api.spielberichte.services import bericht_state_of, named_ids_of, sides_changed
 from app.api.spielbestaetigungen.crud import JUDGED_JUNCTION_FIELDS, pull_admin_rows
 from app.api.spielbestaetigungen.schemas import FLSpielbestaetigungAnswer, FLSpielbestaetigungAppointment, FLSpielbestaetigungState
 from app.api.spielbestaetigungen.services import (
@@ -50,13 +50,13 @@ from app.api.spiele.services import (
     stored_in_slice,
 )
 from app.api.spieler.names import pull_pupil_names
+from app.api.spieler.services import joined_person
 from app.core import clock
 from app.core.collections import Collection
 from app.core.concurrency import concurrently
 from app.core.crud import GERMAN_COLLATION, VERSION_FIELD, aggregate_many_from_db, pull_many_from_db, pull_one_from_db, pull_whole_from_db
 from app.core.exceptions import DocumentNotFoundError
 from app.core.readonly import ReadDatabase
-from app.shared.einwilligung import seat_is_confirmed
 from app.shared.einwilligung_evidence import is_given
 from app.shared.folding import name_of
 from app.shared.schemas.bounds import LIST_LIMIT_DEFAULT
@@ -390,67 +390,77 @@ async def _without_einwilligung(
     spiel: FLSpielJoinedAdmin,
     db: ReadDatabase,
 ) -> list[FLSpielEditorWithoutEinwilligung]:
-    """Both squads with the players taken out, both clubs' confirmed seats and the referee, each listed where a media consent is missing."""
+    """Both squads, whoever a line-up or the report names, both clubs' seats and the referee, each listed where a media consent is missing."""
 
     side_of: dict[Any, FLSpielSide] = {field.team_id: side for side in SIDES if (field := getattr(spiel, side)) is not None}
-    of_the_teams = {"saison_id": spiel.saison_id, "team_id": {"$in": list(side_of)}}
-    # Anything but a stored yes withholds, a record its person never confirmed included.
-    withheld = {"$or": [{f"einwilligung.{choice}": {"$ne": True}} for choice in ("website_media", "instagram_media")]}
-    consents = {"einwilligung.website_media": 1, "einwilligung.instagram_media": 1}
+    of_the_teams = {"team_id": {"$in": list(side_of)}}
+    aufstellungen, berichte = await concurrently(
+        pull_whole_from_db(
+            collection=db[Collection.AUFSTELLUNGEN],
+            db_filter={"spiel_id": spiel.id, **of_the_teams},
+            projection=["team_id", "spieler.spieler_id"],
+        ),
+        pull_whole_from_db(
+            collection=db[Collection.SPIELBERICHTE],
+            db_filter={"spiel_id": spiel.id},
+            projection=["bericht.sides", "bericht.scorers", "bericht.cards"],
+        ),
+    )
+    named = [(row["team_id"], entry["spieler_id"]) for row in aufstellungen for entry in row["spieler"]]
+    for bericht in (row["bericht"] for row in berichte):
+        named += [(bericht["sides"][side], spieler_id) for side, ids in named_ids_of(bericht).items() for spieler_id in ids]
+    # A club a knockout correction replaced has no side here.
+    fielded_by = {spieler_id: side_of[team_id] for team_id, spieler_id in named if team_id in side_of}
+    consents = ["einwilligung.website_media", "einwilligung.instagram_media"]
     kader, junctions, schiedsrichter = await concurrently(
         aggregate_many_from_db(
             collection=db[Collection.SAISON_SPIELER],
             pipeline=[
-                {"$match": of_the_teams},
-                {
-                    "$lookup": {
-                        "from": Collection.SPIELER,
-                        "localField": "spieler_id",
-                        "foreignField": "_id",
-                        "pipeline": [{"$match": withheld}, {"$project": {"_id": 0, "first_name": 1, "last_name": 1, "email": 1, **consents}}],
-                        "as": "person",
-                    }
-                },
-                # A pupil whose consent stands joined none, and goes here.
-                {"$unwind": "$person"},
+                {"$match": {"saison_id": spiel.saison_id, "$or": [of_the_teams, {"spieler_id": {"$in": list(fielded_by)}}]}},
+                *joined_person("email", *consents),
                 {"$sort": {"person.last_name": 1, "person.first_name": 1, "spieler_id": 1}},
-                {"$project": {"_id": 0, "team_id": 1, "nummer": 1, "person": 1}},
+                {"$project": {"_id": 0, "spieler_id": 1, "team_id": 1, "nummer": 1, "person": 1}},
             ],
             collation=GERMAN_COLLATION,
         ),
-        pull_whole_from_db(collection=db[Collection.SAISON_TEAMS], db_filter=of_the_teams, projection=["team_id", "kontakte"]),
+        pull_whole_from_db(
+            collection=db[Collection.SAISON_TEAMS],
+            db_filter={"saison_id": spiel.saison_id, **of_the_teams},
+            projection=["team_id", "kontakte"],
+        ),
         pull_whole_from_db(
             collection=db[Collection.SCHIEDSRICHTER],
-            db_filter={"_id": None if spiel.schiedsrichter is None else spiel.schiedsrichter.schiedsrichter_id, **withheld},
-            projection={"name": LISTED_NAME, ADDRESS_PATH: 1, **consents},
+            db_filter={"_id": None if spiel.schiedsrichter is None else spiel.schiedsrichter.schiedsrichter_id},
+            projection={"name": LISTED_NAME, ADDRESS_PATH: 1, **dict.fromkeys(consents, 1)},
         ),
     )
 
     # Once each by address, since one person may hold two seats or play and hold one, while two may share a name; the first
     # record names them, and a channel any of their records withholds is withheld.
-    listed: dict[str, FLSpielEditorWithoutEinwilligung] = {}
+    met: dict[str, FLSpielEditorWithoutEinwilligung] = {}
 
     def add(address: str, block: Mapping[str, Any] | None, **shown: Any) -> None:
-        held = listed.get(address)
-        website = is_given(block, "website_media") and (held is None or held.website)
-        instagram = is_given(block, "instagram_media") and (held is None or held.instagram)
-        if held is not None:
-            listed[address] = held.model_copy(update={"website": website, "instagram": instagram})
-        elif not (website and instagram):
-            listed[address] = FLSpielEditorWithoutEinwilligung(website=website, instagram=instagram, **shown)
+        # Anything but a stored yes withholds, a record its person never confirmed included.
+        given = {"website": is_given(block, "website_media"), "instagram": is_given(block, "instagram_media")}
+        held = met.get(address)
+        if held is None:
+            met[address] = FLSpielEditorWithoutEinwilligung(**given, **shown)
+        else:
+            met[address] = held.model_copy(update={place: yes and getattr(held, place) for place, yes in given.items()})
 
     for row in kader:
-        person = row["person"]
-        add(person["email"], person.get("einwilligung"), name=name_of(person), side=side_of[row["team_id"]], nummer=row["nummer"])
+        person, own = row["person"], side_of.get(row["team_id"])
+        side = fielded_by.get(row["spieler_id"], own)
+        # A pupil who changed clubs since stands under the one that fielded them, without the number they wear now.
+        add(person["email"], person.get("einwilligung"), name=name_of(person), side=side, nummer=row["nummer"] if side == own else None)
     for junction in junctions:
         for seat in KONTAKT_SEATS:
-            person = (junction["kontakte"] or {}).get(seat)
-            if seat_is_confirmed(person):
+            if (person := (junction["kontakte"] or {}).get(seat)) is not None:
                 add(person["email"], person["einwilligung"], name=name_of(person), side=side_of[junction["team_id"]], seat=seat)
     for person in schiedsrichter:
         add(person["kontakt"]["email"], person.get("einwilligung"), name=person["name"])
 
-    return list(listed.values())
+    return [person for person in met.values() if not (person.website and person.instagram)]
 
 
 SPIELTAG_SPAN_AS: Final = "spieltag_span"

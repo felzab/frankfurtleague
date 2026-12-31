@@ -202,7 +202,10 @@ def find_kader_rolle_refusal(*, rolle: FLSpielerRolle | None, taken: bool) -> Fi
 
 
 def joined_person(*more: str) -> tuple[Mapping[str, Any], ...]:
-    """The stages joining a squad row to its pupil as `person`: both names, `more` of the record where asked, and never its address."""
+    """The stages joining a squad row to its pupil as `person`: both names, and `more` of the record where asked.
+
+    An address asked for finds the person's other records, and is served to nobody.
+    """
 
     return (
         {

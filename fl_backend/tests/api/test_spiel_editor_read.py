@@ -192,7 +192,7 @@ async def test_the_read_serves_the_day_the_pass_first_asks_each_kind_of_party(
 
 
 REPLACED = ObjectId("6890a1b2c3d4e5f607460005")
-LINA, OLE, MIA, TOM = (ObjectId(f"6890a1b2c3d4e5f6074600{n:02d}") for n in (11, 12, 13, 14))
+LINA, OLE, MIA, TOM, PIA, LIV = (ObjectId(f"6890a1b2c3d4e5f6074600{n:02d}") for n in (11, 12, 13, 14, 15, 16))
 
 
 async def test_each_side_counts_this_spiels_aufstellung_of_the_team_it_fields_now(mongo_replica_set_url: str):
@@ -387,17 +387,29 @@ async def test_everyone_of_the_spiel_without_the_media_consent_is_listed(mongo_r
     spiel = _spiel(schiedsrichter={"schiedsrichter_id": SCHIEDSRICHTER, "payment": 20})
     # The trainer holds a second seat, so the block names one person twice.
     trainer = documents.kontaktperson_document("Tarek", last_name="Trainer", confirmed_at="2026-03-21")
-    kontakte = documents.kontakte_document(trainer=trainer, ansprechperson=trainer, trainer_is_also="ansprechperson")
+    # Agreed as a pupil and not as a contact, and named once, by the shirt a picture shows.
+    pia = documents.kontaktperson_document("Pia", confirmed_at="2026-03-21")
+    kontakte = documents.kontakte_document(trainer=trainer, ansprechperson=trainer, trainer_is_also="ansprechperson", stellvertretung=pia)
+    agreed = {**documents.EINWILLIGUNG, "website_media": True, "instagram_media": True}
 
     async with a_clean_database(mongo_replica_set_url, DATABASE_NAME) as (_, database):
         await seed(database, spiel, kontakte=kontakte)
+        await database[Collection.SAISON_TEAMS].update_one(
+            {"team_id": HOME}, {"$set": {"kontakte": documents.kontakte_document(trainer=documents.kontaktperson_document("Uwe"))}}
+        )
+        await database[Collection.AUFSTELLUNGEN].insert_one(documents.aufstellung_document(spiel, HOME, starters=[LIV, MIA]))
+        card = {"side": "team2", "spieler_id": LINA, "minute": "80", "colour": "gelb"}
+        await database[Collection.SPIELBERICHTE].insert_one(
+            documents.spielbericht_document(spiel, bericht=documents.bericht_document(sides=documents.spielbericht_sides(spiel), cards=[card]))
+        )
         await database[Collection.SPIELER].insert_many(
             [
                 documents.spieler_document(OLE, "Ole", "Ohne"),
                 documents.spieler_document(TOM, "Ole", "Ohne", einwilligung={**documents.EINWILLIGUNG, "website_media": True}),
-                documents.spieler_document(
-                    MIA, "Mia", "Mit", einwilligung={**documents.EINWILLIGUNG, "website_media": True, "instagram_media": True}
-                ),
+                documents.spieler_document(MIA, "Mia", "Mit", einwilligung=agreed),
+                documents.spieler_document(PIA, "Pia", "Pass", email=pia["email"], einwilligung=agreed),
+                documents.spieler_document(LIV, "Liv", "Los"),
+                documents.spieler_document(LINA, "Lina", "Links"),
             ]
         )
         await database[Collection.SAISON_SPIELER].insert_many(
@@ -407,6 +419,11 @@ async def test_everyone_of_the_spiel_without_the_media_consent_is_listed(mongo_r
                 # Another pupil of the same name, in the other club's shirt.
                 documents.saison_spieler_document(TOM, SAISON_ID, AWAY, nummer="11"),
                 documents.saison_spieler_document(MIA, SAISON_ID, HOME),
+                documents.saison_spieler_document(PIA, SAISON_ID, AWAY, nummer="5"),
+                # Fielded by the home club, and in a third one's squad since.
+                documents.saison_spieler_document(LIV, SAISON_ID, ObjectId("6890a1b2c3d4e5f607460003"), nummer="9"),
+                # Booked for the away club, and in the home club's squad since.
+                documents.saison_spieler_document(LINA, SAISON_ID, HOME, nummer="4"),
             ]
         )
         await database[Collection.SCHIEDSRICHTER].insert_one(
@@ -419,8 +436,12 @@ async def test_everyone_of_the_spiel_without_the_media_consent_is_listed(mongo_r
     assert [
         (person.side, person.seat, person.nummer, person.name, person.website, person.instagram) for person in editor.without_einwilligung
     ] == [
+        ("team2", None, None, "Lina Links", False, False),
+        ("team1", None, None, "Liv Los", False, False),
         ("team1", None, "7", "Ole Ohne", False, False),
         ("team2", None, "11", "Ole Ohne", True, False),
+        ("team2", None, "5", "Pia Pass", False, False),
+        ("team1", "trainer", None, "Uwe Uwe-Mustermann", False, False),
         ("team2", "ansprechperson", None, "Tarek Trainer", False, False),
         (None, None, None, "Anna Körner", False, False),
     ]
