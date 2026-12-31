@@ -48,7 +48,7 @@ const row = tv({
         label: "font-medium text-fg",
       },
       sheet: { root: "border-t border-border px-3 pt-3 text-base", label: "font-medium text-fg" },
-      footer: { root: "text-xs", label: "text-fg-muted" },
+      footer: { root: "flex-wrap text-xs", label: "text-fg-muted" },
     },
   },
 });

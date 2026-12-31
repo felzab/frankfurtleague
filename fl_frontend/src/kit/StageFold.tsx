@@ -22,9 +22,10 @@ const stage = tv({
   slots: {
     // Scrolled into view with the page's gutter to the frame's bars.
     root: "group/fold grid min-w-0 scroll-my-4 content-start overflow-hidden rounded-lg border text-fg lg:w-full lg:max-w-card lg:group-odd/stage:justify-self-end",
-    // 38 px and the box's two border lines make the 40-px row the line's points stand beside.
-    head: `flex min-h-9.5 w-full cursor-pointer items-center gap-2 px-4 py-1 text-left lg:group-odd/stage:justify-end ${hoverLook({ host: "aria" })}`,
-    words: "flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 lg:flex-initial lg:group-odd/stage:justify-end",
+    // 38 px and the box's two border lines make the 40-px row the line's points stand beside. Under enlarged text the
+    // chevron takes a line of its own, since a date beside it would widen the box past the screen.
+    head: `flex min-h-9.5 w-full cursor-pointer flex-wrap items-center gap-2 px-4 py-1 text-left lg:group-odd/stage:justify-end ${hoverLook({ host: "aria" })}`,
+    words: "flex min-w-min flex-1 flex-wrap items-baseline gap-x-2 lg:flex-initial lg:group-odd/stage:justify-end",
     title: "min-w-0 text-sm font-semibold break-words",
     detail: "font-numeric text-xs text-fg-muted",
   },
@@ -111,7 +112,7 @@ export function StageFold({
                   {detail !== undefined && <span className={slots.detail()}>{textOf(detail)}</span>}
                 </span>
                 {status !== undefined && <span className="sr-only">{status}</span>}
-                <span className={fold.chevron()}>
+                <span className={fold.chevron({ class: "max-lg:ms-auto" })}>
                   <Icon
                     glyph="forward"
                     size={16}

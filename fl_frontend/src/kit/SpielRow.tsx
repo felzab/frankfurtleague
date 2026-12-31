@@ -50,10 +50,11 @@ export type SpielRowProps = {
 
 /**
  * The one-line row's columns: the when column at least a date's width and as wide as the list's widest date, a row's
- * chip standing under its date so that it widens no other row, the sides taking what is left.
+ * chip standing under its date so that it widens no other row, the sides taking what is left; a list under 38 rem, whose
+ * cards span the columns, holds it to a quarter, so under enlarged text the gaps have room and no card outgrows its box.
  */
 export const spielTracks = tv({
-  base: "[--spiel-columns:minmax(min(9.5rem,100%),max-content)_minmax(0,1fr)_minmax(0,3rem)_minmax(0,1fr)_auto]",
+  base: "[--spiel-columns:minmax(min(9.5rem,25%),max-content)_minmax(0,1fr)_minmax(0,3rem)_minmax(0,1fr)_auto]",
 });
 
 /**
@@ -95,7 +96,7 @@ const forms = tv({
   slots: {
     // A set height, since Chromium leaves a subgrid's rows at the top of a least height, uncentred.
     line: `${spielSubgrid()} h-14 grid-rows-[1.5rem_1rem] content-center items-center gap-x-3 px-4 text-sm @max-2xl:hidden`,
-    card: "col-span-full grid grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_1.5rem_1.5rem] items-center gap-x-3 gap-y-1 px-4 py-3 text-base @2xl:hidden",
+    card: "col-span-full grid grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_1.5rem_1.5rem] items-center gap-x-3 gap-y-1 px-4 py-3 text-base @max-[14rem]:grid-rows-none @max-[14rem]:gap-y-3 @2xl:hidden",
   },
 });
 
@@ -126,7 +127,9 @@ export const sideMarks = tv({
 const row = tv({
   extend: sideMarks,
   slots: {
-    side: "flex min-w-0 items-center gap-2",
+    // Only enlarged text makes a list this narrow, where the name and the chip go under the plaque rather than the name
+    // out of sight and the chip over the goals, the gap under it smaller than the one between the two sides.
+    side: "flex min-w-0 items-center gap-x-2 gap-y-0.5 @max-[14rem]:flex-wrap",
     name: "min-w-0 truncate",
   },
   variants: {

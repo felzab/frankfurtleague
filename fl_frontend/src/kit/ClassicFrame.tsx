@@ -87,7 +87,7 @@ export function ClassicFrame({
       <PageContent>{children}</PageContent>
 
       <footer className="shrink-0 border-t border-border bg-bg px-4 overflow-anchor-none lg:px-8 print:hidden">
-        <div className="mx-auto grid w-full max-w-classic gap-6 py-6 lg:py-8">
+        <div className="@container mx-auto grid w-full max-w-classic gap-6 py-6 lg:py-8">
           <div className="grid gap-6 lg:grid-cols-[2fr_3fr]">
             <div className="grid content-start justify-items-start gap-2">
               <Brand ground="page" />
@@ -108,7 +108,8 @@ export function ClassicFrame({
                 />
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-6 lg:grid-cols-3">
+            {/* One column where enlarged text leaves a phone's two too narrow for „Sponsoren“. */}
+            <div className="grid grid-cols-2 gap-6 lg:grid-cols-3 @max-[11rem]:grid-cols-1">
               <FooterGroup
                 heading={COPY.shared.saison}
                 links={saison}

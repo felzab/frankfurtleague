@@ -17,7 +17,8 @@ type DoorWords = { title: Copy; text?: Copy };
 const doors = tv({
   slots: {
     root: "grid gap-4",
-    door: `grid content-start gap-3 ${cardSurface()} p-6`,
+    // Narrower padding where only enlarged text makes it this narrow, so the act fits.
+    door: `grid content-start gap-3 ${cardSurface()} p-6 @max-[11rem]:p-2`,
     title: "text-base font-semibold",
     text: "text-base text-fg-muted",
     link: "text-base",

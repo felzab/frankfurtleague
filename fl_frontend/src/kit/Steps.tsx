@@ -29,7 +29,8 @@ const steps = tv({
     // word where it does not, rather than running out of the step.
     title: "self-center text-base font-semibold break-words hyphens-auto @2xl:self-start",
     text: "col-start-2 text-sm text-fg-muted @2xl:col-start-1",
-    band: `flex flex-wrap items-center justify-between gap-4 ${cardSurface()} px-6 py-4`,
+    // Narrower padding where only enlarged text makes it this narrow, so the act fits.
+    band: `flex flex-wrap items-center justify-between gap-4 ${cardSurface()} px-6 py-4 @max-[11rem]:px-2`,
     sentence: "text-base",
   },
 });

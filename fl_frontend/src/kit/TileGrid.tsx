@@ -26,7 +26,8 @@ export type SchoolTile = {
 
 const grid = tv({
   slots: {
-    root: "grid grid-cols-2 gap-2 @2xl:grid-cols-4",
+    // One a row where enlarged text leaves two no room for a name.
+    root: "grid grid-cols-2 gap-2 @max-[14rem]:grid-cols-1 @2xl:grid-cols-4",
     // The tile's edge and corners hold the link, which fills under the pointer and rings inside them.
     tile: `overflow-hidden ${cardSurface()}`,
     content: "text-sm font-medium",

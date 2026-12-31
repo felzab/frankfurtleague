@@ -14,12 +14,14 @@ const sectionGap = tv({ base: "grid gap-12 lg:gap-16" });
 const hero = tv({
   slots: {
     // From `lg` the words' row takes what the card adds beyond the text, so the lead and the acts stay under the title.
-    root: "grid items-start gap-x-12 lg:grid-cols-[minmax(0,1fr)_25rem] lg:grid-rows-[auto_1fr]",
+    // Where only enlarged text makes it this narrow, a word breaks at a syllable, or inside itself where the browser
+    // finds none, rather than run out of the screen.
+    root: "@container grid items-start gap-x-12 wrap-anywhere lg:grid-cols-[minmax(0,1fr)_25rem] lg:grid-rows-[auto_1fr] @max-[17rem]:*:hyphens-auto",
     title: classicTitle({ place: "landing", class: "pb-6 lg:col-start-1 lg:row-start-1" }),
     words: "grid content-start gap-6 pb-8 lg:col-start-1 lg:row-start-2 lg:pb-0",
     lead: "max-w-measure text-base lg:text-xl",
     // Two of one width on a phone, whose thumb meets both alike.
-    acts: "grid grid-cols-2 gap-3 sm:flex",
+    acts: "flex flex-wrap gap-3 *:flex-1 sm:*:flex-none",
     // From `lg` the card spans both rows, the taller of the two setting the hero's height, in a grid of one it fills.
     aside: "min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:grid lg:self-stretch",
     sections: sectionGap({ class: "pt-12 lg:col-span-2 lg:pt-16" }),

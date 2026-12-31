@@ -12,8 +12,9 @@ type Organiser = { name: RecordText; role: Words };
 const row = tv({
   slots: {
     // Three columns from 32 rem of the box, the first width where each entry's 88 px of words hold the longest name,
-    // „Maria-Lucia“ at 78 px, whole, so the nine people stand in three full rows.
-    root: `grid grid-cols-2 gap-x-4 gap-y-4 ${cardSurface()} p-4 @min-[32rem]:grid-cols-3 @min-[32rem]:gap-x-6 @min-[32rem]:p-6`,
+    // „Maria-Lucia“ at 78 px, whole, so the nine people stand in three full rows; one where enlarged text leaves two no
+    // room for the words.
+    root: `grid grid-cols-2 gap-x-4 gap-y-4 ${cardSurface()} p-4 @max-[14rem]:grid-cols-1 @min-[32rem]:grid-cols-3 @min-[32rem]:gap-x-6 @min-[32rem]:p-6`,
     person: "flex min-w-0 items-center gap-2.5",
     avatar: "flex size-10 shrink-0 items-center justify-center rounded-full bg-bg-muted font-numeric text-sm font-semibold",
     words: "grid min-w-0",

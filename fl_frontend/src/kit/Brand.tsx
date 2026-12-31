@@ -20,7 +20,8 @@ const brand = tv({
       band: {
         // The head keeps its inset rather than centring, since an area's way back is wider than the collapsed rail and a
         // centred head would clip its chevron.
-        root: "justify-center pointer-coarse:h-10 pointer-coarse:min-w-10 lg:group-data-collapsed:pointer-coarse:-ms-2",
+        // In pixels, since a finger needs no more under enlarged text, whose season button needs the room.
+        root: "justify-center pointer-coarse:h-10 pointer-coarse:min-w-[40px] lg:group-data-collapsed:pointer-coarse:-ms-2",
         mark: "text-brand-accent lg:group-data-collapsed:w-6",
         wordmark: "text-on-brand lg:group-data-collapsed:hidden @max-[22rem]:hidden",
       },
@@ -32,7 +33,8 @@ const brand = tv({
         wordmark: "text-on-brand @max-[18rem]:hidden",
       },
       // The page's own ground, as in the footer: the dark green on light, the brand green on dark.
-      page: { mark: "text-brand-solid dark:text-brand", wordmark: "text-fg" },
+      // It takes a second line where enlarged text leaves a phone no room for one.
+      page: { mark: "text-brand-solid dark:text-brand", wordmark: "whitespace-normal text-fg" },
     },
   },
 });

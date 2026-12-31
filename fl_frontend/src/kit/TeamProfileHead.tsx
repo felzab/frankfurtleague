@@ -6,7 +6,7 @@ import { TeamPlaque } from "./TeamPlaque";
 import type { Copy, RecordText } from "@/core/copy";
 import type { ReactElement } from "react";
 
-const box = cardSurface({ class: "grid gap-3 p-4" });
+const box = cardSurface({ class: "@container grid gap-3 p-4" });
 
 /**
  * A club's head over its read page, in a module of its own so a read page with no club head ships none of the
@@ -34,7 +34,8 @@ export function TeamProfileHead({
 }) {
   return (
     <div className={box}>
-      <div className="flex min-w-0 items-center gap-4">
+      {/* The words go under the logo where enlarged text leaves them no room beside it. */}
+      <div className="flex min-w-0 items-center gap-4 @max-[11rem]:flex-wrap">
         {logo}
         <div className="grid min-w-0 gap-3">
           <div className="flex min-w-0 items-center gap-3">

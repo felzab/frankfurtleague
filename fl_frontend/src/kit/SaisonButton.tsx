@@ -40,7 +40,8 @@ const trigger = tv({
       },
       band: {
         place: "ms-auto shrink-0",
-        root: "h-8 border-on-brand/45 bg-transparent px-3 font-medium text-on-brand pointer-coarse:h-10",
+        // Narrower padding where only enlarged text makes the band this narrow, so the button fits beside the mark.
+        root: "h-8 border-on-brand/45 bg-transparent px-3 font-medium text-on-brand @max-[10rem]:px-1.5 pointer-coarse:h-10",
         arrow: "text-on-brand/80",
       },
     },

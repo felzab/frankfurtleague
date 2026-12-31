@@ -79,7 +79,7 @@ function GroupTitle({ title, end }: Pick<ReadGroup, "title" | "end">) {
   if (title === undefined) return null;
   if (end === undefined) return <SectionTitle text={title} />;
   return (
-    <div className="flex items-center justify-between gap-3">
+    <div className="flex flex-wrap items-center justify-between gap-3">
       <SectionTitle text={title} />
       {end}
     </div>
