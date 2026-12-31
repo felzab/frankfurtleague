@@ -952,9 +952,11 @@ are done, each explained below:
 9. **Re-run every grant and ban change made inside the window.**
 10. **Activate again each season whose activation the snapshot predates**, and where the site sells
     tickets, make each match what StubPunch's list of events shows, which still holds what was last
-    announced: called off or not, its day, hour, ground and teams, and whether the Spielplan holds
-    it. The first pass after the hold announces every match as the site then holds it, which mails
-    the buyers of each one that differs and pays back those of each one called off.
+    announced: called off or not, its day, hour, ground and teams. Remove a Spielplan again that was
+    removed since. One drawn since gets new matches when it is drawn again, so cancel the events of
+    the old ones in StubPunch, which the site no longer knows. The first pass after the hold
+    announces every match as the site then holds it, which mails the buyers of each one that differs
+    and pays back those of each one called off.
 11. **Lift the hold**: delete the line from that `.env`, then run
     `docker compose up -d --wait --force-recreate frontend`.
 12. **Write to the clubs and referees the window reached.**
