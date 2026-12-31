@@ -702,9 +702,12 @@ export const COPY = catalogue({
       count === 1 ? "1\u00A0Änderung geht verloren." : `${boundBy(formatNumber(count), "Änderungen")} gehen verloren.`,
     /** While an editor's draft holds unsaved changes, which close every act of it. */
     draftUnsaved: "Gesperrt, solange Änderungen ungespeichert sind",
-    /** Each reason once, in `LOCK`'s order: „Gesperrt seit Saisonbeginn und durch Spielplan.“ */
+    /**
+     * Each reason once, in `LOCK`'s order: „Gesperrt seit Saisonbeginn und durch Spielplan.“ A person's page names the
+     * details, since „Gesperrt“ alone under a name reads as if the person were barred.
+     */
     lockLine: (reasons: readonly LockReason[]) =>
-      `Gesperrt ${formatList((Object.keys(LOCK) as LockReason[]).filter((by) => reasons.includes(by)).map((by) => LOCK[by]))}.`,
+      `${reasons.includes("confirmed") || reasons.includes("sinceEnd") ? "Angaben gesperrt" : "Gesperrt"} ${formatList((Object.keys(LOCK) as LockReason[]).filter((by) => reasons.includes(by)).map((by) => LOCK[by]))}.`,
     /** A save refused for its fields: the fields say what, the status line that one or more are off. */
     checkFields: "Nicht alles ist richtig ausgefüllt.",
     open: "Offen",
