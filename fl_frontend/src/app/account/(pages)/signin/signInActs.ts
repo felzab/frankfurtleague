@@ -78,15 +78,16 @@ export const changeAddress = action({
 });
 
 /**
- * Mailed to the session's own address, never a posted one, and answered alike either way, since the library answers a
- * send that failed as one that went.
+ * Mailed to the session's own address, never a posted one. The library answers a send that failed as one that went, so
+ * only the address's hour of mails is told as spent.
  */
 export const requestErasure = action({
   lane: "person",
   claim: "account",
   name: "requestErasure",
   input: z.object(PAGE_HOLDER),
-  run: async () => {
+  run: async (_input, { served }) => {
+    if (await codeMailCapped(served.user.email)) return { ok: false, reason: COPY.shared.failure.tooManyAttempts };
     await requestAccountDeletion(await headers());
     return { ok: true, value: undefined };
   },

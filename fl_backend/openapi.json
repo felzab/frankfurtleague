@@ -25471,7 +25471,7 @@
     },
     "/api/teams/{team_id}/saisons/{saison_id}/invitation/mail": {
       "post": {
-        "description": "Owe this team's live registration link to every seat whose own person has confirmed it, one mail each, `mailed` counting them.\n\nA second press on one day owes nothing again.",
+        "description": "Owe this team's live registration link to every seat whose own person has confirmed it, one mail each, `mailed` counting them.",
         "operationId": "teams_post_invitation_mail",
         "parameters": [
           {

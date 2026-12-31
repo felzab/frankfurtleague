@@ -1222,13 +1222,11 @@ line on this path carries the address. Ask when they tried and read that window:
   one send failed or could not be made. `status` is the provider's answer where one came, and
   `delivery_reason` its own name for the refusal. The code's Postausgang row is erased with the code
   ten minutes after the ask, so this line is the record.
-- `auth.code_mail_capped`, an info line: five codes had been asked for the address inside the hour,
-  so this one was sent nothing and the person was told there were too many tries. The five count
-  every request, a stranger's and one the gate refused included, so an address can be capped with
-  nothing mailed; retries during a backend outage spend a person's hour the same way.
-- `auth.deletion_link_capped`, an info line: a signed-in person asked for an account deletion link
-  past their address's five mails of the hour, codes and links counted together, so nothing was
-  minted or mailed and the press read as sent. A link they already hold stands for its day.
+- `auth.code_mail_capped`, an info line: five codes or account deletion links had been asked for the
+  address inside the hour, so this one was sent nothing and the person was told there were too many
+  tries. The five count every request, a stranger's and one the gate refused included, so an address
+  can be capped with nothing mailed; retries during a backend outage spend a person's hour the same
+  way.
 
 **A refusal by the gate writes no line.** It refuses an address that is barred, or that holds no
 record of its own and none awaiting its confirmation; an address whose records all await

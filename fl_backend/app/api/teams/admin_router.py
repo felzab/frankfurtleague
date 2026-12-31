@@ -1089,10 +1089,9 @@ async def delete_invitation(team_id: CustomObjectId, saison_id: str, db: WriteDb
 async def post_invitation_mail(
     team_id: CustomObjectId, saison_id: str, mail_data: FLInvitationMailPayload, db: WriteDb, today: GermanDay, germany_now: GermanyNow
 ) -> FLInvitationMailResponse:
-    """Owe this team's live registration link to every seat whose own person has confirmed it, one mail each, `mailed` counting them.
+    """Owe this team's live registration link to every seat whose own person has confirmed it, one mail each, `mailed` counting them."""
 
-    A second press on one day owes nothing again.
-    """
+    nonce = secrets.token_hex(8)
 
     async def owe_the_link(session: AsyncClientSession) -> FLInvitationMailResponse:
         saison_raw = await pull_one_from_db(
@@ -1110,7 +1109,7 @@ async def post_invitation_mail(
             projection=["sent_at", "token"],
             session=session,
         )
-        # Its first mail alone says a mailed link died: a later day's mail of the same link replaces nothing.
+        # Its first mail alone says a mailed link died: a later mail of the same link replaces nothing.
         replaced = not invitation_is_sent(live) and (
             await db[Collection.INVITATIONS].find_one(
                 build_replaced_mailed_filter(saison_id=saison_id, team_id=team_id), projection={"_id": 1}, session=session
@@ -1143,7 +1142,7 @@ async def post_invitation_mail(
                 team_name=str(row["name"]),
                 saison_id=saison_id,
                 recipients=recipients,
-                occasion=f"mail/{today}",
+                occasion=f"mail/{nonce}",
                 replaces_mailed_link=replaced,
             ),
             now=germany_now,

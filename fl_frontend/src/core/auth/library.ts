@@ -68,12 +68,6 @@ const CODE_SIGN_IN_PATH = "/sign-in/email-otp";
 /** What the code check takes: the browser's client sends these two, and a name or an image is a hand-made request's. */
 const CODE_SIGN_IN_FIELDS: ReadonlySet<string> = new Set(["email", "otp"]);
 
-/** Mails a deletion link where called without a token; a press completes the link through `/delete-user/callback`. */
-const DELETE_USER_PATH = "/delete-user";
-
-/** The library's `deleteUser` answer to a mailed link, which a capped request answers too. */
-const DELETION_LINK_SENT = "Verification email sent";
-
 const PASSKEY_REGISTRATION_PATH = "/passkey/verify-registration";
 
 /**
@@ -118,12 +112,6 @@ const PASSKEY_ASSERTION_OPTIONS_PATH = "/passkey/generate-authenticate-options";
  */
 function signInTrace(ctx: GenericEndpointContext): string | undefined {
   return readTraceparent(new Headers(ctx.headers ?? ctx.request?.headers).get(TRACEPARENT_HEADER));
-}
-
-/** Whether a `/delete-user` body asks for a link, as the library reads it: any token it holds completes one instead. */
-function asksForDeletionLink(body: unknown): boolean {
-  const token: unknown = typeof body === "object" && body !== null ? Reflect.get(body, "token") : undefined;
-  return !token;
 }
 
 /** The address a code sign-in names, or `null` where the body carries none the library would read. */
@@ -467,15 +455,6 @@ const authOptions = (origin: URL, client: MongoClient) =>
           throw new APIError("BAD_REQUEST", { code: CODE_NOT_ASKED_HERE, message: "No code was asked for this address in this browser." });
         }
 
-        // Ahead of the library, which mints the token row before its sender runs: capped, nothing is minted or
-        // mailed and the answer reads as mailed, never saying whether the address is known.
-        if (ctx.path === DELETE_USER_PATH && asksForDeletionLink(body)) {
-          const asking = await getSessionFromCtx(ctx);
-          if (asking !== null && (await mailCapped(ctx.context, asking.user.email, "auth.deletion_link_capped"))) {
-            return ctx.json({ success: true, message: DELETION_LINK_SENT });
-          }
-        }
-
         // Both arms: an in-process assertion answered by another account's passkey is no less that account's.
         if (ctx.path === PASSKEY_ASSERTION_PATH) await refuseAnotherAccountsPasskey(ctx);
 
@@ -638,11 +617,11 @@ export const sendSignInCode = (email: string, requestHeaders: Headers) =>
   auth.api.sendVerificationOTP({ body: { email, type: "sign-in" }, headers: requestHeaders });
 
 /**
- * Whether a sign-in code asked for `email` would take its address past `CODE_MAIL_LIMIT`, asked ahead of the gate so the
- * store's rows never tell a member from a stranger.
+ * Whether a code or a deletion link asked for `email` would take its address past `CODE_MAIL_LIMIT`, asked ahead of the
+ * gate so the store's rows never tell a member from a stranger.
  */
 export async function codeMailCapped(email: string): Promise<boolean> {
-  return mailCapped(await auth.$context, email, "auth.code_mail_capped");
+  return mailCapped(await auth.$context, email);
 }
 
 /**

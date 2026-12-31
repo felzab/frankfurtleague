@@ -2248,7 +2248,7 @@ function mailedToken(email: string): string {
 
 /**
  * Everything the store holds of one person signed in by code, their pending rows among them: a session, a live
- * code, three mails' counts and two deletion tokens, the second outstanding.
+ * code, its mail's count and two deletion tokens, the second outstanding.
  */
 async function seedAccount(email: string): Promise<{ cookie: string; userId: string; pending: string[]; token: string }> {
   const { cookie, row } = await signIn(email);
@@ -2268,7 +2268,7 @@ async function seedAccount(email: string): Promise<{ cookie: string; userId: str
   await requestAccountDeletion(headers);
 
   const pending = store.verification.filter((held) => !before.has(held.id)).map((held) => held.identifier);
-  expect(pending.length, `the seeding left ${String(pending.length)} pending rows, so a case reads fewer than it means to`).toBe(6);
+  expect(pending.length, `the seeding left ${String(pending.length)} pending rows, so a case reads fewer than it means to`).toBe(4);
 
   return { cookie, userId: row.userId, pending, token };
 }
@@ -2409,52 +2409,6 @@ describe("a person's own account deletion", () => {
     expect(erasuresAsked(), "another person's records were erased").toBe(erasuresBefore);
     const held = heldOf(person);
     expect([held.user, held.sessions]).toStrictEqual([1, 1]);
-  });
-
-  /* Each press mints a token row and mails the session's own mailbox, so a link counts on the code's rows: one
-     bound for every mail the person asks for, past which the answer reads as mailed. */
-  it("mails no link past the address's fifth mail of the hour, minting no token and answering as a mailed one", async () => {
-    const email = "loeschlink-schleife@example.org";
-    const { cookie, row } = await signIn(email);
-    const headers = new Headers({ ...ORIGIN, cookie });
-    const tokens = () => store.verification.filter((held) => held.identifier.startsWith("delete-account-") && held.value === row.userId);
-    log.clear();
-
-    const answers = [];
-    for (let press = 0; press < 50; press += 1) answers.push(await requestAccountDeletion(headers));
-
-    expect(sent.filter((entry) => entry.to === email).length, "the address was mailed past its hour's five").toBe(5);
-    expect(tokens().length, "a capped request minted a token row").toBe(5);
-    expect(new Set(answers.map((answer) => JSON.stringify(answer))).size, "a capped request answers apart from a mailed one").toStrictEqual(1);
-    expect(informed().filter((line) => line.message === "auth.deletion_link_capped").length).toBe(45);
-  });
-
-  it("caps a sign-in code after five deletion links, one row counting both", async () => {
-    const email = "loeschlink-dann-code@example.org";
-    const { cookie } = await signIn(email);
-    const headers = new Headers({ ...ORIGIN, cookie });
-    for (let press = 0; press < 5; press += 1) await requestAccountDeletion(headers);
-    expect(sent.filter((entry) => entry.to === email).length, "fewer than five links were mailed, so the case proves nothing").toBe(5);
-    log.clear();
-
-    expect(await codeMailCapped(email), "a code was admitted past five links").toBe(true);
-    expect(informed().map((line) => line.message)).toStrictEqual(["auth.code_mail_capped"]);
-  });
-
-  it("mails no deletion link after five sign-in codes, one row counting both", async () => {
-    const email = "code-dann-loeschlink@example.org";
-    const { cookie, row } = await signIn(email);
-    const headers = new Headers({ ...ORIGIN, cookie });
-    const capped = [];
-    for (let ask = 0; ask < 5; ask += 1) capped.push(await codeMailCapped(email));
-    expect(capped, "a code was capped inside the five, so the case proves nothing").toStrictEqual([false, false, false, false, false]);
-    log.clear();
-
-    await requestAccountDeletion(headers);
-
-    expect(sent.filter((entry) => entry.to === email).length, "a link was mailed past five codes").toBe(0);
-    expect(store.verification.filter((held) => held.identifier.startsWith("delete-account-") && held.value === row.userId).length).toBe(0);
-    expect(informed().filter((line) => line.message === "auth.deletion_link_capped").length).toBe(1);
   });
 });
 

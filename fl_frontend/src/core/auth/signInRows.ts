@@ -90,15 +90,11 @@ async function withinBound(context: BoundContext, identifier: string, limit: num
  * Whether a mail asked for `email` would take its address past `CODE_MAIL_LIMIT`, this ask counted whatever the address
  * holds: a sign-in code and a deletion link count on the same rows, so the two mails a visitor can ask share one bound.
  */
-export async function mailCapped(
-  context: BoundContext,
-  email: string,
-  event: "auth.code_mail_capped" | "auth.deletion_link_capped",
-): Promise<boolean> {
+export async function mailCapped(context: BoundContext, email: string): Promise<boolean> {
   const perAddress = await boundIdentifier(MAIL_ROW_PREFIX, email, context.secret);
   if ((await withinBound(context, perAddress, CODE_MAIL_LIMIT, CODE_MAIL_WINDOW_HOURS * HOUR_MS)) !== null) return false;
 
-  logger.info(event);
+  logger.info("auth.code_mail_capped");
   return true;
 }
 

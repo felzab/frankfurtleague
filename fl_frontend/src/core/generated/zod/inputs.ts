@@ -3255,8 +3255,6 @@ export const TeamsPostInvitationParams = zod.object({
 
 /**
  * Owe this team's live registration link to every seat whose own person has confirmed it, one mail each, `mailed` counting them.
- *
- * A second press on one day owes nothing again.
  * @summary Mail this team's live registration link to its confirmed contact seats
  */
 export const teamsPostInvitationMailPathTeamIdRegExp = new RegExp("^[0-9a-fA-F]{24}$");

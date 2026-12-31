@@ -452,8 +452,8 @@ describe("a session only read, against a real database", () => {
 });
 
 /**
- * One signed-in address with every row the store keeps of it: a session, a live code, three mails' counts, a deletion
- * token, and a passkey, which only an administrator's account holds and every deletion of an account takes with it.
+ * One signed-in address with every row the store keeps of it: a session, a live code, its mail's count, deletion
+ * tokens, and a passkey, which only an administrator's account holds and every deletion of an account takes with it.
  */
 async function seedAccount(email: string): Promise<{ cookie: string; userId: string; pending: string[]; token: string }> {
   gateAnswer = { seats: [SEAT], barred: false, account: true };
@@ -496,7 +496,7 @@ async function seedAccount(email: string): Promise<{ cookie: string; userId: str
   const pending = (await authDb().collection("verification").find({}).toArray())
     .filter((row) => !before.has(String(row._id)))
     .map((row) => String(row.identifier));
-  expect(pending.length, `the seeding left ${String(pending.length)} pending rows, so a case reads fewer than it means to`).toBe(8);
+  expect(pending.length, `the seeding left ${String(pending.length)} pending rows, so a case reads fewer than it means to`).toBe(6);
 
   return { cookie, userId, pending, token: found[1] };
 }
@@ -528,7 +528,7 @@ describe("an account deleted, against a real database", () => {
 
     expect([answer, erasuresAsked - erasuresBefore]).toStrictEqual(["deleted", 1]);
     expect(await heldOf(person)).toStrictEqual({ user: 0, sessions: 0, passkeys: 0, pending: 0 });
-    expect(await heldOf(bystander)).toStrictEqual({ user: 1, sessions: 1, passkeys: 1, pending: 8 });
+    expect(await heldOf(bystander)).toStrictEqual({ user: 1, sessions: 1, passkeys: 1, pending: 6 });
   });
 
   /* Both deletion paths find an account by its user row, so the helper goes first: a failure at that row
@@ -559,7 +559,7 @@ describe("an account deleted, against a real database", () => {
     expect(await deleteAccountFor("Konto-Weg-DB@Example.org")).toBe(true);
 
     expect(await heldOf(person)).toStrictEqual({ user: 0, sessions: 0, passkeys: 0, pending: 0 });
-    expect(await heldOf(bystander)).toStrictEqual({ user: 1, sessions: 1, passkeys: 1, pending: 8 });
+    expect(await heldOf(bystander)).toStrictEqual({ user: 1, sessions: 1, passkeys: 1, pending: 6 });
   });
 
   /* The user row goes last, after the sessions, the passkeys and the pending rows: a failure there must take
@@ -570,6 +570,6 @@ describe("an account deleted, against a real database", () => {
 
     await expect(deleteAccountFor("halb-geloescht-db@example.org")).rejects.toThrow("planted: the user row's delete fails");
 
-    expect(await heldOf(person)).toStrictEqual({ user: 1, sessions: 1, passkeys: 1, pending: 8 });
+    expect(await heldOf(person)).toStrictEqual({ user: 1, sessions: 1, passkeys: 1, pending: 6 });
   });
 });

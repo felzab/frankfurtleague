@@ -332,18 +332,18 @@ async def replacements_told(database: AsyncDatabase, team_id: ObjectId) -> list[
 
 
 class TestTheTeamsMailPress:
-    async def test_it_owes_each_confirmed_seat_once_and_leaves_the_copied_link_alone(self, mongo_replica_set_url: str):
-        """Pressed twice on one day, the second owes nothing; the write mints nothing, so the link shown for copying still opens."""
+    async def test_each_press_owes_each_confirmed_seat_one_mail_and_leaves_the_copied_link_alone(self, mongo_replica_set_url: str):
+        """A second press on one day answered as mailed and sent nothing; the write mints nothing, so the link shown for copying still opens."""
 
         async with on_a_league(mongo_replica_set_url) as database:
             minted = await mint(database, TWO_SEATS)
             first = await mail(database, TWO_SEATS, minted.invitation_id)
-            await mail(database, TWO_SEATS, minted.invitation_id)
+            second = await mail(database, TWO_SEATS, minted.invitation_id)
             copied = await database[Collection.INVITATIONS].find_one(dict(build_live_invitation_filter(token=minted.token)))
-            mailed, owed, opens = first.mailed, await owed_for(database, TWO_SEATS), copied is not None
+            mailed, owed, opens = [first.mailed, second.mailed], await owed_for(database, TWO_SEATS), copied is not None
 
-        assert mailed == 2
-        assert owed == ["quillhilde@example.com", "bramblewick@example.com"]
+        assert mailed == [2, 2]
+        assert owed == ["quillhilde@example.com", "bramblewick@example.com"] * 2
         assert opens
 
     async def test_a_row_whose_austritt_stands_owes_its_confirmed_seat_nothing(self, mongo_replica_set_url: str):

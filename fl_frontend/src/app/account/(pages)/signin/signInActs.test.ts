@@ -28,7 +28,8 @@ beforeEach(() => {
   changeRefused = false;
 });
 
-// The loss nobody would see: a deletion link mailed for an account the page was not drawn for.
+// The losses nobody would see: a deletion link mailed for an account the page was not drawn for, or one reported as mailed
+// that never went.
 describe("the sign-in page's acts, behind the account's guard", () => {
   /* A tab drawn for one account, the browser signed in as another since: the act would run as the second account and
      report success on the first one's page. */
@@ -37,6 +38,15 @@ describe("the sign-in page's acts, behind the account's guard", () => {
 
     expect(await requestErasure(stale)).toStrictEqual({ ok: false, reason: COPY.shared.failure.signInExpired });
     expect(mail.sent, "the stale page had a deletion link mailed").toStrictEqual([]);
+  });
+
+  it("refuses the sixth deletion press of an hour, mailing five links", async () => {
+    const answers = [];
+    for (let press = 0; press < 6; press += 1) answers.push(await requestErasure({ holder: PRESENT }));
+
+    expect(answers.map(({ ok }) => ok)).toStrictEqual([true, true, true, true, true, false]);
+    expect(answers[5]).toStrictEqual({ ok: false, reason: COPY.shared.failure.tooManyAttempts });
+    expect(mail.sent.length).toBe(5);
   });
 });
 
