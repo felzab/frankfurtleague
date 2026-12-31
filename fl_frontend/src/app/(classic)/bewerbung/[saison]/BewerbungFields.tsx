@@ -66,7 +66,7 @@ function NewSchool({ box, teamName }: { box: Box; teamName: Ref<HTMLInputElement
   );
 }
 
-/** The age floor stands under the first box, so a reader meets it before naming anybody. */
+/** Who may take the seat stands under the first box, so a reader meets it before naming anybody. */
 function SeatBoxes({ seat, box }: { seat: FLKontaktSeat; box: Box }) {
   const path = (name: string) => box(`kontakte.${seat}.${name}`);
   return (
@@ -74,7 +74,7 @@ function SeatBoxes({ seat, box }: { seat: FLKontaktSeat; box: Box }) {
       <TextField
         {...path("first_name")}
         label={shared.firstName}
-        description={shared.ageFloor(BEWERBUNG_MIN_AGE)}
+        description={bewerbung.pupilFrom(BEWERBUNG_MIN_AGE)}
         kind="text"
       />
       <TextField

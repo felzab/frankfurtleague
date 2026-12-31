@@ -1,4 +1,5 @@
-import { catalogue, spieltagName } from "../copy";
+import { boundBy, catalogue, spieltagName } from "../copy";
+import { formatNumber } from "../format";
 import { COPY } from "./shared";
 
 import type { RecordText, TextLink } from "../copy";
@@ -15,6 +16,8 @@ export const PUBLIC_COPY = catalogue({
     schoolNotListed: "Meine Schule ist nicht in der Liste",
     teamNameDescription: "Kurz, wie das Team genannt wird",
     stufengroesseDescription: "Wie viele im Abi-Jahrgang sind",
+    /** Who may take a seat, which a school would else fill with a teacher. */
+    pupilFrom: (age: number) => `Schülerin oder Schüler ab ${boundBy(formatNumber(age), "Jahren")}`,
     /** Each seat confirms for one person, which a shared inbox would let one person do for two. */
     ownAddress: "Die eigene Adresse der Person",
     /** Who coaches the team: somebody named here, or one of the two named above it. */

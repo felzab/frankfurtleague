@@ -169,7 +169,7 @@ export const COPY = catalogue({
     ofTotal,
     /** The description of a free text others read, by mail, in the log or on a page, so it names nobody it may not concern. */
     noNames: "Ohne Namen, denn andere lesen den Text.",
-    /** Under a birth date or a seat's name: the youngest age the write takes for whoever it names. */
+    /** Under a birth date: the youngest age the write takes for whoever it names. */
     ageFloor: (age: number) => `Ab ${boundBy(formatNumber(age), "Jahren")}`,
 
     photo: PHOTO,
