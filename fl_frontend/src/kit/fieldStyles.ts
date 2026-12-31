@@ -148,7 +148,7 @@ export const monthArrow = tv({
 });
 
 /** The text a combo box or a search field is typed into, filling its frame between the frame's other parts. */
-export const groupInput = tv({ base: "h-full min-w-0 flex-1 bg-transparent group-data-readonly:cursor-default" });
+export const groupInput = tv({ base: "h-full min-w-0 flex-1 truncate bg-transparent group-data-readonly:cursor-default" });
 
 /** A search field's magnifier, at the frame's start. */
 export const searchGlyph = tv({ base: "flex shrink-0 items-center ps-3 pe-2 text-fg-muted" });

@@ -95,7 +95,8 @@ export function Select({
       <Button
         data-kit-focus="field"
         className={fieldFrame(frame)}>
-        <SelectValue className="truncate" />
+        {/* The chosen entry whole, its note left to the open list. */}
+        <SelectValue className="truncate [&_[slot=description]]:hidden" />
         <Icon
           glyph="expand"
           size={16}

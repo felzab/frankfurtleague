@@ -8,6 +8,7 @@ import { ListBox, ListBoxItem } from "react-aria-components/ListBox";
 import { Popover } from "react-aria-components/Popover";
 import { SelectStateContext } from "react-aria-components/Select";
 import { Separator } from "react-aria-components/Separator";
+import { Text } from "react-aria-components/Text";
 
 import { textOf } from "@/core/copy";
 
@@ -101,14 +102,24 @@ export function OptionList({ options, empty, act }: { options: readonly Option[]
                       )}
                       <span className="flex min-w-0 flex-col">
                         {address ? (
-                          <span className={optionFace({ class: addressWords() })}>
+                          <Text
+                            slot="label"
+                            className={optionFace({ class: addressWords() })}>
                             <AddressWords address={textOf(option.label)} />
-                          </span>
+                          </Text>
                         ) : (
-                          <span className={optionFace({ class: "truncate" })}>{textOf(option.label)}</span>
+                          <Text
+                            slot="label"
+                            className={optionFace({ class: "truncate" })}>
+                            {textOf(option.label)}
+                          </Text>
                         )}
                         {option.note !== undefined && (
-                          <span className={messageLine({ tone: "description", width: "words" })}>{option.note}</span>
+                          <Text
+                            slot="description"
+                            className={messageLine({ tone: "description", width: "words" })}>
+                            {option.note}
+                          </Text>
                         )}
                       </span>
                     </span>

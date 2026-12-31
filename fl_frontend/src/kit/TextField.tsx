@@ -278,7 +278,7 @@ export function ChosenField({
         className={frame}>
         <Input
           data-kit-focus
-          className={groupInput({ class: "truncate" })}
+          className={groupInput()}
         />
         <span className={fieldSignifier({ class: "flex" })}>
           <Icon
