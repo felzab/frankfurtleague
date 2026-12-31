@@ -25,7 +25,7 @@ import { AcceptDialog, DeclineDialog } from "./DecisionDialogs";
 import { sendBewerbungSeatLink, writeBewerbungSeat } from "./seatActs";
 
 import type { Copy, Words } from "@/core/copy";
-import type { FLBewerbung, FLBewerbungSchule, FLBewerbungSingleResponse } from "@/core/generated/client/types";
+import type { FLBewerbungSchule, FLBewerbungSingleResponse } from "@/core/generated/client/types";
 import type { Standing } from "@/features/bewerbungen/standing";
 import type { Fact } from "@/kit/Facts";
 import type { ReadRecord } from "@/kit/ReadPage";
@@ -110,11 +110,12 @@ function schoolFacts({ team_name, full_name, schulform, address, website_url }: 
  * Why „Annehmen“ cannot run, by the order a repair could reach it: a season no longer planned repairs nothing, and one
  * whose every group is full takes the school only into a departed club's place, by „Team ersetzen“.
  */
-function lockedReason({ bewerbung, saison }: FLBewerbungSingleResponse, standing: Standing): Copy | undefined {
+function lockedReason(read: FLBewerbungSingleResponse, standing: Standing): Copy | undefined {
+  const { saison } = read;
   if (saison.status !== "future") return ADMIN_COPY.onlyPlanned;
   if (standing !== "complete") {
     // An emptied Trainer's seat asks nobody any more, being optional.
-    const waiting = seatsOf(bewerbung, false).filter(
+    const waiting = seatsOf(read, false).filter(
       ({ seats, person, state }) => state !== "confirmed" && (person !== null || seats.some((seat) => seat !== "trainer")),
     );
     return WORDS.unconfirmedSeats(waiting.flatMap(({ seats }) => seats));
@@ -185,8 +186,10 @@ function scoped(acts: ReadonlyArray<ReactElement>) {
 }
 
 /** A finished season's application takes no seat write and mails no link, so its rows offer no act. */
-function seatRowsOf(bewerbung: FLBewerbung, finished: boolean, holder: string): SeatRow[] {
-  return seatsOf(bewerbung, finished).map(({ seat, seats, person, state, chips, day }) => {
+function seatRowsOf(read: FLBewerbungSingleResponse, holder: string): SeatRow[] {
+  const { bewerbung } = read;
+  const finished = read.saison.status === "past";
+  return seatsOf(read, finished).map(({ seat, seats, person, state, chips, day }) => {
     const row = { id: seat, ...seatRow(seats, person, day), chips };
     if (bewerbung.status !== "submitted" || finished || state === "erased") return row;
     const link = state === "valid" || state === "expired" ? { send: sendBewerbungSeatLink, seat: { bewerbung_id: bewerbung.id, seat } } : null;
@@ -231,7 +234,7 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
               title: COPY.team.kontakte,
               kind: "seats" as const,
               label: COPY.team.kontakte,
-              rows: seatRowsOf(bewerbung, read.saison.status === "past", holder),
+              rows: seatRowsOf(read, holder),
             },
           ]),
       ...(bewerbung.schule === null ? [] : [{ title: FACTS.school, kind: "facts" as const, facts: schoolFacts(bewerbung.schule) }]),

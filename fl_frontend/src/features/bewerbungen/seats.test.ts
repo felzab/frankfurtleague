@@ -34,7 +34,8 @@ function bewerbung(overrides: Partial<Pick<FLBewerbung, "status" | "kontakte" | 
   } as FLBewerbung;
 }
 
-const seat = (read: FLBewerbung, wanted: string) => seatsOf(read, false).find((view) => view.seat === wanted);
+const seat = (read: FLBewerbung, wanted: string, lapsesOn: string | null = null) =>
+  seatsOf({ bewerbung: read, lapses_on: lapsesOn }, false).find((view) => view.seat === wanted);
 
 describe("where a seat stands", () => {
   /* A Widerspruch and an erasure leave one empty seat, and only the first takes a new person: read as one, an
@@ -47,6 +48,16 @@ describe("where a seat stands", () => {
 
     expect(seat(read, "ansprechperson")?.state).toBe("declined");
     expect(seat(read, "stellvertretung")).toMatchObject({ state: "erased", day: null });
+  });
+
+  /* The other signatory's day ends the whole application: named by its own fresh link's day, a person still in time by
+     their row finds the application erased. */
+  it("dates a waiting signatory by the application's last day, and a Trainer alone by their own link's", () => {
+    const fresh = entry({ deadline: "2026-11-20" });
+    const read = bewerbung({ confirmations: { trainer: fresh, ansprechperson: fresh, stellvertretung: entry() } });
+
+    expect(seat(read, "ansprechperson", "2026-11-15")?.day).toBe(COPY.shared.answerBy("2026-11-15"));
+    expect(seat(read, "trainer", "2026-11-15")?.day).toBe(COPY.shared.answerBy("2026-11-20"));
   });
 
   it("adds a chip where the seat's last mail met trouble", () => {
@@ -75,7 +86,7 @@ describe("one person on two seats", () => {
       trainer_is_also: "ansprechperson",
     } as const;
 
-    const rows = seatsOf(bewerbung({ kontakte }), false);
+    const rows = seatsOf({ bewerbung: bewerbung({ kontakte }), lapses_on: null }, false);
 
     expect(rows.map((row) => row.seat)).toStrictEqual(["trainer", "stellvertretung"]);
     expect(rows[0]?.seats).toStrictEqual(["ansprechperson", "trainer"]);
