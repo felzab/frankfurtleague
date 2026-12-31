@@ -292,6 +292,20 @@ it("runs as an hourly job once the site is connected", async () => {
   expect((await loadJobs()).jobs.map(({ name }) => name)).toContain("tickets");
 });
 
+// The harm: tickets sold for matches the site has forgotten, by a removal refused while the next one waited.
+it("sells no match again that a second removal has taken away meanwhile", async () => {
+  spiele = [spielOf(AHORN)];
+  await runTicketPass();
+  await expect(undrawWithTickets("2027", () => Promise.reject(new Error("refused")))).rejects.toThrow("refused");
+  await undrawWithTickets("2027", () => {
+    spiele = [];
+    return Promise.resolve();
+  });
+
+  await behindTheResponse();
+  expect(shop.events.get(AHORN)?.cancelled).toBe(true);
+});
+
 /* The league's site runs before its StubPunch does: without an address or a key nothing of it may run, ask or fail. */
 describe.each([
   ["neither address nor key", undefined, undefined],

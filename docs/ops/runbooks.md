@@ -951,9 +951,10 @@ are done, each explained below:
 8. **Re-enter the squad rows and registrations written since the snapshot.**
 9. **Re-run every grant and ban change made inside the window.**
 10. **Activate again each season whose activation the snapshot predates**, and where the site sells
-    tickets, enter again each match called off, moved or given another ground or opponent since the
-    snapshot: the first pass after the hold announces every match as the site then holds it, and
-    mails its buyers. StubPunch's own list of events still shows what was last announced.
+    tickets, make each match what StubPunch's list of events shows, which still holds what was last
+    announced: called off or not, its day, hour, ground and teams, and whether the Spielplan holds
+    it. The first pass after the hold announces every match as the site then holds it, which mails
+    the buyers of each one that differs and pays back those of each one called off.
 11. **Lift the hold**: delete the line from that `.env`, then run
     `docker compose up -d --wait --force-recreate frontend`.
 12. **Write to the clubs and referees the window reached.**
@@ -1893,7 +1894,7 @@ After them no new version of the site is needed.
 6. **After a minute, look at StubPunch's page “Events”**, which lists the season's matches, and at
    the page of a match within the next four weeks, which shows the button „Online-Tickets“.
 
-**What the site tells StubPunch, and when.** Every hour it says each match again, from two weeks
+**What the site tells StubPunch, and when.** Every hour it says each match again, from 13 days
 behind on, and after an administrator's save at once what the save changed: the two teams, the
 kick-off, the ground with its address, and whether the match is called off. A match without its hour
 is announced without a start, and its sale stays closed. Nothing about a person is sent.
@@ -1901,8 +1902,8 @@ is announced without a start, and its sale stays closed. Nothing about a person 
 - **A match called off pays every online buyer back** two days later, unless it is put right on the
   site before. A match entered as called off after its kick-off waits in StubPunch for an
   administrator's word, who is mailed, and so does one whose day was changed only after it. One
-  entered more than 13 days after its kick-off, or with its day emptied by then, may no longer be
-  told there, so call it off in StubPunch too.
+  entered more than 13 days after its kick-off may no longer be told there, so call it off in
+  StubPunch too.
 - **A match called off and played after all** gets a new ticket page once the refunds have begun,
   and the buyers of the old one have to buy again.
 - **A match with another opponent, day, hour or ground** mails its online buyers, who can return
