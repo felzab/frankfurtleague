@@ -82,16 +82,40 @@ const tree = tv({
       true: {
         cell: "relative before:absolute before:bottom-full before:left-1/2 before:h-(--bracket-head) before:border-l before:border-border-control",
       },
+      // A lone card's too where the tree scrolls, since the name then stands at the box's edge, out of the line's path.
+      scrolling: {
+        cell: "@max-[40rem]:relative @max-[40rem]:before:absolute @max-[40rem]:before:bottom-full @max-[40rem]:before:left-1/2 @max-[40rem]:before:h-(--bracket-head) @max-[40rem]:before:border-l @max-[40rem]:before:border-border-control",
+      },
     },
+    dashed: { true: "" },
   },
+  compoundVariants: [{ fed: "scrolling", dashed: true, class: { cell: "@max-[40rem]:before:border-dashed" } }],
 });
 
 /** One round, its heading naming the list too, so that the round's name has one source. */
-function Row({ label, spiele, width, fed }: { label: Copy; spiele: ReadonlyArray<BracketSpiel>; width: Width; fed: boolean }) {
+function Row({
+  label,
+  spiele,
+  width,
+  fed,
+  dashed = false,
+}: {
+  label: Copy;
+  spiele: ReadonlyArray<BracketSpiel>;
+  width: Width;
+  fed: boolean;
+  /** The feeding line is the third place's, dashed as the rest of it. */
+  dashed?: boolean;
+}) {
   const name = useId();
   const span = width / spiele.length;
   if (!isWidth(span)) return null;
-  const { head, row, cell, card } = tree({ columns: key(width), span: key(span), fed: fed && spiele.length > 1 });
+  const { head, row, cell, card } = tree({
+    columns: key(width),
+    span: key(span),
+    fed: fed && (spiele.length > 1 || (width === 8 && "scrolling")),
+    dashed,
+  });
   return (
     <>
       <h2
@@ -200,6 +224,7 @@ export function BracketTree({ rounds, third }: { rounds: readonly [BracketRound,
                     spiele={[third]}
                     width={width}
                     fed
+                    dashed
                   />
                 </Platz3>
               ) : (
