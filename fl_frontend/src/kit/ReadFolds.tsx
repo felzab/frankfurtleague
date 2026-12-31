@@ -2,9 +2,8 @@ import { textOf } from "@/core/copy";
 
 import { BlockBox } from "./BlockBox";
 import { CardFold } from "./CardFold";
-import { stacked } from "./cardStyles";
 import { EmptyState } from "./EmptyState";
-import { GroupHead } from "./GroupHead";
+import { HeadedGroup } from "./GroupHead";
 import { Table } from "./Table";
 import { tv } from "./tv";
 
@@ -40,12 +39,11 @@ function bodyOf(card: FoldedCard): ReactNode {
   if ("empty" in card) return <EmptyState {...card.empty} />;
   if ("parts" in card) {
     return card.parts.map((part) => (
-      <section
+      <HeadedGroup
         key={part.head}
-        className={stacked()}>
-        <GroupHead text={part.head} />
+        text={part.head}>
         {part.content}
-      </section>
+      </HeadedGroup>
     ));
   }
   return (

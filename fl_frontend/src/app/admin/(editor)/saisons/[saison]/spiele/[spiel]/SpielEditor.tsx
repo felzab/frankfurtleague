@@ -3,6 +3,7 @@
 import { startTransition, useState } from "react";
 
 import { KOSTENANTEIL_CAP_EUROS } from "@/core/bounds";
+import { textOf } from "@/core/copy";
 import { ADMIN_COPY } from "@/core/copy/admin";
 import { COPY } from "@/core/copy/shared";
 import { formatNumber } from "@/core/format";
@@ -27,6 +28,7 @@ import { Dialog } from "@/kit/Dialog";
 import { EditorPage } from "@/kit/EditorPage";
 import { Facts } from "@/kit/Facts";
 import { FieldPair } from "@/kit/FieldPair";
+import { HeadedGroup } from "@/kit/GroupHead";
 import { PictureEditor } from "@/kit/PictureGrid";
 import { ScoreRows } from "@/kit/ScoreRows";
 import { Section } from "@/kit/Section";
@@ -330,10 +332,12 @@ export function SpielEditor({
           },
         ];
   // As a picture shows them: each club's pupils by shirt, then its contact people, who wear no number, and last the referee.
-  const notToShow = [
-    ...(["team1", "team2"] as const).flatMap((side) => withoutEinwilligung.filter((person) => person.side === side).toSorted(byShirtNumber)),
-    ...withoutEinwilligung.filter((person) => person.side === null),
-  ];
+  const notToShow = (["team1", "team2", null] as const)
+    .map((side) => ({
+      head: side === null ? COPY.shared.schiedsrichter : (sides[side]?.name ?? COPY.shared.noValue),
+      people: withoutEinwilligung.filter((person) => person.side === side).toSorted(byShirtNumber),
+    }))
+    .filter(({ people }) => people.length > 0);
   // Open on a finished season's match too, since a final's photos may come after the season's end.
   const photoSection: EditorSection = {
     id: "photos",
@@ -351,21 +355,26 @@ export function SpielEditor({
             <CardFold
               title={WORDS.withoutEinwilligung}
               level={3}
-              count={notToShow.length}>
-              {notToShow.map(({ side, seat, nummer, name, website, instagram }, index) => {
-                const plaque = side === null ? null : (sides[side]?.plaque ?? null);
-                const role = side === null ? COPY.shared.schiedsrichter : seat && COPY.team.seatName[seat];
-                const withheld = website === instagram ? null : WORDS.einwilligungWithheld[website ? "instagram" : "website"];
-                const notes = [role, withheld].filter((note) => note !== null);
-                return (
-                  <CardActRow
-                    key={index}
-                    name={{ record: nummer === null ? name : `${nummer} ${name}` }}
-                    {...(plaque === null ? {} : { plaque })}
-                    line={notes.length === 0 ? undefined : COPY.shared.line(notes)}
-                  />
-                );
-              })}
+              count={withoutEinwilligung.length}>
+              {notToShow.map(({ head, people }) => (
+                <HeadedGroup
+                  key={textOf(head)}
+                  text={head}
+                  inset="rows"
+                  level={4}>
+                  {people.map(({ seat, nummer, name, website, instagram }, index) => {
+                    const withheld = website === instagram ? null : WORDS.einwilligungWithheld[website ? "instagram" : "website"];
+                    const notes = [seat && COPY.team.seatName[seat], withheld].filter((note) => note !== null);
+                    return (
+                      <CardActRow
+                        key={index}
+                        name={{ record: nummer === null ? name : `${nummer} ${name}` }}
+                        line={notes.length === 0 ? undefined : COPY.shared.line(notes)}
+                      />
+                    );
+                  })}
+                </HeadedGroup>
+              ))}
             </CardFold>
           </BlockBox>
         )}

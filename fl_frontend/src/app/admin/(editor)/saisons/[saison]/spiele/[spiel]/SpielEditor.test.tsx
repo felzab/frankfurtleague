@@ -292,14 +292,13 @@ describe("the people no photo may show", () => {
     await userEvent.click(fold);
     const panel = document.getElementById(fold.getAttribute("aria-controls") ?? "");
     const names = [
-      "AHO7 Jonas Kuhn",
-      "AHO10 Ben BuschNicht auf Instagram",
-      "AHOMia Adler",
-      "AHOTarek TrainerTrainer · Nicht auf der Website",
-      "EIC4 Jonas Kuhn",
-      "Rita PfiffSchiedsrichter",
+      ["Ahorn", "7 Jonas Kuhn", "10 Ben BuschNicht auf Instagram", "Mia Adler", "Tarek TrainerTrainer · Nicht auf der Website"],
+      ["Eiche", "4 Jonas Kuhn"],
+      [COPY.shared.schiedsrichter, "Rita Pfiff"],
     ];
-    expect([...(panel?.children ?? [])].map(({ textContent }) => textContent)).toStrictEqual(names);
+    expect(
+      [...(panel?.children ?? [])].map(({ children: [head, rows] }) => [head, ...(rows?.children ?? [])].map((part) => part?.textContent)),
+    ).toStrictEqual(names);
   });
 });
 
