@@ -191,10 +191,7 @@ class FLAufstellungPublic(BaseReadModel):
 
 
 class FLAufstellungenPublic(BaseReadModel):
-    """Each side's line-up, the one whose club the fixture fields there now, from one hour before kick-off.
-
-    Null before then, and where none of that club's stands.
-    """
+    """Each side's line-up, the one whose club the fixture fields there now, null where none of that club's stands."""
 
     team1: FLAufstellungPublic | None
     team2: FLAufstellungPublic | None

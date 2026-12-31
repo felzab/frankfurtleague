@@ -275,13 +275,13 @@ def public_aufstellungen_lookup() -> Mapping[str, Any]:
     }
 
 
-def compose_public_aufstellungen(spiel_raw: Mapping[str, Any], *, now: datetime) -> FLAufstellungenPublic:
-    """Each side's line-up from the lock on, null before it and where none stands."""
+def compose_public_aufstellungen(spiel_raw: Mapping[str, Any], *, now: datetime) -> FLAufstellungenPublic | None:
+    """The line-ups from the lock on, None before it, a side's null where none stands."""
 
     # The phase is the clock's alone; before the lock the club may still change it, and the other club would read its shape.
     marks = aufstellung_marks(date=spiel_raw.get("date"), time=spiel_raw.get("time"), stored=False, now=now)
     if marks is None or marks.phase != "locked":
-        return FLAufstellungenPublic(team1=None, team2=None)
+        return None
 
     by_team = {row["team_id"]: row for row in spiel_raw[PUBLIC_AUFSTELLUNGEN_AS]}
 

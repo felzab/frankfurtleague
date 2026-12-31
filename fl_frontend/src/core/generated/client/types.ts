@@ -1144,9 +1144,7 @@ export interface FLAufstellungSummary {
 }
 
 /**
- * Each side's line-up, the one whose club the fixture fields there now, from one hour before kick-off.
- *
- * Null before then, and where none of that club's stands.
+ * Each side's line-up, the one whose club the fixture fields there now, null where none of that club's stands.
  */
 export interface FLAufstellungenPublic {
   team1: FLAufstellungPublic | null;
@@ -5071,11 +5069,11 @@ export interface FLSpielSideStandings {
  * One match as its page and its pop-up show it.
  *
  * The match, its matchday's `position` and its phase's count of matchdays, which together name the matchday, where
- * each side stands, each side's line-up, what the public may read of its report, null where none is stored, and its
- * pictures' ids in upload order.
+ * each side stands, each side's line-up, null until one hour before kick-off, what the public may read of its report,
+ * null where none is stored, and its pictures' ids in upload order.
  */
 export interface FLSpielPageResponse {
-  aufstellungen: FLAufstellungenPublic;
+  aufstellungen: FLAufstellungenPublic | null;
   bericht: FLSpielberichtPublic | null;
   /** @minimum 1 */
   count_spieltage_in_phase: number;

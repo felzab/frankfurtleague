@@ -211,7 +211,7 @@ def test_an_aufstellungs_nameless_rows_read_alike_after_its_named_ones():
 
     served = compose_public_aufstellungen({**adopted_spiel(), PUBLIC_AUFSTELLUNGEN_AS: [joined_aufstellung()]}, now=LOCK)
 
-    assert served.team1 is not None and served.team2 is None
+    assert served is not None and served.team1 is not None and served.team2 is None
     nobody = dict.fromkeys(("first_name", "last_name", "nummer", "rolle", "photo_id"))
     # The nameless starter keeps his spot, which says nothing of who he is.
     assert (served.team1.formation, [entry.model_dump() for entry in served.team1.spieler]) == (
@@ -231,10 +231,9 @@ def test_an_aufstellungs_nameless_rows_read_alike_after_its_named_ones():
 def test_an_aufstellung_is_served_from_the_lock_and_not_a_minute_before(now: datetime, served: bool):
     """Served earlier, the other club reads a club's shape a day or more before the match, and nothing shows it."""
 
-    both = [joined_aufstellung(), {**joined_aufstellung(), "team_id": AWAY}]
-    aufstellungen = compose_public_aufstellungen({**adopted_spiel(), PUBLIC_AUFSTELLUNGEN_AS: both}, now=now)
+    aufstellungen = compose_public_aufstellungen({**adopted_spiel(), PUBLIC_AUFSTELLUNGEN_AS: [joined_aufstellung()]}, now=now)
 
-    assert (aufstellungen.team1 is not None, aufstellungen.team2 is not None) == (served, served)
+    assert (aufstellungen is not None) == served
 
 
 @pytest.mark.db

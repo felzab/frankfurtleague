@@ -2556,7 +2556,7 @@
         "type": "object"
       },
       "FLAufstellungenPublic": {
-        "description": "Each side's line-up, the one whose club the fixture fields there now, from one hour before kick-off.\n\nNull before then, and where none of that club's stands.",
+        "description": "Each side's line-up, the one whose club the fixture fields there now, null where none of that club's stands.",
         "properties": {
           "team1": {
             "anyOf": [
@@ -13108,10 +13108,17 @@
         "type": "string"
       },
       "FLSpielPageResponse": {
-        "description": "One match as its page and its pop-up show it.\n\nThe match, its matchday's `position` and its phase's count of matchdays, which together name the matchday, where\neach side stands, each side's line-up, what the public may read of its report, null where none is stored, and its\npictures' ids in upload order.",
+        "description": "One match as its page and its pop-up show it.\n\nThe match, its matchday's `position` and its phase's count of matchdays, which together name the matchday, where\neach side stands, each side's line-up, null until one hour before kick-off, what the public may read of its report,\nnull where none is stored, and its pictures' ids in upload order.",
         "properties": {
           "aufstellungen": {
-            "$ref": "#/components/schemas/FLAufstellungenPublic"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FLAufstellungenPublic"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "bericht": {
             "anyOf": [

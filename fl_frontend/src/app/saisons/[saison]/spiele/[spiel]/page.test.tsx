@@ -113,6 +113,18 @@ describe("the match page's server render", () => {
     expect(groups.map(({ kind }) => kind)).toStrictEqual(["tiles", "folds"]);
   });
 
+  // The harm: „Noch keine Aufstellung“ on a match whose clubs have both saved theirs, which the public may not read yet.
+  it("draws no line-ups before they are public", async () => {
+    const { groups } = await recordOf({
+      ...FORFEIT,
+      spiel: { ...FORFEIT.spiel, ergebnis: null, sonderereignis: null },
+      aufstellungen: null,
+      bericht: null,
+    });
+
+    expect(groups.map(({ kind }) => kind)).toStrictEqual(["tiles", "events"]);
+  });
+
   // The harm: „Noch keine“ under a result entered by hand, or left by a report set aside, promising goals that may never come.
   it("says of a match without an adopted report that its goals are still to come before its result alone", async () => {
     const kindOf = async (spiel: Partial<FLSpielPageResponse["spiel"]>) => {

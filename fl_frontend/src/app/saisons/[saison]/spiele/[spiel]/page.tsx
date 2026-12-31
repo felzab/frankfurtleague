@@ -88,7 +88,7 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
   const facts = [...spielortNoteOf(spiel), ...tickets.facts];
   const teams = { team1: team1.name, team2: team2.name };
   const events = official === null ? [] : eventsOf(teams, official.tore, official.cards);
-  const aufstellungHeld = [aufstellungen.team1, aufstellungen.team2].some((aufstellung) => (aufstellung?.spieler.length ?? 0) > 0);
+  const aufstellungHeld = [aufstellungen?.team1, aufstellungen?.team2].some((aufstellung) => (aufstellung?.spieler.length ?? 0) > 0);
   // A match behind it takes nothing more by rule: its line-ups were due before it, and a result entered by hand may never
   // get its report, so the page promises neither.
   const empty: Empty = spiel.ergebnis === null && spiel.sonderereignis === null ? "none" : "unrecorded";
@@ -108,7 +108,8 @@ async function readRecord(params: Props["params"]): Promise<ReadRecord> {
     groups: [
       { kind: "tiles", tiles: { layout: "five", items: tilesOf(spiel, page) } },
       ...(facts.length > 0 ? [{ kind: "facts" as const, facts }] : []),
-      ...(drawn(spiel.sonderereignis, aufstellungHeld)
+      // Null until the line-ups are public, since „Noch keine Aufstellung“ would be untrue of a club that has saved one.
+      ...(aufstellungen !== null && drawn(spiel.sonderereignis, aufstellungHeld)
         ? [
             {
               title: words.aufstellung,
