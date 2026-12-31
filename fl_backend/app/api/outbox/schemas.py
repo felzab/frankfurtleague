@@ -109,7 +109,7 @@ class FLWithdrawalNoticeData(BaseReadModel):
     withdrawn: list[FLWithdrawalNoticeChoice] = Field(min_length=1)
     # Whether another entry of the person still allows WhatsApp, so they stay in the groups they are in by that one.
     whatsapp_elsewhere: bool
-    # Set where the person erased their account, which ended every consent of `withdrawn` with its records.
+    # Set where the person's data was erased, which ended every consent of `withdrawn` with its records.
     erased: bool
     # The act's German day, which the deadline the notice names counts from, however late the outbox hands it out.
     withdrawn_on: CustomDateString

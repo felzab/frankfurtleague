@@ -135,7 +135,7 @@ async def tell_the_holders_of_the_withdrawal_in_session(
     # A seat's or a referee's, the two kinds of record WhatsApp is granted on.
     phone: str | None = None,
     as_schiedsrichter: bool = False,
-    # The address whose other entries may still allow WhatsApp; none where the act left it no entry.
+    # The address whose other entries may still allow WhatsApp; none where the act reached every entry.
     identifier: str | None = None,
 ) -> None:
     """Owe every holder in effect, in the act's transaction, the word of what it ended that a holder carries out, if anything."""
@@ -214,8 +214,8 @@ async def judge_press(
         raise APIError(HTTPStatus.FORBIDDEN, Code.GIVING_NOT_ALLOWED)
 
 
-# A seat as its holder's own press reads it: the address, the block it moves, and who the holders' notice names.
-_PRESSED_SEAT_FIELDS: Final = {
+# A seat's projection: the address `own_seats` judges it by, the block a withdrawal moves, and who the holders' notice names.
+_SEAT_FIELDS: Final = {
     f"kontakte.{seat}.{field}": 1 for seat in KONTAKT_SEATS for field in ("email", "einwilligung", "first_name", "last_name", "phone")
 }
 
@@ -311,36 +311,32 @@ async def press_own_seats(
         # With what names the club and the season, for the holders' notice.
         row = await db[kind].find_one(
             own_entry,
-            projection={"saison_id": 1, "team_id": 1, "schule.team_name": 1, **_PRESSED_SEAT_FIELDS},
+            projection={"saison_id": 1, "team_id": 1, "schule.team_name": 1, **_SEAT_FIELDS},
             session=session,
         )
-        if row is None or not (seats := own_seats(row, identifier)):
+        if row is None or not (held := _held_on_the_seats(row, identifier)).seats:
             raise role_not_held()
-        held = {seat: row["kontakte"][seat] for seat in seats}
-        blocks = {f"kontakte.{seat}.einwilligung": person["einwilligung"] for seat, person in held.items()}
 
         await judge_press(
-            blocks=blocks.values(),
+            blocks=held.blocks.values(),
             shown=einwilligung_data.shown,
             chosen=chosen,
             may_give=None if may_give is None else partial(may_give, session),
         )
 
-        update = compose_press(blocks=blocks, chosen=chosen, at=at, text_version=einwilligung_data.text_version)
+        update = compose_press(blocks=held.blocks, chosen=chosen, at=at, text_version=einwilligung_data.text_version)
         if update is not None:
             # Past the count: the team editor saves no consent and keeps each kept seat's record as its own read in session
             # finds it, and an application's decision read before this press still lands.
             await patch_past_the_version_in_db(collection=db[kind], db_filter={"_id": row["_id"]}, update=update, session=session)
-        if ended := withdrawal_line(blocks=blocks.values(), chosen=chosen):
-            journal.note("withdrawal", [f"{kind}/{row['_id']}"], choices=list(ended), seats=seats)
+        if ended := withdrawal_line(blocks=held.blocks.values(), chosen=chosen):
+            journal.note("withdrawal", [f"{kind}/{row['_id']}"], choices=list(ended), seats=held.seats)
             await tell_the_holders_of_the_withdrawal_in_session(
                 db=db,
                 about=f"{kind}/{row['_id']}",
-                # The first seat's, as the team's overview names a person holding two.
-                name=name_of(held[seats[0]]),
+                name=held.name,
                 seat=await club_named_with(kind, row, db=db, session=session),
-                # The number of the first seat granting WhatsApp, since a person's seats may store two.
-                phone=next((person["phone"] for person in held.values() if is_given(person["einwilligung"], "whatsapp")), None),
+                phone=held.phone,
                 identifier=identifier,
                 withdrawn=ended_by_a_holder(ended),
                 erased=False,
@@ -354,9 +350,11 @@ async def press_own_seats(
 
 @dataclass(frozen=True, kw_only=True)
 class Held:
-    """The consent blocks one record holds of the person whose mail asked a withdrawal, keyed by path, and on a seat's record their seats."""
+    """The consent blocks one record holds of a person, keyed by path, who the holders' notice names, and on a seat's record their seats."""
 
     blocks: Mapping[str, Mapping[str, Any]]
+    name: str
+    phone: str | None
     seats: Sequence[str] = ()
 
 
@@ -365,22 +363,30 @@ def _held_by_the_record(row: Mapping[str, Any], _identifier: str) -> Held:
 
     block = row.get("einwilligung")
 
-    return Held(blocks={"einwilligung": block} if isinstance(block, Mapping) else {})
+    return Held(
+        blocks={"einwilligung": block} if isinstance(block, Mapping) else {},
+        name=name_of(row),
+        phone=(row.get("kontakt") or {}).get("phone"),
+    )
 
 
 def _held_on_the_seats(row: Mapping[str, Any], identifier: str) -> Held:
     """Every confirmed seat of a season row or an application at the address, as their own press moves them together."""
 
-    seats = own_seats(row, identifier)
+    held = {seat: row["kontakte"][seat] for seat in own_seats(row, identifier)}
 
-    return Held(blocks={f"kontakte.{seat}.einwilligung": row["kontakte"][seat]["einwilligung"] for seat in seats}, seats=seats)
+    return Held(
+        blocks={f"kontakte.{seat}.einwilligung": person["einwilligung"] for seat, person in held.items()},
+        # The first seat's, as the team's overview names a person holding two.
+        name=name_of(next(iter(held.values()), {})),
+        # The number of the first seat granting WhatsApp, since a person's seats may store two.
+        phone=next((person["phone"] for person in held.values() if is_given(person["einwilligung"], "whatsapp")), None),
+        seats=list(held),
+    )
 
 
 # The kinds of record an address holds a consent on, each as `FLEinwilligungWithdrawalReport` names it.
 type WithdrawalKind = Literal["spieler", "schiedsrichter", "kontakt_seats", "bewerbung_seats", "registrierungen"]
-
-# A seat's projection: the address `own_seats` judges each seat by, and the block it moves.
-_SEAT_FIELDS: Final = {f"kontakte.{seat}.{field}": 1 for seat in KONTAKT_SEATS for field in ("email", "einwilligung")}
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -400,35 +406,35 @@ _KINDS: Final = (
         report="spieler",
         collection=DbCollection.SPIELER,
         select=build_self_pupil_filter,
-        projection={"einwilligung": 1},
+        projection={"first_name": 1, "last_name": 1, "einwilligung": 1},
         held_of=_held_by_the_record,
     ),
     _Kind(
         report="schiedsrichter",
         collection=DbCollection.SCHIEDSRICHTER,
         select=build_self_schiedsrichter_filter,
-        projection={EINWILLIGUNG_FIELD: 1},
+        projection={"first_name": 1, "last_name": 1, "team_id": 1, "kontakt.phone": 1, EINWILLIGUNG_FIELD: 1},
         held_of=_held_by_the_record,
     ),
     _Kind(
         report="kontakt_seats",
         collection=DbCollection.SAISON_TEAMS,
         select=rows_seating,
-        projection={"team_id": 1, "name": 1, **_SEAT_FIELDS},
+        projection={"saison_id": 1, "team_id": 1, "name": 1, **_SEAT_FIELDS},
         held_of=_held_on_the_seats,
     ),
     _Kind(
         report="bewerbung_seats",
         collection=DbCollection.BEWERBUNGEN,
         select=rows_seating,
-        projection={"team_id": 1, "schule": 1, **_SEAT_FIELDS},
+        projection={"saison_id": 1, "team_id": 1, "schule.team_name": 1, **_SEAT_FIELDS},
         held_of=_held_on_the_seats,
     ),
     _Kind(
         report="registrierungen",
         collection=DbCollection.REGISTRIERUNGEN,
         select=build_erasure_registrierung_filter,
-        projection={"einwilligung": 1},
+        projection={"saison_id": 1, "team_id": 1, "first_name": 1, "last_name": 1, "einwilligung": 1},
         held_of=_held_by_the_record,
     ),
 )
@@ -538,6 +544,18 @@ async def withdraw_at_address(
                 await end_the_photo_in_session(ended=withdrawal.ended, db=db, spieler_id=row["_id"], session=session)
             await _record(withdrawal, db=db, session=session)
             journal.note("withdrawal", [f"{kind.collection}/{row['_id']}"], choices=list(withdrawal.ended), seats=withdrawal.held.seats)
+            await tell_the_holders_of_the_withdrawal_in_session(
+                db=db,
+                about=f"{kind.collection}/{row['_id']}",
+                name=withdrawal.held.name,
+                seat=await club_named_with(kind.collection, row, db=db, session=session),
+                phone=withdrawal.held.phone,
+                as_schiedsrichter=kind.collection == DbCollection.SCHIEDSRICHTER,
+                withdrawn=ended_by_a_holder(withdrawal.ended),
+                erased=False,
+                now=now,
+                session=session,
+            )
 
         return _report_of(withdrawals)
 

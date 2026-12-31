@@ -231,9 +231,10 @@ measures section 8's. "Administrators" are the holders of a grant to the adminis
     its reporter's GitHub account, read by those who maintain the repository.
   - Recipients: Resend, Google, private mailboxes, WhatsApp, Meta and GitHub (section 7); the other
     members of each WhatsApp group a person is in; every holder in effect, by mail, of a person
-    ending the consent to WhatsApp, to the media or to their name on Instagram, by their own
-    withdrawal, own erasure or a new registration's answer at its admission, naming the person,
-    their club and season and, where WhatsApp is among what they ended, their telephone number.
+    ending the consent to WhatsApp, to the media or to their name on Instagram, by a withdrawal, an
+    erasure, whoever entered either, or a new registration's answer at its admission, naming the
+    person, their club and season and, where WhatsApp is among what they ended, their telephone
+    number.
 - **Delivering the website** (the server's journal, the browser).
   - Purpose and basis: serving and protecting the site; Art. 6(1)(f), and § 25(2) Nr. 2 TDDDG for
     what is stored in or read from the browser.
@@ -555,7 +556,8 @@ each was last read.
     work as a referee. Nothing in the code reaches WhatsApp, so that is a step by hand, on the
     occasions
     [`ops/runbooks.md`](ops/runbooks.md#28-ending-the-leagues-whatsapp-contact-with-a-person) lists.
-    An organiser learns of an own withdrawal or an own erasure by the holders' notice (section 3).
+    An organiser learns of a withdrawal or an erasure, whoever entered it, by the holders' notice
+    (section 3).
   - Agreement: **none**: a gap accepted, the consent's line naming the channel.
   - Where: Ireland, onward to the United States on the Framework (its policy, read 2026-12-05).
 - **Meta (the league's Instagram account and its Threads profile).**

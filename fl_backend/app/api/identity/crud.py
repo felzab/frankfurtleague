@@ -7,7 +7,7 @@ from bson import ObjectId
 from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.database import AsyncDatabase
 
-from app.api.account.services import ended_by_a_holder
+from app.api.account.services import club_named_with, ended_by_a_holder, tell_the_holders_of_the_withdrawal_in_session
 from app.api.action_log.crud import reattribute_administrator_in_session
 from app.api.address_change.crud import (
     build_erasure_address_change_pipeline,
@@ -478,12 +478,15 @@ async def erase_everything(
     # The caller's transaction, the one `subject` was resolved in, every step committing together or none.
     session: AsyncClientSession,
 ) -> Erasure:
-    """Erase every record of the subject's folded address, in the caller's transaction.
+    """Erase every record of the subject's folded address, in the caller's transaction, and owe the holders the word of it.
 
     Every step reaching a person's references runs before the step removing the person.
     """
 
     identifier = subject.identifier
+    # Before the erasure, which takes the squad rows naming a pupil's club.
+    ended = ended_by_hand(subject)
+    seat = None if ended is None else await club_named_with(ended.collection, ended.row, db=db, session=session)
 
     await erase_kontaktperson_in_session(
         db=db, identifier=identifier, saison_team_rows=subject.saison_teams, bewerbung_rows=subject.bewerbungen, session=session
@@ -511,6 +514,20 @@ async def erase_everything(
     # Last, for every erased address, a grantee stopped before it took effect included: a grant act's label holds that address.
     named += await log_rows_naming(db=db, identifier=identifier, session=session)
     await reattribute_administrator_in_session(db=db, identifier=identifier, value=ERASED_ACTOR_MARKER, session=session)
+
+    if ended is not None:
+        await tell_the_holders_of_the_withdrawal_in_session(
+            db=db,
+            about=f"{ended.collection}/{ended.row['_id']}",
+            name=ended.name,
+            seat=seat,
+            phone=ended.phone,
+            as_schiedsrichter=ended.collection == Collection.SCHIEDSRICHTER,
+            withdrawn=ended.withdrawn,
+            erased=True,
+            now=now,
+            session=session,
+        )
 
     return Erasure(records=subject.records(), seats=subject.seats(), rows=named)
 

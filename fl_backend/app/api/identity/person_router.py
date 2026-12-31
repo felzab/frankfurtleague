@@ -1,10 +1,9 @@
 from fastapi import APIRouter, status
 from pymongo.asynchronous.client_session import AsyncClientSession
 
-from app.api.account.services import club_named_with, tell_the_holders_of_the_withdrawal_in_session
 from app.api.address_change.crud import others_naming
 from app.api.grants.crud import read_grants
-from app.api.identity.crud import count_spiele_to_come, ended_by_hand, erase_everything, resolve_subject
+from app.api.identity.crud import count_spiele_to_come, erase_everything, resolve_subject
 from app.api.identity.schemas import FLAccountErasureViewResponse
 from app.api.identity.services import (
     build_live_kader_pipeline,
@@ -49,26 +48,9 @@ async def post_account_erasure(identifier: PersonIdentifier, db: WriteDb, german
         refuse(find_owner_erasure_refusal(identifier=identifier, grants=grants))
 
         subject = await resolve_subject(identifier, db=db, session=session)
-        # Before the erasure, which takes the squad rows naming a pupil's club.
-        ended = ended_by_hand(subject)
-        seat = None if ended is None else await club_named_with(ended.collection, ended.row, db=db, session=session)
         erasure = await erase_everything(subject, db=db, now=germany_now, session=session)
         await record_act(db=db, action="erasure.own", by=ACT_BY_PERSON, session=session)
         journal.note("erasure", erasure.records, seats=erasure.seats, rows=erasure.rows)
-        # An erasure on „Löschungen“ owes none: its administrator acts on it.
-        if ended is not None:
-            await tell_the_holders_of_the_withdrawal_in_session(
-                db=db,
-                about=f"{ended.collection}/{ended.row['_id']}",
-                name=ended.name,
-                seat=seat,
-                phone=ended.phone,
-                as_schiedsrichter=ended.collection == Collection.SCHIEDSRICHTER,
-                withdrawn=ended.withdrawn,
-                erased=True,
-                now=germany_now,
-                session=session,
-            )
 
     async with journal:
         await transact(db, erase_the_address)

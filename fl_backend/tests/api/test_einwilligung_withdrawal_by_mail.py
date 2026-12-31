@@ -301,3 +301,27 @@ async def test_a_choice_already_withheld_is_left_out_and_a_second_mail_moves_not
     assert twice == once
     assert len(acts) == len(RECORDS)
     assert journal_records(caplog) == []
+
+
+async def test_the_entry_tells_every_holder_once_a_record_of_what_is_ended_by_hand(mongo_replica_set_url: str):
+    """The administrator entering it need not be the one keeping the groups or the league's Instagram."""
+
+    async with a_clean_database(mongo_replica_set_url, DATABASE_NAME) as (_, database):
+        await seeded(database)
+        await database[Collection.SCHIEDSRICHTER].update_one({"_id": SCHIEDSRICHTER_OID}, {"$set": {"einwilligung.whatsapp": True}})
+        async with app_client(mongo_replica_set_url, app=app_under_test(DATABASE_NAME), now=NOW) as http:
+            await http.post(URL, json={"email": TYPED, "choices": EVERY_CHOICE}, headers=ADMIN_AUTH)
+        owed = [(row["to"], row["data"]) async for row in database[Collection.OUTBOX].find()]
+
+    facts = {"kind": "withdrawal_notice", "as_schiedsrichter": False, "whatsapp_elsewhere": False, "erased": False}
+    on_a_seat = {"name": "Kim Kim-Mustermann", "phone": "+49 171 3920000", "withdrawn": ["website_media", "whatsapp"]}
+    # The registration granted the name on the website alone, which no holder has to take down.
+    notices = [
+        {"name": "Anna Muster", "phone": None, "withdrawn": ["website_media", "instagram_name"], "seat": None},
+        {"name": "Rita Ref", "phone": "+49 69 90009202", "withdrawn": ["whatsapp"], "seat": None, "as_schiedsrichter": True},
+        {**on_a_seat, "seat": {"team": ROW_NAME, "saison_id": SAISON_ID}},
+        {**on_a_seat, "seat": {"team": TEAM_NAME, "saison_id": SAISON_ID}},
+    ]
+    for grant in grants_for_the_suite():
+        told = [data for to, data in owed if to == grant["address"]]
+        assert told == [{**facts, "withdrawn_on": "2026-10-03", **notice} for notice in notices]

@@ -631,9 +631,9 @@ to a mailbox the old one never agreed to. So:
    A withdrawn name or photo is off the website at the next view, their own photo deleted.
 
 **A mail „Widerruf: …“ or „Konto gelöscht: …“ to every administrator asks for step 3 alone**: the
-person has done the rest. Your own consents you withdraw on „Deine Einträge“; those of somebody
-holding access only the owner enters. Only the person can give a consent again, and **nobody edits
-one by hand**.
+rest is done, by the person or by whoever entered it on „Widerrufe“ or „Löschungen“. Your own
+consents you withdraw on „Deine Einträge“; those of somebody holding access only the owner enters.
+Only the person can give a consent again, and **nobody edits one by hand**.
 
 **Before a post on Instagram**, filter the season's „Spieler“ list by „Kein Name auf Instagram“.
 Nobody in it is named, and a face beside a name also needs „Fotos und Videos auf Instagram“.
@@ -1732,11 +1732,10 @@ either is an edit merged into `main` through a pull request, then deployed:
 **Nothing in the site reaches WhatsApp, so an organiser stops writing to the person on WhatsApp and
 removes them from every group of the league's WhatsApp community by hand** when:
 
-- a mail „Widerruf: …“ or „Konto gelöscht: …“ to every administrator names WhatsApp; where it says
-  that another entry of theirs still allows it, only from the groups they are in by the entry it
-  names ([section 5](#5-when-somebody-asks-for-their-data-or-asks-us-to-change-it));
-- „Widerrufe“ takes an entry with „WhatsApp“ ticked (section 5);
-- „Löschungen“ erases the person (section 5);
+- a mail „Widerruf: …“ or „Konto gelöscht: …“ to every administrator names WhatsApp, which an entry
+  on „Widerrufe“ or „Löschungen“ sends too; where it says that another entry of theirs still allows
+  it, only from the groups they are in by the entry it names
+  ([section 5](#5-when-somebody-asks-for-their-data-or-asks-us-to-change-it));
 - a referee who allowed WhatsApp is retired, unless a seat of theirs allows it;
 - a team's contacts editor replaces or empties their seat, unless another seat of theirs allows
   WhatsApp;

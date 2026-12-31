@@ -727,8 +727,8 @@ export const SERVER_COPY = catalogue({
     },
 
     /**
-     * Every holder's word that a person ended a consent a holder carries out by hand, or erased their account holding
-     * one.
+     * Every holder's word that a person ended a consent a holder carries out by hand, or that their data was erased while
+     * one stood.
      */
     withdrawalNotice: {
       subject: (name: string) => `${ADMIN_COPY.withdrawal.object}: ${name}`,
