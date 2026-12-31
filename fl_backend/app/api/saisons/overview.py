@@ -277,6 +277,9 @@ class FLOverviewKaderRow(BaseModel):
     kind: Literal["kader_waiting"]
     team_id: CustomObjectId
     name: CustomNonEmptyString
+    # Of the squad's live rows alone, the released ones among them always fewer.
+    released: int
+    kader_size: int
 
 
 class FLOverviewBewerbungRow(BaseModel):
@@ -419,8 +422,15 @@ def build_overview_pipeline(*, saison_id: str, today: str) -> list[Mapping[str, 
             "$lookup": {
                 "from": Collection.SAISON_SPIELER,
                 "pipeline": [
-                    {"$match": {"saison_id": saison_id, "inactive_since": None, "released_on": None}},
-                    {"$group": {"_id": "$team_id"}},
+                    {"$match": {"saison_id": saison_id, "inactive_since": None}},
+                    {
+                        "$group": {
+                            "_id": "$team_id",
+                            "released": {"$sum": {"$cond": ["$released_on", 1, 0]}},
+                            "kader_size": {"$sum": 1},
+                        }
+                    },
+                    {"$match": {"$expr": {"$lt": ["$released", "$kader_size"]}}},
                 ],
                 "as": KADER_WAITING_AS,
             }
@@ -644,11 +654,13 @@ def overview_of(
     # The league releases a squad whole once its registration has ended; a season with no window has no end to wait for.
     registrierung = read.get("registrierung")
     if registrierung is None or entry_is_a_nominee(registrierung=registrierung, day=today):
-        waiting = {row["_id"] for row in read[KADER_WAITING_AS]}
+        waiting = {row["_id"]: row for row in read[KADER_WAITING_AS]}
         rows.extend(
-            FLOverviewKaderRow(kind="kader_waiting", team_id=team["team_id"], name=team["name"])
+            FLOverviewKaderRow(
+                kind="kader_waiting", team_id=team["team_id"], name=team["name"], released=kader["released"], kader_size=kader["kader_size"]
+            )
             for team in read[SAISON_TEAMS_AS]
-            if team["team_id"] in waiting
+            if (kader := waiting.get(team["team_id"])) is not None
         )
 
     # Nobody can apply before the window is set; once the Spielplan is drawn, the season's groups are full.

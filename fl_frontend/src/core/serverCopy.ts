@@ -390,6 +390,7 @@ export const SERVER_COPY = catalogue({
     /** A count short of all names no noun: it counts seats, and one person may hold two. */
     seatsConfirmed: (confirmed: number, seats: number) =>
       confirmed === seats ? "Alle Kontaktpersonen bestätigt" : `${COPY.shared.ofTotal(confirmed, seats)} bestätigt`,
+    kaderReleased: (released: number, size: number) => `${COPY.shared.ofTotal(released, size)} freigegeben`,
     /**
      * A fault of the bracket or of a fixture's bookings, by its reason: what the administrator can change says which,
      * while every fault in the bracket's wiring, which nobody repairs from a screen, says only that the bracket is faulty.

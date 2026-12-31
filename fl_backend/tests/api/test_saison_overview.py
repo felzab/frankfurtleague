@@ -193,6 +193,8 @@ KADER = [
     documents.saison_spieler_document(ObjectId(OID.format(0x603)), SAISON, PICKED, released_on=None, inactive_since="2026-03-01"),
     documents.saison_spieler_document(ObjectId(OID.format(0x604)), OTHER_SAISON, HOME, released_on=None),
     documents.saison_spieler_document(ObjectId(OID.format(0x605)), SAISON, EXITED, released_on=None),
+    documents.saison_spieler_document(ObjectId(OID.format(0x606)), SAISON, AWAY),
+    documents.saison_spieler_document(ObjectId(OID.format(0x607)), SAISON, AWAY, inactive_since="2026-03-01"),
 ]
 
 
@@ -407,9 +409,9 @@ async def test_a_planned_saison_without_its_bewerbungsfenster_is_named_on_a_fini
 
 @pytest.mark.db
 @pytest.mark.parametrize(
-    ("end", "waits"), [pytest.param(TODAY, [], id="on its last day"), pytest.param("2026-03-14", ["Goethe"], id="the day after")]
+    ("end", "waits"), [pytest.param(TODAY, [], id="on its last day"), pytest.param("2026-03-14", [("Goethe", 1, 2)], id="the day after")]
 )
-async def test_a_waiting_kader_shows_once_the_registrierung_has_ended(mongo_replica_set_url: str, end: str, waits: list[str]):
+async def test_a_waiting_kader_shows_once_the_registrierung_has_ended(mongo_replica_set_url: str, end: str, waits: list[tuple[str, int, int]]):
     """Shown before, every club with one admission would ask for a release while its squad still fills."""
 
     async with a_clean_database(mongo_replica_set_url, worker_database("fl_saison_overview_test")) as (_, database):
@@ -422,7 +424,9 @@ async def test_a_waiting_kader_shows_once_the_registrierung_has_ended(mongo_repl
 
     overview = overview_of(read=read, spiele=[], faults=[], now=NOW)
 
-    assert [row.name for card in overview.cards for row in card.rows if isinstance(row, FLOverviewKaderRow)] == waits
+    assert [
+        (row.name, row.released, row.kader_size) for card in overview.cards for row in card.rows if isinstance(row, FLOverviewKaderRow)
+    ] == waits
 
 
 def test_a_finished_saisons_uebersicht_keeps_its_applications_alone():

@@ -3570,9 +3570,11 @@ export const FLOverviewKaderRowKind = {
  * A club still in the season whose squad holds a live row the league has not released, listed once the registration window has ended.
  */
 export interface FLOverviewKaderRow {
+  kader_size: number;
   kind: FLOverviewKaderRowKind;
   /** @minLength 1 */
   name: string;
+  released: number;
   /** @pattern ^[0-9a-fA-F]{24}$ */
   team_id: string;
 }

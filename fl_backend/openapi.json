@@ -7116,6 +7116,10 @@
       "FLOverviewKaderRow": {
         "description": "A club still in the season whose squad holds a live row the league has not released, listed once the registration window has ended.",
         "properties": {
+          "kader_size": {
+            "title": "Kader Size",
+            "type": "integer"
+          },
           "kind": {
             "const": "kader_waiting",
             "title": "Kind",
@@ -7126,6 +7130,10 @@
             "title": "Name",
             "type": "string"
           },
+          "released": {
+            "title": "Released",
+            "type": "integer"
+          },
           "team_id": {
             "pattern": "^[0-9a-fA-F]{24}$",
             "title": "Team Id",
@@ -7135,7 +7143,9 @@
         "required": [
           "kind",
           "team_id",
-          "name"
+          "name",
+          "released",
+          "kader_size"
         ],
         "title": "FLOverviewKaderRow",
         "type": "object"

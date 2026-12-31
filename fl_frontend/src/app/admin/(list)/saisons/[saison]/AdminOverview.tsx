@@ -167,7 +167,7 @@ function rowOf(row: FLOverviewRow, saison: string, bewerbungenSaison: string): C
         id: `${row.kind}/${row.team_id}`,
         href: ROUTES.adminTeam.path(saison, row.team_id),
         name: { record: row.name },
-        line: COPY.shared.line([COPY.shared.kader, COPY.shared.state.notReleased]),
+        line: COPY.shared.line([COPY.shared.kader, WORDS.kaderReleased(row.released, row.kader_size)]),
         acts: (
           <PressAct
             act={{ verb: "release" }}
