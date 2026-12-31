@@ -10,7 +10,7 @@ import { SECOND_MS } from "../timeUnits";
 export const ticketsConnected = (): boolean => frontend_config.STUBPUNCH_URL !== undefined && stubpunchKey() !== undefined;
 
 // Short, since a visitor's page waits for the answer; a call it cuts is sent again by the next hourly pass.
-const SHOP_TIMEOUT_MS = 4 * SECOND_MS;
+const SHOP_TIMEOUT_MS = 3 * SECOND_MS;
 
 /** An event as an announcement states it: the shop takes the whole event each time, a field left out being removed. */
 export interface Announcement {

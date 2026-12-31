@@ -226,6 +226,8 @@ hold, `RESTORE_HOLD`.
   today (`fl_backend/tests/made_up_seed.py`). `--fresh` deletes the database.
 - Nobody can sign in until the seed has written the administrators. The administration also asks for
   a passkey, so `/signin/passkey` offers one first; every `--fresh` asks again.
+- The end-to-end stack sells tickets where `STUBPUNCH_URL` and `STUBPUNCH_KEY_FILE` name a StubPunch
+  with play money (`scripts/ops/e2e_stack.sh`), and none otherwise.
 - The end-to-end stack refuses no request for its rate, since every journey comes from one address.
   Run the journeys with `pnpm run e2e` in `fl_frontend`, from another checkout with `E2E_DIR` naming
   that checkout's `.tmp-e2e/`.

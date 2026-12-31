@@ -997,7 +997,7 @@ export const SERVER_COPY = catalogue({
         title: "Wofür",
         /** `online` while the league sells tickets through StubPunch, as every entry about tickets takes it. */
         text: (online: boolean) =>
-          `Jedes Team behält seinen Vorverkauf. Die Einnahmen vor Ort teilen sich die beiden Teams je zur Hälfte.${online ? ` Die Einnahmen aus Online-Tickets gehen an den ${VEREIN_NAME}.` : ""}`,
+          `Jedes Team behält seinen Vorverkauf. Die Einnahmen vor Ort teilen sich die beiden Teams je zur Hälfte.${online ? ` Die Einnahmen aus Online-Tickets gehen an den ${VEREIN_NAME}` : ""}`,
       },
       spielorte: { title: COPY.page.adminSpielorte, text: "Kein zentraler Platz. Wo und wann ein Spiel stattfindet, steht im Spielplan." },
       admission: {
