@@ -24350,7 +24350,7 @@
     },
     "/api/spieler/{spieler_id}/saisons/{saison_id}/reactivate": {
       "post": {
-        "description": "Clear a squad row's `inactive_since`, the row returning with the number, position and role it had, and mail the pupil.\n\nA finished season's squad is its record and is refused.",
+        "description": "Clear a squad row's `inactive_since`, the row returning with the number, position and role it had, and mail the pupil.\n\nA role another live row of the squad holds by now stays there, and the row returns without one. A finished season's\nsquad is its record and is refused.",
         "operationId": "spieler_reactivate_saison_spieler",
         "parameters": [
           {

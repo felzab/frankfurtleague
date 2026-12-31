@@ -279,15 +279,16 @@ async def delete_saison_spieler(spieler_id: CustomObjectId, saison_id: str, db: 
 async def reactivate_saison_spieler(spieler_id: CustomObjectId, saison_id: str, db: WriteDb, germany_now: GermanyNow) -> None:
     """Clear a squad row's `inactive_since`, the row returning with the number, position and role it had, and mail the pupil.
 
-    A finished season's squad is its record and is refused.
+    A role another live row of the squad holds by now stays there, and the row returns without one. A finished season's
+    squad is its record and is refused.
     """
 
     async def bring_the_spieler_back(session: AsyncClientSession) -> None:
-        # Read for the squad the row returns to and the role it comes back holding, which the payload carries neither of.
+        # Read for the squad the row returns to, which the payload does not carry.
         stored_raw = await pull_one_from_db(
             collection=db[Collection.SAISON_SPIELER],
             db_filter={"spieler_id": spieler_id, "saison_id": saison_id},
-            projection=["team_id", "rolle", "is_nachnominiert"],
+            projection=["team_id", "is_nachnominiert"],
             session=session,
         )
         saison_raw = await pull_one_from_db(
@@ -319,12 +320,6 @@ async def reactivate_saison_spieler(spieler_id: CustomObjectId, saison_id: str, 
             session=session,
         )
 
-        refuse_faults(
-            await find_a_taken_rolle(
-                db=db, saison_id=saison_id, team_id=stored_raw["team_id"], spieler_id=spieler_id, rolle=stored_raw["rolle"], session=session
-            )
-        )
-
         revived = await set_inactive_since(
             collection=db[Collection.SAISON_SPIELER],
             db_filter={"spieler_id": spieler_id, "saison_id": saison_id},
@@ -332,6 +327,16 @@ async def reactivate_saison_spieler(spieler_id: CustomObjectId, saison_id: str, 
             session=session,
         )
         if revived is not None:
+            taken = await find_a_taken_rolle(
+                db=db, saison_id=saison_id, team_id=revived["team_id"], spieler_id=spieler_id, rolle=revived["rolle"], session=session
+            )
+            if taken is not None:
+                revived = await patch_one_in_db(
+                    collection=db[Collection.SAISON_SPIELER],
+                    db_filter={"_id": revived["_id"]},
+                    update={"$set": {"rolle": None}},
+                    session=session,
+                )
             await record_act(db=db, action="spieler.reactivated", record_id=spieler_id, saison_id=saison_id, session=session)
             # The admission's mail: a pupil told they were ausgetragen learns they are back.
             await _owe_the_pupil(row=revived, kind="kader_admitted", db=db, now=germany_now, session=session)

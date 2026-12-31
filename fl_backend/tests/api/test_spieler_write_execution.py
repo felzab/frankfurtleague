@@ -250,19 +250,21 @@ class TestTheOneRolePerKader:
 
         assert row["rolle"] is None
 
-    async def test_reactivating_into_a_kader_that_has_since_given_the_role_away_is_refused(self, mongo_replica_set_url: str):
-        """The path a rule can forget: no payload carries the role here, so the stored row is what has to be judged."""
+    async def test_reactivating_into_a_kader_that_has_since_given_the_role_away_returns_the_pupil_without_it(self, mongo_replica_set_url: str):
+        """No payload carries the role here, so a squad with two captains is a return nobody warned of."""
 
         async with on_a_database(mongo_replica_set_url) as database:
             await database.saison_spieler.insert_one(
                 kader_row(spieler_id=spieler_id_for(90), team_id=HOME_TEAM_OID, rolle="kapitaen", inactive_since="2026-03-01")
             )
             await database.saison_spieler.insert_one(kader_row(spieler_id=spieler_id_for(80), team_id=HOME_TEAM_OID, rolle="kapitaen"))
+            await database.spieler.insert_one(person_row(spieler_number=90))
 
-            with pytest.raises(APIError) as excinfo:
-                await revive(database, spieler_id_for(90))
+            back = await revive(database, spieler_id_for(90))
+            other = await the_row(database, Collection.SAISON_SPIELER, {"spieler_id": spieler_id_for(80)})
 
-        assert excinfo.value.error_code == Code.KADER_ROLLE_TAKEN
+        assert (back.inactive_since, back.rolle) == (None, None)
+        assert other["rolle"] == "kapitaen"
 
 
 class TestReactivatingIntoASaisonTheTeamHasLeft:

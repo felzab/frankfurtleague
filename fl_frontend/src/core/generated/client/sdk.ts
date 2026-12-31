@@ -2863,7 +2863,8 @@ export const getSpielerReactivateSaisonSpielerUrl = (spielerId: string, saisonId
 /**
  * Clear a squad row's `inactive_since`, the row returning with the number, position and role it had, and mail the pupil.
  *
- * A finished season's squad is its record and is refused.
+ * A role another live row of the squad holds by now stays there, and the row returns without one. A finished season's
+ * squad is its record and is refused.
  * @summary Put a Spieler back in a squad they left
  */
 export const spielerReactivateSaisonSpieler = async (
